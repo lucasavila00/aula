@@ -38,7 +38,7 @@ pub(super) fn first_paragraph(text: &VideoText) -> Option<String> {
 
 impl Checking {
     /// The site of the checked project `checked`: the path of each file, and what it has.
-    fn site(
+    async fn site(
         &self,
         command: &Command,
         checked: &ProjectChecked,
@@ -80,27 +80,30 @@ impl Checking {
             &player.paths(options.live)?,
             &options,
         )?;
-        let content = |content| -> Result<Content, Failed> {
-            let bytes = match content {
-                SiteContent::Saved(name) => return Ok(Content::Saved(name)),
-                SiteContent::Text(text) => text.into_bytes(),
-                SiteContent::Hosted(file) => self.hosted(vec![file])?.remove(0),
-                SiteContent::Page(file) => player.read(&file)?,
+        let mut files = Vec::with_capacity(listed.len());
+        for file in listed {
+            let content = match file.content {
+                SiteContent::Saved(name) => Content::Saved(name),
+                SiteContent::Text(text) => Content::Bytes(text.into_bytes()),
+                SiteContent::Hosted(file) => {
+                    Content::Bytes(self.hosted(vec![file]).await?.remove(0))
+                }
+                SiteContent::Page(file) => Content::Bytes(player.read(&file)?),
             };
-            Ok(Content::Bytes(bytes))
-        };
-        listed.into_iter().map(|file| Ok((file.path, content(file.content)?))).collect()
+            files.push((file.path, content));
+        }
+        Ok(files)
     }
 
     /// Writes the files `files` of a site into the folder `out`, in place of those of the site before it: how many bytes.
     /// The folder `saved` has the saved files.
-    fn write_site(
+    async fn write_site(
         &self,
         files: &[(String, Content)],
         out: &str,
         saved: &Path,
     ) -> Result<u64, Failed> {
-        self.may_change()?;
+        self.may_change().await?;
         let folder = Path::new(out);
         make_folder(&*self.files, folder)?;
         let inside = self
@@ -145,12 +148,13 @@ impl Checking {
     }
 
     /// `aula build <out>`: checks the project, then writes its site. An error of the check stops it.
-    pub(super) fn build(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
+    pub(super) async fn build(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let out = resolve(cwd, command.positional.first().map_or("", String::as_str));
-        let server = self.speech_server(command)?;
+        let server = self.speech_server(command).await?;
         let build = BuildCheck::Site { only_aula: command.prebuilt && server.is_none() };
-        let checked = self.project(&Scope { given: &[], only: None, build: Some(build) }, false)?;
-        self.say(&checked.end.lines)?;
+        let scope = Scope { given: &[], only: None, build: Some(build) };
+        let checked = self.project(&scope, false).await?;
+        self.say(&checked.end.lines).await?;
         if !checked.end.ok {
             return Ok(CheckEnd { lines: vec![], ok: false });
         }
@@ -159,14 +163,14 @@ impl Checking {
         // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a
         // file that cannot be read, stops the command with the old site in place.
         site_out(folder, &out)?;
-        self.may_change()?;
+        self.may_change().await?;
         let work = self.work_folder()?;
         let saved = match command.prebuilt {
-            true => self.saved_prebuilt(&checked.videos, server.as_ref(), &work.path)?,
-            false => self.saved(&checked.videos, &Speech::Browser, &work.path)?,
+            true => self.saved_prebuilt(&checked.videos, server.as_ref(), &work.path).await?,
+            false => self.saved(&checked.videos, &Speech::Browser, &work.path).await?,
         };
-        let files = self.site(command, &checked, saved)?;
-        let size = self.write_site(&files, &out, &work.path)?;
+        let files = self.site(command, &checked, saved).await?;
+        let size = self.write_site(&files, &out, &work.path).await?;
         let line = site_line(folder, &out, checked.videos.len(), files.len(), size);
         Ok(CheckEnd { lines: vec![line], ok: true })
     }

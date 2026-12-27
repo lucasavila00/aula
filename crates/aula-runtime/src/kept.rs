@@ -20,7 +20,7 @@ pub struct Kept {
     /// The `tsc` of each project.
     pub(crate) open: Open,
     /// Which work of the runs starts next.
-    pub(crate) gate: Gate,
+    pub(crate) gate: Arc<Gate>,
     last_run: AtomicU64,
 }
 
@@ -32,7 +32,7 @@ impl Kept {
             compiled: Compiled::default(),
             models: Models::default(),
             open: Open::default(),
-            gate: Gate::new(cores.max(1) as usize, memory, ISOLATE_MEMORY),
+            gate: Arc::new(Gate::new(cores.max(1) as usize, memory, ISOLATE_MEMORY)),
             last_run: AtomicU64::new(0),
         }
     }

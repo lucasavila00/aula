@@ -3,10 +3,11 @@
 //! than its memory holds.
 
 use std::cell::{Cell, OnceCell};
-use std::collections::{BTreeMap, HashSet};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::Diagnostic;
+use tokio::sync::oneshot::{Receiver, Sender, channel};
 
 /// The memory that stays free for the other programs, and for a wrong estimate.
 const RESERVE: u64 = 1 << 30;
@@ -45,7 +46,7 @@ pub struct Gate {
     /// The memory of an isolate.
     isolate: u64,
     state: Mutex<State>,
-    /// `state` changed, or a run ended.
+    /// `state` changed: for the threads with an isolate.
     changed: Condvar,
 }
 
@@ -55,8 +56,6 @@ struct State {
     runs: BTreeMap<u64, Of>,
     /// In the order of their arrival.
     waiting: Vec<Waiting>,
-    /// The tickets of the native work that started, until its thread sees it.
-    started: HashSet<u64>,
     /// The memory of the work that runs and of the isolates that live.
     reserved: u64,
     last_ticket: u64,
@@ -81,6 +80,8 @@ struct Waiting {
     ticket: u64,
     run: u64,
     need: Need,
+    /// Tells native work that it starts.
+    starts: Option<Sender<()>>,
     /// The last ticket at the time when other work started in place of this one, because this one did not fit.
     passed: Option<u64>,
 }
@@ -93,9 +94,10 @@ enum Need {
     Step,
 }
 
-/// The place of native work. The drop gives it back.
-pub struct Place<'a> {
-    gate: &'a Gate,
+/// Native work that waits for its place, or that has it. The drop ends the wait, or gives the place back.
+pub struct Place {
+    gate: Arc<Gate>,
+    ticket: u64,
     run: u64,
     memory: u64,
 }
@@ -121,9 +123,9 @@ impl State {
         self.runs.get(&run).map_or(0, |of| of.places)
     }
 
-    fn add(&mut self, run: u64, need: Need) -> u64 {
+    fn add(&mut self, run: u64, need: Need, starts: Option<Sender<()>>) -> u64 {
         self.last_ticket += 1;
-        self.waiting.push(Waiting { ticket: self.last_ticket, run, need, passed: None });
+        self.waiting.push(Waiting { ticket: self.last_ticket, run, need, starts, passed: None });
         self.last_ticket
     }
 }
@@ -155,32 +157,33 @@ impl Gate {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Waits until native work of the run `run` that needs `memory` can start. `None`: the run ended. `ended` says so, and it
-    /// changes only before a call of `wake`.
-    pub fn enter(&self, run: u64, memory: u64, ended: impl Fn() -> bool) -> Option<Place<'_>> {
+    /// Native work of the run `run` that needs `memory` is ready. The receiver gets a message when it starts.
+    fn ready(self: &Arc<Self>, run: u64, memory: u64) -> (Place, Receiver<()>) {
+        let (starts, started) = channel();
         let mut state = self.state();
-        let ticket = state.add(run, Need::Memory(memory));
+        let ticket = state.add(run, Need::Memory(memory), Some(starts));
         self.look(&mut state);
-        let wait = |state: &mut State| !state.started.contains(&ticket) && !ended();
-        let mut state =
-            self.changed.wait_while(state, wait).unwrap_or_else(PoisonError::into_inner);
-        if state.started.remove(&ticket) {
-            return Some(Place { gate: self, run, memory });
-        }
-        state.waiting.retain(|one| one.ticket != ticket);
-        self.look(&mut state);
-        None
+        (Place { gate: Arc::clone(self), ticket, run, memory }, started)
+    }
+
+    /// Waits until native work of the run `run` that needs `memory` can start.
+    pub async fn enter(self: &Arc<Self>, run: u64, memory: u64) -> Place {
+        let (place, started) = self.ready(run, memory);
+        // The gate has the sender until then.
+        let _ = started.await;
+        place
     }
 
     /// Adds a step of the run `run`. It starts in an isolate of the run (`Isolate::next_step`) or in a new one
     /// (`new_isolate`).
     pub fn add_step(&self, run: u64) {
         let mut state = self.state();
-        state.add(run, Need::Step);
+        state.add(run, Need::Step, None);
         self.look(&mut state);
     }
 
-    /// Waits until a step of the run `run` starts with a new isolate. `None`: the run ended, as in `enter`.
+    /// Waits until a step of the run `run` starts with a new isolate. `None`: the run ended. `ended` says so, and it
+    /// changes only before a call of `end_steps`.
     pub fn new_isolate(&self, run: u64, ended: impl Fn() -> bool) -> Option<Isolate<'_>> {
         let wait = |state: &mut State| state.of(run).fresh == 0 && !ended();
         let mut state =
@@ -202,13 +205,6 @@ impl Gate {
         of.idle += again;
         state.reserved -= fresh as u64 * self.isolate;
         self.look(&mut state);
-    }
-
-    /// Wakes those that wait: a run ended.
-    pub fn wake(&self) {
-        // With the lock, no one is between its look at `ended` and its wait.
-        drop(self.state());
-        self.changed.notify_all();
     }
 
     /// Starts all the work that can start now.
@@ -282,14 +278,13 @@ impl Gate {
 
     fn start(&self, state: &mut State, at: usize) {
         let takes = self.takes(state, &state.waiting[at]);
-        let Waiting { ticket, run, need, .. } = state.waiting.remove(at);
+        let Waiting { run, need, starts, .. } = state.waiting.remove(at);
         state.reserved += takes;
         let of = state.of(run);
         of.places += 1;
         match need {
-            Need::Memory(_) => {
-                state.started.insert(ticket);
-            }
+            // With no receiver, the drop of the place waits for the lock.
+            Need::Memory(_) => drop(starts.map(|starts| starts.send(()))),
             Need::Step if of.idle > 0 => {
                 of.idle -= 1;
                 of.again += 1;
@@ -311,15 +306,23 @@ fn end_an_isolate(state: &mut State) {
 }
 
 impl Isolate<'_> {
-    /// The step ended. Waits for the next step of the run. `false`: the isolate ends, because its run ended (as in `enter`)
+    /// The step ended. Waits for the next step of the run. `false`: the isolate ends, because its run ended (as in
+    /// `new_isolate`)
     /// or because other work needs its memory.
     pub fn next_step(&self, ended: impl Fn() -> bool) -> bool {
         let Self { gate, run, works } = self;
         let mut state = gate.state();
         let of = state.of(*run);
         of.places -= 1;
-        of.idle += 1;
         works.set(false);
+        if of.fresh > 0 {
+            // The step came before the end of this one, and no thread has it yet. Perhaps this thread is the only one.
+            of.fresh -= 1;
+            of.again += 1;
+            state.reserved -= gate.isolate;
+        } else {
+            of.idle += 1;
+        }
         gate.look(&mut state);
         let wait = |state: &mut State| {
             let of = state.of(*run);
@@ -349,21 +352,22 @@ impl Drop for Isolate<'_> {
     }
 }
 
-impl Drop for Place<'_> {
+impl Drop for Place {
     fn drop(&mut self) {
         let mut state = self.gate.state();
-        state.of(self.run).places -= 1;
-        state.reserved -= self.memory;
+        if let Some(at) = state.waiting.iter().position(|one| one.ticket == self.ticket) {
+            state.waiting.remove(at);
+        } else {
+            state.of(self.run).places -= 1;
+            state.reserved -= self.memory;
+        }
         self.gate.look(&mut state);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-    use std::sync::mpsc::channel;
-    use std::thread;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     use aula_check::export::VideoFormat;
 
@@ -390,13 +394,14 @@ mod tests {
             computer
         }
 
-        fn gate(&self, places: usize) -> Gate {
+        fn gate(&self, places: usize) -> Arc<Gate> {
             let Self { free, own } = self.clone();
             let now = move || MemoryNow {
                 free: free.load(Ordering::Relaxed),
                 own: own.load(Ordering::Relaxed),
             };
-            Gate::new(places, Memory { all: 64 * GB, now: Box::new(now) }, ISOLATE_MEMORY)
+            let memory = Memory { all: 64 * GB, now: Box::new(now) };
+            Arc::new(Gate::new(places, memory, ISOLATE_MEMORY))
         }
 
         /// Work that started uses `bytes` now.
@@ -407,81 +412,57 @@ mod tests {
         }
     }
 
-    impl Gate {
+    trait Tickets {
+        fn waits(&self, run: u64, memory: u64) -> u64;
+        fn ends(&self, run: u64, memory: u64);
+        fn started(&self, ticket: u64) -> bool;
+        fn count(&self) -> usize;
+    }
+
+    impl Tickets for Arc<Gate> {
         /// Native work of the run `run` becomes ready: its ticket.
-        fn ready(&self, run: u64, memory: u64) -> u64 {
-            let mut state = self.state();
-            let ticket = state.add(run, Need::Memory(memory));
-            self.look(&mut state);
+        fn waits(&self, run: u64, memory: u64) -> u64 {
+            let (place, _) = self.ready(run, memory);
+            let ticket = place.ticket;
+            // `ends` gives it back.
+            std::mem::forget(place);
             ticket
         }
 
         /// The work of the run `run` ends.
         fn ends(&self, run: u64, memory: u64) {
-            drop(Place { gate: self, run, memory });
+            drop(Place { gate: Self::clone(self), ticket: 0, run, memory });
         }
 
         fn started(&self, ticket: u64) -> bool {
-            self.state().started.contains(&ticket)
+            self.state().waiting.iter().all(|one| one.ticket != ticket)
         }
 
-        /// How many pieces of native work started.
+        /// How many pieces of work started.
         fn count(&self) -> usize {
-            self.state().started.len()
-        }
-    }
-
-    /// Waits until `count` pieces of work wait.
-    fn until_waiting(gate: &Gate, count: usize) {
-        while gate.state().waiting.len() < count {
-            thread::yield_now();
+            let state = self.state();
+            state.last_ticket as usize - state.waiting.len()
         }
     }
 
     #[test]
     fn the_run_with_the_fewest_places_is_next() {
         let gate = Computer::with_free(40 * GB).gate(2);
-        let first = gate.enter(1, MB, || false).expect("a place");
-        let second = gate.enter(1, MB, || false).expect("a place");
-        let other = gate.enter(2, MB, || false).expect("a run with no place does not wait");
-        let (enters, entered) = channel();
-        thread::scope(|scope| {
-            for (waiting, run) in [1, 2].into_iter().enumerate() {
-                let (gate, enters) = (&gate, enters.clone());
-                scope.spawn(move || {
-                    let place = gate.enter(run, MB, || false);
-                    enters.send(run).expect("the test reads");
-                    drop(place);
-                });
-                until_waiting(gate, waiting + 1);
-            }
-            assert!(entered.try_recv().is_err(), "there are two places");
-            // The run 1 waits longer, and it has two places.
-            drop(first);
-            assert!(entered.try_recv().is_err(), "the run 2 had one more place");
-            drop(other);
-            assert_eq!(entered.recv(), Ok(2));
-            assert_eq!(entered.recv(), Ok(1));
-        });
-        drop(second);
+        gate.waits(1, MB);
+        gate.waits(1, MB);
+        assert!(gate.started(gate.waits(2, MB)), "a run with no place does not wait");
+        let (first, second) = (gate.waits(1, MB), gate.waits(2, MB));
+        let started = || (gate.started(first), gate.started(second));
+        gate.ends(1, MB);
+        assert_eq!(started(), (false, false), "there are two places");
+        gate.ends(2, MB);
+        assert_eq!(started(), (false, true), "the run 1 waits longer, and it has a place");
+        gate.ends(1, MB);
+        assert_eq!(started(), (true, true));
+        gate.ends(1, MB);
+        gate.ends(2, MB);
         assert!(gate.state().runs.is_empty());
         assert_eq!(gate.state().reserved, 0);
-    }
-
-    #[test]
-    fn a_run_that_ended_does_not_wait() {
-        let gate = Computer::with_free(40 * GB).gate(1);
-        let _place = gate.enter(1, MB, || false).expect("a place");
-        let ended = AtomicBool::new(false);
-        thread::scope(|scope| {
-            let waits =
-                scope.spawn(|| gate.enter(1, MB, || ended.load(Ordering::Relaxed)).is_none());
-            until_waiting(&gate, 1);
-            ended.store(true, Ordering::Relaxed);
-            gate.wake();
-            assert!(waits.join().expect("no panic"));
-        });
-        assert!(gate.state().waiting.is_empty());
     }
 
     /// The chapters of an export that run at the same time on 8 cores, by the height of the file and the free memory. The
@@ -494,7 +475,7 @@ mod tests {
             let memory = clip_memory(VideoFormat::new(Some(height), None));
             let mut before = 0;
             for _ in 0..10 {
-                gate.ready(1, memory);
+                gate.waits(1, memory);
                 // The new one takes its memory before the next one is ready.
                 let now = gate.count();
                 computer.grows((now - before) as u64 * memory);
@@ -502,7 +483,7 @@ mod tests {
             }
             let slow = Computer::with_free(free).gate(8);
             for _ in 0..10 {
-                slow.ready(1, memory);
+                slow.waits(1, memory);
             }
             assert_eq!(slow.count(), before, "work that did not take its memory yet");
             before
@@ -517,12 +498,12 @@ mod tests {
     fn another_program_takes_memory_and_gives_it_back() {
         let computer = Computer::with_free(5 * GB);
         let gate = computer.gate(8);
-        gate.ready(1, GB);
+        gate.waits(1, GB);
         computer.free.fetch_sub(3 * GB, Ordering::Relaxed);
-        let waits = gate.ready(1, GB);
+        let waits = gate.waits(1, GB);
         assert!(!gate.started(waits));
         computer.free.fetch_add(3 * GB, Ordering::Relaxed);
-        assert!(gate.started(gate.ready(1, GB)), "the gate looks when work becomes ready");
+        assert!(gate.started(gate.waits(1, GB)), "the gate looks when work becomes ready");
         assert!(gate.started(waits));
     }
 
@@ -531,20 +512,20 @@ mod tests {
     fn work_over_its_estimate_counts() {
         let computer = Computer::with_free(4 * GB);
         let gate = computer.gate(8);
-        gate.ready(1, GB);
+        gate.waits(1, GB);
         computer.grows(2 * GB);
-        assert!(!gate.started(gate.ready(1, GB + MB)));
-        assert!(gate.started(gate.ready(1, GB)));
+        assert!(!gate.started(gate.waits(1, GB + MB)));
+        assert!(gate.started(gate.waits(1, GB)));
     }
 
     #[test]
     fn a_small_piece_starts_in_place_of_a_large_one() {
         let gate = Computer::with_free(3 * GB).gate(8);
-        gate.ready(1, GB);
-        let (large, small) = (gate.ready(1, 2 * GB), gate.ready(1, GB / 2));
+        gate.waits(1, GB);
+        let (large, small) = (gate.waits(1, 2 * GB), gate.waits(1, GB / 2));
         assert!(!gate.started(large) && gate.started(small));
         // This one was not ready when the large one was passed.
-        let later = gate.ready(1, MB);
+        let later = gate.waits(1, MB);
         assert!(!gate.started(later));
         gate.ends(1, GB);
         gate.ends(1, GB / 2);
@@ -558,15 +539,15 @@ mod tests {
     fn a_large_piece_starts_while_small_ones_come() {
         let gate = Computer::with_free(3 * GB).gate(4);
         let small = GB / 2;
-        gate.ready(1, small);
-        gate.ready(2, small);
-        let large = gate.ready(1, 5 * GB / 2);
-        gate.ready(1, small);
+        gate.waits(1, small);
+        gate.waits(2, small);
+        let large = gate.waits(1, 5 * GB / 2);
+        gate.waits(1, small);
         // Each run has a piece that runs and one that waits. A run that ends has another one after it.
         let mut runs = vec![1, 1, 2];
         for run in 3..20 {
-            gate.ready(1, small);
-            gate.ready(run, small);
+            gate.waits(1, small);
+            gate.waits(run, small);
             let before: Vec<_> =
                 gate.state().runs.iter().map(|(run, of)| (*run, of.places)).collect();
             assert!(!before.is_empty());
@@ -581,13 +562,33 @@ mod tests {
         panic!("the large piece waits");
     }
 
+    /// The command has the answer of a step before the isolate waits for the next one. The run has only one thread.
+    #[test]
+    fn a_step_that_comes_before_the_isolate_waits_starts_in_it() {
+        let gate = Computer::with_free(40 * GB).gate(8);
+        let (done, does) = std::sync::mpsc::channel();
+        let of_thread = Arc::clone(&gate);
+        std::thread::spawn(move || {
+            of_thread.add_step(1);
+            let isolate = of_thread.new_isolate(1, || false).unwrap();
+            of_thread.add_step(1);
+            let next = isolate.next_step(|| false);
+            drop(isolate);
+            done.send(next).unwrap();
+        });
+        assert_eq!(does.recv_timeout(std::time::Duration::from_secs(5)), Ok(true));
+        let state = gate.state();
+        assert!(state.runs.values().all(|of| *of == Of::default()));
+        assert_eq!(state.reserved, 0);
+    }
+
     /// Eight chapters of an export have all the places, and a check has none.
     #[test]
     fn a_check_starts_during_the_renders() {
         let gate = Computer::with_free(4 * GB).gate(8);
         let memory = clip_memory(VideoFormat::new(Some(720), None));
         for _ in 0..9 {
-            gate.ready(1, memory);
+            gate.waits(1, memory);
         }
         assert_eq!(gate.count(), 8);
         gate.add_step(2);
@@ -599,9 +600,9 @@ mod tests {
         let gate = Computer::with_free(2 * GB).gate(4);
         gate.add_step(1);
         let isolate = gate.new_isolate(1, || true).expect("the step starts");
-        let native = gate.ready(2, GB);
+        let native = gate.waits(2, GB);
         assert!(gate.started(native), "a run with no place can use the reserve");
-        let more = gate.ready(2, 512 * MB);
+        let more = gate.waits(2, 512 * MB);
         assert!(!gate.started(more));
         assert!(!isolate.next_step(|| false));
         drop(isolate);

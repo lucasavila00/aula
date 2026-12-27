@@ -1,5 +1,5 @@
 //! The commands that check a project: `aula check`, `aula timeline`, `aula preview` (`preview`), `aula export` (`export`),
-//! `aula build` (`building`) and `aula build-cloud` (`cloud`). The work is on a thread of its own. JavaScript
+//! `aula build` (`building`) and `aula build-cloud` (`cloud`). The work is one future (`runner`). JavaScript
 //! does only the steps that run the code of the project: the first isolate lists the videos, loads them and calls the rules
 //! of their themes (`ProjectStep`), and the other isolates do the steps of the chapters (`chapters`).
 
@@ -15,7 +15,6 @@ pub use self::export::mix_memory;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
 
 use aula_check::modules::{
     PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
@@ -43,24 +42,24 @@ use aula_site::modules::TypesVideos;
 use aula_site::paths::resolve;
 use aula_site::project::ENTRY;
 use aula_site::stems;
+use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 
 use self::cloud::Out;
-use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, guarded, narrator, of_json};
+use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
-use crate::limits::Own;
 use crate::load::{FullGraph, Hash, Modules};
-use crate::mp4::Works;
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
+use crate::runner::{Runner, guarded};
 use crate::voice::Narrator;
 use crate::{Files, Kept};
 
-/// The thread of the check of a project.
+/// The check of a project.
 pub struct Checking {
     first: First,
     /// The kept function that does a `ProjectStep`.
@@ -73,7 +72,7 @@ pub struct Checking {
     version: Arc<str>,
     narrator: Narrator,
     kept: Arc<Kept>,
-    own: Own,
+    runner: Runner,
     /// What stops the ffmpeg of the run.
     stop: Arc<Stop>,
     /// The folder of the temporary files.
@@ -133,9 +132,9 @@ struct ThumbnailScene {
 struct Written {
     listed: ListedVideo,
     loaded: LoadedVideo,
-    text: VideoText,
+    text: Arc<VideoText>,
     /// The cues of each chapter, the title card first.
-    cues: Vec<Vec<Cue>>,
+    cues: Arc<Vec<Vec<Cue>>>,
     thumbnail: Scene,
 }
 
@@ -168,10 +167,6 @@ struct Scope<'a> {
     only: Option<&'a str>,
     /// The build that checks them.
     build: Option<BuildCheck>,
-}
-
-fn ended() -> Failed {
-    Failed::Isolate("the run ended".to_owned())
 }
 
 /// The errors of `failed`.
@@ -219,12 +214,12 @@ fn drawing((value, bytes): (Vec<u8>, Vec<Vec<u8>>)) -> Result<Drawing, Failed> {
 }
 
 /// The passes of the chapters of `video`: its model, its text and its cues.
-fn made_of(
+async fn made_of(
     steps: &Steps,
     narrator: &Narrator,
     video: VideoToCheck,
-) -> Result<(Made, VideoText, Vec<Vec<Cue>>), Failed> {
-    let Checked { chapters, drawn, text } = checked(steps, narrator, video.passes())?;
+) -> Result<(Made, Arc<VideoText>, Vec<Vec<Cue>>), Failed> {
+    let Checked { chapters, drawn, text } = checked(steps, narrator, video.passes()).await?;
     let drawn = drawn.into_iter().map(drawing).collect::<Result<Vec<_>, _>>()?;
     let cues = chapters.script.cues.clone();
     Ok((video.model(chapters, drawn)?, text, cues))
@@ -250,8 +245,8 @@ impl Checking {
             files: Arc::clone(&state.files),
             version: Arc::clone(&state.version),
             kept: Arc::clone(&state.kept),
-            own: state.own.clone(),
-            stop: state.jobs.stop(),
+            runner: Runner::new(&state.kept, state.own.run),
+            stop: Arc::clone(&state.programs.0),
             temp: state.host.env().temp,
             cloud: cloud_of(state, &project),
             page: state.modules.next_to_entry("../web/site").into(),
@@ -267,39 +262,39 @@ impl Checking {
     }
 
     /// Does `step` in the first isolate: its value, its files, and whether it stopped the engine.
-    fn step<T: DeserializeOwned>(
+    async fn step<T: DeserializeOwned>(
         &self,
         step: &ProjectStep<'_>,
     ) -> Result<(T, Vec<Vec<u8>>, bool), Failed> {
         let step = serde_json::to_string(step).map_err(|e| Failed::Isolate(e.to_string()))?;
         let Stepped { value, bytes, last } =
-            self.first.step(self.steps, step).map_err(Failed::Isolate)?;
+            self.first.step(self.steps, step).await.map_err(Failed::Isolate)?;
         Ok((of_json(&value)?, bytes, last))
     }
 
     /// Gives the check of the types the videos of the command: from then on, the run waits for the types before it changes
     /// something.
-    fn use_videos(&self, videos: TypesVideos) -> Result<(), Failed> {
+    async fn use_videos(&self, videos: TypesVideos) {
         let used = self.first.ask(|scope| {
             if let Some(types) = &mut State::of(scope).types {
                 types.use_videos(videos);
             }
         });
-        used.ok_or_else(ended)
+        used.await;
     }
 
     /// Lists the videos, and picks those of `command`. With `one`, it needs one video.
-    fn select(
+    async fn select(
         &self,
         command: CommandName,
         only: Option<&str>,
         one: bool,
     ) -> Result<Selected, Failed> {
-        let project: ListedProject = match self.step(&ProjectStep::List) {
+        let project: ListedProject = match self.step(&ProjectStep::List).await {
             Ok((project, ..)) => project,
             Err(failed) => {
                 // No video is known: the check of the types leaves out nothing.
-                self.use_videos(TypesVideos { used: vec![], unused: vec![] })?;
+                self.use_videos(TypesVideos { used: vec![], unused: vec![] }).await;
                 return Err(failed);
             }
         };
@@ -317,14 +312,18 @@ impl Checking {
             let files: BTreeSet<_> = videos.iter().map(|video| video.place.file.clone()).collect();
             files.into_iter().collect()
         };
-        self.use_videos(TypesVideos { used: files(used), unused: files(unused) })?;
+        self.use_videos(TypesVideos { used: files(used), unused: files(unused) }).await;
         Ok(Selected { project, ids })
     }
 
     /// Loads the videos of `selected`, with only `chapters` when it has some, and checks their voices.
-    fn load(&self, selected: &Selected, chapters: Option<Vec<u32>>) -> Result<Vec<Loaded>, Failed> {
+    async fn load(
+        &self,
+        selected: &Selected,
+        chapters: Option<Vec<u32>>,
+    ) -> Result<Vec<Loaded>, Failed> {
         let step = ProjectStep::Load(LoadStep { videos: selected.ids.clone(), chapters });
-        let (videos, ..) = self.step::<Vec<Either<Vec<Diagnostic>, LoadedVideo>>>(&step)?;
+        let (videos, ..) = self.step::<Vec<Either<Vec<Diagnostic>, LoadedVideo>>>(&step).await?;
         let language = self.project.declared.json.language;
         let checked = |(listed, loaded): (&ListedVideo, Either<_, LoadedVideo>)| {
             let mut loaded = loaded.result()?;
@@ -338,19 +337,20 @@ impl Checking {
     }
 
     /// Draws the thumbnail of the video `id`, and says whether it stopped the engine.
-    fn thumbnail_of(&self, id: &str) -> Result<(Thumbnail, bool), Failed> {
+    async fn thumbnail_of(&self, id: &str) -> Result<(Thumbnail, bool), Failed> {
         let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
-        let (ThumbnailDrawn { diagnostics, pictures, module }, bytes, last) = self.step(&step)?;
+        let (ThumbnailDrawn { diagnostics, pictures, module }, bytes, last) =
+            self.step(&step).await?;
         let scene = Scene::of(bytes, pictures).map(|scene| ThumbnailScene { scene, module });
         Ok((scene.ok_or(diagnostics), last))
     }
 
     /// Draws the thumbnails of the videos `ids`, and says whether one of them stopped the engine: the next ones then have no
     /// scene and no finding.
-    fn thumbnails(&self, ids: &[String]) -> Result<(Vec<Thumbnail>, bool), Failed> {
+    async fn thumbnails(&self, ids: &[String]) -> Result<(Vec<Thumbnail>, bool), Failed> {
         let mut drawn = Vec::new();
         for (at, id) in (1..).zip(ids) {
-            let (thumbnail, last) = self.thumbnail_of(id)?;
+            let (thumbnail, last) = self.thumbnail_of(id).await?;
             drawn.push(thumbnail);
             if last {
                 drawn.resize_with(ids.len(), || Err(vec![]));
@@ -362,26 +362,20 @@ impl Checking {
     }
 
     /// Loads the one video of `selected`, with only `chapters` when it has some.
-    fn load_one(
+    async fn load_one(
         &self,
         selected: &Selected,
         chapters: Option<Vec<u32>>,
     ) -> Result<LoadedVideo, Failed> {
-        let loaded = self.load(selected, chapters)?.into_iter().next();
+        let loaded = self.load(selected, chapters).await?.into_iter().next();
         let loaded = loaded.ok_or_else(|| Failed::Isolate("no video loaded".to_owned()))?;
         loaded.map_err(Failed::Problems)
     }
 
     /// Waits for the types: a command changes no file before they are correct.
-    fn may_change(&self) -> Result<(), Failed> {
-        let passes = self.first.ask(|scope| State::of(scope).all_types_pass());
-        if passes == Some(true) { Ok(()) } else { Err(ended()) }
-    }
-
-    /// Where the works of the drawing run.
-    fn works(&self) -> Works<'_> {
-        let ended = Box::new(|| self.own.ended());
-        Works { kept: &self.kept, run: self.own.run, ended }
+    async fn may_change(&self) -> Result<(), Failed> {
+        let passes = self.first.ask(|scope| State::of(scope).all_types_pass()).await;
+        if passes { Ok(()) } else { Err(Failed::Isolate("the run ended".to_owned())) }
     }
 
     /// What the code of the chapters wrote since the last call.
@@ -409,15 +403,15 @@ impl Checking {
     }
 
     /// `aula timeline`: the text, and whether it has no error.
-    fn timeline(&self, command: &Command) -> Result<CheckEnd, Failed> {
-        let selected = self.select(command.name, command.video.as_deref(), true)?;
+    async fn timeline(&self, command: &Command) -> Result<CheckEnd, Failed> {
+        let selected = self.select(command.name, command.video.as_deref(), true).await?;
         let count = selected.videos().next().map_or(0, |video| video.chapters);
         let plan = run_targets(count, &command.positional)?;
         let id = selected.one()?;
-        let loaded = self.load_one(&selected, plan.chapters.clone())?;
+        let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
         let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
-        let made = made_of(&steps, &self.narrator, video);
+        let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), ..) = made?;
         let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
@@ -496,7 +490,7 @@ impl Checking {
 
     /// The findings of the rules that run one time for all the videos, whose music beds are `beds`. Those of the whole
     /// project need a check of whole videos.
-    fn rules(
+    async fn rules(
         &self,
         selected: &Selected,
         beds: Vec<Option<String>>,
@@ -533,7 +527,7 @@ impl Checking {
         let videos = ids.iter().cloned().zip(beds).map(|(id, bed)| RulesVideo { id, bed });
         let step = RulesStep { videos: videos.collect(), facts: facts.as_ref() };
         let (RuleFindings { mut playlist, project: mut of_project }, ..) =
-            self.step(&ProjectStep::Rules(step))?;
+            self.step(&ProjectStep::Rules(step)).await?;
         if let Some(facts) = facts.filter(|_| !all) {
             // No finding is in a file that only another video loads.
             let files: HashSet<_> = facts.files.iter().map(|file| &file.place.file).collect();
@@ -577,10 +571,10 @@ impl Checking {
     }
 
     /// Loads the videos of `selected` and checks them at the same time.
-    fn project(&self, scope: &Scope<'_>, json: bool) -> Result<ProjectChecked, Failed> {
+    async fn project(&self, scope: &Scope<'_>, json: bool) -> Result<ProjectChecked, Failed> {
         let Scope { given, only, build } = scope;
         let whole = given.is_empty();
-        let selected = self.select(CommandName::Check, *only, !whole)?;
+        let selected = self.select(CommandName::Check, *only, !whole).await?;
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
         if *build == Some(BuildCheck::Site { only_aula: true }) {
@@ -599,10 +593,10 @@ impl Checking {
                 if whole {
                     self.told("drawing the thumbnails".to_owned(), false);
                 }
-                match self.load(&selected, plan.chapters) {
+                match self.load(&selected, plan.chapters).await {
                     Err(failed) if !whole => (vec![Err(problems(failed))], Default::default()),
                     Ok(loaded) if !whole => (loaded, Default::default()),
-                    loaded => (loaded?, self.thumbnails(&selected.ids)?),
+                    loaded => (loaded?, self.thumbnails(&selected.ids).await?),
                 }
             }
         };
@@ -615,7 +609,7 @@ impl Checking {
             vec![vec![]; loaded.len()]
         };
         let count = selected.ids.len();
-        let one = |id: &String, loaded: Loaded, parts, thumbnail: Option<ThumbnailScene>| {
+        let one = async |id: &String, loaded: Loaded, parts, thumbnail: Option<ThumbnailScene>| {
             let loaded = match loaded {
                 Ok(loaded) => loaded,
                 Err(problems) => return (Err(problems), Vec::new()),
@@ -623,7 +617,7 @@ impl Checking {
             let (first, video) = (self.first.clone(), id.clone());
             let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
             let steps = Steps::new(Arc::clone(&self.pool), id.clone(), Some(working));
-            let made = guarded(|| {
+            let made = guarded(async {
                 let plan = run_targets(loaded.last_chapter(), given)?;
                 let keeps = match build {
                     Some(BuildCheck::Cloud) => DrawKeeps::Files,
@@ -633,7 +627,7 @@ impl Checking {
                 let listed = selected.videos().find(|video| video.id == *id).cloned();
                 let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
                 let ((model, snapshot), text, cues) =
-                    made_of(&steps, &self.narrator.another(), video)?;
+                    made_of(&steps, &self.narrator, video).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
                 let written = listed.zip(kept).zip(thumbnail);
                 let said = snapshot.zip(written.as_ref());
@@ -651,32 +645,27 @@ impl Checking {
                     listed,
                     loaded,
                     text,
-                    cues,
+                    cues: Arc::new(cues),
                     thumbnail: thumbnail.scene,
                 });
                 Ok((model, said, written))
             });
-            (made.map_err(problems), steps.printed())
+            (made.await.map_err(problems), steps.printed())
         };
-        let ends: Vec<_> = thread::scope(|threads| {
-            let scenes =
-                thumbnails.into_iter().map(Result::ok).chain(std::iter::repeat_with(|| None));
-            let videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes);
-            let running: Vec<_> = (1..)
-                .zip(videos)
-                .map(|(at, (((id, loaded), parts), thumbnail))| {
-                    self.told(format!("checking {at}/{count} {id}"), false);
-                    let one = &one;
-                    (at, id, threads.spawn(move || one(id, loaded, parts, thumbnail)))
-                })
-                .collect();
-            let end = |(at, id, thread): (usize, &String, thread::ScopedJoinHandle<'_, _>)| {
-                let end = thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-                self.told(format!("checked {at}/{count} {id}"), false);
-                end
-            };
-            running.into_iter().map(end).collect()
+        let scenes = thumbnails.into_iter().map(Result::ok).chain(std::iter::repeat_with(|| None));
+        let of_videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes);
+        let running = (1..).zip(of_videos).map(|(at, (((id, loaded), parts), thumbnail))| {
+            self.told(format!("checking {at}/{count} {id}"), false);
+            one(id, loaded, parts, thumbnail)
         });
+        let mut running: FuturesOrdered<_> = running.collect();
+        let mut ends = Vec::with_capacity(count);
+        while let Some(end) = running.next().await {
+            ends.push(end);
+            let at = ends.len();
+            self.told(format!("checked {at}/{count} {}", selected.ids[at - 1]), false);
+        }
+        drop(running);
         let mut findings = Vec::new();
         let mut videos = Vec::new();
         let mut texts = Vec::new();
@@ -697,7 +686,8 @@ impl Checking {
                 }
             }
         }
-        let playlist = if stopped { vec![] } else { self.rules(&selected, beds, &placed, whole)? };
+        let playlist =
+            if stopped { vec![] } else { self.rules(&selected, beds, &placed, whole).await? };
         findings.extend(findings_of(None, None, &playlist));
         if warnings_are_errors {
             for (severity, _) in &mut findings {
@@ -717,7 +707,7 @@ impl Checking {
     }
 
     /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder.
-    fn of_command(
+    async fn of_command(
         mut self,
         cwd: &str,
         command: &Command,
@@ -730,21 +720,23 @@ impl Checking {
         self.graph =
             needs_all(command).then(|| FullGraph::new(Arc::clone(&self.project.loader.graph)));
         if let Some(out) = cloud {
-            let made = guarded(|| self.build_cloud(command, out));
+            let made = guarded(self.build_cloud(command, out)).await;
             return (made, self.take_printed());
         }
-        let made = guarded(|| match command.name {
-            CommandName::Timeline => self.timeline(command),
-            CommandName::Preview => self.preview(cwd, command),
-            CommandName::Export => self.export(cwd, command),
-            CommandName::Build => self.build(cwd, command),
-            _ => {
-                let only = command.video.as_deref();
-                let scope = Scope { given: &command.positional, only, build: None };
-                Ok(self.project(&scope, command.json)?.end)
+        let made = guarded(async {
+            match command.name {
+                CommandName::Timeline => self.timeline(command).await,
+                CommandName::Preview => self.preview(cwd, command).await,
+                CommandName::Export => self.export(cwd, command).await,
+                CommandName::Build => self.build(cwd, command).await,
+                _ => {
+                    let only = command.video.as_deref();
+                    let scope = Scope { given: &command.positional, only, build: None };
+                    Ok(self.project(&scope, command.json).await?.end)
+                }
             }
         });
-        (made, self.take_printed())
+        (made.await, self.take_printed())
     }
 }
 
@@ -767,7 +759,7 @@ fn not_imported(name: &str, module: &str) -> Diagnostic {
     .hint("import the file in the module that shows it")
 }
 
-/// Shows a line of the progress of the thread that works for `first`, or with `working` one that says only that the command
+/// Shows a line of the progress of the command that works for `first`, or with `working` one that says only that the command
 /// goes on.
 fn tell(first: &First, line: String, working: bool) {
     first.tell(move |scope| {
@@ -851,6 +843,7 @@ fn made(
     let steps = serve(scope, exports)?;
     let checking = Checking::new(scope, steps).map_err(failed)?;
     let command = command.clone();
-    let (made, printed) = on_thread(scope, move || checking.of_command(&cwd, &command, cloud))?;
+    let (made, printed) =
+        on_thread(scope, async move || checking.of_command(&cwd, &command, cloud).await)?;
     Ok((made.map_err(problems), printed))
 }
