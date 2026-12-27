@@ -10,10 +10,10 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
-use serde_json::value::RawValue;
+use serde_json::{Value, json};
 use url::{Position, Url};
 
-use crate::page::{Fields, NoFields, Once, PageObject, Props, fields};
+use crate::page::{Fields, Once, PageObject, Props, fields};
 use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
 use crate::reply::{Fault, Kind, Reply, away, redirect, shown};
 use crate::texts::{fields_of, read_texts};
@@ -435,7 +435,7 @@ impl<A: App> Inertia<A> {
     }
 
     /// The page at `href` with `errors`, for the visit `request` of an action.
-    async fn again(&self, app: &A, request: &Request, href: &str, errors: Box<RawValue>) -> Reply {
+    async fn again(&self, app: &A, request: &Request, href: &str, errors: Value) -> Reply {
         let url = match app.url().join(href) {
             Ok(url) => url,
             Err(error) => return error.into(),
@@ -450,7 +450,7 @@ impl<A: App> Inertia<A> {
         let request = Request { method: Method::GET, url, headers: request.headers.clone() };
         let mut reply = run(app.clone(), request, Asks::Again).await;
         if let Kind::Page { props, .. } = &mut reply.kind {
-            props.0.push(("errors".into(), errors));
+            props.insert("errors".into(), errors);
         }
         reply
     }
@@ -523,29 +523,24 @@ fn show(
     (mut props, mut once): (Fields, Option<Once>),
     url: &str,
 ) -> Result<Response, Fault> {
-    // `errors` is always there, and first.
-    let errors = match props.0.iter().position(|(name, _)| name == "errors") {
-        Some(at) => props.0.remove(at),
-        None => ("errors".into(), RawValue::from_string("{}".into())?),
-    };
-    props.0.insert(0, errors);
+    // `errors` is always there.
+    props.entry("errors".into()).or_insert_with(|| json!({}));
     // A partial reload: Inertia keeps the props that it did not ask for.
     if request.is_visit()
         && request.header("x-inertia-partial-component") == Some(component)
         && let Some(asked) = request.header("x-inertia-partial-data")
     {
-        props.0.retain(|(name, _)| name == "errors" || asked.split(',').any(|asked| asked == name));
+        props.retain(|name, _| name == "errors" || asked.split(',').any(|asked| asked == name));
         // The client keeps its old value here, so it must not get the new key.
-        once = once.filter(|once| props.0.iter().any(|(name, _)| name == once.prop));
+        once = once.filter(|once| props.contains_key(once.prop));
     }
     if let Some(once) = &once
         && request.keeps(&once.key)
     {
-        props.0.retain(|(name, _)| name != once.prop);
+        props.remove(once.prop);
     }
     let version = app.version();
-    let page =
-        PageObject { component, props, url, version, flash: NoFields {}, rescued_props: [], once };
+    let page = PageObject { component, props, url, version, once };
     let json = serde_json::to_string(&page)?;
     let vary = (VARY, HeaderValue::from_static("X-Inertia"));
     Ok(if request.is_visit() {

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE builds SET state = 'running', started_at = now()\n           WHERE id = (SELECT id FROM builds WHERE state = 'queued'\n               ORDER BY moved_at DESC NULLS LAST, queued_at, id LIMIT 1)\n             AND state = 'queued'\n             AND $1 > (SELECT COUNT(*) FROM builds WHERE state = 'running')\n           RETURNING id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::FLOAT8 AS \"waited!\"",
+  "query": "UPDATE builds SET state = 'running', started_at = now()\n           WHERE id = (SELECT id FROM builds WHERE state = 'queued'\n               ORDER BY moved_at DESC NULLS LAST, queued_at, id LIMIT 1)\n             AND state = 'queued'\n             AND $1 > (SELECT COUNT(*) FROM builds WHERE state = 'running')\n           RETURNING id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS \"waited!\"",
   "describe": {
     "columns": [
       {
@@ -61,7 +61,7 @@
       {
         "ordinal": 5,
         "name": "waited!",
-        "type_info": "Float8",
+        "type_info": "Int8",
         "origin": "Expression"
       }
     ],
@@ -79,5 +79,5 @@
       null
     ]
   },
-  "hash": "cf34f34ffac7fd476e01cf1c457c7dfc3a22d8cdc1c18fc6d8cb344d85ef6f99"
+  "hash": "a9cddae2136fa2b6f6d9357d30869aac68c25b43f8ef9d2a38fd4ba4bed710e4"
 }

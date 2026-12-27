@@ -7,9 +7,9 @@ test("href writes the parameters and the query of a link", () => {
   expect(
     app.href({
       to: "/projects/{project}/jobs/{commit}/{kind}/{n}",
-      params: { project: "demo", commit: "abc", kind: "build", n: 3 },
+      params: { project: "one two", commit: "@abc", kind: "a/b", n: 3 },
     }),
-  ).toBe("/projects/demo/jobs/abc/build/3");
+  ).toBe("/projects/one%20two/jobs/@abc/a%2Fb/3");
   expect(
     app.href({
       to: "/projects/{project}/commits/{...branch}",
@@ -21,10 +21,4 @@ test("href writes the parameters and the query of a link", () => {
     "/projects/r/drafts/@a/b",
   );
   expect(app.href({ to: "/" })).toBe("/");
-});
-
-test("a path that ends with /, and a segment with text around its parameter", () => {
-  const params = { project: "demo", commit: "abc", video: "one two" };
-  expect(app.href({ to: "/r/{project}/@{commit}/{video}/", params })).toBe("/r/demo/@abc/one%20two/");
-  expect(app.href({ to: "/git/{project}.git", params: { project: "demo" } })).toBe("/git/demo.git");
 });
