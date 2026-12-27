@@ -688,7 +688,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const listed = async (project: string, name: string): Promise<string> => {
     const { text } = await tool(bearer, "list", {});
     const all = text.split("\n");
-    const start = all.findIndex((line) => line.includes(` (${project}): `) && !line.startsWith(" "));
+    const start = all.findIndex((line) => line.includes(` (acme/${project}): `) && !line.startsWith(" "));
     if (start === -1) return "";
     // The lines of the project: up to the next line that is not indented (the next project).
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
@@ -2939,7 +2939,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await renamePlaylist.getByRole("button", { name: "Copy the prompt" }).click();
     await expect(renamePlaylist.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      "In the aula-cloud project “finance” (address: finance), rename the playlist “Finance” to “New name”. Show me the draft.",
+      "In the aula-cloud project “finance” (address: acme/finance), rename the playlist “Finance” to “New name”. Show me the draft.",
     );
     await page.keyboard.press("Escape");
     await expect(renamePlaylist).toBeHidden();
@@ -2959,7 +2959,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: onboarding), make the MP4 file of the video “Your First Week” with the tool export. Give me the link of the file when it is ready.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” with the tool export. Give me the link of the file when it is ready.",
     );
     await expect(download.getByRole("listitem")).toHaveCount(4);
     await page.keyboard.press("Escape");
@@ -2968,7 +2968,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(
-      "In the aula-cloud project “onboarding” (address: onboarding), remove the video “Your First Week”. Show me the draft.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), remove the video “Your First Week”. Show me the draft.",
     );
     expect(page.url()).toBe(ORG);
     await page.keyboard.press("Escape");
@@ -3508,7 +3508,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): no version yet");
     const again = await tool(bearer, "remote", { ...named, name: "Another name" });
     expect(again.refused).toBe(true);
-    expect(again.text).toContain("the project handbook exists already: call remote with no name");
+    expect(again.text).toContain("the project acme/handbook exists already: call remote with no name");
     await remoteGit(bearer, "handbook");
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): ");
   });
@@ -3626,7 +3626,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(shown.text).toContain(", archived, published): ");
     const refusedRemote = await tool(bearer, "remote", { address: "acme/onboarding" });
     expect(refusedRemote.refused).toBe(true);
-    expect(refusedRemote.text).toContain("the project onboarding is archived");
+    expect(refusedRemote.text).toContain("the project acme/onboarding is archived");
     const refusedPublish = await actionAs(session, "/acme/actions/draft/publish", "POST", {
       address: "onboarding",
       branch: "first-week",
@@ -3643,7 +3643,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     gitOk(onboarding, "commit", "-m", "after archive");
     const push = git(onboarding, "push", "origin", "first-week");
     expect(push.status).not.toBe(0);
-    expect(push.output).toContain("the repository onboarding is archived");
+    expect(push.output).toContain("the repository acme/onboarding is archived");
     const duplicate = await actionAs(session, "/acme/actions/project/create", "POST", {
       address: "onboarding",
       name: "Onboarding",
@@ -4014,10 +4014,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: "alice@example.com" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak ends its session with no page to confirm (the app sends client_id and
-    // post_logout_redirect_uri) and comes back to the home page of a person with no
-    // sign-in.
+    // post_logout_redirect_uri) and comes back to the first page of the app, which is of no organization.
     await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible({ timeout: 30_000 });
-    expect(page.url()).toBe(ORG);
+    expect(page.url()).toBe(`${APP}/`);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
@@ -4049,7 +4048,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
       }
       // A path that cannot exist needs no sign-in.
-      expect((await fetch(`${APP}/none`, { redirect: "manual" })).status).toBe(404);
+      expect((await fetch(`${APP}/none/none`, { redirect: "manual" })).status).toBe(404);
       // The server checks the sign-in before it reads the site: no cookie gets 403,
       // also for a site that does not exist.
       for (const path of [
