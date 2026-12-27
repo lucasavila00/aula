@@ -147,7 +147,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
     let thumbnail = &video.thumbnail;
     assert!(thumbnail.ends_with(".png") && video.files.contains(thumbnail), "{thumbnail}");
-    assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "acme/zoey"]);
+    assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["acme/zoey", "aula/george"]);
     // The one chapter has one paragraph, after its heading.
     for starts in video.starts.values() {
         let [chapter] = *starts.chapters else { panic!("{starts:?}") };
