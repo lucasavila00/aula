@@ -100,7 +100,7 @@ impl Earlier<'_> {
     fn is_there(&self, path: &str) -> Result<bool, String> {
         look(self.0, Path::new(path), true)
             .map(|found| found.is_some())
-            .map_err(|error| Failure::of_file(&error, &format!("stat '{path}'")).message)
+            .map_err(|error| Failure::of_file(&error, &format!("read {path}")).message)
     }
 }
 
@@ -111,7 +111,7 @@ impl out::Folder for Earlier<'_> {
         }
         match self.0.list(Path::new(folder)) {
             Ok(entries) => Ok(Some(entries.into_iter().map(|(name, _)| name).collect())),
-            Err(error) => Err(Failure::of_file(&error, &format!("scandir '{folder}'")).message),
+            Err(error) => Err(Failure::of_file(&error, &format!("list {folder}")).message),
         }
     }
 

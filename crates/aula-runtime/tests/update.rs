@@ -64,7 +64,8 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     // The code waits for the answer of npm: a command does not.
     let main = "export const provided = {};
         export async function serve(declared, host) {
-            while (!host.project.exists('node_modules/.cache/aula/update.json') && performance.now() < 5000)
+            const end = Date.now() + 5000;
+            while (!host.project.exists('node_modules/.cache/aula/update.json') && Date.now() < end)
                 await new Promise((resolve) => setTimeout(resolve, 5));
             const left = [{ severity: 'error', message: 'the command', stack: [], related: [] }];
             return async () => ({ value: { _tag: 'Left', left }, last: false });

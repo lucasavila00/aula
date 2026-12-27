@@ -2573,7 +2573,6 @@ impl Guest for Component {
                 message: t.message,
                 hint: t.hint,
                 frames: t.frames.iter().map(frame).collect(),
-                place: t.place.as_ref().map(convert::place),
                 own: t.diagnostic.map(convert::from_wit),
                 defined: t.defined.as_ref().map(convert::place),
             })
@@ -2588,9 +2587,6 @@ impl Guest for Component {
                 location: convert::location(&f.location),
             })
             .collect()
-    }
-    fn syntax_place(stack: String) -> Option<bindings::aula::engine::types::Location> {
-        aula_diagnostic::thrown::syntax_place(&stack).as_ref().map(convert::location)
     }
     fn ends_sentence(text: String) -> bool {
         aula_script::sentences::ends_sentence(&text)

@@ -95,8 +95,8 @@ V8 compiles the WebAssembly of the engine one time at each start, for all the is
 ### Limits
 
 Only `--isolation sandbox` has a limit of the memory and of the time of a command. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
-Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
-WebAssembly memories have no limit, as in Node.
+V8 chooses for the computer (4 GB with 16 GB of memory or more). The array buffers and the
+WebAssembly memories have no limit.
 
 ### Work on this crate
 

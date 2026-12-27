@@ -20,11 +20,9 @@ pub use picture::{Picture, probe_picture};
 pub use uses::{FileUse, extension, is_asset_file};
 pub use wav::{float_wav, speech_samples, stem_samples};
 
-/// `bytes` in MB (1024² bytes), with one decimal, rounded half up.
+/// `bytes` in MB (1024² bytes), with one decimal.
 fn megabytes(bytes: u64) -> String {
-    let mib = 1024 * 1024;
-    let tenths = (u128::from(bytes) * 20 + mib) / (2 * mib);
-    format!("{}.{}", tenths / 10, tenths % 10)
+    format!("{:.1}", bytes as f64 / f64::from(1024 * 1024))
 }
 
 #[cfg(test)]
@@ -36,8 +34,6 @@ mod tests {
         assert_eq!(megabytes(1024 * 1024), "1.0");
         assert_eq!(megabytes(1_049_000), "1.0");
         assert_eq!(megabytes(9_960_000), "9.5");
-        // 1.25 MB is a tie: it goes up, as JavaScript's toFixed does.
-        assert_eq!(megabytes(1024 * 1024 * 5 / 4), "1.3");
         assert_eq!(megabytes(10 * 1024 * 1024), "10.0");
     }
 }

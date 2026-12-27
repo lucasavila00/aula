@@ -65,7 +65,7 @@ The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing 
 what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. A run
 only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::cache_files`.
 
-An error has the code and the message that Node gives.
+An error has the text of Rust: `cannot read /a: No such file or directory (os error 2)`.
 
 #### The check of the types
 
@@ -200,9 +200,9 @@ text of reqwest with its causes. Many requests can run at the same time, and the
 `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
 the URL of each redirect.
 
-The trusted certificates are the list of Mozilla in `webpki-roots`. Node has the same list in its
-program. Neither reads the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
-a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
+The trusted certificates are the list of Mozilla in `webpki-roots`. aula does not
+read the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
+a PEM file of `Host::files` with more trusted certificates: a server decides both. With a
 file that it cannot use, the run writes a warning and goes on.
 
 These variables of `Env` send the requests through a proxy, by the rules of reqwest. The names in lower
@@ -221,7 +221,7 @@ case are first.
 
 | Limit | Value |
 | --- | --- |
-| The JavaScript heap of each isolate | That of Node on a computer with the memory `Program::memory` |
+| The JavaScript heap of each isolate | What V8 chooses for a computer with the memory `Program::memory` |
 | The time of one step | `Program::step`. It ends a run whose code has a loop with no end. |
 | The text of `console` in a run | 16 MB. The JSON of `--json` and the results of a command do not count. |
 
@@ -235,10 +235,10 @@ The time in which a step waits for native code, for a person or for another prog
 A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
 that has a defect. They do not stop code that attacks the runtime:
 
-- The array buffers, the WebAssembly memories and the memory of native code have no limit, as in Node.
+- The array buffers, the WebAssembly memories and the memory of native code have no limit.
 - The whole run has no time limit.
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
-  (`split("")` on a text of 268 million characters). Node does the same.
+  (`split("")` on a text of 268 million characters).
 
 So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
 `watch` of [`aula-daemon`](../aula-daemon).

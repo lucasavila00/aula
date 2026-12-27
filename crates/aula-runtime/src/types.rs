@@ -170,14 +170,12 @@ pub fn start(
     types: String,
     project: Arc<project::Project>,
 ) -> Result<Check, Failure> {
-    let failed = |what: &str| {
-        let what = what.to_owned();
-        move |error| Failure::of_file(&error, &what)
-    };
+    let failed = |work: String| move |error| Failure::of_file(&error, &work);
     let input = project.loader.input();
-    let root = files.real(Path::new(&input.root)).map_err(failed("realpath"))?;
+    let root =
+        files.real(Path::new(&input.root)).map_err(failed(format!("find {}", input.root)))?;
     // `tsc` finds the types of the language next to itself, with no link in the path.
-    let program = fs::canonicalize(tsc).map_err(failed("realpath"))?;
+    let program = fs::canonicalize(tsc).map_err(failed(format!("find {}", tsc.display())))?;
     let language = program.parent().unwrap_or(&program).to_owned();
     let written = iter::once((ENTRY, &input.entry))
         .chain(input.code.as_ref().map(|(path, text)| (&**path, text)))
@@ -185,7 +183,8 @@ pub fn start(
         .chain([(part_in(&language), PART.to_owned())])
         .collect();
     let folder = root.join(&input.folder);
-    let tsc = open.of(&folder, tsc, &root).map_err(failed("start the TypeScript of aula"))?;
+    let tsc =
+        open.of(&folder, tsc, &root).map_err(failed("start the TypeScript of aula".to_owned()))?;
     Ok(Check {
         tsc,
         reader: Reader::new(files, language, written, folder),

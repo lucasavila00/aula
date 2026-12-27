@@ -57,7 +57,7 @@ fn isolates_do_the_steps_of_a_run() {
 #[test]
 fn an_isolate_that_ended_gets_a_new_one() {
     let main = "
-        const isolate = [...crypto.getRandomValues(new Uint8Array(8))].join('-');
+        const isolate = Math.random();
         const ids = Array.from({ length: 12 }, (_, i) => `v${i}`);
         let count = 0;
         export const serve = () => steps(ids, (id) => {
@@ -127,7 +127,7 @@ fn an_isolate_has_only_the_functions_of_the_project() {
         let expected = serde_json::json!([[
             "highlight,project,wasm",
             "exists,load,mediaSize,name,place,readMedia",
-            "TextDecoder,TextEncoder,URL,clearTimeout,console,crypto,performance,queueMicrotask,setTimeout",
+            "TextDecoder,TextEncoder,URL,clearTimeout,console,queueMicrotask,setTimeout",
         ]]);
         assert_eq!(serde_json::Value::from(values(&output)), expected, "{first}");
     }

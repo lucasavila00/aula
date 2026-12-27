@@ -10,10 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use aula_diagnostic::Diagnostic;
-use aula_runtime::{
-    Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop, StepResult,
-};
+use aula_runtime::{Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop};
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
 const MEMORY: u64 = 256 << 20;
@@ -113,13 +110,6 @@ impl Host for TestHost {
     }
     fn stdin(&mut self) -> io::Result<String> {
         Ok(self.stdin.clone())
-    }
-    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
-        if dry_run {
-            return Err(io::Error::other("this host does not install"));
-        }
-        let failed = Diagnostic::error("no").code("install-failed").hint("do it");
-        Ok(StepResult { lines: vec![format!("{folder} {version}")], failed: vec![failed] })
     }
     fn stopping(&mut self) -> io::Result<bool> {
         Ok(false)

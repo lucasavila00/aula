@@ -308,8 +308,8 @@ pub fn start<F: Future<Output = ()> + Send + 'static>(
     }
 }
 
-/// The client of a run, with the proxies of its variables and the certificates of `NODE_EXTRA_CA_CERTS`. As
-/// Node, it warns about a file that it cannot use, and goes on.
+/// The client of a run, with the proxies of its variables and the certificates of `NODE_EXTRA_CA_CERTS`. It
+/// warns about a file that it cannot use, and goes on.
 pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
     let mut extra = RootCertStore::empty();
     let variables = host.env().variables;
@@ -320,7 +320,8 @@ pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Fail
             Err(why) => {
                 let warning =
                     format!("Warning: Ignoring extra certs from `{path}`, load failed: {why}\n");
-                host.stderr(&warning).map_err(|error| Failure::of_file(&error, "write"))?;
+                host.stderr(&warning)
+                    .map_err(|error| Failure::of_file(&error, "write to stderr"))?;
             }
         }
     }

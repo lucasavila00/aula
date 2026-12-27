@@ -13,15 +13,12 @@ export interface Clock {
 }
 export type ClockCapability = Capability<"clock", Clock>;
 
-/** The network: the part of `fetch` that aula uses. A request with a `method` and a `body` is the
- * request of `aula narrate` to the narration service of the host: only the CLI sends one. */
+/** The network: the part of `fetch` that aula uses. */
 export type Http = (
   url: string,
   init?:
     | {
         readonly headers?: Record<string, string> | null | undefined;
-        readonly method?: "GET" | "POST" | "PUT" | null | undefined;
-        readonly body?: Uint8Array<ArrayBuffer> | string | null | undefined;
         /** Stops the request. */
         readonly signal?: AbortSignal | null | undefined;
         /** `no-store`: the request does not read or write the HTTP cache of the browser. */

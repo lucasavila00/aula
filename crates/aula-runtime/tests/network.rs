@@ -246,11 +246,11 @@ fn the_variable_of_node_gives_more_certificates() {
     );
     assert_eq!(ran(None), (unknown.clone(), String::new()));
     assert_eq!(ran(Some(&own)), ("HTTP 500: ok".to_owned(), String::new()));
-    // The files of the caller: the code of a server names no other file. Node warns with this text.
+    // The files of the caller: the code of a server names no other file.
     for (path, why) in [
-        (&folder.join("none.pem"), "ENOENT: no such file or directory, open"),
+        (&folder.join("none.pem"), "cannot read "),
         (&broken, "invalid peer certificate"),
-        (&PathBuf::from("/etc/hosts"), "EACCES: permission denied, open"),
+        (&PathBuf::from("/etc/hosts"), "cannot read "),
     ] {
         let (text, warning) = ran(Some(path));
         assert_eq!(text, unknown);

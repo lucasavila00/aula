@@ -75,7 +75,7 @@ test("the command writes only in its folders", LIMITS, async () => {
   const outside = made.at("outside.png");
   const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
   const drawn = await made.run("sandbox", ["draw", outside], made.cwd, code);
-  expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("EACCES") });
+  expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("the path is outside the folders of the run") });
   await expect(fs.access(outside)).rejects.toThrow("ENOENT");
 });
 
@@ -93,7 +93,7 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
       env: { ...NO_PROGRAMS, AULA_CACHE },
     });
   const drawn = await run(["draw", path.join(cache, "new.png")], cache);
-  expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("EACCES") });
+  expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("the run only reads this folder") });
   expect(await fs.readdir(cache)).toEqual(hosted);
   expect(await run(["timeline"], cache)).toMatchObject({ code: 0, stderr: "" });
   const kept = (await fs.readdir(cache)).filter((name) => !hosted.includes(name));

@@ -1493,8 +1493,7 @@ interface engine {
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
   estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
   /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
-  /// text in `message`). `frames` are its frames as the host maps and names them, the innermost first, with the frames that are not user code left out. `place`
-  /// is the place on the first line of its stack (`syntax-place`), named by the host. `diagnostic` is
+  /// text in `message`). `frames` are its frames as the host maps and names them, the innermost first, with the frames that are not user code left out. `diagnostic` is
   /// the engine's own diagnostic (an engine rule, an `AulaError`), and `defined` the place of an
   /// `AulaError` with no place of its own.
   record thrown {
@@ -1503,7 +1502,6 @@ interface engine {
     message: string,
     hint: option<string>,
     frames: list<frame>,
-    place: option<location>,
     diagnostic: option<diagnostic>,
     defined: option<location>,
   }
@@ -1511,12 +1509,9 @@ interface engine {
   /// chapter file `chapter-file` (as the host names it), with the frames before it as its stack,
   /// and one `caused by:` line for each cause.
   thrown-diagnostic: func(chain: list<thrown>, chapter-file: string) -> diagnostic;
-  /// The frames of the text of a stack (V8, SpiderMonkey, JavaScriptCore), the innermost first,
+  /// The frames of the text of a stack of V8, the innermost first,
   /// with `file:` URLs as paths.
   stack-frames: func(stack: string) -> list<frame>;
-  /// The place that a module loader names on the first line of a stack (a syntax error of an
-  /// imported module), column 0.
-  syntax-place: func(stack: string) -> option<location>;
   /// True when `text` ends a sentence (the rule of crates/aula-script): its last word ends with
   /// `.`, `!`, `?` or `…`, with closing marks after it allowed.
   ends-sentence: func(text: string) -> bool;

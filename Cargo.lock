@@ -257,6 +257,7 @@ dependencies = [
  "aula-daemon-contract",
  "aula-diagnostic",
  "aula-runtime",
+ "aula-site",
  "libmimalloc-sys",
  "mimalloc",
  "nix",

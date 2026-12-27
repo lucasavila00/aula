@@ -1,15 +1,14 @@
 //! `aula install`: puts the packages of aula in a folder, with the package manager on `PATH`, writes the small files of a
 //! new folder, and links the skills of `@beff/aula-method`.
 
-use std::io::{self, ErrorKind};
+use std::io::ErrorKind;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use aula_contract::INSTALL_COMMAND;
 use aula_diagnostic::Diagnostic;
-use aula_runtime::{Disk, Files, Kind, StepResult, TSCONFIG, error_text};
-use nix::errno::Errno;
+use aula_runtime::{Disk, Files, Kind, TSCONFIG};
 
 /// The disk, with the umask of the person.
 const DISK: Disk = Disk { umask: 0 };
@@ -34,6 +33,14 @@ const PACKAGE_JSON: &str = "{\n  \"type\": \"module\"\n}\n";
 
 /// The `.gitignore` of a new folder.
 const GITIGNORE: &str = "node_modules/\n";
+
+/// What `aula install` did.
+pub struct StepResult {
+    /// The lines to print.
+    pub lines: Vec<String>,
+    /// The error of each step that failed, with its hint.
+    pub failed: Vec<Diagnostic>,
+}
 
 /// Installs aula at `version` in `folder`, an absolute path: the lines and the errors of the steps. A step that fails
 /// does not stop the others. With `dry_run`, it changes nothing and gives what it would do.
@@ -93,7 +100,7 @@ impl Install<'_> {
         let hint = format!("ask the person to allow writes to {}", self.folder.display());
         self.step(&format!("write {name}"), hint, || {
             make_parent(&file)?;
-            told(DISK.write(&file, text.as_bytes()), || format!("open '{}'", file.display()))
+            DISK.write(&file, text.as_bytes()).map_err(|error| error.to_string())
         });
     }
 
@@ -116,8 +123,7 @@ impl Install<'_> {
     /// Links each skill of the installed `@beff/aula-method`.
     fn skills(&mut self) {
         let skills = self.folder.join(SKILLS);
-        let listed = told(DISK.list(&skills), || format!("scandir '{}'", skills.display()));
-        let mut skills = match listed {
+        let mut skills = match DISK.list(&skills) {
             Ok(skills) => skills,
             Err(_) if self.dry_run => {
                 let folders = SKILL_FOLDERS.join(" and ");
@@ -126,11 +132,11 @@ impl Install<'_> {
                 ));
                 return;
             }
-            Err(reason) => {
+            Err(error) => {
                 let hint = format!(
                     "@beff/aula-method is not installed: fix the errors above and run {INSTALL_COMMAND} again"
                 );
-                return self.fail(format!("cannot read the skills in {SKILLS}: {reason}"), hint);
+                return self.fail(format!("cannot read the skills in {SKILLS}: {error}"), hint);
             }
         };
         skills.retain(|(_, kind)| *kind == Kind::Folder);
@@ -159,14 +165,12 @@ impl Install<'_> {
         );
         let removed = found.is_none()
             || self.step(&format!("remove {name}"), hint.clone(), || {
-                told(DISK.remove_file(&at), || format!("unlink '{}'", at.display()))
+                DISK.remove_file(&at).map_err(|error| error.to_string())
             });
         if removed {
             self.step(&text, hint, || {
                 let target = relative(make_parent(&at)?, &target);
-                told(symlink(&target, &at), || {
-                    format!("symlink '{}' -> '{}'", target.display(), at.display())
-                })
+                symlink(&target, &at).map_err(|error| error.to_string())
             });
         }
     }
@@ -185,38 +189,25 @@ fn exists(path: &Path) -> bool {
     DISK.stat(path, false).is_ok()
 }
 
-/// Runs a command of the package manager in `folder`, with its output on the output of this program. The error is
-/// in the words of Node.
+/// Runs a command of the package manager in `folder`, with its output on the output of this program.
 fn start(command: &str, args: &[String], folder: &Path) -> Result<(), String> {
     let ended = Command::new(command).args(args).current_dir(folder).stdin(Stdio::null()).status();
     match ended {
         Ok(status) if status.success() => Ok(()),
-        // A signal gives no code.
-        Ok(status) => Err(format!("it stopped with exit code {}", status.code().unwrap_or(1))),
+        Ok(status) => Err(status.to_string()),
         Err(error) if error.kind() == ErrorKind::NotFound => {
             Err(format!("{command} is not on the PATH"))
         }
-        Err(error) => {
-            let code = error.raw_os_error().map(Errno::from_raw);
-            let why = code.map_or_else(|| error.to_string(), |code| format!("{code:?}"));
-            Err(format!("cannot run {command}: spawn {command} {why}"))
-        }
+        Err(error) => Err(error.to_string()),
     }
 }
 
 /// Makes the folder of `path`, and gives it.
 fn make_parent(path: &Path) -> Result<&Path, String> {
     let parent = path.parent().unwrap_or(Path::new("/"));
-    told(DISK.make_folder(parent), || {
-        // The first folder that is not there is the one that failed.
-        let failed = parent.ancestors().take_while(|folder| !folder.exists()).last();
-        format!("mkdir '{}'", failed.unwrap_or(parent).display())
-    })?;
+    DISK.make_folder(parent)
+        .map_err(|error| format!("cannot make the folder {}: {error}", parent.display()))?;
     Ok(parent)
-}
-
-fn told<T>(result: io::Result<T>, call: impl Fn() -> String) -> Result<T, String> {
-    result.map_err(|error| error_text(&error, &call()))
 }
 
 /// The path `to` from the folder `from`. Both are absolute and have no `..`.

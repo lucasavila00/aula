@@ -36,8 +36,7 @@
 //! ## What the code can use
 //!
 //! The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
-//! `TextDecoder` (UTF-8 and UTF-16), `URL` (read-only), `performance.now`, `setTimeout`,
-//! `clearTimeout`, `queueMicrotask`, `crypto.getRandomValues` and `crypto.subtle.digest` (SHA-256). An
+//! `TextDecoder` (only UTF-8), `URL` (only `href`), `setTimeout`, `clearTimeout` and `queueMicrotask`. An
 //! import finds only the modules of the caller and those of the open project: any other import is an error that names it.
 //!
 //! A module is the only code: `eval` and `new Function` throw an error. There is no `SharedArrayBuffer` and no `Atomics`.
@@ -64,7 +63,7 @@
 //! what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. A run
 //! only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::cache_files`.
 //!
-//! An error has the code and the message that Node gives.
+//! An error has the text of Rust: `cannot read /a: No such file or directory (os error 2)`.
 //!
 //! ### The check of the types
 //!
@@ -199,9 +198,9 @@
 //! `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
 //! the URL of each redirect.
 //!
-//! The trusted certificates are the list of Mozilla in `webpki-roots`. Node has the same list in its
-//! program. Neither reads the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
-//! a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
+//! The trusted certificates are the list of Mozilla in `webpki-roots`. aula does not
+//! read the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
+//! a PEM file of `Host::files` with more trusted certificates: a server decides both. With a
 //! file that it cannot use, the run writes a warning and goes on.
 //!
 //! These variables of `Env` send the requests through a proxy, by the rules of reqwest. The names in lower
@@ -220,7 +219,7 @@
 //!
 //! | Limit | Value |
 //! | --- | --- |
-//! | The JavaScript heap of each isolate | That of Node on a computer with the memory `Program::memory` |
+//! | The JavaScript heap of each isolate | What V8 chooses for a computer with the memory `Program::memory` |
 //! | The time of one step | `Program::step`. It ends a run whose code has a loop with no end. |
 //! | The text of `console` in a run | 16 MB. The JSON of `--json` and the results of a command do not count. |
 //!
@@ -234,10 +233,10 @@
 //! A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
 //! that has a defect. They do not stop code that attacks the runtime:
 //!
-//! - The array buffers, the WebAssembly memories and the memory of native code have no limit, as in Node.
+//! - The array buffers, the WebAssembly memories and the memory of native code have no limit.
 //! - The whole run has no time limit.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
-//!   (`split("")` on a text of 268 million characters). Node does the same.
+//!   (`split("")` on a text of 268 million characters).
 //!
 //! So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
 //! `watch` of [`aula-daemon`](../aula-daemon).
@@ -303,26 +302,15 @@ use std::time::Duration;
 
 pub use alone::host_call;
 pub use files::{Disk, Files, Folders, Kind};
-pub use host::{Either, error_text};
+pub use host::Either;
 pub use hosted::asset_cache;
 pub use kept::{Kept, RunStop};
 
 use aula_command::Command;
-use aula_diagnostic::Diagnostic;
-use serde::Serialize;
 
 /// The `tsconfig.json` with which aula checks the types of the videos. `aula install` writes it in a new folder, for the
 /// editor.
 pub const TSCONFIG: &str = include_str!("video-tsconfig.json");
-
-/// What `aula install` did.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct StepResult {
-    /// The lines to print.
-    pub lines: Vec<String>,
-    /// The error of each step that failed, with its hint.
-    pub failed: Vec<Diagnostic>,
-}
 
 /// A program: its code, and what a run of it gets from the process.
 #[derive(Clone, Debug)]
@@ -334,7 +322,7 @@ pub struct Program<'a> {
     pub entry: &'a str,
     /// The version of aula.
     pub version: &'a str,
-    /// The memory of the computer in bytes. The JavaScript heap of each isolate has the limit that Node has on such a
+    /// The memory of the computer in bytes. The JavaScript heap of each isolate has the limit that V8 chooses for such a
     /// computer.
     pub memory: u64,
     /// The most time of one step: what the code of the first isolate does from one wait to the next one, or what each
@@ -409,13 +397,6 @@ pub trait Host {
     ///
     /// The read fails, or this host has no stdin.
     fn stdin(&mut self) -> io::Result<String>;
-    /// Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
-    /// step that failed. With `dry_run`, it changes nothing and gives what it would do.
-    ///
-    /// # Errors
-    ///
-    /// This host does not install.
-    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult>;
     /// Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
     /// process: the run ends its work.
     ///
