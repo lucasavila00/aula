@@ -17,7 +17,7 @@ import { test, waitForPage } from "../test.ts";
 //
 // For each frame, the test checks two things:
 //
-// 1. The canvas of the player is its baseline of this browser (`toHaveScreenshot`), in
+// 1. The canvas of the player is its baseline of this browser (`toMatchSnapshot`), in
 //    golden.spec.ts-snapshots/. The baselines are made on Linux, by CI.
 // 2. The canvas and the export's golden frame have the same pixels, within a small bound: the
 //    player draws with Canvas 2D and the export with vello_cpu, so the edges of the shapes and the
@@ -194,12 +194,36 @@ test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 /** The frames of each example, in the order of frames.json. */
 const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
 
+/** The paint worker of the page. */
+function paintWorker(page: Page) {
+  const worker = page.workers().find((one) => one.url().includes("paint-worker"));
+  if (worker == null) throw new Error("the page has no paint worker");
+  return worker;
+}
+
+/** The worker side: keeps the canvas of the stage, as `stageCanvas`. The last step of each paint is a copy to the stage
+ * (aula-player's render/stage.ts). */
+function keepStage({ width, height }: { width: number; height: number }): void {
+  const contexts = OffscreenCanvasRenderingContext2D.prototype;
+  const drawImage = new Proxy(Reflect.get(contexts, "drawImage"), {
+    apply: (draw, context: OffscreenCanvasRenderingContext2D, args) => {
+      const { canvas } = context;
+      if (canvas.width === width && canvas.height === height) Reflect.set(self, "stageCanvas", canvas);
+      Reflect.apply(draw, context, args);
+    },
+  });
+  Object.defineProperty(contexts, "drawImage", { value: drawImage });
+}
+
 /** Opens the video `example` of `server` with a player of `width`×`height` pixels. */
 async function openStage(page: Page, server: string, example: string, width: number, height: number): Promise<void> {
   await page.addInitScript(PAGE);
   await page.addInitScript(watchPaints);
   await page.goto(`${server}${example}/`);
   await page.addStyleTag({ content: stageStyle(width, height) });
+  const canvas = page.locator(".stage > canvas.frame");
+  await expect(canvas).toHaveAttribute("data-textures-ready", "true", { timeout: 60_000 });
+  await paintWorker(page).evaluate(keepStage, { width, height });
 }
 
 /** Waits until the paint worker has the bitmaps of the pictures of `golden`'s chapter, for the size of the player. */
@@ -211,22 +235,25 @@ async function waitForPictures(page: Page, golden: Golden): Promise<void> {
   await expect(canvas).toHaveAttribute("data-textures-ready", "true", { timeout: 60_000 });
 }
 
-/** Waits until the browser has the last picture of the paint worker. The answer of the worker says that it painted. WebKit
- * gives the picture to the page at the next animation frame of the worker, which is late when the worker has other work:
- * until then, the canvas shows the picture before. The second frame comes after the picture of the first one. */
-async function waitForScreen(page: Page): Promise<void> {
-  const worker = page.workers().find((one) => one.url().includes("paint-worker"));
-  if (worker == null) throw new Error("the page has no paint worker");
-  await worker.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            done();
-          });
-        });
-      }),
-  );
+/** The picture on the stage, as a PNG file. The paint worker gives it, not a screenshot: a screenshot of WebKit can show
+ * the canvas of a worker empty or with an old picture, while the screen has the right one. */
+async function stagePicture(page: Page): Promise<Buffer> {
+  const canvas = page.locator(".stage > canvas.frame");
+  await expect(canvas).toBeVisible();
+  // The bars around the picture are clear: the colour of the player is behind them.
+  const background = await page.locator(".player").evaluate((player) => getComputedStyle(player).backgroundColor);
+  const picture = await paintWorker(page).evaluate(async (color) => {
+    const stage: OffscreenCanvas = Reflect.get(self, "stageCanvas");
+    const copy = new OffscreenCanvas(stage.width, stage.height);
+    const context = copy.getContext("2d");
+    if (context == null) throw new Error("the worker has no Canvas 2D");
+    context.fillStyle = color;
+    context.fillRect(0, 0, copy.width, copy.height);
+    context.drawImage(stage, 0, 0);
+    const file = await copy.convertToBlob({ type: "image/png" });
+    return [...new Uint8Array(await file.arrayBuffer())];
+  }, background);
+  return Buffer.from(picture);
 }
 
 // One page for each example: it opens the video one time, and each frame of
@@ -260,7 +287,6 @@ for (const [example, frames] of EXAMPLES) {
         await showFrame(page, golden.chapter, golden.frame);
         const canvas = page.locator(".stage > canvas.frame");
         await waitForPictures(page, golden);
-        await waitForScreen(page);
         expect(await canvas.boundingBox()).toEqual({
           x: expect.any(Number),
           y: expect.any(Number),
@@ -269,10 +295,11 @@ for (const [example, frames] of EXAMPLES) {
         });
 
         // 1. The baseline of this browser.
-        await expect(canvas).toHaveScreenshot(`${golden.name}.png`, { threshold: 0, maxDiffPixels: 0 });
+        const picture = await stagePicture(page);
+        expect(picture).toMatchSnapshot(`${golden.name}.png`, { threshold: 0, maxDiffPixels: 0 });
 
         // 2. The export's golden frame.
-        const shown = await pixels(page, await canvas.screenshot());
+        const shown = await pixels(page, picture);
         const exported = await pixels(page, readFileSync(fileURLToPath(new URL(`${golden.name}.png`, GOLDEN))));
         expect(shown).toHaveLength(WIDTH * HEIGHT * 4);
         expect(exported).toHaveLength(WIDTH * HEIGHT * 4);
@@ -317,10 +344,9 @@ for (const { name, golden: of, width, height, caption, shows } of IN_STRIPS) {
     await showFrame(page, golden.chapter, golden.frame);
     await waitForPictures(page, golden);
     await expect(page.locator("main .caption-text")).toHaveText(caption ? /\S/u : "");
-    await waitForScreen(page);
     const canvas = page.locator(".stage > canvas.frame");
     await expect(canvas).toHaveAttribute("width", String(width));
     await expect(canvas).toHaveAttribute("height", String(height));
-    await expect(canvas).toHaveScreenshot(`${name}.png`, { threshold: 0, maxDiffPixels: 0 });
+    expect(await stagePicture(page)).toMatchSnapshot(`${name}.png`, { threshold: 0, maxDiffPixels: 0 });
   });
 }
