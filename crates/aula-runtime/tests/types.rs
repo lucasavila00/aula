@@ -132,7 +132,7 @@ fn check(
     host.cwd = folder.display().to_string();
     let unused = serde_json::to_string(unused).expect("JSON");
     let modules = steps::modules(&format!(
-        "const at = (id, file) => ({{ id, linkId: null, playlist: 'all', place: {{ file, line: 1, col: 1 }}, chapters: 1, voices: [] }});
+        "const at = (id, file) => ({{ id, linkId: null, playlist: 'all', place: {{ file, line: 1, col: 1 }}, chapters: 1, narrator: 'aula/george' }});
         const videos = [at('v', '{used}'), ...{unused}.map((file, i) => at(`other-${{i}}`, file))];
         export const serve = async (declared, host) => {{
             const {{ __aulaTheme }} = await host.project.load();
