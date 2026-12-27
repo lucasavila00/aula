@@ -10,6 +10,7 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
+import type { Duplex } from "node:stream";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { promisify } from "node:util";
 
@@ -99,6 +100,7 @@ const inContainer = (url: string) => url.replace("127.0.0.1", "host.docker.inter
  * Something on a computer of CI can have the port 443. */
 async function vmProxy(caddyPort: () => string) {
   const server = createServer();
+  const sockets = new Set<Duplex>();
   server.on("connect", (request, socket, head: Buffer) => {
     const { hostname, port } = new URL(`https://${request.url ?? ""}`);
     const isVm = hostname.endsWith(HOST);
@@ -107,10 +109,18 @@ async function vmProxy(caddyPort: () => string) {
       there.write(head);
       there.pipe(socket).pipe(there);
     });
+    sockets.add(socket.on("close", () => there.destroy()));
     there.on("error", () => socket.destroy());
     socket.on("error", () => there.destroy());
   });
-  return listening(server);
+  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  return {
+    url,
+    [Symbol.asyncDispose]: async () => {
+      for (const socket of sockets) socket.destroy();
+      await close();
+    },
+  };
 }
 
 /** The folder of the VM, with its files. `fakes` are the CDN and npm. */
@@ -241,7 +251,9 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
   let caddyPort = "";
   await using proxy = await vmProxy(() => caddyPort);
   setGlobalProxyFromEnv({ https_proxy: proxy.url });
-  const newContext = () => browser.newContext({ ignoreHTTPSErrors: true, proxy: { server: proxy.url } });
+  // Not for 127.0.0.1, which has the callback of the MCP client. Chromium asks no proxy for `.localhost` without `<-loopback>`.
+  const browserProxy = { server: proxy.url, bypass: "<-loopback>,127.0.0.1" };
+  const newContext = () => browser.newContext({ ignoreHTTPSErrors: true, proxy: browserProxy });
   const isReady = () => expect.poll(async () => (await fetch(`${APP}/health`)).status, { timeout: 60_000 }).toBe(200);
   const watch = `${APP}/${ORG}/v/ITzFgZG3dHjaoMiy0VBbgA`;
   /** Anyone plays the public link. */
@@ -268,7 +280,8 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await compose("up", "--detach", "--wait");
     await isReady();
     // aula trusts only the certificates of the internet, so a build cannot download the voice from this app.
-    for (const file of findVoice()) await compose("cp", dirname(file), "aula-cloud-git-build:/builds/cache/");
+    await compose("exec", "-T", "aula-cloud-git-build", "mkdir", "-p", "/builds/cache/cdn");
+    for (const file of findVoice()) await compose("cp", dirname(file), "aula-cloud-git-build:/builds/cache/cdn/");
   });
 
   await using person = await newContext();
@@ -304,7 +317,8 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
       gitOk(project, "config", name, value);
     gitOk(project, "add", ".");
     gitOk(project, "commit", "--quiet", "--message", "First video");
-    gitOk(project, "push", "--quiet", `${APP}/${ORG}/git/first.git`, "bia-first");
+    // Not `gitOk`: the proxy is in this process.
+    await run("git", "-C", project, "push", "--quiet", `${APP}/${ORG}/git/first.git`, "bia-first");
     const commit = gitOk(project, "rev-parse", "HEAD");
     let list = "";
     await expect(async () => {

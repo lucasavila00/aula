@@ -124,6 +124,20 @@ To remove a person, set **Enabled** to off on their page in **Users**. They lose
 
 After a change of `aula-cloud.jsonc`, run `docker compose restart aula-cloud-bff aula-cloud-git-build`.
 
+## The memory
+
+The settings let two builds or exports run at the same time, with 2 GiB for each. The other 4 GiB are for the servers and the system. This is what the test of this page measured, with the files that Linux keeps in memory:
+
+| The server | Its most memory |
+| --- | --- |
+| Keycloak | 0.9 GiB. Its limit in `compose.yaml` is 1 GiB. |
+| Postgres | 0.2 GiB |
+| Caddy, the S3 server and the frontend server together | 0.1 GiB |
+| The git + build server at rest | Less than 0.1 GiB |
+| The git + build server in a build of one short video | 0.7 GiB |
+
+A large project uses more. When a build stops because of the memory, its error names the setting `limits.maxMemoryGigabytes`. [The memory of the server](install.md#the-memory-of-the-server) says how to choose the two settings.
+
 ## Make a backup now
 
 ```bash
