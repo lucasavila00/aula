@@ -12,8 +12,9 @@ use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
 use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, read};
-use aula_results::{Disk, EVERY, clean, storage};
+use aula_results::folders;
 use aula_runtime::{Kept, RunStop, asset_cache};
+use cached_jobs::{CLEAN_EVERY, Disk, clean};
 
 use crate::commands::{Commands, Writer, answer};
 use crate::log::Log;
@@ -269,13 +270,13 @@ fn keep_clean(shared: &Arc<Shared>, cache: PathBuf, config: PathBuf) {
         loop {
             // With a wrong file, it removes nothing: the person can want to keep more than the limits of aula do.
             let cleaned = Config::read(&config).and_then(|config| {
-                let storage = storage(&cache, &config.cache.or_built_in());
-                clean(&storage, (of_job.daemon.now)(), &Disk)
+                let folders = folders(&cache, &config.cache.or_built_in());
+                clean(&folders, (of_job.daemon.now)(), &Disk)
             });
             if let Err(error) = cleaned {
                 of_job.log.line(&format!("the cleaning of the asset cache: {error}"));
             }
-            thread::sleep(EVERY);
+            thread::sleep(CLEAN_EVERY);
         }
     });
     if let Err(error) = started {

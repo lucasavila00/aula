@@ -179,9 +179,9 @@
 //! A command first gets the model files that it needs, as each other hosted file.
 //!
 //! The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-//! not: `aula-speech/` and `aula-measured/`. `aula-results` cleans these folders.
+//! not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of these folders, and `cached-jobs` cleans them.
 //! Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
-//! (`src/results.rs`). So the asset cache must be on a file system with locks.
+//! (`cached-jobs`). So the asset cache must be on a file system with locks.
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
 //!
 //! `aula check` needs no sound: the voice predicts the time of each sentence. `Kept` has these times in memory (`src/times.rs`), so
@@ -354,7 +354,6 @@ mod peaks;
 mod platform;
 mod player;
 mod project;
-mod results;
 mod run;
 mod runner;
 mod speech_server;

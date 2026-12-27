@@ -1,6 +1,6 @@
 [package]
 name = "aula-results"
-description = "Where aula keeps the results of its work (the speech and its times), and the job that cleans these folders."
+description = "Where aula keeps the results of its work (the speech and its times), and how large these folders can be."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-contract.workspace = true
+cached-jobs.workspace = true
 serde = { version = "1", features = ["derive"] }
 
 [lints]

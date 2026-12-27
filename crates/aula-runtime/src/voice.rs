@@ -24,15 +24,16 @@ use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
+use cached_jobs::{Claim, claim, free};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use crate::chapters::Failed;
+use crate::files::of_results;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
 use crate::order::Order;
-use crate::results::{Claim, Found, claim, free};
 use crate::run::State;
 use crate::runner::{Runner, in_order};
 use crate::{Files, Host};
@@ -182,6 +183,14 @@ pub struct Voice {
     pub files: Arc<dyn Files>,
 }
 
+/// A result at one moment.
+enum Found<T> {
+    /// It is there.
+    Here(T),
+    /// Another program or another piece of work makes it.
+    Taken,
+}
+
 fn problem(failure: Failure) -> Diagnostic {
     Diagnostic::error(failure.message)
 }
@@ -220,11 +229,11 @@ impl Voice {
         path: &Path,
         sentence: &SpokenSentence,
     ) -> Result<Found<SentenceSpeech>, Diagnostic> {
-        let bytes = match claim(&self.files, path).map_err(problem)? {
+        let bytes = match claim(&of_results(&self.files), path).map_err(Diagnostic::error)? {
             Claim::Here(bytes) => bytes,
             Claim::Own(making) => {
                 let bytes = self.speech(sentence)?.speech.to_bytes();
-                making.keep(&bytes).map_err(problem)?;
+                making.keep(&bytes).map_err(Diagnostic::error)?;
                 bytes
             }
             Claim::Taken => return Ok(Found::Taken),
@@ -357,7 +366,9 @@ impl Narrator {
             let own = Arc::clone(&work);
             match self.run(order, move |voice| voice.sentence(&own.0, &own.1)).await? {
                 Found::Here(speech) => return Ok(speech),
-                Found::Taken => free(&self.voice.files, &work.0).await?,
+                Found::Taken => {
+                    free(&of_results(&self.voice.files), &work.0).await.map_err(Failure::from)?
+                }
             }
         }
     }
@@ -390,7 +401,9 @@ impl Narrator {
                 }
                 loop {
                     let turn = self.turns.acquire().await.map_err(|error| failed(&error))?;
-                    let making = match claim(&voice.files, &file)? {
+                    let making = match claim(&of_results(&voice.files), &file)
+                        .map_err(Failure::from)?
+                    {
                         Claim::Here(bytes) => {
                             done(sentences.len());
                             return Ok(MeasuredCue::from_bytes(&bytes)?);
@@ -398,7 +411,7 @@ impl Narrator {
                         Claim::Own(making) => making,
                         Claim::Taken => {
                             drop(turn);
-                            free(&voice.files, &file).await?;
+                            free(&of_results(&voice.files), &file).await.map_err(Failure::from)?;
                             continue;
                         }
                     };
@@ -411,7 +424,7 @@ impl Narrator {
                             Ok(speech)
                         }));
                     let bytes = measured(speech.await?, pause).to_bytes();
-                    making.keep(&bytes)?;
+                    making.keep(&bytes).map_err(Failure::from)?;
                     return Ok(MeasuredCue::from_bytes(&bytes)?);
                 }
             };
