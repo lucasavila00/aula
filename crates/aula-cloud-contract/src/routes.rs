@@ -47,11 +47,6 @@ aula_inertia::routes! {
         page "/projects/{address}/playlists/{playlist}" => PLAYLIST(path: PlaylistPath) -> PlaylistProps;
     }
 
-    // The picture of a video.
-    scope who: PersonOrStrangerIfListed, cache: BrowserOnly {
-        get "/stills/{address}/{name}" => STILL(path: StillPath);
-    }
-
     // The link of a video.
     scope who: PersonOrStrangerIfPublic, cache: Nobody {
         page "/v/{linkId}" => WATCH(path: WatchPath, query: VideoQuery) -> VideoProps;

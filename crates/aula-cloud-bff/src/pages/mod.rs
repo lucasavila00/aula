@@ -1,9 +1,9 @@
-//! The web app: its pages, its actions, and the pictures of its videos. `aula-cloud-contract` declares the
+//! The web app: its pages and its actions. `aula-cloud-contract` declares the
 //! pages and the actions, and the browser renders them.
 //!
-//! Each page reads git, the database and the stored files again: nothing is kept between two requests.
-//! In one request, a page finds a build one time ([`view::Passed`], and [`Said`](aula_cloud_store::stored::Said) when it needs
-//! what the videos say) and passes these values on.
+//! Each page reads git and the database again. The files of the builds never change, and the server keeps them
+//! (`memory.rs`). A page first reads the site file of a build ([`view::Passed`]), and then what the videos say, only of those
+//! that it needs.
 
 pub mod actions;
 pub mod activity;
@@ -24,22 +24,16 @@ pub mod view;
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, StillPath};
-use aula_cloud_store::projects::Project;
-use aula_cloud_store::sites::key;
+use aula_cloud_contract::{ErrorProps, LOGIN, PageHead};
 use aula_inertia::{App, Fault, Reply, away, failure};
 use aula_site::escape_html;
-use axum::extract::Request;
-use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::Response;
+use axum::http::{HeaderMap, StatusCode};
 use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
 use self::view::{View, bar_below_projects, bar_of_stranger, head};
 use crate::answer::Failure;
 use crate::mcp;
-use crate::media::{not_found, put, whole};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -147,34 +141,4 @@ fn html_head(head: Option<PageHead>) -> String {
     format!(
         "{title}\n<meta name=\"description\" content=\"{description}\" data-inertia=\"description\">"
     )
-}
-
-/// The picture of a video.
-pub async fn still(
-    app: WebApp,
-    visitor: Visitor<Project>,
-    request: Request,
-    StillPath { address, name }: StillPath,
-) -> Result<Response, Failure> {
-    let (Parts { headers, .. }, _) = request.into_parts();
-    let shown = match visitor {
-        Visitor::Person(view) => {
-            match app.server.readable(&address, view.person.in_web_app()).await? {
-                Some(project) => app.server.has_picture(&project.id, &name).await?,
-                None => false,
-            }
-        }
-        Visitor::Stranger(project) => {
-            // Only a picture of the published version of now: a draft has pictures too.
-            app.server.published_has_picture(&project.id, &name).await?
-        }
-    };
-    if !shown {
-        return Ok(not_found());
-    }
-    let answer = whole(&app.server.store.bucket, &headers, &key(&name)).await?;
-    let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {name}"))?;
-    let kind = HeaderValue::from_static("image/png");
-    put(&mut answer, [(header::CONTENT_TYPE, kind)]);
-    Ok(answer)
 }

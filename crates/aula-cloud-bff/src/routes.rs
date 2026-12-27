@@ -24,7 +24,7 @@ use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, build_log, builds, code, drafts, history, people, playlist,
-    projects, still, video,
+    projects, video,
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
@@ -93,7 +93,6 @@ impl Routes {
             HEALTH: endpoint_handler(health),
             APP_FILE: endpoint_handler(web_app::file),
             CDN_FILE: endpoint_handler(cdn::file),
-            STILL: endpoint_handler(still),
             RAW_CODE: endpoint_handler(code::raw),
             BUILD_LOG: endpoint_handler(build_log::lines),
             RAW_BUILD_LOG: endpoint_handler(build_log::raw),

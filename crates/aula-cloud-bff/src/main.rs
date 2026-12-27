@@ -95,6 +95,7 @@ mod limits;
 mod log;
 mod mcp;
 mod media;
+mod memory;
 mod oauth;
 mod pages;
 mod paging;

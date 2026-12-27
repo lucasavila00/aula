@@ -11,20 +11,18 @@ use aula_cloud_build::{Commit, Event, Failure, Say, Site, Work, build, mix};
 use aula_cloud_store::log::NARRATION;
 use aula_cloud_store::new_build::Order;
 use aula_cloud_store::random_bytes;
-use aula_cloud_store::stored::End;
 use aula_contract::{BuildBuilt, BuildVideo, Finding, MissingSpeech, SPEECH_FOLDER};
 use aula_diagnostic::plural;
 use aula_site::link_id::{self, LinkedVideo};
 
 use crate::files::Files;
-use crate::sites::NewSite;
 use crate::steps::Steps;
 use crate::{GitBuild, players, sites, speech, starts};
 
 /// The time between two looks at the speech that `aula narrate` made.
 const KEEP: Duration = Duration::from_secs(1);
 
-/// Makes the build of `order`: its end, and the rows of its site. Everything that its players ask for is in the bucket
+/// Makes the build of `order`: the hash of its site file. Everything that its players ask for is in the bucket
 /// then.
 /// `warnings` gets the warnings of its check. The queue can drop it at any moment: its programs end, and it waits for no
 /// file step. When `stop` ends, the narration starts no other sentence.
@@ -34,7 +32,7 @@ pub async fn make(
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
     stop: impl Future<Output = ()>,
-) -> Result<(End, NewSite), Failure> {
+) -> Result<String, Failure> {
     let work = Work::new(server.files.work()?)?;
     let git = server.repositories.command(order.project.repository());
     let git =
@@ -95,9 +93,7 @@ pub async fn make(
     let mixed =
         mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
     starts::check(&site.metadata.snapshot, &mixed)?;
-    let id = sites::id(order.id().key());
-    let new = sites::send_mix(server, &work, id.clone(), site.metadata, mixed).await?;
-    Ok((End::Passed { site: id }, new))
+    sites::send_mix(server, &work, &order.project, site.metadata, mixed).await
 }
 
 /// The key of the speech `name` of a sentence.

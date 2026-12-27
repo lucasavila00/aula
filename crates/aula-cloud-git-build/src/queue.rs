@@ -9,16 +9,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::State;
+use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
-use aula_cloud_store::log::{self, Log, NARRATION, News, QUEUE};
-use aula_cloud_store::new_build::{Order, state_of, tell_end};
+use aula_cloud_store::bucket::Bucket;
+use aula_cloud_store::log::{self, LOGS, Log, NARRATION, News, QUEUE};
+use aula_cloud_store::new_build::{Order, tell_end};
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::BuildId;
-use aula_cloud_store::stored::{BuildResult, End};
+use aula_cloud_store::stored::BuildResult;
 use aula_contract::Finding;
 use aula_diagnostic::causes;
-use sha2::{Digest as _, Sha256};
 use sqlx::PgConnection;
 use tokio::sync::watch;
 use tokio::task::{self, JoinHandle, JoinSet};
@@ -26,7 +27,6 @@ use tokio::time::{sleep, timeout};
 
 use crate::GitBuild;
 use crate::making::make;
-use crate::sites::NewSite;
 use crate::steps::Steps;
 
 /// The time between two writes of a build that runs: its step and the new lines of its log.
@@ -38,6 +38,16 @@ const STALLED: i64 = 1;
 
 /// The most time of the site and its audio.
 const RUNNING: Duration = Duration::from_secs(60 * 60);
+
+/// How a build ends.
+enum End {
+    /// It has a site: the hash of its site file.
+    Passed { site: String },
+    /// The video or the project is wrong: a new commit fixes it.
+    Failed { errors: Vec<Finding> },
+    /// Its server stopped, for example in a deploy or a crash, or it came to a deadline.
+    Stopped { errors: Vec<Finding> },
+}
 
 /// The builds that run in this server.
 #[derive(Default)]
@@ -154,8 +164,8 @@ async fn run(server: Arc<GitBuild>, id: BuildId, order: Order, waited: i64) -> R
         () = show(&server, &id, &news) => return Ok(()),
     };
     match ended {
-        Some((ended, site)) if !*server.stopping.borrow() => {
-            end(&server, &id, &order.project, ended, site, warnings, steps).await
+        Some(ended) if !*server.stopping.borrow() => {
+            end(&server, &id, ended, warnings, steps).await
         }
         _ => {
             steps.printed = false;
@@ -213,16 +223,16 @@ async fn write(server: &GitBuild, id: &BuildId, news: &News) -> sqlx::Result<boo
     Ok(true)
 }
 
-/// Makes the site and the audio of a build: its end, and the rows of its site when it passes.
+/// Makes the site and the audio of a build: its end.
 async fn work(
     server: &Arc<GitBuild>,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
     stop: impl Future<Output = ()>,
-) -> (End, Option<NewSite>) {
-    let end = match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
-        Ok(Ok((passed, site))) => return (passed, Some(site)),
+) -> End {
+    match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
+        Ok(Ok(site)) => End::Passed { site },
         Ok(Err(failure)) => {
             steps.printed = failure.printed;
             match failure.state {
@@ -231,29 +241,23 @@ async fn work(
             }
         }
         Err(_) => end_of("the build stopped: it ran for more than 60 minutes. Retry the build."),
-    };
-    (end, None)
+    }
 }
 
-/// Ends the build `id`, with the rows of its site. When it does not run, it writes nothing.
+/// Ends the build `id`. When it does not run, its row does not change.
 async fn end(
     server: &GitBuild,
     id: &BuildId,
-    project: &ProjectId,
     end: End,
-    site: Option<NewSite>,
     warnings: Vec<Finding>,
     steps: Steps,
 ) -> Result<(), Failure> {
+    let ended = Ended::keep(&server.store.bucket, end, warnings, steps).await?;
     let mut change = server.store.database.begin().await?;
-    let Some(result) = end_row(&mut change, id, end, warnings, steps).await? else {
-        return Ok(());
-    };
-    if let Some(site) = site {
-        site.write(&mut change, project).await?;
+    if ended.write(&mut change, id).await? {
+        change.commit().await?;
+        tell_end(id, ended.state, &ended.result);
     }
-    change.commit().await?;
-    tell_end(id, &result);
     Ok(())
 }
 
@@ -270,8 +274,7 @@ async fn keep_logs(server: &GitBuild) -> Result<(), Failure> {
             serde_json::to_writer(&mut text, &line)?;
             text.push(b'\n');
         }
-        let hash = format!("{:x}", Sha256::digest(&text));
-        server.store.bucket.put(&log::key(&hash), text.into()).await?;
+        let hash = server.store.bucket.keep(LOGS, text).await?;
         let mut change = server.store.database.begin().await?;
         let kept = sqlx::query!("UPDATE builds SET log = $1 WHERE id = $2", hash, id.key());
         kept.execute(&mut *change).await?;
@@ -363,8 +366,10 @@ async fn end_stopped(
         Why::Server => "the server stopped, for example in a deploy",
     };
     let why = format!("the build stopped before it ended: {why}. {next}");
-    let result = end_row(&mut change, id, end_of(why), warnings, steps).await?;
-    let result = result.ok_or("the build does not run")?;
+    let ended = Ended::keep(&server.store.bucket, end_of(why), warnings, steps).await?;
+    if !ended.write(&mut change, id).await? {
+        return Err("the build does not run".into());
+    }
     if again {
         let next = BuildId::of(&build.project, &build.commit, n);
         let stalled = build.stalled + i64::from(lost);
@@ -384,46 +389,67 @@ async fn end_stopped(
         log::write(&mut change, &next, log.news().lines()).await?;
     }
     change.commit().await?;
-    tell_end(id, &result);
+    tell_end(id, ended.state, &ended.result);
     Ok(())
 }
 
-/// Ends the row of the build `id` with `end`, and writes the last lines of its log: its result. When it does not run, it
-/// writes nothing and gives `None`, so the first end stays.
-async fn end_row(
-    change: &mut PgConnection,
-    id: &BuildId,
-    end: End,
-    warnings: Vec<Finding>,
-    steps: Steps,
-) -> Result<Option<BuildResult>, Failure> {
-    let (result, log) = steps.end(end, warnings);
-    let news = log.news();
-    let site = match &result.end {
-        End::Passed { site } => Some(site),
-        End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
-    };
-    let error = result.end.errors().first().map(ToString::to_string);
-    let error = error.as_deref().and_then(|error| error.lines().next()).map(log::plain);
-    // The step of a lost build is in its row. `$5` is text: sqlx sends JSON as JSONB, which refuses the character NUL.
-    let ended = sqlx::query!(
-        "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4, result = $5::TEXT::JSON,
-           step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($6, step) END,
-           ended_at = now()
-         WHERE id = $7 AND state = 'running'",
-        state_of(&result.end),
-        site,
-        error,
-        i64::try_from(result.warnings.len())?,
-        serde_json::to_string(&result)?,
-        news.step(),
-        id.key(),
-    );
-    if ended.execute(&mut *change).await?.rows_affected() == 0 {
-        return Ok(None);
+/// The end of a build, with its result file in the bucket and its row not written.
+struct Ended {
+    state: BuildState,
+    /// The hash of its site file.
+    site: Option<String>,
+    result: BuildResult,
+    /// The hash of the result file.
+    kept: String,
+    /// The last lines of its log.
+    news: News,
+}
+
+impl Ended {
+    /// Writes the result file.
+    async fn keep(
+        bucket: &Bucket,
+        end: End,
+        warnings: Vec<Finding>,
+        steps: Steps,
+    ) -> Result<Self, Failure> {
+        let (state, site, errors) = match end {
+            End::Passed { site } => (BuildState::Passed, Some(site), Vec::new()),
+            End::Failed { errors } => (BuildState::Failed, None, errors),
+            End::Stopped { errors } => (BuildState::Stopped, None, errors),
+        };
+        let (result, log) = steps.end(state == BuildState::Failed, errors, warnings);
+        let kept = result.keep(bucket).await?;
+        Ok(Self { state, site, result, kept, news: log.news() })
     }
-    log::write(change, id, news.lines()).await?;
-    Ok(Some(result))
+
+    /// Ends the row of the build `id`, and writes the last lines of its log. When it does not run, it writes nothing and gives
+    /// `false`, so the first end stays.
+    async fn write(&self, change: &mut PgConnection, id: &BuildId) -> Result<bool, Failure> {
+        let Self { state, site, result, kept, news } = self;
+        let state = serde_json::to_value(state)?;
+        let error = result.errors.first().map(ToString::to_string);
+        let error = error.as_deref().and_then(|error| error.lines().next()).map(log::plain);
+        // The step of a lost build is in its row.
+        let ended = sqlx::query!(
+            "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4, result = $5,
+               step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($6, step) END,
+               ended_at = now()
+             WHERE id = $7 AND state = 'running'",
+            state.as_str(),
+            site.as_deref(),
+            error,
+            i64::try_from(result.warnings.len())?,
+            kept,
+            news.step(),
+            id.key(),
+        );
+        if ended.execute(&mut *change).await?.rows_affected() == 0 {
+            return Ok(false);
+        }
+        log::write(change, id, news.lines()).await?;
+        Ok(true)
+    }
 }
 
 /// The end of a build that did not end its work.

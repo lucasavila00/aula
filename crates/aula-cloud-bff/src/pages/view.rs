@@ -1,18 +1,17 @@
 //! What more than one page reads: the top bar, a project, the check of a commit, and the videos of a
 //! build.
 
-use std::io;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath,
-    STILL, StillPath, TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData,
-    TopBarLevel, TopBarUp, Video,
+    BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, PageHead, ProjectHead,
+    ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos, TopBarAbout,
+    TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::projects::{Address, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
-use aula_cloud_store::stored::Said;
+use aula_cloud_store::stored::{SiteFile, SiteVideo};
 use aula_cloud_store::{iso, time_of};
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
@@ -21,11 +20,9 @@ use chrono::{DateTime, Utc};
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
-use crate::builds::errors;
 use crate::projects::Closed;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::sites::{Site, SiteVideo};
 
 /// What a request reads first: who asks.
 pub struct View {
@@ -229,58 +226,46 @@ fn step_of(build: &Build) -> Option<String> {
     }
 }
 
-/// A build that passed, with its site. A request finds it one time and passes it on: only [`Server::passed`] reads the
-/// rows of the site.
+/// A build that passed, with its site file. A request finds it one time and passes it on.
 pub struct Passed {
     pub build: Build,
-    /// The id of its site.
+    /// The hash of its site file.
     pub id: String,
-    pub site: Site,
+    pub site: SiteFile,
 }
 
 /// The reads of the stored files of the builds.
 impl Server {
     /// The build `build` with its site, when it passed.
-    pub async fn passed(&self, build: Option<&Build>) -> sqlx::Result<Option<Passed>> {
+    pub async fn passed(&self, build: Option<&Build>) -> Result<Option<Passed>, Failure> {
         let Some((build, id)) = build.and_then(|build| Some((build, build.site.clone()?))) else {
             return Ok(None);
         };
         let site = self.site(&id).await?;
-        Ok(site.map(|site| Passed { build: build.clone(), id, site }))
+        let site = site.ok_or_else(|| format!("the bucket has no site {id}"))?;
+        Ok(Some(Passed { build: build.clone(), id, site }))
     }
 
     /// The published version of a project ([`published`]), with its site.
-    pub async fn published(&self, project: &ProjectId) -> sqlx::Result<Option<Passed>> {
+    pub async fn published(&self, project: &ProjectId) -> Result<Option<Passed>, Failure> {
         self.passed(published(&self.store.database, project).await?.as_ref()).await
     }
 
-    /// What the videos of the build `build` say, when it passed.
-    pub async fn said_of(&self, build: Option<&Build>) -> sqlx::Result<Option<Said>> {
-        match build.and_then(|build| build.site.as_deref()) {
-            Some(site) => self.store.said(site).await,
-            None => Ok(None),
-        }
-    }
-
     /// The check of a commit with the builds `builds`. `None`: it has no build.
-    pub async fn check(&self, builds: &[Build]) -> sqlx::Result<Option<Check>> {
-        let (shown, step, errors) = match ShownBuild::of(builds) {
-            ShownBuild::None => return Ok(None),
-            ShownBuild::Passed(build) | ShownBuild::Active(build) => (build, None, Vec::new()),
-            ShownBuild::Ended(build) => {
-                let errors = errors(self.store.result(build).await?.as_ref()).to_vec();
-                (build, build.step.clone(), errors)
-            }
+    pub fn check(builds: &[Build]) -> Option<Check> {
+        let (shown, step) = match ShownBuild::of(builds) {
+            ShownBuild::None => return None,
+            ShownBuild::Passed(build) | ShownBuild::Active(build) => (build, None),
+            ShownBuild::Ended(build) => (build, build.step.clone()),
         };
-        Ok(Some(Check {
+        Some(Check {
             commit: shown.commit.clone(),
             n: shown.n,
             state: shown.state,
             place: shown.place,
             warning_count: shown.warnings,
             step,
-            errors,
-        }))
+        })
     }
 
     /// The link of the page of a draft.
@@ -288,66 +273,65 @@ impl Server {
         format!("{}{}", self.settings.app_url.url, draft_href(address, branch))
     }
 
-    /// `videos` of the site of a commit of the project at `address`, with the links of the commit.
+    /// `videos` of the build `passed` of the project at `address`, with the links of the commit.
     pub fn commit_videos<'a>(
         &self,
         address: &Address,
+        Passed { build, id, .. }: &Passed,
         videos: impl IntoIterator<Item = &'a SiteVideo>,
-        commit: &str,
     ) -> Vec<Video> {
         let video = |video: &SiteVideo| {
-            video_of(address, video, self.commit_link(address, commit, &video.id))
+            video_of(
+                video,
+                self.commit_link(address, &build.commit, &video.id),
+                still_url(id, video),
+            )
         };
         videos.into_iter().map(video).collect()
     }
 
-    /// `videos` of the published site of the project at `address`, with their links.
+    /// `videos` of the published build `published`, with their links.
     pub fn published_videos<'a>(
         &self,
-        address: &Address,
+        Passed { id, .. }: &Passed,
         videos: impl IntoIterator<Item = &'a SiteVideo>,
     ) -> Vec<Video> {
-        let video = |video: &SiteVideo| video_of(address, video, self.watch_link(&video.link_id));
+        let video = |video: &SiteVideo| {
+            video_of(video, self.watch_link(&video.link_id), still_url(id, video))
+        };
         videos.into_iter().map(video).collect()
     }
 
-    /// The videos of a build of the project at `address`, for the tab Videos. `said` is what they say.
-    pub fn tab_videos(
-        &self,
-        address: &Address,
-        passed: &Passed,
-        said: &Said,
-    ) -> io::Result<TabVideos> {
-        let Passed { build, site, .. } = passed;
-        let videos = said.snapshot.videos.iter().map(|video| {
-            let known = site.video(&video.id).ok_or_else(|| no_video(build, &video.id))?;
+    /// The videos of a build of the project at `address`, for the tab Videos.
+    pub fn tab_videos(&self, address: &Address, Passed { build, id, site }: &Passed) -> TabVideos {
+        let videos = site.videos.iter().map(|video| {
             let link = self.commit_link(address, &build.commit, &video.id);
-            let starts = said.video(&video.id).ok_or_else(|| no_video(build, &video.id))?.starts();
-            let chapters = video.chapters.iter().zip(&starts.chapters).map(|(chapter, start)| {
-                let link = video_at(&link, &chapter.id, None);
-                let (id, heading) = (chapter.id.clone(), chapter.heading.clone());
-                TabChapter { id, heading, start: *start, link }
+            let chapters = video.chapters.iter().map(|chapter| TabChapter {
+                id: chapter.id.clone(),
+                heading: chapter.heading.clone(),
+                start: chapter.start,
+                link: video_at(&link, &chapter.id, None),
             });
-            Ok(TabVideo {
+            TabVideo {
                 chapters: chapters.collect(),
-                seconds: starts.end,
-                still: still_url(address, known),
+                seconds: video.seconds,
+                still: still_url(id, video),
                 id: video.id.clone(),
                 title: video.title.clone(),
                 link,
-            })
+            }
         });
-        Ok(TabVideos {
+        TabVideos {
             commit: build.commit.clone(),
             n: build.n,
             time: iso(build.ended_at.unwrap_or(build.created_at)),
-            videos: videos.collect::<io::Result<_>>()?,
-        })
+            videos: videos.collect(),
+        }
     }
 }
 
 /// What the Info dialog says about the videos of `site`.
-pub fn info(site: &Site) -> Info {
+pub fn info(site: &SiteFile) -> Info {
     let mut voices: Vec<InfoVoices> = Vec::new();
     for SiteVideo { title, narrator, voices: prebuilt, .. } in &site.videos {
         let (title, narrator) = (title.clone(), narrator.clone());
@@ -358,33 +342,31 @@ pub fn info(site: &Site) -> Info {
             None => voices.push(InfoVoices { videos: vec![title], narrator, others }),
         }
     }
-    Info { aula: site.videos[0].aula.clone(), voices }
+    Info { aula: site.aula.clone(), voices }
 }
 
-/// The error of a build that passed and lost its site.
-pub fn no_site(build: &Build) -> Failure {
-    format!("the build {} passed, and has no site", build.id.key()).into()
+/// The URL of the picture of `video` of the site with the hash `site`, for a person.
+fn still_url(site: &str, video: &SiteVideo) -> String {
+    let path = format!("{}/{}", video.id, video.picture);
+    SITE_FILE.href(&SiteFilePath { site: site.to_owned(), path })
 }
 
-fn no_video(build: &Build, video: &str) -> io::Error {
-    io::Error::other(format!("the site of the build {} has no video {video}", build.id.key()))
+/// The URL of the picture of the published video `video` of the site with the hash `site`, for anyone.
+pub fn open_still_url(site: &str, video: &SiteVideo) -> String {
+    let (link_id, path) = (video.link_id.clone(), video.picture.clone());
+    WATCH_FILE.href(&LinkFilePath { link_id, site: site.to_owned(), path })
 }
 
-/// The URL of the thumbnail of a video.
-pub fn still_url(address: &Address, video: &SiteVideo) -> String {
-    STILL.href(&StillPath { address: address.to_string(), name: video.picture.clone() })
-}
-
-/// The video `video` of a site of the project at `address`, for a page that has its link.
-pub fn video_of(address: &Address, video: &SiteVideo, link: String) -> Video {
+/// The video `video` of a site, for a page that has its link and the URL `still` of its picture.
+pub fn video_of(video: &SiteVideo, link: String, still: String) -> Video {
     Video {
         video: video.id.clone(),
         title: video.title.clone(),
         description: video.description.clone(),
-        chapters: video.chapters,
+        chapters: video.chapters.len(),
         seconds: video.seconds,
         link,
-        still: still_url(address, video),
+        still,
     }
 }
 

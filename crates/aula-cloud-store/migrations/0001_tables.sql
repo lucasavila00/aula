@@ -69,16 +69,6 @@ CREATE TABLE activity (
   project TEXT NOT NULL GENERATED ALWAYS AS (action ->> 'project') STORED REFERENCES projects (id)
 );
 
--- The site of each build that passed. A row never changes. A publish shares the site of its draft.
-CREATE TABLE sites (
-  site TEXT PRIMARY KEY,
-  project TEXT NOT NULL REFERENCES projects (id),
-  -- The JSON of a `BuildSite`: what the root of the site is, and its playlists.
-  playlists JSONB NOT NULL,
-  -- For the references: a build and a video are of the project of their site.
-  UNIQUE (site, project)
-);
-
 CREATE TABLE builds (
   id TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects (id),
@@ -89,8 +79,9 @@ CREATE TABLE builds (
   n BIGINT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
   step TEXT,
-  -- A build that passed has a site, and no other build has one.
+  -- The SHA-256 of its site file: the object `sites/<site>`. A build that passed has one, and no other build.
   site TEXT,
+  -- The first line of its first error.
   error TEXT,
   pushed_by TEXT NOT NULL REFERENCES people (id),
   -- As in `activity`.
@@ -100,9 +91,8 @@ CREATE TABLE builds (
   started_at TIMESTAMPTZ,
   ended_at TIMESTAMPTZ,
   warnings BIGINT NOT NULL DEFAULT 0,
-  -- The JSON of a `BuildResult` of ../src/stored.rs, written with the end of the build. JSON and not JSONB: the server
-  -- only reads it as a whole.
-  result JSON,
+  -- The SHA-256 of its result file: the object `results/<result>`. NULL: the build did not end.
+  result TEXT,
   -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `build_log`.
   log TEXT,
   -- How many builds before this one, for the same request, lost their task.
@@ -115,8 +105,7 @@ CREATE TABLE builds (
   -- The person who stopped the build. NULL: no person did.
   stopped_by TEXT REFERENCES people (id),
   CHECK ((state = 'passed') = (site IS NOT NULL)),
-  -- At the commit: the end of a build writes its row before the row of its site.
-  FOREIGN KEY (site, project) REFERENCES sites (site, project) DEFERRABLE INITIALLY DEFERRED
+  CHECK ((state IN ('queued', 'running')) = (result IS NULL))
 );
 CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);
@@ -141,43 +130,6 @@ CREATE TABLE build_log (
   error BOOLEAN NOT NULL,
   PRIMARY KEY (build, n)
 );
-
--- The videos of the sites: what a viewer loads, and what each video says. A row never changes.
-CREATE TABLE site_videos (
-  site TEXT NOT NULL,
-  project TEXT NOT NULL,
-  video TEXT NOT NULL,
-  -- `linkId` of its `AulaVideo`. It is in `link_ids` only after a publish.
-  link_id TEXT NOT NULL,
-  -- The order of the videos in the site.
-  place BIGINT NOT NULL,
-  title TEXT NOT NULL,
-  description TEXT,
-  -- How many chapters it has.
-  chapters BIGINT NOT NULL,
-  -- Its length with `narrator`.
-  seconds DOUBLE PRECISION NOT NULL,
-  -- The name of its picture, `<SHA-256>.png`: the object `files/<picture>`.
-  picture TEXT NOT NULL,
-  -- Its first narrator, and each of its prebuilt voices.
-  narrator TEXT NOT NULL,
-  voices TEXT[] NOT NULL,
-  -- The version of aula that made it, and so of its player.
-  aula TEXT NOT NULL,
-  -- What its player needs to start, as `aula mix` wrote it: `player` of a `Start` of crates/aula-contract.
-  player JSONB NOT NULL,
-  -- The JSON of its files: a `StoredFile` of ../src/sites.rs for each name. A name is the object `files/<name>`.
-  files JSONB NOT NULL,
-  -- What it says and shows: the JSON of a `SnapshotVideo` of crates/aula-contract. JSON and not JSONB: the servers only
-  -- read it as a whole, and JSONB refuses the character NUL.
-  snapshot JSON NOT NULL,
-  -- When its parts start: the JSON of a `Starts` of crates/aula-contract for each of its `voices`.
-  starts JSON NOT NULL,
-  PRIMARY KEY (site, video),
-  UNIQUE (site, link_id),
-  FOREIGN KEY (site, project) REFERENCES sites (site, project)
-);
-CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 
 -- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
 
@@ -213,6 +165,8 @@ CREATE TABLE versions (
   title TEXT NOT NULL,
   published_by TEXT NOT NULL REFERENCES people (id),
   published_at TIMESTAMPTZ NOT NULL,
+  -- What it changed, in one line. A copy: the site files of its build and of the version before it are the source.
+  summary TEXT NOT NULL,
   PRIMARY KEY (project, number),
   UNIQUE (project, "commit"),
   UNIQUE (project, draft),

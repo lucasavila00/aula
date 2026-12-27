@@ -234,7 +234,23 @@ impl Install {
     /// The result of an ended build.
     pub async fn result(&self, id: &BuildId) -> Option<BuildResult> {
         let build = self.server.store.build(id).await.unwrap().unwrap();
-        self.server.store.result(&build).await.unwrap()
+        self.server.result(&build).await.unwrap()
+    }
+
+    /// Gives an ended build the errors or the warnings (`field`) `found`.
+    async fn sets(&self, id: &BuildId, field: &str, found: &[Value]) {
+        let mut result = serde_json::to_value(self.result(id).await.unwrap()).unwrap();
+        result[field] = json!(found);
+        let warnings = i64::try_from(result["warnings"].as_array().unwrap().len()).unwrap();
+        let result: BuildResult = serde_json::from_value(result).unwrap();
+        let result = result.keep(&self.server.store.bucket).await.unwrap();
+        sqlx::query("UPDATE builds SET result = $1, warnings = $2 WHERE id = $3")
+            .bind(result)
+            .bind(warnings)
+            .bind(id)
+            .execute(&self.server.store.database)
+            .await
+            .unwrap();
     }
 
     /// The texts of the log of a build.
@@ -483,7 +499,9 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         request.starts_with(&format!("POST /speech?voice={} ", VOICE.replace('/', "%2F")))
     });
     assert!(speech, "the speech server gets the id of the voice");
-    let site = result["site"].as_str().unwrap();
+    assert_eq!((&result["errors"], &result["warnings"]), (&json!([]), &json!([])));
+    let build = install.server.store.build(&id).await.unwrap().unwrap();
+    let site = &*build.site.unwrap();
 
     // Only a person who signed in to the app opens the page of the video and its files.
     let app = install.server.settings.app_url.url.clone();
@@ -733,25 +751,23 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
     let result = install.result(&id).await.unwrap();
-    // The row of the build has only its end, and the row of the video has what the video says.
-    let result = serde_json::to_value(result).unwrap();
-    let mut keys: Vec<_> = result.as_object().unwrap().keys().collect();
-    keys.sort();
-    assert_eq!(keys, ["site", "state", "steps", "warnings"]);
-    let row = "SELECT player, files, snapshot, starts, narrator, picture FROM site_videos WHERE site = $1 AND video = 'one'";
-    let (player, files, video, starts, narrator, picture): (
-        Value,
-        Value,
-        Value,
-        Value,
-        String,
-        String,
-    ) = sqlx::query_as(row)
-        .bind(result["site"].as_str().unwrap())
-        .fetch_one(&install.server.store.database)
-        .await
-        .unwrap();
-    assert_eq!((&*narrator, &player["voices"][0]["id"]), (GEORGE, &json!(GEORGE)));
+    assert!(result.errors.is_empty() && !result.steps.is_empty());
+    let build = install.server.store.build(&id).await.unwrap().unwrap();
+    let build_site = build.site.unwrap();
+    // The row has the hashes, and the bucket has the files.
+    let stored = async |folder: &str, hash: &str| -> Value {
+        let text = install.server.store.bucket.text(&format!("{folder}/{hash}")).await.unwrap();
+        assert_eq!(hash, format!("{:x}", Sha256::digest(&text)), "{folder}");
+        serde_json::from_str(&text).unwrap()
+    };
+    let site = stored("sites", &build_site).await;
+    let of_site = &site["videos"][0];
+    let video = stored("texts", of_site["text"].as_str().unwrap()).await;
+    let play = stored("plays", of_site["play"].as_str().unwrap()).await;
+    let (player, files, starts) = (&play["player"], &play["files"], &play["starts"]);
+    let narrator = of_site["narrator"].as_str().unwrap();
+    let picture = of_site["picture"].as_str().unwrap();
+    assert_eq!((narrator, &player["voices"][0]["id"]), (GEORGE, &json!(GEORGE)));
     let items = video["chapters"][0]["items"].as_array().unwrap();
     let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
     assert!(video["id"] == "one" && items.iter().any(says), "{video}");
@@ -766,10 +782,10 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
         // Only the PNG file of the thumbnail has an extension: the video plays no clip.
         assert_eq!(
             (extension, bytes.starts_with(b"\x89PNG")),
-            if *name == picture { ("png", true) } else { ("", false) }
+            if name == picture { ("png", true) } else { ("", false) }
         );
     }
-    assert_eq!(files[&picture]["type"], "image/png");
+    assert_eq!(files[picture]["type"], "image/png");
     let times = player["times"][GEORGE].as_str().unwrap();
     assert!(files.contains_key(times));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
@@ -787,6 +803,12 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let predicted = chapter + seconds(&video["chapters"][0]["seconds"]);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
     assert!((end - predicted).abs() < 0.5, "{starts}, not {predicted}");
+
+    // A retry with no change makes the same files: the site file is the same, and so each file that it names.
+    let next = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(&next).await.0, "Passed");
+    let next = install.server.store.build(&next).await.unwrap().unwrap();
+    assert_eq!(next.site.unwrap(), build_site);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -811,7 +833,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
     assert_eq!(not_publishable(&install).await, why);
     let result = install.result(&id).await.unwrap();
-    let error = aula_cloud_build::text(result.end.errors());
+    let error = aula_cloud_build::text(&result.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
@@ -820,7 +842,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     // The server stops in the middle of the build. A lost build of an archived project gets no next build.
     install.stop_queue().await;
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
-    install.sql("UPDATE builds SET state = 'running', ended_at = NULL, log = NULL").await;
+    install
+        .sql("UPDATE builds SET state = 'running', ended_at = NULL, log = NULL, result = NULL")
+        .await;
     install.queue = queue::start(&install.git_build).await;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
@@ -847,7 +871,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let why = format!("the build of the draft was refused: {error}");
     assert_eq!(not_publishable(&install).await, why);
     let result = install.result(&third).await.unwrap();
-    let said = result.end.errors()[0].to_string();
+    let said = result.errors[0].to_string();
     assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
 }
 
@@ -1140,7 +1164,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (copied, built) = (of(&main).await, of(&commit).await);
     assert!(copied.id == install.build(&main, 1).await && copied.branch == "main");
     assert_eq!(copied.site, built.site);
-    assert!(install.result(&copied.id).await.unwrap().steps.is_empty());
+    assert!(copied.result.is_some() && copied.result == built.result);
     let (_, page) = install.act("draft/publish", draft).await;
     let why = "Publish refused: the draft is published as version 1";
     assert_eq!(page["props"]["refused"], why);
@@ -1358,6 +1382,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
         .await;
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
+    let site = server.store.build(&install.build(&commit, 1).await).await.unwrap().unwrap().site;
     install.sql("UPDATE builds SET state = 'stopped', site = NULL").await;
     let (_, refused) = install.tool("retry", retry.clone()).await;
     let first = "retry the build of the draft first";
@@ -1367,7 +1392,8 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert!(web.0 == StatusCode::CONFLICT && why.ends_with(first), "{why}");
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&main).await, 0);
-    install.sql("UPDATE builds SET state = 'passed', site = (SELECT site FROM sites)").await;
+    let passed = sqlx::query("UPDATE builds SET state = 'passed', site = $1").bind(site);
+    passed.execute(&server.store.database).await.unwrap();
     let (_, retried) = install.tool("retry", retry).await;
     assert_ne!(retried["isError"], true, "{retried}");
     activity.push(of_publish);
@@ -1393,7 +1419,9 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let project = server.store.owner("broken").await.unwrap().and_then(Owner::open).unwrap();
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories.join(bare)).unwrap();
-    install.sql("DELETE FROM versions; DELETE FROM site_videos; DELETE FROM sites; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
+    install
+        .sql("DELETE FROM versions; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity")
+        .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
     assert_eq!(install.ended(&id).await.0, "Passed");
@@ -1672,14 +1700,7 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
             })
         })
         .collect();
-    let mut result = serde_json::to_value(install.result(&key).await.unwrap()).unwrap();
-    result["errors"] = json!(all);
-    sqlx::query("UPDATE builds SET result = $1 WHERE id = $2")
-        .bind(result)
-        .bind(&key)
-        .execute(&install.server.store.database)
-        .await
-        .unwrap();
+    install.sets(&key, "errors", &all).await;
     let listed = list().await;
     let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this build id\n";
     assert!(listed.contains(tenth), "{listed}");
@@ -1720,14 +1741,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     warnings.push(json!({
         "message": "it is old", "rule": "old-voice",
     }));
-    sqlx::query(
-        "UPDATE builds SET result = jsonb_set(result::JSONB, '{warnings}', $1) WHERE id = $2",
-    )
-    .bind(json!(warnings))
-    .bind(&key)
-    .execute(&install.server.store.database)
-    .await
-    .unwrap();
+    install.sets(&key, "warnings", &warnings).await;
 
     let call = async |name: &str, arguments: Value| {
         // The test makes more calls than the limit of an hour.

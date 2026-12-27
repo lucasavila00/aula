@@ -36,13 +36,11 @@ const HEADERS: [(HeaderName, HeaderValue); 2] = [
 
 /// The page of `link_id`, or `None` when it is closed.
 pub async fn page(server: &Server, link_id: &str) -> Result<Option<Response>, Failure> {
-    let Some(Opened { site, video, .. }) = server.opens(link_id).await? else {
+    let Some(Opened { hash, site, video, .. }) = server.opens(link_id).await? else {
         return Ok(None);
     };
-    let Some(Played { aula, player }) = server.played(&site, &video.id).await? else {
-        return Ok(None);
-    };
-    let folder = LinkFilePath { link_id: link_id.to_owned(), site, path: String::new() };
+    let Played { aula, player } = server.played(&site, &video).await?;
+    let folder = LinkFilePath { link_id: link_id.to_owned(), site: hash, path: String::new() };
     let app = server.settings.app_url.url.clone();
     let start = Start {
         files: format!("{app}{}", WATCH_FILE.href(&folder)),

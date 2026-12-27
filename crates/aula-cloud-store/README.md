@@ -13,12 +13,12 @@ crate with the macros `builds`, `drafts` and `versions`.
 | --- | --- |
 | `settings` | The settings that the two servers have, and how each one reads its file |
 | `database` | Opens Postgres, and makes the tables |
-| `bucket` | The files that the viewers load |
+| `bucket` | The files that never change: all that a build makes |
 | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
 | `new_build` | A new row of `builds`, with the hourly limit of a person |
-| `log`, `stored` | The log of a build, its result, and what the videos of a site say |
+| `log`, `stored` | The log of a build, and the other files of a build in the bucket |
 | `activity` | The row of an action of a person or an agent |
-| `sites`, `players`, `log` | The keys of the bucket |
+| `players` | The keys of the player of each aula version |
 
 `docs/contracts/stored-data.md` says what each column and each object means.
 

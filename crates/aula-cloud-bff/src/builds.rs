@@ -5,14 +5,14 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use aula_cloud_contract::{Page, WarningCount};
+use aula_cloud_contract::{BuildState, Page, WarningCount};
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::log::{self, Log};
 use aula_cloud_store::new_build::{Cause, Order, Queued, insert, start, tell_end};
 use aula_cloud_store::projects::{Project, Unarchived};
 use aula_cloud_store::records::{Build, BuildId, newest};
-use aula_cloud_store::stored::{BuildResult, End};
+use aula_cloud_store::stored::BuildResult;
 use aula_contract::Finding;
 use sqlx::PgConnection;
 use tokio::time::sleep;
@@ -83,9 +83,9 @@ pub fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
     summary
 }
 
-/// Why the build with the result `result` has no site ([`End::errors`]). A build that did not end has no error.
+/// Why the build with the result `result` has no site. A build that did not end has no error.
 pub fn errors(result: Option<&BuildResult>) -> &[Finding] {
-    result.map_or(&[], |result| result.end.errors())
+    result.map_or(&[], |result| &result.errors)
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended, or the first one of
@@ -131,10 +131,12 @@ pub async fn retry(
 
 /// Stops `build`, when it waits or runs.
 pub async fn stop(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), Failure> {
+    let result = stopped_result();
+    let kept = result.keep(&server.store.bucket).await?;
     let mut change = server.store.database.begin().await?;
-    if let Some(result) = stop_row(&mut change, build, by).await? {
+    if stop_row(&mut change, build, by, &result, &kept).await? {
         change.commit().await?;
-        tell_end(&build.id, &result);
+        tell_end(&build.id, BuildState::Stopped, &result);
     }
     Ok(())
 }
@@ -147,10 +149,12 @@ pub async fn restart(
     build: &Build,
     by: Actor<'_>,
 ) -> Result<Result<BuildId, String>, Failure> {
+    let result = stopped_result();
+    let kept = result.keep(&server.store.bucket).await?;
     let mut change = server.store.database.begin().await?;
-    let Some(result) = stop_row(&mut change, build, by).await? else {
+    if !stop_row(&mut change, build, by, &result, &kept).await? {
         return Ok(Err("this build ended: load its page again".to_owned()));
-    };
+    }
     let order = Order {
         project: project.id.clone(),
         branch: build.branch.clone(),
@@ -159,51 +163,55 @@ pub async fn restart(
     };
     let next = order.id();
     let most = server.settings.limits.builds_per_person_per_hour;
-    let queued = insert(&mut change, order, &build.subject, by, Cause::Retried, most).await?;
+    let bucket = &server.store.bucket;
+    let queued =
+        insert(bucket, &mut change, order, &build.subject, by, Cause::Retried, most).await?;
     let refused = match queued {
         Some(Queued::Waits) => None,
-        Some(Queued::Refused(refused)) => refused.end.errors().first().map(ToString::to_string),
+        Some(Queued::Refused(refused)) => refused.errors.first().map(ToString::to_string),
         None => return Err(format!("the build {} has a newer one", build.id.key()).into()),
     };
     if let Some(why) = refused {
         return Ok(Err(format!("{why}\nBuild {} continues.", build.n)));
     }
     change.commit().await?;
-    tell_end(&build.id, &result);
+    tell_end(&build.id, BuildState::Stopped, &result);
     Ok(Ok(next))
 }
 
-/// Ends `build`, which `by` stops, when it waits or runs: its result. The first end stays: with an ended build, it writes
-/// nothing. The queue sees it, and ends the task of the build.
+/// The result of a build that a person stops.
+fn stopped_result() -> BuildResult {
+    let why = Finding::text("a person stopped the build");
+    BuildResult { errors: vec![why], warnings: Vec::new(), steps: Vec::new() }
+}
+
+/// Ends `build`, which `by` stops, when it waits or runs. `result` is its result, with the file `kept`. The first end stays:
+/// with an ended build, it writes nothing and gives `false`. The queue sees it, and ends the task of the build.
 async fn stop_row(
     change: &mut PgConnection,
     Build { id, project, branch, .. }: &Build,
     by: Actor<'_>,
-) -> Result<Option<BuildResult>, Failure> {
-    let why = Finding::text("a person stopped the build");
-    let error = why.to_string();
-    let result = BuildResult {
-        end: End::Stopped { errors: vec![why] },
-        warnings: Vec::new(),
-        steps: Vec::new(),
-    };
+    result: &BuildResult,
+    kept: &str,
+) -> Result<bool, Failure> {
+    let error = result.errors[0].to_string();
     let stopped = sqlx::query!(
-        "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3::TEXT::JSON, ended_at = now()
+        "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3, ended_at = now()
          WHERE id = $4 AND state IN ('queued', 'running')",
         by.person.key(),
         error,
-        serde_json::to_string(&result)?,
+        kept,
         id.key(),
     );
     if stopped.execute(&mut *change).await?.rows_affected() == 0 {
-        return Ok(None);
+        return Ok(false);
     }
     let mut log = Log::open(&mut *change, id).await?;
     log.errors(&error);
     log::write(change, id, log.news().lines()).await?;
     let draft = Draft::of(&mut *change, project, branch).await?;
     record(change, by, &Action::BuildStopped(draft)).await?;
-    Ok(Some(result))
+    Ok(true)
 }
 
 /// Puts `build` at the top of the queue, when it waits.

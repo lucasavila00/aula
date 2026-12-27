@@ -71,20 +71,17 @@ const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
 const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 /** The check of a commit whose first build has the state `state`. */
-const checkOf = (state: Check["state"], errors: Check["errors"]): Check => ({
+const checkOf = (state: Check["state"]): Check => ({
   commit: DEMO_FEATURE,
   n: 1,
   state,
   place: state === "queued" ? 1 : null,
   warningCount: 0,
   step: state === "failed" ? "aula build" : null,
-  errors,
 });
-const passed = checkOf("passed", []);
-const running = checkOf("running", []);
-const failed = checkOf("failed", [
-  { video: "intro", chapterNumber: 1, message: "the chapter has no scene", file: "intro/index.ts", line: 4 },
-]);
+const passed = checkOf("passed");
+const running = checkOf("running");
+const failed = checkOf("failed");
 
 const typicalVideos: PublishedVideo[] = [
   {
@@ -601,6 +598,7 @@ export const branchEmptyWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
+  errors: [],
   current: null,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -622,6 +620,7 @@ const branchTypicalWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
+  errors: [],
   current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -643,6 +642,7 @@ export const branchLongNames: BranchProps = {
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
   check: passed,
+  errors: [],
   current: draftCurrent(LONG_FEATURE, [
     {
       id: "long-video",
@@ -670,6 +670,7 @@ export const branchPublishRefused: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
+  errors: [],
   current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -1093,7 +1094,7 @@ const version = (number: number, title: string, publishedBy: string, date: strin
   date,
   commit: DEMO_MAIN,
 });
-const versionRow = (one: Version, summary: string | null | undefined): VersionRow => ({
+const versionRow = (one: Version, summary: string): VersionRow => ({
   ...one,
   draftName: one.title,
   summary,
@@ -1101,7 +1102,7 @@ const versionRow = (one: Version, summary: string | null | undefined): VersionRo
 const typicalVersions: VersionRow[] = [
   versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"), scriptChanges.line),
   versionRow(version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"), otherChanges.line),
-  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), null),
+  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), "2 videos: 1 new, 1 unchanged."),
   versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z"), "The first version."),
 ];
 export const historyEmpty: HistoryProps = {
@@ -1526,6 +1527,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   closed: null,
   version: null,
   check: passed,
+  errors: [],
   builds: [liquidityBuild],
   retryable: true,
   commits: liquidityRows,

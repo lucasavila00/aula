@@ -523,7 +523,7 @@ const build: BuildRow = {
   version: null,
 };
 
-const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null, errors: [] };
+const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null };
 
 const LAST_SUBJECT = COMMITS.at(-1)?.subject ?? "";
 /** The commits of the draft, the newest first. Only the newest one of the push has a build. */
@@ -557,6 +557,7 @@ export const draft: BranchProps = {
   closed: null,
   version: null,
   check: PASSED,
+  errors: [],
   builds: [{ ...build, subject: LAST_SUBJECT }],
   retryable: true,
   commits: commitRows,

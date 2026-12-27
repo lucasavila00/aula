@@ -23,7 +23,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A host name | For the app, for example `videos.example.com`. |
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
-| An S3 bucket | It is for [the files that the viewers load](#the-s3-bucket). |
+| An S3 bucket | It is for [all that the builds make](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | A speech server | It speaks the voices that aula does not speak: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
 
@@ -238,7 +238,7 @@ docker run --detach --name postgres --restart unless-stopped \
 
 ## The S3 bucket
 
-The bucket has the files that the viewers load: the files of the videos, the pictures, the players and the copies of the CDN files. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
+The bucket has all that the builds make: the files and the texts of the videos, the errors, the warnings and the logs of the builds, the players and the copies of the CDN files. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
 
 ```bash
 docker run --detach --name s3 --restart unless-stopped \
@@ -283,7 +283,7 @@ The servers of aula-cloud start without a speech server. Then this is what works
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| The bucket | The files that the viewers load. A build makes them again. | Not necessary. |
+| The bucket | All that the builds make. A build can make it again, but [the pages do not open](#when-the-bucket-is-lost) until then. | Use a bucket that keeps copies of its objects, as the bucket of a cloud does. |
 | `builds` | The speech and the `aula` programs. Only the builds use them, and make them again. | Not necessary. |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
@@ -338,7 +338,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
 
 ### When the bucket is lost
 
-No video plays until its commit is built again. Make an empty bucket and start the servers. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
+The pages with the videos of a project give an error until its commits are built again. Make an empty bucket and start the servers. Turn on **Code mode** in the profile menu and open **Builds**: this page needs no bucket, and it has the project and the commit of each build. Ask your agent to call the tool `retry` for the newest build of each draft and of each version that you want to watch. Retry the draft of a version before the version.
 
 ## Start with no data
 

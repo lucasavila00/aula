@@ -18,7 +18,7 @@ use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
 };
-use aula_cloud_store::stored::{BuildResult, End, Said, StepTime};
+use aula_cloud_store::stored::{BuildResult, SiteFile, SiteVideo, StepTime};
 use aula_contract::ChangeState;
 use aula_diagnostic::plural;
 use aula_site::catalog;
@@ -44,13 +44,12 @@ use crate::comments::{CommentText, Named, NewComment, paragraph, voice_of};
 use crate::git::remote;
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::video::VideoAt;
-use crate::pages::view::no_site;
+use crate::pages::view::Passed;
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::sites::SiteVideo;
 use crate::threads::{NO_MESSAGE, Write};
 use crate::{builds, card, limits};
 
@@ -479,10 +478,10 @@ impl Tools {
                     continue;
                 }
                 let DraftRow { branch, name, head, .. } = &draft;
-                let (state, said) = self.commit(&project, &versions, head, true).await?;
+                let (state, site) = self.commit(&project, &versions, head, true).await?;
                 let by = draft.pushed_by.as_deref().unwrap_or_default();
                 lines.push(format!("  {name} ({branch}) @{head}, pushed by {by}: {state}"));
-                lines.extend(self.comments_of_draft(&project, &draft, said.as_ref()).await?);
+                lines.extend(self.comments_of_draft(&project, &draft, site.as_ref()).await?);
                 let open = open_threads(&server.store.database, &project.id, branch).await?;
                 if open > 0 {
                     let stop = if open == 1 { "stops" } else { "stop" };
@@ -502,14 +501,14 @@ impl Tools {
     }
 
     /// What `list` says of a commit: the links of its current build, or else the state of its newest
-    /// build, then a line for each other build. With it, what the videos of its current build say.
+    /// build, then a line for each other build. With it, the site of its current build.
     async fn commit(
         &self,
         project: &Project,
         versions: &[VersionRow],
         at: &CommitId,
         draft: bool,
-    ) -> Result<(String, Option<Said>), Failure> {
+    ) -> Result<(String, Option<SiteFile>), Failure> {
         let (server, commit) = (&self.server, at.as_str());
         let builds = server.store.builds_of(&project.id, commit).await?;
         let shown = match ShownBuild::of(&builds) {
@@ -527,39 +526,39 @@ impl Tools {
             }
         };
         let id = shown.name(&project.address);
-        let result = server.store.result(shown).await?;
-        let said = server.said_of(Some(shown)).await?;
+        let result = server.result(shown).await?;
+        let site = server.passed(Some(shown)).await?.map(|Passed { site, .. }| site);
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
-        } else if let Some(said) = &said {
+        } else if let Some(site) = &site {
             let links: Vec<_> = if draft {
-                let videos = said.snapshot.videos.iter().map(|video| &*video.id);
-                self.commit_links(project, commit, videos)
+                self.commit_links(project, commit, site)
             } else {
-                let site = server.passed(Some(shown)).await?.ok_or_else(|| no_site(shown))?.site;
                 let link = |video: &SiteVideo| named(&video.id, &server.watch_link(&video.link_id));
                 site.videos.iter().map(link).collect()
             };
             let mut text = format!("{} ({id})", links.join(" · "));
-            if draft
-                && let base = base_of(server, project, versions, at).await?
-                && let Some(changes) =
-                    server.changes(project, &base, Some(said), commit, |_| None).await?
-            {
-                let changed = |state| state != ChangeState::Same;
-                let videos = changes.videos.iter().filter(|video| changed(video.state)).count();
-                let chapters = changes.videos.iter().flat_map(|video| &video.chapters);
-                let chapters = chapters.filter(|chapter| changed(chapter.state)).count();
-                write!(
-                    text,
-                    "\n    changes {}, {} · base {}",
-                    plural(videos, "video", "videos"),
-                    plural(chapters, "chapter", "chapters"),
-                    commit_of(&base).unwrap_or("none"),
-                )?;
+            if draft && let base = base_of(server, project, versions, at).await? {
+                let of_base = commit_of(&base);
+                let before = match of_base {
+                    Some(base) => server.site_of(&project.id, base).await?,
+                    None => None,
+                };
+                // A base with no build that passed has nothing to compare.
+                if of_base.is_none() || before.is_some() {
+                    let changes = site.changes_from(before.as_ref());
+                    let changed =
+                        changes.iter().filter(|(_, state)| *state != ChangeState::Same).count();
+                    write!(
+                        text,
+                        "\n    changes {} · base {}",
+                        plural(changed, "video", "videos"),
+                        of_base.unwrap_or("none"),
+                    )?;
+                }
             }
-            text + &steps + &warnings_line(result.as_ref(), draft)
+            text + &steps + &warnings_line(shown, draft)
         } else {
             let state = match shown.state {
                 BuildState::Refused => "the build was refused".to_owned(),
@@ -573,7 +572,7 @@ impl Tools {
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
             let errors = errors_text(result.as_ref()).replace('\n', "\n    ");
-            let warnings = warnings_line(result.as_ref(), draft);
+            let warnings = warnings_line(shown, draft);
             format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
         for other in builds.iter().filter(|other| other.n != shown.n) {
@@ -587,18 +586,13 @@ impl Tools {
                 other.name(&project.address)
             )?;
         }
-        Ok((text, said))
+        Ok((text, site))
     }
 
-    /// The links of the videos `videos` of a commit, each with the id of its video.
-    fn commit_links<'a>(
-        &self,
-        project: &Project,
-        commit: &str,
-        videos: impl Iterator<Item = &'a str>,
-    ) -> Vec<String> {
+    /// The links of the videos of the site `site` of a commit, each with the id of its video.
+    fn commit_links(&self, project: &Project, commit: &str, site: &SiteFile) -> Vec<String> {
         let link = |video: &str| self.server.commit_link(&project.address, commit, video);
-        videos.map(|video| named(video, &link(video))).collect()
+        site.videos.iter().map(|video| named(&video.id, &link(&video.id))).collect()
     }
 
     /// Runs a new build of the commit that the id of a build has to its end.
@@ -619,7 +613,6 @@ impl Tools {
             Err(reason) => return refused(reason.why()),
         };
         let build = builds::ended(server, &id).await?;
-        let result = server.store.result(&build).await?;
         let (address, id) = (&project.address, build.name(&project.address));
         if build.is_active() {
             return Ok(Ok(format!(
@@ -629,11 +622,8 @@ impl Tools {
         let of = format!("build {} of {address}@{}", build.n, build.commit);
         if let Some(passed) = server.passed(Some(&build)).await? {
             let mut lines = vec![format!("{of} passed ({id})")];
-            let videos = passed.site.videos.iter().map(|video| &*video.id);
-            lines.extend(self.commit_links(&project, &build.commit, videos));
-            return Ok(Ok(
-                lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
-            ));
+            lines.extend(self.commit_links(&project, &build.commit, &passed.site));
+            return Ok(Ok(lines.join("\n") + &warnings_line(&build, build.branch != "main")));
         }
         let why = match (build.state, &build.stopped_by) {
             (BuildState::Refused, _) => "was refused".to_owned(),
@@ -644,8 +634,8 @@ impl Tools {
             _ => "failed".to_owned(),
         };
         let at = build.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-        let errors = errors_text(result.as_ref());
-        let warnings = warnings_line(result.as_ref(), build.branch != "main");
+        let errors = errors_text(server.result(&build).await?.as_ref());
+        let warnings = warnings_line(&build, build.branch != "main");
         Ok(Err(format!("retry failed: {of} {why} ({id}){at}\n{errors}{warnings}")
             .trim_end()
             .to_owned()))
@@ -673,7 +663,7 @@ impl Tools {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
-        let result = self.server.store.result(&build).await?;
+        let result = self.server.result(&build).await?;
         let all = builds::errors(result.as_ref());
         let cursor = input.cursor.as_deref();
         let errors = match page(cursor, FINDINGS_OF_PAGE, all.len(), |range| all[range].to_vec()) {
@@ -690,7 +680,7 @@ impl Tools {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
-        let result = self.server.store.result(&build).await?;
+        let result = self.server.result(&build).await?;
         let all = result.ok_or_else(|| format!("the build {id} has no result"))?.warnings;
         let WarningsInput { video, rule, cursor, .. } = &input;
         let (video, rule, cursor) = (video.as_deref(), rule.as_deref(), cursor.as_deref());
@@ -709,14 +699,9 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        let published = match self.server.latest(&project.id).await? {
-            Some(main) => self.server.said(&project.id, main.commit.as_str()).await?,
-            None => None,
-        };
-        let all = self
-            .server
-            .open_comments(&project.id, published.as_ref(), input.narrator.as_deref())
-            .await?;
+        let published = self.server.published(&project.id).await?;
+        let site = published.as_ref().map(|published| &published.site);
+        let all = self.server.open_comments(&project.id, site, input.narrator.as_deref()).await?;
         let (cursor, total) = (input.cursor.as_deref(), all.len());
         let comments = page(cursor, COMMENTS_OF_PAGE, total, |range| {
             all.into_iter().skip(range.start).take(range.len()).collect()
@@ -743,8 +728,8 @@ impl Tools {
         };
         let count = plural(comments.len(), "comment", "comments");
         let mut lines = vec![format!("The draft {branch} fixes {count}.")];
-        let said = self.server.said(&project.id, draft.head.as_str()).await?;
-        lines.extend(self.comments_of_draft(&project, &draft, said.as_ref()).await?);
+        let site = self.server.site_of(&project.id, draft.head.as_str()).await?;
+        lines.extend(self.comments_of_draft(&project, &draft, site.as_ref()).await?);
         Ok(Ok(lines.join("\n")))
     }
 
@@ -848,22 +833,22 @@ impl Tools {
         };
         let version = self.server.latest(&project.id).await?;
         let VersionRow { commit, .. } = version.ok_or("a published video has no version")?;
-        let published = self.server.said_video(&project.id, commit.as_str(), &video).await?;
+        let published = self.server.site_of(&project.id, commit.as_str()).await?;
         let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
             return refused(&format!("the published version has no video {video}"));
         };
+        let found = &self.server.said(found).await?;
         let (voice, starts) = match voice_of(found, narrator.as_deref()) {
             Ok(voice) => voice,
             Err(why) => return refused(&why),
         };
-        let said = match paragraph(found.video, starts, &named) {
+        let said = match paragraph(&found.video, starts, &named) {
             Ok(said) => said,
             Err(why) => return refused(&why),
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let comment =
-            NewComment { commit: &commit, video: &video, chapter, number, text: &text, by };
-        let id = self.server.write_comment(&project, published.as_ref(), comment).await?;
+        let comment = NewComment { commit: &commit, chapter, number, text: &text, by };
+        let id = self.server.write_comment(&project, found, comment).await?;
         let id = id.ok_or("the published version changed")?;
         Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))
     }
@@ -904,14 +889,14 @@ impl Tools {
         &self,
         project: &Project,
         draft: &DraftRow,
-        said: Option<&Said>,
+        site: Option<&SiteFile>,
     ) -> Result<Vec<String>, Failure> {
         let branch = draft.branch.as_str();
         let line = |Comment { id, person, text, .. }: &Comment| format!("{id} {person}: {text:?}");
         let fixes = self.server.fixes(&project.id, branch).await?;
         let mut lines: Vec<_> =
             fixes.iter().map(|comment| format!("    fixes {}", line(comment))).collect();
-        for comment in self.server.removed_comments(project, branch, said).await? {
+        for comment in self.server.removed_comments(project, branch, site).await? {
             lines.push(format!(
                 "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
                 line(&comment),
@@ -1049,12 +1034,12 @@ fn errors_text(result: Option<&BuildResult>) -> String {
 }
 
 /// The number of the warnings of a build, below its other lines, and what to do with them.
-fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
-    let count = result.map_or(0, |result| result.warnings.len());
+fn warnings_line(build: &Build, draft: bool) -> String {
+    let count = usize::try_from(build.warnings).unwrap_or_default();
     if count == 0 {
         return String::new();
     }
-    let passed = result.is_some_and(|result| matches!(result.end, End::Passed { .. }));
+    let passed = matches!(build.state, BuildState::Passed);
     let them = if count == 1 { "it if it is right" } else { "those that are right" };
     let (passed, then) = match (passed, draft) {
         (true, true) => ("passed with ", format!("correct {them}, and push again")),
