@@ -405,6 +405,8 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: limits.speechRequestsAtOnce: invalid value: integer \`0\`, expected a nonzero u32 on line 1 column 39
       fix: correct the file, or remove it
+    error: the settings file <file> is wrong: limits.maxMemoryGigabytes: it is 0.5, but it must be 1 or more on line 1 column 13
+      fix: correct the file, or remove it
     "
   `);
   const right = await run(
