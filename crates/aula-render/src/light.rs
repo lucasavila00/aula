@@ -128,10 +128,14 @@ pub(crate) struct Light {
     copies: Vec<Small>,
     /// The context and the pixels that draw the shapes of the mask.
     shapes: Option<(RenderContext, Pixmap)>,
-    /// A row of the mask at two times its size, the colour of the light on a row of the picture, and how much
-    /// of it each byte of the row gets.
+    /// A row of the mask at two times its size, and the next one.
     row: Vec<u8>,
+    next: Vec<u8>,
+    /// The colour of the light on a row of the picture.
     color: Vec<u8>,
+    /// For each pixel of a row of the picture, its place in `row`.
+    columns: Vec<usize>,
+    /// How much of the colour each byte of a row of the picture gets, in 1/256.
     shares: Vec<u16>,
 }
 
@@ -196,16 +200,27 @@ impl Light {
         self.color.clear();
         self.color.extend([r, g, b, 255].iter().cycle().take(4 * width));
         self.shares.resize(4 * width, 0);
+        // How much of the colour each value of the mask gives.
+        let part: [u16; 256] = std::array::from_fn(|mask| {
+            (strength * 256.0 * (1.0 - mask as f64 / 255.0)).round() as u16
+        });
+        let columns = |x: usize| (2 * x + 1) * self.mask.width / width;
+        self.columns.clear();
+        self.columns.extend((0..width).map(columns));
+        // The shares of a row are those of the row before it when the mask is the same: outside the areas.
+        self.row.clear();
         let mut last = usize::MAX;
         for (y, line) in picture.chunks_exact_mut(4 * width).enumerate() {
             let row = (2 * y + 1) * self.mask.height / height;
             if row != last {
                 last = row;
-                self.mask.doubled(row as isize, &mut self.row);
-                for (x, shares) in self.shares.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                    let mask = self.row[(2 * x + 1) * self.mask.width / width];
-                    *shares =
-                        [(strength * 256.0 * (1.0 - f64::from(mask) / 255.0)).round() as u16; 4];
+                self.mask.doubled(row as isize, &mut self.next);
+                if self.next != self.row {
+                    std::mem::swap(&mut self.next, &mut self.row);
+                    let shares = self.shares.as_chunks_mut::<4>().0;
+                    for (shares, &column) in shares.iter_mut().zip(&self.columns) {
+                        *shares = [part[usize::from(self.row[column])]; 4];
+                    }
                 }
             }
             over_row(level, line, &self.color, &self.shares);
