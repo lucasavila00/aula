@@ -8,7 +8,7 @@ import type { BedMix } from "./generated/site.ts";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** The exports that a core module needs to take bytes and to tell its error. */
-interface Staged {
+export interface Staged {
   memory: { buffer: ArrayBuffer };
   stage(length: number): number;
   error_ptr(): number;
@@ -83,7 +83,7 @@ export class SavedVideo {
   /** The name of each file, by its index. */
   readonly names: readonly string[];
 
-  /** @internal Made by `SamplerModule.openVideo`. */
+  /** Made by `SamplerModule.openVideo`. */
   constructor(exports: SamplerExports, times: Uint8Array) {
     this.#exports = exports;
     stage(exports, times);

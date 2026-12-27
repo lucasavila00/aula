@@ -23,17 +23,17 @@ import {
   engineCall,
   READING_FORM,
   readingProblem,
-  type Animation as RawAnimation,
-  type Mobject as RawMobject,
+  type RawAnimation,
+  type RawMobject,
   type Rate as RawRate,
   type RateName,
-  type Chapter as RawChapter,
+  type RawChapter,
   type CameraEffect,
   type CameraEffectChange,
   type DrawnTimeline,
   type Narration,
   type Pace,
-  type Tracker as RawTracker,
+  type RawTracker,
   type NumberSettings,
   type CapStyle as RawCapStyle,
   type JointType as RawJointType,
@@ -250,6 +250,8 @@ const ID = Symbol("aula.mobjectId");
 /** The run that made a Mobject ([`closeRun`]). */
 const RUN = Symbol("aula.mobjectRun");
 const ANIMATION = Symbol("aula.animation");
+// Only their types: a declaration file that names a member of a Mobject or an Animation needs them.
+export type { ANIMATION, ID, RAW, RUN };
 
 /** The state of the engine client of the open run: its run, its engine chapters, the wrappers
  * of its nodes by id. It is made with the client and dropped with it, so a node id is looked up only in the state of its own client. */
@@ -651,13 +653,10 @@ function bindMethods(prototype: object): void {
  * `split()`: the node itself when it has points of its own, then its children. Methods that
  * change it return it, so they chain. */
 export class Mobject {
-  /** @internal */
   readonly [RAW]: RawMobject;
-  /** The id of the node.
-   * @internal */
+  /** The id of the node. */
   readonly [ID]: number;
-  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it).
-   * @internal */
+  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
   [RUN]: number;
   /** Item `i` of `split()` (Manim `mob[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
@@ -673,11 +672,8 @@ export class Mobject {
   /** Manim's `close_new_points`. Only Manim's OpenGL renderer reads it. */
   closeNewPoints = false;
 
-  /** Only aula makes a Mobject (`m.Mobject(opts)`, `m.Square(…)`, …): no value is a `never`, so
-   * `new` is a type error, as it is an error when the code runs. */
-  constructor(handle: never);
-  /** @internal */
-  constructor(handle: RawMobject);
+  /** Only aula makes a Mobject (`m.Mobject(opts)`, `m.Square(…)`, …): a video has no node of the engine to give
+   * to `new`. */
   constructor(handle: RawMobject) {
     const current = state();
     this[RAW] = handle;
@@ -2378,7 +2374,6 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
  *   s.play(new Spin(square, { runTime: 2 }));
  */
 export class Animation {
-  /** @internal */
   readonly [ANIMATION]: RawAnimation;
   /** The animated mobject (Manim `mobject`), or undefined (`Wait`, a group). */
   mobject: Mobject | undefined | null;
@@ -3268,7 +3263,6 @@ export class MathTexMobject extends Mobject {
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
-  /** @internal */
   constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
     super(handle);
     this.#texStrings = texStrings;
@@ -4334,8 +4328,7 @@ export class Camera {
     this.focus = new CameraEffectOf<CameraFocusSettings>(handle, "focus", (settings) => settings.blur);
   }
 
-  /** The camera of the chapter `handle`.
-   * @internal */
+  /** The camera of the chapter `handle`. */
   static of(handle: RawChapter): Camera {
     return new Camera(handle);
   }
@@ -4399,8 +4392,7 @@ export class ZoomedCamera {
     this.#raw = handle;
   }
 
-  /** The zoomed camera of the chapter `handle`.
-   * @internal */
+  /** The zoomed camera of the chapter `handle`. */
   static of(handle: RawChapter): ZoomedCamera {
     return new ZoomedCamera(handle);
   }
@@ -4470,8 +4462,7 @@ export class Scene {
     this.zoomedCamera = ZoomedCamera.of(handle);
   }
 
-  /** The scene of a move of the chapter `handle`. Only aula makes a scene.
-   * @internal */
+  /** The scene of a move of the chapter `handle`. Only aula makes a scene. */
   static of(
     handle: RawChapter,
     slot: ChapterSlot,

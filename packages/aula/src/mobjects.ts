@@ -25,7 +25,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
-import type { Color, Point, Mobject as RawMobject } from "aula-engine";
+import type { Color, Point, RawMobject } from "aula-engine";
 import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
 
@@ -330,7 +330,6 @@ export class VariableMobject extends Mobject {
   /** The tracker that the number follows (Manim `tracker`). */
   readonly tracker: ValueTracker;
 
-  /** @internal */
   constructor(handle: RawMobject, label: Mobject, value: DecimalNumberMobject, tracker: ValueTracker) {
     super(handle);
     this.label = label;
