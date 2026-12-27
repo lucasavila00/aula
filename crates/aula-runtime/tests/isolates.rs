@@ -8,7 +8,6 @@ mod project;
 mod steps;
 mod support;
 
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -58,30 +57,18 @@ fn isolates_do_the_steps_of_a_run() {
 #[test]
 fn an_isolate_that_ended_gets_a_new_one() {
     let main = "
-        const isolate = Math.random();
+        let ended = false;
         const ids = Array.from({ length: 12 }, (_, i) => `v${i}`);
-        let count = 0;
         export const serve = () => steps(ids, (id) => {
-            count += 1;
             const at = Number(id.slice(1)) % 3;
-            const value = { isolate, count, ends: at !== 0 };
+            const value = { ended };
+            ended = at !== 0;
             if (at === 1) throw new Error('error[step]: ' + JSON.stringify(value));
             return { value, last: at === 2 };
         });";
     let (_, output) = ran("ended", main).expect("the run ends");
-    let mut isolates: BTreeMap<String, Vec<(u64, bool)>> = BTreeMap::new();
     let values = values(&output.stdout.take());
-    assert_eq!(values.len(), 12, "{values:?}");
-    for value in values {
-        let of = isolates.entry(value["isolate"].to_string()).or_default();
-        of.push((value["count"].as_u64().expect("a number"), value["ends"] == true));
-    }
-    for (isolate, mut steps) in isolates {
-        steps.sort_unstable();
-        let last = steps.pop().expect("a step").0;
-        assert_eq!(last as usize, steps.len() + 1, "{isolate} did each of its steps");
-        assert!(steps.iter().all(|(_, ends)| !ends), "{isolate}: {steps:?}");
-    }
+    assert_eq!(values, vec![serde_json::json!({ "ended": false }); 12]);
 }
 
 #[test]

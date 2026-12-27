@@ -177,6 +177,34 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
 );
 
 test(
+  "the clock and random numbers are an error at the line of the call",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using written = await writtenProject({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", {
+        head: "",
+        fields: "",
+        chapters: '() => import("./clock.ts"), () => import("./random.ts")',
+      }),
+      "clock.ts": `${CHAPTER}export const year = new Date().getFullYear();\n`,
+      "random.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLength: Math.random() })"),
+    });
+    expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
+      "clock.ts
+        16:21 error[thrown]: a video has no clock: each build must give the same video. Write the date: new Date("2026-01-31")
+      random.ts
+        12:51 error[thrown]: a video has no random numbers: each build must give the same video. Write the numbers, or use m.randomColor(), m.RandomColorGenerator(7) or group.shuffle()
+      one: 2 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+  },
+);
+
+test(
   "a type error of an imported file stops check and build at its line",
   { tags: ["program"], timeout: 10_000 },
   async () => {

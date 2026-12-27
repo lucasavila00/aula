@@ -3155,7 +3155,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const entry = await readFile(join(work, "index.ts"), "utf8");
     // It prints a line, then works for a time.
     const code =
-      'console.log("<b>a line of the code</b>");\nfor (const end = Date.now() + 8000; Date.now() < end; );\n';
+      'console.log("<b>a line of the code</b>");\nfor (let left = 2e10; left > 0; left--);\n';
     await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
     gitOk(work, "commit", "-am", "a slow entry");
     gitOk(work, "push", "origin", "frank/log");

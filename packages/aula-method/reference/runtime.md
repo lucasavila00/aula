@@ -71,14 +71,28 @@ For some names, the message continues: it tells you to change the `tsconfig.json
 
 The check of the types does not find these, and the error comes when the code runs: `eval`, `new Function`, `SharedArrayBuffer` and `Atomics`.
 
-## What is there, but must not be used
+### No clock and no random numbers
 
-aula does not stop this code, but the video is then different in each build.
+Each build must give the same video. So these calls are the error `thrown`, at the line of the call:
 
-| Do not use | Use in its place |
+| Call | Use in its place |
 | --- | --- |
-| `new Date()` and `Date.now()`: the time of now | A date that you write: `new Date("2026-01-31")` |
+| `Date.now()`, `new Date()` and `Date()`: the time of now | A date that you write: `new Date("2026-01-31")` |
+| `format()` and `formatToParts()` of an `Intl.DateTimeFormat`, with no date | The same function with a date: `format(new Date("2026-01-31"))` |
 | `Math.random()` | Numbers that you write or compute. For colours, `m.randomColor()` or `m.RandomColorGenerator(7).next()`. For the order of a group, `group.shuffle()`. These give the same result in each build. |
+
+```text
+double-the-side.ts
+  12:21 error[thrown]: a video has no clock: each build must give the same video. Write the date: new Date("2026-01-31")
+```
+
+The rest of `Date` works.
+
+## No shared state
+
+**The code of a video depends only on its imports.** It changes no global, and no value of a module that another chapter reads. A chapter can then run alone, before or after each other one.
+
+aula does not check this. A build of code that breaks this rule can show an old result.
 
 ## The limits
 
