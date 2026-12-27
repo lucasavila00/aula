@@ -325,7 +325,6 @@ export default defineConfig({
           "packages/aula-engine/src/run.ts",
           "packages/aula-engine/src/load.ts",
           "packages/aula-player/src/services.ts",
-          "packages/aula-project/test/repository.test.ts",
         ],
       },
     ],

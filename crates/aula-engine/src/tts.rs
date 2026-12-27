@@ -84,7 +84,4 @@ impl Guest for Component {
     fn read_speech(bytes: Vec<u8>) -> Result<SentenceSpeech, Diagnostic> {
         answer(|| stored::read(&bytes).map(wit_speech))
     }
-    fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
-        answer(|| stored::speech_wav(&wav))
-    }
 }

@@ -206,7 +206,7 @@ The times, a saved scene and a final sound are only for the player of their own 
 
 #### The speech of the browser
 
-A plain `aula build` puts no sound in the site. It speaks each sentence to measure it, and saves what the voice of the browser says, with the length of each sentence. The page speaks each sentence to that length, and mixes the music as `aula mix` does. So a chapter with the sound `spoken` has its cues:
+A plain `aula build` puts no sound in the site. It speaks each sentence to measure it, and saves what the voice of the browser says, with the length of each sentence. The page speaks each sentence to that length, and mixes the music as `aula mix` does. So a chapter with the sound `spoken` has `lights` and its cues. `lights` gives the start and the end of each time that the camera has a light, in samples from the start of the chapter: the music is quieter there.
 
 | Field of a cue | Meaning |
 | --- | --- |

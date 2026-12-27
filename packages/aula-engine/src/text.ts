@@ -1,5 +1,4 @@
-// The engine's pure text rules (crates/aula-script): script,
-// timeline items, narration estimate, and the one diagnostic text format. Each takes the
+// The engine's pure text rules (crates/aula-script): the narration of a chapter and its estimate. Each takes the
 // capabilities bag and reads the engine that the entry loaded; only the conversions that the
 // engine's generated bindings need stay here.
 import type { Capabilities } from "@beff/diy";
@@ -12,40 +11,7 @@ import type { RunStorageCapability } from "./run-storage.ts";
 import type { ChapterText, SayPart } from "./generated/interfaces/aula-engine-types.js";
 import type { Script, VideoText } from "./generated/narration.ts";
 import type { NarrationLanguage } from "./generated/site.ts";
-import type {
-  Narration,
-  Pace,
-  ScriptCue,
-  SpokenCue,
-  TimelineEntry,
-} from "./generated/interfaces/aula-engine-engine.js";
-
-/** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
- * for people to read. */
-export function scriptMarkdown(
-  capabilities: Capabilities<RunStorageCapability>,
-  title: string,
-  texts: readonly ChapterText[],
-): string {
-  return getEngine(capabilities).engine.scriptMarkdown(title, [...texts]);
-}
-
-/** The text of a video as Markdown (the article view makes it in the browser): its notice (null
- * for none) in a YAML front matter block, its `#` title, then per chapter its numbered `##`
- * heading and its paragraphs. `chapters` has the heading and the text of each paragraph of each
- * chapter. No pictures, no notes for the author. */
-export function videoMarkdown(
-  capabilities: Capabilities<RunStorageCapability>,
-  title: string,
-  chapters: readonly [heading: string, paragraphs: string[]][],
-  notice: string | null | undefined,
-): string {
-  return getEngine(capabilities).engine.videoMarkdown(title, [...chapters], notice == null ? undefined : notice);
-}
-
-/** The narration script of a video (`voice.script` of the program makes it): the cues of each chapter, the title card first. More than one step reads the same
- * value, so nothing changes it. */
-export type NarrationScript = readonly (readonly Readonly<ScriptCue>[])[];
+import type { Narration, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The fields of a video (`ResolvedVideo` of `@beff/aula`) that the narrator reads. */
 export interface NarratedVideo {
@@ -90,9 +56,6 @@ export const engineCues = (cues: Script["cues"][number]): ScriptCue[] =>
     sentences: Uint32Array.from(sentences),
   }));
 
-/** The cues of a script of the program, in the form of the engine. */
-export const scriptCues = ({ cues }: Pick<Script, "cues">): ScriptCue[][] => cues.map(engineCues);
-
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`
  * speaks the `words` of `cues[i]`, and has the start of each of them), at `sampleRate`. The
  * caller puts the samples of each speech at the `speechStartFrame` of its cue. A speech with
@@ -104,41 +67,6 @@ export function chapterNarration(
   sampleRate: number,
 ): Narration {
   return getEngine(capabilities).engine.chapterNarration([...cues], [...spoken], sampleRate);
-}
-
-/** The items of a chapter timeline: each paragraph, say, move and embed, in order, with its line
- * and, with a `narration`, its second. `narration` is the narration on the clock of the picture
- * (`ChapterRun.narration`), so the waits are in it. `moves` is the frame where each move started
- * in the drawing (`ChapterRun.moves`); a move that is not in it gets the second of its say. With
- * no narration (an error stopped the clock), every item is there with no second. */
-export function timeline(
-  capabilities: Capabilities<RunStorageCapability>,
-  narration: Narration | undefined | null,
-  text: ChapterText,
-  moves: readonly number[],
-): TimelineEntry[] {
-  return getEngine(capabilities).engine.timeline(
-    narration == null ? undefined : narration,
-    text,
-    new Uint32Array(moves),
-  );
-}
-
-/** The frame where each paragraph of a chapter starts (its cue start), in order, up to the
- * last narrated one, on the engine's frame grid. The frame where each move starts is the
- * drawing's (`ChapterRun.moves`). */
-export function paragraphFrames(
-  capabilities: Capabilities<RunStorageCapability>,
-  narration: Narration,
-  text: ChapterText,
-): number[] {
-  return [...getEngine(capabilities).engine.paragraphFrames(narration, text)];
-}
-
-/** The pace of a video from the pace of its chapters (`ChapterRun.pace`): the sums, and the
- * longest stretch of each kind, with the time and the item in its chapter. */
-export function videoPace(capabilities: Capabilities<RunStorageCapability>, chapters: readonly Pace[]): Pace {
-  return getEngine(capabilities).engine.videoPace([...chapters]);
 }
 
 /** The estimated narration of chapter `chapter` of `project` (0 is the title card), from the written texts of its

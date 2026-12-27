@@ -59,7 +59,7 @@ ownModule(new Error("run.ts"));
 export const { FPS } = engineConstants;
 
 /** The name of chapter 0, the title card. */
-export const TITLE = "title";
+const TITLE = "title";
 
 /** The chapter names of a project in narration order: the title card, then the id of each
  * chapter. */

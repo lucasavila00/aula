@@ -65,13 +65,14 @@ struct Drawn {
     cues: Vec<CuePlace>,
     clips: Vec<Clip>,
     moves: Vec<i64>,
+    lights: Vec<(i64, i64)>,
 }
 
 impl From<Drawn> for ChapterTimeline {
     fn from(drawn: Drawn) -> Self {
-        let Drawn { sample_rate, samples, frames, narration, cues, clips, moves } = drawn;
+        let Drawn { sample_rate, samples, frames, narration, cues, clips, moves, lights } = drawn;
         let clock = Clock { rate: sample_rate, fps: FPS };
-        Self { clock, samples, frames, narration, cues, clips, moves }
+        Self { clock, samples, frames, narration, cues, clips, moves, lights }
     }
 }
 
@@ -94,6 +95,9 @@ pub struct ChapterTimeline {
     pub clips: Vec<Clip>,
     /// The frame where each move started, in order.
     pub moves: Vec<i64>,
+    /// The spans in which the light or the focus of the camera is on, in order: the first sample of the chapter, and the sample
+    /// after the last one.
+    pub lights: Vec<(i64, i64)>,
 }
 
 /// The place of each cue of `narration` (before the waits) with the waits `waits` (`(sample,
@@ -163,6 +167,11 @@ impl Chapter {
                 })
                 .collect(),
             moves: self.starts.clone(),
+            lights: self
+                .lights
+                .iter()
+                .map(|lit| (clock.sample(lit.start), clock.sample(lit.end)))
+                .collect(),
         }
     }
 }
@@ -460,6 +469,7 @@ mod tests {
             cues: vec![],
             clips: vec![],
             moves: vec![],
+            lights: vec![],
         })
     }
 

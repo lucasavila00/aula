@@ -181,6 +181,11 @@ impl Stage {
         self.effects.get_or_insert_with(CameraEffects::new)
     }
 
+    /// True while an effect has an area: also when it comes in or goes out.
+    pub fn has_camera_effect(&self) -> bool {
+        self.effects.iter().flat_map(CameraEffects::casts).next().is_some()
+    }
+
     /// Changes `effect` now.
     pub fn set_camera_effect(&mut self, effect: CameraEffect, change: Change) {
         let mut change = ChangeEffect::new(effect, Goal::Values(change));

@@ -1,4 +1,4 @@
-// The timeline as tagged templates: the types, the text errors, and the notes that `timeline` prints.
+// The timeline as tagged templates: the types, and the text errors.
 import path from "node:path";
 
 import { expect, expectTypeOf, test } from "vitest";
@@ -20,8 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, stackFrames, timeline as engineTimeline } from "aula-engine";
-import { theme as defaultTheme } from "../src/theme.ts";
+import { stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -151,51 +150,6 @@ test("a say has one move at most", async () => {
   expect(
     await failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`]),
   ).toContain("show: the say above already has a move");
-});
-
-test("timeline gives each item with its line, its second and the notes of each paragraph", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const line = here() + 3;
-  // oxlint-disable-next-line unicorn/consistent-function-scoping -- the test reads the lines of its items here
-  const chapterItems = (): TimelineItem[] => [
-    paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
-    say`A square with sides of one unit has an area of one.`,
-    show`a unit square fades in``25%`(() => {}),
-    paragraph({}, {}),
-    say`So.`,
-    show`it holds``25%`,
-  ];
-  const text = (await read(chapterItems)).value;
-  if (text == null) throw new Error("the chapter did not read");
-  const items = engineTimeline(
-    tested,
-    estimateNarration(tested, { title: "Timeline", theme: defaultTheme, language: "en" }, [text], 1),
-    text,
-    [],
-  );
-  expect(
-    items.map((r) =>
-      [
-        `${r.place?.file ?? ""}:${String((r.place?.line ?? 0) - line)}`,
-        r.seconds?.toFixed(1),
-        r.kind,
-        r.text,
-        r.timing,
-        ...r.notes.map((n) => `${n.key}: ${n.values.join(", ")}`),
-      ].join(" | "),
-    ),
-  ).toMatchInlineSnapshot(`
-    [
-      "timeline.test.ts:0 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "timeline.test.ts:1 | 2.0 | say | A square with sides of one unit has an area of one. | ",
-      "timeline.test.ts:2 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:3 | 6.9 | paragraph |  | ",
-      "timeline.test.ts:4 | 6.9 | say | So. | ",
-      "timeline.test.ts:5 | 6.9 | open | it holds | 25%",
-    ]
-  `);
-  // With no narration, every item is there with no second.
-  expect(engineTimeline(tested, undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
 });
 
 /** An item tag of a kit: the written text of its template. */
