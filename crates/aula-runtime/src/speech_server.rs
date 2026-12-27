@@ -1,6 +1,6 @@
-//! The speech server of an aula-cloud install (docs/contracts/speech-server.md): all that the program knows of it is in this
+//! The speech server of `--speech-server` (docs/contracts/speech-server.md): all that the program knows of it is in this
 //! file. It speaks each voice that is not one of aula. Only native code asks it, with a client of its own: the code of a
-//! project gets no address and no answer.
+//! project gets no address and no answer. The path of its URL can be a secret, so no text has it.
 
 use std::sync::Arc;
 use std::sync::mpsc::channel;
@@ -11,7 +11,7 @@ use aula_contract::{ServerVoice, SpeechRequest};
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::server_voices;
 use rustls::RootCertStore;
-use url::Url;
+use url::{Position, Url};
 
 use crate::MayFetch;
 use crate::chapters::Failed;
@@ -28,42 +28,44 @@ pub const AT_ONCE: usize = 8;
 /// does not give them.
 const BUSY: Duration = Duration::from_secs(120);
 const PAUSE: u64 = 5;
-/// The code of an error that a person who runs the install can fix, and not the author of the project.
+/// The code of an error that the person who runs the server can fix, and not the author of the project.
 pub const BROKEN: &str = "speech-server";
 /// The code of the error of a sentence that the server refuses.
 const REFUSED: &str = "sentence-refused";
 
 pub struct SpeechServer {
+    /// It ends with no `/`.
     url: String,
+    /// The part of `url` that can be a secret: its path.
+    secret: String,
     client: Client,
     first: First,
     own: Own,
 }
 
 fn broken(message: String) -> Diagnostic {
-    Diagnostic::error(message)
-        .code(BROKEN)
-        .hint("correct the speech server of the install, then build again")
+    Diagnostic::error(message).code(BROKEN).hint(
+        "correct the speech server, or ask the person who runs it, then run the command again",
+    )
 }
 
 fn ended() -> Failed {
     Failed::Isolate("the run ended".to_owned())
 }
 
-/// The text of an answer that is an error, after its status.
-fn why(body: &[u8]) -> String {
-    let why = String::from_utf8_lossy(body);
-    let why = why.trim();
-    if why.is_empty() { String::new() } else { format!(": {why}") }
-}
-
 impl SpeechServer {
     /// The server at `url`, for the run of `first`.
     pub fn new(url: &str, first: First, own: Own) -> Result<Self, Failed> {
-        let url = url.trim_end_matches('/').to_owned();
-        let origin = Url::parse(&url)
-            .map_err(|why| broken(format!("the URL {url} of the speech server: {why}")))?
-            .origin();
+        let wrong = || {
+            Diagnostic::error("--speech-server is not a URL")
+                .code(BROKEN)
+                .hint("give the whole URL of the speech server, with http:// or https://")
+        };
+        let url = Url::parse(url).ok().filter(|url| ["http", "https"].contains(&url.scheme()));
+        let url = url.ok_or_else(wrong)?;
+        let origin = url.origin();
+        let secret = url[Position::BeforePath..].trim_end_matches('/').to_owned();
+        let url = url.as_str().trim_end_matches('/').to_owned();
         // A redirect does not leave the server.
         let may_fetch: MayFetch = Arc::new(move |to| match Url::parse(to) {
             Ok(to) if to.origin() == origin => Ok(()),
@@ -71,7 +73,18 @@ impl SpeechServer {
         });
         // The client trusts the certificates of Mozilla, as for the CDN. The empty store is for more of them.
         let client = Client::new(may_fetch, RootCertStore::empty(), vec![])?;
-        Ok(Self { url, client, first, own })
+        Ok(Self { url, secret, client, first, own })
+    }
+
+    /// `text` with no secret: an error of the network and a page of a server can have the URL.
+    fn clean(&self, text: &str) -> String {
+        if self.secret.is_empty() { text.to_owned() } else { text.replace(&self.secret, "/…") }
+    }
+
+    /// The text of an answer that is an error, after its status.
+    fn why(&self, body: &[u8]) -> String {
+        let why = self.clean(String::from_utf8_lossy(body).trim());
+        if why.is_empty() { String::new() } else { format!(": {why}") }
     }
 
     /// The answer to a request for `path`, with the JSON `body` if there is one. `what` starts the text of an error.
@@ -93,7 +106,7 @@ impl SpeechServer {
         });
         begun.ok_or_else(ended)??;
         let answer = wait(&got, || self.own.ended()).ok_or_else(ended)?;
-        let failed = |failure: Failure| broken(format!("{what}: {}", failure.message));
+        let failed = |failure: Failure| broken(format!("{what}: {}", self.clean(&failure.message)));
         Ok(answer.map_err(failed)?)
     }
 
@@ -102,7 +115,7 @@ impl SpeechServer {
         let what = "the speech server gave no list of its voices";
         let Response { status, body, .. } = self.asked("voices", None, what)?;
         if status != 200 {
-            return Err(broken(format!("{what}: HTTP {status}{}", why(&body))).into());
+            return Err(broken(format!("{what}: HTTP {status}{}", self.why(&body))).into());
         }
         let wrong = |why| broken(format!("the list of the speech server is wrong: {why}"));
         Ok(server_voices(&body).map_err(wrong)?)
@@ -123,14 +136,14 @@ impl SpeechServer {
                 200 => return Ok(body),
                 429 if start.elapsed().saturating_add(pause) <= BUSY => self.sleep(pause)?,
                 422 => {
-                    let why = why(&body);
+                    let why = self.why(&body);
                     let message = format!("the speech server refuses the sentence \"{text}\"{why}");
                     let refused = Diagnostic::error(message).code(REFUSED);
                     return Err(refused
                         .hint("change the sentence, or give the video another voice")
                         .into());
                 }
-                _ => return Err(broken(format!("{what}: HTTP {status}{}", why(&body))).into()),
+                _ => return Err(broken(format!("{what}: HTTP {status}{}", self.why(&body))).into()),
             }
         }
     }

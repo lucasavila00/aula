@@ -54,7 +54,8 @@ pub enum Request {
 pub struct Run {
     /// What it runs.
     pub command: Command,
-    /// The arguments as the person wrote them, for the status and the log of the daemon.
+    /// The arguments as the person wrote them, for the status and the log of the daemon. `<url>` is in the place of the URL
+    /// of `--speech-server`.
     pub args: Vec<String>,
     /// The current folder, an absolute path.
     pub cwd: String,

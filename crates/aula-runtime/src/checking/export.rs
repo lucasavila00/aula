@@ -6,16 +6,14 @@ use std::process;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
-use aula_check::export::{
-    VideoFormat, drawn_line, mp4_file, narrating_line, result_line, stopped_line,
-};
+use aula_check::export::{VideoFormat, drawn_line, mp4_file, result_line, stopped_line};
 use aula_check::run::end;
 use aula_check::steps::{LoadedVideo, SceneDrawn, SceneTimeline};
 use aula_check::targets::run_targets;
 use aula_check::types::{CheckEnd, CheckRun, SnapshotMusic, VideoOutcome};
 use aula_check::video::VideoToCheck;
 use aula_command::Command;
-use aula_contract::NarrationLanguage;
+use aula_contract::ServerVoice;
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::captions::captioned;
 use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
@@ -27,6 +25,8 @@ use aula_stage::mix::{ChapterMix, Part, Sound, join};
 use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
 
+use super::saving::Voice;
+use super::speaking::Said;
 use super::{Checking, ended, made_of, say, text_of};
 use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::Scene;
@@ -35,6 +35,7 @@ use crate::host::{Failure, read};
 use crate::hosted::{self, Got};
 use crate::mp4::{Ffmpeg, Film, Made, Mp4, WorkFolder};
 use crate::run::State;
+use crate::speech_server::SpeechServer;
 
 /// An error of the music.
 pub(super) fn no_music(message: String) -> Failed {
@@ -58,29 +59,6 @@ pub(super) fn mixed(
     let sounds: Vec<_> =
         sounds.iter().map(|(at, samples)| Sound { at: *at as u32, samples }).collect();
     mix.mix(&sounds)
-}
-
-/// Checks that this computer speaks the voice of an export: `asked` (`--narrator`), or else `narrator`, that of the video.
-fn spoken(
-    asked: Option<&str>,
-    narrator: &String,
-    language: NarrationLanguage,
-) -> Result<(), Diagnostic> {
-    let live = catalog::default_voice(language);
-    match asked {
-        Some(voice) if voice == live => Ok(()),
-        Some(voice) => Err(Diagnostic::error(format!(
-            "aula export cannot speak {voice} in a video with the language {}",
-            language.tag()
-        ))
-        .code("wrong-argument")
-        .hint(format!("give --narrator {live}"))),
-        None => catalog::not_live(std::slice::from_ref(narrator), language).map_or(Ok(()), |problem| {
-            Err(problem.hint(format!(
-                "add --narrator {live} to export with the voice of aula, or share the link of aula-cloud"
-            )))
-        }),
-    }
 }
 
 /// The drawn chapters.
@@ -126,14 +104,49 @@ impl Checking {
         Ok(said.ok_or_else(ended)??)
     }
 
-    /// The speech of the cues of each chapter of `cues`.
-    fn narrated(&self, cues: &[Vec<Cue>]) -> Result<Vec<Vec<CueSpeech>>, Failed> {
-        let all: Vec<_> = cues.iter().flatten().collect();
-        let speaking = |at: usize| {
-            self.told(narrating_line(at + 1, all.len(), &all[at].text), false);
-        };
-        let mut speech = self.narrator.another().speak(&all, self.most()?, speaking)?.into_iter();
-        Ok(cues.iter().map(|own| speech.by_ref().take(own.len()).collect()).collect())
+    /// The voice of an export: `asked` (`--narrator`), or else `narrator`, that of the video.
+    fn narrator(
+        &self,
+        asked: Option<&str>,
+        narrator: &str,
+        server: Option<&SpeechServer>,
+    ) -> Result<ServerVoice, Failed> {
+        let language = self.project.declared.json.language;
+        let ids = [asked.unwrap_or(narrator).to_owned()];
+        if server.is_none() {
+            let live = catalog::default_voice(language);
+            let more = format!(", or add --narrator {live} to use the voice of aula");
+            if let Some(problem) = catalog::not_live(&ids, &more) {
+                return Err(problem.into());
+            }
+        }
+        let [id] = &ids;
+        let voices = self.voices(&ids, server)?;
+        if let Some(voice) = voices.iter().find(|one| one.voice.id == *id) {
+            return Ok(voice.clone());
+        }
+        let voices: Vec<_> = voices.iter().map(|one| &*one.voice.id).collect();
+        let message = format!(
+            "aula export cannot speak {id} in a video with the language {}",
+            language.tag()
+        );
+        let wrong = Diagnostic::error(message).code("wrong-argument");
+        let hint = format!("give --narrator one of these voices: {}", voices.join(", "));
+        Err(wrong.hint(hint).into())
+    }
+
+    /// The speech of the cues of each chapter of `cues` by `voice`.
+    fn narrated(
+        &self,
+        cues: &[Vec<Cue>],
+        voice: &ServerVoice,
+        server: Option<&SpeechServer>,
+    ) -> Result<Vec<Vec<CueSpeech>>, Failed> {
+        let cache = self.speech_cache()?;
+        let said = Said { cues, voices: std::slice::from_ref(&voice.voice.id) };
+        self.speak([said], std::slice::from_ref(voice), server, &cache)?;
+        let voice = Voice { cache: &cache, voice, language: self.project.declared.json.language };
+        Ok(cues.iter().map(|own| voice.speech(own)).collect::<Result<_, _>>()?)
     }
 
     /// The drawing of each chapter of the video `id` on the times of its cues, or the problems that stopped it. `drew` gets
@@ -206,7 +219,8 @@ impl Checking {
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
         let language = self.project.declared.json.language;
         let asked = command.narrator.as_deref();
-        spoken(asked, &loaded.look.narrator, language)?;
+        let server = self.speech_server(command)?;
+        let voice = self.narrator(asked, &loaded.look.narrator, server.as_ref())?;
         let (names, look) = (loaded.names.clone(), loaded.look.clone());
         let background = loaded.background.clone();
         let (CheckEnd { mut lines, ok }, cues) = self.before(id, loaded)?;
@@ -222,7 +236,7 @@ impl Checking {
         ffmpeg.starts()?;
 
         let work = self.work_folder()?;
-        let narrated = self.narrated(&cues)?;
+        let narrated = self.narrated(&cues, &voice, server.as_ref())?;
         let time = |CueSpeech { samples, words, sentences }: &CueSpeech| CueTime {
             samples: samples.len() as u32,
             words: words.clone(),

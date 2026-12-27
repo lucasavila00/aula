@@ -64,8 +64,8 @@ interface Narration {
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
 | aula-cloud | The cloud voices. | The build of the install gives `voice-not-on-cloud`. |
-| `aula export` | The live voice of the language. | The error `voice-not-live`. With `--narrator <voice id>`, the file has this live voice, and the source does not change. |
-| `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`: only an install of aula-cloud makes the speech. |
+| `aula export`, `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`. |
+| `aula export`, `aula build --prebuilt`, with `--speech-server <url>` | The live voice of the language, and the voices of [the speech server](speech-server.md). | `aula export` gives `wrong-argument`, and `aula build` gives `voice-not-on-cloud`. |
 | `aula build` | The live voice of the language, and each voice that is not of aula. | None: the browser speaks with the live voice. |
 
 An id of the family `aula` that is not in the catalogue, and an id with another form than `<family>/<speaker>`, are the error `voice-unknown`. A voice of aula in another language is the error `voice-language`. `aula check` needs no speech server: it gives no finding for a voice of another family.

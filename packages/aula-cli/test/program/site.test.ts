@@ -298,12 +298,12 @@ test(
       fix: give an output folder that is outside the project folder
       exit 1
 
-      error[voice-not-live]: this computer cannot speak acme/hugh: only an aula-cloud install makes its speech
-      fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
+      error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
+      fix: ask an admin of the install for a narration URL and add --speech-server <url>
       exit 1
 
-      error[voice-not-live]: this computer cannot speak acme/hugh: only an aula-cloud install makes its speech
-      fix: add --narrator aula/george to export with the voice of aula, or share the link of aula-cloud
+      error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
+      fix: ask an admin of the install for a narration URL and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
       exit 1
 
       one: 0 errors, 0 warnings, 0 open moves, 0 notes

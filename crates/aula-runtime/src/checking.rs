@@ -132,8 +132,8 @@ struct Written {
 /// The build that a check is for.
 #[derive(Clone, Copy, PartialEq)]
 enum BuildCheck {
-    /// `aula build`. With `prebuilt`, each prebuilt voice must be one that this computer speaks.
-    Site { prebuilt: bool },
+    /// `aula build`. With `only_aula`, each prebuilt voice must be one that this computer speaks.
+    Site { only_aula: bool },
     /// `aula build-cloud`. Each video needs a link id, and the check gives what each one says and shows.
     Cloud,
 }
@@ -549,9 +549,8 @@ impl Checking {
         let selected = self.select(CommandName::Check, *only, !whole)?;
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
-        if *build == Some(BuildCheck::Site { prebuilt: true }) {
-            let language = declared.json.language;
-            let not_live = |video: &ListedVideo| catalog::not_live(video.voices(), language);
+        if *build == Some(BuildCheck::Site { only_aula: true }) {
+            let not_live = |video: &ListedVideo| catalog::not_live(video.voices(), "");
             let problems: Vec<_> = selected.videos().filter_map(not_live).collect();
             if !problems.is_empty() {
                 return Err(Failed::Problems(problems));

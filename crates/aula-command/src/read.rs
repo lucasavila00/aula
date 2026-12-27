@@ -101,6 +101,11 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
     if let Some(missing) = row.required.iter().find(|name| !given.contains(name)) {
         return Err(error(format!("missing {missing}")));
     }
+    if row.name == CommandName::Build && command.speech_server.is_some() && !command.prebuilt {
+        let message = "aula build takes --speech-server only with --prebuilt";
+        return Err(error(message.to_owned())
+            .hint("add --prebuilt: in a plain site, the browser speaks with the voice of aula"));
+    }
     let mut required = row.arguments.iter().filter(|argument| !argument.repeated);
     if let Some(missing) = required.nth(command.positional.len()) {
         return Err(error(format!("missing {}", missing.name)));
@@ -120,7 +125,7 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
         "--narrator" => command.narrator = Some(value),
-        "--narrator-url" => command.narrator_url = Some(value),
+        "--speech-server" => command.speech_server = Some(value),
         "--language" if option.choices.contains(&&*value) => command.language = Some(value),
         "--language" => return Err(not_a_choice(option, &value)),
         "--dry-run" => command.dry_run = true,

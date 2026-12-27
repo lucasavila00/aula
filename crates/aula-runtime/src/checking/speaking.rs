@@ -1,5 +1,5 @@
-//! The speech of the prebuilt voices of the videos: each sentence one time, in the asset cache. The voice of this computer
-//! speaks here, and the speech server of an aula-cloud install speaks each other voice.
+//! The speech of the videos of a build and of an export: each sentence one time, in the asset cache. The voice of this
+//! computer speaks here, and the speech server of `--speech-server` speaks each other voice.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -7,13 +7,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
+use aula_command::Command;
 use aula_contract::{
     NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpeechKey, SpokenSentence, speech_hash,
 };
 use aula_diagnostic::plural;
+use aula_narration::script::Cue;
 use aula_narration::speech::warped;
 use aula_narration::stored::{bytes, speech_wav};
-use aula_site::catalog::default_voice;
+use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_on_cloud};
 
 use super::{Checking, Written, ended};
 use crate::Files;
@@ -49,7 +51,54 @@ pub(super) fn key(
     SpeechKey { language, sentence: sentence.clone(), version, voice }
 }
 
+/// What is spoken: the cues of each chapter of a video, by each of `voices`.
+pub(super) struct Said<'a> {
+    pub cues: &'a [Vec<Cue>],
+    pub voices: &'a [String],
+}
+
 impl Checking {
+    /// The speech server of `--speech-server`.
+    pub(super) fn speech_server(&self, command: &Command) -> Result<Option<SpeechServer>, Failed> {
+        let url = command.speech_server.as_deref();
+        url.map(|url| SpeechServer::new(url, self.first.clone(), self.own.clone())).transpose()
+    }
+
+    /// The voices that speak the language of the project: that of aula, and those of `server` when one of `ids` is not of
+    /// aula.
+    pub(super) fn voices<'a>(
+        &self,
+        ids: impl IntoIterator<Item = &'a String>,
+        server: Option<&SpeechServer>,
+    ) -> Result<Vec<ServerVoice>, Failed> {
+        let voices = match server {
+            Some(server) if needs_speech_server(ids) => server.voices()?,
+            _ => vec![],
+        };
+        Ok(cloud_voices(self.project.declared.json.language, voices))
+    }
+
+    /// Makes the speech of `videos` by their prebuilt voices that `cache` does not have: the voices. It stops before the first
+    /// sentence when a voice is not there.
+    pub(super) fn speak_videos(
+        &self,
+        videos: &[Written],
+        server: Option<&SpeechServer>,
+        cache: &SpeechCache,
+    ) -> Result<Vec<ServerVoice>, Failed> {
+        let voices = self.voices(videos.iter().flat_map(|one| one.listed.voices()), server)?;
+        let wrong: Vec<_> = videos
+            .iter()
+            .filter_map(|Written { listed, .. }| not_on_cloud(&listed.id, listed.voices(), &voices))
+            .collect();
+        if !wrong.is_empty() {
+            return Err(Failed::Problems(wrong));
+        }
+        let said = videos.iter().map(|one| Said { cues: &one.cues, voices: one.listed.voices() });
+        self.speak(said, &voices, server, cache)?;
+        Ok(voices)
+    }
+
     pub(super) fn speech_cache(&self) -> Result<SpeechCache, Failed> {
         let cache = self.first.ask(|scope| {
             let hosted = &State::of(scope).hosted;
@@ -61,21 +110,21 @@ impl Checking {
         cache.ok_or_else(ended)
     }
 
-    /// Makes the speech of `videos` that `cache` does not have. `voices` has each prebuilt voice of the videos. A sentence is
-    /// in the cache when it is complete, so an error or a stop loses no other one. With no `server`, each prebuilt voice is that of this computer.
-    pub(super) fn speak(
+    /// Makes the speech of `said` that `cache` does not have. `voices` has each voice of it. A sentence is in the cache when it
+    /// is complete, so an error or a stop loses no other one. With no `server`, each voice is that of this computer.
+    pub(super) fn speak<'a>(
         &self,
-        videos: &[Written],
+        said: impl IntoIterator<Item = Said<'a>>,
         voices: &[ServerVoice],
         server: Option<&SpeechServer>,
         cache: &SpeechCache,
     ) -> Result<(), Failed> {
         let language = self.project.declared.json.language;
         let (mut known, mut missing) = (HashSet::new(), Vec::new());
-        for Written { listed, cues, .. } in videos {
+        for Said { cues, voices: ids } in said {
             for cue in cues.iter().flatten() {
                 for sentence in cue.spoken_sentences()? {
-                    for id in listed.voices() {
+                    for id in ids {
                         let voice = voices.iter().find(|one| one.voice.id == *id);
                         let voice =
                             voice.ok_or_else(|| Failed::Isolate(format!("no voice {id}")))?;

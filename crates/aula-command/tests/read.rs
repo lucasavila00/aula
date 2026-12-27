@@ -13,7 +13,10 @@ const COMMANDS: [(CommandName, &[&str]); 10] = [
     (CommandName::Export, &["a.mp4"]),
     (CommandName::ExportCloud, &["video", "a.mp4"]),
     (CommandName::Build, &["out"]),
-    (CommandName::BuildCloud, &["out", "--narrator-url", "http://127.0.0.1:9", "--language", "en"]),
+    (
+        CommandName::BuildCloud,
+        &["out", "--speech-server", "http://127.0.0.1:9", "--language", "en"],
+    ),
     (CommandName::Player, &["out"]),
 ];
 
@@ -23,7 +26,7 @@ const OPTIONS: [&[&str]; 14] = [
     &["--video", "x"],
     &["--json"],
     &["--narrator", "x"],
-    &["--narrator-url", "x"],
+    &["--speech-server", "x"],
     &["--language", "en"],
     &["--dry-run"],
     &["--no-guides"],
@@ -117,6 +120,9 @@ fn a_wrong_argument_of_a_command_is_an_error() {
         }
     }
     assert_eq!(error(&["build-cloud", "out"]).0, "missing --language");
+    let (message, fix) = error(&["build", "out", "--speech-server", "http://127.0.0.1:9"]);
+    assert_eq!(message, "aula build takes --speech-server only with --prebuilt");
+    assert_eq!(fix, "add --prebuilt: in a plain site, the browser speaks with the voice of aula");
 }
 
 #[test]
