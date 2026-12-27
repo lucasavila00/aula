@@ -35,6 +35,7 @@
 //! | `Library` | Music, each instrument | The level | `instrument_db` |
 //! | `Duck` | Music, each instrument | The level | `instrument_db`; its amount at a sample is a `Moment` (`fractions`) |
 //! | `UnderVoice` | Music | The level | `Channel::gain`; its value at a sample comes from `Level` |
+//! | `Light` | Music | The level | `Bed::part` adds it to the decibels of `UnderVoice`; its amount at a sample is `lit` |
 //! | `Fade` | Music | The level, down to silence | `Channel::gain`; its values at a sample come from `Fades` |
 //! | (none) | Narration | Nothing | `Channel::gain` gives 1 |
 //! | `Headroom` | The sum of the two channels | The level | [`crate::mix::GAIN_DB`], in [`crate::mix::ChapterMix::mix`] and in [`crate::saved`] |
@@ -77,6 +78,18 @@
 //!   seconds. Both ramps follow the curve 3t² − 2t³ in decibels ([`smooth`]): they start and end
 //!   with no corner. A pause shorter than 6.5 seconds (0.5 + 5 + 1) does not reach the full level;
 //! - in a long pause, no duck.
+//!
+//! # The light
+//!
+//! This is the layer `Light`: while the camera has a light on a part of the picture, the music is 6 decibels
+//! ([`LIGHT`]) lower, so the voice is easier to hear. The timeline gives the spans of the light:
+//! - from the start of the light, the level goes down for [`LIGHT_FADE`] seconds. From its end, it comes back for as
+//!   long. Both ways follow [`smooth`] in decibels. A light of 2 seconds makes the music at most
+//!   4.3 decibels lower;
+//! - a pause shorter than `HOLD` seconds between two lights keeps the level down;
+//! - how strong the light is does not count, and a camera move is no light;
+//! - a light at the end of the chapter keeps the level down to the end. The next chapter starts with no light;
+//! - at another speed, the two ways take as long in real time.
 //!
 //! # The other layers
 //!
@@ -130,6 +143,12 @@ pub const DUCK_RELEASE: f64 = 5.0;
 /// The duck of every stem under the speech of a card with no speech near it (the title), in
 /// decibels.
 pub const CARD_DUCK: f64 = -6.0;
+
+/// The level of the layer `Light`, in decibels.
+pub const LIGHT: f64 = -6.0;
+/// The seconds in which the music goes to [`LIGHT`], and the seconds in which it comes back. Not more than [`HOLD`]: a
+/// way back ends before the next way down.
+pub const LIGHT_FADE: f64 = 4.0;
 
 /// The duck of the pulse under speech and clips, in decibels.
 pub const PULSE_DUCK: f64 = -14.0;
@@ -302,6 +321,8 @@ pub enum SpanKind {
     Card,
     /// The speech of a paragraph, or a clip that plays.
     Speech,
+    /// The light of the camera is on.
+    Light,
 }
 
 /// One span of a chapter's timeline, in samples from the chapter start: `start..end`.
@@ -329,6 +350,11 @@ pub(crate) fn spans<'a>(
     speech.chain(clips).map(|(start, end, kind)| Span { start, end, kind }).collect()
 }
 
+/// The spans in which the light of the camera is on, from their samples.
+pub(crate) fn lights(spans: impl Iterator<Item = (u32, u32)>) -> Vec<Span> {
+    spans.map(|(start, end)| Span { start, end, kind: SpanKind::Light }).collect()
+}
+
 /// The loudness of the speech of one cue of a chapter.
 #[derive(Clone, Copy, Debug)]
 pub struct Voice {
@@ -353,13 +379,15 @@ pub struct Chapter {
     pub count: u32,
     /// The spans of speech, of cards and of clips.
     pub spans: Vec<Span>,
+    /// The spans in which the light of the camera is on.
+    pub lights: Vec<Span>,
     /// The loudness of each spoken cue, in the order of their starts.
     pub voices: Vec<Voice>,
 }
 
 impl Chapter {
     /// Chapter `index` of `count` of a video for the bed: the length of `timeline`, the pieces of
-    /// the speech of each cue (the first cue, the title or the heading, is a card), each clip, and
+    /// the speech of each cue (the first cue, the title or the heading, is a card), each clip, the lights, and
     /// the loudness of the speech of each cue (`speeches[i]` of cue `i`; none: not spoken).
     pub fn of(
         timeline: &crate::timeline::ChapterTimeline,
@@ -384,6 +412,7 @@ impl Chapter {
             index,
             count,
             spans,
+            lights: lights(timeline.lights.iter().map(|&(start, end)| (start as u32, end as u32))),
             voices,
         }
     }
@@ -394,21 +423,22 @@ impl Chapter {
     }
 
     /// The timeline of this chapter when it plays at `speed` (issue #1247): the length, each
-    /// span and the start of each voice divided by `speed`, to the nearest sample. The music of the player at a speed is the
+    /// span, each light and the start of each voice divided by `speed`, to the nearest sample. The music of the player at a speed is the
     /// music of this timeline: the loop plays at its own tempo, and the ducks stay under the
     /// speech, which is `1 / speed` as long.
     pub fn at_speed(&self, speed: f64) -> Chapter {
         let scale = |n: u32| (f64::from(n) / speed).round() as u32;
+        let scaled = |spans: &[Span]| {
+            let scaled = |s: &Span| Span { start: scale(s.start), end: scale(s.end), kind: s.kind };
+            spans.iter().map(scaled).collect()
+        };
         Chapter {
             sample_rate: self.sample_rate,
             length: scale(self.length),
             index: self.index,
             count: self.count,
-            spans: self
-                .spans
-                .iter()
-                .map(|s| Span { start: scale(s.start), end: scale(s.end), kind: s.kind })
-                .collect(),
+            spans: scaled(&self.spans),
+            lights: scaled(&self.lights),
             voices: self.voices.iter().map(|v| Voice { at: scale(v.at), ..*v }).collect(),
         }
     }
@@ -419,7 +449,7 @@ impl Chapter {
 pub(crate) enum Channel {
     /// The music bed.
     Music {
-        /// The factor of `UnderVoice`.
+        /// The factor of `UnderVoice` and `Light`.
         under_voice: f64,
         /// The two factors of `Fade`: at the start and at the end of the chapter.
         fades: [f64; 2],
@@ -601,10 +631,11 @@ impl Bed {
         }
         // The layers of the channel.
         let fades = Fades::of(chapter, total);
+        let lights = joined(&chapter.lights, &CLOCK, HOLD);
         let mut level = self.level(chapter, range.start);
         let mut gain = (f64::NAN, 0.0);
         for (n, value) in range.zip(&mut out) {
-            let level = level.at(n);
+            let level = level.at(n) + LIGHT * lit(&lights, n);
             if level != gain.0 {
                 gain = (level, decibels(level));
             }
@@ -624,6 +655,13 @@ impl Bed {
         level.reach(from);
         level
     }
+}
+
+/// How much of the layer `Light` applies at sample `n`, 0 to 1. `lights` are the joined spans of the light.
+fn lit(lights: &[(usize, usize, SpanKind)], n: usize) -> f64 {
+    let Some(&(start, end, _)) = lights.iter().rfind(|one| one.0 <= n) else { return 0.0 };
+    let gone = |from: usize| smooth(((n - from) as f64 / (LIGHT_FADE * RATE)).min(1.0));
+    gone(start) * (1.0 - if n > end { gone(end) } else { 0.0 })
 }
 
 /// The fades of the music of a chapter: one at its start and one at its end.
@@ -863,7 +901,7 @@ mod tests {
     /// The chapter `index` of `count` of a video: 0 is the first (it fades in) and `count - 1`
     /// the last (it fades out, and has no tail).
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
-        Chapter { sample_rate: RATE, length, index, count, spans, voices: vec![] }
+        Chapter { sample_rate: RATE, length, index, count, spans, lights: vec![], voices: vec![] }
     }
 
     fn speech(from: f64, to: f64) -> Span {
@@ -1266,6 +1304,43 @@ mod tests {
             let from = if speed > 1.0 { 2.5 } else { 3.0 };
             assert!(near(level(20.0, 4.0), from + 2.0), "from where it is, at {speed}");
             assert!(speed > 1.0 || near(level(0.0, ends - 1.0), most), "the bound of a cue");
+        }
+    }
+
+    #[test]
+    fn the_light_of_the_camera_makes_the_music_quieter() {
+        let lights = |spans: &[(f64, f64)]| lights(spans.iter().map(|&(a, b)| (at(a), at(b))));
+        // Speech to 12 s, and then a long pause with no duck. The second light starts 3.9 s after the first one.
+        let dark = chapter(at(60.0), 1, 3, vec![speech(3.0, 12.0)]);
+        let lit =
+            Chapter { lights: lights(&[(4.0, 10.0), (13.9, 30.0), (50.0, 52.0)]), ..dark.clone() };
+        let values: Vec<i16> = (0..997).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
+        let bed = bed(vec![stem(&values, 0.0, -10.0)], Mix::DEFAULT);
+        for speed in [1.0, 2.0] {
+            let (dark, lit) = (dark.at_speed(speed), lit.at_speed(speed));
+            let (base, out) = (bed.chapter(&dark).unwrap(), bed.chapter(&lit).unwrap());
+            // The change of the music in the 0.1 s from `after` seconds of real time after `from`, in decibels.
+            let change = |from: f64, after: f64| {
+                let first = at(from / speed + after) as usize;
+                let power = |x: &[f32]| -> f64 {
+                    x[first..first + 2_400].iter().map(|&v| f64::from(v).powi(2)).sum()
+                };
+                10.0 * (power(&out) / power(&base)).log10()
+            };
+            let near = |a: f64, b: f64| assert!((a - b).abs() < 0.1, "{a} and not {b}, at {speed}");
+            near(change(4.0, -0.2), 0.0);
+            near(change(4.0, 1.95), LIGHT / 2.0);
+            // Under the voice, between the two lights, and with no duck.
+            for after in [4.0, 20.0 / speed, 25.9 / speed] {
+                near(change(4.0, after), LIGHT);
+            }
+            near(change(30.0, 1.95), LIGHT / 2.0);
+            near(change(30.0, 4.0), 0.0);
+            // A part of the music has the bits of the whole.
+            for range in [at(1.0)..at(5.0), at(6.1)..at(6.3), at(24.0)..at(27.5)] {
+                let range = range.start as usize..range.end as usize;
+                assert_eq!(bed.part(&lit, range.clone()), out[range]);
+            }
         }
     }
 

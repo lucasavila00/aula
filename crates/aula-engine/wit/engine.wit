@@ -1242,6 +1242,9 @@ interface engine {
     cues: list<cue-place>,
     clips: list<chapter-clip>,
     moves: list<u32>,
+    /// The spans in which the light of the camera is on, in order: the first sample of the chapter, and the sample
+    /// after the last one.
+    lights: list<tuple<u32, u32>>,
     /// The frame of the card: 60 % of the way to the end of its heading (of its frames on the
     /// title card), while the title is big.
     card-frame: u32,
