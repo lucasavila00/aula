@@ -1632,6 +1632,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     );
     let taken = "one [link-id-taken]: another project has the linkId of this video";
     let refused = ("Failed".to_owned(), taken.to_owned());
+    install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
     let (commit, build) = push_draft(&install, "copy", "first", None).await;
     assert_eq!(install.ended(&build).await, refused);
     let copy = install.server.store.owner("copy").await.unwrap().and_then(Owner::open).unwrap();
@@ -1691,7 +1692,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
-    let install =
+    let mut install =
         Install::with(Limits { builds_at_once: 2.try_into().unwrap(), ..limits(10) }).await;
     assert!(
         install.server.create_project(&address("copy"), "copy", Actor::web(&ana())).await.unwrap()
@@ -1706,6 +1707,7 @@ async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
         .await
         .unwrap();
     let (_, finance) = push_draft(&install, "finance", "first", None).await;
+    install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
     let (_, copy) = push_draft(&install, "copy", "first", None).await;
     let waiting = "SELECT COUNT(*) FROM pg_stat_activity
                    WHERE datname = current_database() AND wait_event_type = 'Lock'";
