@@ -1,22 +1,14 @@
-//! The text rules: script, check, timeline, the narration of a chapter and its estimate.
+//! The text rules: the narration of a chapter and its estimate.
 
 use aula_narration::lexicon::FrontEnd;
 use aula_script::narration;
-use aula_script::storyboard;
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
-use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, Narration, ScriptCue, SpokenCue, TimelineEntry,
-};
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
+use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue, SpokenCue};
 use crate::convert::{chapter_text, narration_record};
 
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
     t.into_iter().map(chapter_text).collect()
-}
-
-/// `# title`, then each chapter's script with its chapter lines.
-pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
-    aula_stage::markdown::script(&title, &texts(t))
 }
 
 /// The engine form of a script cue.
@@ -54,41 +46,6 @@ pub(crate) fn chapter_narration(
     narration::narration(&lines, &spoken, sample_rate)
         .map(narration_record)
         .map_err(|message| crate::convert::err_code(message, None, "narration-error"))
-}
-
-pub(crate) fn timeline(
-    n: Option<Narration>,
-    t: ChapterText,
-    starts: Vec<u32>,
-) -> Vec<TimelineEntry> {
-    let starts: Vec<i64> = starts.into_iter().map(i64::from).collect();
-    let n = n.map(crate::convert::narration);
-    storyboard::timeline(n.as_ref(), &chapter_text(t), &starts)
-        .into_iter()
-        .map(|r| TimelineEntry {
-            kind: match r.kind {
-                storyboard::ItemKind::Paragraph => ItemKind::Paragraph,
-                storyboard::ItemKind::Say => ItemKind::Say,
-                storyboard::ItemKind::Show => ItemKind::Show,
-                storyboard::ItemKind::Open => ItemKind::Open,
-                storyboard::ItemKind::Embed => ItemKind::Embed,
-            },
-            place: r.place.as_ref().map(crate::convert::location),
-            seconds: r.seconds,
-            text: r.text,
-            timing: r.timing,
-            notes: r.notes.into_iter().map(|(key, values)| Note { key, values }).collect(),
-            clip: r.clip.map(|c| ItemClip { path: c.path, length: c.length }),
-        })
-        .collect()
-}
-
-pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
-    let n = crate::convert::narration(n);
-    storyboard::paragraph_frames(&n, &chapter_text(t))
-        .into_iter()
-        .map(|f| f.max(0) as u32)
-        .collect()
 }
 
 /// The estimated narration of each chapter of a video, the title card first, from its written texts.

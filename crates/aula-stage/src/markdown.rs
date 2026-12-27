@@ -1,9 +1,7 @@
-//! The one Markdown writer of aula: the text of a video (the Markdown of its article view), the list of the
-//! videos of a site (`llms.txt`) and the script of a video for people to read. Every text that
+//! The one Markdown writer of aula: the text of a video (the Markdown of its article view) and the list of the
+//! videos of a site (`llms.txt`). Every text that
 //! goes in them has one escape rule ([`escape`]), and every document is blocks with one blank
 //! line between them and a line break at its end.
-
-use crate::text::{ChapterText, Place};
 
 /// `text` with its Markdown marks escaped: the characters that would change how a Markdown reader
 /// shows the words (`\`, `` ` ``, `*`, `_`, `[`, `]`, `#`, `>`, `|`, `~`), and a list or
@@ -127,54 +125,9 @@ pub fn llms_txt(title: &str, sections: &[LlmsSection]) -> String {
     doc.finish()
 }
 
-/// The script of a video for people to read: `# title`, then per chapter its `##` heading and
-/// each paragraph, each after a comment with its chapter line, and each embed of a paragraph as
-/// a `> embed:` line after it. No tool parses it.
-pub fn script(title: &str, chapters: &[ChapterText]) -> String {
-    let at = |place: &Option<Place>| match place {
-        Some(p) => format!("<!-- {p} -->\n"),
-        None => String::new(),
-    };
-    let mut doc = Document::default();
-    doc.push(format!("# {}", escape(title)));
-    for chapter in chapters {
-        doc.push(format!("{}## {}", at(&chapter.place), escape(&chapter.heading)));
-        for p in &chapter.paragraphs {
-            doc.push(format!("{}{}", at(&p.place), escape(&p.text())));
-            for e in &p.embeds {
-                doc.push(format!(
-                    "> embed: {} ({}, {})",
-                    escape(&e.note),
-                    escape(&e.path),
-                    e.length()
-                ));
-            }
-        }
-    }
-    doc.finish()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::text::{ParagraphText, Say};
-
-    fn at() -> Place {
-        Place::new("chapter.js", 3, 5)
-    }
-
-    /// A paragraph with the `say` rows `says`.
-    fn paragraph(says: &[&str]) -> ParagraphText {
-        ParagraphText {
-            says: says.iter().map(|s| Say::plain(at(), s)).collect(),
-            ..ParagraphText::default()
-        }
-    }
-
-    /// A chapter with the heading `heading` and the paragraphs `paragraphs`.
-    fn chapter(heading: &str, paragraphs: Vec<ParagraphText>) -> ChapterText {
-        ChapterText { heading: heading.into(), paragraphs, ..ChapterText::default() }
-    }
 
     /// A chapter of a video with the heading `heading` and the paragraphs `paragraphs`.
     fn written(heading: &str, paragraphs: &[&str]) -> (String, Vec<String>) {
@@ -292,28 +245,5 @@ mod tests {
                 format!("# {escaped}\n\n## 1. H\n\n{escaped}\n")
             );
         }
-    }
-
-    #[test]
-    fn the_script_has_the_chapter_lines() {
-        let text = ChapterText {
-            place: Some(at()),
-            heading: "A line".into(),
-            paragraphs: vec![
-                paragraph(&["A line ends there."]),
-                ParagraphText { place: Some(at()), ..paragraph(&["So."]) },
-            ],
-            ..ChapterText::default()
-        };
-        assert_eq!(
-            script("T", &[text]),
-            "# T\n\n<!-- chapter.js:3 -->\n## A line\n\nA line ends there.\n\n<!-- chapter.js:3 -->\nSo.\n"
-        );
-    }
-
-    #[test]
-    fn the_script_escapes_its_words() {
-        let text = chapter("A *b*", vec![paragraph(&["c_d."])]);
-        assert_eq!(script("T #1", &[text]), "# T \\#1\n\n## A \\*b\\*\n\nc\\_d.\n");
     }
 }

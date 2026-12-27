@@ -209,6 +209,7 @@ fn timeline_of(drawn: &CheckedTimeline) -> ChapterTimeline {
         cues: vec![],
         clips: vec![],
         moves: vec![],
+        lights: vec![],
     }
 }
 
