@@ -47,12 +47,12 @@ import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 // cloud.spec.ts tests the real server.
 
 const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
-const CODE = "/projects/demo-videos/code";
-const FOLDER = "/projects/demo-videos/tree/main/src";
-const FILE = "/projects/demo-videos/blob/main/src/pages.tsx";
-const COMMITS = "/projects/demo-videos/commits/main";
-const AT_COMMIT = "/projects/demo-videos/tree/8831a6c/src";
-const VIDEO_PAGE = "/v/3q2-7wAAECk0NTY3ODkxMg";
+const CODE = "/acme/projects/demo-videos/code";
+const FOLDER = "/acme/projects/demo-videos/tree/main/src";
+const FILE = "/acme/projects/demo-videos/blob/main/src/pages.tsx";
+const COMMITS = "/acme/projects/demo-videos/commits/main";
+const AT_COMMIT = "/acme/projects/demo-videos/tree/8831a6c/src";
+const VIDEO_PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
 /** The pages of the Storybook. The URL is not a literal: TypeScript does not check the React files
  * of that package with the options of this one. */
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
@@ -301,7 +301,7 @@ const changesAt = (head: string): BranchProps["codeChanges"] => ({
 test("a reload in the background that fails changes nothing on the page, and the next one shows the new data", async ({
   page,
 }) => {
-  const path = "/projects/demo-videos/drafts/building";
+  const path = "/acme/projects/demo-videos/drafts/building";
   let check: BranchProps["check"] = {
     commit: branchChanges.commit,
     n: 1,
@@ -371,7 +371,7 @@ test("the tabs of a draft and of a version ask for no page, and the tab Commits 
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
-  const [draft, version] = ["/projects/demo-videos/drafts/a", "/projects/demo-videos/history/1"];
+  const [draft, version] = ["/acme/projects/demo-videos/drafts/a", "/acme/projects/demo-videos/history/1"];
   await using server = await appServer(
     app,
     {
@@ -449,7 +449,7 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
-  const draft = "/projects/demo-videos/drafts/a";
+  const draft = "/acme/projects/demo-videos/drafts/a";
   await using server = await appServer(
     app,
     { [draft]: { component: "Branch", props: () => branchChanges } },
@@ -486,12 +486,13 @@ test("the log of a build: a request that fails changes nothing, and an error of 
   page,
 }) => {
   const commit = "3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3";
-  const path = `/projects/demo-videos/builds/${commit}/1`;
+  const path = `/acme/projects/demo-videos/builds/${commit}/1`;
   const building: BuildProps = {
     bar: codeFileWriter.bar,
     head: { title: "Build of Add the docs page · Demo videos · aula-cloud", description: null },
     build: {
       id: `demo-videos@${commit}/1`,
+      space: "acme",
       address: "demo-videos",
       projectName: "Demo videos",
       branch: "feature/add-docs",
@@ -588,7 +589,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
 
 test("Next and Previous show the other commits of a branch, and the URL stays", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
-  const show = "/actions/commits/show";
+  const show = "/acme/actions/commits/show";
   let start = 0;
   await using server = await appServer(
     app,
@@ -624,6 +625,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     const props = (): ActivityProps => ({
       bar: versionTypicalWriter.bar,
       head: { title: "Activity · aula-cloud", description: null },
+      space: "acme",
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",
@@ -638,10 +640,10 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
       },
     });
     const app: App = { version: "1.0.0", visits: [] };
-    await using server = await appServer(app, { "/activity": { component: "Activity", props } }, () => true);
+    await using server = await appServer(app, { "/acme/activity": { component: "Activity", props } }, () => true);
     // It is 2:00 on 23 December in Tokyo.
     await page.clock.setFixedTime("2026-12-22T17:00:00Z");
-    await page.goto(new URL("/activity", server.url).href);
+    await page.goto(new URL("/acme/activity", server.url).href);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Today", "Yesterday", "21 Dec", "20 Dec"]);
     const hours = (day: string) => page.getByRole("list", { name: `Activity, ${day}`, exact: true }).getByRole("time");
     await expect(hours("Today")).toHaveText(["01:52", "00:00"]);
@@ -737,11 +739,11 @@ test("a link to a paragraph of a video: each visit loads the player one time, an
     () => true,
     ALL_SOUNDS,
   );
-  const changes = "/projects/demo-videos/drafts/a";
+  const changes = "/acme/projects/demo-videos/drafts/a";
   let paragraphs = 0;
   const branch: BranchProps = JSON.parse(
     JSON.stringify(branchChanges).replaceAll(
-      '"/v/3q2-7wAAECk0NTY3ODkxMg"',
+      '"/acme/v/3q2-7wAAECk0NTY3ODkxMg"',
       () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++paragraphs)}"`,
     ),
   );
@@ -943,7 +945,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     () => true,
     NO_SOUND,
   );
-  const draft = `/projects/demo-videos/commit/${"a".repeat(40)}/videos/${VIDEO}`;
+  const draft = `/acme/projects/demo-videos/commit/${"a".repeat(40)}/videos/${VIDEO}`;
   const published = videoProps(media.url, videoTypical);
   const withIssue = videoProps(media.url, videoIssues);
   const ofDraft = videoProps(media.url, videoOfOpenDraft);
@@ -952,9 +954,9 @@ test("no action on the page of a video loads the player again", async ({ page })
     {
       [VIDEO_PAGE]: { component: "Video", props: published },
       [draft]: { component: "Video", props: ofDraft },
-      "/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
-      "/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
-      "/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
+      "/acme/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
+      "/acme/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
+      "/acme/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
     },
     () => true,
   );

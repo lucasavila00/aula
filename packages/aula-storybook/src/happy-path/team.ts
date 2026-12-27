@@ -27,4 +27,4 @@ export const TIME = "2026-12-19T14:05:00Z";
 
 /** The link of a published video. It has the key of the video, and no address. */
 export const videoLinkOf = (address: string, id: string): string =>
-  `/v/${btoa(`${address}/${id}`).replaceAll("=", "").slice(-22).padStart(22, "A")}`;
+  `/acme/v/${btoa(`${address}/${id}`).replaceAll("=", "").slice(-22).padStart(22, "A")}`;

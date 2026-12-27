@@ -68,20 +68,31 @@ function Place({
 /** What closes an open issue, or what closed it. */
 function Closing({
   capabilities,
+  space,
   address,
   state,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly space: string;
   readonly address: string;
   readonly state: ListedIssue["state"];
 }) {
   if (state.kind === "closed") {
-    return <Answer capabilities={capabilities} address={address} answer={state.answer} time={state.time} ofProject />;
+    return (
+      <Answer
+        capabilities={capabilities}
+        space={space}
+        address={address}
+        answer={state.answer}
+        time={state.time}
+        ofProject
+      />
+    );
   }
   return state.drafts.map(({ branch, name }) => (
     <p key={branch} className="m-0">
-      The draft <DraftLink capabilities={capabilities} address={address} branch={branch} name={name} /> closes it when
-      it is published.
+      The draft <DraftLink capabilities={capabilities} space={space} address={address} branch={branch} name={name} />{" "}
+      closes it when it is published.
     </p>
   ));
 }
@@ -89,6 +100,7 @@ function Closing({
 export function ProjectIssues({
   capabilities,
   codeMode,
+  space,
   address,
   archived,
   open,
@@ -98,16 +110,18 @@ export function ProjectIssues({
 }: Pick<IssuesProps, "closed" | "view" | "issues"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
+  readonly space: string;
   readonly address: string;
   /** The project is archived: nobody writes or closes an issue. */
   readonly archived: boolean;
   /** The number of the open issues. */
   readonly open: number;
 }) {
-  const { close, dialog } = useClosing(capabilities, address, () => undefined);
+  const { close, dialog } = useClosing(capabilities, { space, address }, () => undefined);
   const show = (next: IssueView, cursor: string | null | undefined): void =>
     void capabilities.inertia.post(
-      "/actions/issues/show",
+      "/{space}/actions/issues/show",
+      { space },
       { address, view: next, cursor },
       { only: ["issues", "view", "closed", "project"], preserveState: true },
     );
@@ -148,7 +162,7 @@ export function ProjectIssues({
                 below={
                   <div className="flex flex-col gap-1">
                     <Place capabilities={capabilities} issue={issue} />
-                    <Closing capabilities={capabilities} address={address} state={issue.state} />
+                    <Closing capabilities={capabilities} space={space} address={address} state={issue.state} />
                   </div>
                 }
                 actions={

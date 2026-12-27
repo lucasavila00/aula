@@ -43,7 +43,7 @@ const refusedWith = (errors: Record<string, string>): NonNullable<Story["render"
         component={Videos}
         name="Videos"
         props={args}
-        post={async (_action, _body, options) => {
+        post={async (_action, _params, _body, options) => {
           options?.onError?.(errors);
         }}
       />

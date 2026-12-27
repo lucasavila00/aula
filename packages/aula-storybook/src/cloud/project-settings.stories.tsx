@@ -43,7 +43,7 @@ export const AddressTaken: Story = {
       component={ProjectSettings}
       name="ProjectSettings"
       props={args}
-      post={async (_action, _body, options) => {
+      post={async (_action, _params, _body, options) => {
         options?.onError?.({ address: "Another project has this address. Change it." } satisfies ProjectErrors);
       }}
     />

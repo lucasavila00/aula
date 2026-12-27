@@ -50,7 +50,14 @@ pub async fn videos(
         });
     }
     let (bar, app) = (view.bar_of_home(), view.url());
-    Ok(VideosProps { bar, head: page_head(&[]), app, connector: view.connector(), projects })
+    Ok(VideosProps {
+        bar,
+        head: page_head(&[]),
+        space: view.space().space,
+        app,
+        connector: view.connector(),
+        projects,
+    })
 }
 
 pub async fn project(

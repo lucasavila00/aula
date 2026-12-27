@@ -10,6 +10,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
  * one. It shows the page `back`, or the page of the new build, while the build runs. */
 export function RetryButton({
   capabilities,
+  space,
   address,
   commit,
   back,
@@ -17,6 +18,7 @@ export function RetryButton({
   quiet,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly space: string;
   readonly address: string;
   readonly commit: string;
   readonly back?: string | null | undefined;
@@ -24,7 +26,7 @@ export function RetryButton({
   /** In the head of a card: an icon with the name, and no box. */
   readonly quiet?: boolean | null | undefined;
 }) {
-  const retry = useAction(capabilities, "/actions/build/retry");
+  const retry = useAction(capabilities, "/{space}/actions/build/retry", { space });
   return (
     <Button
       {...(quiet === true

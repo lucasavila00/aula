@@ -16,7 +16,7 @@ function Broken(): never {
 /** A page with the `#app` element of the server's HTML, and its root. */
 const page = () => {
   document.body.innerHTML = '<div id="app"></div>';
-  let url = "http://localhost:8787/projects/finance";
+  let url = "http://localhost:8787/acme/projects/finance";
   const reloads: string[] = [];
   const root = appRoot(document, {
     version: "0.43.2",
@@ -57,7 +57,7 @@ test("the page shows until an error; an error in a page component shows the scre
   });
   expect(document.querySelector("#app main")?.textContent).toBe("the drafts");
   expect(screen()).toBeNull();
-  go("http://localhost:8787/projects/finance/drafts");
+  go("http://localhost:8787/acme/projects/finance/drafts");
   await settle(() => {
     root.show(createElement(Broken));
   });
@@ -69,7 +69,7 @@ test("the page shows until an error; an error in a page component shows the scre
       "## aula bug report",
       "",
       "- aula-cloud: 0.43.2",
-      "- page: http://localhost:8787/projects/finance/drafts",
+      "- page: http://localhost:8787/acme/projects/finance/drafts",
       "- browser: a browser",
       "",
       "### Error",
@@ -84,7 +84,7 @@ test("the page shows until an error; an error in a page component shows the scre
   });
   expect(document.querySelector("#app main")).toBeNull();
   screen()?.querySelector<HTMLButtonElement>("button.reload")?.click();
-  expect(reloads).toEqual(["http://localhost:8787/projects/finance/drafts"]);
+  expect(reloads).toEqual(["http://localhost:8787/acme/projects/finance/drafts"]);
 });
 
 test("an error event and an unhandled rejection of the window show the screen; later errors go into the report", async () => {

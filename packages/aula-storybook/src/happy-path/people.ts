@@ -19,6 +19,7 @@ const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-c
 
 export const people: PeopleProps = {
   ...homePage,
+  space: "acme",
   people: {
     items: [
       person(ANA, "admin", true),

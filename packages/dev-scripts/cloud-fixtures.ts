@@ -3,7 +3,7 @@
 // (packages/aula-storybook/src/cloud/real/<name>.json). For example:
 //
 //   AULA_CLOUD_URL=https://videos.example.com AULA_CLOUD_COOKIE='<the Cookie header of a signed-in tab>' \
-//     node packages/dev-scripts/cloud-fixtures.ts draft-passed=/projects/test123/drafts/lucas-aula-0-43-0-1220
+//     node packages/dev-scripts/cloud-fixtures.ts draft-passed=/acme/projects/test123/drafts/lucas-aula-0-43-0-1220
 //
 // It gets each page as an Inertia visit (the header X-Inertia), so the install answers with the
 // page JSON, and writes its props. It never prints the cookie, and it refuses to write a file that
@@ -24,7 +24,7 @@ if (base == null || base === "" || cookie == null || cookie === "") {
 const pages = process.argv.slice(2).map((arg) => {
   const at = arg.indexOf("=");
   if (at < 1 || !/^[a-z0-9-]+$/.test(arg.slice(0, at)) || !arg.slice(at + 1).startsWith("/")) {
-    throw new Error(`give each page as <name>=<path>, for example draft-passed=/projects/x/drafts/y: not ${arg}`);
+    throw new Error(`give each page as <name>=<path>, for example draft-passed=/acme/projects/x/drafts/y: not ${arg}`);
   }
   return { name: arg.slice(0, at), path: arg.slice(at + 1) };
 });

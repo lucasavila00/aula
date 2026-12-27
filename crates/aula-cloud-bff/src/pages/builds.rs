@@ -72,6 +72,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     Ok(BuildsProps {
         bar: view.bar_of_home(),
         head: page_head(&["Builds"]),
+        space: view.space().space,
         queue: BuildQueue { places, in_use, builds },
         builds: builds_of_page,
     })

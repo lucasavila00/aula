@@ -2,11 +2,8 @@
 import { Input, Text } from "@cloudflare/kumo";
 import type { Ref } from "react";
 
-import { cloudApp } from "./app.ts";
-
-/** The start of the address of a project, as the app shows it: with no `https://`. */
-export const addressStart = (app: string): string =>
-  `${new URL(app).host}${cloudApp.href({ to: "/projects/{address}", params: { address: "" } })}`;
+/** The start of the address of a project of the space with the URL `app`, as the app shows it: with no `https://`. */
+export const addressStart = (app: string): string => `${app.replace(/^https?:\/\//, "")}/projects/`;
 
 /** The address while a person types it: lowercase letters and digits with no accent, `_`, and `-` for each
  * other text. The server has the rule of an address. */
@@ -50,7 +47,7 @@ export function AddressField({
   error,
   ...field
 }: FieldProps & {
-  /** The origin of the app. */
+  /** The URL of the space. */
   readonly app: string;
   readonly note?: string | null | undefined;
 }) {

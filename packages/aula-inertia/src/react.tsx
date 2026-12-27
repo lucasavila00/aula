@@ -6,7 +6,16 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { RequestPayload, Router, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
-import { actionPath, type App, type BodyOf, type Decl, type DefaultParams, href, type PageLink, type PropsOf } from "./index.ts";
+import {
+  actionPath,
+  type App,
+  type BodyOf,
+  type Decl,
+  href,
+  type PageLink,
+  type ParamsOfAction,
+  type PropsOf,
+} from "./index.ts";
 
 export type { VisitOptions };
 
@@ -28,7 +37,7 @@ export interface Inertia<D extends Decl> {
   /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
-    params: DefaultParams<Path>,
+    params: ParamsOfAction<D, Path>,
     body: BodyOf<D, Path>,
     options?: VisitHelperOptions | null | undefined,
   ): Promise<void>;
@@ -112,7 +121,7 @@ export function InertiaLink<D extends Decl>(props: LinkProps<D>) {
 export function useAction<D extends Decl, Path extends keyof D["actions"] & string>(
   capabilities: Capabilities<InertiaCapability<D>>,
   path: Path,
-  params: DefaultParams<Path>,
+  params: ParamsOfAction<D, Path>,
 ): {
   readonly submit: (body: BodyOf<D, Path>, options?: VisitHelperOptions | null | undefined) => Promise<void>;
   readonly pending: boolean;

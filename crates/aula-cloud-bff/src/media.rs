@@ -103,7 +103,7 @@ pub async fn watch_file(
         }
         None => return Ok(not_found()),
     };
-    // The player of `/embed/<link id>` loads these files, and its origin is opaque. A request has no cookie.
+    // The player of `/<space>/embed/<link id>` loads these files, and its origin is opaque. A request has no cookie.
     put(&mut answer, OPEN);
     Ok(answer)
 }

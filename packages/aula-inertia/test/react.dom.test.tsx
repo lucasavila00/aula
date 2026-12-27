@@ -142,7 +142,9 @@ test("useAction posts the body, and pending goes true then false", async () => {
     root.render(createElement(Button));
   });
   expect(box.querySelector("button")?.textContent).toBe("Publish");
-  expect(fake.posts).toEqual([{ action: "/{space}/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } }]);
+  expect(fake.posts).toEqual([
+    { action: "/{space}/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } },
+  ]);
   root.unmount();
   box.remove();
 });

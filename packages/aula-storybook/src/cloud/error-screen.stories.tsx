@@ -8,7 +8,7 @@ import { AppCrashScreen } from "../../../aula-cloud-client/src/root.tsx";
 
 const facts = {
   version: "0.43.2",
-  url: "http://localhost:8787/projects/finance/drafts/maria/two-columns",
+  url: "http://localhost:8787/acme/projects/finance/drafts/maria/two-columns",
   browser: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
   reload: () => undefined,
   copy: async () => undefined,
@@ -42,7 +42,7 @@ export const PageComponent: Story = {};
 export const CauseAndLaterErrors: Story = {
   args: {
     crash: {
-      message: "the visit of /projects/finance failed\ncaused by: TypeError: Failed to fetch",
+      message: "the visit of /acme/projects/finance failed\ncaused by: TypeError: Failed to fetch",
       place: null,
       stack: ["at visit (http://localhost:8787/app/app-72YY-BIC.js:1:91022)"],
     },

@@ -13,6 +13,7 @@ import { expect } from "@playwright/test";
 import {
   allowClient,
   APP,
+  SPACE,
   installImages,
   ISSUER,
   listening,
@@ -183,10 +184,10 @@ test("the official MCP tests pass against the OAuth server and the MCP server", 
   const callback = `http://127.0.0.1:${CALLBACK_PORT}/callback`;
   const client = await registerClient(name, callback);
   const printed = Promise.withResolvers<string>();
-  const oauth = ["authorization", "--url", APP, "--client-id", client, "--resource", `${APP}/mcp`];
+  const oauth = ["authorization", "--url", SPACE, "--client-id", client, "--resource", `${SPACE}/mcp`];
   const [failed] = await Promise.all([
     conformance([...oauth, "--port", CALLBACK_PORT], (line) => {
-      if (line.trim().startsWith(`${APP}/authorize?`)) printed.resolve(line.trim());
+      if (line.trim().startsWith(`${SPACE}/authorize?`)) printed.resolve(line.trim());
     }),
     printed.promise.then((url) => allowClient(context, url, name, callback)),
   ]);
@@ -194,7 +195,7 @@ test("the official MCP tests pass against the OAuth server and the MCP server", 
   const { access } = await signIn(context);
   await using proxy = await listening(withToken(access));
   for (const version of VERSIONS) {
-    const mcp = ["server", "--url", `${proxy.url}/mcp`, "--suite", "all", "--spec-version", version];
+    const mcp = ["server", "--url", `${proxy.url}/acme/mcp`, "--suite", "all", "--spec-version", version];
     for (const [check, message] of await conformance(mcp, () => undefined)) failed.set(check, message);
   }
 

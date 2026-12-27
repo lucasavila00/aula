@@ -18,17 +18,19 @@ const focus = (field: HTMLInputElement | null | undefined): void => field?.focus
 
 export function NewProjectDialog({
   capabilities,
+  space,
   app,
   open,
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  /** The origin of the app: the start of the address. */
+  readonly space: string;
+  /** The URL of the space: the start of the address. */
   readonly app: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
-  const create = useAction(capabilities, "/actions/project/create");
+  const create = useAction(capabilities, "/{space}/actions/project/create", { space });
   const form = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");

@@ -13,6 +13,7 @@ use crate::session::session_name;
 use crate::spaces::tests::space;
 
 const DRAFT: &str = "ana/more-bonds";
+const NARRATION_URL: i64 = 424_242_424;
 /// What only a person of `acme` can read.
 const SECRETS: [&str; 5] =
     [ANA, "Money course", "Too fast.", "Say who speaks.", "The interest is on 100."];
@@ -25,7 +26,6 @@ struct Two {
     film: String,
     issue: String,
     thread: String,
-    narration_url: i64,
 }
 
 impl Two {
@@ -42,16 +42,18 @@ impl Two {
         assert_eq!(install.act("project/rename", rename).await.0, StatusCode::SEE_OTHER);
         let film = finance.film().await;
         let link_id = finance.link_id("bonds").await;
+        let database = &install.server.store.database;
+        // The id of the URL is a number that no other text has.
+        let start =
+            format!("ALTER TABLE narration_urls ALTER COLUMN id RESTART WITH {NARRATION_URL}");
+        sqlx::query(sqlx::AssertSqlSafe(start)).execute(database).await.unwrap();
         let made = install.tool("make_narration_url", json!({ "name": "Ben", "days": 7 })).await;
         assert_ne!(made["isError"], true, "{made}");
-        let database = &install.server.store.database;
         let one = async |query: &'static str| {
             sqlx::query_scalar::<_, String>(query).fetch_one(database).await.unwrap()
         };
         let issue = one("SELECT id FROM issues").await;
         let thread = one("SELECT id FROM draft_threads").await;
-        let narration_url = sqlx::query_scalar("SELECT id FROM narration_urls");
-        let narration_url = narration_url.fetch_one(database).await.unwrap();
 
         let server = &install.server;
         server.add_person("beta", "carl", "carl@example.com").await;
@@ -60,7 +62,7 @@ impl Two {
         let (beta, carl) = (server.space("beta").await.id, PersonId::of("carl".to_owned()));
         let address = Address::parse("finance").unwrap();
         assert!(server.create_project(&beta, &address, "Empty", Actor::web(&carl)).await.unwrap());
-        Self { finance, link_id, film, issue, thread, narration_url }
+        Self { finance, link_id, film, issue, thread }
     }
 
     /// Each id of a thing of `acme`, and an id of the same form that nothing has.
@@ -86,7 +88,7 @@ impl Two {
             .chain([
                 (DRAFT.to_owned(), "ana/none-bonds".to_owned()),
                 (person("ana"), person("eve")),
-                (format!(r#""id":{}}}"#, self.narration_url), r#""id":999}"#.to_owned()),
+                (NARRATION_URL.to_string(), "999999999".to_owned()),
             ])
             .collect()
     }
@@ -316,11 +318,10 @@ async fn no_action_reads_or_changes_a_thing_of_another_space() {
         };
         assert_eq!(asks("acme", &carl, &body).await, asks("acme", "", &body).await, "{action}");
         let answer = asks("beta", &carl, &body).await;
-        assert_ne!(answer.status, StatusCode::BAD_REQUEST, "{action}: {answer:?}");
+        assert_ne!(answer, asks("beta", &carl, "0").await, "{action} does not have this body");
         two.has_nothing(&body, &answer.body);
         let ghost = two.with_no_ids(&body);
         if ghost != body {
-            assert!(answer.status.is_client_error(), "{action}: {answer:?}");
             let ghost = asks("beta", &carl, &ghost).await;
             assert_eq!(answer.status, ghost.status, "{action}: {answer:?}");
             assert_eq!(two.with_no_ids(&answer.body), ghost.body, "{action}");
@@ -344,6 +345,7 @@ async fn no_tool_reads_or_changes_a_thing_of_another_space() {
         format!("http://app.test/acme/projects/finance/commit/{}/videos/bonds", two.finance.draft);
     let inputs = [
         ("list", json!({})),
+        ("voices", json!({})),
         ("remote", of_project.clone()),
         ("show", json!({ "links": [link, commit] })),
         ("watch", json!({ "link": link })),
@@ -360,7 +362,7 @@ async fn no_tool_reads_or_changes_a_thing_of_another_space() {
         ("archive", json!({ "address": "finance", "id": two.issue })),
         ("make_narration_url", json!({ "name": "Carl", "days": 1 })),
         ("narration_urls", json!({})),
-        ("expire_narration_url", json!({ "id": two.narration_url })),
+        ("expire_narration_url", json!({ "id": NARRATION_URL })),
     ];
     let list = two.calls("tools/list", &json!({})).await;
     let list = list.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));

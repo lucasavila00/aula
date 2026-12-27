@@ -33,7 +33,7 @@ pub fn header_setting(origin: &str, space: &SpaceAddress) -> String {
 
 /// Who asks for a repository.
 enum Access {
-    Granted(Unarchived<Project>, Box<Member>),
+    Granted(Box<(Unarchived<Project>, Member)>),
     /// No valid token for this address. It is the same for an address with no project, and for an archived project that
     /// the person cannot read: the answer does not say which.
     NoToken,
@@ -74,7 +74,7 @@ pub async fn answer(app: WebApp, space: Space, request: Request, _: GitPath) -> 
         Err(failure) => return refuse(&failure.told().1),
     };
     let (project, member) = match access {
-        Access::Granted(project, member) => (project, member),
+        Access::Granted(granted) => *granted,
         Access::NoToken => {
             return refuse(&format!(
                 "the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token}"
@@ -151,7 +151,9 @@ impl Server {
         };
         // Also for an admin, an archived project is closed: a clone is the start of a push.
         Ok(match self.unarchived(address, &member.in_chat()).await? {
-            Ok(project) if project.id == token.project => Access::Granted(project, member),
+            Ok(project) if project.id == token.project => {
+                Access::Granted(Box::new((project, *member)))
+            }
             Err(Closed::Archived) => Access::Archived,
             Ok(_) | Err(Closed::Missing) => Access::NoToken,
         })

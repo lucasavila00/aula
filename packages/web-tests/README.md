@@ -29,10 +29,10 @@ pnpm --filter web-tests exec playwright test --project=cloud-chromium
 
 `packages/dev-scripts/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
 
-| Test                                           | Compares                                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Test                                              | Compares                                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `packages/dev-scripts/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
-| `tests/golden.spec.ts`                         | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
+| `tests/golden.spec.ts`                            | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
 
 A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<shard>`). Look at them before you update.
 

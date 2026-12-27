@@ -39,12 +39,13 @@ export function ClosedButton({
 /** The state of the closed issues of a video, their button and the controls of their pages. */
 export function useClosedList(
   capabilities: Capabilities<CloudInertiaCapability>,
+  space: string,
   /** The link of the page of the video. */
   link: string,
   closed: ClosedIssues,
 ) {
   const [shown, setShown] = useState(false);
-  const show = useAction(capabilities, "/actions/issues/closed");
+  const show = useAction(capabilities, "/{space}/actions/issues/closed", { space });
   const page = shown ? closed.page : null;
   const read = (cursor: string | null | undefined): void =>
     void show.submit(
@@ -100,12 +101,14 @@ export function ListHead({
 /** What closed an issue: a person with an answer, or the version of a draft. */
 export function Answer({
   capabilities,
+  space,
   address,
   answer,
   time,
   ofProject,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly space: string;
   readonly address: string;
   readonly answer: IssueAnswer;
   /** The time of the close. */
@@ -122,7 +125,13 @@ export function Answer({
           {ofProject ? (
             <>
               The draft{" "}
-              <DraftLink capabilities={capabilities} address={address} branch={answer.branch} name={answer.name} />{" "}
+              <DraftLink
+                capabilities={capabilities}
+                space={space}
+                address={address}
+                branch={answer.branch}
+                name={answer.name}
+              />{" "}
               fixed it in{" "}
             </>
           ) : (
@@ -135,8 +144,8 @@ export function Answer({
             render={
               <InertiaLink
                 capabilities={capabilities}
-                to="/projects/{address}/history/{version}"
-                params={{ address, version: answer.version }}
+                to="/{space}/projects/{address}/history/{version}"
+                params={{ space, address, version: answer.version }}
               />
             }
           >
@@ -158,12 +167,14 @@ export function Answer({
 export function ClosedRow({
   capabilities,
   codeMode,
+  space,
   address,
   issue,
   video,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
+  readonly space: string;
   readonly address: string;
   readonly issue: ClosedIssue;
   /** The video above the list. */
@@ -179,7 +190,14 @@ export function ClosedRow({
       below={
         <div className="flex flex-col gap-1">
           {place == null ? <p className="m-0">{oldParagraph(issue)}</p> : <GoTo place={place} video={video} />}
-          <Answer capabilities={capabilities} address={address} answer={answer} time={closed} ofProject={false} />
+          <Answer
+            capabilities={capabilities}
+            space={space}
+            address={address}
+            answer={answer}
+            time={closed}
+            ofProject={false}
+          />
         </div>
       }
     />

@@ -21,5 +21,10 @@ pub async fn people(
 pub async fn people_page(view: &View, cursor: Option<&str>) -> Result<PeopleProps, Reply> {
     let people = view.server.people(&view.member, cursor).await?;
     let people = people.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    Ok(PeopleProps { bar: view.bar_of_home(), head: page_head(&["People"]), people })
+    Ok(PeopleProps {
+        bar: view.bar_of_home(),
+        head: page_head(&["People"]),
+        space: view.space().space,
+        people,
+    })
 }

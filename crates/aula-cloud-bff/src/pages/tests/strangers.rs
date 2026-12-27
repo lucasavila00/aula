@@ -551,7 +551,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         assert_eq!(answer.status, status, "{path}: {answer:?}");
         assert_eq!(answer.header("x-robots-tag"), Some("noindex"), "{path}");
         assert_eq!(answer.header("set-cookie"), None, "{path}");
-        // The player of `/embed/<link id>` reads them, with no cookie.
+        // The player of `/<space>/embed/<link id>` reads them, with no cookie.
         let file = status == StatusCode::OK && !path.ends_with('/');
         let open = file.then_some("*");
         assert_eq!(answer.header("access-control-allow-origin"), open, "{path}");

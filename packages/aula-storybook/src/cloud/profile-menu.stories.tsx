@@ -11,8 +11,9 @@ import { TopBar, type TopBarProps } from "../../../aula-cloud-client/src/top-bar
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const data: TopBarProps["data"] = {
-  home: "/",
-  up: { project: null, href: "/", level: null },
+  space: "acme",
+  home: "/acme",
+  up: { project: null, href: "/acme", level: null },
   draft: null,
   user: "alice@acme.test",
   level: "admin",
@@ -24,7 +25,7 @@ const data: TopBarProps["data"] = {
     version: "0.43.2",
     commit: { hash: HASH, href: `https://github.com/lucasavila00/aula/commit/${HASH}` },
   },
-  signIn: "/login",
+  signIn: "/acme/login",
 };
 
 const meta = {

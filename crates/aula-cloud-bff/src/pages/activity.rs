@@ -21,5 +21,10 @@ pub async fn activity(
 pub async fn activity_page(view: &View, cursor: Option<&str>) -> Result<ActivityProps, Reply> {
     let activity = view.server.activity(cursor, &view.member).await?;
     let activity = activity.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    Ok(ActivityProps { bar: view.bar_of_home(), head: page_head(&["Activity"]), activity })
+    Ok(ActivityProps {
+        bar: view.bar_of_home(),
+        head: page_head(&["Activity"]),
+        space: view.space().space,
+        activity,
+    })
 }

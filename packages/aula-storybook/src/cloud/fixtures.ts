@@ -32,6 +32,7 @@ import type {
   VersionRow,
   VideoProps,
   WatchProps,
+  SpacesProps,
   WelcomeProps,
   ListedHomeProps,
   ListedPlaylistProps,
@@ -63,7 +64,7 @@ const makeVideo = (name: string, title: string, chapters: number, description?: 
   description,
   chapters,
   seconds: chapters * 24.5,
-  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
   still: still(title),
 });
 
@@ -230,7 +231,8 @@ type PageOptions = {
 const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
-    home: "/",
+    space: "acme",
+    home: "/acme",
     up,
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
@@ -246,37 +248,41 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
         href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
       },
     },
-    signIn: "/login",
+    signIn: "/acme/login",
   },
 });
 
 /** The level above a tab of a project, and above an error. */
-const PROJECTS: TopBarData["up"] = { project: null, href: "/", level: null };
+const PROJECTS: TopBarData["up"] = { project: null, href: "/acme", level: null };
 /** The levels above a page of a project: the tab of the project that has the page. */
 const inVideos = (address: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/projects/{address}", params: { address } }),
+  href: cloudApp.href({ to: "/{space}/projects/{address}", params: { space: "acme", address } }),
   level: null,
 });
 const inDrafts = (address: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/projects/{address}/drafts", params: { address } }),
+  href: cloudApp.href({ to: "/{space}/projects/{address}/drafts", params: { space: "acme", address } }),
   level: null,
 });
 const inHistory = (address: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/projects/{address}/history", params: { address } }),
+  href: cloudApp.href({ to: "/{space}/projects/{address}/history", params: { space: "acme", address } }),
   level: null,
 });
 
 /** The way up of a page below a level of a project. */
 const inLevel = (address: string, title: string, href: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/projects/{address}", params: { address } }),
+  href: cloudApp.href({ to: "/{space}/projects/{address}", params: { space: "acme", address } }),
   level: { title, href },
 });
 const inDraft = (address: string, name: string, branch: string): TopBarData["up"] =>
-  inLevel(address, name, cloudApp.href({ to: "/projects/{address}/drafts/{...branch}", params: { address, branch } }));
+  inLevel(
+    address,
+    name,
+    cloudApp.href({ to: "/{space}/projects/{address}/drafts/{...branch}", params: { space: "acme", address, branch } }),
+  );
 
 /** A tab of a project, and its head. */
 const tabOf = (
@@ -286,6 +292,7 @@ const tabOf = (
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
   project: {
+    space: "acme",
     address,
     name: projectName(address),
     visibility: "private",
@@ -301,18 +308,22 @@ const tabOf = (
 const LONG_PLAYLIST = "A very long playlist title for the company's video catalog and its many chapters";
 /** The page of the playlist `playlist` of the published build. */
 const playlistHref = (address: string, playlist: string): string =>
-  cloudApp.href({ to: "/projects/{address}/playlists/{playlist}", params: { address, playlist } });
+  cloudApp.href({
+    to: "/{space}/projects/{address}/playlists/{playlist}",
+    params: { space: "acme", address, playlist },
+  });
 
 /** The counts of a project of two playlists, and of one with no published video. */
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
 const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
 
 /** The URL of the MCP server of the install. */
-const INSTALL = { connector: `${APP}/mcp` };
+const INSTALL = { connector: `${APP}/acme/mcp` };
 
 // The Videos page.
 const typicalProjects: VideosProps["projects"] = [
   {
+    space: "acme",
     address: "demo-videos",
     name: projectName("demo-videos"),
     archived: null,
@@ -324,6 +335,7 @@ const typicalProjects: VideosProps["projects"] = [
     ],
   },
   {
+    space: "acme",
     address: "product-launch",
     name: projectName("product-launch"),
     archived: null,
@@ -332,6 +344,7 @@ const typicalProjects: VideosProps["projects"] = [
     playlists: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
   {
+    space: "acme",
     address: "safety",
     name: projectName("safety"),
     archived: null,
@@ -343,24 +356,28 @@ const typicalProjects: VideosProps["projects"] = [
 
 export const videosEmptyWriter: VideosProps = {
   ...page(null),
+  space: "acme",
   app: APP,
   ...INSTALL,
   projects: [],
 };
 export const videosOneWriter: VideosProps = {
   ...page(null),
+  space: "acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects.slice(0, 1),
 };
 export const videosTypicalWriter: VideosProps = {
   ...page(null),
+  space: "acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects,
 };
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
+  space: "acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects,
@@ -391,7 +408,7 @@ export const projectListed: ProjectProps = {
   project: {
     ...projectTypicalWriter.project,
     visibility: "public-listed",
-    share: { link: `${APP}/projects/demo-videos`, embed: null, visibility: "public-listed" },
+    share: { link: `${APP}/acme/projects/demo-videos`, embed: null, visibility: "public-listed" },
   },
 };
 export const projectLongNames: ProjectProps = {
@@ -480,6 +497,7 @@ const buildRow = (
   error?: string | null | undefined,
 ): BuildRow => ({
   id: `${address}@${commit}/${String(n)}`,
+  space: "acme",
   address,
   projectName: projectName(address),
   branch,
@@ -512,14 +530,14 @@ const draftCurrent = (
   videos: videos.map(({ id, title, chapters }) => ({
     id,
     title,
-    link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+    link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
     seconds: chapters.length * 30,
     chapters: chapters.map((heading, at) => ({
       id: `chapter-${String(at + 1)}`,
       heading,
       start: at * 30,
-      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     })),
   })),
 });
@@ -587,6 +605,7 @@ export const branchEmptyWriter: BranchProps = {
   info: null,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
+  space: "acme",
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -609,6 +628,7 @@ const branchTypicalWriter: BranchProps = {
   info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
+  space: "acme",
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -631,6 +651,7 @@ export const branchLongNames: BranchProps = {
   info: INFO,
   ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR }),
   ...draftHead(LONG_ADDRESS, LONG_BRANCH, LONG_FEATURE),
+  space: "acme",
   address: LONG_ADDRESS,
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
@@ -659,6 +680,7 @@ export const branchPublishRefused: BranchProps = {
   info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
+  space: "acme",
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -689,8 +711,8 @@ const scriptChanges: Changes = {
       whole: false,
       seconds: 21,
       head: { changed: false, before: null, after: "h0" },
-      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/projects/demo-videos/changes/first-video/feature/add-docs",
+      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+      href: "/acme/projects/demo-videos/changes/first-video/feature/add-docs",
       chapters: [
         {
           id: "hello",
@@ -699,12 +721,12 @@ const scriptChanges: Changes = {
           narration: true,
           picture: true,
           fingerprint: { before: null, after: "0000000aaa" },
-          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "new",
               seconds: 0,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "This is the first video." }],
             },
           ],
@@ -718,8 +740,8 @@ const scriptChanges: Changes = {
       whole: false,
       seconds: 42,
       head: { changed: false, before: "h1", after: "h1" },
-      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/projects/demo-videos/changes/compound-interest/feature/add-docs",
+      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+      href: "/acme/projects/demo-videos/changes/compound-interest/feature/add-docs",
       chapters: [
         {
           id: "what-interest-is",
@@ -728,18 +750,18 @@ const scriptChanges: Changes = {
           narration: true,
           picture: false,
           fingerprint: { before: "a1b2c3d4e5", after: "f6e5d4c3b2" },
-          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "same",
               seconds: 0,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "A lender gives money now and asks for more later." }],
             },
             {
               state: "changed",
               seconds: 4,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [
                 { text: "Interest is the price of " },
                 { text: "money.", change: "removed" },
@@ -749,13 +771,13 @@ const scriptChanges: Changes = {
             {
               state: "new",
               seconds: 8,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "You pay it each year." }],
             },
             {
               state: "same",
               seconds: 12,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "The rest of the chapter stays the same." }],
             },
           ],
@@ -767,12 +789,12 @@ const scriptChanges: Changes = {
           narration: false,
           picture: true,
           fingerprint: { before: "1111111aaa", after: "2222222bbb" },
-          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "same",
               seconds: 12,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "The formula stays the same." }],
             },
           ],
@@ -784,12 +806,12 @@ const scriptChanges: Changes = {
           narration: true,
           picture: true,
           fingerprint: { before: null, after: "3333333ccc" },
-          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "new",
               seconds: 24,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "Put 100 in the bank." }],
             },
           ],
@@ -813,8 +835,8 @@ const scriptChanges: Changes = {
       whole: false,
       seconds: 20,
       head: { changed: false, before: "h2", after: "h2" },
-      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/projects/demo-videos/changes/simple-interest/feature/add-docs",
+      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+      href: "/acme/projects/demo-videos/changes/simple-interest/feature/add-docs",
       chapters: [],
     },
   ],
@@ -851,8 +873,8 @@ const otherChanges: Changes = {
       whole: true,
       seconds: 30,
       head: { changed: true, before: "aaaaaaa111", after: "bbbbbbb222" },
-      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/projects/demo-videos/changes/intro/feature/add-docs",
+      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+      href: "/acme/projects/demo-videos/changes/intro/feature/add-docs",
       chapters: [
         {
           id: "start",
@@ -861,8 +883,10 @@ const otherChanges: Changes = {
           narration: false,
           picture: true,
           fingerprint: { before: "5a", after: "5b" },
-          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [{ state: "same", seconds: 0, link: "/v/3q2-7wAAECk0NTY3ODkxMg", text: [{ text: "Welcome." }] }],
+          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+          paragraphs: [
+            { state: "same", seconds: 0, link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg", text: [{ text: "Welcome." }] },
+          ],
         },
       ],
     },
@@ -873,8 +897,8 @@ const otherChanges: Changes = {
       whole: false,
       seconds: 16,
       head: { changed: false, before: "cccccc", after: null },
-      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/projects/demo-videos/changes/old-tour/feature/add-docs",
+      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+      href: "/acme/projects/demo-videos/changes/old-tour/feature/add-docs",
       chapters: [
         {
           id: "tour",
@@ -883,12 +907,12 @@ const otherChanges: Changes = {
           narration: true,
           picture: true,
           fingerprint: { before: "6a", after: null },
-          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "removed",
               seconds: 0,
-              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "Here is the old tour.", change: "removed" }],
             },
           ],
@@ -998,6 +1022,7 @@ const commitsPage = (rows: readonly CommitRow[], start: number): CommitsProps["c
 const DOCS_DRAFT = inDraft("demo-videos", "Add the docs page and its screenshots", "feature/add-docs");
 export const commitsTypicalWriter: CommitsProps = {
   ...page(DOCS_DRAFT),
+  space: "acme",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1010,6 +1035,7 @@ export const commitsCodeModeOff: CommitsProps = {
 };
 export const commitsEmptyWriter: CommitsProps = {
   ...page(DOCS_DRAFT),
+  space: "acme",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1022,9 +1048,10 @@ export const commitsFrom = (start: number): CommitsProps => ({
     inLevel(
       "demo-videos",
       "History",
-      cloudApp.href({ to: "/projects/{address}/history", params: { address: "demo-videos" } }),
+      cloudApp.href({ to: "/{space}/projects/{address}/history", params: { space: "acme", address: "demo-videos" } }),
     ),
   ),
+  space: "acme",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "main",
@@ -1033,6 +1060,7 @@ export const commitsFrom = (start: number): CommitsProps => ({
 });
 export const commitsLongNames: CommitsProps = {
   ...page(inDraft(LONG_ADDRESS, "Add the docs page and its screenshots", LONG_BRANCH), { user: LONG_AUTHOR }),
+  space: "acme",
   address: LONG_ADDRESS,
   projectName: projectName(LONG_ADDRESS),
   name: "Add the docs page and its screenshots",
@@ -1146,7 +1174,7 @@ const downloadsOf = (items: readonly DownloadRow[], other: Partial<DownloadsProp
 });
 const readyFile = file(
   4,
-  { kind: "ready", size: "84 MB", until: "2027-01-03T10:00:00.000Z", href: "/projects/demo-videos/downloads/4" },
+  { kind: "ready", size: "84 MB", until: "2027-01-03T10:00:00.000Z", href: "/acme/projects/demo-videos/downloads/4" },
   { askedAt: "2026-12-22T14:00:00.000Z", time: "3 h ago" },
 );
 export const downloadsEmpty: DownloadsProps = downloadsOf([], {});
@@ -1175,7 +1203,12 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
   [
     file(
       1,
-      { kind: "ready", size: "1240 MB", until: "2027-01-03T10:00:00.000Z", href: "/projects/demo-videos/downloads/1" },
+      {
+        kind: "ready",
+        size: "1240 MB",
+        until: "2027-01-03T10:00:00.000Z",
+        href: "/acme/projects/demo-videos/downloads/1",
+      },
       { ...small, title: LONG_PLAYLIST, version: LONG_BRANCH, person: LONG_AUTHOR },
     ),
     file(2, { kind: "waits", place: 12 }, { title: LONG_PLAYLIST, person: LONG_AUTHOR }),
@@ -1187,6 +1220,7 @@ export const versionTypicalWriter: VersionProps = {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("demo-videos")),
+  space: "acme",
   address: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
   draftName: "Add the doubling example",
@@ -1264,7 +1298,8 @@ const VIDEO_DATA = {
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
   ...VIDEO_DATA,
-  share: { link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`, embed: null, visibility: "private" },
+  share: { link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`, embed: null, visibility: "private" },
+  space: "acme",
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1272,7 +1307,7 @@ export const videoTypical: VideoProps = {
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
   takes: "issue",
 };
@@ -1280,13 +1315,21 @@ export const videoTypical: VideoProps = {
 export const videoOfPublic: VideoProps = {
   ...videoTypical,
   share: {
-    link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`,
-    embed: `<iframe src="${APP}/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
+    link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`,
+    embed: `<iframe src="${APP}/acme/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
     visibility: "public-unlisted",
   },
 };
 /** The home page of a person with no sign-in. */
-export const welcome: WelcomeProps = { signIn: "/login" };
+/** The page `/` of a person with a sign-in for two spaces. */
+export const spaces: SpacesProps = {
+  head: { title: "aula-cloud", description: null },
+  spaces: [
+    { name: "Acme", href: "/acme" },
+    { name: "The finance team", href: "/finance-team" },
+  ],
+};
+export const welcome: WelcomeProps = { signIn: "/acme/login" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, level: null, codeMode: false },
@@ -1302,18 +1345,19 @@ export const watchTypical: WatchProps = {
 export const watchListed: WatchProps = {
   ...watchTypical,
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
-  next: { title: "Publish a video", link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
+  next: { title: "Publish a video", link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 export const watchLongNames: WatchProps = {
   ...watchListed,
   playlist: { title: LONG_PLAYLIST, href: playlistHref(LONG_ADDRESS, "catalog"), position: 12, count: 120 },
-  next: { title: longTitle, link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
+  next: { title: longTitle, link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 /** The page of a listed project, for a person with no sign-in. */
 export const listedProject: ListedProjectProps = {
   bar: watchTypical.bar,
   head: { title: projectTypicalWriter.project.name, description: null },
   project: {
+    space: "acme",
     address: "demo-videos",
     name: projectTypicalWriter.project.name,
     kind: "library",
@@ -1332,6 +1376,7 @@ export const listedProjectEmpty: ListedProjectProps = {
 };
 /** A listed project of one video. */
 const listedOfOneVideo: ListedProjectProps["project"] = {
+  space: "acme",
   address: "first-week",
   name: "Your first week",
   kind: "video",
@@ -1346,6 +1391,7 @@ const listedOfOneVideo: ListedProjectProps["project"] = {
 };
 /** The home page of a person with no sign-in, with two listed projects. */
 export const listedHome: ListedHomeProps = {
+  space: "acme",
   bar: watchTypical.bar,
   head: { title: "aula-cloud", description: "Narrated videos that anyone can watch." },
   projects: {
@@ -1366,7 +1412,7 @@ export const listedHomeLong: ListedHomeProps = {
 export const listedPlaylist: ListedPlaylistProps = {
   bar: {
     ...watchTypical.bar,
-    up: { project: projectTypicalWriter.project.name, href: "/projects/demo-videos", level: null },
+    up: { project: projectTypicalWriter.project.name, href: "/acme/projects/demo-videos", level: null },
   },
   head: {
     title: "Getting started",
@@ -1383,21 +1429,22 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
     draft: {
       state,
       href: cloudApp.href({
-        to: "/projects/{address}/drafts/{...branch}",
-        params: { address: "demo-videos", branch: "feature/add-docs" },
+        to: "/{space}/projects/{address}/drafts/{...branch}",
+        params: { space: "acme", address: "demo-videos", branch: "feature/add-docs" },
       }),
     },
   }),
   ...VIDEO_DATA,
   draft: "feature/add-docs",
+  space: "acme",
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
   playlist: {
     title: "Publishing",
     href: cloudApp.href({
-      to: "/projects/{address}/commit/{commit}/playlists/{playlist}",
-      params: { address: "demo-videos", commit: DEMO_MAIN, playlist: "publishing" },
+      to: "/{space}/projects/{address}/commit/{commit}/playlists/{playlist}",
+      params: { space: "acme", address: "demo-videos", commit: DEMO_MAIN, playlist: "publishing" },
     }),
     position: 1,
     count: 1,
@@ -1405,7 +1452,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
   takes: state === "open" ? "comment" : null,
 });
@@ -1426,6 +1473,7 @@ export const videoLongNames: VideoProps = {
   ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
   ...VIDEO_DATA,
   draft: "feature/add-docs",
+  space: "acme",
   address: LONG_ADDRESS,
   title: longTitle,
   frame: "about:blank",
@@ -1433,7 +1481,7 @@ export const videoLongNames: VideoProps = {
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
   takes: "issue",
 };
@@ -1469,20 +1517,20 @@ export const errorNotFound: ErrorProps = {
   ...page(PROJECTS),
   status: 404,
   message: "demo-videos has no version 3",
-  back: "/projects/demo-videos/history",
+  back: "/acme/projects/demo-videos/history",
 };
 export const errorConflict: ErrorProps = {
   ...page(PROJECTS),
   status: 409,
   message: "this build cannot run again now: load its page again",
-  back: "/projects/demo-videos/builds",
+  back: "/acme/projects/demo-videos/builds",
 };
 /** An error that nobody expected: the log of the server has it. */
 export const errorUnexpected: ErrorProps = {
   ...page(PROJECTS),
   status: 500,
   message: "aula-cloud failed: its log has the error",
-  back: "/projects/demo-videos/drafts/ana-lending-chart-1217",
+  back: "/acme/projects/demo-videos/drafts/ana-lending-chart-1217",
 };
 /** The same when the server cannot read the person, and does not know the page before. */
 export const errorNoPerson: ErrorProps = {
@@ -1552,14 +1600,14 @@ const liquidityVideos = (commit: string, count: number, time: string): TabVideos
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,
     title,
-    link: `/projects/finance/commit/${commit}/videos/${id}`,
+    link: `/acme/projects/finance/commit/${commit}/videos/${id}`,
     still: chartStill(art),
     seconds,
     chapters: chapters.map(([chapter, heading, start]) => ({
       id: chapter,
       heading,
       start,
-      link: `/projects/finance/commit/${commit}/videos/${id}`,
+      link: `/acme/projects/finance/commit/${commit}/videos/${id}`,
     })),
   })),
 });
@@ -1580,6 +1628,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
+  space: "acme",
   address: "finance",
   name: LIQUIDITY,
   branch: LIQUIDITY_BRANCH,
@@ -1612,6 +1661,7 @@ export const designVersion: VersionProps = {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),
+  space: "acme",
   address: "finance",
   version: {
     number: 3,

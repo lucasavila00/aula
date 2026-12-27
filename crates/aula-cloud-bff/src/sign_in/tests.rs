@@ -713,15 +713,15 @@ async fn a_sign_in_opens_only_the_spaces_of_its_provider() {
     let client = register(server).await;
     let (access, refresh) = chat(server, &client).await;
     let acme = browser(server, "").await;
-    assert_eq!(status("/acme", &acme).await, StatusCode::OK);
-    assert_eq!(open(server, "/beta", &acme).await.location.unwrap().path(), "/beta/login");
+    assert_eq!(status("/acme/builds", &acme).await, StatusCode::OK);
+    assert_eq!(open(server, "/beta/builds", &acme).await.location.unwrap().path(), "/beta/login");
     let login = open(server, "/beta/login", &acme).await;
     assert!(login.location.as_ref().unwrap().as_str().starts_with(&of_beta.url));
     let done = open(server, &callback_url(&login, &random_code()), &login.cookies).await;
     assert_eq!(done.location.as_ref().unwrap().path(), "/beta");
     // The browser has the two sign-ins, and there are two accounts.
     let both = format!("{acme}; {}", done.cookies);
-    for space in ["/acme", "/beta"] {
+    for space in ["/acme/builds", "/beta/builds"] {
         assert_eq!(status(space, &both).await, StatusCode::OK, "{space}");
     }
     assert_eq!(count(server, "people").await, 2);
@@ -773,10 +773,10 @@ async fn a_sign_in_opens_only_the_spaces_of_its_provider() {
     // A provider that is down, or says no, closes only its space.
     pass(server, DAY).await;
     *of_beta.says.lock().unwrap() = Says::This(503, "");
-    assert_eq!(status("/beta", &both).await, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(status("/acme", &both).await, StatusCode::OK);
+    assert_eq!(status("/beta/builds", &both).await, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(status("/acme/builds", &both).await, StatusCode::OK);
     ask_again(server).await;
     *of_beta.says.lock().unwrap() = Says::This(400, r#"{"error":"invalid_grant"}"#);
-    assert_eq!(status("/beta", &both).await, StatusCode::FOUND);
-    assert_eq!(status("/acme", &both).await, StatusCode::OK);
+    assert_eq!(status("/beta/builds", &both).await, StatusCode::FOUND);
+    assert_eq!(status("/acme/builds", &both).await, StatusCode::OK);
 }

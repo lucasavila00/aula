@@ -1463,6 +1463,8 @@ data! {
     pub struct VideosProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         /// The URL of the space, for the address of a new project.
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.
@@ -1753,6 +1755,8 @@ data! {
     pub struct BuildsProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub queue: BuildQueue,
         /// The builds that ended.
         pub builds: PageAfter<ListedBuild>,
@@ -1769,6 +1773,8 @@ data! {
     pub struct ActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub activity: PageAfter<ActivityRow>,
     }
     /// One action of a person or an agent, or the same action many times in a row on one day.
@@ -1790,6 +1796,8 @@ data! {
     pub struct PeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub people: Page<PersonRow>,
     }
     /// A person who signed in.
@@ -1807,6 +1815,8 @@ data! {
     pub struct NarrationUrlsProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub urls: PageAfter<NarrationUrl>,
     }
     /// The `structuredContent` of the tool `narration_urls`.
@@ -1969,6 +1979,8 @@ data! {
     pub struct ListedHomeProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         /// The listed projects that have a published video.
         pub projects: Page<ListedProject>,
     }

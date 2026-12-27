@@ -67,10 +67,12 @@ export function ProjectCountsLine({
 /** The link of the drafts of a project: how many are open. */
 function DraftsLink({
   capabilities,
+  space,
   address,
   openDrafts,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly space: string;
   readonly address: string;
   readonly openDrafts: number;
 }) {
@@ -78,7 +80,9 @@ function DraftsLink({
     <Link
       variant="plain"
       className="h-9 flex-none items-center px-2"
-      render={<InertiaLink capabilities={capabilities} to="/projects/{address}/drafts" params={{ address }} />}
+      render={
+        <InertiaLink capabilities={capabilities} to="/{space}/projects/{address}/drafts" params={{ space, address }} />
+      }
     >
       {plural(openDrafts, "open draft", "open drafts")}
     </Link>
@@ -98,7 +102,7 @@ export function PlaylistRows({
   playlists,
   archived,
   headingLevel,
-}: Omit<ProjectRow, "openDrafts"> & {
+}: Omit<ProjectRow, "space" | "openDrafts"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
@@ -152,13 +156,13 @@ export function PlaylistRows({
 export function ProjectBox({
   capabilities,
   codeMode,
-  project: { address, name, kind, playlists, archived },
+  project: { space, address, name, kind, playlists, archived },
   actions,
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
-  readonly project: Pick<ProjectRow, "address" | "name" | "kind"> & {
+  readonly project: Pick<ProjectRow, "space" | "address" | "name" | "kind"> & {
     readonly archived?: ProjectRow["archived"] | null | undefined;
     readonly playlists: readonly { readonly videos: readonly unknown[] }[];
   };
@@ -177,8 +181,8 @@ export function ProjectBox({
           <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
             <InertiaLink
               capabilities={capabilities}
-              to="/projects/{address}"
-              params={{ address }}
+              to="/{space}/projects/{address}"
+              params={{ space, address }}
               className="min-w-0 text-kumo-default no-underline hover:underline"
             >
               {name}
@@ -213,7 +217,14 @@ export function ProjectPanel({
       capabilities={capabilities}
       codeMode={codeMode}
       project={project}
-      actions={<DraftsLink capabilities={capabilities} address={project.address} openDrafts={openDrafts} />}
+      actions={
+        <DraftsLink
+          capabilities={capabilities}
+          space={project.space}
+          address={project.address}
+          openDrafts={openDrafts}
+        />
+      }
     >
       <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
     </ProjectBox>
