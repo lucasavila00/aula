@@ -98,6 +98,8 @@ test("a picture file that does not decode shows the error screen, not a wait wit
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
   await expect(screen).toContainText("a picture of the video: PNG:");
+  // The other files of the video can still load: a test that ends while the handler reads an answer fails.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("a smaller window keeps the bitmaps, and a larger one gets those that need more pixels", async ({ page }) => {
