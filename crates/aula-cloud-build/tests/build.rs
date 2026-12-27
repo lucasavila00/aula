@@ -69,8 +69,6 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "package-lock.json has 1 package to install",
         "installed 1/1 node_modules/@beff/aula-cli",
         "-- aula program",
-        &format!("aula {version}: the program comes from npm"),
-        "the program has its integrity",
         "-- check",
         "$ aula build-cloud",
         "loading the project",
@@ -81,15 +79,22 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "checked 1/1 one",
         "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
         "-- speak",
-        "speaking 6 sentences",
         "-- save",
         "saving the chapters",
         "built 1 video",
     ];
-    // On a slow computer, a long step says each part that ended.
+    // On a slow computer, a long step says each part that ended. The other build can get the program first, and speak some of
+    // the 6 sentences, or all of them: the lines of the two are then different, or not there.
+    let program = [
+        format!("aula {version}: the program comes from npm"),
+        "the program has its integrity".to_owned(),
+        format!("aula {version}: the server has the program"),
+    ];
     said.retain(|line| {
         let parts = [" chapters", " thumbnails", " parts of the narration", " sentences"];
         !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
+            && !line.starts_with("speaking ")
+            && !program.contains(line)
     });
     assert_eq!(said, expected);
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
@@ -125,7 +130,17 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     let chapter = server.files["chapter.ts"].replace("draws a square.", "draws one square.");
     server.files.insert("chapter.ts".into(), chapter);
     let commit = server.commit(|_| ());
-    server.build(&commit, "three").await.result.unwrap();
+    let mut said = Vec::new();
+    let three = server.build_with(&commit, "three", |event| {
+        if let Event::Line(line) = event {
+            said.push(line.to_owned());
+        }
+    });
+    three.await.result.unwrap();
+    // By each of the two voices.
+    for line in [&*program[2], "speaking 2 sentences"] {
+        assert!(said.iter().any(|one| one == line), "{line}: {said:?}");
+    }
     assert_eq!(server.spoken(), [support::asked("Vello draws one square.")]);
     // Another version of a voice makes all the speech of that voice again.
     server.shared.requests.lock().unwrap().clear();
