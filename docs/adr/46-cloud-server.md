@@ -39,14 +39,26 @@ A push can lose its rows or its build, for example when Postgres does not answer
 - **We keep no mark of the last good check.** To compare costs little, and a mark is one more fact that can be wrong.
 - Each repair writes one line in the log. A problem that stays, for example a repository that is missing, does not write its line again each minute.
 
-## The built videos have no backup
+## Why a bucket and a volume
+
+To watch a video and to build a video have different needs:
+
+| | Watch | Build |
+| --- | --- | --- |
+| Who waits | Each viewer | The person who pushed |
+| If it stops | Not acceptable. So many copies of the frontend server can run at the same time. | A few minutes are fine. So one git + build server is enough. |
+| What it reads | Only Postgres and the bucket, which each copy can reach | A folder on its own disk, which is fast |
 
 | Place | What it has | Backup |
 | --- | --- | --- |
-| Postgres and `data` | What nobody can make again | Yes, of the same moment |
-| The bucket and `builds` | What a build can make again | None |
+| Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. | Yes, of the same moment |
+| The bucket | All that a viewer needs. A build can make it again. | None |
+| `builds` | Only a cache of what is expensive to make or to download: the speech and the aula programs. The frontend server never reads it. | None |
 
-A build is cheap and fast, and its source is in git. When the bucket is lost, a person clicks **Retry**. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
+- **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer.
+- **When the bucket is lost,** a person clicks **Retry**. The logs of the old builds are then lost.
+
+This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
 
 ## A file never changes
 
