@@ -178,48 +178,35 @@ impl<P: DeserializeOwned, W> Endpoint<P, W> {
 /// The texts and the numbers of `value`, as a link writes them.
 fn texts(value: &impl Serialize) -> Vec<(String, String)> {
     let fields = fields(value).expect("the types of a link have fields of text and numbers");
-    let texts =
-        fields.0.into_iter().filter_map(|(name, json)| match serde_json::from_str(json.get()) {
-            Ok(Value::String(text)) => Some((name, text)),
-            Ok(Value::Number(_)) => Some((name, json.get().to_owned())),
-            _ => None,
-        });
+    let texts = fields.into_iter().filter_map(|(name, value)| match value {
+        Value::String(text) => Some((name, text)),
+        Value::Number(number) => Some((name, number.to_string())),
+        _ => None,
+    });
     texts.collect()
 }
 
 enum Part {
     Text(&'static str),
-    /// A parameter, with the text before and after it.
-    Param(&'static str, &'static str, &'static str),
+    Param(&'static str),
     Rest(&'static str),
 }
 
 /// The segments of the pattern of a path. `/` has none.
 fn parts(pattern: &'static str) -> impl Iterator<Item = Part> {
     pattern.split('/').filter(|segment| !segment.is_empty()).map(|segment| {
-        let named = segment.split_once('{').and_then(|(before, rest)| {
-            let (name, after) = rest.split_once('}')?;
-            Some((before, name, after))
-        });
-        match named {
-            None => Part::Text(segment),
-            Some((before, name, after)) => {
-                name.strip_prefix("...").map_or(Part::Param(before, name, after), Part::Rest)
-            }
-        }
+        let name = segment.strip_prefix('{').and_then(|name| name.strip_suffix('}'));
+        name.map_or(Part::Text(segment), |name| {
+            name.strip_prefix("...").map_or(Part::Param(name), Part::Rest)
+        })
     })
-}
-
-/// Whether a path of `pattern` ends with `/`.
-fn is_folder(pattern: &str) -> bool {
-    pattern.len() > 1 && pattern.ends_with('/')
 }
 
 /// The names of the parameters of `pattern`.
 fn names(pattern: &'static str) -> Vec<&'static str> {
     let names = parts(pattern).filter_map(|part| match part {
         Part::Text(_) => None,
-        Part::Param(_, name, _) | Part::Rest(name) => Some(name),
+        Part::Param(name) | Part::Rest(name) => Some(name),
     });
     names.collect()
 }
@@ -231,11 +218,10 @@ fn write<'a>(pattern: &'static str, value: impl Fn(&str) -> Option<&'a str>) -> 
     };
     let path = parts(pattern).map(|part| match part {
         Part::Text(text) => text.to_owned(),
-        Part::Param(before, name, after) => format!("{before}{}{after}", encode(text(name))),
+        Part::Param(name) => encode(text(name)),
         Part::Rest(name) => text(name).split('/').map(encode).collect::<Vec<_>>().join("/"),
     });
-    let path = path.collect::<Vec<_>>().join("/");
-    format!("/{path}{}", if is_folder(pattern) { "/" } else { "" })
+    format!("/{}", path.collect::<Vec<_>>().join("/"))
 }
 
 /// The path of `pattern` with the parameters `params`.
@@ -259,29 +245,20 @@ fn matches(pattern: &'static str, pathname: &str) -> Option<Params> {
             path.split_once('/').map_or((path, None), |(segment, rest)| (segment, Some(rest)));
         match part {
             Part::Text(text) if text == segment => {}
-            Part::Param(before, name, after) => {
-                let segment = decode(segment)?;
-                let value = segment.strip_prefix(before)?.strip_suffix(after)?;
-                values.push((name, Some(value.to_owned()).filter(|value| !value.is_empty())?));
-            }
+            Part::Param(name) => values.push((name, decode(segment)?)),
             _ => return None,
         }
     }
-    (left == is_folder(pattern).then_some("")).then_some(Params(values))
+    left.is_none().then_some(Params(values))
 }
 
-/// `decodeURIComponent`: `None` for a text that is not valid, and for an empty text.
+/// The text of a segment: `None` for one that is not UTF-8, and for an empty one.
 fn decode(text: &str) -> Option<String> {
-    let hex = |after: &str| {
-        after.len() >= 2 && after.bytes().take(2).all(|byte| byte.is_ascii_hexdigit())
-    };
-    if text.is_empty() || !text.split('%').skip(1).all(hex) {
-        return None;
-    }
-    percent_decode_str(text).decode_utf8().ok().map(Into::into)
+    let text = percent_decode_str(text).decode_utf8().ok()?;
+    (!text.is_empty()).then(|| text.into_owned())
 }
 
-/// `encodeURIComponent`, but `@` and `:` stay, as a path allows them.
+/// The text of a segment in a link, as `encodeSegment` of `packages/aula-inertia` writes it.
 fn encode(text: &str) -> String {
     const ENCODED: &AsciiSet = &NON_ALPHANUMERIC
         .remove(b'-')

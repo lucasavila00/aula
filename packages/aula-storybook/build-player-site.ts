@@ -64,7 +64,7 @@ const mix: SiteMix = JSON.parse(readFileSync(path.join(MIX, MIX_FILE), "utf8"));
 const THUMBNAILS = path.join(OUT, "thumbnails");
 mkdirSync(THUMBNAILS, { recursive: true });
 for (const [id, { thumbnail }] of Object.entries(mix.videos))
-  copyFileSync(path.join(MIX, thumbnail ?? fault(`no picture of ${id}`)), path.join(THUMBNAILS, `${id}.png`));
+  copyFileSync(path.join(MIX, thumbnail), path.join(THUMBNAILS, `${id}.png`));
 
 /** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */

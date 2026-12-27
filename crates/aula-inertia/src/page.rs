@@ -1,11 +1,9 @@
-//! The page object of the protocol. The keys of its JSON keep the order of the type.
+//! The page object of the protocol.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
-use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde::ser::{Serialize, Serializer};
-use serde_json::value::RawValue;
+use serde_json::Value;
 
 /// The props of one page component.
 pub trait Props: Serialize {
@@ -33,40 +31,13 @@ impl Serialize for Once {
     }
 }
 
-/// The fields of an object, in the order of its type.
-#[derive(Default)]
-pub(crate) struct Fields(pub(crate) Vec<(String, Box<RawValue>)>);
+/// The fields of an object.
+pub(crate) type Fields = BTreeMap<String, Value>;
 
 /// The fields of `value`. `()` has none.
 pub(crate) fn fields(value: &impl Serialize) -> serde_json::Result<Fields> {
-    let json = serde_json::to_vec(value)?;
-    Ok(serde_json::from_slice::<Option<Fields>>(&json)?.unwrap_or_default())
-}
-
-impl<'de> Deserialize<'de> for Fields {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct InOrder;
-        impl<'de> Visitor<'de> for InOrder {
-            type Value = Fields;
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("an object")
-            }
-            fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Fields, M::Error> {
-                let mut fields = Vec::new();
-                while let Some(field) = map.next_entry()? {
-                    fields.push(field);
-                }
-                Ok(Fields(fields))
-            }
-        }
-        deserializer.deserialize_map(InOrder)
-    }
-}
-
-impl Serialize for Fields {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(self.0.iter().map(|(name, value)| (name, value)))
-    }
+    let value = serde_json::to_value(value)?;
+    Ok(serde_json::from_value::<Option<Fields>>(value)?.unwrap_or_default())
 }
 
 /// The page of an answer.
@@ -76,13 +47,6 @@ pub(crate) struct PageObject<'a> {
     pub(crate) props: Fields,
     pub(crate) url: &'a str,
     pub(crate) version: &'a str,
-    pub(crate) flash: NoFields,
-    #[serde(rename = "rescuedProps")]
-    pub(crate) rescued_props: [(); 0],
     #[serde(rename = "onceProps", skip_serializing_if = "Option::is_none")]
     pub(crate) once: Option<Once>,
 }
-
-/// `{}`.
-#[derive(serde::Serialize)]
-pub(crate) struct NoFields {}

@@ -108,12 +108,11 @@ test("the slides render with only side, slides and strings", async () => {
   expect(document.querySelector("section.slides")?.getAttribute("aria-label")).toBe("Slides");
 });
 
-test("the page of the list renders with only strings, playback, stills and splash", async () => {
+test("the page of the list renders with only strings, playback and splash", async () => {
   const { shell, settled } = pageShell({}, null, [], "en");
   const only: Pick<Shell, ListPageShell> = {
     strings: shell.strings,
     playback: shell.playback,
-    stills: shell.stills,
     splash: shell.splash,
   };
   const listing = library("Aula fixtures", [playlist("basics", "Basics", [video("first", "First")])]);

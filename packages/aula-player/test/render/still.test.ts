@@ -27,7 +27,7 @@ import { slideTextScene } from "aula-project";
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
-import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/still.ts";
+import { paintStills, type StillSurface } from "../../src/render/still.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
@@ -178,7 +178,7 @@ test("paintStills paints a scene at each time on its canvas, a time that comes t
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
   const { made, painted, closed } = surface();
-  const blobs = await paintStills(await getSamplerMemoized(tested), run.scene, [0, 0, 9999], STILL_SIZE, made);
+  const blobs = await paintStills(await getSamplerMemoized(tested), run.scene, [0, 0, 9999], made);
   expect(blobs).toHaveLength(3);
   const [first, again, past] = blobs;
   expect(first?.type).toBe("image/png");
@@ -229,7 +229,6 @@ test("a still has no part of the card: the title and its chapter number do not p
     await getSamplerMemoized(tested),
     scene,
     [(await infoOf(scene)).seconds - 1 / FPS],
-    STILL_SIZE,
     made,
   );
   const text = await blobs[0]?.text();
@@ -283,7 +282,6 @@ test("a still of a video with a notice paints the notice, in its colour, with th
     await getSamplerMemoized(tested),
     scene,
     [(await infoOf(scene)).seconds - 1 / FPS],
-    STILL_SIZE,
     made,
   );
   const text = await blobs[0]?.text();
@@ -400,9 +398,9 @@ test("a still whose picture does not decode fails with the decode message, inste
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
   const last = (await infoOf(good)).seconds - 1 / FPS;
-  const goodBlobs = await paintStills(await getSamplerMemoized(tested), good, [last], STILL_SIZE, made);
+  const goodBlobs = await paintStills(await getSamplerMemoized(tested), good, [last], made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
-  await expect(paintStills(await getSamplerMemoized(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(
+  await expect(paintStills(await getSamplerMemoized(tested), bad, [last], made)).rejects.toThrow(
     /^a picture of the video: PNG:/,
   );
 });

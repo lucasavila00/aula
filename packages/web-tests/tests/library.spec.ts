@@ -6,7 +6,7 @@ import type { SavedScene, VideoTimes } from "aula-engine/contract";
 import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { isSiteWeights } from "../hosts.ts";
-import { savedIn } from "../site-names.ts";
+import { fixtureSiteList, savedIn } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
@@ -33,128 +33,28 @@ function savedFilesOf(page: Page): Set<string> {
   return asked;
 }
 
-// The thumbnails of the first screen show together
-// because of how they are made, which the test checks in place of a clock: each is
-// one bitmap of the paint worker, painted on one canvas, with no PNG.
-test("the landing page draws each thumbnail one time, with no picture file", async ({ page }) => {
-  // Each canvas that a thumbnail adds, by its video, the time of the frame that first shows it,
-  // and the blob URLs of the page.
-  await page.addInitScript(() => {
-    const canvases: Record<string, number> = {};
-    const shown: Record<string, number> = {};
-    const blobs = { count: 0 };
-    Reflect.set(window, "thumbnails", { canvases, shown, blobs });
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (object) => {
-      blobs.count += 1;
-      return create(object);
-    };
-    new MutationObserver((changes) => {
-      for (const change of changes)
-        for (const added of change.addedNodes) {
-          if (!(added instanceof HTMLCanvasElement)) continue;
-          const video = added.closest(".thumbnail")?.getAttribute("data-video");
-          if (video == null) continue;
-          canvases[video] = (canvases[video] ?? 0) + 1;
-          if (!(video in shown)) {
-            requestAnimationFrame((time) => {
-              shown[video] ??= time;
-            });
-          }
-        }
-    }).observe(document, { childList: true, subtree: true });
-  });
-  await page.goto("");
-  const landing = page.locator(".landing");
-  await expect(landing.locator(".thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
-  // The thumbnails of the first screen: the boxes that show in the viewport (a row of a playlist
-  // scrolls, and clips the boxes past its end).
-  const firstScreen = await landing.locator(".thumbnail").evaluateAll(
-    (boxes) =>
-      new Promise<string[]>((resolve) => {
-        const observer = new IntersectionObserver((entries) => {
-          observer.disconnect();
-          resolve(
-            entries
-              .filter((entry) => entry.isIntersecting)
-              .map((entry) => entry.target.getAttribute("data-video") ?? ""),
-          );
-        });
-        for (const box of boxes) observer.observe(box);
-      }),
-  );
-  expect(firstScreen.length).toBeGreaterThan(1);
-  interface Thumbnails {
-    canvases: Record<string, number>;
-    shown: Record<string, number>;
-    blobs: { count: number };
-  }
-  const state = (): Promise<Thumbnails> => page.evaluate((): Thumbnails => Reflect.get(window, "thumbnails"));
-  await expect
-    .poll(
-      async () => {
-        const { shown } = await state();
-        return firstScreen.filter((id) => !(id in shown));
-      },
-      { timeout: 30_000 },
-    )
-    .toEqual([]);
-  const { canvases, blobs } = await state();
-  // One paint for each thumbnail: one canvas each, never made again; a bitmap, with no PNG blob.
-  for (const id of firstScreen) expect(canvases[id], id).toBe(1);
-  expect(blobs.count).toBe(0);
-  await expect(landing.locator(".thumbnail img")).toHaveCount(0);
-});
+/** The names of the thumbnails of the site list. */
+const THUMBNAILS = fixtureSiteList()
+  .list.playlists.flatMap(({ videos }) => videos)
+  .map(({ thumbnail }) => (thumbnail ?? "").replace(/^aula-mix\//, ""));
 
-// The browser does not scale the canvas of a thumbnail: a scaled canvas breaks the thin lines of the picture. The
-// browser starts with the ratio of its screen: with the ratio of a Playwright context, it gives the size of an element in
-// the pixels of a screen with the ratio 1.
-for (const ratio of [1, 2])
-  test(`each pixel of a thumbnail is one pixel of a screen with ${String(ratio)} pixels for each CSS pixel, also after its box gets smaller`, async ({
-    playwright,
-    baseURL,
-  }) => {
-    await using browser = await playwright.chromium.launch({
-      args: [`--force-device-scale-factor=${String(ratio)}`],
-    });
-    await using page = await browser.newPage({ deviceScaleFactor: ratio });
-    await page.goto(`${baseURL ?? ""}basics/`);
-    expect(await page.evaluate(() => window.devicePixelRatio)).toBe(ratio);
-    const box = page.locator(".playlist-page .thumbnail").first();
-    const width = () => box.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.width);
-    const css = await box.evaluate((element) => element.getBoundingClientRect().width);
-    await expect.poll(width, { timeout: 30_000 }).toBe(css * ratio);
-    await box.evaluate((element: HTMLElement) => {
-      element.style.width = "101px";
-    });
-    await expect.poll(width).toBe(101 * ratio);
-  });
+/** The width of the file of `image`: 0 before it is there. */
+const widthOf = (image: HTMLImageElement): number => image.naturalWidth;
 
-test("the landing page and the page of a playlist draw every thumbnail from its saved scene, and ask for no other saved file", async ({
+test("a list asks for the picture of a video when its box comes near the view, and for no other saved file", async ({
   page,
 }) => {
   const asked = savedFilesOf(page);
-  for (const [path, boxes] of [
-    ["basics/", ".playlist-page .thumbnail"],
-    ["", ".landing .thumbnail"],
-  ] as const) {
-    await page.goto(path);
-    const thumbnails = page.locator(boxes);
-    await expect(thumbnails.first()).toBeVisible({ timeout: 30_000 });
-    const count = await thumbnails.count();
-    expect(count).toBeGreaterThan(1);
-    for (let at = 0; at < count; at += 1) {
-      const box = thumbnails.nth(at);
-      await box.scrollIntoViewIfNeeded();
-      await expect(box.locator("canvas"), (await box.getAttribute("data-video")) ?? "").toBeVisible({
-        timeout: 30_000,
-      });
-    }
+  await page.goto("");
+  const pictures = page.locator(".landing .thumbnail img");
+  await expect(pictures).toHaveCount(THUMBNAILS.length);
+  for (const picture of await pictures.all()) {
+    // The browser decides how near the view a picture loads.
+    await expect(picture).toHaveAttribute("loading", "lazy");
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => picture.evaluate(widthOf), { timeout: 30_000 }).toBe(960);
   }
-  const { videos } = savedIn(FIXTURES_SITE);
-  const scenes = new Set(Object.values(videos).flatMap(({ thumbnail }) => namesOf(thumbnail)));
-  expect(asked.size).toBeGreaterThan(1);
-  expect([...asked].filter((name) => !scenes.has(name))).toEqual([]);
+  expect([...asked].toSorted()).toEqual([...new Set(THUMBNAILS)].toSorted());
 });
 
 test("the player of one video loads the saved files of that video only", async ({ page }) => {
@@ -190,12 +90,13 @@ test("the page of a playlist: a link up to the page of all videos, its thumbnail
   await expect(playlist).toContainText(
     "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
   );
-  await test.step("the thumbnail of each video, drawn in the page", async () => {
+  await test.step("the picture of each video", async () => {
     const thumbnails = playlist.locator(".item .thumbnail");
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
     await expect(thumbnails).toHaveCount(await playlist.locator("ol.videos .item").count());
-    const picture = thumbnails.first().locator("canvas");
+    const picture = thumbnails.first().locator("img");
     await expect(picture).toBeVisible({ timeout: 30_000 });
+    await expect(picture).toHaveAttribute("alt", "");
   });
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
     const items = playlist.locator("ol.videos .item");
@@ -261,10 +162,10 @@ test("the landing page and the page of a playlist do not download the voice; a m
 }) => {
   const weights = weightRequests(page);
   await page.goto("basics/");
-  await expect(page.locator(".playlist-page .thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".playlist-page .thumbnail img").first()).toBeVisible({ timeout: 30_000 });
   await page.goto("");
   const card = page.locator('.landing .card[data-id="equity-formula"]');
-  await expect(card.locator("canvas")).toBeVisible({ timeout: 30_000 });
+  await expect(card.locator("img")).toBeVisible({ timeout: 30_000 });
   expect(weights).toEqual([]);
   await card.click();
   await expect(page).toHaveURL((url) => url.pathname === "/equity-formula/");

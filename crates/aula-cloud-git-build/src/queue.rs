@@ -113,7 +113,7 @@ async fn fill(server: &Arc<GitBuild>, running: &mut Running) -> Result<(), Failu
 /// Takes the first build of the queue (the column `place` in `records.rs` has the same order), when fewer than
 /// `buildsAtOnce` run: the build, and how long it waited, in milliseconds. Only the queue of the one server with the lock
 /// of the folder `data` calls it, so no other one counts the builds at the same time.
-async fn take(server: &GitBuild) -> Result<Option<(BuildId, Order, f64)>, Failure> {
+async fn take(server: &GitBuild) -> Result<Option<(BuildId, Order, i64)>, Failure> {
     let most = i64::from(server.settings.limits.builds_at_once.get());
     let taken = sqlx::query!(
         r#"UPDATE builds SET state = 'running', started_at = now()
@@ -122,7 +122,7 @@ async fn take(server: &GitBuild) -> Result<Option<(BuildId, Order, f64)>, Failur
              AND state = 'queued'
              AND $1 > (SELECT COUNT(*) FROM builds WHERE state = 'running')
            RETURNING id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
-             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::FLOAT8 AS "waited!""#,
+             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS "waited!""#,
         most,
     )
     .fetch_optional(&server.store.database)
@@ -138,7 +138,7 @@ async fn take(server: &GitBuild) -> Result<Option<(BuildId, Order, f64)>, Failur
 }
 
 /// Runs a build to its end, or until its server stops or a person stops it. An error is a row that did not get its end.
-async fn run(server: Arc<GitBuild>, id: BuildId, order: Order, waited: f64) -> Result<(), Failure> {
+async fn run(server: Arc<GitBuild>, id: BuildId, order: Order, waited: i64) -> Result<(), Failure> {
     let log = Log::open(&server.store.database, &id).await?;
     let news = log.news();
     let mut steps = Steps::new(log);

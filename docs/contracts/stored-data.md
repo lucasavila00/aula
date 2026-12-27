@@ -10,7 +10,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<address>` | An address of a project ([Addresses](public-urls.md#addresses)). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
 | `<build id>` | The id of a build: `<project>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. People and agents see `<main address>@<commit>/<n>`. | `6f1c2a0e-…@3f2a…/1` |
-| `<site id>` | The id of the site that a build made: the SHA-256 of `<build id>`, in lowercase base32 (52 characters). | `k3j…` |
+| `<site id>` | The id of the site that a build made: the SHA-256 of `<build id>`, in lowercase hexadecimal. | `5d1c…` |
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a file of the player, in the folder that `aula player` writes. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |

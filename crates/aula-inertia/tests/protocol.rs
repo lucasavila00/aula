@@ -70,20 +70,10 @@ struct ErrorProps {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Video {
-    project: String,
-    commit: String,
-    video: String,
-}
-
-#[derive(Deserialize, Serialize)]
 struct Remote {
     project: String,
 }
 
-impl Props for Video {
-    const COMPONENT: &str = "Video";
-}
 impl Props for HomeProps {
     const COMPONENT: &str = "Home";
 }
@@ -137,12 +127,11 @@ const COMMITS: Page<Branch, CommitsSearch, CommitsProps, Person> =
     Page::new("/projects/{project}/commits/{...branch}", Person);
 const JOB: Page<Job, (), Job, Person> =
     Page::new("/projects/{project}/jobs/{commit}/{kind}/{n}", Person);
-const VIDEO: Page<Video, (), Video, Person> = Page::new("/r/{project}/@{commit}/{video}/", Person);
 const PUBLISH: Action<PublishDraft, Person> = Action::new("/actions/draft/publish", Person);
 const RETRY: Action<RetryJob, Person> = Action::new("/actions/job/retry", Person);
 const LEAVE: Action<Leave, Person> = Action::new("/actions/leave", Person);
 const REMOTE: Endpoint<Remote, Person> =
-    Endpoint::new(&[Method::GET, Method::POST], "/git/{project}.git", Person, 0);
+    Endpoint::new(&[Method::GET, Method::POST], "/git/{project}", Person, 0);
 
 #[derive(Clone)]
 struct Server {
@@ -198,10 +187,6 @@ async fn home(_: Server, _: String, _: Request, (): (), (): ()) -> Result<HomePr
 }
 
 async fn branch(_: Server, _: String, _: Request, path: Branch, (): ()) -> Result<Branch, Reply> {
-    Ok(path)
-}
-
-async fn video(_: Server, _: String, _: Request, path: Video, (): ()) -> Result<Video, Reply> {
     Ok(path)
 }
 
@@ -300,7 +285,6 @@ async fn each_request_gets_its_answer() {
         .page(BRANCH, page_handler(branch))
         .page(COMMITS, page_handler(commits))
         .page(JOB, page_handler(job))
-        .page(VIDEO, page_handler(video))
         .action(PUBLISH, action_handler(publish))
         .action(RETRY, action_handler(retry))
         .action(LEAVE, action_handler(leave))

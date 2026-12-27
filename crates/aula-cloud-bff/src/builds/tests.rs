@@ -1105,8 +1105,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
-    let draft =
-        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    let draft = json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     let (status, page) = install.act("draft/publish", draft.clone()).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(DRAFT)));
     assert_eq!(
@@ -1303,7 +1302,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let video = install.props(&format!("{of_commit}/videos/one")).await;
     assert_eq!(video["message"], "this commit has no build");
     let publish =
-        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
+        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     let (_, page) = install.act("draft/publish", publish.clone()).await;
     let why = "Publish refused: the draft has no build: retry it, and publish the draft when its build passes";
     assert_eq!(page["props"]["refused"], why);
@@ -1490,7 +1489,7 @@ async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str
     install.git_build.pushed(&push).await.unwrap();
     let (state, error) = install.ended(&BuildId::of(&project.id, &commit, 1)).await;
     assert_eq!(state, "Passed", "{error}");
-    json!({ "address": address, "branch": draft, "commit": commit, "base": main.unwrap_or("none") })
+    json!({ "address": address, "branch": draft, "commit": commit, "base": main })
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1558,8 +1557,7 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     install.sign_in().await;
     let commit = install.push().await;
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
-    let draft =
-        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    let draft = json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     assert_eq!(install.act("draft/publish", draft).await.0, StatusCode::SEE_OTHER);
     let main = install.main().await;
 

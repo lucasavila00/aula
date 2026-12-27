@@ -310,6 +310,34 @@ pub async fn count(server: &Server, table: &'static str) -> i64 {
     sqlx::query_scalar(query).fetch_one(&server.store.database).await.unwrap()
 }
 
+/// A client on a page of its own site registers. The server does not read its logo and does not give it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_in_a_browser_registers() {
+    let issuer = Provider::start().await;
+    let install = install(&issuer).await;
+    let metadata =
+        json!({ "client_name": "A client", "redirect_uris": [CALLBACK], "logo_uri": "no URL" });
+    for (method, status) in [("OPTIONS", StatusCode::NO_CONTENT), ("POST", StatusCode::CREATED)] {
+        let request = Request::builder().method(method).uri("/register");
+        let request = request
+            .header(header::HOST, "app.test")
+            .header(header::ORIGIN, "https://client.test")
+            .header(header::CONTENT_TYPE, "application/json");
+        let request = request.body(Body::from(metadata.to_string())).unwrap();
+        let answer = router(&install.server).oneshot(request).await.unwrap();
+        assert_eq!(answer.status(), status);
+        assert_eq!(answer.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+        let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+        if status == StatusCode::CREATED {
+            let client: Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(
+                (&client["client_name"], &client["logo_uri"]),
+                (&json!("A client"), &json!(null))
+            );
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_time() {
     let issuer = Provider::start().await;

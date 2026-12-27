@@ -173,7 +173,6 @@ async fn of_code(
     {
         return refused("redirect_uri does not match the authorization request");
     }
-    let scope = scope(form, &grant.scope)?;
     renewed(server, grant.id).await?;
 
     let (refresh, access) = (random()?, random()?);
@@ -208,7 +207,7 @@ async fn of_code(
     .execute(&mut *change)
     .await?;
     change.commit().await?;
-    Ok(answer(server, &access, &refresh, &scope))
+    Ok(answer(server, &access, &refresh, &grant.scope))
 }
 
 /// Whether a code verifier has the form of RFC 7636. A shorter one can be guessed from its challenge.
@@ -277,7 +276,6 @@ async fn of_refresh(
         server.end(grant.id).await?;
         return Err(refused("The refresh token was used before: sign in again"));
     }
-    let scope = scope(form, &grant.scope)?;
     let (refresh, access) = (random()?, random()?);
     let (kept_refresh, kept_access) = (id_of(&refresh), id_of(&access));
     sqlx::query!(
@@ -313,7 +311,7 @@ async fn of_refresh(
     .execute(&mut *change)
     .await?;
     change.commit().await?;
-    Ok(answer(server, &access, &refresh, &scope))
+    Ok(answer(server, &access, &refresh, &grant.scope))
 }
 
 /// Ends a refresh token with its sign-in, or an access token alone. A token of another client is refused
@@ -342,21 +340,6 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
         .execute(&server.store.database)
         .await?;
     Ok(())
-}
-
-/// The scopes of the grant that the client asks for: all, when it names none.
-fn scope(form: &Form, granted: &str) -> Result<String, OAuthError> {
-    let Some(asked) = form.get("scope").filter(|asked| !asked.trim().is_empty()) else {
-        return Ok(granted.to_owned());
-    };
-    let kept: Vec<_> = granted
-        .split_whitespace()
-        .filter(|one| asked.split_whitespace().any(|asked| asked == *one))
-        .collect();
-    if kept.is_empty() {
-        return Err(OAuthError::new("invalid_scope", "None of the requested scopes were granted"));
-    }
-    Ok(kept.join(" "))
 }
 
 fn answer(server: &Server, access: &str, refresh: &str, scope: &str) -> serde_json::Value {

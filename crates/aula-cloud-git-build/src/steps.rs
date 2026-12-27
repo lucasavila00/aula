@@ -1,6 +1,6 @@
 //! The steps of a build: their times and their log.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use aula_cloud_build::text;
 use aula_cloud_store::log::{Log, QUEUE};
@@ -23,8 +23,9 @@ impl Steps {
     }
 
     /// The build waited `ms` milliseconds in the queue.
-    pub fn waited(&mut self, ms: f64) {
-        self.times.push(StepTime { step: QUEUE.to_owned(), ms: ms.round() });
+    pub fn waited(&mut self, ms: i64) {
+        let ms = u64::try_from(ms).unwrap_or_default();
+        self.times.push(StepTime { step: QUEUE.to_owned(), ms });
     }
 
     /// Ends the step that runs, and starts `step`.
@@ -42,15 +43,16 @@ impl Steps {
     /// Ends the step that runs.
     pub fn close(&mut self) {
         if let Some((step, start)) = self.now.take() {
-            self.times.push(step_time(step, start.elapsed()));
+            let ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+            self.times.push(StepTime { step: step.to_owned(), ms });
         }
     }
 
     /// Adds the steps that the build runner measured.
     pub fn add(&mut self, steps: &[aula_cloud_build::StepTime]) {
-        let steps = steps.iter();
-        self.times
-            .extend(steps.map(|time| step_time(time.step.name(), Duration::from_millis(time.ms))));
+        let times =
+            steps.iter().map(|time| StepTime { step: time.step.name().to_owned(), ms: time.ms });
+        self.times.extend(times);
     }
 
     /// The build ends with `end`: its result, and its log with the errors.
@@ -64,8 +66,4 @@ impl Steps {
         }
         (BuildResult { end, warnings, steps: self.times }, self.log)
     }
-}
-
-fn step_time(step: &str, time: Duration) -> StepTime {
-    StepTime { step: step.to_owned(), ms: (time.as_secs_f64() * 1000.0).round() }
 }

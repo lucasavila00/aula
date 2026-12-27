@@ -532,7 +532,7 @@ impl Checking {
             all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
-        let picture = thumbnail.first_frame()?;
+        let picture = thumbnail.list_picture()?;
         let picture = folder.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = folder.scene(thumbnail)?;
         let (narrator, voices) = (narrator.clone(), voices.to_vec());
