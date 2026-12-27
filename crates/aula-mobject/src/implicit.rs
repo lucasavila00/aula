@@ -1,205 +1,189 @@
-//! The curves where a function is 0 (Manim's `ImplicitFunction`): marching squares on the
-//! values of the function on a grid, with the crossings joined into paths. The function is the
-//! author's JavaScript: the caller samples it.
+//! The curves where a function is 0 (Manim's `ImplicitFunction`). A coarse grid finds the curves.
+//! Marching squares then follows each curve on a fine grid, so it calls the function only near the
+//! curves, and two branches that cross meet in one very small cell. The function is the author's
+//! JavaScript.
+//!
+//! A [`Place`] counts half cells of the fine grid: a corner has two even numbers, the middle of an
+//! edge has one odd number, and the centre of a cell has two.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::geometry::P;
+use crate::geometry::{P, Vec2Ext};
 
-/// The grid of Manim's `ImplicitFunction`: `side` cells on each side, its corner sample
-/// points in the order of [`implicit_curves`] (`i * (side + 1) + j`), and the centre of
-/// each cell in the order `i * side + j`.
-pub struct ImplicitFunctionGrid {
-    /// The number of cells on each side.
-    pub side: usize,
-    /// The sample points at the corners, column `i` then row `j`.
-    pub corners: Vec<P>,
-    /// The sample points at the cell centres, column `i` then row `j`.
-    pub centers: Vec<P>,
+type Place = [usize; 2];
+
+/// The half cells of the fine grid along a side of a coarse cell: a power of 2.
+const COARSE: usize = 32;
+
+/// How far a point can be from a curve that leaves it out, in half cells of the fine grid.
+const TOLERANCE: f64 = 0.25;
+
+/// The smallest cosine of a turn that is a part of a smooth curve: a larger turn is a corner.
+const SMOOTH_TURN: f64 = 0.85;
+
+/// The two corners at the ends of `edge`.
+fn ends([x, y]: Place) -> [Place; 2] {
+    if x % 2 == 1 { [[x - 1, y], [x + 1, y]] } else { [[x, y - 1], [x, y + 1]] }
 }
 
-/// The grid of Manim's `ImplicitFunction`: `max(2, min(2 ** min_depth,
-/// floor(sqrt(max_quads))))` cells on each side, with its corner and centre sample points.
-pub fn implicit_function_grid(
+/// True when the function is 0 between two places with the values `a` and `b`. NaN has no side.
+fn crosses(a: f64, b: f64) -> bool {
+    (a > 0.0 && b <= 0.0) || (b > 0.0 && a <= 0.0)
+}
+
+/// The curves in `x` and `y` where `f` is 0, each a list of points. The coarse grid has
+/// `2 ** min_depth` cells on each side, and at most `max_quads` cells.
+pub fn implicit_curves(
     min_depth: f64,
     max_quads: f64,
     (x0, x1): (f64, f64),
     (y0, y1): (f64, f64),
-) -> ImplicitFunctionGrid {
+    mut f: impl FnMut(P) -> f64,
+) -> Vec<Vec<P>> {
     let side = 2f64.powf(min_depth).min(max_quads.sqrt()).max(2.0) as usize;
-    let n = side as f64;
-    let px = |i: f64| x0 + ((x1 - x0) * i) / n;
-    let py = |j: f64| y0 + ((y1 - y0) * j) / n;
-    let mut corners = Vec::with_capacity((side + 1) * (side + 1));
-    for i in 0..=side {
-        for j in 0..=side {
-            corners.push([px(i as f64), py(j as f64)]);
-        }
-    }
-    let mut centers = Vec::with_capacity(side * side);
-    for i in 0..side {
-        for j in 0..side {
-            centers.push([px(i as f64 + 0.5), py(j as f64 + 0.5)]);
-        }
-    }
-    ImplicitFunctionGrid { side, corners, centers }
-}
+    let last = side * COARSE;
+    let point = |[x, y]: P| [x0 + (x1 - x0) * x / last as f64, y0 + (y1 - y0) * y / last as f64];
+    let mut known: HashMap<Place, f64> = HashMap::new();
+    let mut value =
+        |place: Place| *known.entry(place).or_insert_with(|| f(point(place.map(|k| k as f64))));
 
-/// An edge of the grid of [`implicit_curves`]: the horizontal edge from `(i, j)` to
-/// `(i + 1, j)` or the vertical one from `(i, j)` to `(i, j + 1)`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-enum Edge {
-    Horizontal(usize, usize),
-    Vertical(usize, usize),
-}
-
-/// The index of `edge` in the graph of [`implicit_curves`], making its key and its
-/// list of neighbours on first use.
-fn edge_index(
-    edge: Edge,
-    index: &mut HashMap<Edge, usize>,
-    keys: &mut Vec<Edge>,
-    links: &mut Vec<Vec<usize>>,
-) -> usize {
-    if let Some(&at) = index.get(&edge) {
-        return at;
-    }
-    let at = keys.len();
-    index.insert(edge, at);
-    keys.push(edge);
-    links.push(vec![]);
-    at
-}
-
-/// The curves where a function is 0, each a list of points. `values[i * (side + 1) + j]` is its
-/// value at column `i` and row `j` of a grid of `side` × `side` cells over `x` and `y`, and
-/// `centers[i * side + j]` its value at the centre of each cell. A positive corner is outside,
-/// and the centres choose the pairs of a cell with four crossings.
-pub fn implicit_curves(
-    values: &[f64],
-    side: usize,
-    (x0, x1): (f64, f64),
-    (y0, y1): (f64, f64),
-    centers: &[f64],
-) -> Result<Vec<Vec<P>>, String> {
-    let k = side + 1;
-    if side == 0 || values.len() != k * k {
-        return Err(format!(
-            "{} values for a grid of {side} cells on each side: give (side + 1)² values",
-            values.len()
-        ));
-    }
-    if centers.len() != side * side {
-        return Err(format!(
-            "{} centre values for a grid of {side} cells on each side: give side² values",
-            centers.len()
-        ));
-    }
-    let n = side as f64;
-    let px = |i: f64| x0 + ((x1 - x0) * i) / n;
-    let py = |j: f64| y0 + ((y1 - y0) * j) / n;
-    let v = |i: usize, j: usize| values[i * k + j];
-    let mut index: HashMap<Edge, usize> = HashMap::new();
-    let mut keys: Vec<Edge> = vec![];
-    let mut links: Vec<Vec<usize>> = vec![];
-    let mut link = |a: Edge, b: Edge| {
-        let ia = edge_index(a, &mut index, &mut keys, &mut links);
-        let ib = edge_index(b, &mut index, &mut keys, &mut links);
-        links[ia].push(ib);
-        links[ib].push(ia);
-    };
-    for i in 0..side {
-        for j in 0..side {
-            let s = [v(i, j) > 0.0, v(i + 1, j) > 0.0, v(i + 1, j + 1) > 0.0, v(i, j + 1) > 0.0];
-            let edges = [
-                Edge::Horizontal(i, j),
-                Edge::Vertical(i + 1, j),
-                Edge::Horizontal(i, j + 1),
-                Edge::Vertical(i, j),
-            ];
-            let crossing: Vec<Edge> =
-                (0..4).filter(|&c| s[c] != s[(c + 1) % 4]).map(|c| edges[c]).collect();
-            if crossing.len() == 2 {
-                link(crossing[0], crossing[1]);
+    // One fine cell on each curve that crosses an edge of the coarse grid.
+    let mut cells: Vec<Place> = vec![];
+    for (i, j) in (0..=side).flat_map(|i| (0..=side).map(move |j| (i, j))) {
+        let from = [i * COARSE, j * COARSE];
+        for to in [[from[0] + COARSE, from[1]], [from[0], from[1] + COARSE]] {
+            if to.iter().any(|&k| k > last) || !crosses(value(from), value(to)) {
+                continue;
             }
-            if crossing.len() == 4 {
-                let center = centers[i * side + j] > 0.0;
-                if center == s[0] {
-                    link(edges[0], edges[1]);
-                    link(edges[2], edges[3]);
-                } else {
-                    link(edges[3], edges[0]);
-                    link(edges[1], edges[2]);
-                }
+            let (mut a, mut b) = (from, to);
+            let middle = |a: Place, b: Place| [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+            while a[0].abs_diff(b[0]) + a[1].abs_diff(b[1]) > 2 {
+                let m = middle(a, b);
+                if crosses(value(a), value(m)) { b = m } else { a = m }
             }
+            // The cell after the edge, or before it on the last line of the grid.
+            cells.push(middle(a, b).map(|k| (k | 1).min(last - 1)));
         }
     }
-    drop(link);
-    let edge_point = |edge: Edge| -> P {
-        let (a, b, xi, yi) = match edge {
-            Edge::Horizontal(i, j) => (v(i, j), v(i + 1, j), i as f64, j as f64),
-            Edge::Vertical(i, j) => (v(i, j), v(i, j + 1), i as f64, j as f64),
+
+    // The edges that each curve crosses, and the next edges on the curve.
+    let mut links: BTreeMap<Place, Vec<Place>> = BTreeMap::new();
+    let mut seen: HashSet<Place> = HashSet::new();
+    while let Some([x, y]) = cells.pop() {
+        if !seen.insert([x, y]) {
+            continue;
+        }
+        let edges = [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]];
+        let crossed: Vec<Place> = edges
+            .into_iter()
+            .filter(|&edge| {
+                let [a, b] = ends(edge);
+                crosses(value(a), value(b))
+            })
+            .collect();
+        let pairs = match crossed[..] {
+            [a, b] => vec![(a, b)],
+            // The centre is on the side of the corners that it joins.
+            [a, b, c, d] if (value([x, y]) > 0.0) == (value([x - 1, y - 1]) > 0.0) => {
+                vec![(a, b), (c, d)]
+            }
+            [a, b, c, d] => vec![(d, a), (b, c)],
+            _ => vec![],
         };
-        let t = if a == b { 0.5 } else { a / (a - b) };
-        match edge {
-            Edge::Horizontal(_, _) => [px(xi + t), py(yi)],
-            Edge::Vertical(_, _) => [px(xi), py(yi + t)],
+        for (a, b) in pairs {
+            links.entry(a).or_default().push(b);
+            links.entry(b).or_default().push(a);
         }
+        let inside = crossed.iter().filter(|edge| edge.iter().all(|&k| k > 0 && k < last));
+        cells.extend(inside.map(|edge| [2 * edge[0] - x, 2 * edge[1] - y]));
+    }
+
+    let mut zero = |edge: Place| -> P {
+        let [a, b] = ends(edge);
+        let (va, vb) = (value(a), value(b));
+        let share = va / (va - vb);
+        let share = if share.is_finite() { share } else { 0.5 };
+        a.map(|k| k as f64).lerp(b.map(|k| k as f64), share)
     };
-    let mut seen = vec![false; keys.len()];
-    let mut lines: Vec<Vec<P>> = vec![];
-    let tails: Vec<usize> = (0..keys.len()).filter(|&i| links[i].len() == 1).collect();
-    let order = tails.into_iter().chain(0..keys.len());
-    for start in order {
-        if seen[start] {
+    seen.clear();
+    let mut curves = vec![];
+    let tails = links.iter().filter(|(_, next)| next.len() == 1).map(|(&edge, _)| edge);
+    for start in tails.chain(links.keys().copied()) {
+        if !seen.insert(start) {
             continue;
         }
         let mut chain = vec![start];
-        seen[start] = true;
         let mut current = start;
-        loop {
-            let next = links[current].iter().copied().find(|&next| !seen[next]);
-            let Some(next) = next else { break };
-            seen[next] = true;
+        while let Some(&next) = links[&current].iter().find(|&&edge| !seen.contains(&edge)) {
+            seen.insert(next);
             chain.push(next);
             current = next;
         }
-        let last = chain[chain.len() - 1];
-        let closed = chain.len() > 2 && links[last].contains(&start);
-        let mut pts: Vec<P> = chain.into_iter().map(|edge| edge_point(keys[edge])).collect();
-        if closed {
-            let first = pts[0];
-            pts.push(first);
+        if chain.len() > 2 && links[&current].contains(&start) {
+            chain.push(start);
         }
-        lines.push(pts);
+        let points: Vec<P> = chain.into_iter().map(&mut zero).collect();
+        let mut curve = vec![points[0]];
+        simplify(&points, &mut curve);
+        curves.push(curve.into_iter().map(point).collect());
     }
-    Ok(lines)
+    curves
 }
 
-/// The control points of the curves of `implicit_curves`, four for each cubic: smooth curves
-/// through the anchors when `smooth`, else straight segments through them (Manim
-/// `ImplicitFunction`).
-pub fn implicit_function_points(paths: &[Vec<P>], smooth: bool) -> Vec<P> {
+/// Adds the points of `points` after the first one to `out`, without those that are near the line
+/// between the points that stay (Ramer-Douglas-Peucker).
+fn simplify(points: &[P], out: &mut Vec<P>) {
+    let (first, last) = (points[0], points[points.len() - 1]);
+    let line = last.sub(first);
+    let length = dot(line, line);
+    let mut far = (TOLERANCE, 0);
+    for (i, &p) in points.iter().enumerate() {
+        let from = p.sub(first);
+        let share = if length == 0.0 { 0.0 } else { (dot(from, line) / length).clamp(0.0, 1.0) };
+        let distance = from.sub(line.mul(share)).norm();
+        if distance > far.0 {
+            far = (distance, i);
+        }
+    }
+    if far.1 == 0 {
+        return out.push(last);
+    }
+    simplify(&points[..=far.1], out);
+    simplify(&points[far.1..], out);
+}
+
+fn dot(a: P, b: P) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+/// The way from the point `at` of `curve` to its handles, or None at an end and at a corner.
+fn tangent(curve: &[P], at: usize) -> Option<P> {
+    let last = curve.len() - 1;
+    let (before, after) = match at {
+        _ if at > 0 && at < last => (curve[at - 1], curve[at + 1]),
+        _ if curve[0] == curve[last] => (curve[last - 1], curve[1]),
+        _ => return None,
+    };
+    let (a, b) = (curve[at].sub(before), after.sub(curve[at]));
+    let (la, lb) = (a.norm(), b.norm());
+    if dot(a, b) <= SMOOTH_TURN * la * lb {
+        return None;
+    }
+    // The shorter side has more weight, and it sets the length: a long straight part stays straight.
+    let way = a.mul(lb / la).add(b.mul(la / lb));
+    Some(way.mul(la.min(lb) / 3.0 / way.norm()))
+}
+
+/// The control points of `curves`, four for each cubic: smooth through the points when `smooth`,
+/// with a corner where a curve turns much, else straight.
+pub fn implicit_function_points(curves: &[Vec<P>], smooth: bool) -> Vec<P> {
     let mut out = vec![];
-    for path in paths {
-        if !smooth {
-            for i in 0..path.len().saturating_sub(1) {
-                let (a, b) = (path[i], path[i + 1]);
-                out.extend([
-                    a,
-                    crate::geometry::lerp_point(a, b, 1.0 / 3.0),
-                    crate::geometry::lerp_point(a, b, 2.0 / 3.0),
-                    b,
-                ]);
-            }
-            continue;
-        }
-        if path.len() < 2 {
-            continue;
-        }
-        let (h1, h2) = crate::graphing::smooth_handles(path);
-        for i in 0..path.len() - 1 {
-            out.extend([path[i], h1[i], h2[i], path[i + 1]]);
+    for curve in curves {
+        for (i, pair) in curve.windows(2).enumerate() {
+            let (a, b) = (pair[0], pair[1]);
+            let third = b.sub(a).mul(1.0 / 3.0);
+            let way = |at| if smooth { tangent(curve, at) } else { None }.unwrap_or(third);
+            out.extend([a, a.add(way(i)), b.sub(way(i + 1)), b]);
         }
     }
     out
@@ -209,28 +193,35 @@ pub fn implicit_function_points(paths: &[Vec<P>], smooth: bool) -> Vec<P> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn an_ellipse_is_one_closed_curve() {
-        let side = 32;
-        let at = |a: f64, b: f64, i: usize| a + ((b - a) * i as f64) / side as f64;
-        let values: Vec<f64> = (0..=side)
-            .flat_map(|i| {
-                (0..=side).map(move |j| {
-                    let (x, y) = (at(-3.0, 3.0, i), at(-2.0, 2.0, j));
-                    x * x / 4.0 + y * y - 1.1
-                })
-            })
-            .collect();
-        let curves =
-            implicit_curves(&values, side, (-3.0, 3.0), (-2.0, 2.0), &[1.0; 32 * 32]).unwrap();
-        assert_eq!(curves.len(), 1);
-        let c = &curves[0];
-        assert_eq!(c[0], c[c.len() - 1]);
-        assert!(c.iter().all(|[x, y]| (x * x / 4.0 + y * y - 1.1).abs() < 0.01), "{c:?}");
+    fn curves(f: impl FnMut(P) -> f64) -> Vec<Vec<P>> {
+        implicit_curves(5.0, 1500.0, (-3.0, 3.0), (-2.0, 2.0), f)
     }
 
     #[test]
-    fn the_grid_must_match_the_values() {
-        assert!(implicit_curves(&[1.0; 8], 2, (0.0, 1.0), (0.0, 1.0), &[1.0; 4]).is_err());
+    fn an_ellipse_is_one_closed_curve() {
+        let ellipse = |[x, y]: P| x * x / 4.0 + y * y - 1.1;
+        let found = curves(ellipse);
+        assert_eq!(found.len(), 1);
+        let curve = &found[0];
+        assert_eq!(curve[0], curve[curve.len() - 1]);
+        assert!(curve.iter().all(|&p| ellipse(p).abs() < 1e-3), "{curve:?}");
+    }
+
+    #[test]
+    fn two_lines_that_cross_are_straight_up_to_the_crossing() {
+        let found = curves(|[x, y]| (x - 0.313) * (y - 0.171));
+        assert_eq!(found.len(), 2);
+        for [x, y] in found.concat() {
+            assert!((x - 0.313).abs().min((y - 0.171).abs()) < 0.01, "{x} {y}");
+        }
+        let points: usize = found.iter().map(Vec::len).sum();
+        assert!(points < 12, "{found:?}");
+    }
+
+    #[test]
+    fn a_curve_ends_where_the_function_is_not_a_number() {
+        let found = curves(|[x, y]| y - x.sqrt());
+        assert_eq!(found.len(), 1);
+        assert!(found[0].iter().all(|&[x, y]| (y - x.sqrt()).abs() < 0.01), "{found:?}");
     }
 }

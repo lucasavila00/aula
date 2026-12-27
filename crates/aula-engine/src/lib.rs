@@ -949,34 +949,28 @@ impl Guest for Component {
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "graph-layout"))
     }
     fn implicit_function(
-        values: Vec<f64>,
-        centers: Vec<f64>,
-        side: u32,
-        x: (f64, f64),
-        y: (f64, f64),
-        smooth: bool,
-    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
-        let curves =
-            aula_mobject::implicit::implicit_curves(&values, side as usize, x, y, &centers)
-                .map_err(|e| {
-                    crate::convert::err_code(format!("ImplicitFunction: {e}"), None, "bad-argument")
-                })?;
-        Ok(points(aula_mobject::implicit::implicit_function_points(&curves, smooth)))
-    }
-    fn implicit_function_grid(
+        f: u32,
         min_depth: f64,
         max_quads: f64,
         x: (f64, f64),
         y: (f64, f64),
-    ) -> Result<(u32, Vec<(f64, f64)>, Vec<(f64, f64)>), Diagnostic> {
+        smooth: bool,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let f = Callback(f);
         let l = "ImplicitFunction";
-        let grid = aula_mobject::implicit::implicit_function_grid(
-            num(l, "minDepth", min_depth)?,
-            num(l, "maxQuads", max_quads)?,
-            pt(l, "xRange", x)?.into(),
-            pt(l, "yRange", y)?.into(),
-        );
-        Ok((grid.side as u32, points(grid.corners), points(grid.centers)))
+        let (min_depth, max_quads) =
+            (num(l, "minDepth", min_depth)?, num(l, "maxQuads", max_quads)?);
+        let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
+        run(|| {
+            let curves = aula_mobject::implicit::implicit_curves(
+                min_depth,
+                max_quads,
+                x.into(),
+                y.into(),
+                |p| f.number(p),
+            );
+            Ok(points(aula_mobject::implicit::implicit_function_points(&curves, smooth)))
+        })
     }
     fn label_point(
         rings: Vec<Vec<(f64, f64)>>,

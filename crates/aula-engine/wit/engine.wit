@@ -602,15 +602,11 @@ interface engine {
     root: option<u32>,
     iterations: option<u32>,
   }
-  /// The control points of the curve where a function is 0 (Manim `ImplicitFunction`), four for
-  /// each cubic: marching squares on `values`, the function at the corners of the grid
-  /// (`implicit-function-grid`), and on `centers`, the function at the centre of each cell. The
-  /// curves are smooth when `smooth`, else straight.
-  implicit-function: func(values: list<f64>, centers: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
-  /// The grid of Manim's `ImplicitFunction`: its `side` cells on each side, its corner
-  /// sample points in the order `values[i * (side + 1) + j]`, and its cell-centre sample
-  /// points in the order `centers[i * side + j]` (column `i`, row `j`).
-  implicit-function-grid: func(min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>) -> result<tuple<u32, list<point>, list<point>>, diagnostic>;
+  /// The control points of the curves where a function is 0 (Manim `ImplicitFunction`), four for
+  /// each cubic. `f` is JS function `f(point)` with the value as its x coordinate. The grid
+  /// that finds the curves has `2 ** min-depth` cells on each side, and at most `max-quads` cells.
+  /// The curves are smooth when `smooth`, else straight between their points.
+  implicit-function: func(f: u32, min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
   /// The inside point of `rings` that is farthest from their edges, to `precision` (Manim
   /// `polylabel`). The first ring is the outline; the others are holes.
   /// The precision defaults to 0.01.
