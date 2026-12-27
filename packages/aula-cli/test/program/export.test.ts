@@ -259,7 +259,12 @@ test("an export with no end stops no other command, also when the process uses a
   };
   /** Runs `aula <args>` in the project `other`. */
   const run = async (...args: string[]) => aula(args, { cwd: at("other"), out: at("out"), input: "", env });
-  await using _daemon = { [Symbol.asyncDispose]: async () => void (await run("daemon", "stop")) };
+  await using daemon = {
+    run,
+    [Symbol.asyncDispose]: async () => {
+      await run("daemon", "stop");
+    },
+  };
   await projectIn(at("other"), "good");
   const large = await projectIn(at("large"), "short");
   // The first isolate of the export has the memory until the end.
@@ -270,5 +275,5 @@ test("an export with no end stops no other command, also when the process uses a
   const args = ["export", at("a.mp4"), "--resolution", "720"];
   await startAula(args, { cwd: large, env, text: "0 notes" });
   await expect.poll(() => fs.readdir(at("ids")), { timeout: 5000 }).not.toEqual([]);
-  expect((await run("check")).code).toBe(0);
+  expect((await daemon.run("check")).code).toBe(0);
 });
