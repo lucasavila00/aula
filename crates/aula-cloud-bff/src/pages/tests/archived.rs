@@ -10,7 +10,7 @@ const NO_PROJECT: &str = "there is no project finance";
 const NO_VIDEO: &str = "is not a link of a video of this app";
 /// The link id of no video.
 const NO_LINK_ID: &str = "AAAAAAAAAAAAAAAAAAAAAA";
-const NO_FRAME: &str = "sign in to watch this video\n";
+const NO_FRAME: &str = "not found\n";
 const NO_CARD: &str = "this card link is not valid or has expired\n";
 
 impl Install {
@@ -213,9 +213,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
 
     // The setting is off: the page plays nothing, and the chat plays the video.
     let closed = install.plays(&frame, "bruno").await;
-    let no_key = install.plays(&frame, "nobody").await;
-    assert_eq!((closed.status, &*closed.body), (StatusCode::FORBIDDEN, NO_FRAME));
-    assert_eq!(closed, no_key);
+    assert_eq!((closed.status, &*closed.body), (StatusCode::NOT_FOUND, NO_FRAME));
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
     let new_card = install.card("bruno").await;
     assert_eq!(install.plays(&video(&new_card), "nobody").await.status, StatusCode::OK);
@@ -226,7 +224,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
 
     // Bruno is no admin now. His keys are not at their end, and the next request is closed.
     level("write").await;
-    assert_eq!(install.plays(&frame, "bruno").await, no_key);
+    assert_eq!(install.plays(&frame, "bruno").await, closed);
     let first = video(&card);
     let (_, rest) = first.split_once("/acme/card/").unwrap().1.split_once('/').unwrap();
     let wrong = install.plays(&format!("http://app.test/acme/card/wrong/{rest}"), "nobody").await;

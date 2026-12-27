@@ -273,6 +273,20 @@ async fn nobody_learns_that_an_organization_is_there() {
             assert_eq!(named(&there), named(&missing), "{acme}, {cookies}");
         }
     }
+
+    // A site of another organization is as one that does not exist, also in the organization of the person.
+    let site = two.path("acme", Name::SITE_FILE);
+    let paths = [two.with_no_ids(&site), two.path("beta", Name::SITE_FILE), site];
+    for path in &paths {
+        let answer = two.ask(&Method::GET, path, CARL, None, "").await;
+        assert_eq!(
+            (answer.status, &*answer.body),
+            (StatusCode::NOT_FOUND, "not found\n"),
+            "{path}"
+        );
+        let stranger = two.ask(&Method::GET, path, "", None, "").await;
+        assert_eq!(stranger.status, StatusCode::FORBIDDEN, "{path}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
