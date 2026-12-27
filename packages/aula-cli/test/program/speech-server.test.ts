@@ -22,7 +22,7 @@ async function speaking(voice: string) {
   const run = async (
     args: readonly string[],
     url: string | null | undefined,
-    env: Readonly<Record<string, string>> = {},
+    env?: Readonly<Record<string, string>> | null | undefined,
   ) => {
     server.taken();
     const option = url == null ? [] : ["--speech-server", url];
@@ -32,7 +32,7 @@ async function speaking(voice: string) {
   return {
     server,
     url: server.url + SECRET,
-    build: (url: string | null | undefined, env?: Readonly<Record<string, string>>) =>
+    build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     export: (url: string | null | undefined, ...args: string[]) =>
       run(["export", path.join(out, "a.mp4"), "--fps", "30", ...args], url),
