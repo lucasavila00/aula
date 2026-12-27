@@ -115,7 +115,7 @@ test(
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,500
+      00:00:00,150 --> 00:00:01,510
       One Frame Streak.
 
       2
@@ -127,7 +127,7 @@ test(
       A cup appears and waits.
 
       4
-      00:00:08,246 --> 00:00:10,176
+      00:00:08,246 --> 00:00:10,196
       Then it shrinks to the upper right.
 
       "

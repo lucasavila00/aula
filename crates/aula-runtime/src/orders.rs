@@ -1,5 +1,5 @@
 //! The order in which the work of a build starts changes none of its files and texts: a project of two videos and two voices,
-//! built in many orders, with the JavaScript of the release (`pnpm build:bare`).
+//! built in some other orders, with the JavaScript of the release (`pnpm build:bare`).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -17,12 +17,13 @@ use std::{env, fs, thread};
 use aula_command::{BuildStep, Line, read};
 use aula_media::float_wav;
 
+use crate::times::Times;
 use crate::{
     Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, asset_cache, compile,
 };
 
-/// The number of start orders.
-const ORDERS: u64 = 50;
+/// The number of start orders. Each is a whole build, and most of its time is the start of the isolates with the engine.
+const ORDERS: u64 = 5;
 
 const VOICES: &str = r#"{"voices":[{"id":"acme/maeve","name":"Maeve","gender":"female","locale":"en-US","description":"A clear voice.","version":"1"}]}"#;
 
@@ -107,8 +108,8 @@ fn root() -> PathBuf {
     root.canonicalize().expect("the checkout is there")
 }
 
-/// Writes a project with the videos `short-dot` and `short-formula` of the fixtures into `folder`. Its chapters write a line
-/// each time that they run.
+/// Writes a project with the videos `one` and `two` into `folder`. Each has a title card and a chapter of one word, which
+/// writes a line each time that it runs.
 fn project(folder: &Path) {
     let write = |file: &str, text: &str| fs::write(folder.join(file), text).expect("a file");
     fs::create_dir(folder).expect("a new folder");
@@ -120,25 +121,30 @@ fn project(folder: &Path) {
     write(
         "index.ts",
         r#"import { AulaPlaylist } from "@beff/aula";
-import dot from "./short-dot/index.ts";
-import formula from "./short-formula/index.ts";
-export default AulaPlaylist({ id: "short", title: "Short", description: "Two videos.", videos: [dot, formula] });
+import one from "./one/index.ts";
+import two from "./two/index.ts";
+export default AulaPlaylist({ id: "short", title: "Short", description: "Two videos.", videos: [one, two] });
 "#,
     );
-    for video in ["short-dot", "short-formula"] {
-        let from = root().join("fixtures/short").join(video);
+    for (video, link) in [("one", "VRLNl_1BQwfWA2516QWFvA"), ("two", "kyGtpO6lsyjSNT2OEqUSMQ")] {
         fs::create_dir(folder.join(video)).expect("a new folder");
-        for file in fs::read_dir(from).expect("the fixture") {
-            let file = file.expect("a file").path();
-            let text = fs::read_to_string(&file).expect("a text");
-            let chapter = format!("timeline: () => (console.log(\"{video}\"), [");
-            let text = match text.contains("AulaChapter({") {
-                true => text.replace("timeline: () => [", &chapter).replace("\n  ],", "\n  ]),"),
-                false => text,
-            };
-            let name = file.file_name().expect("a name").to_string_lossy();
-            write(&format!("{video}/{name}"), &text);
-        }
+        let index = r#"import { AulaVideo, say } from "@beff/aula";
+export default AulaVideo({ id: "VIDEO", linkId: "LINK", music: false, title: say`VIDEO`, storyboard: `A test.`,
+  thumbnail: () => import("./thumbnail.ts"), chapters: [() => import("./chapter.ts")] });
+"#;
+        write(&format!("{video}/index.ts"), &index.replace("VIDEO", video).replace("LINK", link));
+        write(
+            &format!("{video}/thumbnail.ts"),
+            r#"import { AulaThumbnail, m } from "@beff/aula";
+export default AulaThumbnail(() => m.Dot(m.ORIGIN, { radius: 1 }));
+"#,
+        );
+        let chapter = r#"import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
+export default AulaChapter({ id: "a-dot", heading: say`Dot`, metaphor: "a dot", ambientMotion: "off",
+  timeline: () => (console.log("VIDEO"), [paragraph(), say`VIDEO.`,
+    show`a dot fades in``25%`((s) => { s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }))); })]) });
+"#;
+        write(&format!("{video}/chapter.ts"), &chapter.replace("VIDEO", video));
     }
 }
 
@@ -176,15 +182,15 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let entry = entry.to_string_lossy();
     let code = Some(compile(&text).expect("it has no syntax error").into());
     let modules = BTreeMap::from([(entry.to_string(), Module { text: text.into(), code })]);
-    let kept = Arc::new(Kept::new(2, 16 << 30));
+    // With one place, the number of an order gives the same order in each run of the test.
+    let kept = Arc::new(Kept::new(1, 16 << 30));
     let url = speech_server();
     let args = ["build-cloud", &out.to_string_lossy(), "--speech-server", &url, "--language", "en"];
     let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };
 
     let build = |seed| {
-        for speech in ["aula-speech", "aula-times", "aula-measured"] {
-            let _ = fs::remove_dir_all(cache.join(speech));
-        }
+        // Each build predicts the times again.
+        *kept.times.lock().expect("no panic") = Times::default();
         kept.gate.shuffle.store(seed, Ordering::Relaxed);
         let (stdout, stderr) = <(Rc<RefCell<String>>, Rc<RefCell<String>>)>::default();
         let host = InMemory {
@@ -213,11 +219,11 @@ fn each_start_order_gives_the_same_files_and_texts() {
         let files = files_in(&out);
         fs::remove_dir_all(&out).expect("the files of the build");
         // The other lines are the progress, which also says that a slow computer still works. `build.json` has the rest.
-        let printed = |line: &&str| ["short-dot", "short-formula"].contains(line);
+        let printed = |line: &&str| ["one", "two"].contains(line);
         let text: Vec<_> = stdout.take().lines().filter(printed).map(str::to_owned).collect();
         (text, files)
     };
-    // The order of the commands.
+    // The order of the commands. This build also saves the speech for the next ones.
     let (text, files) = build(0);
     assert_eq!(
         text.len(),

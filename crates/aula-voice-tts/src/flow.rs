@@ -1,5 +1,6 @@
 //! The network that samples the pitch, the voicing and the energy of a call (the setting `prosody` "flow"), or the
-//! lengths of its tokens (the setting `durations` "flow"): aula-voice's `flow.py`. It goes from noise to one contour
+//! lengths of its tokens (the setting `durations` "flow"): aula-voice's `flow.py`. With the setting `high_levels`, the
+//! first one also samples the levels of the highs of each frame. It goes from noise to one contour
 //! (flow matching) in [`STEPS`] steps of DPM-Solver++ (2M): one of the ways to say a text, not their average.
 //!
 //! The noise is a function of the tokens only ([`text_key`]), so the same tokens give the same audio on every
@@ -27,6 +28,10 @@ const PAD: u32 = 0;
 /// The start number of the noise of the pitch, and that of the lengths.
 pub(crate) const FLOW_SEED: u32 = SEED.wrapping_add(2_000_003);
 pub(crate) const DURATION_SEED: u32 = SEED.wrapping_add(3_000_017);
+/// What the noise of the levels adds to the number of the text. So the levels do not change the noise of the pitch.
+const LEVEL_SEED: u32 = 1_000_033;
+/// The pitch, the voicing and the energy: the first curves of a frame. The levels of the highs come after them.
+pub(crate) const CURVES: usize = 3;
 
 /// The time of the flow at each step, 0 to 1: `grid(8)` of `flow.py` in float32. The last time, 1, has no step.
 const TIMES: [u32; 8] = [
@@ -154,9 +159,9 @@ fn text_key(ids: &[u32], seed: u32) -> u32 {
 }
 
 /// Normal numbers, by the formula of Box and Muller from two hashes each.
-fn noise(key: u32, out: &mut [f32]) {
+fn noise<'a>(key: u32, out: impl Iterator<Item = &'a mut f32>) {
     let uniform = |n: u32| (hash32(key.wrapping_add(n)) as f64 + 0.5) / 4_294_967_296.0;
-    for (i, value) in out.iter_mut().enumerate() {
+    for (i, value) in out.enumerate() {
         let (first, second) = (uniform(2 * i as u32), uniform(2 * i as u32 + 1));
         let radius = (-2.0 * libm::log(first)).sqrt();
         *value = (radius * libm::cos(2.0 * core::f64::consts::PI * second)) as f32;
@@ -196,8 +201,8 @@ impl FlowWork {
 
 /// A network: its numbers for each row, and what it computes from the time of each step only.
 pub(crate) struct Flow {
-    /// 3 for the pitch, the voicing and the energy, or 1 for the lengths.
-    curves: usize,
+    /// [`CURVES`], and the levels of the highs of a voice that has them, or 1 for the lengths.
+    pub curves: usize,
     /// The start number of its noise.
     seed: u32,
     /// For each step and each block: 1 + the scale and the shift of the attention, then the same for the
@@ -266,7 +271,10 @@ impl Flow {
         work: &mut StackWork,
     ) {
         let curves = self.curves;
-        noise(text_key(ids, self.seed), out);
+        let (key, own) = (text_key(ids, self.seed), curves.min(CURVES));
+        noise(key, out.chunks_exact_mut(curves).flat_map(|row| &mut row[..own]));
+        let levels = out.chunks_exact_mut(curves).flat_map(|row| &mut row[own..]);
+        noise(key.wrapping_add(LEVEL_SEED), levels);
         let rotary = take(&mut s.rotary, rows * HEAD_WIDTH);
         rotary_table(rows, &INVERSE_FREQUENCIES, rotary);
         let from = take(&mut s.states, rows * WIDTH);
@@ -347,7 +355,7 @@ mod tests {
     fn the_noise_of_a_text_is_that_of_aula_voice() {
         assert_eq!(text_key(&[0, 50, 83, 156, 0], FLOW_SEED), 255_237_063);
         let mut got = [0.0f32; 4 * 3];
-        noise(255_237_063, &mut got);
+        noise(255_237_063, got.iter_mut());
         assert_eq!(
             got.map(f32::to_bits),
             [
@@ -365,5 +373,14 @@ mod tests {
                 0xbccd_4e1d,
             ]
         );
+    }
+
+    /// The noise of the levels of the same text: the first two bands and the last one of frame 0, and the first of frame 1.
+    #[test]
+    fn the_noise_of_the_levels_is_that_of_aula_voice() {
+        let mut got = [0.0f32; 2 * crate::weights::LEVELS];
+        noise(255_237_063 + LEVEL_SEED, got.iter_mut());
+        let bits = [got[0], got[1], got[34], got[35]].map(f32::to_bits);
+        assert_eq!(bits, [0x3fa9_141b, 0xbf3a_80c8, 0xbd8c_ef6a, 0x3f69_e192]);
     }
 }

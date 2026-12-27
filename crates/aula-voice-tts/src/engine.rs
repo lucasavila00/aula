@@ -88,7 +88,7 @@ pub struct Encoding {
 /// ```
 pub struct Engine {
     voice: Arc<Voice>,
-    pub(crate) scratch: Scratch,
+    scratch: Scratch,
 }
 
 /// What does not change after the load.
@@ -103,9 +103,13 @@ impl Engine {
     /// that the engine relies on must be in the header's `student_config` with the engine's value),
     /// the names and shapes of its tensors, its size and its values.
     pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
-        let weights = Weights::read(weight_file)?;
+        Ok(Engine::of(Weights::read(weight_file)?))
+    }
+
+    /// An engine of checked weights.
+    pub(crate) fn of(weights: Weights) -> Engine {
         let voice = Voice { settings: weights.settings.clone(), model: Model::new(weights) };
-        Ok(Engine { voice: Arc::new(voice), scratch: Scratch::default() })
+        Engine { voice: Arc::new(voice), scratch: Scratch::default() }
     }
 
     /// An engine with the same weights in memory and a work space of its own.
@@ -179,8 +183,7 @@ impl Engine {
         Ok(self.voice.model.durations(ids, &mut self.scratch))
     }
 
-    /// The audio and the frames of each token. The equalizer of the voice (`eq` of the model's settings) has changed
-    /// only its voiced frames (`voiced_filters`): [`Engine::equalize`] is the rest of it.
+    /// The audio and the frames of each token, before the equalizer of the voice ([`Engine::equalize`]).
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
         self.check(ids, o)?;
         self.voice.model.encode(ids, &mut self.scratch);
@@ -188,18 +191,14 @@ impl Engine {
             Some(given) => given.to_vec(),
             None => self.voice.model.durations(ids, &mut self.scratch).to_vec(),
         };
-        let frames = frame_count(&durations)?;
-        if frames == 0 {
+        if frame_count(&durations)? == 0 {
             return Err(Error::new("the utterance has no frames"));
         }
-        let mut audio = self.voice.model.audio(ids, &durations, &mut self.scratch);
-        if let Some(eq) = &self.voice.settings.eq {
-            eq.apply_voiced(&mut audio, &self.scratch.voiced[..frames]);
-        }
+        let audio = self.voice.model.audio(ids, &durations, &mut self.scratch);
         Ok(Speech { audio, durations })
     }
 
-    /// Applies `gain` and `filters` of the equalizer of the voice to `samples`, the whole speech of a
+    /// Applies the equalizer of the voice (`eq` of the model's settings) to `samples`, the whole speech of a
     /// sentence. It is the last step of a sentence, after the cut to its sound. It does not change the length of a
     /// sentence or the times of its words. A model with no equalizer changes no sample.
     pub fn equalize(&self, samples: &mut [f32]) {

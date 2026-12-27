@@ -7,8 +7,7 @@
 //!     { "type": "highpass", "hz": 80, "q": 0.7 },
 //!     { "type": "peaking", "hz": 1367, "q": 1, "db": -10 },
 //!     { "type": "highshelf", "hz": 8000, "db": 1 }
-//!   ],
-//!   "voiced_filters": [{ "type": "peaking", "hz": 5830, "q": 14.5, "db": -12 }]
+//!   ]
 //! }
 //! ```
 //!
@@ -16,17 +15,13 @@
 //! | --- | --- |
 //! | `gain` | The gain of the full sound, in decibels. |
 //! | `filters` | The filters of the full sound, in their order. |
-//! | `voiced_filters` | The filters of the voiced frames, in their order. A model with no such key has none. |
 //! | `type` | `highpass`, `lowshelf`, `peaking`, `highshelf` or `lowpass`. |
 //! | `hz` | The frequency of the filter: above 0 and below half the sample rate. |
 //! | `q` | The width of `peaking`, and the resonance of `highpass` and `lowpass`. It is linear, not in decibels: 0.7 is a Butterworth filter. A shelf has none. |
 //! | `db` | The gain of `peaking`, `lowshelf` and `highshelf`, in decibels. |
 //!
 //! A model with no `eq` has no filter. Each other key is necessary, and an unknown key is an error.
-//!
-//! The engine knows the voiced frames only while it speaks. So `voiced_filters` are a part of
-//! [`speak`](crate::Engine::speak), before the cut of a sentence, and `gain` and `filters` are a part of
-//! [`equalize`](crate::Engine::equalize), after it.
+//! [`Engine::equalize`](crate::Engine::equalize) applies the equalizer.
 //!
 //! The filters are those of the `BiquadFilterNode` of Web Audio ([`aula_kernels::Biquad::new`]), so a person can choose
 //! the values by ear on a page.
@@ -35,12 +30,10 @@ use aula_kernels::{Biquad, Filter, Shape, decibels};
 use serde_json::{Map, Value};
 
 use crate::Error;
-use crate::model::{HOP, SAMPLE_RATE};
+use crate::model::SAMPLE_RATE;
 
 /// The key of the equalizer in `student_config`.
 pub(crate) const EQ: &str = "eq";
-/// The samples of the ramp between an unvoiced and a voiced frame: 30 ms, with its middle at the edge of the frame.
-const RAMP: usize = 721;
 
 /// The equalizer of a model.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,21 +41,22 @@ pub(crate) struct Equalizer {
     /// The factor of each sample.
     gain: f64,
     filters: Vec<Biquad>,
-    voiced_filters: Vec<Biquad>,
 }
 
 impl Equalizer {
     /// The equalizer of the JSON `eq`.
     pub(crate) fn read(eq: &Value) -> Result<Equalizer, Error> {
         let eq = Fields::of(EQ.into(), eq)?;
-        eq.only(&["gain", "filters", "voiced_filters"])?;
+        eq.only(&["gain", "filters"])?;
         let gain = decibels(eq.number("gain", "a number", |_| true)?);
-        let filters = biquads(&eq, "filters", eq.get("filters")?)?;
-        let voiced_filters = match eq.find("voiced_filters") {
-            Some(list) => biquads(&eq, "voiced_filters", list)?,
-            None => Vec::new(),
-        };
-        Ok(Equalizer { gain, filters, voiced_filters })
+        let list = eq.get("filters")?;
+        let list = list.as_array().ok_or_else(|| eq.wrong("filters", list, "an array"))?;
+        let filters = list
+            .iter()
+            .enumerate()
+            .map(|(i, filter)| biquad(format!("{EQ}.filters[{i}]"), filter))
+            .collect::<Result<_, _>>()?;
+        Ok(Equalizer { gain, filters })
     }
 
     /// Filters `audio`, the whole speech of a sentence. The filters start at rest, so a sentence does not depend on
@@ -74,34 +68,6 @@ impl Equalizer {
             *sample = (filtered * self.gain) as f32;
         }
     }
-
-    /// Applies `voiced_filters` to the frames of `audio` that are voiced: `voiced` has 1 or 0 for each frame. The
-    /// filters run over all of `audio`, and [`RAMP`] mixes their sound with `audio` at the edges of the voiced frames.
-    pub(crate) fn apply_voiced(&self, audio: &mut [f32], voiced: &[f32]) {
-        if self.voiced_filters.is_empty() {
-            return;
-        }
-        let mut filters: Vec<Filter> =
-            self.voiced_filters.iter().copied().map(Filter::new).collect();
-        let is_voiced = |sample: usize| voiced.get(sample / HOP).is_some_and(|&flag| flag > 0.5);
-        // The voiced samples of the `RAMP` samples around each sample.
-        let half = RAMP / 2;
-        let mut count = (0..half).filter(|&sample| is_voiced(sample)).count();
-        for (i, sample) in audio.iter_mut().enumerate() {
-            count += usize::from(is_voiced(i + half));
-            let dry = f64::from(*sample);
-            let filtered = filters.iter_mut().fold(dry, |x, f| f.next(x));
-            *sample = (dry + count as f64 / RAMP as f64 * (filtered - dry)) as f32;
-            count -= usize::from(i >= half && is_voiced(i - half));
-        }
-    }
-}
-
-/// The filters of `list`, the JSON of the key `key` of `eq`.
-fn biquads(eq: &Fields, key: &str, list: &Value) -> Result<Vec<Biquad>, Error> {
-    let filters = list.as_array().ok_or_else(|| eq.wrong(key, list, "an array"))?;
-    let filters = filters.iter().enumerate();
-    filters.map(|(i, filter)| biquad(format!("{EQ}.{key}[{i}]"), filter)).collect()
 }
 
 /// The filter of the JSON `filter`, which is at `path`.
@@ -153,13 +119,9 @@ impl<'a> Fields<'a> {
         }
     }
 
-    /// The value of `key`: none when it is absent or `null`.
-    fn find(&self, key: &str) -> Option<&'a Value> {
-        self.fields.get(key).filter(|value| !value.is_null())
-    }
-
+    /// The value of `key`. It is an error when it is absent or `null`.
     fn get(&self, key: &str) -> Result<&'a Value, Error> {
-        self.find(key).ok_or_else(|| {
+        self.fields.get(key).filter(|value| !value.is_null()).ok_or_else(|| {
             Error::new(format!("the model's config.json has no {}.{key}", self.path))
         })
     }

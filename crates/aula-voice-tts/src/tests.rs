@@ -4,7 +4,7 @@
 use aula_kernels::portable;
 
 use crate::weights::synthetic_weight_file;
-use crate::{Engine, HOP, Options};
+use crate::{Engine, Options};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of the optimized build: durations, then audio. When a change of the engine is meant to change them, first
@@ -20,6 +20,8 @@ const EQ: &str = r#"{"gain": 1.4, "filters": [{"type": "highpass", "hz": 80, "q"
     {"type": "highshelf", "hz": 8000, "db": 1}, {"type": "lowpass", "hz": 9000, "q": 0.7}]}"#;
 /// The hash of the audio of [`GOLDEN`] with [`EQ`].
 const GOLDEN_EQ: &str = "f0f8ec1295d6fc132d6878d13413f6b4f026950ae375b1b16c6a6fbc546a2e35";
+/// The hash of the audio of the model of [`GOLDEN`] with the levels of the highs.
+const GOLDEN_LEVELS: &str = "61ef0d9084287685fcc633b7221daa5cd33ab70e0c9ac8c2034ad0b683b0d082";
 
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     synthetic_weight_file(edit)
@@ -143,38 +145,58 @@ fn the_equalizer_of_a_model_filters_the_speech() {
     assert_eq!(sha256(filtered.iter().map(|x| x.to_bits())), GOLDEN_EQ);
 }
 
-/// `voiced_filters` change the voiced frames in `speak`. The unvoiced frames keep each sample, but for the ramp of 15 ms
-/// at each side of an edge.
+/// [`IDS`] spoken by a model with the levels of the highs. `edit` changes its weights.
+fn with_levels(edit: impl Fn(&str, &mut [f32])) -> crate::Speech {
+    use crate::weights::{STUDENT_CONFIG, Weights, synthetic_weight_file_with, tensor_list};
+    let settings = STUDENT_CONFIG.replacen('{', "{\"high_levels\": true, ", 1);
+    let mut weights = Weights::read(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+    let list = tensor_list(weights.vocab, weights.voices, weights.head_blocks, true);
+    for ((name, _), values) in list.iter().zip(&mut weights.tensors) {
+        edit(name, values);
+    }
+    let mut engine = Engine::of(weights);
+    portable(|| engine.speak(&IDS, &Options::default())).unwrap()
+}
+
+/// The bytes that WebAssembly gives too.
 #[test]
-fn the_voiced_filters_of_a_model_change_only_its_voiced_frames() {
-    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let speak = |eq: &str| {
-        let settings = STUDENT_CONFIG.replacen('{', &format!("{{{eq}"), 1);
-        let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-        let speech = e.speak(&IDS, &Options::default()).unwrap();
-        let voiced: Vec<bool> = e.scratch.voiced.iter().map(|&flag| flag > 0.5).collect();
-        (speech.audio, voiced)
+fn a_model_with_the_levels_of_the_highs_makes_its_sound_from_them() {
+    let speech = with_levels(|_, _| {});
+    assert_eq!(sha256(speech.durations.iter().copied()), GOLDEN.0, "durations");
+    assert_eq!(sha256(speech.audio.iter().map(|x| x.to_bits())), GOLDEN_LEVELS, "audio");
+    // Each of the two ways of the levels to the sound changes it.
+    let without = |tensors: &[&str]| {
+        with_levels(|name, values| {
+            if tensors.iter().any(|tensor| name.ends_with(tensor)) {
+                values.fill(0.0);
+            }
+        })
+        .audio
     };
-    let (plain, voiced) = speak("");
-    let list = r#"[{"type": "peaking", "hz": 5830, "q": 14.5, "db": -12}]"#;
-    let with = |filters: &str| format!(r#""eq": {{"gain": 0, "filters": []{filters}}}, "#);
-    for none in [with(""), with(r#", "voiced_filters": []"#)] {
-        assert_eq!(speak(&none).0, plain);
-    }
-    let (filtered, _) = speak(&with(&format!(r#", "voiced_filters": {list}"#)));
-    let (mut changed, mut kept) = (0, 0);
-    for (i, (a, b)) in filtered.chunks(HOP).zip(plain.chunks(HOP)).enumerate() {
-        // The ramp is in the two frames at each side of an edge.
-        let near = &voiced[i.saturating_sub(2)..voiced.len().min(i + 3)];
-        if near.iter().all(|&voiced| voiced) {
-            assert_ne!(a, b, "voiced frame {i}");
-            changed += 1;
-        } else if near.iter().all(|&voiced| !voiced) {
-            assert_eq!(a, b, "unvoiced frame {i}");
-            kept += 1;
-        }
-    }
-    assert!(changed > 0 && kept > 0, "{changed} voiced frames, {kept} unvoiced frames");
+    let neither = without(&["level_in.weight", "level_out.weight"]);
+    assert_ne!(without(&["level_in.weight"]), neither);
+    assert_ne!(without(&["level_out.weight"]), neither);
+}
+
+/// The levels are 0 in an unvoiced frame: a text with no voice has the sound of a model whose levels go nowhere.
+#[test]
+fn an_unvoiced_frame_has_no_levels() {
+    let voice = |voiced: f32, ways: f32| {
+        with_levels(move |name, values| {
+            if name == "vowel_tokens" {
+                values.fill(voiced);
+            } else if name == "model.prosody_flow.scale" {
+                values[1] = 0.0;
+            } else if name == "model.prosody_flow.mean" {
+                values[1] = voiced;
+            } else if name.starts_with("model.head.level_") {
+                values.iter_mut().for_each(|value| *value *= ways);
+            }
+        })
+        .audio
+    };
+    assert_eq!(voice(0.0, 1.0), voice(0.0, 0.0));
+    assert_ne!(voice(1.0, 1.0), voice(1.0, 0.0));
 }
 
 #[test]
@@ -378,7 +400,7 @@ fn a_model_with_other_settings_does_not_load() {
 fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
     use crate::weights::{STUDENT_CONFIG, Weights, tensor_list};
     let w = Weights::read(file).unwrap();
-    let list = tensor_list(w.vocab, w.voices, w.head_blocks);
+    let list = tensor_list(w.vocab, w.voices, w.head_blocks, false);
     let mut header = Vec::new();
     let mut data: Vec<u8> = Vec::new();
     let mut vowels = Vec::new();
@@ -477,7 +499,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
     file.extend(header.as_bytes());
     pad(&mut file);
     let mut at = (8 + length).div_ceil(16) * 16;
-    for (tensor, shape) in tensor_list(178, 2, 8) {
+    for (tensor, shape) in tensor_list(178, 2, 8, false) {
         let size = shape.iter().product::<usize>() * 4;
         file.extend(if tensor == name { bytes } else { &good[at..at + size] });
         pad(&mut file);
@@ -488,7 +510,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// The index of the tensor `name` in the weight file.
 fn index_of(name: &str) -> usize {
-    crate::weights::tensor_list(178, 2, 8).iter().position(|(n, _)| n == name).unwrap()
+    crate::weights::tensor_list(178, 2, 8, false).iter().position(|(n, _)| n == name).unwrap()
 }
 
 #[test]

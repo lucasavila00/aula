@@ -27,6 +27,7 @@ use crate::levels::Member;
 use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
+use crate::sign_in::Renewed;
 use crate::sites::{Played, VideoFile};
 use crate::strangers::OpenedFile;
 use aula_cloud_store::orgs::Org;
@@ -128,7 +129,12 @@ pub async fn site_file(
     let (Parts { headers, .. }, _) = request.into_parts();
     let server = &app.server;
     let person = server.person(&headers).await?;
+    let signed_in = matches!(person, Renewed::Signed(_));
     let access = grants::access(server, person, org.as_ref(), &site, Member::in_web_app).await?;
+    if signed_in && matches!(access, Access::Denied) {
+        // As a site that does not exist.
+        return Ok(not_found());
+    }
     if let (Access::Open, Some(video)) = (&access, page_of(&path)) {
         let Some(found) = server.site(&site).await? else { return Ok(not_found()) };
         let Some(of) = found.video(video) else { return Ok(not_found()) };

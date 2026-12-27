@@ -8,13 +8,13 @@ use aula_kernels::{
 };
 
 use crate::fft::Plan;
-use crate::flow::{self, Flow, FlowWork};
+use crate::flow::{self, CURVES, Flow, FlowWork};
 use crate::kernels::{conv, im2col_weight};
 use crate::musl::{self, eight};
 use crate::tables::STUDENT_WINDOW;
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
-    PROSODY_LAYERS, STACK, Weights, tensor_list,
+    LEVELS, PROSODY_LAYERS, STACK, Weights, tensor_list,
 };
 
 // The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
@@ -23,7 +23,7 @@ use crate::weights::{
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
 pub(crate) const FFT: usize = 600;
-const BINS: usize = FFT / 2 + 1;
+pub(crate) const BINS: usize = FFT / 2 + 1;
 /// The hops in a window: each output sample is the sum of this many frames.
 const PARTS: usize = FFT / HOP;
 const _: () = assert!(FFT.is_multiple_of(HOP) && PARTS >= 2);
@@ -114,7 +114,7 @@ struct Layout {
     duration: usize,
     frame_voices: usize,
     prosody: usize,
-    /// The network that samples the pitch, the voicing and the energy.
+    /// The network that samples the curves of the frames.
     curves: usize,
     projection: usize,
     acoustic: usize,
@@ -157,9 +157,11 @@ pub struct Scratch {
     prosody_hidden: Vec<f32>,
     prosody: Vec<f32>,
     flow: FlowWork,
-    /// 1 for each voiced frame, and 0 for the others.
-    pub voiced: Vec<f32>,
     condition: Vec<f32>,
+    /// The levels of the highs of each frame, for a voice that has them: 0 in an unvoiced frame.
+    levels: Vec<f32>,
+    /// What the levels add to the log magnitude of each bin.
+    level_out: Vec<f32>,
     acoustic: Vec<f32>,
     fft_work: Vec<f32>,
     segment: Vec<f32>,
@@ -200,8 +202,9 @@ impl Default for Scratch {
             prosody_hidden: Vec::new(),
             prosody: Vec::new(),
             flow: FlowWork::default(),
-            voiced: Vec::new(),
             condition: Vec::new(),
+            levels: Vec::new(),
+            level_out: Vec::new(),
             acoustic: Vec::new(),
             fft_work: Vec::new(),
             segment: Vec::new(),
@@ -237,8 +240,9 @@ impl Scratch {
             + self.frames.capacity()
             + self.prosody_hidden.capacity()
             + self.prosody.capacity()
-            + self.voiced.capacity()
             + self.condition.capacity()
+            + self.levels.capacity()
+            + self.level_out.capacity()
             + self.acoustic.capacity()
             + self.fft_work.capacity()
             + self.segment.capacity()
@@ -303,11 +307,13 @@ const GROW: usize = 256;
 pub struct Model {
     pub vocab: usize,
     head_blocks: usize,
+    /// The voice has the levels of the highs (`high_levels` of config.json).
+    high_levels: bool,
     t: Vec<Vec<f32>>,
     l: Layout,
     /// The network that samples the lengths of the tokens.
     lengths: Flow,
-    /// The network that samples the pitch, the voicing and the energy of the frames.
+    /// The network that samples the pitch, the voicing and the energy of the frames, and the levels of the highs.
     pitch: Flow,
     embed: Vec<f32>,
     plan: Plan,
@@ -507,8 +513,11 @@ impl Model {
             "_flow.out.weight",
             "head.out.weight",
             "source_in.weight",
+            "level_in.weight",
+            "level_out.weight",
         ];
-        let list = tensor_list(w.vocab, w.voices, w.head_blocks);
+        let high_levels = w.settings.high_levels;
+        let list = tensor_list(w.vocab, w.voices, w.head_blocks, high_levels);
         for (tensor, (name, shape)) in t.iter_mut().zip(list) {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
                 *tensor = pack(tensor, shape[0], shape[1]);
@@ -520,6 +529,7 @@ impl Model {
         Model {
             vocab: w.vocab,
             head_blocks: w.head_blocks,
+            high_levels,
             t,
             l,
             lengths,
@@ -658,7 +668,8 @@ impl Model {
             prosody_hidden,
             &mut s.stack,
         );
-        let prosody = take(&mut s.prosody, total * 3);
+        let curves = self.pitch.curves;
+        let prosody = take(&mut s.prosody, total * curves);
         self.pitch.sample(
             &t[l.curves..l.curves + flow::TENSORS],
             ids,
@@ -668,19 +679,21 @@ impl Model {
             &mut s.flow,
             &mut s.stack,
         );
-        // After norm_out (2), out (2) and source_in (2).
-        let vowels = &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 6];
-        let voiced = take(&mut s.voiced, total);
-        for i in 0..total {
+        // The vowel table is the last tensor.
+        let vowels = &t[t.len() - 1];
+        let condition = take(&mut s.condition, total * 3);
+        let levels = take(&mut s.levels, total * (curves - CURVES));
+        for (i, row) in prosody.chunks_exact(curves).enumerate() {
             // The network has 0 for unvoiced and 1 for voiced.
             let vowel = vowels[ids[owner[i] as usize] as usize] > 0.5;
-            voiced[i] = if vowel || prosody[3 * i + 1] > 0.5 { 1.0 } else { 0.0 };
-        }
-        let condition = take(&mut s.condition, total * 3);
-        for i in 0..total {
-            condition[3 * i] = prosody[3 * i].clamp(-2.0, 1.5);
-            condition[3 * i + 1] = voiced[i];
-            condition[3 * i + 2] = prosody[3 * i + 2].clamp(-4.5, 3.0);
+            let voiced = if vowel || row[1] > 0.5 { 1.0 } else { 0.0 };
+            condition[3 * i] = row[0].clamp(-2.0, 1.5);
+            condition[3 * i + 1] = voiced;
+            condition[3 * i + 2] = row[2].clamp(-4.5, 3.0);
+            let bands = curves - CURVES;
+            for (level, &sampled) in levels[i * bands..].iter_mut().zip(&row[CURVES..]) {
+                *level = sampled * voiced;
+            }
         }
         // Frame transformer B.
         linear(
@@ -744,6 +757,12 @@ impl Model {
             true,
             &mut s.stack.gemm,
         );
+        // The levels of the highs, through level_in: also before norm_in. It has no bias.
+        let levels = &s.levels[..];
+        if self.high_levels {
+            let w = &t[last + 6];
+            gemm(levels, frames, LEVELS, w, HEAD, &[LEVELS], None, true, x, &mut s.stack.gemm);
+        }
         layer_norm(x, frames, HEAD, &t[first + 2], &t[first + 3]);
         let y = take(&mut s.head_y, frames * HEAD);
         let inner = take(&mut s.head_inner, frames * INNER);
@@ -765,11 +784,23 @@ impl Model {
         layer_norm(x, frames, HEAD, &t[last], &t[last + 1]);
         let out = take(&mut s.head_out, frames * BINS3);
         linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false, &mut s.stack.gemm);
+        // The straight way of the levels to the log magnitudes: level_out, with no bias.
+        if self.high_levels {
+            let add = take(&mut s.level_out, frames * BINS);
+            let w = &t[last + 7];
+            gemm(levels, frames, LEVELS, w, BINS, &[LEVELS], None, false, add, &mut s.stack.gemm);
+            let rows = out.as_chunks_mut::<BINS3>().0.iter_mut();
+            for (row, add) in rows.zip(add.as_chunks::<BINS>().0) {
+                for (magnitude, add) in row.iter_mut().zip(add) {
+                    *magnitude += add;
+                }
+            }
+        }
         self.combine(frames, s);
         self.istft(frames, s)
     }
 
-    /// The output of the head's trunk of a call of `audio` with this many frames: for each frame, the
+    /// What the head says for each bin in a call of `audio` with this many frames: for each frame, the
     /// log magnitude, the phase and the log magnitude of the aperiodic part of each bin.
     pub fn trunk<'a>(&self, frames: usize, s: &'a Scratch) -> &'a [f32] {
         &s.head_out[..frames * BINS3]
@@ -995,8 +1026,12 @@ mod tests {
             vocab: 1,
             voices: 1,
             head_blocks: 0,
-            settings: crate::config::Settings { g2p: crate::G2p::AulaEn, eq: None },
-            tensors: tensor_list(1, 1, 0)
+            settings: crate::config::Settings {
+                g2p: crate::G2p::AulaEn,
+                eq: None,
+                high_levels: false,
+            },
+            tensors: tensor_list(1, 1, 0, false)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),
