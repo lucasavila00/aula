@@ -197,10 +197,28 @@ fn an_svg_file_whose_picture_depends_on_the_viewer() {
 
 #[test]
 fn an_svg_length_is_a_number_of_pixels() {
-    assert_eq!(pixels("200"), 200.0);
-    assert_eq!(pixels(" 1.5e2 px "), 150.0);
-    assert_eq!(pixels(".5"), 0.5);
-    assert!(pixels("50%").is_nan());
-    assert!(pixels("2cm").is_nan());
-    assert!(pixels("1.").is_nan());
+    assert_eq!(pixels(" 1.5e2 px "), Some(150.0));
+    assert_eq!(pixels(".5"), Some(0.5));
+    for wrong in ["50%", "2cm", "0", "-3", "inf", ""] {
+        assert_eq!(pixels(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
+fn an_svg_file_is_read_as_xml() {
+    // A doctype, an entity, a comment and the data of an editor are not a problem.
+    let editor = br##"<?xml version="1.0"?>
+        <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY red "#f00">]>
+        <!-- <script> url(http://a/b) -->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:e="http://a/editor" viewBox="0,0 12,8">
+        <e:image href="http://a/b"/><rect fill="&red;" style="mask: url(&quot;#m&quot;)" width="1" height="1"/></svg>"##;
+    let editor = [b"\xef\xbb\xbf".as_slice(), editor].concat();
+    assert_eq!(picture_of(&editor), ("image/svg+xml", 12, 8));
+    let style = b"<?xml-stylesheet href=\"a.css\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"/>";
+    assert!(problem(style).contains("refers to another file"));
+    let cut = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><rect";
+    assert!(problem(cut).starts_with("does not parse as SVG: "));
+    let no_namespace = b"<svg width=\"1\" height=\"1\"><text>hi</text></svg>";
+    assert!(problem(no_namespace).contains("has text"));
+    assert!(problem(b"<html><svg/></html>").contains("unknown format"));
 }

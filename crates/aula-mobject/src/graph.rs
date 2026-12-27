@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-use crate::geometry::{P, Vec2Ext, kahan_norm};
+use crate::geometry::{P, Vec2Ext};
 use crate::random::Random;
 
 /// A layout by name.
@@ -210,19 +210,19 @@ fn spring(n: usize, edges: &[(usize, usize)], scale: f64, iterations: usize) -> 
                     continue;
                 }
                 let d = pos[i].sub(pos[j]);
-                let dist = kahan_norm(d).max(0.01);
+                let dist = d.norm().max(0.01);
                 disp[i] = disp[i].add(d.mul((k * k) / (dist * dist)));
             }
         }
         for &(a, b) in edges {
             let d = pos[a].sub(pos[b]);
-            let dist = kahan_norm(d).max(0.01);
+            let dist = d.norm().max(0.01);
             let f = d.mul(dist / k);
             disp[a] = disp[a].sub(f);
             disp[b] = disp[b].add(f);
         }
         for i in 0..n {
-            let length = kahan_norm(disp[i]).max(0.01);
+            let length = disp[i].norm().max(0.01);
             pos[i] = pos[i].add(disp[i].mul(t / length));
         }
         t -= dt;
@@ -253,7 +253,7 @@ fn kamada_kawai(n: usize, edges: &[(usize, usize)], scale: f64) -> Placed {
                 let w = 1.0 / (dij * dij);
                 let pj = pos[j];
                 let delta = pos[i].sub(pj);
-                let dist = kahan_norm(delta).max(1e-9);
+                let dist = delta.norm().max(1e-9);
                 sx += w * (pj[0] + (dij * delta[0]) / dist);
                 sy += w * (pj[1] + (dij * delta[1]) / dist);
                 sw += w;

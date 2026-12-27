@@ -13,11 +13,6 @@ use crate::types::{
     ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
 };
 
-/// `s` as a JSON string (`JSON.stringify`).
-fn quoted(s: &str) -> String {
-    serde_json::json!(s).to_string()
-}
-
 /// The fix of a note.
 fn note_fix(note: &WordNote) -> String {
     match note.kind {
@@ -29,7 +24,7 @@ fn note_fix(note: &WordNote) -> String {
                 .to_string()
         }
         UnclearKind::Unread => {
-            let word = quoted(&note.word);
+            let word = serde_json::json!(note.word);
             format!("write the words, or ${{pronounce({word}, {{ say: \"<your words>\" }})}}")
         }
     }
@@ -84,7 +79,7 @@ fn note_message(note: &WordNote) -> String {
         UnclearKind::Unknown => "aula does not know it, and guesses how it sounds".to_string(),
         UnclearKind::Unsure => "aula is not sure how it sounds here".to_string(),
     };
-    format!("{}: {why}", quoted(&note.word))
+    format!("{:?}: {why}", note.word)
 }
 
 /// The line of a note as a finding of the severity `note`.

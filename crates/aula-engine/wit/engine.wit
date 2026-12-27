@@ -602,19 +602,15 @@ interface engine {
     root: option<u32>,
     iterations: option<u32>,
   }
-  /// The curves where a function is 0 (marching squares, then the segments joined). `values`
-  /// are its values on a grid of `side` × `side` cells over `x` and `y`: the value at column
-  /// `i` and row `j` is `values[i * (side + 1) + j]`.
-  implicit-curves: func(values: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>) -> result<list<list<point>>, diagnostic>;
   /// The control points of the curve where a function is 0 (Manim `ImplicitFunction`), four for
-  /// each cubic: the marching squares of `implicit-curves` on `values` (positive corners are
-  /// outside), with `centers` the function's value at each cell centre to choose the pairs of a
-  /// cell with four crossings, smoothed into curves when `smooth` else straight.
+  /// each cubic: marching squares on `values`, the function at the corners of the grid
+  /// (`implicit-function-grid`), and on `centers`, the function at the centre of each cell. The
+  /// curves are smooth when `smooth`, else straight.
   implicit-function: func(values: list<f64>, centers: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
   /// The grid of Manim's `ImplicitFunction`: its `side` cells on each side, its corner
   /// sample points in the order `values[i * (side + 1) + j]`, and its cell-centre sample
   /// points in the order `centers[i * side + j]` (column `i`, row `j`).
-  implicit-function-grid: func(min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>) -> tuple<u32, list<point>, list<point>>;
+  implicit-function-grid: func(min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>) -> result<tuple<u32, list<point>, list<point>>, diagnostic>;
   /// The inside point of `rings` that is farthest from their edges, to `precision` (Manim
   /// `polylabel`). The first ring is the outline; the others are holes.
   /// The precision defaults to 0.01.
@@ -634,12 +630,15 @@ interface engine {
   /// The one generator of random numbers (mulberry32): the next state after `state`, and its
   /// number from 0 to 1. The same seed gives the same numbers in each run.
   random: func(state: u32) -> tuple<u32, f64>;
+  /// The numbers from 0 to `count - 1` in a random order, with the generator of `random` from
+  /// `state`: the state after them, and the order.
+  shuffled: func(count: u32, state: u32) -> tuple<u32, list<u32>>;
   /// The point where the line through the points of `a` meets the line through the points of
   /// `b` (Manim `line_intersection`). None for parallel lines (a cross product of their
   /// directions below 1e-12).
   line-intersection: func(a: tuple<point, point>, b: tuple<point, point>) -> option<point>;
   /// The binomial coefficient: the number of ways to choose `k` of `n`.
-  choose: func(n: f64, k: f64) -> f64;
+  choose: func(n: f64, k: f64) -> result<f64, diagnostic>;
   /// `a + t * (b - a)`: the point at `t` between `a` and `b`.
   lerp-point: func(a: point, b: point, t: f64) -> point;
   /// The integer part and fraction of `(1 - alpha) * start + alpha * end`; at the end it is
@@ -660,8 +659,8 @@ interface engine {
   /// `p` turned by `angle` around `center`.
   rotate-vector-about: func(p: point, angle: f64, center: point) -> point;
   /// For each `i`, the point where the line through `p0s[i]` along `v0s[i]` meets the line
-  /// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`).
-  find-intersection: func(p0s: list<point>, v0s: list<point>, p1s: list<point>, v1s: list<point>, threshold: f64) -> list<point>;
+  /// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`). The four lists have the same length.
+  find-intersection: func(p0s: list<point>, v0s: list<point>, p1s: list<point>, v1s: list<point>, threshold: f64) -> result<list<point>, diagnostic>;
   /// How many times the closed polygon of `points` goes around the origin, counter-clockwise
   /// (Manim `get_winding_number`).
   winding-number: func(points: list<point>) -> f64;
@@ -859,10 +858,6 @@ interface engine {
   /// value of each colour (none: spread evenly over `axis-range`); `values` is the value of each
   /// curve, and `fallback` the value beyond them.
   color-scale-graph: func(graph: borrow<mobject>, colors: list<color>, pivots: option<list<f64>>, axis-range: tuple<f64, f64>, values: list<f64>, fallback: f64) -> result<_, diagnostic>;
-  /// The grid of `implicit-curves`: its `side`, and its sample points in the order
-  /// `values[i * (side + 1) + j]` (column `i`, row `j`). `min-depth` defaults to 5 and
-  /// `max-quads` to 1500.
-  implicit-grid: func(min-depth: option<f64>, max-quads: option<f64>, x: tuple<f64, f64>, y: tuple<f64, f64>) -> tuple<u32, list<point>>;
   /// The point of `graph` at `x` (Manim `CoordinateSystem.input_to_graph_point`), by bisection
   /// of the path's proportion. `alpha-x` is JS function `f(alpha)` with the x coordinate at
   /// proportion `alpha`; `point-x` is JS function `f(point)` with its x coordinate.
@@ -1092,7 +1087,7 @@ interface engine {
   /// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from
   /// `scale-factor` (8 by default) times their distance to its center, and fade in during
   /// the first `fade-in-fraction` (0.3 by default).
-  spiral-in: func(shapes: borrow<mobject>, scale-factor: option<f64>, fade-in-fraction: option<f64>) -> animation;
+  spiral-in: func(shapes: borrow<mobject>, scale-factor: option<f64>, fade-in-fraction: option<f64>) -> result<animation, diagnostic>;
   /// Manim `ApplyWave(m)`: a wave passes along `m` from left to right and moves its points in
   /// `direction` (UP by default) by up to `amplitude` (0.2 by default); `wave-func` (smooth
   /// by default) shapes it, `time-width` (1 by default) is its width and `ripples` (1 by
@@ -1127,18 +1122,13 @@ interface engine {
   /// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1. `opacity`
   /// defaults to 1.
   vectorized-rgba-gradient: func(values: list<f64>, start: f64, end: f64, colors: list<color>, opacity: option<f64>) -> result<list<tuple<f64, f64, f64, f64>>, diagnostic>;
-  /// The lag ratio of `StreamLines.create`: `lag-ratio`, or `time / 2 / max(1, count)`.
-  stream-lines-lag: func(lag-ratio: option<f64>, time: f64, count: f64) -> f64;
-  /// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from
-  /// the last one down, dropping `floor(random * (i + 1))` steps with `randoms`.
-  stream-lines-order: func(count: u32, randoms: list<f64>) -> list<u32>;
   /// One line of `StreamLines`: its anchors and the centre used for its colour.
   record stream-line { anchors: list<point>, middle: point }
   /// The lines of `StreamLines`: agents start near each grid point of `x-range` × `y-range`
   /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`. `n-repeats`
   /// defaults to 1, `dt` to 0.05, `virtual-time` to 3, `max-anchors-per-line` to 100 and
   /// `padding` to 3. The second value is the resolved virtual time.
-  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
+  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<u32>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<u32>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
 
   /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i

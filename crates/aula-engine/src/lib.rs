@@ -169,6 +169,11 @@ pub(crate) fn pts(label: &str, param: &str, ps: &[(f64, f64)]) -> Result<Vec<P>,
     ps.iter().enumerate().map(|(i, p)| pt(label, &format!("{param}[{i}]"), *p)).collect()
 }
 
+/// Finite numbers.
+fn nums(label: &str, param: &str, xs: &[f64]) -> Result<Vec<f64>, Diagnostic> {
+    xs.iter().enumerate().map(|(i, x)| num(label, &format!("{param}[{i}]"), *x)).collect()
+}
+
 /// `"#RRGGBB"`.
 pub(crate) fn color(label: &str, param: &str, s: &str) -> Result<Color, Diagnostic> {
     let b = s.as_bytes();
@@ -177,6 +182,23 @@ pub(crate) fn color(label: &str, param: &str, s: &str) -> Result<Color, Diagnost
     } else {
         Err(wrong(label, param, "a colour \"#RRGGBB\"", format!("the string {s:?}")))
     }
+}
+
+/// The colours of a vector field, one or more.
+fn field_colors(colors: &[String]) -> Result<Vec<Color>, Diagnostic> {
+    let l = "VectorField";
+    if colors.is_empty() {
+        return Err(wrong(l, "colors", "a list of one or more colours", "an empty list".into()));
+    }
+    colors.iter().enumerate().map(|(i, c)| color(l, &format!("colors[{i}]"), c)).collect()
+}
+
+/// A number for the gradient of a vector field. One that is not finite takes the colour of an end.
+fn field_value(x: f64) -> Result<f64, Diagnostic> {
+    if x.is_nan() {
+        return Err(wrong("VectorField", "the value of a colour", "a number", "NaN".into()));
+    }
+    Ok(x)
 }
 
 /// `"#RRGGBB"`, or the Manim default when the option is absent.
@@ -560,11 +582,7 @@ impl Guest for Component {
     }
     fn image(path: String, bytes: Vec<u8>) -> Result<mobject::Handle, Diagnostic> {
         let picture = aula_media::probe_picture(&bytes).map_err(|problem| {
-            convert::err_code(
-                format!("m.Image: {} {problem}", file_use::quoted(&path)),
-                None,
-                "asset-file",
-            )
+            convert::err_code(format!("m.Image: {path:?} {problem}"), None, "asset-file")
         })?;
         let (mime, width, height) = (picture.mime, picture.width, picture.height);
         let bytes = picture.bytes.into_owned();
@@ -579,17 +597,16 @@ impl Guest for Component {
         with_image: bool,
     ) -> Result<bindings::exports::aula::engine::engine::ClipFile, Diagnostic> {
         use bindings::exports::aula::engine::engine::ClipFile;
-        let quoted = file_use::quoted(&path);
         let kind = |message: String| convert::err_code(message, None, "asset-kind");
         match aula_media::probe_clip(&bytes) {
             Err(problem) => {
-                Err(convert::err_code(format!("embed: {quoted} {problem}"), None, "asset-file"))
+                Err(convert::err_code(format!("embed: {path:?} {problem}"), None, "asset-file"))
             }
             Ok(aula_media::Clip::Image { .. }) => Err(kind(format!(
-                "embed: {quoted} is a picture, and a picture goes with a sound: embed`note`(sound, {{ image: picture }})"
+                "embed: {path:?} is a picture, and a picture goes with a sound: embed`note`(sound, {{ image: picture }})"
             ))),
             Ok(aula_media::Clip::Video { .. }) if with_image => Err(kind(format!(
-                "embed: {quoted} is a video, which has its own picture: leave out {{ image }}"
+                "embed: {path:?} is a video, which has its own picture: leave out {{ image }}"
             ))),
             Ok(aula_media::Clip::Video { seconds, .. }) => {
                 Ok(ClipFile { kind: bindings::aula::engine::types::EmbedKind::Video, seconds })
@@ -600,14 +617,13 @@ impl Guest for Component {
         }
     }
     fn probe_clip_image(path: String, bytes: Vec<u8>) -> Result<(), Diagnostic> {
-        let quoted = file_use::quoted(&path);
         match aula_media::probe_clip(&bytes) {
             Err(problem) => {
-                Err(convert::err_code(format!("embed: {quoted} {problem}"), None, "asset-file"))
+                Err(convert::err_code(format!("embed: {path:?} {problem}"), None, "asset-file"))
             }
             Ok(aula_media::Clip::Image { .. }) => Ok(()),
             Ok(_) => Err(convert::err_code(
-                format!("embed: the image {quoted} is not a PNG or JPEG file"),
+                format!("embed: the image {path:?} is not a PNG or JPEG file"),
                 None,
                 "asset-kind",
             )),
@@ -734,8 +750,9 @@ impl Guest for Component {
             ))
         })
     }
-    fn choose(n: f64, k: f64) -> f64 {
-        aula_mobject::geometry::choose(n, k)
+    fn choose(n: f64, k: f64) -> Result<f64, Diagnostic> {
+        let l = "choose";
+        Ok(aula_mobject::geometry::choose(num(l, "n", n)?, num(l, "k", k)?))
     }
     fn lerp_point(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
         point(aula_mobject::geometry::lerp_point([a.0, a.1], [b.0, b.1], t))
@@ -793,14 +810,17 @@ impl Guest for Component {
         p1s: Vec<(f64, f64)>,
         v1s: Vec<(f64, f64)>,
         threshold: f64,
-    ) -> Vec<(f64, f64)> {
-        points(aula_mobject::geometry::find_intersection(
-            &raw_points(&p0s),
-            &raw_points(&v0s),
-            &raw_points(&p1s),
-            &raw_points(&v1s),
-            threshold,
-        ))
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let l = "findIntersection";
+        aula_mobject::geometry::find_intersection(
+            &pts(l, "p0s", &p0s)?,
+            &pts(l, "v0s", &v0s)?,
+            &pts(l, "p1s", &p1s)?,
+            &pts(l, "v1s", &v1s)?,
+            num(l, "threshold", threshold)?,
+        )
+        .map(points)
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
     }
     fn winding_number(points_: Vec<(f64, f64)>) -> f64 {
         aula_mobject::geometry::winding_number(&raw_points(&points_))
@@ -929,24 +949,6 @@ impl Guest for Component {
             .map(points)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "graph-layout"))
     }
-    fn implicit_curves(
-        values: Vec<f64>,
-        side: u32,
-        x: (f64, f64),
-        y: (f64, f64),
-    ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
-        let l = "plotImplicitCurve";
-        let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
-        aula_mobject::implicit::implicit_curves(
-            &values,
-            side as usize,
-            (x[0], x[1]),
-            (y[0], y[1]),
-            None,
-        )
-        .map(|curves| curves.into_iter().map(points).collect())
-        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
-    }
     fn implicit_function(
         values: Vec<f64>,
         centers: Vec<f64>,
@@ -955,16 +957,11 @@ impl Guest for Component {
         y: (f64, f64),
         smooth: bool,
     ) -> Result<Vec<(f64, f64)>, Diagnostic> {
-        let l = "ImplicitFunction";
-        let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
-        let curves = aula_mobject::implicit::implicit_curves(
-            &values,
-            side as usize,
-            (x[0], x[1]),
-            (y[0], y[1]),
-            Some(&centers),
-        )
-        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        let curves =
+            aula_mobject::implicit::implicit_curves(&values, side as usize, x, y, &centers)
+                .map_err(|e| {
+                    crate::convert::err_code(format!("ImplicitFunction: {e}"), None, "bad-argument")
+                })?;
         Ok(points(aula_mobject::implicit::implicit_function_points(&curves, smooth)))
     }
     fn implicit_function_grid(
@@ -972,9 +969,15 @@ impl Guest for Component {
         max_quads: f64,
         x: (f64, f64),
         y: (f64, f64),
-    ) -> (u32, Vec<(f64, f64)>, Vec<(f64, f64)>) {
-        let grid = aula_mobject::implicit::implicit_function_grid(min_depth, max_quads, x, y);
-        (grid.side as u32, points(grid.corners), points(grid.centers))
+    ) -> Result<(u32, Vec<(f64, f64)>, Vec<(f64, f64)>), Diagnostic> {
+        let l = "ImplicitFunction";
+        let grid = aula_mobject::implicit::implicit_function_grid(
+            num(l, "minDepth", min_depth)?,
+            num(l, "maxQuads", max_quads)?,
+            pt(l, "xRange", x)?.into(),
+            pt(l, "yRange", y)?.into(),
+        );
+        Ok((grid.side as u32, points(grid.corners), points(grid.centers)))
     }
     fn label_point(
         rings: Vec<Vec<(f64, f64)>>,
@@ -998,6 +1001,11 @@ impl Guest for Component {
             slants: m.slants,
             gradients: m.gradients.into_iter().map(|(k, c)| (k, c.to_vec())).collect(),
         })
+    }
+    fn shuffled(count: u32, state: u32) -> (u32, Vec<u32>) {
+        let mut random = aula_mobject::random::Random::new(state);
+        let order = random.shuffled(count);
+        (random.state(), order)
     }
     fn random(state: u32) -> (u32, f64) {
         aula_mobject::random::next(state)
@@ -1069,7 +1077,7 @@ impl Guest for Component {
         points(aula_mobject::effects::square_centres(&raw_points(&points_)))
     }
     fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
-        aula_mobject::effects::arange(start, stop, step)
+        aula_mobject::graphing::arange(start, stop, step)
     }
     fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<(f64, f64)> {
         points(aula_mobject::effects::point_cloud_dot_points(epsilon, radius))
@@ -1427,7 +1435,7 @@ impl Guest for Component {
         components_per_rounded_corner: Option<u32>,
     ) -> Result<(), Diagnostic> {
         let m = mobject::of(&m);
-        let radii = radii.unwrap_or_else(|| vec![0.5]);
+        let radii = nums("Polygram.roundCorners", "radius", &radii.unwrap_or_else(|| vec![0.5]))?;
         let ps = aula_mobject::shapes::round_corners(
             &m,
             &radii,
@@ -1474,13 +1482,14 @@ impl Guest for Component {
         grid_ystep: Option<f64>,
         c: Option<String>,
     ) -> Result<(), Diagnostic> {
+        let l = "Rectangle";
         let color = c.map(|c| color("Mobject.setColor", "color", &c)).transpose()?;
         aula_mobject::shapes::add_grid(
             &mobject::of(&m),
             width,
             height,
-            grid_xstep,
-            grid_ystep,
+            grid_xstep.map(|x| num(l, "gridXstep", x)).transpose()?,
+            grid_ystep.map(|x| num(l, "gridYstep", x)).transpose()?,
             color,
         );
         Ok(())
@@ -1602,17 +1611,6 @@ impl Guest for Component {
             fallback,
         );
         Ok(())
-    }
-    fn implicit_grid(
-        min_depth: Option<f64>,
-        max_quads: Option<f64>,
-        x: (f64, f64),
-        y: (f64, f64),
-    ) -> (u32, Vec<(f64, f64)>) {
-        let min_depth = min_depth.unwrap_or(5.0);
-        let max_quads = max_quads.unwrap_or(1500.0);
-        let (side, ps) = aula_mobject::graphing::implicit_grid(min_depth, max_quads, x, y);
-        (side as u32, points(ps))
     }
     fn input_to_graph_point(
         x: f64,
@@ -1822,8 +1820,9 @@ impl Guest for Component {
         x_length: Option<f64>,
     ) -> Result<BarChartLayoutInfo, Diagnostic> {
         let l = "BarChart";
+        let y_range = y_range.map(|r| nums(l, "yRange", &r)).transpose()?;
         let layout = aula_mobject::graphing::bar_chart_layout(
-            &values,
+            &nums(l, "values", &values)?,
             y_length.map(|x| num(l, "yLength", x)).transpose()?,
             y_range.as_deref(),
             x_length.map(|x| num(l, "xLength", x)).transpose()?,
@@ -2357,12 +2356,13 @@ impl Guest for Component {
         shapes: mobject::Borrow<'_>,
         scale_factor: Option<f64>,
         fade_in_fraction: Option<f64>,
-    ) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::anim::spiral_in(
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let l = "SpiralIn";
+        Ok(AnimationRes::handle(aula_mobject::anim::spiral_in(
             &mobject::of(&shapes),
-            scale_factor.unwrap_or(8.0),
-            fade_in_fraction.unwrap_or(0.3),
-        ))
+            num_or(l, "scaleFactor", scale_factor, 8.0)?,
+            num_or(l, "fadeInFraction", fade_in_fraction, 0.3)?,
+        )))
     }
     fn apply_wave(
         m: mobject::Borrow<'_>,
@@ -2459,12 +2459,12 @@ impl Guest for Component {
         colors: Vec<String>,
     ) -> Result<String, Diagnostic> {
         let l = "VectorField";
-        let colors = colors
-            .iter()
-            .enumerate()
-            .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(hex(aula_mobject::motion::vector_field_color(value, min, max, &colors)))
+        Ok(hex(aula_mobject::motion::vector_field_color(
+            field_value(value)?,
+            num(l, "minColorSchemeValue", min)?,
+            num(l, "maxColorSchemeValue", max)?,
+            &field_colors(&colors)?,
+        )))
     }
     fn vectorized_rgba_gradient(
         values: Vec<f64>,
@@ -2474,42 +2474,36 @@ impl Guest for Component {
         opacity: Option<f64>,
     ) -> Result<Vec<(f64, f64, f64, f64)>, Diagnostic> {
         let l = "VectorField";
-        let colors = colors
-            .iter()
-            .enumerate()
-            .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
-            .collect::<Result<Vec<_>, _>>()?;
+        let values = values.into_iter().map(field_value).collect::<Result<Vec<_>, _>>()?;
         let rgba = aula_mobject::motion::vectorized_rgba_gradient(
             &values,
-            start,
-            end,
-            &colors,
+            num(l, "start", start)?,
+            num(l, "end", end)?,
+            &field_colors(&colors)?,
             opacity.unwrap_or(1.0),
         );
         Ok(rgba.into_iter().map(|[r, g, b, a]| (r, g, b, a)).collect())
-    }
-    fn stream_lines_lag(lag_ratio: Option<f64>, time: f64, count: f64) -> f64 {
-        aula_mobject::motion::stream_lines_lag(lag_ratio, time, count)
-    }
-    fn stream_lines_order(count: u32, randoms: Vec<f64>) -> Vec<u32> {
-        aula_mobject::motion::stream_lines_order(count as usize, &randoms)
     }
     fn stream_lines(
         field_func: u32,
         x_range: Option<FieldRange>,
         y_range: Option<FieldRange>,
         noise_factor: Option<f64>,
-        n_repeats: Option<f64>,
+        n_repeats: Option<u32>,
         dt: Option<f64>,
         virtual_time: Option<f64>,
-        max_anchors_per_line: Option<f64>,
+        max_anchors_per_line: Option<u32>,
         padding: Option<f64>,
     ) -> Result<(Vec<StreamLineRecord>, f64), Diagnostic> {
-        let n_repeats = n_repeats.unwrap_or(1.0);
-        let dt = dt.unwrap_or(0.05);
-        let virtual_time = virtual_time.unwrap_or(3.0);
-        let max_anchors_per_line = max_anchors_per_line.unwrap_or(100.0);
-        let padding = padding.unwrap_or(3.0);
+        let l = "StreamLines";
+        let dt = chapter::seconds(l, "dt", dt.unwrap_or(0.05), f64::MIN_POSITIVE, "a number > 0")?;
+        let virtual_time = num_or(l, "virtualTime", virtual_time, 3.0)?;
+        let noise_factor = noise_factor.map(|x| num(l, "noiseFactor", x)).transpose()?;
+        let padding = num_or(l, "padding", padding, 3.0)?;
+        let max_anchors_per_line = max_anchors_per_line.unwrap_or(100) as usize;
+        if max_anchors_per_line == 0 {
+            return Err(wrong(l, "maxAnchorsPerLine", "1 or more", "0".into()));
+        }
         let cb = Callback(field_func);
         let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
         run(|| {
@@ -2518,7 +2512,7 @@ impl Guest for Component {
                 range(x_range),
                 range(y_range),
                 noise_factor,
-                n_repeats,
+                n_repeats.unwrap_or(1) as usize,
                 dt,
                 virtual_time,
                 max_anchors_per_line,

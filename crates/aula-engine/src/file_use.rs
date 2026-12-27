@@ -11,9 +11,9 @@ pub(crate) fn check_file(used: &str, path: &str, size: Option<u64>) -> Result<()
             "fault",
         ));
     };
-    let (what, taken, path) = (given.what(), given.takes(path), quoted(path));
+    let (what, taken) = (given.what(), given.takes(path));
     if !taken {
-        let message = format!("{used}: {path} is not {what}");
+        let message = format!("{used}: {path:?} is not {what}");
         return Err(crate::convert::err_code(
             message,
             Some(&format!("give {used} {what}")),
@@ -23,22 +23,17 @@ pub(crate) fn check_file(used: &str, path: &str, size: Option<u64>) -> Result<()
     let Some(size) = size else {
         let hint = "add the file, or correct the path of its import";
         return Err(crate::convert::err_code(
-            format!("{used}: no file {path}"),
+            format!("{used}: no file {path:?}"),
             Some(hint),
             "asset-missing",
         ));
     };
     match given.too_big(size) {
         Some(problem) => {
-            Err(crate::convert::err_code(format!("{used}: {path} {problem}"), None, "asset-file"))
+            Err(crate::convert::err_code(format!("{used}: {path:?} {problem}"), None, "asset-file"))
         }
         None => Ok(()),
     }
-}
-
-/// `s` as a JSON string (`JSON.stringify`).
-pub(crate) fn quoted(s: &str) -> String {
-    serde_json::to_string(s).unwrap_or_default()
 }
 
 #[cfg(test)]
