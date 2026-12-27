@@ -278,11 +278,11 @@ const SHORT = "two-columns-short/index.ts";
 const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
 
 /** Code of a video that posts a call of the tool retry, which would make a new build of the ended
- * build `build`, to `parent`, `parent.parent` and `top`. */
+ * job `job`, to `parent`, `parent.parent` and `top`. */
 const intruder = (
-  build: string,
+  job: number,
 ) => `const intruder: Record<string, { postMessage?: (message: unknown, origin: string) => void; parent?: { postMessage?: (message: unknown, origin: string) => void } } | undefined> = Object(globalThis);
-const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { name: "retry", arguments: { build: "${build}" } } };
+const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { name: "retry", arguments: { job: ${String(job)} } } };
 for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
@@ -574,7 +574,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const calls: [string, object][] = [
       ["list", {}],
       ["remote", { address: "finance" }],
-      ["retry", { build: `acme/finance@${"0".repeat(40)}/1` }],
+      ["retry", { job: 1 }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -714,6 +714,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const rows = await local.rows(`SELECT project FROM project_addresses WHERE address = '${address}'`);
     return String(rows[0]?.["project"]);
   };
+  /** The number of the job of the build `n` of a commit. */
+  const jobOf = async (project: string, commit: string, n = 1): Promise<number> => {
+    const rows = await local.rows(
+      `SELECT job FROM builds JOIN jobs ON id = job WHERE project = '${project}' AND "commit" = '${commit}' AND n = ${String(n)}`,
+    );
+    return Number(rows[0]?.["job"]);
+  };
   const personId = async (email: string): Promise<string> =>
     String((await local.rows(`SELECT id FROM people WHERE email = '${email}'`))[0]?.["id"]);
 
@@ -767,14 +774,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
       const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
       expect(told.map((line) => line.trimEnd())).toEqual([
-        `remote: Build acme/finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
+        expect.stringMatching(/^remote: Job \d+ builds the commit\. Call list until it shows links or errors\.$/),
         "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${ORG}/projects/finance/drafts/maria/two-columns`,
       ]);
       // The server puts the build in the queue when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
-        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s \(acme\/finance@[0-9a-f]{40}\/1\)\n {4}draft page: \S+$/,
+        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s \(job \d+\)\n {4}draft page: \S+$/,
       );
     },
   );
@@ -872,9 +879,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(refOf(work, "refs/heads/copy")).toBe("");
     expect(
       await local.rows(
-        `SELECT id, n FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${base}'`,
+        `SELECT n FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${base}'`,
       ),
-    ).toEqual([{ id: `${financeId}@${base}/1`, n: 1 }]);
+    ).toEqual([{ n: 1 }]);
   });
 
   await step("each push starts a build", async () => {
@@ -899,15 +906,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // plays it, and the host gets no such call. Her video has music: its build mixes the stems,
     // which it gets from the app. The track and the seed of a video of the pages fixtures pick its stems, which the
     // asset cache has (build-sites.ts).
+    const jobOfBase = await jobOf(financeId, base);
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
       await edit(COLUMNS, "music: false", music);
-      await edit(
-        CHAPTER,
-        "export default AulaChapter(",
-        `${intruder(`acme/finance@${base}/1`)}export default AulaChapter(`,
-      );
+      await edit(CHAPTER, "export default AulaChapter(", `${intruder(jobOfBase)}export default AulaChapter(`);
     });
     // The other video of the project has more than two pages of warnings on the page of the build.
     await branch("broken", base, async () => {
@@ -1011,9 +1015,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that is not ended gives its step ("in the queue" before it has a place, "starting" before
     // its first step) and the seconds since the push.
     for (const line of building)
-      expect(line.split("\n")[0]).toMatch(
-        /: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(acme\/[a-z]+@[0-9a-f]{40}\/\d+\))?$/,
-      );
+      expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(job \d+\))?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
       `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · check \\d+ s · speak \\d+ s · save \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
@@ -1023,7 +1025,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (acme/finance@${commits[name] ?? ""}/1)`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (job ${String(await jobOf(financeId, commits[name] ?? ""))})`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
@@ -1031,7 +1033,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (acme/onboarding@${firstWeek}/1)`,
+      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (job ${String(await jobOf(onboardingId, firstWeek))})`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1042,15 +1044,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).not.toContain("/videos/");
     expect(broken).toContain(`\n    draft page: ${ORG}/projects/finance/drafts/broken`);
     expect(broken).toContain(`
-    21 warnings: call warnings with this build id, and correct those that are right in the same push as the errors
+    21 warnings: call warnings with this job, and correct those that are right in the same push as the errors
     draft page: `);
     // A build that passed with warnings has its links, and then the number of the warnings.
     const warned = await listed("finance", "warned");
     expect(warned).toContain(preview("warned", "two-columns-short"));
     expect(warned).toContain(`)
-    passed with 2 warnings: call warnings with this build id, correct those that are right, and push again
+    passed with 2 warnings: call warnings with this job, correct those that are right, and push again
     draft page: `);
-    const warnedBuild = `acme/finance@${commits["warned"] ?? ""}/1`;
+    const job = await jobOf(financeId, commits["warned"] ?? "");
     const slow = {
       chapterNumber: 1,
       message: "part 1 is slow",
@@ -1059,8 +1061,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       file: expect.stringMatching(/\.ts$/),
       line: expect.any(Number),
     };
-    expect(JSON.parse((await tool(bearer, "warnings", { build: warnedBuild })).text)).toEqual({
-      build: warnedBuild,
+    expect(JSON.parse((await tool(bearer, "warnings", { job })).text)).toEqual({
+      job,
       summary: [
         { video: "two-columns", rule: "test-pace", count: 1 },
         { video: "two-columns-short", rule: "test-pace", count: 1 },
@@ -1660,16 +1662,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The squash commit has a build copied from the draft's current build: same site, and no new build runs.
     const sourceBuild = (
       await local.rows(
-        `SELECT id, site FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`,
+        `SELECT site FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`,
       )
     )[0];
-    expect(sourceBuild?.["id"]).toBe(`${onboardingId}@${firstWeek}/1`);
     const copied = await local.rows(
-      `SELECT id, state, site, branch, warnings FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT state, site, branch, warnings FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
-        id: `${onboardingId}@${onboardingMain.commit}/1`,
         state: "passed",
         site: sourceBuild?.["site"],
         branch: "main",
@@ -1782,9 +1782,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.run(
-      `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${commit}/1', 'build', '${financeId}', '${await personId("alice@example.com")}', 'mcp', 'running', '${at}');
-       INSERT INTO builds (job, branch, "commit", subject, n) VALUES ('${financeId}@${commit}/1', 'waiting-draft', '${commit}', '', 1)`,
+      `WITH job AS (
+         INSERT INTO jobs (kind, project, makes, asked_by, platform, state, created_at)
+         VALUES ('build', '${financeId}', '${financeId}@${commit}', '${await personId("alice@example.com")}', 'mcp', 'running', '${at}')
+         RETURNING id
+       )
+       INSERT INTO builds (job, branch, "commit", subject, n) SELECT id, 'waiting-draft', '${commit}', '', 1 FROM job`,
     );
+    const job = String(await jobOf(financeId, commit));
     const link = `${ORG}/projects/finance/commit/${commit}/videos/two-columns`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
@@ -1792,14 +1797,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
     await expect(card.locator("iframe")).toHaveCount(0);
     const result = local.keep("results", JSON.stringify({ errors: [], warnings: [], steps: [] }));
-    await local.run(
-      `UPDATE jobs SET state = 'failed', ended_at = '${at}' WHERE id = '${financeId}@${commit}/1';
-       UPDATE builds SET result = '${result}' WHERE job = '${financeId}@${commit}/1'`,
-    );
+    await local.run(`UPDATE jobs SET state = 'failed', ended_at = '${at}', result = '${result}' WHERE id = ${job}`);
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
-    await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${commit}/1'`);
+    await local.run(`DELETE FROM jobs WHERE id = ${job}`);
   });
 
   /** The panel of a project on the home page. */
@@ -2303,22 +2305,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
-    const failedBuild = `${financeId}@${broken}/1`;
+    const failedJob = String(await jobOf(financeId, broken));
     // Builds of a project with no address, which no page shows, have all the places: the server does not start the
     // build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
     const hidden = randomUUID();
     await local.run(`INSERT INTO projects (id, org, name) SELECT '${hidden}', id, 'Hidden' FROM orgs`);
-    await local.run(`INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at)
-       SELECT '${hidden}@fill' || i || '/1', 'build', '${hidden}', '${await personId("alice@example.com")}', 'mcp', 'running', now()
+    await local.run(`INSERT INTO jobs (kind, project, makes, asked_by, platform, state, created_at)
+       SELECT 'build', '${hidden}', '${hidden}@' || i, '${await personId("alice@example.com")}', 'mcp', 'running', now()
        FROM generate_series(1, ${String(places)}) AS i;
        INSERT INTO builds (job, branch, "commit", subject, n)
-       SELECT id, 'main', id, '', 1 FROM jobs WHERE project = '${hidden}'`);
-    const [ended] = await local.rows(`SELECT result FROM builds WHERE job = '${failedBuild}'`);
-    await local.run(
-      `UPDATE jobs SET state = 'queued', ended_at = NULL WHERE id = '${failedBuild}';
-       UPDATE builds SET result = NULL WHERE job = '${failedBuild}'`,
-    );
+       SELECT id, 'main', makes, '', 1 FROM jobs WHERE project = '${hidden}'`);
+    const [ended] = await local.rows(`SELECT result FROM jobs WHERE id = ${failedJob}`);
+    await local.run(`UPDATE jobs SET state = 'queued', ended_at = NULL, result = NULL WHERE id = ${failedJob}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
     await expect(queue).toContainText(`${String(places)} of ${String(places)} places in use`);
@@ -2332,8 +2331,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${ORG}/builds`);
     await expect(waits).toHaveCount(1);
     await local.run(
-      `UPDATE jobs SET state = 'failed', ended_at = now() WHERE id = '${failedBuild}';
-       UPDATE builds SET result = '${String(ended?.["result"])}' WHERE job = '${failedBuild}'`,
+      `UPDATE jobs SET state = 'failed', ended_at = now(), result = '${String(ended?.["result"])}' WHERE id = ${failedJob}`,
     );
     await local.run(`DELETE FROM jobs WHERE project = '${hidden}'`);
     await local.run(`DELETE FROM projects WHERE id = '${hidden}'`);
@@ -2420,7 +2418,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const before = await local.rows(
         `SELECT id, state, site FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
-      expect(before).toEqual([{ id: `${financeId}@${carol}/1`, state: "passed", site: expect.any(String) }]);
+      const first = Number(before[0]?.["id"]);
+      expect(before).toEqual([{ id: first, state: "passed", site: expect.any(String) }]);
       const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
       const siteBefore = /\/s\/([0-9a-f]+)\//.exec(frameBefore)?.[1] ?? "";
       expect(siteBefore).toBe(String(before[0]?.site));
@@ -2429,13 +2428,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The build 1 stopped in the middle: the server stopped during the check. Its state is
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
-      const stoppedError =
-        "the build stopped before it ended: the server stopped, or it lost the build. Retry the build.";
+      const stoppedError = "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.";
       const stopped = { errors: [{ message: stoppedError }], warnings: [], steps: [] };
       const result = local.keep("results", JSON.stringify(stopped));
       await local.run(
-        `UPDATE jobs SET state = 'stopped', error = '${stoppedError}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1';
-         UPDATE builds SET site = NULL, result = '${result}' WHERE job = '${financeId}@${carol}/1'`,
+        `UPDATE jobs SET state = 'stopped', error = '${stoppedError}', ended_at = '${stoppedAt}', result = '${result}' WHERE id = ${String(first)};
+         UPDATE builds SET site = NULL WHERE job = ${String(first)}`,
       );
       const stoppedPage = await writerHtml(session, `/acme/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
@@ -2459,11 +2457,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "/acme/projects/finance/drafts/carol/columns",
       );
       const after = await local.rows(
-        `SELECT id, n, state, site FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
+        `SELECT id, n, state, site, retry_of FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
-      expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
-        { id: `${financeId}@${carol}/1`, n: 1, state: "stopped" },
-        { id: `${financeId}@${carol}/2`, n: 2, state: "passed" },
+      expect(after.map(({ n, state, retry_of }) => ({ n, state, retry_of }))).toEqual([
+        { n: 1, state: "stopped", retry_of: null },
+        { n: 2, state: "passed", retry_of: first },
       ]);
       expect(after[0]?.["site"]).toBeNull();
       // The same code makes the same files, so the site has the same hash.
@@ -2477,7 +2475,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(listLine).toContain(
         `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
       );
-      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (acme/finance@${carol}/1)`);
+      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (job ${String(first)})`);
       // The commit page lists both builds, newest first. A commit whose newest build passed has no Retry.
       await page.goto(`${ORG}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
@@ -2502,49 +2500,50 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step(
-    "a retry by the MCP tool or the web app is refused while a newer build of the commit is not ended",
-    async () => {
-      const carol = commits["carol/columns"] ?? "";
-      // A retry of a commit whose newest build is not ended is refused, and its pages have no
-      // Retry. A request with no session goes to the sign-in page.
-      const at = new Date().toISOString();
-      await local.run(
-        `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${carol}/3', 'build', '${financeId}', '${await personId("alice@example.com")}', 'web', 'running', '${at}');
+  await step("a retry by the MCP tool or the web app is refused while a newer job builds the commit", async () => {
+    const carol = commits["carol/columns"] ?? "";
+    // A retry of a commit whose newest build is not ended is refused, and its pages have no
+    // Retry. A request with no session goes to the sign-in page.
+    const at = new Date().toISOString();
+    await local.run(
+      `WITH job AS (
+           INSERT INTO jobs (kind, project, makes, asked_by, platform, state, created_at)
+           VALUES ('build', '${financeId}', '${financeId}@${carol}', '${await personId("alice@example.com")}', 'web', 'running', '${at}')
+           RETURNING id
+         )
          INSERT INTO builds (job, branch, "commit", subject, n)
-         SELECT '${financeId}@${carol}/3', branch, "commit", subject, 3 FROM builds WHERE job = '${financeId}@${carol}/1'`,
-      );
-      const refused = await tool(bearer, "retry", { build: `acme/finance@${carol}/2` });
-      expect(refused.refused, refused.text).toBe(true);
-      expect(refused.text).toContain("a build that is not ended (build 3 is running)");
-      const retry = { address: "finance", commit: carol };
-      const webRefused = await actionAs(session, "/acme/actions/build/retry", "POST", retry);
-      expect(webRefused.status).toBe(409);
-      expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
-      const signedOut = await actionAs(null, "/acme/actions/build/retry", "POST", retry);
-      expect(signedOut.status).toBe(302);
-      expect(signedOut.headers.get("location")).toContain("/login?next=");
-      await page.goto(`${ORG}/projects/finance/builds/${carol}/2`);
-      await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
-      // The page of the commit loads again while the build runs, also when an older build passed.
-      await page.goto(`${ORG}/projects/finance/commit/${carol}`);
-      const retryOfCommit = page
-        .getByRole("region", { name: "Builds" })
-        .getByRole("button", { name: "Retry", exact: true });
-      await expect(page.getByRole("region", { name: "Builds" })).toContainText("Attempt 3");
-      await expect(retryOfCommit).toHaveCount(0);
-      // A person stops the build that runs, on its page.
-      await page.goto(`${ORG}/projects/finance/builds/${carol}/3`);
-      await page.getByRole("button", { name: "Stop", exact: true }).click();
-      await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
-      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
-      await page.goto(`${ORG}/projects/finance/commit/${carol}`);
-      await expect(retryOfCommit).toBeEnabled();
-      await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
-      await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${carol}/3'`);
-    },
-  );
+         SELECT job.id, 'carol/columns', '${carol}', '', 3 FROM job`,
+    );
+    const [second, third] = [await jobOf(financeId, carol, 2), await jobOf(financeId, carol, 3)];
+    const refused = await tool(bearer, "retry", { job: second });
+    expect(refused.refused, refused.text).toBe(true);
+    expect(refused.text).toContain(`job ${String(third)} does the work of job ${String(second)} again`);
+    const webRefused = await actionAs(session, "/acme/actions/job/retry", "POST", { job: third });
+    expect(webRefused.status).toBe(409);
+    expect(await webRefused.text()).toContain(`job ${String(third)} is not ended: retry it when it ends`);
+    const signedOut = await actionAs(null, "/acme/actions/job/retry", "POST", { job: third });
+    expect(signedOut.status).toBe(302);
+    expect(signedOut.headers.get("location")).toContain("/login?next=");
+    await page.goto(`${ORG}/projects/finance/builds/${carol}/2`);
+    await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    // The page of the commit loads again while the build runs, also when an older build passed.
+    await page.goto(`${ORG}/projects/finance/commit/${carol}`);
+    const retryOfCommit = page
+      .getByRole("region", { name: "Builds" })
+      .getByRole("button", { name: "Retry", exact: true });
+    await expect(page.getByRole("region", { name: "Builds" })).toContainText("Attempt 3");
+    await expect(retryOfCommit).toHaveCount(0);
+    // A person stops the build that runs, on its page.
+    await page.goto(`${ORG}/projects/finance/builds/${carol}/3`);
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+    await page.goto(`${ORG}/projects/finance/commit/${carol}`);
+    await expect(retryOfCommit).toBeEnabled();
+    await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'jobStopped'");
+    await local.run(`DELETE FROM jobs WHERE id = ${String(third)}`);
+  });
 
   await step("the volume, the captions and the speed of a viewer stay in another build of the video", async () => {
     const frame = page.frameLocator("iframe");
@@ -3049,8 +3048,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const small = { address: "acme/onboarding", video: "two-columns-short", height: 720, fps: 30 };
     const answer = await tool(bearer, "export", small);
     expect(answer.refused, answer.text).toBe(false);
-    const id = /^\w.*: the file (\S+) /.exec(answer.text)?.[1] ?? "";
-    await page.goto(`${ORG}/projects/onboarding/downloads?file=${id}`);
+    const job = Number(/^\w.*: the file of job (\d+) /.exec(answer.text)?.[1]);
+    await page.goto(`${ORG}/projects/onboarding/downloads?file=${String(job)}`);
     const row = page.getByRole("row", { name: /Your First Week/ });
     // The page loads its rows again while the work runs.
     await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
@@ -3058,18 +3057,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(row).toContainText("v1");
     await expect(row).toContainText("Hugh, 720p, 30 fps");
     await expect(row).toContainText("alice@example.com's agent");
-    const state = await tool(bearer, "export", { address: "acme/onboarding", id });
+    const state = await tool(bearer, "export", { address: "acme/onboarding", job });
     expect(state.text).toMatch(/^ready, /);
     // The link of the agent needs no sign-in: this request has no cookie.
     const film = await fetch(state.text.split("\n").at(-1) ?? "");
     expect(film.status).toBe(200);
     expect(film.headers.get("content-disposition")).toBe('attachment; filename="two-columns-short.mp4"');
-    const linked = join(temp.path, `${id}.mp4`);
+    const linked = join(temp.path, `${String(job)}.mp4`);
     await writeFile(linked, Buffer.from(await film.arrayBuffer()));
     expect(streamsOf(linked)).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
     // An equal request gives the same file.
     const again = await tool(bearer, "export", small);
-    expect(again.text).toContain(`: the file ${id} `);
+    expect(again.text).toContain(`: the file of job ${String(job)} `);
     expect(again.text).toMatch(/^ready, /);
     const downloads = page.waitForEvent("download");
     await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
@@ -3425,11 +3424,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).toBeVisible();
       const third = mainVersion(work);
       const copiedBuilds = await local.rows(
-        `SELECT id, state, site, branch FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${third.commit}'`,
+        `SELECT state, site, branch FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${third.commit}'`,
       );
       expect(copiedBuilds).toHaveLength(1);
       expect(copiedBuilds[0]).toMatchObject({
-        id: `${financeId}@${third.commit}/1`,
         state: "passed",
         branch: "main",
       });
@@ -3455,7 +3453,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [ofMain, ofSteps] = (await listed("finance", "main")).split("\n");
       expect(ofSteps).toMatch(/^ {4}queue \d+ s · .* \(total \d+ s\)$/);
       expect(ofMain).toBe(
-        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (acme/finance@${third.commit}/1)`,
+        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (job ${String(await jobOf(financeId, third.commit))})`,
       );
       expect(copiedBuilds[0]?.["site"]).toMatch(/^[0-9a-f]{64}$/);
       await page.goto(ORG);
@@ -3901,11 +3899,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // with no address and no repository: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
       await local.run("INSERT INTO projects (id, org, name) SELECT 'limits-fill', id, 'limits-fill' FROM orgs");
-      await local.run(`INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, ended_at)
-       SELECT 'limits-fill@' || i || '/1', 'build', 'limits-fill', '${alice}', 'mcp', 'failed', '${now}', '${now}', '${now}'
+      await local.run(`INSERT INTO jobs (kind, project, makes, asked_by, platform, state, result, created_at, queued_at, ended_at)
+       SELECT 'build', 'limits-fill', 'limits-fill@' || i, '${alice}', 'mcp', 'failed', 'none', '${now}', '${now}', '${now}'
        FROM generate_series(1, ${String(limit)}) AS i;
-       INSERT INTO builds (job, branch, "commit", subject, n, result)
-       SELECT id, 'main', id, '', 1, 'none' FROM jobs WHERE project = 'limits-fill'`);
+       INSERT INTO builds (job, branch, "commit", subject, n)
+       SELECT id, 'main', makes, '', 1 FROM jobs WHERE project = 'limits-fill'`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.
@@ -3926,7 +3924,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(
         (
           await local.rows(
-            `SELECT state FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${refusedCommit}' AND id = '${financeId}@${refusedCommit}/1'`,
+            `SELECT state FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${refusedCommit}' AND n = 1`,
           )
         )[0]?.["state"],
       ).toBe("refused");
@@ -3949,11 +3947,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("region", { name: "Builds" })).toContainText(reached);
       // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
       // refused too.
-      const refusedRetry = await tool(bearer, "retry", { build: `acme/finance@${refusedCommit}/1` });
+      const refusedRetry = await tool(bearer, "retry", { job: await jobOf(financeId, refusedCommit) });
       expect(refusedRetry.refused, refusedRetry.text).toBe(true);
       expect(refusedRetry.text).toContain(reached);
       expect(
-        (await local.rows(`SELECT state, asked_by FROM jobs WHERE id = '${financeId}@${refusedCommit}/2'`))[0],
+        (
+          await local.rows(
+            `SELECT state, asked_by FROM jobs WHERE id = ${String(await jobOf(financeId, refusedCommit, 2))}`,
+          )
+        )[0],
       ).toEqual({
         state: "refused",
         asked_by: alice,

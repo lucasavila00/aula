@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET state = 'running', started_at = now()\n           WHERE id = (SELECT id FROM jobs WHERE state = 'queued'\n               ORDER BY moved_at DESC NULLS LAST, queued_at, id LIMIT 1)\n             AND state = 'queued'\n             AND $1 > (SELECT COUNT(*) FROM jobs WHERE state = 'running')\n           RETURNING id AS \"id: JobId\",\n             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS \"waited!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: JobId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "waited!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "f4ae1e25f676ea2000a0a737d0d252c422b1157786c1c37cbcd006944890adc2"
+}

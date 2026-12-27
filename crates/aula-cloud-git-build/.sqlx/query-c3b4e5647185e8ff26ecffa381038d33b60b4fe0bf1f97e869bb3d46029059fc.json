@@ -6,7 +6,7 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text"
+        "Int8"
       ]
     },
     "nullable": []

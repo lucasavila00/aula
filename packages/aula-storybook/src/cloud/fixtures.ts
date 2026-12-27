@@ -75,6 +75,7 @@ const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 /** The check of a commit whose first build has the state `state`. */
 const checkOf = (state: Check["state"]): Check => ({
+  job: 1240,
   commit: DEMO_FEATURE,
   n: 1,
   state,
@@ -501,7 +502,7 @@ const buildRow = (
   step?: string | null | undefined,
   error?: string | null | undefined,
 ): BuildRow => ({
-  id: `${address}@${commit}/${String(n)}`,
+  job: 1239 + n,
   org: "acme",
   address,
   projectName: projectName(address),
@@ -590,7 +591,6 @@ const draftHead = (address: string, branch: string, commit: string) => ({
       subject: "Add the docs page and its screenshots",
     },
   ],
-  retryable: false,
   commits: [
     commitRow(commit, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
     commitRow(
@@ -1145,8 +1145,8 @@ export const historyCodeMode: HistoryProps = {
 };
 
 const COMMIT = "959836a3fe54b636a255e4d9c999c1251616a73c";
-const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
-  id: String(id),
+const file = (job: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
+  job,
   video: "bond-prices",
   title: "Bond prices",
   commit: COMMIT,
@@ -1203,7 +1203,7 @@ export const downloadsOfOneVideo: DownloadsProps = downloadsOf([readyFile], {
   query: { video: "bond-prices" },
   title: "Bond prices",
 });
-export const downloadsOneFile: DownloadsProps = downloadsOf([readyFile], { query: { file: "4" } });
+export const downloadsOneFile: DownloadsProps = downloadsOf([readyFile], { query: { file: 4 } });
 export const downloadsLongNames: DownloadsProps = downloadsOf(
   [
     file(
@@ -1239,7 +1239,6 @@ export const versionTypicalWriter: VersionProps = {
       subject: "Add the doubling example",
     },
   ],
-  retryable: false,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
@@ -1660,7 +1659,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   check: passed,
   errors: [],
   builds: [liquidityBuild],
-  retryable: false,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
@@ -1696,7 +1694,6 @@ export const designVersion: VersionProps = {
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   builds: [{ ...liquidityBuild, branch: "main", commit: DEMO_MAIN, version: 3 }],
-  retryable: false,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },

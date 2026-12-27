@@ -9,7 +9,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<project>` | The id of a project. A UUID. It never changes. No URL and no text for a person or an agent has it. | `6f1c2a0e-…` |
 | `<address>` | An address of a project ([Addresses](public-urls.md#addresses)). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
-| `<build id>` | The id of a build: `<project>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. People and agents see `<main address>@<commit>/<n>`. | `6f1c2a0e-…@3f2a…/1` |
+| `<job>` | The number of a job. The database gives each job the next number: one series for the install, with holes. | `1240` |
 | `<site>` | The `<hash>` of the [site file](#the-files-of-a-build) of a build that passed. | `5d1c…` |
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a file of the player, in the folder that `aula player` writes. | `assets/index-3f9a1c2b.js` |
@@ -173,15 +173,19 @@ One row for each job of the git + build server. The rows are its queue ([ADR 39]
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | For a build: `<build id>`. For an export: a UUID. |
+| `id` | `BIGINT`, primary key | No | `<job>` |
 | `kind` | `TEXT` | No | What the job makes. `build`: the site of a commit. `export`: an MP4 file. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `makes` | `TEXT` | No | What the job makes. Two jobs with the same text make the same thing. For a build: `<project>@<commit>`. For an export: the SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. |
+| `retry_of` | `BIGINT`, foreign key of `jobs` | Yes | The job whose work this one does again, for a person or for the queue. It is null for a new request. |
 | `asked_by` | `TEXT`, foreign key of `people` | No | The person who asked for the job. For a build: who pushed, retried or published. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
 | `state` | `TEXT` | No | A `BuildState` (see [The states of a job](#the-states-of-a-job)). |
 | `step` | `TEXT` | Yes | What a running job does, for example `npm ci`, or did when it failed or stopped. |
 | `percent` | `BIGINT` | Yes | How much of its work a running export did, from 0 to 100. It is null before the first picture, and for a build. |
 | `error` | `TEXT` | Yes | The first line of the first error of a job that did not pass. |
+| `result` | `TEXT` | Yes | `<hash>` of [the result](#the-result-of-a-job) of an ended job. It is null while the job waits or runs. |
+| `warnings` | `BIGINT` | No | The number of the warnings of the check of a build. `result` has their texts. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
 | `queued_at` | `TIMESTAMPTZ` | Yes | The time when the job went in the queue. It is null for a refused job, and for a publish, which has no run. |
 | `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a job that it made, put the job at the top of the queue. When it is null, `queued_at` gives the place. |
@@ -194,6 +198,9 @@ One row for each job of the git + build server. The rows are its queue ([ADR 39]
 
 | Index | Columns | Unique |
 | --- | --- | --- |
+| `jobs_makes` | `makes`, only of the jobs that are `queued` or `running` | Yes |
+| `jobs_makes_id` | `makes`, `id` | No |
+| `jobs_retry_of` | `retry_of` | No |
 | `jobs_project_created_at` | `project`, `created_at` | No |
 | `jobs_created_at` | `created_at`, `id` | No |
 | `jobs_asked_by_queued_at` | `asked_by`, `queued_at` | No |
@@ -205,7 +212,7 @@ One row for each line of [the log of a job](#the-log-of-a-job) that is not in th
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `job` | `TEXT`, foreign key of `jobs` | No | The id of the job |
+| `job` | `BIGINT`, foreign key of `jobs` | No | `<job>` |
 | `n` | `BIGINT` | No | The place of the line in the log. The first is 1. |
 | `at` | `TIMESTAMPTZ` | No | The time of the line. |
 | `step` | `TEXT` | No | The step that ran. It has the names of the column `step` of `jobs`, and `queue` before the first one. |
@@ -220,18 +227,14 @@ One row for each build: what only a build has. The row of [its job](#jobs) has i
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `job` | `TEXT`, primary key, foreign key of `jobs` | No | `<build id>` |
+| `job` | `BIGINT`, primary key, foreign key of `jobs` | No | `<job>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `subject` | `TEXT` | No | The first line of the message of the commit. |
-| `n` | `BIGINT` | No | `<n>` of the build id. |
+| `n` | `BIGINT` | No | The place of the build in the builds of its commit: 1 for the first one, 2 for a retry, and so on. It is in the URL of its page. |
 | `site` | `TEXT` | Yes | `<site>` of a passed build. It is null for each build that did not pass. |
-| `result` | `TEXT` | Yes | `<hash>` of [the result](#the-result-of-a-build) of an ended build. It is null while the build did not end. |
-| `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
 | `new_sentences` | `BIGINT` | No | The number of the sentences that the speech server spoke for the build. The server adds 1 after it wrote the sound, so a build that did not pass has them too. |
 | `new_characters` | `BIGINT` | No | The number of the characters of these sentences. |
-
-The number `n` is unique for each project and commit: the build id has the three.
 
 | Index | Columns | Unique |
 | --- | --- | --- |
@@ -240,28 +243,22 @@ The number `n` is unique for each project and commit: the build id has the three
 
 ### `exports`
 
-One row for each MP4 file of a video that a person asked for. An equal request gets the same row while its job waits or runs, and while the file is there. After a failure, a stop or the end of the file, an equal request makes a new row. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
+One row for each job that makes an MP4 file: what only an export has. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | A UUID. It names the file in the bucket, and it is in the links. |
-| `job` | `TEXT`, unique, foreign key of `jobs` | No | The job that makes the file. After a stop of the server, the row gets the next job. |
-| `build` | `TEXT`, foreign key of `builds` | No | The build that has the video: the newest one of the commit that passed, at the time of the request. |
+| `job` | `BIGINT`, primary key, foreign key of `jobs` | No | `<job>`. It names the file in the bucket, and it is in the links. |
+| `build` | `BIGINT`, foreign key of `builds` | No | The build that has the video: the newest one of the commit that passed, at the time of the request. |
 | `video` | `TEXT` | No | The id of the video. |
+| `title` | `TEXT` | No | The title of the video in that build. |
 | `narrator` | `TEXT` | No | The id of the voice. |
 | `height` | `BIGINT` | No | 720 or 1080. |
 | `fps` | `BIGINT` | No | 30 or 60. |
 | `captions` | `TEXT` | No | `track`, `picture` or `off`. |
-| `content` | `TEXT`, unique | Yes | The SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. It is null when a newer row took its place. |
-| `asked_at` | `TIMESTAMPTZ` | No | The time of the first request. |
 | `size` | `BIGINT` | Yes | The bytes of the file. It is null before the file is there. |
 | `expires_at` | `TIMESTAMPTZ` | Yes | The end of the file: [`limits.exportDays`](../cloud/install.md#the-settings) after the end of its job. It is null when `size` is null. |
 
 A file is expired after `expires_at`, or when the bucket does not have it any more. The row stays.
-
-| Index | Columns | Unique |
-| --- | --- | --- |
-| `exports_asked_at` | `asked_at`, `id` | No |
 
 ### `drafts`
 
@@ -464,10 +461,10 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | --- | --- | --- |
 | `files/<hash>`, `files/<hash>.<extension>` | A file of a video. A clip and a PNG file of a thumbnail have an extension. Builds that make the same file share the object. | First |
 | `texts/<hash>`, `plays/<hash>` | What a video says and shows, and [what plays it](#the-files-of-a-build). | After the files of the video |
-| `results/<hash>` | [The result of a build](#the-result-of-a-build). | Before the row of the build ends |
+| `results/<hash>` | [The result of a job](#the-result-of-a-job). | Before the row of the job ends |
 | `sites/<hash>` | [The site file](#the-files-of-a-build). | After all the files of its videos, and before the row of the build ends |
 | `logs/<hash>` | [The log of a job](#the-log-of-a-job). | After the end of the job |
-| `exports/<id>.mp4` | [An MP4 file](#exports). | Not a build: the job of the export, before its row ends |
+| `exports/<job>.mp4` | [An MP4 file](#exports). | Not a build: the job of the export, before its row ends |
 | `player/<aula version>/<path>` | One file of [the player of an aula version](build-play.md#the-player-of-a-version). | The first build of that version |
 | `player/<aula version>.json` | The list of the files of that player: a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON. If it exists, all the files are there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
@@ -533,20 +530,21 @@ The object has one JSON object for each line, with a line feed after it. Its fie
 - The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
 - The log has 1 MB or less in `job_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
-## The result of a build
+## The result of a job
 
-The object `results/<hash>` is a [`BuildResult`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The part that ends the build writes it, and then writes its hash in the column `result` of `builds`. `state` of its job says how the build ended.
+The object `results/<hash>` is a [`BuildResult`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The part that ends the job writes it, and then writes its hash in the column `result` of `jobs`. `state` says how the job ended.
 
-| The build | What its result has |
+| The job | What its result has |
 | --- | --- |
-| It did not pass | [Its errors](#the-errors-of-a-build) |
-| Each build | The warnings of the check, and the time of each step |
+| It did not pass | [Its errors](#the-errors-of-a-job) |
+| Each job | The time of each step |
+| A build | The warnings of the check |
 
 ### The stored JSON
 
 From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for the files of `results/`, `sites/`, `texts/` and `plays/`, for `player/<aula version>.json`, for the lines of `logs/<hash>`, and for each type in them. Most of these types are also those of [the files of `aula build-cloud`](build-play.md#the-files-of-a-build). The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
-### The errors of a build
+### The errors of a job
 
 `errors` of a result that did not pass is a list with one error or more, and `warnings` has the warnings of the check. An item of the two is a [`Finding`](../../crates/aula-contract/src/lib.rs), the type of the errors of `build.json`. A field that aula does not know is null or absent.
 

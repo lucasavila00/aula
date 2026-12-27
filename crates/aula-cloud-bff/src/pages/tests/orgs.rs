@@ -22,7 +22,9 @@ const SECRETS: [&str; 5] =
 struct Two {
     finance: Finance,
     link_id: String,
-    film: String,
+    /// The jobs of an MP4 file and of the build of the draft.
+    film: i64,
+    build: i64,
     issue: String,
     thread: String,
 }
@@ -38,6 +40,7 @@ impl Two {
         });
         assert_eq!(install.act("project/rename", rename).await.0, StatusCode::SEE_OTHER);
         let film = finance.film().await;
+        let build = install.job("finance", &finance.draft).await;
         let link_id = finance.link_id("bonds").await;
         let database = &install.server.store.database;
         // The id of the URL is a number that no other text has.
@@ -63,7 +66,7 @@ impl Two {
         let beta = server.org("beta").await.id;
         let address = Address::parse("finance").unwrap();
         assert!(server.create_project(&beta, &address, "Empty", Actor::web(&carl)).await.unwrap());
-        Self { finance, link_id, film, issue, thread }
+        Self { finance, link_id, film, build, issue, thread }
     }
 
     /// Each id of a thing of `acme`, and an id of the same form that nothing has.
@@ -75,7 +78,6 @@ impl Two {
             &finance.site,
             &finance.draft_site,
             &self.link_id,
-            &self.film,
             &self.issue,
             &self.thread,
         ];
@@ -90,6 +92,8 @@ impl Two {
                 (DRAFT.to_owned(), "ana/none-bonds".to_owned()),
                 (person("ana"), person("eve")),
                 (NARRATION_URL.to_string(), "999999999".to_owned()),
+                (self.film.to_string(), "999999998".to_owned()),
+                (self.build.to_string(), "999999997".to_owned()),
             ])
             .collect()
     }
@@ -161,7 +165,7 @@ impl Two {
             org,
             address: "finance",
             link_id: &self.link_id,
-            film: &self.film,
+            film: self.film,
         };
         let (path, _) = examples.of(name);
         if name == Name::GIT { format!("{path}?service=git-upload-pack") } else { path }
@@ -294,8 +298,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
     let two = Two::new().await;
     let (main, draft) = (&two.finance.main, &two.finance.draft);
     let back = "/beta";
-    let of_build = json!({ "address": "finance", "commit": draft, "n": 1, "back": back });
-    let of_file = json!({ "address": "finance", "file": two.film, "back": back });
+    let of_job = json!({ "job": two.build, "back": back });
     let of_draft = |more: Value| {
         let mut body = json!({ "address": "finance", "branch": DRAFT });
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
@@ -340,13 +343,11 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("narration-urls/show", page.clone()),
         ("projects/show", page),
         ("people/level", json!({ "person": "ana", "level": "write" })),
-        ("build/retry", json!({ "address": "finance", "commit": draft })),
-        ("build/stop", of_build.clone()),
-        ("build/restart", json!({ "address": "finance", "commit": draft, "n": 1 })),
-        ("build/move-to-top", of_build),
+        ("job/retry", of_job.clone()),
+        ("job/stop", of_job.clone()),
+        ("job/restart", of_job.clone()),
+        ("job/move-to-top", of_job),
         ("downloads/show", json!({ "address": "finance", "query": {}, "cursor": null })),
-        ("download/stop", of_file.clone()),
-        ("download/move-to-top", of_file),
         ("code-mode", json!({ "codeMode": true, "back": back })),
         ("archived-projects", json!({ "showArchived": true, "back": back })),
         (
@@ -387,7 +388,6 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
     let two = Two::new().await;
-    let build = format!("acme/finance@{}/1", two.finance.draft);
     let of_project = json!({ "address": "acme/finance" });
     let of_draft = |more: Value| {
         let mut input = json!({ "address": "acme/finance", "branch": DRAFT });
@@ -403,12 +403,12 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         ("remote", of_project.clone()),
         ("show", json!({ "links": [link, commit] })),
         ("watch", json!({ "link": link })),
-        ("retry", json!({ "build": build })),
-        ("stop", json!({ "id": build })),
-        ("stop", json!({ "id": two.film })),
-        ("errors", json!({ "build": build })),
-        ("warnings", json!({ "build": build })),
-        ("export", json!({ "address": "acme/finance", "id": two.film })),
+        ("retry", json!({ "job": two.build })),
+        ("stop", json!({ "job": two.build })),
+        ("stop", json!({ "job": two.film })),
+        ("errors", json!({ "job": two.build })),
+        ("warnings", json!({ "job": two.build })),
+        ("export", json!({ "address": "acme/finance", "job": two.film })),
         ("issues", of_project),
         ("fixes", of_draft(json!({ "issues": [two.issue] }))),
         ("threads", of_draft(json!({}))),

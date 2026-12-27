@@ -1,26 +1,62 @@
-//! The MP4 files of the videos: what the two servers know of a row of `exports`. `docs/contracts/stored-data.md` has the table.
+//! The MP4 files of the videos: the options of a file, and its place in the bucket. `docs/contracts/stored-data.md` has the
+//! table.
 
-use uuid::Uuid;
+use aula_cloud_contract::Captions;
 
-/// The id of the request for a file: a UUID. It is also the name of the file.
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
-#[sqlx(transparent)]
-pub struct ExportId(String);
+use crate::jobs::JobId;
 
-impl ExportId {
-    /// A new id.
-    #[expect(clippy::new_without_default, reason = "each id is another one")]
-    pub fn new() -> Self {
-        Self(Uuid::new_v4().to_string())
+/// The options of a file.
+pub struct Options {
+    /// The id of the voice.
+    pub narrator: String,
+    /// The lines of the picture.
+    pub height: i64,
+    /// The frames of a second.
+    pub fps: i64,
+    /// Where the captions are.
+    pub captions: Captions,
+}
+
+impl Options {
+    /// The options for a person: `George, 1080p, 60 fps`.
+    pub fn text(&self) -> String {
+        let Self { narrator, height, fps, captions } = self;
+        let captions = match captions {
+            Captions::Track => "",
+            Captions::Picture => ", captions in the picture",
+            Captions::Off => ", no captions",
+        };
+        format!("{}, {height}p, {fps} fps{captions}", voice_name(narrator))
     }
+}
 
-    /// The id as the database, the links and the agents have it.
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
+/// The name of the voice `aula/george` for a person: `George`.
+fn voice_name(id: &str) -> String {
+    let name = id.rsplit('/').next().unwrap_or(id);
+    let mut letters = name.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+}
 
-    /// The key of the file in the bucket. `docs/cloud/install.md` tells the bucket to delete the files of the folder.
-    pub fn file(&self) -> String {
-        format!("exports/{}.mp4", self.0)
+/// The text of the column `captions`.
+pub const fn column(captions: Captions) -> &'static str {
+    match captions {
+        Captions::Track => "track",
+        Captions::Picture => "picture",
+        Captions::Off => "off",
     }
+}
+
+/// The captions of the column `captions`.
+pub fn captions(column: &str) -> Captions {
+    match column {
+        "picture" => Captions::Picture,
+        "off" => Captions::Off,
+        _ => Captions::Track,
+    }
+}
+
+/// The key of the file of the job `job` in the bucket. `docs/cloud/install.md` tells the bucket to delete the files of the
+/// folder.
+pub fn file(job: JobId) -> String {
+    format!("exports/{job}.mp4")
 }

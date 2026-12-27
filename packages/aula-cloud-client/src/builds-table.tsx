@@ -284,7 +284,7 @@ export function BranchBuilds({
       <BuildsTable scope="branch">
         {builds.map((build) => (
           <BuildItem
-            key={build.id}
+            key={build.job}
             capabilities={capabilities}
             build={build}
             scope="branch"
@@ -326,7 +326,7 @@ export function QueueAndBuilds({
           {queue.builds.map((queued, at) =>
             queued.kind === "shown" ? (
               <BuildItem
-                key={queued.build.id}
+                key={queued.build.job}
                 capabilities={capabilities}
                 build={queued.build}
                 scope="all"
@@ -407,7 +407,7 @@ function BuildsPage({
     <>
       <BuildsTable scope={scope}>
         {builds.items.map((build) => (
-          <BuildItem key={build.id} capabilities={capabilities} build={build} scope={scope} attempts={build.n} />
+          <BuildItem key={build.job} capabilities={capabilities} build={build} scope={scope} attempts={build.n} />
         ))}
       </BuildsTable>
       <PageAfterControls

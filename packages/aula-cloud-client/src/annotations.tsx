@@ -229,7 +229,7 @@ export function DraftErrors({
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   /** Nobody changes an archived project: it has no **Ask agent**. */
   readonly archived: boolean;
-  readonly build: Of & Pick<BuildRow, "id" | "branch">;
+  readonly build: Of & Pick<BuildRow, "job" | "branch">;
   readonly errors: readonly Finding[];
 }) {
   const { org, address, commit, n } = build;

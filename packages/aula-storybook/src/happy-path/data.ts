@@ -514,7 +514,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
 };
 
 const build: BuildRow = {
-  id: `${ADDRESS}@${HEAD}/1`,
+  job: 1240,
   org: "acme",
   address: ADDRESS,
   projectName: PROJECT_NAME,
@@ -535,7 +535,7 @@ const build: BuildRow = {
   version: null,
 };
 
-const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null };
+const PASSED: Check = { job: 1240, commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null };
 
 const LAST_SUBJECT = COMMITS.at(-1)?.subject ?? "";
 /** The commits of the draft, the newest first. Only the newest one of the push has a build. */
@@ -572,7 +572,6 @@ export const draft: BranchProps = {
   check: PASSED,
   errors: [],
   builds: [{ ...build, subject: LAST_SUBJECT }],
-  retryable: false,
   commits: commitRows,
   commitCount: commitRows.length,
   current: videosOf(HEAD, TIME, draftLink),
@@ -724,7 +723,7 @@ export const version: VersionProps = {
   builds: [
     {
       ...build,
-      id: `${ADDRESS}@${VERSION_3}/1`,
+      job: 1241,
       branch: "main",
       commit: VERSION_3,
       platform: "web",
@@ -733,7 +732,6 @@ export const version: VersionProps = {
       subject: DRAFT,
     },
   ],
-  retryable: false,
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,
   base: VERSION_2,

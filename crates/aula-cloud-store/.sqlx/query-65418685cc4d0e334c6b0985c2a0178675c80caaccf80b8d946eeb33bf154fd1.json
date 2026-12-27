@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET state = 'stopped', stopped_by = $1, error = $2, result = $3, ended_at = now()\n             WHERE id = $4 AND state IN ('queued', 'running')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "65418685cc4d0e334c6b0985c2a0178675c80caaccf80b8d946eeb33bf154fd1"
+}

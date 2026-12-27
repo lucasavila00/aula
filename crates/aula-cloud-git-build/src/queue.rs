@@ -11,9 +11,9 @@ use std::time::Duration;
 use aula_cloud_build::State;
 use aula_cloud_contract::BuildState;
 use aula_cloud_store::Failure;
-use aula_cloud_store::jobs::{JobId, JobKind, tell_end};
-use aula_cloud_store::log::{self, LOGS, Log, News, QUEUE};
-use aula_cloud_store::stored::StepTime;
+use aula_cloud_store::jobs::{Job, JobId};
+use aula_cloud_store::log::{self, LOGS, Log, News};
+use aula_cloud_store::stored::{BuildResult, StepTime};
 use aula_contract::Finding;
 use aula_diagnostic::causes;
 use sqlx::PgConnection;
@@ -21,7 +21,7 @@ use tokio::task::{self, JoinHandle, JoinSet};
 use tokio::time::{sleep, timeout};
 
 use crate::GitBuild;
-use crate::jobs::Job;
+use crate::jobs::Work;
 use crate::steps::Steps;
 
 /// The time between two writes of a job that runs: its step and the new lines of its log.
@@ -33,6 +33,9 @@ const STALLED: i64 = 1;
 
 /// The most time of a job.
 const RUNNING: Duration = Duration::from_secs(60 * 60);
+
+/// What a person does to get the work of a job that stopped.
+const AGAIN: &str = "Retry the job.";
 
 /// How a job ends.
 struct End {
@@ -92,7 +95,7 @@ impl Running {
         };
         let job = self.jobs.remove(&task);
         if let Some(error) = error {
-            let job = job.as_ref().map_or("", JobId::key);
+            let job = job.map(|job| job.to_string()).unwrap_or_default();
             eprintln!("aula-cloud error: the job {job} has no end: {error}");
             self.lost = true;
         }
@@ -104,18 +107,18 @@ async fn fill(server: &Arc<GitBuild>, running: &mut Running) -> Result<(), Failu
     // A task whose job stopped uses its place until its end.
     let places = usize::try_from(server.settings.limits.builds_at_once.get())?;
     while running.tasks.len() < places
-        && let Some((id, kind, waited)) = take(server).await?
+        && let Some((id, waited)) = take(server).await?
     {
-        let task = running.tasks.spawn(run(server.clone(), id.clone(), kind, waited));
+        let task = running.tasks.spawn(run(server.clone(), id, waited));
         running.jobs.insert(task.id(), id);
     }
     Ok(())
 }
 
 /// Takes the first job of the queue (the column `place` in `records.rs` has the same order), when fewer than
-/// `buildsAtOnce` run: the job, its kind, and how long it waited, in milliseconds. Only the queue of the one server with the
+/// `buildsAtOnce` run: the job, and how long it waited, in milliseconds. Only the queue of the one server with the
 /// lock of the folder `data` calls it, so no other one counts the jobs at the same time.
-async fn take(server: &GitBuild) -> sqlx::Result<Option<(JobId, JobKind, i64)>> {
+async fn take(server: &GitBuild) -> sqlx::Result<Option<(JobId, i64)>> {
     let most = i64::from(server.settings.limits.builds_at_once.get());
     let taken = sqlx::query!(
         r#"UPDATE jobs SET state = 'running', started_at = now()
@@ -123,54 +126,55 @@ async fn take(server: &GitBuild) -> sqlx::Result<Option<(JobId, JobKind, i64)>> 
                ORDER BY moved_at DESC NULLS LAST, queued_at, id LIMIT 1)
              AND state = 'queued'
              AND $1 > (SELECT COUNT(*) FROM jobs WHERE state = 'running')
-           RETURNING id AS "id: JobId", kind AS "kind: JobKind",
+           RETURNING id AS "id: JobId",
              (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS "waited!""#,
         most,
     );
     let taken = taken.fetch_optional(&server.store.database).await?;
-    Ok(taken.map(|taken| (taken.id, taken.kind, taken.waited)))
+    Ok(taken.map(|taken| (taken.id, taken.waited)))
 }
 
 /// Runs a job to its end, or until its server stops or a person stops it. An error is a row that did not get its end.
-async fn run(server: Arc<GitBuild>, id: JobId, kind: JobKind, waited: i64) -> Result<(), Failure> {
-    let log = Log::open(&server.store.database, &id).await?;
+async fn run(server: Arc<GitBuild>, id: JobId, waited: i64) -> Result<(), Failure> {
+    let log = Log::open(&server.store.database, id).await?;
     let news = log.news();
     let mut steps = Steps::new(log);
     steps.waited(waited);
-    steps.log.line(&format!("the {} has a place to run", kind.noun()));
-    let mut job = Job::open(&server.store.database, &id, kind).await?;
+    steps.log.line("the job has a place to run");
+    let job = server.store.job(id).await?.ok_or("the job has no row")?;
+    let mut does = Work::open(&server.store.database, &job).await?;
     let mut stopping = server.stopping.subscribe();
     // The end of this select drops the work, which kills its processes.
     let ended = tokio::select! {
-        ended = work(&server, &mut job, &mut steps) => Some(ended),
+        ended = work(&server, &mut does, &mut steps) => Some(ended),
         _ = stopping.wait_for(|stops| *stops) => None,
         // The row has its end: there is nothing to write.
-        () = show(&server, &id, &news) => return Ok(()),
+        () = show(&server, id, &news) => return Ok(()),
     };
     match ended {
-        Some(ended) if !*server.stopping.borrow() => end(&server, &id, job, ended, steps).await,
+        Some(ended) if !*server.stopping.borrow() => end(&server, &job, &does, ended, steps).await,
         _ => {
             steps.printed = false;
-            end_stopped(&server, &id, job, Why::Server, steps).await
+            end_stopped(&server, &job, &does, Why::Server, steps).await
         }
     }
 }
 
 /// Shows a job that runs in the database, each second. It ends when a person ended the row.
-async fn show(server: &GitBuild, id: &JobId, news: &News) {
+async fn show(server: &GitBuild, id: JobId, news: &News) {
     loop {
         match write(server, id, news).await {
             Ok(true) => {}
             Ok(false) => return,
             // The next write has the same lines.
-            Err(error) => eprintln!("aula-cloud error: the step of {}: {error}", id.key()),
+            Err(error) => eprintln!("aula-cloud error: the step of the job {id}: {error}"),
         }
         sleep(SHOW).await;
     }
 }
 
 /// Writes the step and the new lines of a job. It gives false, and writes nothing, when the job does not run.
-async fn write(server: &GitBuild, id: &JobId, news: &News) -> sqlx::Result<bool> {
+async fn write(server: &GitBuild, id: JobId, news: &News) -> sqlx::Result<bool> {
     let lines = news.lines();
     let count = lines.len();
     let mut change = server.store.database.begin().await?;
@@ -190,8 +194,8 @@ async fn write(server: &GitBuild, id: &JobId, news: &News) -> sqlx::Result<bool>
 }
 
 /// Does the work of a job: its end.
-async fn work(server: &Arc<GitBuild>, job: &mut Job, steps: &mut Steps) -> End {
-    match timeout(RUNNING, job.work(server, steps)).await {
+async fn work(server: &Arc<GitBuild>, does: &mut Work, steps: &mut Steps) -> End {
+    match timeout(RUNNING, does.work(server, steps)).await {
         Ok(Ok(())) => End { state: BuildState::Passed, errors: Vec::new() },
         Ok(Err(failure)) => {
             steps.printed = failure.printed;
@@ -201,35 +205,31 @@ async fn work(server: &Arc<GitBuild>, job: &mut Job, steps: &mut Steps) -> End {
             };
             End { state, errors: failure.errors }
         }
-        Err(_) => {
-            let noun = job.kind().noun();
-            let again = job.kind().again();
-            stopped(format!("the {noun} stopped: it ran for more than 60 minutes. {again}"))
-        }
+        Err(_) => stopped(format!("the job stopped: it ran for more than 60 minutes. {AGAIN}")),
     }
 }
 
-/// Ends the job `id`. When it does not run, its rows do not change.
+/// Ends `job`. When it does not run, its rows do not change.
 async fn end(
     server: &GitBuild,
-    id: &JobId,
-    mut job: Job,
+    job: &Job,
+    does: &Work,
     mut end: End,
     steps: Steps,
 ) -> Result<(), Failure> {
     let mut change = server.store.database.begin().await?;
     if end.state == BuildState::Passed
-        && let Err(errors) = job.take(&mut change).await?
+        && let Err(errors) = does.take(&mut change).await?
     {
         // A job that fails takes nothing.
         change.rollback().await?;
         change = server.store.database.begin().await?;
         end = End { state: BuildState::Failed, errors };
     }
-    let (times, news) = keep_end(server, &mut job, &end, steps).await?;
-    if write_end(&mut change, id, &job, &end, &news).await? {
+    let kept = keep_end(server, does, &end, steps).await?;
+    if write_end(&mut change, job.id, does, &end, &kept).await? {
         change.commit().await?;
-        tell_end(job.kind(), id, end.state, &end.errors, &times);
+        job.tell_end(end.state, &end.errors, &kept.times);
     }
     Ok(())
 }
@@ -243,7 +243,7 @@ async fn keep_logs(server: &GitBuild) -> Result<(), Failure> {
     );
     for id in ended.fetch_all(&server.store.database).await? {
         let mut text = Vec::new();
-        for line in log::rows(&server.store.database, &id, 0).await? {
+        for line in log::rows(&server.store.database, id, 0).await? {
             serde_json::to_writer(&mut text, &line)?;
             text.push(b'\n');
         }
@@ -265,9 +265,9 @@ async fn end_lost(server: &GitBuild, running: &mut Running) {
     }
     // The one that started first is the last one, so its next job is the first of the queue.
     let lost = async {
-        let known: Vec<_> = running.jobs.values().map(|id| id.key().to_owned()).collect();
-        sqlx::query!(
-            r#"SELECT id AS "id: JobId", kind AS "kind: JobKind" FROM jobs
+        let known: Vec<_> = running.jobs.values().map(|id| id.key()).collect();
+        sqlx::query_scalar!(
+            r#"SELECT id AS "id: JobId" FROM jobs
                WHERE state = 'running' AND id <> ALL($1)
                ORDER BY started_at DESC, id DESC"#,
             &known,
@@ -283,14 +283,15 @@ async fn end_lost(server: &GitBuild, running: &mut Running) {
         }
     };
     running.lost = false;
-    for row in lost {
+    for id in lost {
         let ended = async {
-            let job = Job::open(&server.store.database, &row.id, row.kind).await?;
-            let steps = Steps::new(Log::open(&server.store.database, &row.id).await?);
-            end_stopped(server, &row.id, job, Why::Lost, steps).await
+            let job = server.store.job(id).await?.ok_or("the job has no row")?;
+            let does = Work::open(&server.store.database, &job).await?;
+            let steps = Steps::new(Log::open(&server.store.database, id).await?);
+            end_stopped(server, &job, &does, Why::Lost, steps).await
         };
         if let Err(error) = ended.await {
-            eprintln!("aula-cloud error: the lost job {}: {}", row.id.key(), causes(&*error));
+            eprintln!("aula-cloud error: the lost job {id}: {}", causes(&*error));
             running.lost = true;
         }
     }
@@ -305,12 +306,12 @@ enum Why {
     Server,
 }
 
-/// Ends the job `id` as stopped, and puts a job with the same work at the top of the queue. When it does not run, it writes
+/// Ends `job` as stopped, and puts a job with the same work at the top of the queue. When it does not run, it writes
 /// nothing.
 async fn end_stopped(
     server: &GitBuild,
-    id: &JobId,
-    mut job: Job,
+    job: &Job,
+    does: &Work,
     why: Why,
     steps: Steps,
 ) -> Result<(), Failure> {
@@ -323,75 +324,71 @@ async fn end_stopped(
                AS "open!"
            FROM jobs WHERE id = $1 AND state = 'running'
            FOR UPDATE"#,
-        id.key(),
+        job.id.key(),
     )
     .fetch_optional(&mut *change)
     .await?;
     let Some(row) = row else { return Ok(()) };
-    let noun = job.kind().noun();
     let why = match why {
-        Why::Lost => format!("the server stopped, or it lost the {noun}"),
-        Why::Server => "the server stopped, for example in a deploy".to_owned(),
+        Why::Lost => "the server stopped, or it lost the job",
+        Why::Server => "the server stopped, for example in a deploy",
     };
     // A stop of the server is not a fault of the job, so it is not one of its `STALLED` times.
-    let next = ((!lost || row.stalled < STALLED) && row.open).then(|| job.next());
-    let says = match &next {
-        Some((_, starts)) => starts.clone(),
-        None => job.kind().again().to_owned(),
-    };
-    let end = stopped(format!("the {noun} stopped before it ended: {why}. {says}"));
-    let (times, news) = keep_end(server, &mut job, &end, steps).await?;
-    if !write_end(&mut change, id, &job, &end, &news).await? {
-        return Err(format!("the {noun} does not run").into());
+    let again = (!lost || row.stalled < STALLED) && row.open;
+    let says = if again { "Its work starts again by itself, in a new job." } else { AGAIN };
+    let end = stopped(format!("the job stopped before it ended: {why}. {says}"));
+    let kept = keep_end(server, does, &end, steps).await?;
+    if !write_end(&mut change, job.id, does, &end, &kept).await? {
+        return Err("the job does not run".into());
     }
-    if let Some((next, _)) = next {
-        sqlx::query!(
-            "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, moved_at, stalled, by_queue)
-             SELECT $1, kind, project, asked_by, platform, 'queued', now(), now(), now(), $3, TRUE
-             FROM jobs WHERE id = $2",
-            next.key(),
-            id.key(),
-            row.stalled + i64::from(lost),
-        )
-        .execute(&mut *change)
-        .await?;
-        job.write_next(&mut change, id, &next).await?;
-        let mut log = Log::new();
-        log.step(QUEUE);
-        log::write(&mut change, &next, log.news().lines()).await?;
+    if again {
+        job.again_by_queue(&mut change, row.stalled + i64::from(lost)).await?;
     }
     change.commit().await?;
-    tell_end(job.kind(), id, end.state, &end.errors, &times);
+    job.tell_end(end.state, &end.errors, &kept.times);
     Ok(())
 }
 
-/// Puts the files of the end of a job in the bucket: the times of its steps, and the last lines of its log.
+/// What the end of a job has outside its table.
+struct Kept {
+    /// The hash of its result file.
+    result: String,
+    warnings: i64,
+    times: Vec<StepTime>,
+    /// The last lines of its log.
+    news: News,
+}
+
+/// Puts the result file of the end of a job in the bucket.
 async fn keep_end(
     server: &GitBuild,
-    job: &mut Job,
+    does: &Work,
     End { state, errors }: &End,
     steps: Steps,
-) -> Result<(Vec<StepTime>, News), Failure> {
+) -> Result<Kept, Failure> {
     let (times, log) = steps.end(*state == BuildState::Failed, errors);
-    job.keep(&server.store.bucket, errors, &times).await?;
-    Ok((times, log.news()))
+    let (errors, warnings) = (errors.clone(), does.warnings().to_vec());
+    let count = i64::try_from(warnings.len())?;
+    let result = BuildResult { errors, warnings, steps: times.clone() };
+    let result = result.keep(&server.store.bucket).await?;
+    Ok(Kept { result, warnings: count, times, news: log.news() })
 }
 
 /// Ends the rows of the job `id`, and writes the last lines of its log. When the job does not run, it writes nothing and
 /// gives `false`, so the first end stays.
 async fn write_end(
     change: &mut PgConnection,
-    id: &JobId,
-    job: &Job,
+    id: JobId,
+    does: &Work,
     End { state, errors }: &End,
-    news: &News,
+    Kept { result, warnings, news, .. }: &Kept,
 ) -> Result<bool, Failure> {
     let column = serde_json::to_value(state)?;
     let error = errors.first().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next()).map(log::plain);
     // The step of a lost job is in its row.
     let ended = sqlx::query!(
-        "UPDATE jobs SET state = $1, error = $2,
+        "UPDATE jobs SET state = $1, error = $2, result = $5, warnings = $6,
            step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($3, step) END,
            ended_at = now()
          WHERE id = $4 AND state = 'running'",
@@ -399,11 +396,13 @@ async fn write_end(
         error,
         news.step(),
         id.key(),
+        result,
+        warnings,
     );
     if ended.execute(&mut *change).await?.rows_affected() == 0 {
         return Ok(false);
     }
-    job.end(change, id, *state).await?;
+    does.end(change, id, *state).await?;
     log::write(change, id, news.lines()).await?;
     Ok(true)
 }

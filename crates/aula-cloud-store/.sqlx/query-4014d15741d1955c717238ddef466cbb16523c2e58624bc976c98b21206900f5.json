@@ -1,38 +1,38 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: ExportId\", site AS \"site!\", video, narrator, height, fps, captions\n               FROM exports JOIN builds ON builds.job = build WHERE exports.job = $1",
+  "query": "SELECT build AS \"build: JobId\", video, title, narrator, height, fps, captions, COALESCE(\n                         (SELECT 'v' || number FROM versions WHERE versions.project = jobs.project\n                           AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main'),\n                         (SELECT name FROM drafts WHERE drafts.project = jobs.project AND drafts.branch = builds.branch),\n                         builds.branch) AS \"version!\"\n                       FROM exports JOIN builds ON builds.job = build JOIN jobs ON jobs.id = build WHERE exports.job = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id: ExportId",
-        "type_info": "Text",
+        "name": "build: JobId",
+        "type_info": "Int8",
         "origin": {
           "Table": {
             "table": "exports",
-            "name": "id"
+            "name": "build"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "site!",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "builds",
-            "name": "site"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
         "name": "video",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "exports",
             "name": "video"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "title"
           }
         }
       },
@@ -79,22 +79,29 @@
             "name": "captions"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "version!",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Int8"
       ]
     },
     "nullable": [
       false,
-      true,
       false,
       false,
       false,
       false,
-      false
+      false,
+      false,
+      null
     ]
   },
-  "hash": "ac099936cfef9cd907cc41ff76577bf21c067cf69dab761a061ce41a71db7d43"
+  "hash": "4014d15741d1955c717238ddef466cbb16523c2e58624bc976c98b21206900f5"
 }

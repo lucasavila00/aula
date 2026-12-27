@@ -1,7 +1,8 @@
 //! The MP4 files: the tool `export`, the tab Downloads, the download and the activity. No file is made here: the test of the
 //! web app (`packages/web-tests/tests/cloud.spec.ts`) makes one.
 
-use aula_cloud_store::exports::ExportId;
+use aula_cloud_store::exports;
+use aula_cloud_store::jobs::JobId;
 
 use super::strangers::Finance;
 use super::*;
@@ -15,35 +16,31 @@ fn text(answer: &Value) -> &str {
     answer["content"][0]["text"].as_str().unwrap()
 }
 
-/// The id of the file in an answer of the tool.
-fn id_of(answer: &Value) -> String {
-    let (_, id) = text(answer).split_once("the file ").unwrap();
-    id.split(' ').next().unwrap().to_owned()
+/// The job of the file in an answer of the tool.
+fn job_in(answer: &Value) -> i64 {
+    let (_, job) = text(answer).split_once("the file of job ").unwrap();
+    job.split(' ').next().unwrap().parse().unwrap()
 }
 
 impl Install {
-    /// The agent of Ana asks for a file of the published video: its id.
-    async fn asks(&self) -> String {
+    /// The agent of Ana asks for a file of the published video: its job.
+    async fn asks(&self) -> i64 {
         self.asks_for(json!({})).await
     }
 
-    /// The agent of Ana asks for a file of the video Bonds with `options`: its id.
-    async fn asks_for(&self, options: Value) -> String {
+    /// The agent of Ana asks for a file of the video Bonds with `options`: its job.
+    async fn asks_for(&self, options: Value) -> i64 {
         let mut input = json!({ "address": "acme/finance", "video": "bonds" });
         input.as_object_mut().unwrap().extend(options.as_object().unwrap().clone());
         let asked = self.tool("export", input).await;
         assert_ne!(asked["isError"], true, "{asked}");
-        id_of(&asked)
+        job_in(&asked)
     }
 
-    /// Ends the work on each file as the queue does, and gives the file `id` its bytes.
-    async fn makes_file(&self, id: &str) {
-        let id: ExportId = sqlx::query_scalar("SELECT id FROM exports WHERE id = $1")
-            .bind(id)
-            .fetch_one(&self.server.store.database)
-            .await
-            .unwrap();
-        self.server.store.bucket.put(&id.file(), b"the film".to_vec().into()).await.unwrap();
+    /// Ends the work on each file as the queue does, and gives the file of the job `job` its bytes.
+    async fn makes_file(&self, job: i64) {
+        let file = exports::file(JobId::of(job));
+        self.server.store.bucket.put(&file, b"the film".to_vec().into()).await.unwrap();
         self.sql(
             "UPDATE jobs SET state = 'passed', started_at = '2026-12-27T10:00:00Z', ended_at = '2026-12-27T10:02:05Z' WHERE kind = 'export';
              UPDATE exports SET size = 84000000, expires_at = '2255-01-03T10:00:00Z'",
@@ -51,9 +48,9 @@ impl Install {
         .await;
     }
 
-    /// The state of the tool for a file.
-    async fn state(&self, id: &str) -> Value {
-        self.tool("export", json!({ "address": "acme/finance", "id": id })).await
+    /// The state of the tool for the file of the job `job`.
+    async fn state(&self, job: i64) -> Value {
+        self.tool("export", json!({ "address": "acme/finance", "job": job })).await
     }
 
     /// The rows of the tab.
@@ -70,10 +67,10 @@ impl Install {
 }
 
 impl Finance {
-    /// A file that is ready: its id.
-    pub async fn film(&self) -> String {
+    /// A file that is ready: its job.
+    pub async fn film(&self) -> i64 {
         let id = self.install.asks().await;
-        self.install.makes_file(&id).await;
+        self.install.makes_file(id).await;
         id
     }
 }
@@ -86,18 +83,14 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(install.files("").await, Vec::<Value>::new());
 
     let id = install.asks().await;
-    let of = format!("the file {id} (\"Bonds\", v1, Nova, 1080p, 60 fps)");
-    let call = format!("call export with only the address acme/finance and the id {id}");
+    let of = format!("the file of job {id} (\"Bonds\", v1, Nova, 1080p, 60 fps)");
+    let call = format!("call export with only the address acme/finance and the job {id}");
     let again = format!("For its state, {call}, after about 30 seconds.");
-    let new = format!(
-        "For a new file, call export with the address acme/finance, the video bonds, the commit {} and the same options, and no id.",
-        finance.main
-    );
-    let state = install.state(&id).await;
+    let state = install.state(id).await;
     assert_eq!(text(&state), format!("waits: {of} has the place 1 in the queue. {again}"));
     let files = install.files("").await;
     let row = json!({
-        "id": id, "video": "bonds", "title": "Bonds", "commit": finance.main, "version": "v1",
+        "job": id, "video": "bonds", "title": "Bonds", "commit": finance.main, "version": "v1",
         "narrator": "nova", "height": 1080, "fps": 60, "captions": "track",
         "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
         "askedAt": files[0]["askedAt"], "time": files[0]["time"],
@@ -114,12 +107,12 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     install
         .sql("UPDATE jobs SET state = 'running', started_at = now(), percent = 40 WHERE kind = 'export'")
         .await;
-    assert_eq!(text(&install.state(&id).await), format!("runs, 40%: {of}. {again}"));
+    assert_eq!(text(&install.state(id).await), format!("runs, 40%: {of}. {again}"));
     let runs = json!({ "kind": "runs", "percent": 40 });
     assert_eq!(install.files("").await[0]["state"], runs);
 
-    install.makes_file(&id).await;
-    let state = install.state(&id).await;
+    install.makes_file(id).await;
+    let state = install.state(id).await;
     let (ready, link) = text(&state).split_once('\n').unwrap();
     let says = format!(
         "ready, 84 MB: {of}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for 15 minutes. For a new link, {call}: the file is there until 2255-01-03 10:00 UTC."
@@ -150,8 +143,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
 
     // A file that the bucket does not have, and a file after its last day.
     let expired = async || {
-        let state = install.state(&id).await;
-        let why = format!("expired: {of} is not there any more. {new}");
+        let state = install.state(id).await;
+        let why =
+            format!("expired: {of} is not there any more. For a new file, call retry with {id}.");
         assert_eq!((&state["isError"], text(&state)), (&json!(true), &*why));
         assert_eq!(install.files("").await[0]["state"], json!({ "kind": "expired" }));
         let (status, page) = install.get(&format!("{DOWNLOADS}/{id}")).await;
@@ -175,7 +169,7 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
     let id = finance.film().await;
     install.sql("UPDATE exports SET size = 8").await;
     let link = async || {
-        let state = install.state(&id).await;
+        let state = install.state(id).await;
         let link = text(&state).lines().last().unwrap().to_owned();
         link.strip_prefix("http://app.test").unwrap().to_owned()
     };
@@ -224,12 +218,13 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
 
     // A link after its end, and the link of a file that is expired.
     let ended = "This link is no longer valid. Ask for a new one in the chat.\n";
-    let file: ExportId = sqlx::query_scalar("SELECT id FROM exports")
-        .fetch_one(&install.server.store.database)
-        .await
-        .unwrap();
-    let late = download_url(&install.server, &*install.project("finance").await, &file, Utc::now())
-        .unwrap();
+    let late = download_url(
+        &install.server,
+        &*install.project("finance").await,
+        JobId::of(id),
+        Utc::now(),
+    )
+    .unwrap();
     let (status, bytes, _) = get(late.strip_prefix("http://app.test").unwrap(), &[]).await;
     assert_eq!((status, &*bytes), (StatusCode::GONE, ended));
     // The new link is of the same file.
@@ -253,7 +248,7 @@ async fn a_request_that_is_wrong_makes_no_file() {
         input
     };
     let gives_one =
-        "export refused: give video for a file, or id for the state of a file, one of the two";
+        "export refused: give video for a file, or job for the state of a file, one of the two";
     let refused = [
         (with(json!({ "height": 1440 })), NO_4K.to_owned()),
         (with(json!({ "height": 2160 })), NO_4K.to_owned()),
@@ -263,11 +258,11 @@ async fn a_request_that_is_wrong_makes_no_file() {
             "export refused: height is 720 or 1080, not 480".to_owned(),
         ),
         (with(json!({ "fps": 24 })), "export refused: fps is 30 or 60, not 24".to_owned()),
-        (with(json!({ "id": "a" })), gives_one.to_owned()),
+        (with(json!({ "job": 7000 })), gives_one.to_owned()),
         (json!({ "address": "acme/finance" }), gives_one.to_owned()),
         (
-            json!({ "address": "acme/finance", "id": "a" }),
-            "export refused: acme/finance has no file a".to_owned(),
+            json!({ "address": "acme/finance", "job": 7000 }),
+            "export refused: job 7000 makes no file of acme/finance".to_owned(),
         ),
         (
             with(json!({ "video": "none" })),
@@ -299,15 +294,15 @@ async fn a_request_that_is_wrong_makes_no_file() {
     let asked = install.tool("export", with(options)).await;
     let of = "(\"Bonds\", second, Dora, 720p, 30 fps, captions in the picture)";
     assert!(text(&asked).contains(of), "{asked}");
-    let first = id_of(&asked);
+    let first = job_in(&asked);
     let second = install.asks().await;
     let ids = |files: Vec<Value>| -> Vec<_> {
-        files.iter().map(|file| file["id"].as_str().unwrap().to_owned()).collect()
+        files.iter().map(|file| file["job"].as_i64().unwrap()).collect()
     };
-    assert_eq!(ids(install.files("").await), [&*second, &first]);
-    assert_eq!(ids(install.files("?video=bonds").await), [&*second, &first]);
-    assert_eq!(ids(install.files("?video=loans").await), Vec::<String>::new());
-    assert_eq!(ids(install.files(&format!("?file={first}")).await), [&*first]);
+    assert_eq!(ids(install.files("").await), [second, first]);
+    assert_eq!(ids(install.files("?video=bonds").await), [second, first]);
+    assert_eq!(ids(install.files("?video=loans").await), Vec::<i64>::new());
+    assert_eq!(ids(install.files(&format!("?file={first}")).await), [first]);
     // The project of a file is a part of its link.
     let (_, props) = install.page("/acme/projects/empty/downloads").await;
     assert_eq!(props["downloads"]["items"], json!([]));
@@ -340,7 +335,7 @@ async fn equal_requests_have_one_file() {
         .sql("UPDATE jobs SET state = 'running', started_at = now() WHERE kind = 'export'")
         .await;
     assert_eq!(install.asks().await, id);
-    install.makes_file(&id).await;
+    install.makes_file(id).await;
     assert_eq!(install.asks_for(of_draft()).await, id);
     assert_eq!(jobs().await, 1);
     // The activity shows the five requests as one row, because they are the same action.
@@ -350,7 +345,7 @@ async fn equal_requests_have_one_file() {
     assert_eq!(asked["times"], 5);
 
     // Each option, another video and another version of aula make another file.
-    let mut ids = vec![id.clone()];
+    let mut ids = vec![id];
     for other in [
         json!({ "narrator": "dora" }),
         json!({ "height": 720 }),
@@ -373,8 +368,8 @@ async fn equal_requests_have_one_file() {
 
     // A file that is stopped does not answer an equal request.
     let small = install.asks_for(json!({ "height": 720 })).await;
-    let body = json!({ "address": "finance", "file": small, "back": DOWNLOADS });
-    assert_eq!(install.act("download/stop", body).await.0, SEE);
+    let body = json!({ "job": small, "back": DOWNLOADS });
+    assert_eq!(install.act("job/stop", body).await.0, SEE);
     let again = install.asks_for(json!({ "height": 720 })).await;
     assert_ne!(again, small);
     assert_eq!(install.asks_for(json!({ "height": 720 })).await, again);
@@ -388,43 +383,50 @@ async fn the_files_are_jobs_of_the_queue() {
     install.agent().await;
     let first = install.asks().await;
     let second = install.asks_for(json!({ "fps": 30 })).await;
-    let body = |file: &str| json!({ "address": "finance", "file": file, "back": DOWNLOADS });
+    let body = |job: i64| json!({ "job": job, "back": DOWNLOADS });
     let states = async || -> Vec<Value> {
         install.files("").await.iter().map(|file| file["state"].clone()).collect()
     };
     let waits = |place: i64| json!({ "kind": "waits", "place": place });
     assert_eq!(states().await, [waits(2), waits(1)]);
-    let moved = install.act("download/move-to-top", body(&second)).await;
+    let moved = install.act("job/move-to-top", body(second)).await;
     assert_eq!(moved, (SEE, json!(DOWNLOADS)));
     assert_eq!(states().await, [waits(1), waits(2)]);
-    assert_eq!(install.act("download/stop", body(&second)).await, (SEE, json!(DOWNLOADS)));
+    assert_eq!(install.act("job/stop", body(second)).await, (SEE, json!(DOWNLOADS)));
     let stopped = json!({ "kind": "failed", "error": format!("stopped by {ANA}") });
     assert_eq!(states().await, [stopped.clone(), waits(1)]);
-    let failed = install.state(&second).await;
+    let failed = install.state(second).await;
     assert_eq!(failed["isError"], true);
-    let says =
-        format!(": stopped by {ANA}. For a new file, call export with the address acme/finance,");
+    let says = format!(": stopped by {ANA}. To do it again, call retry with {second}.");
     assert!(text(&failed).contains(&says), "{failed}");
 
     // The agent stops the other file. A second stop changes nothing.
     let third = install.asks_for(json!({ "captions": "off" })).await;
-    let of = format!("the file {third} (\"Bonds\", v1, Nova, 1080p, 60 fps, no captions)");
-    let new = format!(
-        "For a new file, call export with the address acme/finance, the video bonds, the commit {} and the same options, and no id.",
-        finance.main
-    );
-    let stop = || install.tool("stop", json!({ "id": third }));
-    assert_eq!(text(&stop().await), format!("stopped: {of}. {new}"));
+    let title = "MP4 file of Bonds, v1, Nova, 1080p, 60 fps, no captions";
+    let stop = |job: i64| install.tool("stop", json!({ "job": job }));
+    let says = format!("stopped: job {third} ({title}). To do it again, call retry with {third}.");
+    assert_eq!(text(&stop(third).await), says);
     assert_eq!(states().await, [stopped.clone(), stopped.clone(), waits(1)]);
-    let again = format!(
-        "nothing changed: the work on this file ended before. failed: {of}: stopped by {ANA}. {new}"
-    );
-    assert_eq!(text(&stop().await), again);
-    let none = install.tool("stop", json!({ "id": "a" })).await;
+    let again = format!("job {third} ended before: stopped by {ANA}. Nothing changed.");
+    assert_eq!(text(&stop(third).await), again);
+    let none = stop(7000).await;
     let says = (&none["isError"], text(&none));
-    assert_eq!(says, (&json!(true), "there is no build and no file a"));
+    assert_eq!(says, (&json!(true), "there is no job 7000 in the projects that you can read"));
 
-    // A server stopped in the middle of the work: the same file has a new job. A file of its video is not in the bucket.
+    // Retry of the agent makes a new job. The one that waits is not retried.
+    let retry = |job: i64| install.tool("retry", json!({ "job": job }));
+    let retried = retry(third).await;
+    let (_, new) = text(&retried).split_once("job ").unwrap();
+    let new: i64 = new.split(' ').next().unwrap().parse().unwrap();
+    let says = format!("job {new} does the work of job {third} again ({title}). For its state,");
+    assert!(new > third && text(&retried).starts_with(&says), "{retried}");
+    let why = format!("retry refused: job {new} is not ended: retry it when it ends");
+    assert_eq!(text(&retry(new).await), why);
+    let why = format!("retry refused: job {new} does the work of job {third} again");
+    assert_eq!(text(&retry(third).await), why);
+    stop(new).await;
+
+    // A server stopped in the middle of the work: a new job makes the same file. A file of its video is not in the bucket.
     install
         .sql("UPDATE jobs SET state = 'running', started_at = now(), percent = 40 WHERE kind = 'export' AND state = 'queued'")
         .await;
@@ -450,8 +452,13 @@ async fn the_files_are_jobs_of_the_queue() {
     let jobs = "SELECT state FROM jobs WHERE kind = 'export' ORDER BY created_at, queued_at";
     let jobs: Vec<String> =
         sqlx::query_scalar(jobs).fetch_all(&install.server.store.database).await.unwrap();
-    assert_eq!(jobs, ["stopped", "stopped", "stopped", "stopped"]);
-    let files = install.files(&format!("?file={first}")).await;
+    assert_eq!(jobs, ["stopped", "stopped", "stopped", "stopped", "stopped"]);
+    let of_first = install.files(&format!("?file={first}")).await;
+    let again = "the job stopped before it ended: the server stopped, or it lost the job. Its work starts again by itself, in a new job.";
+    assert_eq!(of_first[0]["state"], json!({ "kind": "failed", "error": again }));
+    // The list has only the new one.
+    let files = install.files("").await;
+    assert!(files.iter().all(|file| file["job"] != first));
     let error = "the work stopped: the bucket has no file gone.wav";
     assert_eq!(files[0]["state"], json!({ "kind": "failed", "error": error }));
 }

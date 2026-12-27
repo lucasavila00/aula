@@ -233,7 +233,7 @@ impl View {
     pub fn row_of(project: &Project, build: &Build) -> BuildRow {
         let Project { org, address, name, .. } = project;
         BuildRow {
-            id: build.name(&project.path()),
+            job: build.id.key(),
             org: org.to_string(),
             address: address.to_string(),
             project_name: name.clone(),
@@ -305,6 +305,7 @@ impl Server {
             ShownBuild::Ended(build) => (build, build.step.clone()),
         };
         Some(Check {
+            job: shown.id.key(),
             commit: shown.commit.clone(),
             n: shown.n,
             state: shown.state,
