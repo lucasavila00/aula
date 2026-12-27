@@ -1566,21 +1566,6 @@ interface tts {
   read-speech: func(bytes: list<u8>) -> result<sentence-speech, diagnostic>;
 }
 
-/// The music bed: looped stems under the narration. The program makes the music (crates/aula-stage/src/music.rs).
-interface music {
-  use types.{diagnostic};
-  use site.{pinned-file};
-
-  /// A bed of the track `track`: its name (`major-125: pulse-2 piano-0 pad-1 bass-1`) and the
-  /// file of the take of each instrument, in the order of the instruments of the track.
-  record bed-pick { name: string, files: list<pinned-file> }
-
-  /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
-  /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the
-  /// library.
-  pick-bed: func(track: string, seed: string) -> result<bed-pick, diagnostic>;
-}
-
 /// The files of a site of `aula build` (crates/aula-site): every file and every path
 /// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes
 /// the files, and writes the paths into the site list; the page reads them and never
@@ -1639,6 +1624,5 @@ world aula {
   import host;
   export engine;
   export tts;
-  export music;
   export site;
 }

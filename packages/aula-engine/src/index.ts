@@ -99,7 +99,6 @@ export { getCatalogMemoized } from "./run-engine.ts";
 export { getEngine, getEngineMemoized } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
-export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
 export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
 export type {

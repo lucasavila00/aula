@@ -56,7 +56,7 @@ impl Checking {
                 Err(problems) => stopped(problems),
             });
         }
-        let loaded = self.load_one(id, plan.chapters.clone())?;
+        let loaded = self.load_one(&selected, plan.chapters.clone())?;
         let count = loaded.last_chapter();
         let chapters = plan.chapters.unwrap_or_else(|| (0..=count).collect());
         let check = ChaptersToCheck {
