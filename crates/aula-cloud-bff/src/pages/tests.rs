@@ -40,6 +40,7 @@ use crate::web_app::WebApp;
 
 mod archived;
 mod code;
+mod downloads;
 mod faults;
 mod git;
 mod routes;
@@ -2482,6 +2483,7 @@ async fn each_page_has_a_title() {
         ("/projects/finance", "Finance course · aula-cloud"),
         ("/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),
         ("/projects/finance/history", "History · Finance course · aula-cloud"),
+        ("/projects/finance/downloads", "Downloads · Finance course · aula-cloud"),
         ("/projects/finance/settings", "Settings · Finance course · aula-cloud"),
         ("/projects/finance/tree", "Code · Finance course · aula-cloud"),
         ("/projects/finance/builds", "Builds · Finance course · aula-cloud"),

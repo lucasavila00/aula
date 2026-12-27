@@ -23,8 +23,8 @@ use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
-    Visitor, WebApp, actions, activity, build_log, builds, code, drafts, history, people, playlist,
-    projects, video,
+    Visitor, WebApp, actions, activity, build_log, builds, code, downloads, drafts, history,
+    people, playlist, projects, video,
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
@@ -60,6 +60,7 @@ impl Routes {
             BUILDS: page_handler(builds::builds),
             ACTIVITY: page_handler(activity::activity),
             PEOPLE: page_handler(people::people),
+            DOWNLOADS: page_handler(downloads::downloads),
             COMMIT_VIDEO: page_handler(video::commit_video),
             WATCH: page_handler(video::watch),
 
@@ -86,6 +87,9 @@ impl Routes {
             STOP_BUILD: action_handler(actions::stop),
             RESTART_BUILD: action_handler(actions::restart),
             MOVE_BUILD_TO_TOP: action_handler(actions::move_to_top),
+            SHOW_DOWNLOADS: action_handler(downloads::show),
+            STOP_DOWNLOAD: action_handler(downloads::stop),
+            MOVE_DOWNLOAD_TO_TOP: action_handler(downloads::move_to_top),
             SET_CODE_MODE: action_handler(actions::code_mode),
             SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
             SIGN_OUT: action_handler(session::sign_out),
@@ -94,6 +98,7 @@ impl Routes {
             APP_FILE: endpoint_handler(web_app::file),
             CDN_FILE: endpoint_handler(cdn::file),
             RAW_CODE: endpoint_handler(code::raw),
+            DOWNLOAD: endpoint_handler(downloads::file),
             BUILD_LOG: endpoint_handler(build_log::lines),
             RAW_BUILD_LOG: endpoint_handler(build_log::raw),
             LOGIN: endpoint_handler(session::login),

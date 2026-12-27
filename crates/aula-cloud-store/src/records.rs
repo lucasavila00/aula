@@ -125,6 +125,7 @@ impl<'a> ShownBuild<'a> {
 }
 
 /// The column `state` of `jobs`: the text of a `BuildState`.
+#[derive(Debug)]
 pub struct StateColumn(BuildState);
 
 impl Type<Postgres> for StateColumn {

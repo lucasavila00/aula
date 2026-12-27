@@ -86,6 +86,7 @@ mod card;
 mod cdn;
 mod comments;
 mod embed;
+mod exports;
 mod git;
 mod git_build;
 mod grants;

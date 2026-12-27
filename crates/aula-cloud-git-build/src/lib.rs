@@ -59,6 +59,7 @@ use tokio::sync::watch;
 
 pub mod checks;
 mod drafts;
+mod exporting;
 mod jobs;
 mod making;
 mod players;

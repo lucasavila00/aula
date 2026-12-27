@@ -105,7 +105,7 @@ impl Failure {
 
     /// A failure of the server or of its network.
     pub fn stopped(error: impl fmt::Display) -> Self {
-        let errors = vec![Finding::text(format!("the build stopped: {error}"))];
+        let errors = vec![Finding::text(format!("the work stopped: {error}"))];
         Self { state: State::Stopped, errors, printed: false }
     }
 

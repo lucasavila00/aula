@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT n, step FROM job_log WHERE job = $1 ORDER BY n DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "job_log",
+            "name": "n"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "step",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "job_log",
+            "name": "step"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "31a28dd13a3372567b9d2af9b163fcfce91d7e789391c46f1951b6a6abf87d37"
+}

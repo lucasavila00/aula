@@ -104,6 +104,14 @@ aula_inertia::routes! {
         action "/actions/build/restart" => RESTART_BUILD(body: RestartBuild);
         action "/actions/build/move-to-top" => MOVE_BUILD_TO_TOP(body: BuildAction);
 
+        // The MP4 files of the videos.
+        page "/projects/{address}/downloads"
+            => DOWNLOADS(path: ProjectPath, query: DownloadsQuery) -> DownloadsProps;
+        get "/projects/{address}/downloads/{file}" => DOWNLOAD(path: DownloadPath);
+        action "/actions/downloads/show" => SHOW_DOWNLOADS(body: ShowDownloads);
+        action "/actions/download/stop" => STOP_DOWNLOAD(body: DownloadAction);
+        action "/actions/download/move-to-top" => MOVE_DOWNLOAD_TO_TOP(body: DownloadAction);
+
         // The comments and the threads.
         action "/actions/comment/write" => WRITE_COMMENT(body: WriteComment);
         action "/actions/comment/close" => CLOSE_COMMENT(body: CloseComment);

@@ -296,6 +296,27 @@ pub struct ShowBuilds {
     pub cursor: Option<String>,
 }
 
+/// Shows another page of the MP4 files of a project. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowDownloads {
+    pub address: String,
+    /// The query of the page.
+    pub query: DownloadsQuery,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
+/// Stops the work on an MP4 file, or puts a file that waits at the top of the queue. A file that is ready or failed stays as it
+/// is.
+#[derive(Deserialize, TS)]
+pub struct DownloadAction {
+    pub address: String,
+    /// The id of the file.
+    pub file: String,
+    /// The page to show again.
+    pub back: String,
+}
+
 /// Shows another page of the warnings of a build. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowWarnings {
@@ -415,6 +436,7 @@ components! {
     "People": PeopleProps,
     "Build": BuildProps,
     "History": HistoryProps,
+    "Downloads": DownloadsProps,
     "ProjectSettings": ProjectSettingsProps,
     "Version": VersionProps => code_once,
     "Video": VideoProps,
@@ -524,6 +546,24 @@ pub struct VideoQuery {
     /// Where the video starts (ADR 57): `<chapter id>.<number>` is a paragraph, and `<chapter id>` is the start
     /// of the chapter.
     pub at: Option<String>,
+}
+
+/// The query of the page of the MP4 files of a project. With no query, the page has all of them.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct DownloadsQuery {
+    /// Only the files of this video, by its id.
+    pub video: Option<String>,
+    /// Only the file with this id.
+    pub file: Option<String>,
+}
+
+/// The path of an MP4 file of a project.
+#[derive(Deserialize, Serialize, TS)]
+pub struct DownloadPath {
+    pub address: String,
+    /// The id of the file.
+    pub file: String,
 }
 
 /// The changes of the files between two commits. The git + build server makes them, and a page shows them.
@@ -763,6 +803,53 @@ data! {
         /// The time of the end of the build, or of this answer while it runs. In milliseconds, as `at`.
         pub until: i64,
     }
+    /// An MP4 file that a person asked for, or their agent.
+    pub struct DownloadRow {
+        /// Its id: a UUID.
+        pub id: String,
+        /// The id of the video.
+        pub video: String,
+        /// The title of the video.
+        pub title: String,
+        /// The commit of the video.
+        pub commit: String,
+        /// `v12`, or the name of the draft.
+        pub version: String,
+        /// The id of the voice.
+        pub narrator: String,
+        /// The lines of the picture.
+        pub height: i64,
+        /// The frames of a second.
+        pub fps: i64,
+        pub captions: Captions,
+        /// The options for a person: `George, 1080p, 60 fps`.
+        pub options: String,
+        /// The email of the person.
+        pub person: String,
+        pub platform: Platform,
+        /// ISO 8601.
+        pub asked_at: String,
+        /// `asked_at` as relative text: `5 min ago`.
+        pub time: String,
+        pub state: DownloadState,
+    }
+    /// The state of an MP4 file.
+    #[serde(tag = "kind", rename_all_fields = "camelCase")]
+    pub enum DownloadState {
+        /// `place`: 1 for the next one that starts.
+        Waits { place: i64 },
+        /// `percent` of the work is done. Null: the work did not start to draw.
+        Runs { percent: Option<i64> },
+        /// `error` is why, in one line.
+        Failed { error: String },
+        /// `size` is for a person: `84 MB`. The file is at `href` until the time `until` (ISO 8601).
+        Ready { size: String, until: String, href: String },
+        /// The file is not there any more.
+        Expired,
+    }
+    /// Where the captions of an MP4 file are: in a track that the viewer turns on and off, in the picture, or not in the file.
+    #[derive(Copy, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
+    pub enum Captions { Track, Picture, Off }
     /// A build row of the lists.
     pub struct BuildRow {
         /// `<main address>@<commit>/<n>`.
@@ -801,9 +888,9 @@ data! {
     }
     /// The builds of all the projects that are not ended.
     pub struct BuildQueue {
-        /// How many builds can run at the same time.
+        /// How many jobs can run at the same time.
         pub places: u32,
-        /// How many builds run.
+        /// How many places are in use: by the builds that run, and by the exports of MP4 files.
         pub in_use: usize,
         /// Those that run, then those that wait, in the order in which they start.
         pub builds: Vec<QueuedBuild>,
@@ -1437,6 +1524,17 @@ data! {
         pub head: PageHead,
         pub project: ProjectHead,
         pub versions: Vec<VersionRow>,
+    }
+    /// The Downloads tab: the MP4 files that people asked for, newest first.
+    pub struct DownloadsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        pub project: ProjectHead,
+        /// The query of the page.
+        pub query: DownloadsQuery,
+        /// The title of the video of the query. Null: the query has no video.
+        pub title: Option<String>,
+        pub downloads: PageAfter<DownloadRow>,
     }
     /// The Settings tab: what a person changes of the project. `bar.level` says what they can change.
     pub struct ProjectSettingsProps {

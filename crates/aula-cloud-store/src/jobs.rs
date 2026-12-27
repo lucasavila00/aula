@@ -1,16 +1,17 @@
 //! The rows of `jobs`: the queue of the git + build server. A row says who asked for a job, its place, its state and its times.
-//! The table of its kind has the rest: `builds` for a build. `docs/adr/39-cloud-build-states.md` has the states.
+//! The table of its kind has the rest: `builds` for a build, and `exports` for an export. `docs/adr/39-cloud-build-states.md` has the states.
 
 use aula_cloud_contract::BuildState;
 use aula_contract::Finding;
 use serde_json::json;
 use sqlx::{PgConnection, Result};
+use uuid::Uuid;
 
 use crate::activity::Actor;
 use crate::projects::ProjectId;
 use crate::stored::StepTime;
 
-/// The id of a job. That of a build is `<project id>@<commit>/<n>`. It is only for the database and the log of the
+/// The id of a job. That of a build is `<project id>@<commit>/<n>`, and that of an export is a UUID. It is only for the database and the log of the
 /// server, so it has no `Display`: `Build::name` is for people and agents.
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
@@ -20,6 +21,11 @@ impl JobId {
     /// The id of the build `n` of the commit `commit`.
     pub fn of_build(project: &ProjectId, commit: &str, n: i64) -> Self {
         Self(format!("{}@{commit}/{n}", project.key()))
+    }
+
+    /// The id of a new job of an export.
+    pub fn of_export() -> Self {
+        Self(Uuid::new_v4().to_string())
     }
 
     /// The id as the database and the log have it.
@@ -34,6 +40,8 @@ impl JobId {
 pub enum JobKind {
     /// The site of a commit: a row of `builds`.
     Build,
+    /// The MP4 file of a video: a row of `exports`.
+    Export,
 }
 
 impl JobKind {
@@ -41,6 +49,15 @@ impl JobKind {
     pub const fn noun(self) -> &'static str {
         match self {
             Self::Build => "build",
+            Self::Export => "export",
+        }
+    }
+
+    /// What a person does to get a job of this kind again.
+    pub const fn again(self) -> &'static str {
+        match self {
+            Self::Build => "Retry the build.",
+            Self::Export => "Ask for the file again.",
         }
     }
 }

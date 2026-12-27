@@ -11,6 +11,7 @@ pub mod build_log;
 pub mod builds;
 pub mod changes;
 pub mod code;
+pub mod downloads;
 pub mod drafts;
 pub mod history;
 mod listed;
@@ -27,7 +28,9 @@ use std::sync::Arc;
 use aula_cloud_contract::{ErrorProps, LOGIN, PageHead};
 use aula_inertia::{App, Fault, Reply, away, failure};
 use aula_site::escape_html;
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
 use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
@@ -68,6 +71,21 @@ impl WebApp {
                 Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
             }
             Renewed::Ended => Ok(None),
+        }
+    }
+
+    /// The answer of an endpoint that shows a page when it has no file.
+    pub async fn answer_of(
+        &self,
+        parts: &Parts,
+        found: Result<Response, Reply>,
+    ) -> Result<Response, Failure> {
+        match found {
+            Ok(answer) => Ok(answer),
+            Err(reply) => {
+                let request = aula_inertia::Request::new(self, parts);
+                Ok(aula_inertia::answer(self, &request, reply).await?)
+            }
         }
     }
 

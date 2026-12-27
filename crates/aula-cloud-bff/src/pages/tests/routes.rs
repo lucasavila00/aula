@@ -49,6 +49,8 @@ struct Examples<'a> {
     finance: &'a Finance,
     address: &'a str,
     link_id: &'a str,
+    /// The id of an MP4 file.
+    film: &'a str,
 }
 
 impl Examples<'_> {
@@ -100,6 +102,7 @@ impl Examples<'_> {
             Name::VERSION_VIDEO => {
                 page!(VERSION_VIDEO, VersionVideoPath { address, version: 1, video })
             }
+            Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { address }),
             Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { address }),
             Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { address }),
             Name::TREE => page!(TREE, CodePath { address, path: "main/videos".to_owned() }),
@@ -139,6 +142,9 @@ impl Examples<'_> {
             Name::STOP_BUILD => action!(STOP_BUILD),
             Name::RESTART_BUILD => action!(RESTART_BUILD),
             Name::MOVE_BUILD_TO_TOP => action!(MOVE_BUILD_TO_TOP),
+            Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
+            Name::STOP_DOWNLOAD => action!(STOP_DOWNLOAD),
+            Name::MOVE_DOWNLOAD_TO_TOP => action!(MOVE_DOWNLOAD_TO_TOP),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
             Name::SIGN_OUT => action!(SIGN_OUT),
@@ -147,6 +153,9 @@ impl Examples<'_> {
             Name::CDN_FILE => endpoint!(CDN_FILE, file(OF_CDN)),
             Name::RAW_CODE => {
                 endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
+            }
+            Name::DOWNLOAD => {
+                endpoint!(DOWNLOAD, DownloadPath { address, file: self.film.to_owned() })
             }
             Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1 }),
             Name::RAW_BUILD_LOG => {
@@ -265,13 +274,16 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     let finance = Finance::new().await;
     let install = &finance.install;
     install.gives_public_files().await;
+    install.agent().await;
+    let film = finance.film().await;
     let of = |cache| ROUTES.iter().filter(move |row| row.cache == cache).map(|row| row.name);
     assert_eq!(of(Cache::CdnAndBrowser).collect::<Vec<_>>(), KEPT_BY_ANYONE);
     assert_eq!(of(Cache::BrowserOnly).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
-    let examples = Examples { finance: &finance, address: "finance", link_id: &link_id };
+    let examples =
+        Examples { finance: &finance, address: "finance", link_id: &link_id, film: &film };
     for (visibility, public) in [("public-listed", true), ("private", false)] {
         finance.set(visibility).await;
         for route in ROUTES {
@@ -319,9 +331,11 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     let install = &finance.install;
     install.gives_public_files().await;
     install.agent().await;
+    let film = finance.film().await;
     finance.set("public-unlisted").await;
     let link_id = finance.link_id("bonds").await;
-    let examples = Examples { finance: &finance, address: "finance", link_id: &link_id };
+    let examples =
+        Examples { finance: &finance, address: "finance", link_id: &link_id, film: &film };
     let asks = async |path: &str, asked: &[(&str, &str)]| {
         let mut request = Request::builder().uri(path).header(header::HOST, "app.test");
         for (name, value) in asked {
@@ -420,8 +434,8 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
     install.server.rename_project(&project, "finance", &money, &ana()).await.unwrap();
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
-    let old = Examples { finance: &finance, address: "finance", link_id: &link_id };
-    let main = Examples { finance: &finance, address: "money", link_id: &link_id };
+    let old = Examples { finance: &finance, address: "finance", link_id: &link_id, film: "none" };
+    let main = Examples { finance: &finance, address: "money", link_id: &link_id, film: "none" };
     let mut pages = 0;
     for (visibility, public) in [("public-listed", true), ("public-unlisted", false)] {
         finance.set(visibility).await;
@@ -454,7 +468,8 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_is_of_one_row() {
     let finance = Finance::new().await;
-    let examples = Examples { finance: &finance, address: "finance", link_id: "none" };
+    let examples =
+        Examples { finance: &finance, address: "finance", link_id: "none", film: "none" };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
         let rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
