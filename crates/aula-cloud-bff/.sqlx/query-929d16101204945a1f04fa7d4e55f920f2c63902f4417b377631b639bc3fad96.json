@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT project AS \"project: ProjectId\" FROM link_ids WHERE org = $1 AND link_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "link_ids",
+            "name": "project"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "929d16101204945a1f04fa7d4e55f920f2c63902f4417b377631b639bc3fad96"
+}

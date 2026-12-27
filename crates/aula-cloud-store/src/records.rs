@@ -19,11 +19,11 @@ use sqlx::{Decode, PgExecutor, Postgres, Result, Type};
 
 use crate::Store;
 use crate::jobs::JobId;
-use crate::projects::{Address, ProjectId};
+use crate::projects::ProjectId;
 
-/// `<main address>@<commit>/<n>`: what people and agents call the build `n` of a commit.
-pub fn build_name(address: &Address, commit: &str, n: i64) -> String {
-    format!("{address}@{commit}/{n}")
+/// `<project>@<commit>/<n>`: what people and agents call the build `n` of a commit. `project` is a `Project::path`.
+pub fn build_name(project: &str, commit: &str, n: i64) -> String {
+    format!("{project}@{commit}/{n}")
 }
 
 /// A build: a row of `builds`, and that of its job.
@@ -76,9 +76,9 @@ pub struct Build {
 }
 
 impl Build {
-    /// What people and agents call the build.
-    pub fn name(&self, address: &Address) -> String {
-        build_name(address, &self.commit, self.n)
+    /// What people and agents call the build of the project with the path `project`.
+    pub fn name(&self, project: &str) -> String {
+        build_name(project, &self.commit, self.n)
     }
 
     /// Why it did not pass, in one line.

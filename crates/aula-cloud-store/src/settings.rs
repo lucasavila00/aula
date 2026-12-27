@@ -34,6 +34,12 @@ pub struct File {
     pub oidc_issuer_url: String,
     /// For the frontend server: the client of the app at the issuer.
     pub oidc_client_id: String,
+    /// For the frontend server: an organization that it makes at its start.
+    pub seed_org: Option<SeedOrg>,
+    /// For the frontend server: the address of the organization that each person joins when they sign in.
+    pub auto_join_org: Option<String>,
+    /// For the frontend server: whether people can make organizations.
+    pub can_create_orgs: bool,
     /// For the frontend server: the git + build server.
     pub git_build_url: Url,
     /// For the git + build server: the volume of the git repositories.
@@ -52,6 +58,18 @@ pub struct File {
     pub cdn_url: Url,
     /// For the git + build server: npm's registry. It ends with `/`.
     pub npm_registry_url: Url,
+}
+
+/// An organization that the server makes at its start.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SeedOrg {
+    /// Its first address. After a rename, the server still finds the organization by it.
+    pub address: String,
+    /// What people read. An admin can change it.
+    pub name: String,
+    /// The email of the person who is always an admin of the organization.
+    pub admin_email: String,
 }
 
 /// The limits of an install.

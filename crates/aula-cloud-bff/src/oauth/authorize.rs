@@ -311,13 +311,14 @@ async fn signed_in(
     // A new sign-in of a client ends the one before it.
     sqlx::query!(
         "DELETE FROM sign_ins
-           WHERE person IN (SELECT id FROM people WHERE subject = $1) AND id IN (SELECT id FROM oauth_grants WHERE client = $2)",
+           WHERE issuer = $1 AND subject = $2 AND id IN (SELECT id FROM oauth_grants WHERE client = $3)",
+        server.settings.oidc_issuer_url,
         started.subject,
         asked.client,
     )
     .execute(&mut *change)
     .await?;
-    let id = started.write(&mut change, None).await?;
+    let id = started.write(server, &mut change, None).await?;
     sqlx::query!(
         "INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_ends)
            VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7::BIGINT))",

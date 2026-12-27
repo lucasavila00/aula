@@ -18,6 +18,10 @@ use crate::order::Order;
 /// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
 pub const NO_WORK: u64 = 360 << 20;
 
+/// What a person can do when work is too large.
+pub const MORE: &str =
+    "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
+
 /// The places and the memory of a process.
 ///
 /// | A piece of work | Its place | Its memory |
@@ -191,7 +195,7 @@ impl Gate {
         order: Order,
         memory: u64,
     ) -> Result<Place, Diagnostic> {
-        self.holds(order.layer.name(), memory, "set a larger limits.maxMemoryGigabytes")?;
+        self.holds(order.layer.name(), memory, MORE)?;
         let (place, started) = self.ready(run, order, memory);
         // The gate has the sender until then.
         let _ = started.await;

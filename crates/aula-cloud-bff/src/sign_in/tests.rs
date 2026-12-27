@@ -44,7 +44,7 @@ struct Keys {
 const KEYS: [&str; 7] = ["page", "visit", "file", "mcp", "token", "git", "card"];
 
 /// A page that needs a sign-in.
-const PAGE: &str = "/projects/finance";
+const PAGE: &str = "/acme/projects/finance";
 
 /// The path of a URL of the app.
 fn path_of(url: &str) -> String {
@@ -130,13 +130,19 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server.store.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
+        let finance = server
+            .store
+            .owner(&server.acme().await, "finance")
+            .await
+            .unwrap()
+            .and_then(Owner::open)
+            .unwrap();
         let site = sqlx::query_scalar("SELECT site FROM builds");
         let site: String = site.fetch_one(&server.store.database).await.unwrap();
         Self {
             ids: [web, mcp],
             session,
-            card: path_of(&card_url(server, mcp, &site, PICTURE).unwrap()),
+            card: path_of(&card_url(server, &server.member_of(mcp).await, &site, PICTURE).unwrap()),
             client,
             access,
             refresh,
@@ -155,7 +161,7 @@ impl Keys {
                 .header("x-inertia", "true")
                 .header("x-inertia-version", "1.10.0")
                 .body(Body::empty()),
-            "file" => on_app(&format!("/s/{}/{PICTURE}", self.site))
+            "file" => on_app(&format!("/acme/s/{}/{PICTURE}", self.site))
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
             "card" => on_app(&self.card).body(Body::empty()),
@@ -177,7 +183,7 @@ impl Keys {
                 ];
                 return give(server, "/token", "", form(&fields)).await;
             }
-            "git" => on_app("/git/finance.git/info/refs?service=git-upload-pack")
+            "git" => on_app("/acme/git/finance.git/info/refs?service=git-upload-pack")
                 .header(header::AUTHORIZATION, format!("Bearer {}", self.git))
                 .body(Body::empty()),
             other => panic!("no key {other}"),
@@ -202,7 +208,7 @@ impl Keys {
         assert_eq!(got.status, status, "{key}: {}", got.body);
         assert!(got.body.contains(body), "{key}: {}", got.body);
         if key == "page" {
-            assert_eq!(got.location.unwrap().query(), Some("next=%2Fprojects%2Ffinance"));
+            assert_eq!(got.location.unwrap().query(), Some("next=%2Facme%2Fprojects%2Ffinance"));
         }
     }
 
@@ -237,7 +243,13 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
     let finance = aula_cloud_store::projects::Address::parse("finance").unwrap();
-    assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
+    assert!(
+        install
+            .server
+            .create_project(&install.server.acme().await, &finance, "finance", Actor::web(&ana()))
+            .await
+            .unwrap()
+    );
     install.passed("ana/bonds", COMMIT, "2026-12-01T10:00:00.000Z", json!([])).await;
     let text = "the picture of bonds";
     install.stores_file("a.svg", text).await;
@@ -345,7 +357,12 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         assert_eq!(got.status, status, "{}", got.body);
         // The home page has an answer for a person whose sign-in ended.
         let home = open(server, "/", &session).await;
-        assert_eq!(home.status, if status == 302 { 200 } else { status }, "{}", home.body);
+        let of_home = match status {
+            302 => 200,
+            YES => 303,
+            other => other,
+        };
+        assert_eq!(home.status, of_home, "{}", home.body);
         assert_eq!(home.body.contains(r#""component":"Welcome""#), status == 302, "{}", home.body);
         *issuer.says.lock().unwrap() = Says::Yes;
         ask_again(server).await;
@@ -484,13 +501,8 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
 
     // The refresh token of another person does not open in this row.
     pass(server, 3600).await;
-    sqlx::raw_sql(
-        "INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com')",
-    )
-    .execute(&server.store.database)
-    .await
-    .unwrap();
-    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = $1")
+    server.add_person("bob", "bob@example.com").await;
+    sqlx::query("UPDATE sign_ins SET subject = 'bob' WHERE id = $1")
         .bind(keys.ids[1])
         .execute(&server.store.database)
         .await
@@ -597,7 +609,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
     // browser comes back to the page of the button.
     let action = |page: Option<&str>| {
-        let request = Request::post("/actions/code-mode")
+        let request = Request::post("/acme/actions/code-mode")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header("x-inertia", "true")
@@ -631,7 +643,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let install = start(&issuer).await;
     let server = &install.server;
     let bar = async |session: &str| {
-        let keys = Request::get("/activity")
+        let keys = Request::get("/acme/activity")
             .header(header::HOST, "app.test")
             .header(header::COOKIE, session)
             .header("x-inertia", "true")

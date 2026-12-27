@@ -3,6 +3,7 @@
 
 use aula_cloud_contract::PageAfter;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, DraftRow, VersionRow, latest};
@@ -29,20 +30,7 @@ impl Server {
         .await
     }
 
-    /// The build `n` of the commit `commit` of the project that `address` opens. The project can be archived.
-    pub async fn build_at(&self, address: &str, commit: &str, n: i64) -> Result<Option<Build>> {
-        builds!(
-            r#"WHERE project = (SELECT project FROM project_addresses WHERE address = $1)
-                 AND "commit" = $2 AND n = $3"#,
-            address,
-            commit,
-            n,
-        )
-        .fetch_optional(&self.store.database)
-        .await
-    }
-
-    /// The builds that are not ended, of all the projects: those that run, then those that wait, in their order.
+    /// The builds that are not ended, of all the organizations: those that run, then those that wait, in their order.
     pub async fn queue(&self) -> Result<Vec<Build>> {
         builds!(
             r#"WHERE state IN ('queued', 'running')
@@ -60,10 +48,11 @@ impl Server {
     }
 
     /// The page at `cursor` of the commits that have a build, each with its newest build, or why there is none. The
-    /// newest build is first. It is of one project, or of all the projects that are not archived. The list of all the
+    /// newest build is first. It is of one project, or of all the projects of `org` that are not archived. The list of all the
     /// projects has only builds that ended: the others are in the queue.
     pub async fn builds(
         &self,
+        org: &OrgId,
         project: Option<&ProjectId>,
         cursor: Option<&str>,
     ) -> Result<std::result::Result<PageAfter<Build>, String>, Failure> {
@@ -76,7 +65,7 @@ impl Server {
                 sqlx::query_scalar!(
                     r#"SELECT id FROM builds JOIN jobs ON jobs.id = job WHERE (project = $1
                          OR ($1 IS NULL AND state NOT IN ('queued', 'running')
-                           AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
+                           AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
                          AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job
                            WHERE its.project = jobs.project AND other."commit" = builds."commit")
                          AND (created_at, id) > (SELECT created_at, id FROM jobs WHERE id = $2)
@@ -84,6 +73,7 @@ impl Server {
                     project,
                     build,
                     i64::try_from(BUILDS_OF_PAGE)?,
+                    org.key(),
                 )
                 .fetch_optional(&self.store.database)
                 .await?
@@ -93,7 +83,7 @@ impl Server {
         let items = builds!(
             r#"WHERE (project = $1
                  OR ($1 IS NULL AND state NOT IN ('queued', 'running')
-                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
+                   AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
                  AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job
                    WHERE its.project = jobs.project AND other."commit" = builds."commit")
                  AND ($2::TEXT IS NULL
@@ -102,6 +92,7 @@ impl Server {
             project,
             after,
             i64::try_from(BUILDS_OF_PAGE + 1)?,
+            org.key(),
         )
         .fetch_all(&self.store.database)
         .await?;

@@ -17,6 +17,7 @@ pub mod history;
 pub mod issues;
 mod listed;
 pub mod narration_urls;
+pub mod orgs;
 pub mod people;
 pub mod playlist;
 pub mod projects;
@@ -27,8 +28,9 @@ pub mod view;
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{ErrorProps, LOGIN, PageHead};
-use aula_inertia::{App, Fault, Reply, away, failure};
+use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, WelcomeProps};
+use aula_cloud_store::orgs::Org;
+use aula_inertia::{App, Fault, Params, Reply, away, failure, page_here};
 use aula_site::escape_html;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -36,11 +38,12 @@ use axum::response::Response;
 use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
-use self::view::{View, bar_below_projects, bar_of_stranger, page_head};
+use self::view::{View, bar_below_projects, bar_of_no_org, page_head};
 use crate::answer::Failure;
 use crate::mcp;
+use crate::media::UNLISTED;
 use crate::server::Server;
-use crate::sign_in::Renewed;
+use crate::sign_in::{Person, Renewed};
 
 /// The state of the handlers.
 #[derive(Clone)]
@@ -50,30 +53,50 @@ pub struct WebApp {
     pub tools: mcp::Service,
 }
 
-/// Who asks for a page that a person with no sign-in can open. `T` is what the guard found for the stranger.
+/// Who asks for a page that a stranger can open. `T` is what the guard found for the stranger.
 pub enum Visitor<T = ()> {
-    Stranger(T),
+    Stranger(Stranger, T),
     Person(View),
 }
 
+/// Who asks for a page of an organization, and is not a member of it.
+pub struct Stranger {
+    pub org: Org,
+    /// The person who signed in, if someone did. They get what a person with no sign-in gets.
+    pub person: Option<Person>,
+}
+
 impl WebApp {
-    /// The view of the person who asks. With no sign-in, the browser signs in and comes back: the answer does not say
-    /// what is there.
-    pub async fn view(&self, request: &aula_inertia::Request) -> Result<View, Reply> {
-        self.visitor(request).await?.ok_or_else(|| self.sign_in(request))
+    /// Who signed in with the browser of a request.
+    pub async fn person(&self, request: &aula_inertia::Request) -> Result<Option<Person>, Reply> {
+        match self.server.person(&request.headers).await? {
+            Renewed::Signed(person) => Ok(Some(person)),
+            Renewed::Ended => Ok(None),
+            Renewed::Unavailable => {
+                let why = self.server.try_again().to_string();
+                Err(failure(StatusCode::SERVICE_UNAVAILABLE, why))
+            }
+        }
     }
 
-    /// The view of the person who asks, or `None` for a stranger. A handler does not call it: it gets what the guard
-    /// (`routes.rs`) gives.
-    pub async fn visitor(&self, request: &aula_inertia::Request) -> Result<Option<View>, Reply> {
-        match self.server.person(&request.headers).await? {
-            Renewed::Signed(person) => Ok(Some(View { server: self.server.clone(), person })),
-            Renewed::Unavailable => {
-                let reason = self.server.try_again().to_string();
-                Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
-            }
-            Renewed::Ended => Ok(None),
+    /// Who asks for a path with `{org}`. A handler does not call it: it gets what the guard (`routes.rs`) gives. `Err`: there
+    /// is no such organization, and this is the person who signed in, if someone did.
+    pub async fn visitor(
+        &self,
+        request: &aula_inertia::Request,
+        params: &Params,
+    ) -> Result<Result<Visitor, Option<Person>>, Reply> {
+        let person = self.person(request).await?;
+        let org = self.server.store.org(params.get("org").unwrap_or_default()).await?;
+        let Some(org) = org else {
+            return Ok(Err(person));
+        };
+        if let Some(person) = &person
+            && let Some(member) = self.server.member(&org, person).await?
+        {
+            return Ok(Ok(Visitor::Person(View { server: self.server.clone(), member })));
         }
+        Ok(Ok(Visitor::Stranger(Stranger { org, person }, ())))
     }
 
     /// The answer of an endpoint that shows a page when it has no file.
@@ -90,13 +113,36 @@ impl WebApp {
             }
         }
     }
+}
 
-    /// The sign-in, and then the page of `request`.
-    pub fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
-        let mut query = form_urlencoded::Serializer::new(String::new());
-        let query = query.append_pair("next", &request.page()).finish();
-        away(format!("{}?{query}", LOGIN.href(&())), HeaderMap::new())
+/// The answer of a page that is closed for the person: the same when there is nothing at the path. With no sign-in, the
+/// browser signs in and comes back.
+pub fn closed(person: Option<&Person>, request: &aula_inertia::Request) -> Reply {
+    match person {
+        Some(_) => view::missing("not found"),
+        None => away(sign_in_href(request), HeaderMap::new()),
     }
+}
+
+/// The home page of an organization that shows nothing to a stranger: the same when there is no such organization.
+pub fn closed_home(person: Option<&Person>, request: &aula_inertia::Request) -> Reply {
+    match person {
+        Some(_) => view::missing("not found"),
+        None => welcome(request),
+    }
+}
+
+/// The link of the sign-in, and then of the page of `request`.
+fn sign_in_href(request: &aula_inertia::Request) -> String {
+    let mut query = form_urlencoded::Serializer::new(String::new());
+    let query = query.append_pair("next", &request.page()).finish();
+    format!("{}?{query}", LOGIN.href(&()))
+}
+
+/// The page that says what aula-cloud is, with the button to sign in.
+pub fn welcome(request: &aula_inertia::Request) -> Reply {
+    let props = WelcomeProps { sign_in: sign_in_href(request) };
+    page_here(request, &props, HeaderMap::from_iter([UNLISTED]))
 }
 
 impl App for WebApp {
@@ -135,11 +181,18 @@ impl App for WebApp {
         status: StatusCode,
         message: String,
     ) -> ErrorProps {
-        // The page of an error is also for a stranger, for a person whom the guard did not let in, and for a person
-        // whom the server cannot read.
-        let bar = match self.server.person(&request.headers).await {
-            Ok(Renewed::Signed(person)) => bar_below_projects(&self.server, &person),
-            _ => bar_of_stranger(&self.server),
+        // The page of an error is also for a stranger, and for a person whom the server cannot read.
+        let person = self.person(request).await.ok().flatten();
+        let mut member = None;
+        if let Some(person) = &person {
+            let address = request.url.path().split('/').nth(1).unwrap_or_default();
+            if let Ok(Some(org)) = self.server.store.org(address).await {
+                member = self.server.member(&org, person).await.ok().flatten();
+            }
+        }
+        let bar = match &member {
+            Some(member) => bar_below_projects(&self.server, member),
+            None => bar_of_no_org(&self.server, person.as_ref()),
         };
         // The bar has the home page.
         let back = request.sender().filter(|page| *page != bar.home);

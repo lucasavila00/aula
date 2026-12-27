@@ -19,7 +19,8 @@ concurrency:
 # (#966), the other shards of the web matrix too.
 # Jobs in parallel: the aula program of Linux x64, Linux arm64 and macOS, the servers of aula-cloud, the Rust tests in
 # 2 jobs, the static checks of Rust, the Vitest tests (the narration tests too), the lint and `aula check` with the npm
-# packages from their tarballs, the web player in 2 jobs of mixed browsers, and the Docker image of aula-cloud.
+# packages from their tarballs, the web player in 2 jobs of mixed browsers, the Docker images of aula-cloud, and its
+# install on one VM.
 # Each job pays a fixed cost before its work (the runner, the setup, the browser: about 1 minute with Rust), so
 # a short suite is a step of a job, not a job of its own (#1177).
 # Each job sets up the checkout with .github/actions/setup.
@@ -28,7 +29,7 @@ concurrency:
 # `engine` builds the components once and saves them, and the other jobs wait for it and restore them. On a hit,
 # `engine` is skipped. No other job builds them: the setup of a job fails when they are not in the cache.
 # The aula program (`target/aula`) is built once for the run, in the job `program`. `rust`, `rust-cloud`,
-# `vitest`, `lint`, `web` and `cloud` wait for it and get it with .github/actions/program.
+# `vitest`, `lint`, `web`, `cloud` and `one-vm` wait for it and get it with .github/actions/program.
 # The narrator here is aula-voice (aula-voice-tts: native code in the program, WebAssembly in a page), the one narrator of the
 # CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
@@ -117,7 +118,7 @@ jobs:
   # The two servers of aula-cloud, for the job `cloud`. A job of its own: the servers have no crate of V8 or oxc.
   cloud-servers:
     needs: [changes, engine]
-    if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
+    if: ${{ !cancelled() && !failure() && (contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') || contains(needs.changes.outputs.web, 'one-vm')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -276,6 +277,7 @@ jobs:
       - lint
       - web
       - cloud
+      - one-vm
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -500,6 +502,49 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cloud-results
+          path: |
+            packages/web-tests/test-results/**/*.log
+            packages/web-tests/test-results/**/trace.zip
+            packages/web-tests/test-results/**/error-context.md
+          if-no-files-found: ignore
+
+  # The install of aula-cloud with deploy/one-vm/ on the two images: the group `one-vm` of
+  # packages/web-tests/groups.ts.
+  one-vm:
+    needs: [changes, program, cloud-servers]
+    if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'one-vm') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SELECT: --project=one-vm-chromium
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: cloud-servers
+          path: target/x86_64-unknown-linux-musl/release
+      - run: chmod +x target/x86_64-unknown-linux-musl/release/aula-cloud-{bff,git-build}
+      - uses: ./.github/actions/playwright
+        timeout-minutes: 4
+        with:
+          browsers: chromium
+      - run: node packages/dev-scripts/build-cloud-images.ts
+        timeout-minutes: 3
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: one-vm
+      - run: pnpm --filter web-tests sites $SELECT
+        timeout-minutes: 4
+      - run: pnpm --filter web-tests exec playwright test $SELECT
+        timeout-minutes: 8
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: one-vm-results
           path: |
             packages/web-tests/test-results/**/*.log
             packages/web-tests/test-results/**/trace.zip

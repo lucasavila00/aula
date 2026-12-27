@@ -48,21 +48,66 @@ A time is a `TIMESTAMPTZ`. A `BIGINT` primary key gets its value from the databa
 
 From aula v1, a text that a column has never changes: for example the values of `state` and of `visibility`. A column can get a new value.
 
-### `people`
+### `orgs`
 
-One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, issues, comments and activity.
+One row for each [organization](../cloud/install.md#the-organizations). A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
-| `subject` | `TEXT`, unique | No | The subject from the identity provider: its id of the person. |
+| `name` | `TEXT` | No | The name that people read. |
+
+A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity` and `narration_urls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
+
+### `org_addresses`
+
+One row for each address of an organization. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `address` | `TEXT`, primary key | No | The first part of each URL of the organization. The primary key gives an address to one organization only. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
+| `main` | `BOOLEAN` | No | `true`: the main address of the organization. `false`: another address. |
+
+The unique index `org_addresses_main` has `org` where `main` is true: an organization has one main address.
+
+### `people`
+
+One row for each account. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, issues, comments and activity. Two accounts can have the same email, and nothing joins them.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
-| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
+| `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
+| `show_archived` | `BOOLEAN` | No | `true`: the person turned on **Show archived projects** in the web app. `false`: off. It counts only where the person is an admin. |
+
+### `identities`
+
+One row for each person of an issuer who signed in one time or more. aula-cloud never changes or deletes a row. The admin of the database can change it [after a change of the issuer](../cloud/install.md#the-oidc-issuer).
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `issuer` | `TEXT` | No | The URL of the issuer. |
+| `subject` | `TEXT` | No | The subject from the issuer: its id of the person. |
+| `person` | `TEXT`, foreign key of `people` | No | The account. Each identity has its own. |
+
+The primary key is (`issuer`, `subject`).
+
+### `members`
+
+One row for each person in an organization. A sign-in makes it for the organizations of the settings `seedOrg` (its admin) and `autoJoinOrg` (each person). The person who makes an organization gets one with the level `admin`.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
+| `person` | `TEXT`, foreign key of `people` | No | The account. |
+| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). It does not count for the person of `seedOrg.adminEmail`, who is always an admin of that organization. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
-| `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
-| `show_archived` | `BOOLEAN` | No | `true`: the person turned on **Show archived projects** in the web app. `false`: off. It counts only for an admin. |
+
+The primary key is (`org`, `person`).
 
 ### `projects`
 
@@ -71,21 +116,25 @@ One row for each project. The list of the projects comes from this table.
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<project>` |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the project. It never changes. |
 | `name` | `TEXT` | No | The name that people read. |
 | `archived_by` | `TEXT`, foreign key of `people` | Yes | The person who archived the project. It is null when the project is not archived. |
 | `archived_at` | `TIMESTAMPTZ` | Yes | The time of the archive. It is null when the project is not archived. |
-| `visibility` | `TEXT` | No | `private`: only a signed-in person can watch. `public-unlisted`: anyone with the link of a published video can. `public-listed`: anyone can, and the pages of the project list the videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
+| `visibility` | `TEXT` | No | `private`: only a member of the organization can watch. `public-unlisted`: anyone with the link of a published video can. `public-listed`: anyone can, and the pages of the project list the videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
 | `visibility_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the visibility. It is null when nobody changed the visibility. |
 | `visibility_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the visibility. |
 
 ### `link_ids`
 
-The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project can take the link.
+The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project of the organization has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project of the organization can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `link_id` | `TEXT`, primary key | No | `<link id>` of the [link](public-urls.md#video-links). |
-| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `org` | `TEXT` | No | The organization of the project. |
+| `link_id` | `TEXT` | No | `<link id>` of the [link](public-urls.md#video-links). |
+| `project` | `TEXT`, foreign key of `projects` with `org` | No | `<project>` |
+
+The primary key is (`org`, `link_id`).
 
 ### `project_addresses`
 
@@ -93,9 +142,12 @@ One row for each address of a project. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `address` | `TEXT`, primary key | No | `<address>`. The primary key gives an address to one project only. |
-| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `org` | `TEXT` | No | The organization of the project. |
+| `address` | `TEXT` | No | `<address>` |
+| `project` | `TEXT`, foreign key of `projects` with `org` | No | `<project>` |
 | `main` | `BOOLEAN` | No | `true`: the main address of the project. `false`: another address. |
+
+The primary key is (`org`, `address`): in an organization, an address is of one project only.
 
 The unique index `project_addresses_main` has `project` where `main` is 1: a project has one main address.
 
@@ -106,11 +158,12 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The order of the actions. A higher id is a newer action. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the action. |
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a [narration URL](#narration_urls) that was made or expired. |
+| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a [narration URL](#narration_urls) that was made or expired. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -354,11 +407,12 @@ Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
 ### `narration_urls`
 
-One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url), `<app>/speech/<secret>`. A row is never deleted. No row and no log has the secret.
+One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url), `<app>/<org address>/speech/<secret>`. A row is never deleted. No row and no log has the secret.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the URL, for the list and the tools. A higher id is a newer URL. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the admin who made it. |
 | `secret_hash` | `TEXT`, unique | No | The SHA-256 of the secret, in hexadecimal. The secret is 256 random bits in base64url. |
 | `name` | `TEXT` | No | The name that the admin gave it. Two URLs can have the same one. |
 | `made_by` | `TEXT`, foreign key of `people` | No | The admin who made it. |
@@ -377,8 +431,8 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the sign-in. It is never used again. |
-| `person` | `TEXT`, foreign key of `people` | No | The person who signed in. |
-| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. |
+| `issuer`, `subject` | `TEXT`, foreign key of `identities` | No | The person who signed in. |
+| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. The text is bound to the subject. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
 | `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. It is null when `unknown_at` is null. |

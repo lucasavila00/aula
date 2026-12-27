@@ -12,7 +12,7 @@ use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse as _, Response};
 
 use super::WebApp;
-use super::view::{View, missing, page_head};
+use super::view::{View, missing, page_head, path_of};
 use crate::answer::Failure;
 
 /// The most bytes of a file that the page shows.
@@ -31,7 +31,7 @@ pub async fn root(
     _: WebApp,
     view: View,
     _: Request,
-    ProjectPath { address }: ProjectPath,
+    ProjectPath { address, .. }: ProjectPath,
     (): (),
 ) -> Result<CodeProps, Reply> {
     page(&view, Place { address, path: String::new(), is_file: false }).await
@@ -42,7 +42,7 @@ pub async fn folder(
     _: WebApp,
     view: View,
     _: Request,
-    CodePath { address, path }: CodePath,
+    CodePath { address, path, .. }: CodePath,
     (): (),
 ) -> Result<CodeProps, Reply> {
     page(&view, Place { address, path, is_file: false }).await
@@ -53,7 +53,7 @@ pub async fn file(
     _: WebApp,
     view: View,
     _: Request,
-    CodePath { address, path }: CodePath,
+    CodePath { address, path, .. }: CodePath,
     (): (),
 ) -> Result<CodeProps, Reply> {
     page(&view, Place { address, path, is_file: true }).await
@@ -135,7 +135,7 @@ impl View {
         head: &CommitId,
     ) -> Result<Option<CodeChanges>, Failure> {
         let key = code_key(base.as_ref().map(CommitId::as_str), head.as_str());
-        if !self.person.code_mode || request.keeps(&key) {
+        if !self.member.person.code_mode || request.keeps(&key) {
             return Ok(None);
         }
         let repository = project.id.repository().clone();
@@ -243,8 +243,9 @@ impl Files<'_> {
         if size > FILE_BYTES {
             return Ok(CodeFile::TooLarge);
         }
-        let address = self.project.address.to_string();
-        let url = RAW_CODE.href(&CodePath { address, path: format!("{}/{path}", self.commit) });
+        let ProjectPath { org, address } = path_of(self.project);
+        let url =
+            RAW_CODE.href(&CodePath { org, address, path: format!("{}/{path}", self.commit) });
         Ok(match text_of(&bytes) {
             Some(text) => CodeFile::Text { text, size, url },
             None => CodeFile::Binary { size, url },

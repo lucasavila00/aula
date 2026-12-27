@@ -20,7 +20,7 @@ use aula_diagnostic::Diagnostic;
 use aula_script::pace::{SentenceSound, speech_by_level};
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{G2p, HOP, Phone, align_words};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::text::Reader;
 
@@ -57,8 +57,7 @@ pub struct SpokenSpeech {
 }
 
 /// The predicted time of a sentence, or why it has no speech.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SentenceTime {
     /// It has no phonemes.
     NoPhonemes,

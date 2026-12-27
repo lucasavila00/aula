@@ -20,6 +20,14 @@
   "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "oidcClientId": "aula-cloud",
+  // Optional: an organization that the server makes at its start. The address is the first part of each of its URLs:
+  // https://videos.example.com/acme. The person with adminEmail is always an admin of it. An admin can rename it in the web app:
+  // do not change it here.
+  "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "ana@example.com" },
+  // Optional: the address of the organization that each person joins when they sign in.
+  "autoJoinOrg": "acme",
+  // Whether people can make organizations.
+  "canCreateOrgs": false,
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
   // aula's CDN: the voice files and the music.
@@ -43,8 +51,6 @@
   "cache": {
     // The speech of the sentences.
     "speech": { "maxGigabytes": 10, "unusedDays": 90 },
-    // The predicted times of the sentences.
-    "times": { "maxGigabytes": 0.5, "unusedDays": 30 },
     // The measured times of the speech.
     "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
   },

@@ -128,7 +128,6 @@ finance/
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
-- The predicted times of the sentences are kept in the folder `aula-times/<version>/` of the asset cache. Each version of aula reads only its own times.
 
 ## timeline
 
@@ -210,8 +209,8 @@ Open the picture with your image tool.
 `aula export` and `aula build --prebuilt` speak such a voice with a speech server:
 
 ```sh
-aula export video.mp4 --speech-server "https://videos.example.com/speech/<secret>"
-aula build out --prebuilt --speech-server "https://videos.example.com/speech/<secret>"
+aula export video.mp4 --speech-server "https://videos.example.com/acme/speech/<secret>"
+aula build out --prebuilt --speech-server "https://videos.example.com/acme/speech/<secret>"
 ```
 
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
@@ -270,7 +269,6 @@ The background process removes old results from the asset cache. It does this wh
 | Folder | Setting | What it has | `unusedDays` | `maxGigabytes` |
 | --- | --- | --- | --- | --- |
 | `aula-speech/` | `speech` | The speech of each sentence | 90 | 10 |
-| `aula-times/` | `times` | The predicted time of each sentence | 30 | 0.5 |
 | `aula-measured/` | `measured` | The measured times of the speech | 30 | 0.5 |
 
 - A file with a use in the last 2 days always stays, also when its folder is too large.

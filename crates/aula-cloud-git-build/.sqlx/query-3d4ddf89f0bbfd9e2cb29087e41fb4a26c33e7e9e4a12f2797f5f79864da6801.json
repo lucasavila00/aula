@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT link_id FROM link_ids\n         WHERE org = (SELECT org FROM projects WHERE id = $2) AND link_id = ANY($1) AND project <> $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "link_ids",
+            "name": "link_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3d4ddf89f0bbfd9e2cb29087e41fb4a26c33e7e9e4a12f2797f5f79864da6801"
+}

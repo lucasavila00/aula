@@ -15,6 +15,13 @@ pub fn cores() -> io::Result<u32> {
     Ok(u32::try_from(cores).unwrap_or(u32::MAX))
 }
 
+/// `limit`, or the memory of the computer or of its container when that is less, in bytes. A process asks one time, at its
+/// start.
+#[must_use]
+pub fn memory_within(limit: u64) -> u64 {
+    limit.min(most_memory())
+}
+
 /// The memory that this process can have in bytes: that of the computer or of its container.
 #[must_use]
 pub fn most_memory() -> u64 {

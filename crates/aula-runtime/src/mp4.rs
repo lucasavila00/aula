@@ -20,6 +20,7 @@ use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::ffmpeg::{Ran, Stop};
+use crate::gate::MORE;
 use crate::host::{Failure, remove};
 use crate::kept::Kept;
 use crate::order::{Layer, Order};
@@ -58,8 +59,8 @@ impl Drop for WorkFolder<'_> {
 /// An error when no chapter of `format` ever fits in the memory of the process.
 pub fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
     let what = format!("a chapter at --resolution {}", format.height);
-    let fix = "use a lower --resolution, or set a larger limits.maxMemoryGigabytes";
-    kept.gate.holds(&what, clip_memory(format), fix)
+    let fix = format!("use a lower --resolution, {MORE}");
+    kept.gate.holds(&what, clip_memory(format), &fix)
 }
 
 /// The ffmpeg on the PATH.

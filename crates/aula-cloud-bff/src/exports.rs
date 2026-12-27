@@ -350,7 +350,7 @@ impl Server {
                 Some((size, until)) => DownloadState::Ready {
                     size: size_text(size),
                     until: iso(until),
-                    href: file_href(&project.address, &export.id),
+                    href: file_href(project, &export.id),
                 },
                 None => DownloadState::Expired,
             },

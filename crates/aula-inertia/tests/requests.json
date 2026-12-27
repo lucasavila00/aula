@@ -806,7 +806,7 @@
   {
     "name": "an action with an empty body",
     "method": "POST",
-    "path": "/actions/leave",
+    "path": "/demo/actions/leave",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"

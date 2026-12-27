@@ -111,7 +111,7 @@ export const NewIssueNoText = withVideo(video, {
     <VideoPage
       of={video}
       mode={modeOf(globals)}
-      post={async (_action, _body, options) => {
+      post={async (_action, _params, _body, options) => {
         options?.onError?.({ text: "Write what must change." } satisfies TextErrors);
       }}
     />

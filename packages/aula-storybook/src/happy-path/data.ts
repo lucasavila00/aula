@@ -233,26 +233,31 @@ const ONBOARDING: readonly StoryPlaylist[] = [
 
 const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
 const videoLink = (id: string): string => videoLinkOf(ADDRESS, id);
-const draftLink = (id: string): string => `/projects/${ADDRESS}/commit/${HEAD}/videos/${id}`;
+const draftLink = (id: string): string => `/acme/projects/${ADDRESS}/commit/${HEAD}/videos/${id}`;
 
 /** The page of a playlist of a project. */
 const playlistHref = (address: string, playlist: string): string =>
-  cloudApp.href({ to: "/projects/{address}/playlists/{playlist}", params: { address, playlist } });
+  cloudApp.href({
+    to: "/{org}/projects/{address}/playlists/{playlist}",
+    params: { org: "acme", address, playlist },
+  });
 
-const params = { address: ADDRESS };
-const projectHref = cloudApp.href({ to: "/projects/{address}", params });
-const draftsHref = cloudApp.href({ to: "/projects/{address}/drafts", params });
-const historyHref = cloudApp.href({ to: "/projects/{address}/history", params });
+const params = { org: "acme", address: ADDRESS };
+const projectHref = cloudApp.href({ to: "/{org}/projects/{address}", params });
+const draftsHref = cloudApp.href({ to: "/{org}/projects/{address}/drafts", params });
+const historyHref = cloudApp.href({ to: "/{org}/projects/{address}/history", params });
 
 /** The bar of a page below `up`. */
 const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: PageHead } => ({
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
-    home: "/",
+    org: "acme",
+    home: "/acme",
     up,
     draft: null,
     user: ANA,
     level: "admin",
+    narrationUrls: true,
     codeMode: false,
     showArchived: false,
     archived: false,
@@ -264,7 +269,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
         href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
       },
     },
-    signIn: "/login",
+    signIn: "/acme/login",
   },
 });
 export const homePage = page(null);
@@ -278,8 +283,9 @@ const tabOf = (
   openDrafts: number,
   openIssueCount: number,
 ): { readonly bar: TopBarData; readonly head: PageHead; readonly project: ProjectHead } => ({
-  ...page({ project: null, href: "/", level: null }),
+  ...page({ project: null, href: "/acme", level: null }),
   project: {
+    org: "acme",
     address: ADDRESS,
     name: PROJECT_NAME,
     visibility: "private",
@@ -319,6 +325,7 @@ const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row[
   }));
 
 const row: Row = {
+  org: "acme",
   address: ADDRESS,
   name: PROJECT_NAME,
   archived: null,
@@ -329,6 +336,7 @@ const row: Row = {
 const projects: readonly Row[] = [
   row,
   {
+    org: "acme",
     address: "team-onboarding",
     name: "Team onboarding",
     archived: null,
@@ -338,6 +346,7 @@ const projects: readonly Row[] = [
   },
   // Nothing is published: the server knows no playlist.
   {
+    org: "acme",
     address: "product-launch",
     name: "Product launch",
     archived: null,
@@ -349,7 +358,7 @@ const projects: readonly Row[] = [
 
 const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, app: APP, connector, projects };
+export const home: VideosProps = { ...homePage, org: "acme", orgName: "Acme", app: `${APP}/acme`, connector, projects };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
@@ -359,7 +368,7 @@ export const newProject: ProjectProps = {
   kind: "playlist",
   playlists: [],
 };
-export const settings: ProjectSettingsProps = { ...projectTab, app: APP };
+export const settings: ProjectSettingsProps = { ...projectTab, app: `${APP}/acme` };
 export const project: ProjectProps = {
   ...projectTab,
   connector,
@@ -498,7 +507,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
       seconds,
       head: { changed: false, before: "e2c680078e", after: "e2c680078e" },
       link,
-      href: `/projects/${ADDRESS}/changes/${id}/${BRANCH}`,
+      href: `/acme/projects/${ADDRESS}/changes/${id}/${BRANCH}`,
       chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading)) : [],
     })),
   };
@@ -506,6 +515,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
 
 const build: BuildRow = {
   id: `${ADDRESS}@${HEAD}/1`,
+  org: "acme",
   address: ADDRESS,
   projectName: PROJECT_NAME,
   branch: BRANCH,
@@ -549,6 +559,7 @@ const INFO: Info = {
 /** The draft page, ready to publish: it opens on Changes. The review is finished. */
 export const draft: BranchProps = {
   info: INFO,
+  org: "acme",
   ...inProject(draftsHref),
   name: DRAFT,
   branch: BRANCH,
@@ -623,6 +634,7 @@ const [firstPlaylist] = EXPLAINERS;
 
 /** The page of the video with its issues, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
+  org: "acme",
   ...inProject(projectHref),
   commit: VERSION_3,
   draft: null,
@@ -654,8 +666,8 @@ export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame)
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);
   const href = cloudApp.href({
-    to: "/projects/{address}/drafts/{...branch}",
-    params: { address: ADDRESS, branch: BRANCH },
+    to: "/{org}/projects/{address}/drafts/{...branch}",
+    params: { org: "acme", address: ADDRESS, branch: BRANCH },
   });
   return {
     ...ofVersion,
@@ -666,8 +678,8 @@ export const videoOfDraft = (frame: string): VideoProps => {
     playlist: {
       title: firstPlaylist.title,
       href: cloudApp.href({
-        to: "/projects/{address}/commit/{commit}/playlists/{playlist}",
-        params: { address: ADDRESS, commit: HEAD, playlist: firstPlaylist.id },
+        to: "/{org}/projects/{address}/commit/{commit}/playlists/{playlist}",
+        params: { org: "acme", address: ADDRESS, commit: HEAD, playlist: firstPlaylist.id },
       }),
       position: 1,
       count: firstPlaylist.videos.length,
@@ -701,6 +713,7 @@ const version3: Version = {
 const changes = changesWith(videoLink);
 
 export const version: VersionProps = {
+  org: "acme",
   info: INFO,
   ...inProject(historyHref),
   version: version3,

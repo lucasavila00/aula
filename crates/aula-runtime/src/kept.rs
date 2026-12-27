@@ -1,22 +1,25 @@
 //! What the runs of a process share, and how another thread stops a run.
 
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::gate::Gate;
 use crate::isolates::ISOLATE_MEMORY;
+use crate::times::Times;
 use crate::types::client::Open;
 use crate::voice::Models;
 use crate::wasm::Compiled;
 
 /// What a process keeps from one run to the next: the compiled WebAssembly modules, and the weights of the voices and of
-/// the G2Ps. They are files of aula. It also keeps the `tsc` of each project open. Nothing in it is a value that the code
-/// of a run made. The runs that go on at the same time share the cores and the memory with it.
+/// the G2Ps. They are files of aula. It also keeps the predicted times of the sentences, and the `tsc` of each project open.
+/// Nothing in it is a value that the code of a run made. The runs that go on at the same time share the cores and the memory with it.
 pub struct Kept {
     pub(crate) compiled: Compiled,
     pub(crate) models: Models,
+    /// Locked only to look and to put, and never while the voice predicts.
+    pub(crate) times: Mutex<Times>,
     /// The `tsc` of each project.
     pub(crate) open: Open,
     /// Which work of the runs starts next.
@@ -31,6 +34,7 @@ impl Kept {
         Self {
             compiled: Compiled::default(),
             models: Models::default(),
+            times: Mutex::default(),
             open: Open::default(),
             gate: Arc::new(Gate::new(cores.max(1) as usize, max_memory, ISOLATE_MEMORY)),
             last_run: AtomicU64::new(0),

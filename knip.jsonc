@@ -8,6 +8,8 @@
     "ffmpeg",
     // `pnpm install` asks if sccache is installed (sccache-config.ts).
     "sccache",
+    // The test of the install on one VM makes a certificate for its mail server.
+    "openssl",
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
   ],

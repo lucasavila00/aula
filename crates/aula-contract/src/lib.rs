@@ -58,9 +58,6 @@ pub const PLAYER_LIST: &str = "player.json";
 /// reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
 
-/// The folder of the predicted times of the sentences in the asset cache, with a folder for each version of aula.
-pub const TIMES_FOLDER: &str = "aula-times/";
-
 /// The folder of the measured speech of the cues in the asset cache.
 pub const MEASURED_FOLDER: &str = "aula-measured/";
 /// The folder of the files of the videos in the site of `aula build`. The name of a file is the SHA-256 of
@@ -708,8 +705,16 @@ pub struct SpeechKey {
 ///
 /// Never: a key is always JSON.
 pub fn speech_hash(key: &SpeechKey) -> String {
-    let canonical = serde_json::to_vec(key).expect("a key is JSON");
-    format!("{:x}", Sha256::digest(canonical))
+    format!("{:x}", Sha256::digest(canonical(key)))
+}
+
+/// The 32 bytes of [`speech_hash`].
+pub fn speech_digest(key: &SpeechKey) -> [u8; 32] {
+    Sha256::digest(canonical(key)).into()
+}
+
+fn canonical(key: &SpeechKey) -> Vec<u8> {
+    serde_json::to_vec(key).expect("a key is JSON")
 }
 
 /// The language of a narration: the required `language` of the `aula.json` of a project. The JSON has its tag

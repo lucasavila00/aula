@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
-use crate::{BuildLog, ProjectErrors, Shown, TextErrors, Watched, write_components};
+use crate::{BuildLog, NameErrors, Shown, TextErrors, Watched, write_components};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
@@ -20,7 +20,7 @@ pub fn typescript() -> String {
     file.types.add::<Shown>();
     let watched = file.parser::<Watched>();
     let build_log = file.parser::<BuildLog>();
-    let project_errors = file.parser::<ProjectErrors>();
+    let name_errors = file.parser::<NameErrors>();
     let text_errors = file.parser::<TextErrors>();
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
@@ -31,8 +31,8 @@ pub fn typescript() -> String {
          export const watchedParser = {watched};\n\n\
          /** The parser of the lines of the log of a build. */\n\
          export const buildLogParser = {build_log};\n\n\
-         /** The parser of the errors of the form of a project. */\n\
-         export const projectErrorsParser = {project_errors};\n\n\
+         /** The parser of the errors of a form with a name and an address. */\n\
+         export const nameErrorsParser = {name_errors};\n\n\
          /** The parser of the errors of a form with one text. */\n\
          export const textErrorsParser = {text_errors};\n\n\
          /** The declaration of the web app: the props of each component, each page and each action. */\n\

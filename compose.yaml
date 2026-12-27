@@ -74,7 +74,6 @@ services:
       DATABASE_PASSWORD: the-password-of-the-tests
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
-      FORCED_ADMIN_EMAIL: alice@example.com
     configs: &settings [{ source: aula-cloud, target: /etc/aula-cloud/aula-cloud.jsonc }]
     stop_grace_period: 30s
 
@@ -108,6 +107,9 @@ configs:
         "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
         "oidcClientId": "aula-cloud",
+        "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "alice@example.com" },
+        "autoJoinOrg": "acme",
+        "canCreateOrgs": false,
         "gitBuildUrl": "http://127.0.0.1:8080",
         "cdnUrl": "https://aula.lucasavila.com",
         "npmRegistryUrl": "https://registry.npmjs.org/",
@@ -116,7 +118,6 @@ configs:
         "buildsFolder": "/builds",
         "cache": {
           "speech": { "maxGigabytes": 10, "unusedDays": 90 },
-          "times": { "maxGigabytes": 0.5, "unusedDays": 30 },
           "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
         },
         "speechServerUrl": "http://127.0.0.1:8081",

@@ -21,19 +21,25 @@ type LinkLocation = {
 
 /** The link of the code browser at a place: the tree and blob paths of GitHub, with the ref before
  * the path. The tab Commits has the link of the page of the commits of a branch. */
-export const codeLink = (address: string, location: LinkLocation): PageLink<CloudDecl> => {
-  if (location.view === "create") return { to: "/projects/{address}", params: { address } };
+export const codeLink = (
+  { org, address }: { readonly org: string; readonly address: string },
+  location: LinkLocation,
+): PageLink<CloudDecl> => {
+  if (location.view === "create") return { to: "/{org}/projects/{address}", params: { org, address } };
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
   if (location.tab === "commits") {
-    return { to: "/projects/{address}/commits/{...branch}", params: { address, branch: ref } };
+    return { to: "/{org}/projects/{address}/commits/{...branch}", params: { org, address, branch: ref } };
   }
   if (location.file != null && location.file !== "") {
-    return { to: "/projects/{address}/blob/{...path}", params: { address, path: `${ref}/${location.file}` } };
+    return {
+      to: "/{org}/projects/{address}/blob/{...path}",
+      params: { org, address, path: `${ref}/${location.file}` },
+    };
   }
   const path = location.path ?? "";
   return {
-    to: "/projects/{address}/tree/{...path}",
-    params: { address, path: path === "" ? ref : `${ref}/${path}` },
+    to: "/{org}/projects/{address}/tree/{...path}",
+    params: { org, address, path: path === "" ? ref : `${ref}/${path}` },
   };
 };
 

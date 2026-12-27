@@ -86,12 +86,17 @@ test.each<[string, string[], CiJobs]>([
   ],
   ["a Storybook story", ["packages/aula-storybook/src/cloud/videos.stories.tsx"], { ...NONE, lint: true, pack: true }],
   ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
-  ["the shared setup of the cloud tests", ["packages/web-tests/cloud-setup.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
+  [
+    "the shared setup of the cloud tests",
+    ["packages/web-tests/cloud-setup.ts"],
+    { ...WEB_TEST_JOBS, web: "cloud one-vm" },
+  ],
   [
     "the Keycloak realms of the cloud tests",
     ["packages/web-tests/keycloak/aula-realm.json"],
     { ...WEB_TEST_JOBS, web: "cloud" },
   ],
+  ["the install on one VM", ["deploy/one-vm/compose.yaml"], ALL_JOBS],
   [
     "the player",
     ["packages/aula-player/src/x.ts"],
@@ -115,8 +120,8 @@ test("each spec file of web-tests is in a group, and each project of a group in 
   const sharded = WEB_SHARDS.flatMap((shard) =>
     BROWSER_NAMES.flatMap((browser) => (shard[browser] ?? []).map((group) => `${group}-${browser}`)),
   );
-  // The group `cloud` runs in the job that builds the image of the server.
-  expect([...sharded, "cloud-chromium"].toSorted()).toEqual(projects.toSorted());
+  // The groups `cloud` and `one-vm` run in the jobs that build the images of the servers.
+  expect([...sharded, "cloud-chromium", "one-vm-chromium"].toSorted()).toEqual(projects.toSorted());
 });
 
 test("selectedGroups reads the groups of --project, or null for all groups", () => {

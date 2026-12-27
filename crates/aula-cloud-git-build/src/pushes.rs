@@ -95,11 +95,15 @@ impl GitBuild {
         };
         let mut lines = Vec::new();
         if started {
-            let build = build_name(&project.address, draft.head.as_str(), 1);
+            let build = build_name(&project.path(), draft.head.as_str(), 1);
             lines.push(format!("Build {build} started. Call list until it shows links or errors."));
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
-        let page = BranchPath { address: project.address.to_string(), branch: draft.branch };
+        let page = BranchPath {
+            org: project.org.to_string(),
+            address: project.address.to_string(),
+            branch: draft.branch,
+        };
         lines.push(format!("  {}{}", self.settings.app_url.url, DRAFT.href(&page, &())));
         Ok(lines)
     }
@@ -122,7 +126,7 @@ impl GitBuild {
         let Some((branch, _)) = heads.find(|(_, head)| head.as_str() == commit) else {
             return Ok(Err(NoBuild::Old(format!(
                 "{}@{commit} has no build, and only the newest commit of a draft or of main gets one",
-                project.address,
+                project.path(),
             ))));
         };
         let Followed { started, waits, .. } =

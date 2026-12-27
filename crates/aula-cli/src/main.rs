@@ -303,7 +303,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         process::exit(1);
     });
     let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(machine::cores()?, max_memory));
+    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
     let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
     match made {
         Ok(()) => Ok(0),

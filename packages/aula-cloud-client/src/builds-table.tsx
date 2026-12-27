@@ -6,6 +6,7 @@ import { InertiaLink, navigate } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import { BuildMenu } from "./active-build.tsx";
+import { cloudApp } from "./app.ts";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
@@ -76,8 +77,11 @@ function BuildItem({
   /** The menu of a build of the queue. */
   readonly menu?: ReactNode | null | undefined;
 }) {
-  const { address, commit, n, version, warningCount } = build;
-  const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
+  const { org, address, commit, n, version, warningCount } = build;
+  const link = {
+    to: "/{org}/projects/{address}/builds/{commit}/{n}",
+    params: { org, address, commit, n },
+  } as const;
   const note = build.state === "running" ? build.step : build.error;
   const start = <BuildStart capabilities={capabilities} build={build} />;
   const time = <BuildTime build={build} />;
@@ -87,8 +91,8 @@ function BuildItem({
       render={
         <InertiaLink
           capabilities={capabilities}
-          to="/projects/{address}"
-          params={{ address }}
+          to="/{org}/projects/{address}"
+          params={{ org, address }}
           onClick={(event) => event.stopPropagation()}
         />
       }
@@ -97,7 +101,7 @@ function BuildItem({
     </Link>
   );
   const branch = scope !== "branch" && (
-    <BranchRef capabilities={capabilities} address={address} branch={build.branch} />
+    <BranchRef capabilities={capabilities} org={org} address={address} branch={build.branch} />
   );
   return (
     <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
@@ -105,6 +109,7 @@ function BuildItem({
         <div className="flex">
           <BuildStateLabel
             capabilities={capabilities}
+            org={org}
             address={address}
             build={build}
             place={build.place}
@@ -125,7 +130,10 @@ function BuildItem({
           </InertiaLink>
           <FactsLine
             facts={[
-              { id: "commit", fact: <CommitRef capabilities={capabilities} address={address} commit={commit} /> },
+              {
+                id: "commit",
+                fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />,
+              },
               ...(attempts > 1 ? [{ id: "attempt", fact: `Attempt ${String(n)} of ${String(attempts)}` }] : []),
               ...(version == null
                 ? []
@@ -138,8 +146,8 @@ function BuildItem({
                           render={
                             <InertiaLink
                               capabilities={capabilities}
-                              to="/projects/{address}/history/{version}"
-                              params={{ address, version }}
+                              to="/{org}/projects/{address}/history/{version}"
+                              params={{ org, address, version }}
                               onClick={(event) => event.stopPropagation()}
                             />
                           }
@@ -288,18 +296,18 @@ export function BranchBuilds({
   );
 }
 
-/** The page of the queue. */
-const BUILDS = "/builds";
-
 /** The queue, then the builds that ended, of all the projects. With no build that runs or waits, there is no queue. */
 export function QueueAndBuilds({
   capabilities,
+  org,
   queue,
   builds,
-}: Pick<BuildsProps, "queue" | "builds"> & {
+}: Pick<BuildsProps, "org" | "queue" | "builds"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
 }) {
-  if (queue.builds.length === 0) return <BuildsPage capabilities={capabilities} builds={builds} address={null} />;
+  if (queue.builds.length === 0)
+    return <BuildsPage capabilities={capabilities} builds={builds} org={org} address={null} />;
+  const page = cloudApp.href({ to: "/{org}/builds", params: { org } });
   // A reload gives the first page of the builds, so the other pages load only the queue again.
   const only = builds.previousCursor == null ? null : ["queue"];
   return (
@@ -329,8 +337,8 @@ export function QueueAndBuilds({
                     name={queued.build.subject}
                     build={queued.build}
                     archived={queued.archived}
-                    back={BUILDS}
-                    afterRestart={BUILDS}
+                    back={page}
+                    afterRestart={page}
                   />
                 }
               />
@@ -344,7 +352,7 @@ export function QueueAndBuilds({
         <Text variant="heading" as="h2">
           Builds
         </Text>
-        <BuildsPage capabilities={capabilities} builds={builds} address={null} />
+        <BuildsPage capabilities={capabilities} builds={builds} org={org} address={null} />
       </section>
     </>
   );
@@ -354,17 +362,19 @@ export function QueueAndBuilds({
 export function BuildsList({
   capabilities,
   builds,
+  org,
   address,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly builds: BuildsProps["builds"];
+  readonly org: string;
   readonly address: string;
 }) {
   return (
     <>
       {/* A reload gives the first page. */}
       {builds.previousCursor == null && builds.items.some(isActive) && <ReloadWhileBuilding />}
-      <BuildsPage capabilities={capabilities} builds={builds} address={address} />
+      <BuildsPage capabilities={capabilities} builds={builds} org={org} address={address} />
     </>
   );
 }
@@ -373,10 +383,12 @@ export function BuildsList({
 function BuildsPage({
   capabilities,
   builds,
+  org,
   address,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly builds: BuildsProps["builds"];
+  readonly org: string;
   /** The project of the list. Null: all the projects, and each row has its project. */
   readonly address: string | null | undefined;
 }) {
@@ -402,7 +414,8 @@ function BuildsPage({
         page={builds}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/actions/builds/show",
+            "/{org}/actions/builds/show",
+            { org },
             { address, cursor },
             { only: ["builds"], preserveState: true },
           )

@@ -37,7 +37,7 @@ code that runs the command, and the host that the command gets (`src/remote.rs`)
 Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.
 
 `Run::max_memory` is the setting `limits.maxMemoryGigabytes`, or 4 GB. The daemon shares it between the work of all its
-commands. It gets the number at its start and keeps it: a command with another number ends this daemon and starts a new
+commands. When the computer or its container has less memory, that number counts. It gets the number at its start and keeps it: a command with another number ends this daemon and starts a new
 one. Only `watch` ends a process that goes over the number.
 
 ### The end

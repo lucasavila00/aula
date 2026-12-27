@@ -13,23 +13,31 @@ use crate::answer::{Failure, text};
 use crate::pages::WebApp;
 use crate::server::Server;
 use crate::session::id_of;
+use aula_cloud_store::orgs::Org;
 
 impl Server {
-    /// The id of the narration URL with `secret`, or the answer when it does not work. It writes the time of the use.
-    async fn use_narration_url(&self, secret: &str) -> Result<Result<i64, Response>, Failure> {
+    /// The id of the narration URL of `org` with `secret`, or the answer when it does not work. It writes the time of the use.
+    async fn use_narration_url(
+        &self,
+        org: Option<&Org>,
+        secret: &str,
+    ) -> Result<Result<i64, Response>, Failure> {
         let hash = id_of(secret);
+        let Some(org) = org else { return Ok(Err(unknown())) };
         let used = sqlx::query_scalar!(
             "UPDATE narration_urls SET used_at = now()
-             WHERE secret_hash = $1 AND expired_at IS NULL AND expires_at > now() RETURNING id",
+             WHERE secret_hash = $1 AND org = $2 AND expired_at IS NULL AND expires_at > now() RETURNING id",
             hash,
+            org.id.key(),
         );
         if let Some(id) = used.fetch_optional(&self.store.database).await? {
             return Ok(Ok(id));
         }
         let expired = sqlx::query_scalar!(
             r#"SELECT COALESCE(expired_at, expires_at) AS "expired!" FROM narration_urls
-               WHERE secret_hash = $1"#,
+               WHERE secret_hash = $1 AND org = $2"#,
             hash,
+            org.id.key(),
         );
         let expired = expired.fetch_optional(&self.store.database).await?;
         Ok(Err(match expired {
@@ -40,37 +48,38 @@ impl Server {
                     at.format("%-d %B")
                 ),
             ),
-            None => text(
-                StatusCode::NOT_FOUND,
-                "aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new \
-                 one.",
-            ),
+            None => unknown(),
         }))
     }
 }
 
-/// `/speech/<secret>/voices`.
+fn unknown() -> Response {
+    let why = "aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new one.";
+    text(StatusCode::NOT_FOUND, why)
+}
+
+/// `/<org>/speech/<secret>/voices`.
 pub async fn voices(
     WebApp { server, .. }: WebApp,
-    (): (),
+    org: Option<Org>,
     _: Request,
-    NarrationPath { secret }: NarrationPath,
+    NarrationPath { secret, .. }: NarrationPath,
 ) -> Result<Response, Failure> {
-    if let Err(refused) = server.use_narration_url(&secret).await? {
+    if let Err(refused) = server.use_narration_url(org.as_ref(), &secret).await? {
         return Ok(refused);
     }
     let answer = server.git.ask_speech(AskSpeech::Voices).await?;
     Ok(answered("application/json", answer).map(Body::from))
 }
 
-/// `/speech/<secret>/speech`. The body of another type than JSON gets 415.
+/// `/<org>/speech/<secret>/speech`. The body of another type than JSON gets 415.
 pub async fn speech(
     WebApp { server, .. }: WebApp,
-    (): (),
+    org: Option<Org>,
     request: Request,
-    NarrationPath { secret }: NarrationPath,
+    NarrationPath { secret, .. }: NarrationPath,
 ) -> Result<Response, Failure> {
-    let narration_url = match server.use_narration_url(&secret).await? {
+    let narration_url = match server.use_narration_url(org.as_ref(), &secret).await? {
         Ok(id) => id,
         Err(refused) => return Ok(refused),
     };

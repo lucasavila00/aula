@@ -246,7 +246,8 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
 test("an export with no end stops no other command, also when the process uses all its memory", LIMITS, async () => {
   await using temp = await temporary();
   const { at } = temp;
-  for (const folder of ["bin", "ids", "run", "config/aula"]) await fs.mkdir(at(folder), { recursive: true, mode: 0o700 });
+  for (const folder of ["bin", "ids", "run", "config/aula"])
+    await fs.mkdir(at(folder), { recursive: true, mode: 0o700 });
   await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
   await fs.writeFile(at("config/aula/config.jsonc"), JSON.stringify({ limits: { maxMemoryGigabytes: 1 } }));
   const env = {
@@ -256,11 +257,18 @@ test("an export with no end stops no other command, also when the process uses a
     XDG_CONFIG_HOME: at("config"),
     XDG_RUNTIME_DIR: at("run"),
   };
-  const [large, other] = [await projectIn(at("large"), "short"), await projectIn(at("other"), "good")];
+  /** Runs `aula <args>` in the project `other`. */
+  const run = async (...args: string[]) => aula(args, { cwd: at("other"), out: at("out"), input: "", env });
+  await using _daemon = { [Symbol.asyncDispose]: async () => void (await run("daemon", "stop")) };
+  await projectIn(at("other"), "good");
+  const large = await projectIn(at("large"), "short");
   // The first isolate of the export has the memory until the end.
-  await fs.appendFile(path.join(large, "index.ts"), "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n");
+  await fs.appendFile(
+    path.join(large, "index.ts"),
+    "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n",
+  );
   const args = ["export", at("a.mp4"), "--resolution", "720"];
   await startAula(args, { cwd: large, env, text: "0 notes" });
   await expect.poll(() => fs.readdir(at("ids")), { timeout: 5000 }).not.toEqual([]);
-  expect((await aula(["check"], { cwd: other, out: at("out"), input: "", env })).code).toBe(0);
+  expect((await run("check")).code).toBe(0);
 });

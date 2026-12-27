@@ -22,6 +22,7 @@ import type { Start, VideoTimes } from "aula-engine/contract";
 
 import {
   APP,
+  ORG,
   type Cloud,
   endIssuerSession,
   ISSUER,
@@ -135,7 +136,7 @@ const OFFLINE = {
   NO_PROXY: "localhost,127.0.0.1",
 };
 
-/** A request of an action of the web app (`/actions/…` of `cloudApp`), with the origin, the
+/** A request of an action of the web app (`/acme/actions/…` of `cloudApp`), with the origin, the
  * optional session cookie and the JSON body that it needs. */
 const actionAs = (session: string | null | undefined, path: string, method: string, body?: object | null | undefined) =>
   fetch(`${APP}${path}`, {
@@ -158,7 +159,7 @@ async function publishAs(
   session: string,
   draft: { address: string; branch: string; commit: string; base: string | null | undefined },
 ): Promise<string | null | undefined> {
-  const answer = await actionAs(session, "/actions/draft/publish", "POST", draft);
+  const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", draft);
   if (answer.status === 303) return null;
   expect(answer.status).toBe(200);
   return String(Reflect.get(Object(pageData(await answer.text()).props), "refused"));
@@ -347,7 +348,7 @@ const linkIdOf = (name: string, video: string): string =>
   createHash("sha256").update(`${name}/${video}`).digest().subarray(0, 16).toString("base64url");
 
 /** The link of the published video `video` of the project `name`. */
-const publishedOf = (name: string, video: string): string => `${APP}/v/${linkIdOf(name, video)}`;
+const publishedOf = (name: string, video: string): string => `${ORG}/v/${linkIdOf(name, video)}`;
 
 /** The link of the published video `video` of the project "finance". */
 const published = (video: string): string => publishedOf("finance", video);
@@ -572,7 +573,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const calls: [string, object][] = [
       ["list", {}],
       ["remote", { address: "finance" }],
-      ["retry", { build: `finance@${"0".repeat(40)}/1` }],
+      ["retry", { build: `acme/finance@${"0".repeat(40)}/1` }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -701,7 +702,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
   };
   const preview = (name: string, video: string) =>
-    `${APP}/projects/finance/commit/${commits[name] ?? ""}/videos/${video}`;
+    `${ORG}/projects/finance/commit/${commits[name] ?? ""}/videos/${video}`;
   /** The second project, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
@@ -717,7 +718,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("with no project, the home page says what a project is, and New project asks for a name", async () => {
     const first = await clientBrowser.newPage();
-    await first.goto(`${APP}/`);
+    await first.goto(ORG);
     await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
     await expect(first.getByText("A project keeps related videos together in playlists.")).toBeVisible();
     await expect(first.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
@@ -725,7 +726,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const dialog = first.getByRole("dialog", { name: "New project" });
     const name = dialog.getByRole("textbox", { name: "Name", exact: true });
     await expect(name).toBeFocused();
-    await expect(dialog.getByText(`${new URL(APP).host}/projects/`)).toBeVisible();
+    await expect(dialog.getByText(`${new URL(APP).host}/acme/projects/`)).toBeVisible();
     // The server refuses the empty name: its message is at the field, and no other message shows.
     await name.press("Enter");
     await expect(name).toHaveAccessibleDescription("Type a name.");
@@ -734,7 +735,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await first.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await first.getByRole("tab", { name: "Activity", exact: true }).click();
-    await first.waitForURL(`${APP}/activity`);
+    await first.waitForURL(`${ORG}/activity`);
     await expect(first.getByText("No activity yet", { exact: true })).toBeVisible();
     await first.close();
   });
@@ -765,9 +766,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
       const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
       expect(told.map((line) => line.trimEnd())).toEqual([
-        `remote: Build finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
+        `remote: Build acme/finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
         "remote: Draft page, for the person to review when the build passed:",
-        `remote:   ${APP}/projects/finance/drafts/maria/two-columns`,
+        `remote:   ${ORG}/projects/finance/drafts/maria/two-columns`,
       ]);
       // The server puts the build in the queue when git accepts the push: list shows the draft before its
       // build ends.
@@ -780,7 +781,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work",
     async () => {
-      const message = `fatal: remote error: the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+      const message = `fatal: remote error: the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address "acme/finance", then run: git config http.${ORG}/git/.extraHeader "Authorization: Bearer <the new token>"`;
       const fresh = await remoteGit(bearer, "finance");
       // Change one character of the token itself: the server refuses it with 401, as an expired token.
       const query = fresh.token.indexOf("?");
@@ -788,7 +789,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(end).toBeGreaterThan(0);
       const wrong = `${fresh.token.slice(0, end - 1)}${fresh.token.charAt(end - 1) === "0" ? "1" : "0"}${fresh.token.slice(end)}`;
       expect(wrong).not.toBe(fresh.token);
-      gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${wrong}`);
+      gitOk(work, "config", `http.${ORG}/git/.extraHeader`, `Authorization: Bearer ${wrong}`);
       const pushed = git(work, "push", "origin", "HEAD:refs/heads/wrong-token");
       expect(pushed.status).not.toBe(0);
       expect(pushed.output).toContain(message);
@@ -797,10 +798,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(fetched.output).toContain(message);
       // The token of another project.
       const onboardingToken = (await remoteGit(bearer, "onboarding")).token;
-      gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${onboardingToken}`);
+      gitOk(work, "config", `http.${ORG}/git/.extraHeader`, `Authorization: Bearer ${onboardingToken}`);
       expect(git(work, "push", "origin", "HEAD:refs/heads/wrong-token").output).toContain(message);
       const remote = await remoteGit(bearer, "finance");
-      gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
+      gitOk(work, "config", `http.${ORG}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
       gitOk(work, "push", "origin", "maria/two-columns");
       gitOk(work, "fetch", "origin");
       expect(gitOk(work, "ls-remote", "origin", "refs/heads/wrong-token")).toBe("");
@@ -808,14 +809,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const twice = git(
         work,
         "-c",
-        `http.${APP}/git/.extraHeader=Authorization: Bearer ${fresh.token}`,
+        `http.${ORG}/git/.extraHeader=Authorization: Bearer ${fresh.token}`,
         "push",
         "origin",
         "HEAD:refs/heads/two-tokens",
       );
       expect(twice.status).not.toBe(0);
       expect(twice.output).toContain(
-        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
+        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address "acme/finance", then run: git config http.${ORG}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
       );
     },
   );
@@ -901,7 +902,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
       await edit(COLUMNS, "music: false", music);
-      await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
+      await edit(
+        CHAPTER,
+        "export default AulaChapter(",
+        `${intruder(`acme/finance@${base}/1`)}export default AulaChapter(`,
+      );
     });
     // The other video of the project has more than two pages of warnings on the page of the build.
     await branch("broken", base, async () => {
@@ -973,7 +978,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the queue shows a build while it is building", async () => {
     await expect
-      .poll(async () => (await pageDataOf(`${APP}/builds`, session)).props, { timeout: 180_000, intervals: [1000] })
+      .poll(async () => (await pageDataOf(`${ORG}/builds`, session)).props, { timeout: 180_000, intervals: [1000] })
       .toMatchObject({
         queue: {
           places: 16,
@@ -1015,15 +1020,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/1)`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (acme/finance@${commits[name] ?? ""}/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
-      expect(draftPage).toBe(`    draft page: ${APP}/projects/finance/drafts/${name}`);
+      expect(draftPage).toBe(`    draft page: ${ORG}/projects/finance/drafts/${name}`);
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${APP}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (onboarding@${firstWeek}/1)`,
+      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (acme/onboarding@${firstWeek}/1)`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1032,7 +1037,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).toMatch(/\) at check\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain("/videos/");
-    expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
+    expect(broken).toContain(`\n    draft page: ${ORG}/projects/finance/drafts/broken`);
     expect(broken).toContain(`
     21 warnings: call warnings with this build id, and correct those that are right in the same push as the errors
     draft page: `);
@@ -1042,7 +1047,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(warned).toContain(`)
     passed with 2 warnings: call warnings with this build id, correct those that are right, and push again
     draft page: `);
-    const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
+    const warnedBuild = `acme/finance@${commits["warned"] ?? ""}/1`;
     const slow = {
       chapterNumber: 1,
       message: "part 1 is slow",
@@ -1126,7 +1131,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the builds list has the passed and failed states, and a failed build names its step", async () => {
-    const html = await writerHtml(session, "/builds");
+    const html = await writerHtml(session, "/acme/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
     expect(html).toContain('"step":"check"');
@@ -1187,21 +1192,21 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the web app signs in at Keycloak", async () => {
-    const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}`;
+    const link = `${ORG}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}`;
     await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(link);
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
   });
 
   await step("the preview link of a commit stays on the app and plays in its frame", async () => {
-    const single = await frameUrlOf(`${APP}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`, session);
-    expect(new URL(single).pathname).toMatch(/^\/s\/[^/]+\/two-columns-short\/$/);
-    const noVideo = await fetch(`${APP}/projects/onboarding/commit/${firstWeek}/videos/none`, {
+    const single = await frameUrlOf(`${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`, session);
+    expect(new URL(single).pathname).toMatch(/^\/acme\/s\/[^/]+\/two-columns-short\/$/);
+    const noVideo = await fetch(`${ORG}/projects/onboarding/commit/${firstWeek}/videos/none`, {
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(noVideo.status).toBe(404);
@@ -1230,15 +1235,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toHaveAttribute(
       "href",
-      "/projects/finance/drafts",
+      "/acme/projects/finance/drafts",
     );
     await expect(bar.getByRole("link", { name: "Review and publish", exact: true })).toHaveAttribute(
       "href",
-      "/projects/finance/drafts/maria/two-columns",
+      "/acme/projects/finance/drafts/maria/two-columns",
     );
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
-    expect(frame).toMatch(new RegExp(`^${APP}/s/[0-9a-f]+/two-columns/$`));
+    expect(frame).toMatch(new RegExp(`^${ORG}/s/[0-9a-f]+/two-columns/$`));
     const hostRequests = cloud.host.requests.length;
     await plays(page);
     expect(refusals).toEqual([]);
@@ -1261,7 +1266,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const id = /\/s\/([0-9a-f]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
-    const videoUrl = `${APP}/s/${id}/two-columns/`;
+    const videoUrl = `${ORG}/s/${id}/two-columns/`;
     const headers = { Cookie: `aula-session=${session}` };
     // The page has the start of the player: no other request says what the video is.
     const start = startOf(await (await fetch(videoUrl, { headers })).text());
@@ -1281,7 +1286,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       path.slice(videoUrl.length),
       `two-columns-short/${path.slice(videoUrl.length)}`,
     ]) {
-      expect((await fetch(`${APP}/s/${id}/${none}`, { headers })).status, none).toBe(404);
+      expect((await fetch(`${ORG}/s/${id}/${none}`, { headers })).status, none).toBe(404);
     }
     // The names and the cache headers of the files (ADR 44).
     await servedNames(videoUrl, { headers });
@@ -1456,7 +1461,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(start).toMatchObject({ app: APP, player: playerBy(VOICE.id) });
       const player = String(Reflect.get(Object(urls), "player"));
       const { files } = start;
-      const token = new RegExp(`^${APP}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(files)?.[1] ?? "";
+      const token = new RegExp(`^${ORG}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(files)?.[1] ?? "";
       expect(token, "the card URL has a token").not.toBe("");
       expect(playerAulaOf(player), player).toBe(VERSION);
       // A video of another commit with the same aula has the same player URL: a browser
@@ -1508,15 +1513,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const otherSite = signedToken({ Card: { ...card, site: "nosuchlinkxx" } });
       const otherSignIn = signedToken({ Card: { ...card, sign_in: 1_000_000 } });
       for (const bad of [changed, otherSite, otherSignIn]) {
-        const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${sound}`, {
+        const answer = await fetch(`${ORG}/card/${bad}/s/${site}/two-columns/${sound}`, {
           headers: { Origin: "null" },
         });
         expect(answer.status).toBe(403);
       }
       // A token that the tests sign for this site works: the 403s above come from their claims.
-      expect((await fetch(`${APP}/card/${signedToken(good)}/s/${site}/two-columns/${sound}`)).status).toBe(200);
+      expect((await fetch(`${ORG}/card/${signedToken(good)}/s/${site}/two-columns/${sound}`)).status).toBe(200);
       // /s/<id>/ needs the cookie of the sign-in.
-      expect((await fetch(`${APP}/s/${site}/two-columns/${sound}`)).status).toBe(403);
+      expect((await fetch(`${ORG}/s/${site}/two-columns/${sound}`)).status).toBe(403);
       // watch refuses a link that is not a video of the app.
       const other = "https://example.com/v/3q2-7wAAECk0NTY3ODkxMg";
       const refused = await tool(bearer, "watch", { link: other });
@@ -1533,7 +1538,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The row can cut its text: the tooltip has all of it, with the project.
     await expect(card.getByTitle("Two Columns · Draft: two columns · finance", { exact: true })).toBeVisible();
     await card.getByRole("link", { name: "Review and publish", exact: true }).click();
-    const draftPage = `${APP}/projects/finance/drafts/maria/two-columns`;
+    const draftPage = `${ORG}/projects/finance/drafts/maria/two-columns`;
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
   });
 
@@ -1574,11 +1579,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
     const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: null };
-    const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
+    const shortId = await actionAs(session, "/acme/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
     const noProject = { ...draft, address: "nosuchproject" };
-    expect((await actionAs(session, "/actions/draft/publish", "POST", noProject)).status).toBe(404);
-    const signedOut = await actionAs(null, "/actions/draft/publish", "POST", draft);
+    expect((await actionAs(session, "/acme/actions/draft/publish", "POST", noProject)).status).toBe(404);
+    const signedOut = await actionAs(null, "/acme/actions/draft/publish", "POST", draft);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
     expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
       "the draft moved: review its new changes, then publish it",
@@ -1594,7 +1599,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
 
     // A project with a draft and nothing published keeps the steps to its first video.
-    await page.goto(`${APP}/projects/onboarding`);
+    await page.goto(`${ORG}/projects/onboarding`);
     await expect(page.getByRole("main")).toContainText("Nothing is published yet.");
     await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
@@ -1609,7 +1614,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
        CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()`,
     );
-    const draftPage = `${APP}/projects/onboarding/drafts/first-week`;
+    const draftPage = `${ORG}/projects/onboarding/drafts/first-week`;
     await page.goto(draftPage);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const failed = page.getByRole("main");
@@ -1618,7 +1623,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(failed).not.toContainText("broken");
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(page.url()).toBe(draftPage);
-    await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
+    await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/acme");
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
@@ -1629,7 +1634,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
-    await page.goto(`${APP}/projects/onboarding/history/1`);
+    await page.goto(`${ORG}/projects/onboarding/history/1`);
     // Each name says what it is, also when the project, the draft and the video have one name.
     await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "More about version 1", exact: true })).toBeVisible();
@@ -1710,7 +1715,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
     expect(log.calls.map((call) => call.params.name)).toEqual(["watch", "watch"]);
     expect(log.context).toEqual([]);
-    expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
+    expect(log.requests.filter((url) => !url.startsWith(ORG))).toEqual([]);
     expect(log.blocked).toEqual([]);
 
     // A published draft takes no comment.
@@ -1741,7 +1746,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expectNoNarratorRow(frame);
     // The button stays.
     await card.getByRole("link", { name: "Review and publish", exact: true }).click();
-    const draftPage = `${APP}/projects/finance/drafts/carol/columns`;
+    const draftPage = `${ORG}/projects/finance/drafts/carol/columns`;
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
     // The host got the call of watch only: the code of the video posted a call of retry to each
     // window above it, and it made no build.
@@ -1749,7 +1754,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
     // The card and its player made requests to the app only: the sounds of the
     // build, with no speech of a sentence and no stem of the music.
-    expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
+    expect(log.requests.filter((url) => !url.startsWith(ORG))).toEqual([]);
     expect(log.requests.some((url) => /\/two-columns\/[0-9a-f]{64}$/.test(url))).toBe(true);
     expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
     // No voice model file, and no chunk of the code that reads it.
@@ -1764,7 +1769,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const refused = await tool(bearer, "show", { links: [other] });
     expect(refused.refused).toBe(true);
     expect(refused.text).toContain(`${other} is not a link of this app`);
-    const noKey = `${APP}/v/no-such-key`;
+    const noKey = `${ORG}/v/no-such-key`;
     const missing = await tool(bearer, "show", { links: [noKey] });
     expect(missing.refused).toBe(true);
     expect(missing.text).toContain(`${noKey} is not a link of a video of this app`);
@@ -1777,7 +1782,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${commit}/1', 'build', '${financeId}', '${await personId("alice@example.com")}', 'mcp', 'running', '${at}');
        INSERT INTO builds (job, branch, "commit", subject, n) VALUES ('${financeId}@${commit}/1', 'waiting-draft', '${commit}', '', 1)`,
     );
-    const link = `${APP}/projects/finance/commit/${commit}/videos/two-columns`;
+    const link = `${ORG}/projects/finance/commit/${commit}/videos/two-columns`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
@@ -1804,7 +1809,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("a project shows its playlists", async () => {
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
     await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", faviconHref(MARK));
@@ -1833,7 +1838,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     expect(await wrongHashes(served)).toEqual([]);
     // Nobody keeps a page of the web app.
-    const homePage = await fetch(`${APP}/`, { headers: { Cookie: `aula-session=${session}` } });
+    const homePage = await fetch(ORG, { headers: { Cookie: `aula-session=${session}` } });
     expect(homePage.headers.get("cache-control")).toBe("private, no-store");
     await homePage.body?.cancel();
     // The browser does not keep the 404 of an unknown file, and it is not a page.
@@ -1854,7 +1859,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await section("finance")
       .getByRole("link", { name: /^finance/ })
       .click();
-    await page.waitForURL(`${APP}/projects/finance`);
+    await page.waitForURL(`${ORG}/projects/finance`);
     // The project of finance is one playlist of two videos, and its main is published.
     await expect(page.getByRole("heading", { level: 2, name: "Finance", exact: true })).toBeVisible();
     const playlist = page.getByRole("region", { name: "Finance", exact: true });
@@ -1872,7 +1877,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code changes" })).toHaveCount(0);
     await expect(page.getByRole("main").getByText("Passed", { exact: true })).toHaveCount(0);
     // Changes is the first tab and the default: the diff against the base. Outside code mode the
@@ -1885,13 +1890,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // (a click plays it) and its chapters, each of which plays the video.
     const bobLink = preview("bob/columns", "two-columns");
     await page.getByRole("tab", { name: "Videos", exact: true }).click();
-    expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
+    expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns`);
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
     const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
     await expect(bobWatch).toHaveAttribute("href", bobLink);
-    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/s\/[0-9a-f]{64}\/two-columns\/[0-9a-f]{64}\.png$/);
+    await expect(bobWatch.locator("img")).toHaveAttribute(
+      "src",
+      /^\/acme\/s\/[0-9a-f]{64}\/two-columns\/[0-9a-f]{64}\.png$/,
+    );
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     // A link of a chapter has its place, and the page of the video takes it out of the address bar.
@@ -1905,7 +1913,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The title card is before the chapter.
     await expect(atChapter.locator(".time")).not.toContainText("0:00 /");
     await expect(atChapter).toHaveAttribute("data-playback", "paused");
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
     await expect(page.getByText("Not published", { exact: true })).toBeVisible();
@@ -1928,15 +1936,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     // A failed draft has no error details outside code mode: its banner links to the page of its
     // newest build, with its errors, and Publish is disabled.
-    await page.goto(`${APP}/projects/finance/drafts/broken`);
+    await page.goto(`${ORG}/projects/finance/drafts/broken`);
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
     const brokenCommit = commits["broken"] ?? "";
     const error = page.getByRole("link", { name: "The newest build failed", exact: true });
-    await expect(error).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
+    await expect(error).toHaveAttribute("href", `/acme/projects/finance/builds/${brokenCommit}/1`);
     const visits = loads;
     await error.click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${brokenCommit}/1`);
     expect(loads).toBe(visits);
     // The warnings are in a group for each rule and video. An open group shows one page of 10 at a time.
     const warnings = page.getByRole("region", { name: "Errors and warnings" });
@@ -1954,7 +1962,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(warnings).toContainText("1 error and 21 warnings");
     await expectFirstPage();
     const entries = await page.evaluate(() => history.length);
-    const answered = page.waitForResponse(`${APP}/actions/build/warnings`);
+    const answered = page.waitForResponse(`${ORG}/actions/build/warnings`);
     await next.click();
     // The answer has only the prop that the page asks for.
     const { props }: { props: object } = await (await answered).json();
@@ -1968,7 +1976,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await previous.click();
     await expect(warnings).toContainText("11–20 of 21");
     // The position in the list is not in the URL or in the history: a reload shows the first page.
-    expect(page.url()).toBe(`${APP}/projects/finance/builds/${brokenCommit}/1`);
+    expect(page.url()).toBe(`${ORG}/projects/finance/builds/${brokenCommit}/1`);
     expect(await page.evaluate(() => history.length)).toBe(entries);
     expect(loads).toBe(visits);
     await page.reload();
@@ -1984,15 +1992,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Failed Build of broken");
     await expect(page.getByRole("main")).not.toContainText(brokenCommit.slice(0, 7));
     // The page of a draft shows its name, its author and its time: no branch and no commit.
-    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
+    await page.goto(`${ORG}/projects/finance/drafts/maria/two-columns`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("two columns");
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
     // A draft whose build passed with warnings says their number, with the link of its build.
-    await page.goto(`${APP}/projects/finance/drafts/warned`);
+    await page.goto(`${ORG}/projects/finance/drafts/warned`);
     await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
     await expect(page.getByRole("main")).toContainText(/Passed\s*2 warnings/);
     await expect(warnings.getByRole("listitem")).toHaveText([
       "two-columns › chapter 1part 1 is slowFix: say it in fewer words",
@@ -2000,14 +2008,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ]);
     await expect(warnings.getByRole("button")).toHaveCount(0);
     // The commit page of the failed draft has the state of its build, with the link of the build.
-    await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
+    await page.goto(`${ORG}/projects/finance/commit/${brokenCommit}`);
     const failedState = page.getByRole("link", { name: "Failed", exact: true });
-    await expect(failedState).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
+    await expect(failedState).toHaveAttribute("href", `/acme/projects/finance/builds/${brokenCommit}/1`);
     await failedState.click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${brokenCommit}/1`);
     await expect(warnings).toContainText("a broken chapter");
     // The Drafts page is one table: each draft has its name and its state, and no id and no button.
-    await page.goto(`${APP}/projects/finance/drafts`);
+    await page.goto(`${ORG}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Author", "Updated"]);
     await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
@@ -2015,7 +2023,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The tab and the home page have the number of the drafts that are not published.
     const open = await page.getByRole("row").filter({ hasText: "Not published" }).count();
     await expect(page.getByRole("tab", { name: `Drafts, ${String(open)} open`, exact: true })).toBeVisible();
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await expect(
       section("finance").getByRole("link", { name: `${String(open)} open drafts`, exact: true }),
     ).toBeVisible();
@@ -2028,16 +2036,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const brokenRow = page.getByRole("row").filter({ hasText: "broken" });
     await expect(brokenRow).toContainText(/Not published\s*Failed/);
     await bobRow.click();
-    await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
-    await page.goto(`${APP}/projects/finance/commit/${bob}`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
+    await page.goto(`${ORG}/projects/finance/commit/${bob}`);
     // The top bar of a commit has the link to its project, with code mode off and on.
     const bar = page.locator(".aula-top-bar");
     const up = bar.getByRole("link", { name: "Project finance", exact: true });
-    await expect(up).toHaveAttribute("href", "/projects/finance");
+    await expect(up).toHaveAttribute("href", "/acme/projects/finance");
     // The name of the draft is a link to the draft page.
     await expect(page.getByRole("main").getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
-      "/projects/finance/drafts/bob/columns",
+      "/acme/projects/finance/drafts/bob/columns",
     );
     await expect(page.getByRole("region", { name: "Changes of the code" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Builds" })).toHaveCount(0);
@@ -2109,7 +2117,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The project page now has the Code and Builds tabs too. The links of the top bar
     // are Inertia visits.
     await up.click();
-    await page.waitForURL(`${APP}/projects/finance`);
+    await page.waitForURL(`${ORG}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
     await expect(tabs.getByRole("tab")).toHaveText([
       "Videos",
@@ -2122,7 +2130,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Settings",
     ]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL(ORG);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "People", "Narration URLs", "Builds"]);
@@ -2134,7 +2142,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       // The Drafts page lists every draft, in code mode with its branch. The published draft is there, and the
       // archive keeps its head.
-      await page.goto(`${APP}/projects/finance/drafts`);
+      await page.goto(`${ORG}/projects/finance/drafts`);
       await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Author", "Updated"]);
       await expect(
         page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByText("Published", { exact: true }),
@@ -2175,7 +2183,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(version.output).toContain("(This commit is already published as version 1.\nMake a commit first, ");
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
-      await page.goto(`${APP}/projects/finance/drafts/maria/two-columns-2`);
+      await page.goto(`${ORG}/projects/finance/drafts/maria/two-columns-2`);
       const building = page.getByRole("link", {
         name: /^(Building the newest push|The newest push waits for its turn)$/,
       });
@@ -2184,13 +2192,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(building).toHaveCount(0, { timeout: 180_000 });
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
       // The bar of a video of the draft opens the playlist of the same commit.
-      const ofDraft = (video: string) => `${APP}/projects/finance/commit/${newer}/videos/${video}`;
+      const ofDraft = (video: string) => `${ORG}/projects/finance/commit/${newer}/videos/${video}`;
       await page.goto(ofDraft("two-columns"));
       await page
         .getByRole("navigation", { name: "Up" })
         .getByRole("link", { name: "Playlist Finance", exact: true })
         .click();
-      await page.waitForURL(new RegExp(`^${APP}/projects/finance/commit/${newer}/playlists/[^/]+$`));
+      await page.waitForURL(new RegExp(`^${ORG}/projects/finance/commit/${newer}/playlists/[^/]+$`));
       await expect(page.locator(".aula-top-bar")).toContainText("Draft, not published");
       const list = page.getByRole("main");
       await expect(list.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
@@ -2236,26 +2244,29 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("in code mode, a build, its commit and its draft lead to each other, each with one way up", async () => {
     const up = page.getByRole("navigation", { name: "Up" });
     const content = page.getByRole("main");
-    const draft = "/projects/finance/drafts/maria/two-columns";
-    await page.goto(`${APP}/projects/finance/builds`);
+    const draft = "/acme/projects/finance/drafts/maria/two-columns";
+    await page.goto(`${ORG}/projects/finance/builds`);
     await expect(up).toHaveText("Projects");
-    await content.locator(`a[href="/projects/finance/builds/${base}/1"]`).first().click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${base}/1`);
+    await content.locator(`a[href="/acme/projects/finance/builds/${base}/1"]`).first().click();
+    await page.waitForURL(`${ORG}/projects/finance/builds/${base}/1`);
     await expect(up).toHaveText("Project finance/Builds");
-    await expect(up.getByRole("link", { name: "Up to Builds" })).toHaveAttribute("href", "/projects/finance/builds");
+    await expect(up.getByRole("link", { name: "Up to Builds" })).toHaveAttribute(
+      "href",
+      "/acme/projects/finance/builds",
+    );
     await content.getByRole("link", { name: base.slice(0, 7), exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/commit/${base}`);
+    await page.waitForURL(`${ORG}/projects/finance/commit/${base}`);
     await expect(up).toHaveText(/^Project finance\/(?!Builds|History)/);
     await expect(up.getByRole("link").last()).toHaveAttribute("href", draft);
     await content.getByRole("link", { name: "maria/two-columns", exact: true }).last().click();
     await page.waitForURL(`${APP}${draft}`);
     await expect(up).toHaveText("Project finance");
-    await expect(up.getByRole("link")).toHaveAttribute("href", "/projects/finance/drafts");
+    await expect(up.getByRole("link")).toHaveAttribute("href", "/acme/projects/finance/drafts");
   });
 
   await step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
-    await page.goto(`${APP}/builds`);
+    await page.goto(`${ORG}/builds`);
     await expect(page.getByRole("columnheader")).toHaveText(["State", "Build", "Project", "Branch", "Started"]);
     const passedRow = page
       .getByRole("row")
@@ -2264,17 +2275,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(passedRow).toContainText("Passed");
     await expect(passedRow).toContainText("finance");
     await expect(passedRow).toContainText("maria/two-columns");
-    await expect(linkOf(passedRow, "Passed")).toHaveAttribute("href", `/projects/finance/builds/${base}/1`);
-    await expect(linkOf(passedRow, base.slice(0, 7))).toHaveAttribute("href", `/projects/finance/commit/${base}`);
+    await expect(linkOf(passedRow, "Passed")).toHaveAttribute("href", `/acme/projects/finance/builds/${base}/1`);
+    await expect(linkOf(passedRow, base.slice(0, 7))).toHaveAttribute("href", `/acme/projects/finance/commit/${base}`);
     await expect(linkOf(passedRow, "maria/two-columns")).toHaveAttribute(
       "href",
-      "/projects/finance/drafts/maria/two-columns",
+      "/acme/projects/finance/drafts/maria/two-columns",
     );
     await expect(passedRow).toContainText("'s agent");
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("Failed");
     // The subject of the commit opens the build too.
-    await expect(failedRow.locator(`a[href="/projects/finance/builds/${broken}/1"]`)).toHaveText([
+    await expect(failedRow.locator(`a[href="/acme/projects/finance/builds/${broken}/1"]`)).toHaveText([
       "Failed",
       gitOk(work, "log", "-1", "--format=%s", broken).trim(),
     ]);
@@ -2282,10 +2293,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const publishedRow = page.getByRole("row").filter({ hasText: "finance" }).filter({ hasText: "version 1" });
     await expect(linkOf(publishedRow, "Passed")).toHaveAttribute(
       "href",
-      /^\/projects\/finance\/builds\/[0-9a-f]{40}\/1$/,
+      /^\/acme\/projects\/finance\/builds\/[0-9a-f]{40}\/1$/,
     );
-    await expect(linkOf(publishedRow, "main")).toHaveAttribute("href", "/projects/finance");
-    await expect(linkOf(publishedRow, "version 1")).toHaveAttribute("href", "/projects/finance/history/1");
+    await expect(linkOf(publishedRow, "main")).toHaveAttribute("href", "/acme/projects/finance");
+    await expect(linkOf(publishedRow, "version 1")).toHaveAttribute("href", "/acme/projects/finance/history/1");
 
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
@@ -2294,7 +2305,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
     const hidden = randomUUID();
-    await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
+    await local.run(`INSERT INTO projects (id, org, name) SELECT '${hidden}', id, 'Hidden' FROM orgs`);
     await local.run(`INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at)
        SELECT '${hidden}@fill' || i || '/1', 'build', '${hidden}', '${await personId("alice@example.com")}', 'mcp', 'running', now()
        FROM generate_series(1, ${String(places)}) AS i;
@@ -2312,10 +2323,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(waits).toContainText("Queued, 1st");
     await expect(page.getByRole("region", { name: "Builds" }).getByText(broken.slice(0, 7))).toHaveCount(0);
     await linkOf(waits, "Queued, 1st").click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${broken}/1`);
     await expect(page.getByRole("status")).toContainText("Queued, 1st");
     await page.getByRole("link", { name: "See the queue", exact: true }).click();
-    await page.waitForURL(`${APP}/builds`);
+    await page.waitForURL(`${ORG}/builds`);
     await expect(waits).toHaveCount(1);
     await local.run(
       `UPDATE jobs SET state = 'failed', ended_at = now() WHERE id = '${failedBuild}';
@@ -2328,26 +2339,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The parts go from the list of builds to the commit, to its build and to its draft.
     await linkOf(failedRow, broken.slice(0, 7)).click();
-    await page.waitForURL(`${APP}/projects/finance/commit/${broken}`);
+    await page.waitForURL(`${ORG}/projects/finance/commit/${broken}`);
     await expect(page).toHaveTitle(/ · finance · aula-cloud$/);
     await page.getByRole("main").getByRole("link", { name: "Failed", exact: true }).first().click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${broken}/1`);
     await expect(page).toHaveTitle("Build of broken · finance · aula-cloud");
     await page.getByRole("main").getByRole("link", { name: "broken", exact: true }).last().click();
-    await page.waitForURL(`${APP}/projects/finance/drafts/broken`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts/broken`);
     await expect(page).toHaveTitle("broken · finance · aula-cloud");
 
     // In code mode, the page of a failed build shows its annotations and its steps, each with its time. The step
     // that failed is open at its error, and the others are closed.
-    await page.goto(`${APP}/builds`);
+    await page.goto(`${ORG}/builds`);
     await linkOf(failedRow, "Failed").click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${broken}/1`);
     await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
     const error = page.getByRole("region", { name: "Annotations" }).getByRole("listitem").first();
     await expect(error).toContainText("a broken chapter");
     await expect(error.getByRole("link")).toHaveAttribute(
       "href",
-      new RegExp(`^/projects/finance/blob/${broken}/.+\\.ts$`),
+      new RegExp(`^/acme/projects/finance/blob/${broken}/.+\\.ts$`),
     );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
@@ -2358,7 +2369,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(steps).toContainText("installed 1/");
     await expect(steps.getByRole("link", { name: "Raw log" })).toHaveAttribute(
       "href",
-      `/projects/finance/builds/${broken}/1/log.txt`,
+      `/acme/projects/finance/builds/${broken}/1/log.txt`,
     );
     // An error opens its line of the log.
     await error.getByRole("button", { name: /^Log line \d+$/ }).click();
@@ -2367,7 +2378,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(line).toBeInViewport();
 
     // A passed build links to its videos.
-    await page.goto(`${APP}/projects/finance/builds/${base}/1`);
+    await page.goto(`${ORG}/projects/finance/builds/${base}/1`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
       preview("maria/two-columns", "two-columns"),
@@ -2380,18 +2391,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
     await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toBeHidden();
     await bar.getByRole("link", { name: "Builds", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/builds`);
+    await page.waitForURL(`${ORG}/projects/finance/builds`);
     await bar.getByRole("link", { name: "Projects", exact: true }).click();
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL(ORG);
     await section("onboarding")
       .getByRole("link", { name: /^onboarding/ })
       .click();
-    await page.waitForURL(`${APP}/projects/onboarding`);
+    await page.waitForURL(`${ORG}/projects/onboarding`);
     if (desktop != null) await page.setViewportSize(desktop);
 
     // The History tab: each version, newest first, with its title and who published it.
     await page.getByRole("tab", { name: "History", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/onboarding/history`);
+    await page.waitForURL(`${ORG}/projects/onboarding/history`);
     const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
     await expect(versions).toHaveCount(1);
     await expect(versions.first()).toContainText("Version 1");
@@ -2423,16 +2434,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `UPDATE jobs SET state = 'stopped', error = '${stoppedError}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1';
          UPDATE builds SET site = NULL, result = '${result}' WHERE job = '${financeId}@${carol}/1'`,
       );
-      const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
+      const stoppedPage = await writerHtml(session, `/acme/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
       expect(stoppedPage).toContain(stoppedError);
       // Retry on the build page starts a new build of the commit and shows its page while the build runs.
       // The page then shows the end, with no reload by the person.
-      await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
+      await page.goto(`${ORG}/projects/finance/builds/${carol}/1`);
       const retryButton = page.getByRole("button", { name: "Retry", exact: true });
       await expect(retryButton).toBeEnabled();
       await retryButton.click();
-      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`);
+      await page.waitForURL(`${ORG}/projects/finance/builds/${carol}/2`);
       // The state is the only status: its spinner is hidden from screen readers.
       await expect(page.getByRole("status")).toHaveText(/^(Queued|Running)/);
       await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeEnabled();
@@ -2442,7 +2453,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The draft is open: a person can review it.
       await expect(page.locator(".aula-top-bar").getByRole("link", { name: "Review and publish" })).toHaveAttribute(
         "href",
-        "/projects/finance/drafts/carol/columns",
+        "/acme/projects/finance/drafts/carol/columns",
       );
       const after = await local.rows(
         `SELECT id, n, state, site FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
@@ -2463,9 +2474,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(listLine).toContain(
         `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
       );
-      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (finance@${carol}/1)`);
+      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (acme/finance@${carol}/1)`);
       // The commit page lists both builds, newest first. A commit whose newest build passed has no Retry.
-      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await page.goto(`${ORG}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
       await expect(builds.getByRole("row")).toHaveText([/Passed.*Attempt 2/, /Stopped.*Attempt 1/]);
       await expect(builds.getByRole("row").last()).toContainText(stoppedError);
@@ -2473,18 +2484,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The state in the head opens the newest build, and a row opens its own build. The parent is a commit too.
       const content = page.getByRole("main");
       await content.getByRole("link", { name: "Passed", exact: true }).first().click();
-      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`);
+      await page.waitForURL(`${ORG}/projects/finance/builds/${carol}/2`);
       await page.goBack();
       await builds.getByRole("link", { name: "Attempt 1", exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/1`);
+      await page.waitForURL(`${ORG}/projects/finance/builds/${carol}/1`);
       await content.getByRole("link", { name: carol.slice(0, 7), exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/commit/${carol}`);
+      await page.waitForURL(`${ORG}/projects/finance/commit/${carol}`);
       const parent = gitOk(work, "rev-parse", `${carol}^`).trim();
       await content
         .getByRole("link", { name: parent.slice(0, 7), exact: true })
         .first()
         .click();
-      await page.waitForURL(`${APP}/projects/finance/commit/${parent}`);
+      await page.waitForURL(`${ORG}/projects/finance/commit/${parent}`);
     },
   );
 
@@ -2500,32 +2511,32 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          INSERT INTO builds (job, branch, "commit", subject, n)
          SELECT '${financeId}@${carol}/3', branch, "commit", subject, 3 FROM builds WHERE job = '${financeId}@${carol}/1'`,
       );
-      const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
+      const refused = await tool(bearer, "retry", { build: `acme/finance@${carol}/2` });
       expect(refused.refused, refused.text).toBe(true);
       expect(refused.text).toContain("a build that is not ended (build 3 is running)");
       const retry = { address: "finance", commit: carol };
-      const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
+      const webRefused = await actionAs(session, "/acme/actions/build/retry", "POST", retry);
       expect(webRefused.status).toBe(409);
       expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
-      const signedOut = await actionAs(null, "/actions/build/retry", "POST", retry);
+      const signedOut = await actionAs(null, "/acme/actions/build/retry", "POST", retry);
       expect(signedOut.status).toBe(302);
       expect(signedOut.headers.get("location")).toContain("/login?next=");
-      await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
+      await page.goto(`${ORG}/projects/finance/builds/${carol}/2`);
       await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       // The page of the commit loads again while the build runs, also when an older build passed.
-      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await page.goto(`${ORG}/projects/finance/commit/${carol}`);
       const retryOfCommit = page
         .getByRole("region", { name: "Builds" })
         .getByRole("button", { name: "Retry", exact: true });
       await expect(page.getByRole("region", { name: "Builds" })).toContainText("Attempt 3");
       await expect(retryOfCommit).toHaveCount(0);
       // A person stops the build that runs, on its page.
-      await page.goto(`${APP}/projects/finance/builds/${carol}/3`);
+      await page.goto(`${ORG}/projects/finance/builds/${carol}/3`);
       await page.getByRole("button", { name: "Stop", exact: true }).click();
       await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
-      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await page.goto(`${ORG}/projects/finance/commit/${carol}`);
       await expect(retryOfCommit).toBeEnabled();
       await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
       await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${carol}/3'`);
@@ -2540,7 +2551,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const open = async (draft: string): Promise<Frame> => {
       await page.goto(preview(draft, "two-columns"));
       await expect(frame.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-      const player = page.frames().find((one) => one.url().startsWith(`${APP}/s/`));
+      const player = page.frames().find((one) => one.url().startsWith(`${ORG}/s/`));
       if (player == null) throw new Error("the page has no frame of the video");
       return player;
     };
@@ -2572,7 +2583,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
-    await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
+    await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/acme");
     // The way up has the project and the playlist, and the arrow goes to the playlist. The frame has no link to
     // another page.
     const up = page.getByRole("navigation", { name: "Up" });
@@ -2586,8 +2597,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(inFrame.locator(".up-link")).toHaveCount(0);
     const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
     expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
-    const player = page.frames().find((one) => one.url().includes("/s/"));
-    expect(player?.url()).toMatch(new RegExp(`^${APP}/s/[0-9a-f]+/two-columns/$`));
+    const player = page.frames().find((one) => one.url().includes("/acme/s/"));
+    expect(player?.url()).toMatch(new RegExp(`^${ORG}/s/[0-9a-f]+/two-columns/$`));
     // One click goes from the video to the page that has Publish, and one click from there to the
     // project, with no menu, also on a phone.
     const desktop = page.viewportSize();
@@ -2598,11 +2609,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // One line, also on a phone.
       expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
       await bar.getByRole("link", { name: "Review and publish", exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
+      await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
       await expect(bar.getByRole("link", { name: "Review and publish" })).toHaveCount(0);
       await bar.getByRole("link", { name: "Project finance", exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/drafts`);
+      await page.waitForURL(`${ORG}/projects/finance/drafts`);
       await expect(page.getByRole("heading", { level: 1, name: "finance", exact: true })).toBeVisible();
     }
     if (desktop != null) await page.setViewportSize(desktop);
@@ -2613,11 +2624,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const controls = player.locator("main");
     let players = 0;
     const count = (request: Request): void => {
-      if (request.isNavigationRequest() && request.url().startsWith(`${APP}/s/`) && request.redirectedFrom() == null)
+      if (request.isNavigationRequest() && request.url().startsWith(`${ORG}/s/`) && request.redirectedFrom() == null)
         players += 1;
     };
     page.on("request", count);
-    await page.goto(`${APP}/projects/finance/history/2`);
+    await page.goto(`${ORG}/projects/finance/history/2`);
     const loaded = loads;
     const link = page
       .getByRole("region", { name: "Changes" })
@@ -2676,7 +2687,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const loaded = loads;
       await expect(bar).toContainText("1 of 2");
       await bar.getByRole("link", { name: "Playlist Finance", exact: true }).click();
-      await page.waitForURL(new RegExp(`^${APP}/projects/finance/playlists/[^/]+$`));
+      await page.waitForURL(new RegExp(`^${ORG}/projects/finance/playlists/[^/]+$`));
       const playlist = page.url();
       await expect(content.getByRole("heading", { level: 1, name: "Finance", exact: true })).toBeVisible();
       await content.getByRole("link", { name: /Two Columns Short/ }).click();
@@ -2733,7 +2744,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await text.fill("Say what equity is.");
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
-    expect((await tool(bearer, "issues", { address: "finance" })).text).toContain("Say what equity is.");
+    expect((await tool(bearer, "issues", { address: "acme/finance" })).text).toContain("Say what equity is.");
     // The list has the text of the issue, and not the paragraph.
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).not.toContainText("So the gap between them is the equity.");
@@ -2814,14 +2825,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "the tab Issues has the open and the closed issues, and a row opens the video at its sentence",
     async () => {
-      await page.goto(`${APP}/projects/finance`);
+      await page.goto(`${ORG}/projects/finance`);
       await page.getByRole("tab", { name: "Issues, 0 open" }).click();
       await expect(page.getByText("No open issue", { exact: true })).toBeVisible();
       await page.getByRole("tab", { name: "Closed 1" }).click();
       const issues = page.getByRole("region", { name: "Issues", exact: true });
       await expect(issues).toContainText("Say what equity is.");
       await expect(issues).toContainText("The next chapter says it.");
-      await expect(page).toHaveURL(`${APP}/projects/finance/issues`);
+      await expect(page).toHaveURL(`${ORG}/projects/finance/issues`);
       await local.run("UPDATE issues SET closed_at = NULL, closed_by = NULL, closed_text = NULL");
       await page.getByRole("tab", { name: "Open 0" }).click();
       await expect(page.getByRole("tab", { name: "Issues, 1 open" })).toBeVisible();
@@ -2838,7 +2849,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("the home page creates a project, and lists the published videos of each project", async () => {
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await page.getByRole("button", { name: "New project", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "New project" });
     const name = dialog.getByRole("textbox", { name: "Name", exact: true });
@@ -2846,7 +2857,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const create = dialog.getByRole("button", { name: "Create project" });
     // The address follows the name until the person edits it.
     await name.fill("Segurança: training");
-    await expect(dialog.getByText(`${new URL(APP).host}/projects/seguranca-training`)).toBeVisible();
+    await expect(dialog.getByText(`${new URL(APP).host}/acme/projects/seguranca-training`)).toBeVisible();
     await expect(address).toHaveCount(0);
     // An address that is used opens its field with the message.
     await name.fill("Finance");
@@ -2863,7 +2874,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await name.fill("Safety training");
     await expect(address).toHaveValue("safety");
     await create.click();
-    await page.waitForURL(`${APP}/projects/safety`);
+    await page.waitForURL(`${ORG}/projects/safety`);
     // The page of the new project: the focus is on its title, and it has the two steps to a video.
     const heading = page.getByRole("heading", { level: 1, name: "Safety training", exact: true });
     await expect(heading).toBeVisible();
@@ -2884,11 +2895,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(item.getByText("Copied", { exact: true }).first()).toBeVisible();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
-    expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
-    const noName = await actionAs(session, "/actions/project/create", "POST", { address: "nameless", name: " " });
+    expect((await tool(bearer, "list", {})).text).toContain("Safety training (acme/safety): no version yet");
+    const noName = await actionAs(session, "/acme/actions/project/create", "POST", { address: "nameless", name: " " });
     expect(await noName.text()).toContain("Type a name.");
 
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     const finance = section("finance");
     await expect(finance.getByRole("link", { name: videoCard("Two Columns") })).toHaveAttribute(
       "href",
@@ -2959,7 +2970,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(removeVideo).toContainText(
       "In the aula-cloud project “onboarding” (address: onboarding), remove the video “Your First Week”. Show me the draft.",
     );
-    expect(page.url()).toBe(`${APP}/`);
+    expect(page.url()).toBe(ORG);
     await page.keyboard.press("Escape");
     await expect(removeVideo).toBeHidden();
     const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
@@ -2974,14 +2985,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const stillHash = createHash("sha256")
       .update(new Uint8Array(await picture.arrayBuffer()))
       .digest("hex");
-    expect(still).toMatch(new RegExp(`^/s/[0-9a-f]{64}/two-columns/${stillHash}[.]png$`));
+    expect(still).toMatch(new RegExp(`^/acme/s/[0-9a-f]{64}/two-columns/${stillHash}[.]png$`));
     expect((await readStill(still.replace(stillHash, "0".repeat(64)), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(403);
 
     // The tab Settings changes the name of the project. Its address stays.
     await section("Safety training").getByRole("link", { name: "Safety training", exact: true }).click();
     await page.getByRole("tab", { name: "Settings", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/safety/settings`);
+    await page.waitForURL(`${ORG}/projects/safety/settings`);
     const general = page.getByRole("region", { name: "General" });
     const save = general.getByRole("button", { name: "Save" });
     await expect(save).toBeDisabled();
@@ -2989,7 +3000,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // An address of another project: the message is at the field, and nothing changes.
     const newAddress = general.getByRole("textbox", { name: "Address" });
     await expect(newAddress).toHaveValue("safety");
-    await expect(general).toContainText(`${new URL(APP).host}/projects/safety`);
+    await expect(general).toContainText(`${new URL(APP).host}/acme/projects/safety`);
     await expect(general).toContainText("Old links and clones continue to work.");
     await newAddress.fill("finance");
     await save.click();
@@ -3000,24 +3011,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(general.getByText("Saved.", { exact: true })).toBeVisible();
     await expect(save).toBeDisabled();
     await expect(page.getByRole("heading", { level: 1, name: "Safety 2027", exact: true })).toBeVisible();
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await expect(section("Safety training")).toHaveCount(0);
     await expect(section("Safety 2027").getByRole("link", { name: "Safety 2027", exact: true })).toHaveAttribute(
       "href",
-      "/projects/safety",
+      "/acme/projects/safety",
     );
-    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): no version yet");
+    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (acme/safety): no version yet");
 
     // A page that throws in its render stops the web app with the error screen of the player and
     // its bug report (#2266). Here the home page gets the component of another page: the check of
     // its props (`resolve` of aula-inertia) refuses them.
-    await page.route(`${APP}/`, async (route) => {
+    await page.route(ORG, async (route) => {
       const answer = await route.fetch();
       const body = (await answer.text()).replace('"component":"Videos"', '"component":"Build"');
       await route.fulfill({ response: answer, body });
     });
-    await page.goto(`${APP}/`);
-    await page.unroute(`${APP}/`);
+    await page.goto(ORG);
+    await page.unroute(ORG);
     const crash = page.getByRole("alert");
     await expect(crash).toContainText("The app stopped because of an error.");
     const message = (await crash.locator(".message").textContent()) ?? "";
@@ -3026,17 +3037,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
     const report = await page.evaluate(() => navigator.clipboard.readText());
     expect(report).toMatch(/^## aula bug report\n\n- aula-cloud: \d+\.\d+\.\d+\n/);
-    expect(report).toContain(`- page: ${APP}/\n`);
+    expect(report).toContain(`- page: ${ORG}\n`);
     expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
   await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
     const start = Date.now();
-    const small = { address: "onboarding", video: "two-columns-short", height: 720, fps: 30 };
+    const small = { address: "acme/onboarding", video: "two-columns-short", height: 720, fps: 30 };
     const answer = await tool(bearer, "export", small);
     expect(answer.refused, answer.text).toBe(false);
     const id = /^\w.*: the file (\S+) /.exec(answer.text)?.[1] ?? "";
-    await page.goto(`${APP}/projects/onboarding/downloads?file=${id}`);
+    await page.goto(`${ORG}/projects/onboarding/downloads?file=${id}`);
     const row = page.getByRole("row", { name: /Your First Week/ });
     // The page loads its rows again while the work runs.
     await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
@@ -3044,7 +3055,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(row).toContainText("v1");
     await expect(row).toContainText("Hugh, 720p, 30 fps");
     await expect(row).toContainText("alice@example.com's agent");
-    const state = await tool(bearer, "export", { address: "onboarding", id });
+    const state = await tool(bearer, "export", { address: "acme/onboarding", id });
     expect(state.text).toMatch(/^ready, /);
     // The link of the agent needs no sign-in: this request has no cookie.
     const film = await fetch(state.text.split("\n").at(-1) ?? "");
@@ -3064,18 +3075,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The picture, the sound and the captions.
     expect(streamsOf(await download.path())).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
     // The page of the video has the link to its files.
-    await page.goto(`${APP}/projects/onboarding`);
+    await page.goto(`${ORG}/projects/onboarding`);
     await page.getByRole("link", { name: videoCard("Your First Week") }).click();
     await page.getByRole("link", { name: "Downloads of this video" }).click();
-    await page.waitForURL(`${APP}/projects/onboarding/downloads?video=two-columns-short`);
+    await page.waitForURL(`${ORG}/projects/onboarding/downloads?video=two-columns-short`);
     await expect(row).toHaveCount(1);
   });
 
   await step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {
     // The server sends the Drafts page without its `branches`: the parser of the page in `cloudApp`
     // refuses the props, and the web app stops with the error screen, not a crash deep in React.
-    await page.goto(`${APP}/projects/finance`);
-    await page.route(`${APP}/projects/finance/drafts`, async (route) => {
+    await page.goto(`${ORG}/projects/finance`);
+    await page.route(`${ORG}/projects/finance/drafts`, async (route) => {
       const answer = await route.fetch();
       const data: unknown = await answer.json();
       const props = Object.entries(Object(Reflect.get(Object(data), "props")));
@@ -3087,40 +3098,40 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(crash).toContainText("The app stopped because of an error.");
     await expect(crash.locator(".message")).toContainText("the page Branches got props that are not of its type");
     await expect(crash.locator(".message")).toContainText("(branches) expected array");
-    await page.unroute(`${APP}/projects/finance/drafts`);
+    await page.unroute(`${ORG}/projects/finance/drafts`);
   });
 
   await step("an error answer to an Inertia visit is a page of the app, not plain text", async () => {
     // A page of the app that answers 404 to an Inertia visit gives the Error page, in the shell
     // with the top bar and the same status, not plain text that Inertia shows in a modal.
-    await page.goto(`${APP}/projects/safety`);
-    const archived = await actionAs(session, "/actions/project/archive", "POST", { address: "safety" });
+    await page.goto(`${ORG}/projects/safety`);
+    const archived = await actionAs(session, "/acme/actions/project/archive", "POST", { address: "safety" });
     expect(archived.status).toBe(303);
     const loaded = loads;
-    const answer = page.waitForResponse((response) => response.url() === `${APP}/projects/safety/drafts`);
+    const answer = page.waitForResponse((response) => response.url() === `${ORG}/projects/safety/drafts`);
     await page.getByRole("tab", { name: /^Drafts, \d+ open$/ }).click();
     expect((await answer).status()).toBe(404);
-    await page.waitForURL(`${APP}/projects/safety/drafts`);
+    await page.waitForURL(`${ORG}/projects/safety/drafts`);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
+    await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/acme");
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.getByRole("main").getByRole("heading", { name: "Error 404" })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("there is no project safety");
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(loads).toBe(loaded);
     // A request that is not an Inertia visit keeps the plain text answer.
-    const plain = await fetch(`${APP}/projects/safety`, { headers: { Cookie: `aula-session=${session}` } });
+    const plain = await fetch(`${ORG}/projects/safety`, { headers: { Cookie: `aula-session=${session}` } });
     expect(plain.status).toBe(404);
     expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await plain.text()).toBe("there is no project safety");
 
     // An archived project has no rename, and a restored one keeps its name.
-    const rename = { address: "safety", name: "Closed", newAddress: "closed", back: "/" };
-    expect((await actionAs(session, "/actions/project/rename", "POST", rename)).status).toBe(404);
+    const rename = { address: "safety", name: "Closed", newAddress: "closed", back: "/acme" };
+    expect((await actionAs(session, "/acme/actions/project/rename", "POST", rename)).status).toBe(404);
     await local.run("UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE name = 'Safety 2027'");
-    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): ");
-    expect((await actionAs(session, "/actions/project/archive", "POST", { address: "safety" })).status).toBe(303);
+    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (acme/safety): ");
+    expect((await actionAs(session, "/acme/actions/project/archive", "POST", { address: "safety" })).status).toBe(303);
   });
 
   await step("a push that names main is refused as a whole", async () => {
@@ -3198,7 +3209,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
     gitOk(work, "commit", "-am", "a slow entry");
     gitOk(work, "push", "origin", "frank/log");
-    await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
+    await page.goto(`${ORG}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
     await expect(steps.getByRole("button", { name: /^check running/ })).toBeVisible();
@@ -3207,21 +3218,21 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
     await steps.getByRole("button", { name: /^save passed/ }).click();
     await expect(steps).toContainText(/built \d+ videos?/);
-    await page.goto(`${APP}/projects/finance/drafts/frank/log`);
+    await page.goto(`${ORG}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
     await page.getByRole("menuitem", { name: "Close" }).click();
-    await page.waitForURL(`${APP}/projects/finance/drafts`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts`);
   });
 
   await step("a draft and a version in code mode show their commit, code changes, commits and builds", async () => {
     const bob = commits["bob/columns"] ?? "";
-    await page.goto(`${APP}/projects/finance/drafts`);
+    await page.goto(`${ORG}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(row).toContainText("bob/columns");
     await expect(row).toContainText("Not published");
     await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("Failed");
     await row.click();
-    await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
     const diff = page.getByRole("region", { name: "Code changes" });
     await expect(diff).toContainText(COLUMNS);
@@ -3231,23 +3242,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The last row is the first build.
     const draftBuilds = page.getByRole("region", { name: "Builds", exact: true });
     await draftBuilds.getByRole("link", { name: "bob/columns" }).last().click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${bob}/1`);
+    await page.waitForURL(`${ORG}/projects/finance/builds/${bob}/1`);
     await page.goBack();
     // A hash opens the page of the commit.
     await page.getByRole("tab", { name: /^Commits/ }).click();
     const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
     await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
-      `/projects/finance/commit/${bob}`,
+      `/acme/projects/finance/commit/${bob}`,
     );
     await expect(draftCommits.getByRole("link", { name: "All commits of the branch", exact: true })).toHaveAttribute(
       "href",
-      "/projects/finance/commits/bob/columns",
+      "/acme/projects/finance/commits/bob/columns",
     );
     await draftCommits.getByRole("link", { name: bob.slice(0, 7) }).click();
-    await page.waitForURL(`${APP}/projects/finance/commit/${bob}`);
+    await page.waitForURL(`${ORG}/projects/finance/commit/${bob}`);
     // A version has the builds of its commit of main.
-    await page.goto(`${APP}/projects/finance/history/1`);
+    await page.goto(`${ORG}/projects/finance/history/1`);
     await page.getByRole("tab", { name: "Builds", exact: true }).click();
     await expect(
       page.getByRole("region", { name: "Builds", exact: true }).getByRole("link", { name: "version 1" }).first(),
@@ -3255,17 +3266,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the Code tab shows the files, and its tab Commits opens the page of the commits", async () => {
-    await page.goto(`${APP}/projects/finance`);
+    await page.goto(`${ORG}/projects/finance`);
     await page.getByRole("tab", { name: "Code", exact: true }).click();
-    await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
+    await page.waitForURL((url) => url.pathname.startsWith("/acme/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/commits/main`);
+    await page.waitForURL(`${ORG}/projects/finance/commits/main`);
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
   });
 
   await step("an open comment on a draft stops Publish until a person closes it with a text", async () => {
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     const publish = page.getByRole("button", { name: "Publish", exact: true });
     await expect(publish).toBeEnabled();
     await page.getByRole("tab", { name: "Comments", exact: true }).click();
@@ -3320,7 +3331,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /Video "Two Columns by Bob", chapter "A bank in two columns": .*\n?Say what a loan is\./,
     );
     await expect(player.locator("main")).toHaveAttribute("data-working", "false");
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(publish).toBeDisabled();
     await page.getByRole("button", { name: "1 open comment", exact: true }).click();
     await expect(comments).toContainText("Say what a loan is.");
@@ -3336,7 +3347,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       const original = commits["bob/columns"] ?? "";
       const previous = main();
-      await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+      await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       // The name of the draft is the subject of its first commit. Rename it in the menu beside
       // Publish, with its dialog.
       await page.getByRole("button", { name: "More about bob/columns" }).click();
@@ -3348,11 +3359,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(renameDialog).toBeHidden();
       await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
       expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
-      await page.goto(`${APP}/projects/finance/drafts`);
+      await page.goto(`${ORG}/projects/finance/drafts`);
       const renamedRow = page.getByRole("row").filter({ hasText: "bob/columns" });
       await expect(renamedRow).toContainText("Bob's title");
       await expect(renamedRow).toContainText("bob/columns");
-      await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+      await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByLabel("Title of the version")).toHaveCount(0);
       // The reviewed base is version 1. Version 2 has since shipped.
       const moved = "main moved: merge main into the draft, then review the new diff";
@@ -3375,13 +3386,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("region", { name: "Code changes" })).toContainText("Two Columns by Bob");
       await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
-      expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
+      expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
       // A published draft has no Close.
       await page.getByRole("button", { name: "More about Bob's title" }).click();
       await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Info"]);
       await page.keyboard.press("Escape");
-      await page.goto(`${APP}/projects/finance/history/3`);
+      await page.goto(`${ORG}/projects/finance/history/3`);
       await expect(page.getByRole("heading", { level: 1, name: "Version 3", exact: true })).toBeVisible();
       // The changes of one video say their version, and one click opens the project.
       const up = page.locator(".aula-top-bar").getByRole("link", { name: "Project finance", exact: true });
@@ -3389,19 +3400,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .getByRole("region", { name: "Changes", exact: true })
         .getByRole("link", { name: "Two Columns by Bob", exact: true })
         .click();
-      await page.waitForURL(`${APP}/projects/finance/history/3/changes/two-columns`);
+      await page.waitForURL(`${ORG}/projects/finance/history/3/changes/two-columns`);
       await expect(page.getByRole("main").getByRole("link", { name: "version 3", exact: true })).toHaveAttribute(
         "href",
-        "/projects/finance/history/3",
+        "/acme/projects/finance/history/3",
       );
       await up.click();
-      await page.waitForURL(`${APP}/projects/finance`);
-      await page.goto(`${APP}/projects/finance/history/3`);
+      await page.waitForURL(`${ORG}/projects/finance`);
+      await page.goto(`${ORG}/projects/finance/history/3`);
       await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
       // The version page has the tabs of the draft page, and links to the draft by its name.
       await expect(page.getByRole("main").getByRole("link", { name: "Bob's title", exact: true })).toHaveAttribute(
         "href",
-        "/projects/finance/drafts/bob/columns",
+        "/acme/projects/finance/drafts/bob/columns",
       );
       await page.getByRole("tab", { name: "Videos", exact: true }).click();
       await expect(
@@ -3441,30 +3452,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [ofMain, ofSteps] = (await listed("finance", "main")).split("\n");
       expect(ofSteps).toMatch(/^ {4}queue \d+ s · .* \(total \d+ s\)$/);
       expect(ofMain).toBe(
-        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (finance@${third.commit}/1)`,
+        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (acme/finance@${third.commit}/1)`,
       );
       expect(copiedBuilds[0]?.["site"]).toMatch(/^[0-9a-f]{64}$/);
-      await page.goto(`${APP}/`);
+      await page.goto(ORG);
       await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
         "href",
         published("two-columns"),
       );
 
       // The History tab lists the three versions, newest first, and each opens its page.
-      await page.goto(`${APP}/projects/finance/history`);
+      await page.goto(`${ORG}/projects/finance/history`);
       const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
       await expect(versions).toHaveCount(3);
       await expect(versions.nth(0)).toContainText(/Version 3.*from the draft Bob's title/s);
       await expect(versions.nth(1)).toContainText(/Version 2.*from the draft a newer version/s);
       await expect(versions.nth(2)).toContainText(/Version 1.*from the draft two columns/s);
       await versions.nth(1).getByRole("link", { name: "Version 2", exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/history/2`);
+      await page.waitForURL(`${ORG}/projects/finance/history/2`);
       await expect(page.getByRole("heading", { name: "Version 2", exact: true })).toBeVisible();
       await up.click();
-      await page.waitForURL(`${APP}/projects/finance/history`);
+      await page.waitForURL(`${ORG}/projects/finance/history`);
 
       // The published draft stays on the Drafts page.
-      await page.goto(`${APP}/projects/finance/drafts`);
+      await page.goto(`${ORG}/projects/finance/drafts`);
       await expect(
         page.getByRole("row").filter({ hasText: "bob/columns" }).getByText("Published", { exact: true }),
       ).toBeVisible();
@@ -3478,28 +3489,28 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: "Update narration for this commit" })).toHaveCount(0);
       await expect(page.getByText("Prebuilt voices")).toHaveCount(0);
       const bar = page.locator(".aula-top-bar");
-      await expect(up).toHaveAttribute("href", "/projects/finance");
+      await expect(up).toHaveAttribute("href", "/acme/projects/finance");
       await expect(bar).not.toContainText("Draft");
       // A video of a published draft says so, with the link of the draft.
       await page.goto(preview("bob/columns", "two-columns"));
       await expect(bar.getByRole("link", { name: "Draft, published", exact: true })).toHaveAttribute(
         "href",
-        "/projects/finance/drafts/bob/columns",
+        "/acme/projects/finance/drafts/bob/columns",
       );
     },
   );
 
   await step("remote names a new project, and refuses a name for one that exists", async () => {
-    const named = { address: "handbook", name: "Team handbook" };
+    const named = { address: "acme/handbook", name: "Team handbook" };
     const made = await tool(bearer, "remote", named);
     expect(made.refused, made.text).toBe(false);
-    expect(made.text).toContain(`Git URL: ${APP}/git/handbook.git`);
-    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): no version yet");
+    expect(made.text).toContain(`Git URL: ${ORG}/git/handbook.git`);
+    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): no version yet");
     const again = await tool(bearer, "remote", { ...named, name: "Another name" });
     expect(again.refused).toBe(true);
     expect(again.text).toContain("the project handbook exists already: call remote with no name");
     await remoteGit(bearer, "handbook");
-    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): ");
+    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): ");
   });
 
   await step("Publish refuses an old base", async () => {
@@ -3516,19 +3527,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("Close ends a draft: list does not show it", async () => {
     expect(await listed("finance", "mute")).toContain("(mute) @");
-    await page.goto(`${APP}/projects/finance/drafts/mute`);
+    await page.goto(`${ORG}/projects/finance/drafts/mute`);
     await page.getByRole("button", { name: "More about mute" }).click();
     await page.getByRole("menuitem", { name: "Close" }).click();
-    await page.waitForURL(`${APP}/projects/finance/drafts`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts`);
     await expect.poll(() => listed("finance", "mute")).toBe("");
   });
 
   await step("a person changes the address of a project, and the old links and clones work", async () => {
-    await page.goto(`${APP}/projects/onboarding`);
+    await page.goto(`${ORG}/projects/onboarding`);
     await page.getByRole("tab", { name: "Settings", exact: true }).click();
     await page.getByRole("textbox", { name: "Address" }).fill("first steps");
     await page.getByRole("button", { name: "Save" }).click();
-    await page.waitForURL(`${APP}/projects/first-steps/settings`);
+    await page.waitForURL(`${ORG}/projects/first-steps/settings`);
     await expect(page.getByRole("region", { name: "General" }).getByText("Saved.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "onboarding", exact: true })).toBeVisible();
     // Back skips the settings at the old address.
@@ -3536,12 +3547,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("tab", { name: "Videos", exact: true })).toHaveAttribute("aria-selected", "true");
 
     // A page and a video link of the old address open at the new one, with the path and the query.
-    await page.goto(`${APP}/projects/onboarding/history/1`);
-    await page.waitForURL(`${APP}/projects/first-steps/history/1`);
+    await page.goto(`${ORG}/projects/onboarding/history/1`);
+    await page.waitForURL(`${ORG}/projects/first-steps/history/1`);
     await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
     const ofCommit = `commit/${firstWeek}/videos/two-columns-short`;
-    await page.goto(`${APP}/projects/onboarding/${ofCommit}?at=a-bank-in-two-columns.2`);
-    await page.waitForURL(`${APP}/projects/first-steps/${ofCommit}`);
+    await page.goto(`${ORG}/projects/onboarding/${ofCommit}?at=a-bank-in-two-columns.2`);
+    await page.waitForURL(`${ORG}/projects/first-steps/${ofCommit}`);
     await plays(page);
     // The link of a published video does not have the address.
     await page.goto(publishedOf("onboarding", "two-columns-short"));
@@ -3549,9 +3560,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The clone has the old address: a pull and a push work, and the push starts a build. Its language
     // is not the one of the install, so the build ends at once.
-    const { text } = await tool(bearer, "remote", { address: "onboarding" });
-    expect(text).toContain(`Git URL: ${APP}/git/first-steps.git`);
-    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(`${APP}/git/onboarding.git`);
+    const { text } = await tool(bearer, "remote", { address: "acme/onboarding" });
+    expect(text).toContain(`Git URL: ${ORG}/git/first-steps.git`);
+    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(`${ORG}/git/onboarding.git`);
     gitOk(onboarding, "fetch", "origin");
     gitOk(onboarding, "switch", "-c", "old-address", "origin/main");
     gitOk(onboarding, "pull", "origin", "main");
@@ -3564,16 +3575,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .toContain("the project is in pt-BR");
 
     // No other project gets the old address. Its project makes it the main one again.
-    const refused = await actionAs(session, "/actions/project/create", "POST", { address: "onboarding", name: "New" });
+    const refused = await actionAs(session, "/acme/actions/project/create", "POST", {
+      address: "onboarding",
+      name: "New",
+    });
     expect(await refused.text()).toContain("Another project has this address. Change it.");
-    const back = { address: "first-steps", name: "onboarding", newAddress: "onboarding", back: "/" };
-    expect((await actionAs(session, "/actions/project/rename", "POST", back)).status).toBe(303);
-    await page.goto(`${APP}/projects/first-steps`);
-    await page.waitForURL(`${APP}/projects/onboarding`);
+    const back = { address: "first-steps", name: "onboarding", newAddress: "onboarding", back: "/acme" };
+    expect((await actionAs(session, "/acme/actions/project/rename", "POST", back)).status).toBe(303);
+    await page.goto(`${ORG}/projects/first-steps`);
+    await page.waitForURL(`${ORG}/projects/onboarding`);
   });
 
   await step("the web app archives a project", async () => {
-    await page.goto(`${APP}/projects/onboarding/settings`);
+    await page.goto(`${ORG}/projects/onboarding/settings`);
     // Archive with the name hides the project from the pages, refuses its links, pushes and
     // publishes, and refuses a new project with its name.
     await page.getByRole("button", { name: "Archive project" }).click();
@@ -3582,7 +3596,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The danger button ends its gradient on aula's error red (#2218).
     await expectWhiteText(archiveDialog.getByRole("button", { name: "Archive project" }), "--aula-error");
     await archiveDialog.getByRole("button", { name: "Archive project" }).click();
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL(ORG);
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).toContain("ARCHIVED, only to read: ");
@@ -3594,14 +3608,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
     // Its pages and links give 404. The tool show of an admin reads it, and remote and Publish refuse it.
-    const archivedPage = await fetch(`${APP}/projects/onboarding`, {
+    const archivedPage = await fetch(`${ORG}/projects/onboarding`, {
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(archivedPage.status).toBe(404);
     expect(await archivedPage.text()).toBe("there is no project onboarding");
     for (const link of [
       publishedOf("onboarding", "two-columns-short"),
-      `${APP}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`,
+      `${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`,
     ]) {
       const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `aula-session=${session}` } });
       expect(answer.status, link).toBe(404);
@@ -3610,10 +3624,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const shown = await tool(bearer, "show", { links: [publishedOf("onboarding", "two-columns-short")] });
     expect(shown.refused, shown.text).toBe(false);
     expect(shown.text).toContain(", archived, published): ");
-    const refusedRemote = await tool(bearer, "remote", { address: "onboarding" });
+    const refusedRemote = await tool(bearer, "remote", { address: "acme/onboarding" });
     expect(refusedRemote.refused).toBe(true);
     expect(refusedRemote.text).toContain("the project onboarding is archived");
-    const refusedPublish = await actionAs(session, "/actions/draft/publish", "POST", {
+    const refusedPublish = await actionAs(session, "/acme/actions/draft/publish", "POST", {
       address: "onboarding",
       branch: "first-week",
       commit: firstWeek,
@@ -3630,7 +3644,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const push = git(onboarding, "push", "origin", "first-week");
     expect(push.status).not.toBe(0);
     expect(push.output).toContain("the repository onboarding is archived");
-    const duplicate = await actionAs(session, "/actions/project/create", "POST", {
+    const duplicate = await actionAs(session, "/acme/actions/project/create", "POST", {
       address: "onboarding",
       name: "Onboarding",
     });
@@ -3639,7 +3653,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("an admin shows the archived projects, plays a video of one, and hides them again", async () => {
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     const profile = page.getByRole("button", { name: "alice@example.com" });
     const show = page.getByRole("menuitemcheckbox", { name: "Show archived projects" });
     await profile.click();
@@ -3649,16 +3663,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(publishedOf("onboarding", "two-columns-short"));
     await expect(page.getByRole("navigation", { name: "Up" }).getByText("Archived", { exact: true })).toBeVisible();
     await plays(page);
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await profile.click();
     await show.click();
     await expect(section("onboarding")).toBeHidden();
   });
 
   await step("the tab Activity lists the actions of all the projects, newest first, in pages", async () => {
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await page.getByRole("tab", { name: "Activity", exact: true }).click();
-    await page.waitForURL(`${APP}/activity`);
+    await page.waitForURL(`${ORG}/activity`);
     // One list for each day.
     const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
     await expect(rows).toHaveCount(10);
@@ -3669,19 +3683,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(publishedRow).toHaveCount(1);
     await page.getByRole("button", { name: "Next page" }).click();
     await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
-    await expect(page).toHaveURL(`${APP}/activity`);
+    await expect(page).toHaveURL(`${ORG}/activity`);
     await page.getByRole("button", { name: "Previous page" }).click();
     await publishedRow.getByRole("link").click();
-    await page.waitForURL(`${APP}/projects/finance/drafts/**`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts/**`);
     await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
   });
 
   await step("an admin makes a project public, and a person with no sign-in watches a video by its link", async () => {
-    await page.goto(`${APP}/projects/finance`);
+    await page.goto(`${ORG}/projects/finance`);
     const name = await page.getByRole("heading", { level: 1 }).innerText();
     /** Sets **Visibility** to `value`. */
     const setVisibility = async (value: "Private" | "Public, unlisted" | "Public, listed"): Promise<void> => {
-      await page.goto(`${APP}/projects/finance/settings`);
+      await page.goto(`${ORG}/projects/finance/settings`);
       const select = page.getByRole("combobox", { name: "Visibility" });
       await select.click();
       await page.getByRole("option", { name: value, exact: true }).click();
@@ -3697,14 +3711,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(select).toHaveText(value);
     };
     await setVisibility("Public, unlisted");
-    await page.goto(`${APP}/projects/finance`);
+    await page.goto(`${ORG}/projects/finance`);
     await expect(page.getByText("Public, unlisted", { exact: true })).toBeVisible();
     await page.goto(published("two-columns"));
     await page.getByRole("button", { name: "Share", exact: true }).click();
     const share = page.getByRole("dialog", { name: /^Share / });
     await expect(share).toContainText("Public: anyone with the link can watch");
     const link = new URL(published("two-columns")).pathname;
-    expect(link).toMatch(/^\/v\/[\w-]{22}$/);
+    expect(link).toMatch(/^\/acme\/v\/[\w-]{22}$/);
     await expect(share).toContainText(`${APP}${link}`);
 
     const context = await browser.newContext();
@@ -3717,7 +3731,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(stranger.page.locator("iframe")).toBeVisible();
     await plays(stranger.page);
     await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
-    await expect(stranger.page.locator(`a[href*="/projects/"]`)).toHaveCount(0);
+    await expect(stranger.page.locator(`a[href*="/acme/projects/"]`)).toHaveCount(0);
     await expect(
       stranger.page.frameLocator("iframe").getByRole("button", { name: "New issue", exact: true }),
     ).toHaveCount(0);
@@ -3727,7 +3741,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The code of **Share** shows the player in a page of another site.
     const code = /<iframe .*<\/iframe>/s.exec(await share.innerText())?.[0] ?? "";
-    expect(code).toContain(`src="${APP}/embed/${link.slice("/v/".length)}"`);
+    expect(code).toContain(`src="${ORG}/embed/${link.slice("/acme/v/".length)}"`);
     const another = createServer((_request, response) => {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       response.end(`<!doctype html><title>Another site</title>${code}`);
@@ -3759,8 +3773,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The links with an address sign in.
     for (const closed of [
-      `${APP}/projects/finance`,
-      `${APP}/projects/finance/playlists/finance`,
+      `${ORG}/projects/finance`,
+      `${ORG}/projects/finance/playlists/finance`,
       preview("maria/two-columns", "two-columns"),
     ]) {
       const answer = await fetch(closed, { redirect: "manual" });
@@ -3770,7 +3784,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // Private closes the link: it signs in, as the link of a key that does not exist.
     await setVisibility("Private");
-    for (const path of [link, "/v/no-such-key"]) {
+    for (const path of [link, "/acme/v/no-such-key"]) {
       const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
       expect([answer.status, answer.headers.get("location")]).toEqual([302, `/login?next=${encodeURIComponent(path)}`]);
     }
@@ -3780,22 +3794,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: "Share", exact: true }).click();
     const shareProject = page.getByRole("dialog", { name: /^Share / });
     await expect(shareProject).toContainText("Public: anyone can find it");
-    await expect(shareProject).toContainText(`${APP}/projects/finance`);
-    await stranger.page.goto(`${APP}/`);
+    await expect(shareProject).toContainText(`${ORG}/projects/finance`);
+    await stranger.page.goto(ORG);
     const panel = stranger.page.getByRole("listitem", { name: `Project ${name}`, exact: true });
     await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     await panel.locator(`a[href="${link}"]`).first().click();
     await expect(stranger.page).toHaveURL(`${APP}${link}`);
     await plays(stranger.page);
-    await stranger.page.goto(`${APP}/`);
+    await stranger.page.goto(ORG);
     await panel.getByRole("link", { name, exact: true }).click();
-    await expect(stranger.page).toHaveURL(`${APP}/projects/finance`);
+    await expect(stranger.page).toHaveURL(`${ORG}/projects/finance`);
     await expect(stranger.page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(stranger.page).toHaveTitle(name);
     await expect(stranger.page.getByRole("button", { name: /^More about / })).toHaveCount(0);
     await expect(stranger.page.locator(`a[href="${link}"]`).first()).toBeVisible();
-    await stranger.page.locator(`a[href="/projects/finance/playlists/finance"]`).first().click();
-    await expect(stranger.page).toHaveURL(`${APP}/projects/finance/playlists/finance`);
+    await stranger.page.locator(`a[href="/acme/projects/finance/playlists/finance"]`).first().click();
+    await expect(stranger.page).toHaveURL(`${ORG}/projects/finance/playlists/finance`);
     const still = stranger.page.locator(`img[src^="${link}/"]`).first();
     await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await stranger.page.locator(`a[href="${link}"]`).first().click();
@@ -3803,14 +3817,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await plays(stranger.page);
     await expect(stranger.page.getByRole("link", { name: "Playlist Finance", exact: true })).toHaveAttribute(
       "href",
-      "/projects/finance/playlists/finance",
+      "/acme/projects/finance/playlists/finance",
     );
     await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     expect(await context.cookies()).toEqual([]);
     expect(failed).toEqual([]);
 
     await setVisibility("Private");
-    const closed = await fetch(`${APP}/projects/finance`, { redirect: "manual" });
+    const closed = await fetch(`${ORG}/projects/finance`, { redirect: "manual" });
     expect(closed.headers.get("location")).toMatch(/^\/login\?next=/);
   });
 
@@ -3821,24 +3835,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bobSession = await webSession(other, "bob");
     const [alice, bob] = [await personId("alice@example.com"), await personId("bob@example.com")];
     const project = { address: "first-tries", name: "First tries" };
-    expect((await actionAs(bobSession, "/actions/project/create", "POST", project)).status).toBe(303);
+    expect((await actionAs(bobSession, "/acme/actions/project/create", "POST", project)).status).toBe(303);
     const bobPage = await other.newPage();
 
     // With the level write, he sees the controls and why he cannot use them, and the server refuses him.
-    await bobPage.goto(`${APP}/people`);
+    await bobPage.goto(`${ORG}/people`);
     await expect(bobPage.getByText("Only an admin can change a level.")).toBeVisible();
     await expect(levelOf(bobPage, "bob@example.com")).toHaveText("Write");
     await expect(levelOf(bobPage, "bob@example.com")).toBeDisabled();
     await expect(levelOf(bobPage, "alice@example.com")).toBeDisabled();
-    await bobPage.goto(`${APP}/projects/first-tries/settings`);
+    await bobPage.goto(`${ORG}/projects/first-tries/settings`);
     const archive = bobPage.getByRole("button", { name: "Archive project" });
     await expect(archive).toBeDisabled();
     await expect(archive).toHaveAccessibleDescription(/Only an admin changes this\.$/);
     await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
     const setLevel = (as: string, person: string, level: string) =>
-      actionAs(as, "/actions/people/level", "POST", { person, level });
+      actionAs(as, "/acme/actions/people/level", "POST", { person, level });
     const refusedArchive = async () => {
-      const answer = await actionAs(bobSession, "/actions/project/archive", "POST", { address: "finance" });
+      const answer = await actionAs(bobSession, "/acme/actions/project/archive", "POST", { address: "finance" });
       expect(answer.status).toBe(403);
       expect(await answer.text()).toContain("Only an admin can archive a project.");
     };
@@ -3848,9 +3862,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await refusedLevel.text()).toContain("Only an admin can change the level of a person.");
 
     // Alice is the forced admin: nobody changes her level. She makes Bob an admin.
-    await page.goto(`${APP}/`);
+    await page.goto(ORG);
     await page.getByRole("tab", { name: "People", exact: true }).click();
-    await page.waitForURL(`${APP}/people`);
+    await page.waitForURL(`${ORG}/people`);
     await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
     await expect(levelOf(page, "alice@example.com")).toBeDisabled();
     await expect(page.getByText("Set by the server")).toHaveCount(1);
@@ -3860,12 +3874,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(levelOf(page, "bob@example.com")).toHaveText("Admin");
 
     // The browser of Bob archives a project with no new sign-in.
-    await bobPage.goto(`${APP}/projects/first-tries/settings`);
+    await bobPage.goto(`${ORG}/projects/first-tries/settings`);
     await archive.click();
     const dialog = bobPage.getByRole("alertdialog");
     await dialog.getByRole("textbox").fill("First tries");
     await dialog.getByRole("button", { name: "Archive project" }).click();
-    await bobPage.waitForURL(`${APP}/`);
+    await bobPage.waitForURL(ORG);
     await expect(bobPage.getByRole("listitem", { name: "Project First tries", exact: true })).toHaveCount(0);
 
     await levelOf(page, "bob@example.com").click();
@@ -3883,7 +3897,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a project
       // with no address and no repository: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
-      await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
+      await local.run("INSERT INTO projects (id, org, name) SELECT 'limits-fill', id, 'limits-fill' FROM orgs");
       await local.run(`INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, ended_at)
        SELECT 'limits-fill@' || i || '/1', 'build', 'limits-fill', '${alice}', 'mcp', 'failed', '${now}', '${now}', '${now}'
        FROM generate_series(1, ${String(limit)}) AS i;
@@ -3914,23 +3928,25 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         )[0]?.["state"],
       ).toBe("refused");
       // The build page, the draft page and the commit page show the state and the message.
-      expect(await writerHtml(session, `/projects/finance/builds/${refusedCommit}/1`)).toContain('"state":"refused"');
-      await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
+      expect(await writerHtml(session, `/acme/projects/finance/builds/${refusedCommit}/1`)).toContain(
+        '"state":"refused"',
+      );
+      await page.goto(`${ORG}/projects/finance/drafts/limits/refused`);
       await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(
         "href",
-        `/projects/finance/builds/${refusedCommit}/1`,
+        `/acme/projects/finance/builds/${refusedCommit}/1`,
       );
       const limitError = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
       await expect(limitError).toContainText(reached);
-      await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
+      await page.goto(`${ORG}/projects/finance/commit/${refusedCommit}`);
       await expect(page.getByRole("link", { name: "Refused", exact: true }).first()).toHaveAttribute(
         "href",
-        `/projects/finance/builds/${refusedCommit}/1`,
+        `/acme/projects/finance/builds/${refusedCommit}/1`,
       );
       await expect(page.getByRole("region", { name: "Builds" })).toContainText(reached);
       // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
       // refused too.
-      const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });
+      const refusedRetry = await tool(bearer, "retry", { build: `acme/finance@${refusedCommit}/1` });
       expect(refusedRetry.refused, refusedRetry.text).toBe(true);
       expect(refusedRetry.text).toContain(reached);
       expect(
@@ -3965,7 +3981,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
        SELECT 'token', '${alice}', now() FROM k`);
-      const tokenRefused = await tool(bearer, "remote", { address: "finance" });
+      const tokenRefused = await tool(bearer, "remote", { address: "acme/finance" });
       expect(tokenRefused.refused, tokenRefused.text).toBe(true);
       expect(tokenRefused.text).toContain(
         `Token limit reached: ${String(tokens)} write tokens in one hour (gitTokensPerPersonPerHour) for ${email}.`,
@@ -3978,18 +3994,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A deploy of a new version of aula-cloud changes the web app (#2244): a tab of the old
     // one does not render the props of the new server with its old code. Its next visit gets 409
     // and loads the page in full. The version of the pages is the version of aula.
-    await page.goto(`${APP}/projects/finance`);
+    await page.goto(`${ORG}/projects/finance`);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const old = (await pageDataOf(`${APP}/`, session)).version;
+    const old = (await pageDataOf(ORG, session)).version;
     const manifest: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
     expect(old).toBe(Reflect.get(Object(manifest), "version"));
     const deployed = old.replace(/\d+$/, (patch) => String(Number(patch) + 1));
     await installed.deploy(old, deployed);
-    await expect.poll(async () => (await pageDataOf(`${APP}/`, session)).version, { timeout: 30_000 }).toBe(deployed);
+    await expect.poll(async () => (await pageDataOf(ORG, session)).version, { timeout: 30_000 }).toBe(deployed);
     const loaded = loads;
     await page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true }).click();
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL(ORG);
     await expect.poll(() => loads).toBe(loaded + 1);
     const data: unknown = JSON.parse((await page.locator('script[data-page="app"]').textContent()) ?? "null");
     expect(Reflect.get(Object(data), "version")).toBe(deployed);
@@ -4001,7 +4017,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // post_logout_redirect_uri) and comes back to the home page of a person with no
     // sign-in.
     await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible({ timeout: 30_000 });
-    expect(page.url()).toBe(`${APP}/`);
+    expect(page.url()).toBe(ORG);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
@@ -4009,7 +4025,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const context = await browser.newContext();
     await using _close = { [Symbol.asyncDispose]: () => context.close() };
     const stranger = await context.newPage();
-    const answer = await stranger.goto(`${APP}/`);
+    const answer = await stranger.goto(ORG);
     expect(answer?.status()).toBe(200);
     expect(answer?.headers()["x-robots-tag"]).toBe("noindex");
     await expect(stranger.getByRole("heading", { level: 1, name: "aula-cloud", exact: true })).toBeVisible();
@@ -4018,7 +4034,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await stranger.locator("#username").fill("alice");
     await stranger.locator("#password").fill("alice");
     await stranger.locator("#kc-login").click();
-    await stranger.waitForURL(`${APP}/`);
+    await stranger.waitForURL(ORG);
     await expect(stranger.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
   });
 
@@ -4026,7 +4042,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "each other page and link sends the browser to sign-in, and a file of a site refuses a direct request",
     async () => {
       // With no session, the app sends the browser to /login with next.
-      for (const link of [`${APP}/people`, published("two-columns"), preview("maria/two-columns", "two-columns")]) {
+      for (const link of [`${ORG}/people`, published("two-columns"), preview("maria/two-columns", "two-columns")]) {
         const path = new URL(link).pathname;
         const answer = await fetch(link, { redirect: "manual" });
         expect(answer.status, link).toBe(302);
@@ -4037,9 +4053,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The server checks the sign-in before it reads the site: no cookie gets 403,
       // also for a site that does not exist.
       for (const path of [
-        `/s/${site}/two-columns/`,
-        `/s/${site}/two-columns/${"0".repeat(64)}`,
-        "/s/nosuchlinkxx/two-columns/",
+        `/acme/s/${site}/two-columns/`,
+        `/acme/s/${site}/two-columns/${"0".repeat(64)}`,
+        "/acme/s/nosuchlinkxx/two-columns/",
       ]) {
         expect((await fetch(`${APP}${path}`)).status, path).toBe(403);
       }

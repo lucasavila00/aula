@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildsProps, DraftState,
-    ListedBuild, NewestBuild, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath, QueuedBuild,
-    RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
+    ListedBuild, NewestBuild, OrgPath, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath,
+    QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
 use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
@@ -21,25 +21,28 @@ use crate::builds::{errors, summary_of};
 use crate::paging::page;
 use crate::server::Server;
 
-/// The builds of all the projects.
+/// The builds of all the projects of the organization.
 pub async fn builds(
     _: WebApp,
     view: View,
     _: Request,
-    (): (),
+    _: OrgPath,
     (): (),
 ) -> Result<BuildsProps, Reply> {
     builds_page(&view, None).await
 }
 
-/// The page at `cursor` of the builds of all the projects.
+/// The page at `cursor` of the builds of all the projects of the organization. The builds of the other organizations are in the same queue, and the page does
+/// not show them: it counts them only in `in_use`.
 pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProps, Reply> {
-    let server = &view.server;
-    let queue = server.queue().await?;
-    let page = server.builds(None, cursor).await?;
+    let (server, org) = (&view.server, &view.member.org.id);
+    let mut queue = server.queue().await?;
+    let of_org = server.store.projects(org).await?;
+    queue.retain(|build| of_org.iter().any(|project| project.id == build.project));
+    let page = server.builds(org, None, cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let mut projects = HashMap::new();
-    for project in server.readable_projects(view.person.in_web_app()).await? {
+    for project in server.readable_projects(&view.member.in_web_app()).await? {
         if !queue.iter().chain(&page.items).any(|build| build.project == project.id) {
             continue;
         }
@@ -69,6 +72,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     Ok(BuildsProps {
         bar: view.bar_of_home(),
         head: page_head(&["Builds"]),
+        org: view.org().org,
         queue: BuildQueue { places, in_use, builds },
         builds: builds_of_page,
     })
@@ -92,7 +96,7 @@ pub async fn project_builds_page(
     cursor: Option<&str>,
 ) -> Result<ProjectBuildsProps, Reply> {
     let project = view.project(&path.address).await?;
-    let page = view.server.builds(Some(&project.id), cursor).await?;
+    let page = view.server.builds(&view.member.org.id, Some(&project.id), cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),
@@ -192,18 +196,17 @@ pub async fn build_page(
         None => format!("Build of {name}"),
     };
     // Only code mode has the tab Builds.
-    let level = if view.person.code_mode {
-        let href = PROJECT_BUILDS.href(&path_of(&project.address), &());
+    let level = if view.member.person.code_mode {
+        let href = PROJECT_BUILDS.href(&path_of(&project), &());
         TopBarLevel { title: "Builds".to_owned(), href }
     } else {
         level_of(&project, &build.branch, &name)
     };
     let errors = errors(result.as_ref()).to_vec();
-    let videos = passed
-        .as_ref()
-        .map(|passed| server.commit_videos(&project.address, passed, &passed.site.videos));
+    let videos =
+        passed.as_ref().map(|passed| server.commit_videos(&project, passed, &passed.site.videos));
     // With code mode off, the way up is the draft.
-    let reviewed = passed.is_some() && view.person.code_mode;
+    let reviewed = passed.is_some() && view.member.person.code_mode;
     let draft = draft_of(server, &project, &build.branch).await?;
     let draft = draft.filter(|draft| reviewed && matches!(draft.state, DraftState::Open));
     Ok(BuildProps {

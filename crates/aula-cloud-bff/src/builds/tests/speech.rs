@@ -94,16 +94,23 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let (state, error) = install.ended(&install.build(&commit, 1).await).await;
     assert_eq!(state, "Passed", "{error}");
     assert_eq!(install.paid(), OTHERS.map(support::asked));
-    let page = install.props(&format!("/projects/finance/builds/{commit}/1")).await;
+    let page = install.props(&format!("/acme/projects/finance/builds/{commit}/1")).await;
     let numbers = (&page["newSentences"], &page["newCharacters"]);
     assert_eq!(numbers, (&json!(2), &json!(OTHERS.concat().len())));
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
     fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();
-    let created =
-        install.server.create_project(&address("money"), "money", Actor::web(&ana())).await;
+    let created = install
+        .server
+        .create_project(
+            &install.server.acme().await,
+            &address("money"),
+            "money",
+            Actor::web(&ana()),
+        )
+        .await;
     assert!(created.unwrap());
-    let (of_finance, of_money) = (LINK.strip_prefix("/v/").unwrap(), "bW9uZXktbW9uZXktbW9uZQ");
+    let (of_finance, of_money) = (LINK.strip_prefix("/acme/v/").unwrap(), "bW9uZXktbW9uZXktbW9uZQ");
     install.links(of_finance, of_money);
     drafts(&install, "money", "draft", None).await;
     install.links(of_money, of_finance);
