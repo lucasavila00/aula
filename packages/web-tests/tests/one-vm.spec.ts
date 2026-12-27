@@ -1,0 +1,327 @@
+// The install of docs/cloud/one-vm.md: deploy/one-vm/ on this computer, with the two images of aula-cloud
+// (`pnpm build:cloud-images`). A copy of the folder gets its two files, `.env` and `aula-cloud.jsonc`, and a
+// `compose.override.yaml` with what a test has in place of the internet: a mail server, an S3 server for the backup, and
+// the CDN and the npm registry of cloud-setup.ts. Caddy makes a local certificate for a name of `localhost`.
+import { execFile, execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { chmod, cp, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import { setDefaultCACertificates } from "node:tls";
+import { promisify } from "node:util";
+
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+
+import { fakeHost, fakeNpm, gitOk, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
+import { plays } from "../host-page.ts";
+
+const HOST = "aula.localhost";
+const APP = `https://${HOST}`;
+const AUTH = `https://auth.${HOST}`;
+const PERSON = { email: "bia@example.com", password: "the password of Bia" };
+const ADMIN_PASSWORD = "the-password-of-the-admin";
+const MAIL = { user: "videos@example.com", password: "the-password-of-the-mail" };
+const ORG = "bia";
+
+/** The text of `compose.override.yaml`. */
+const OVERRIDE = `services:
+  caddy: { restart: "no" }
+  postgres: { restart: "no" }
+  s3: { restart: "no" }
+  keycloak:
+    restart: "no"
+    environment: { KC_TRUSTSTORE_PATHS: /mail/cert.pem }
+    volumes: ["./mail:/mail:ro"]
+  aula-cloud-bff: &server
+    image: aula-cloud-bff
+    restart: "no"
+    volumes: ["./ca/root.crt:/etc/ssl/certs/ca-certificates.crt:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  aula-cloud-git-build: { <<: *server, image: aula-cloud-git-build }
+  mail:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports: ["127.0.0.1::8025"]
+    environment:
+      MP_SMTP_BIND_ADDR: 0.0.0.0:587
+      MP_SMTP_TLS_CERT: /mail/cert.pem
+      MP_SMTP_TLS_KEY: /mail/key.pem
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH: ${MAIL.user}:${MAIL.password}
+    volumes: ["./mail:/mail:ro"]
+  backup-s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    entrypoint: ["sh", "-c", "mkdir -p /data/backups && exec versitygw --quiet posix /data"]
+    environment: { ROOT_ACCESS_KEY: backup, ROOT_SECRET_KEY: the-password-of-the-backup }
+    # Not a volume: it stays when the test deletes the volumes of the VM.
+    user: "${String(process.getuid?.())}:${String(process.getgid?.())}"
+    volumes: ["./other-company:/data"]
+`;
+
+const ENV = `COMPOSE_PROJECT_NAME=aula-one-vm-test
+HOST_NAME=${HOST}
+DATABASE_PASSWORD=the-password-of-the-database
+S3_PASSWORD=the-password-of-the-files
+TOKEN_SIGNING_SECRET=the-signing-secret-of-the-one-vm-test
+OIDC_CLIENT_SECRET=the-secret-of-the-client
+KEYCLOAK_ADMIN_PASSWORD=${ADMIN_PASSWORD}
+SMTP_HOST=mail
+SMTP_USER=${MAIL.user}
+SMTP_PASSWORD=${MAIL.password}
+SMTP_FROM=${MAIL.user}
+BACKUP_S3_ENDPOINT=http://backup-s3:7070
+BACKUP_S3_REGION=us-east-1
+BACKUP_S3_BUCKET=backups
+BACKUP_S3_ACCESS_KEY_ID=backup
+BACKUP_S3_SECRET_ACCESS_KEY=the-password-of-the-backup
+`;
+
+/** The number that an app on a phone shows now for the secret `secret` of Keycloak. */
+function codeOf(secret: string): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = (secret.match(/[A-Z2-7]/g) ?? []).map((one) => letters.indexOf(one).toString(2).padStart(5, "0"));
+  const bytes = bits.join("").match(/.{8}/g) ?? [];
+  const time = Buffer.alloc(8);
+  time.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac("sha1", Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2))))
+    .update(time)
+    .digest();
+  const start = (hash.at(-1) ?? 0) & 15;
+  return String((hash.readUInt32BE(start) & 0x7f_ff_ff_ff) % 1_000_000).padStart(6, "0");
+}
+
+/** The URL of a server of this process, for a container: through the gateway of Docker. */
+const inContainer = (url: string) => url.replace("127.0.0.1", "host.docker.internal");
+
+/** The folder of the VM, with its files. `fakes` are the CDN and npm. */
+async function vmFolder(vm: string, fakes: { cdn: string; npm: string }): Promise<void> {
+  await cp(join(ROOT, "deploy/one-vm"), vm, { recursive: true });
+  const settings = await readFile(join(vm, "aula-cloud.jsonc"), "utf8");
+  await writeFile(
+    join(vm, "aula-cloud.jsonc"),
+    settings
+      .replaceAll("videos.example.com", HOST)
+      .replace("https://aula.lucasavila.com", fakes.cdn)
+      .replace("https://registry.npmjs.org", fakes.npm),
+  );
+  await writeFile(join(vm, ".env"), ENV);
+  await writeFile(join(vm, "compose.override.yaml"), OVERRIDE);
+  for (const folder of ["mail", "ca", "other-company"]) await mkdir(join(vm, folder));
+  const key = ["-newkey", "rsa:2048", "-nodes", "-keyout", "mail/key.pem", "-out", "mail/cert.pem"];
+  const name = ["-days", "2", "-subj", "/CN=mail", "-addext", "subjectAltName=DNS:mail"];
+  execFileSync("openssl", ["req", "-x509", ...key, ...name], { cwd: vm, stdio: "ignore" });
+  await chmod(join(vm, "mail/key.pem"), 0o644);
+}
+
+/** The admin of Keycloak signs in for the first time, sets the code of their phone, and adds `PERSON`, as the page
+ * says. */
+async function invite(page: Page): Promise<void> {
+  await page.goto(`${AUTH}/admin/`);
+  await page.locator("#username").fill("admin");
+  await page.locator("#password").fill(ADMIN_PASSWORD);
+  await page.locator("#kc-login").click();
+  await page.getByText("Unable to scan?").click();
+  await page.locator("#totp").fill(codeOf((await page.locator("#kc-totp-secret-key").textContent()) ?? ""));
+  await page.locator("#saveTOTPBtn").click();
+  await page.locator("#email").fill("ana@example.com");
+  await page.locator("#firstName").fill("Ana");
+  await page.locator("#lastName").fill("Example");
+  await page.locator("[type=submit]").click();
+  await page.getByRole("link", { name: "Manage realms" }).click();
+  await page.getByRole("link", { name: "aula", exact: true }).click();
+  await page.getByRole("link", { name: "Users", exact: true }).click();
+  await page.getByText("Create new user").click();
+  await page.getByRole("textbox", { name: "Email" }).fill(PERSON.email);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("tab", { name: "Credentials" }).click();
+  await page.getByRole("button", { name: "Credential Reset" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Menu toggle" }).click();
+  await page.getByRole("option", { name: "Update Password" }).click();
+  await dialog.getByRole("button", { name: "Send Email" }).click();
+  await expect(page.getByText("Email sent to user.")).toBeVisible();
+}
+
+/** The link in the one email that the mail server at `mail` has. */
+async function linkOfEmail(mail: string): Promise<string> {
+  const { messages }: { messages: { ID: string; To: { Address: string }[] }[] } = await (
+    await fetch(`${mail}/api/v1/messages`)
+  ).json();
+  expect(messages.map(({ To }) => To.map(({ Address }) => Address))).toEqual([[PERSON.email]]);
+  const { Text }: { Text: string } = await (await fetch(`${mail}/api/v1/message/${messages[0]?.ID ?? ""}`)).json();
+  return /https:\S+/.exec(Text)?.[0] ?? "";
+}
+
+/** The person opens `link`, chooses a password and writes their name. */
+async function choosePassword(page: Page, link: string): Promise<void> {
+  await page.goto(link);
+  await page.getByRole("link", { name: "Click here to proceed" }).click();
+  await page.locator("#password-new").fill(PERSON.password);
+  await page.locator("#password-confirm").fill(PERSON.password);
+  await page.locator("[type=submit]").click();
+  await page.locator("#firstName").fill("Bia");
+  await page.locator("#lastName").fill("Example");
+  await page.locator("[type=submit]").click();
+  await expect(page.getByText("Your account has been updated.")).toBeVisible();
+}
+
+/** The person signs in to the web app in `page`. */
+async function signInToApp(page: Page): Promise<void> {
+  await page.goto(`${APP}/login`);
+  await page.locator("#username").fill(PERSON.email);
+  await page.locator("#password").fill(PERSON.password);
+  await page.locator("#kc-login").click();
+  await page.waitForURL((url) => url.origin === APP);
+}
+
+/** An action of the web app, as the person who signed in in `context`. */
+async function act(context: BrowserContext, path: string, data: object): Promise<void> {
+  const answer = await context.request.post(`${APP}${path}`, { data, headers: { Origin: APP }, maxRedirects: 0 });
+  expect(answer.status(), await answer.text()).toBe(303);
+}
+
+/** Writes the project of the fixture first-video in `project`, with its lock file from the npm registry `npm`. */
+async function writeProject(project: string, npm: string): Promise<void> {
+  const { version }: { version: string } = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
+  await cp(join(ROOT, "fixtures/first-video"), join(project, "first-video"), { recursive: true });
+  const write = (file: string, text: string) => writeFile(join(project, file), text);
+  await write("index.ts", 'import video from "./first-video/index.ts";\n\nexport default video;\n');
+  await write("theme.ts", "export default {};\n");
+  await write("aula.json", JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }));
+  const dependencies = { "@beff/aula": version, "@beff/aula-cli": version };
+  await write("package.json", JSON.stringify({ private: true, type: "module", dependencies }));
+  const lock = ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", npm];
+  // Not `execFileSync`: the registry answers from this process.
+  await promisify(execFile)("npm", lock, { cwd: project });
+}
+
+test("one VM: an invited person publishes a video, and a backup puts all of it on an empty VM", async ({ browser }) => {
+  const { step } = test;
+  test.setTimeout(480_000);
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-one-vm-"));
+  const vm = join(temp.path, "vm");
+  // Not only 127.0.0.1: the containers ask the two fakes too.
+  await using cdn = await fakeHost("0.0.0.0");
+  await using npm = await fakeNpm("0.0.0.0");
+  await vmFolder(vm, { cdn: inContainer(cdn.host.url), npm: inContainer(npm.npm.url) });
+  /** Runs a command in the folder of the VM: its output. An error has it too. */
+  const run = async (command: string, ...args: string[]): Promise<string> => {
+    const { stdout } = await promisify(execFile)(command, args, { cwd: vm });
+    return stdout.trim();
+  };
+  const compose = (...args: string[]) => run("docker", "compose", "--progress", "quiet", ...args);
+  await using _stopped = {
+    [Symbol.asyncDispose]: async () => {
+      await writeFile(test.info().outputPath("one-vm.log"), await compose("logs", "--no-color"));
+      await compose("down", "--volumes");
+    },
+  };
+  const newContext = () => browser.newContext({ ignoreHTTPSErrors: true });
+  const isReady = () => expect.poll(async () => (await fetch(`${APP}/health`)).status, { timeout: 60_000 }).toBe(200);
+  const watch = `${APP}/${ORG}/v/ITzFgZG3dHjaoMiy0VBbgA`;
+  /** Anyone plays the public link. */
+  const linkPlays = async () => {
+    await using context = await newContext();
+    const page = await context.newPage();
+    await page.goto(watch);
+    await plays(page);
+  };
+
+  const packed = packPackages(temp.path);
+  const root = join(vm, "ca/root.crt");
+  /** Starts Caddy. The servers and this process then trust its local certificates. */
+  const startCaddy = async () => {
+    await compose("up", "--detach", "--wait", "caddy");
+    const made = "caddy:/data/caddy/pki/authorities/local/root.crt";
+    await expect(() => compose("cp", made, root)).toPass({ timeout: 10_000 });
+    await chmod(root, 0o644);
+    setDefaultCACertificates([await readFile(root, "utf8")]);
+  };
+  await step("the VM starts", async () => {
+    await startCaddy();
+    await compose("up", "--detach", "--wait");
+    await isReady();
+  });
+
+  await using person = await newContext();
+  const page = await person.newPage();
+  await step("the admin invites a person, who chooses a password with the link of the email", async () => {
+    await using admin = await newContext();
+    await invite(await admin.newPage());
+    await choosePassword(page, await linkOfEmail(`http://${await compose("port", "mail", "8025")}`));
+    // No admin signs in with only a password.
+    const admins = "SELECT username FROM user_entity JOIN realm ON realm.id = realm_id WHERE realm.name = 'master'";
+    const query = ["--username", "aula", "--dbname", "keycloak", "--no-align", "--tuples-only", "--command", admins];
+    expect(await compose("exec", "-T", "postgres", "psql", ...query)).toBe("admin");
+  });
+
+  await step("the person makes an organization, and publishes a video", async () => {
+    const { aula, cli, programs } = await packed;
+    for (const tgz of [aula, cli, ...programs]) await npm.npm.publish(tgz);
+    await signInToApp(page);
+    await act(person, "/actions/org/create", { address: ORG, name: "Bia" });
+    const { access } = await signIn(person, APP);
+    const { text } = await tool(access, "remote", { address: `${ORG}/first` }, APP);
+    const token = /Authorization: Bearer ([^"\s]+)"/.exec(text)?.[1] ?? "";
+    const project = join(temp.path, "project");
+    await writeProject(project, npm.npm.url);
+    gitOk(project, "init", "--quiet", "--initial-branch", "bia-first");
+    for (const [name, value] of [
+      ["user.name", "Bia"],
+      ["user.email", PERSON.email],
+      ["http.sslCAInfo", root],
+      ["http.extraHeader", `Authorization: Bearer ${token}`],
+    ] as const)
+      gitOk(project, "config", name, value);
+    gitOk(project, "add", ".");
+    gitOk(project, "commit", "--quiet", "--message", "First video");
+    gitOk(project, "push", "--quiet", `${APP}/${ORG}/git/first.git`, "bia-first");
+    const commit = gitOk(project, "rev-parse", "HEAD");
+    let list = "";
+    await expect(async () => {
+      list = (await tool(access, "list", {}, APP)).text;
+      expect(list).toMatch(/first-video: https:|failed/);
+    }).toPass({ timeout: 120_000, intervals: [2000] });
+    expect(list).toContain("first-video: https:");
+    await act(person, `/${ORG}/actions/draft/publish`, { address: "first", branch: "bia-first", commit, base: null });
+    await act(person, `/${ORG}/actions/project/visibility`, {
+      address: "first",
+      visibility: "public-unlisted",
+      back: `/${ORG}`,
+    });
+    await linkPlays();
+  });
+
+  await step("a backup that fails leaves the servers on", async () => {
+    await compose("exec", "-T", "postgres", "mv", "/usr/local/bin/pg_dump", "/usr/local/bin/no-pg_dump");
+    await expect(run("./backup.sh")).rejects.toThrow("pg_dump: not found");
+    await compose("exec", "-T", "postgres", "mv", "/usr/local/bin/no-pg_dump", "/usr/local/bin/pg_dump");
+    await isReady();
+  });
+
+  const date = await step("a backup deletes the MP4 files that are too old", async () => {
+    const exports = "/data/aula-cloud/exports";
+    const files = `mkdir -p ${exports} && touch ${exports}/new.mp4 && touch -d '2026-01-01 00:00' ${exports}/old.mp4`;
+    await compose("exec", "-T", "s3", "sh", "-c", files);
+    const made = /The backup (\S+) is complete\.$/.exec(await run("./backup.sh"))?.[1] ?? "";
+    expect(await compose("exec", "-T", "s3", "ls", exports)).toBe("new.mp4");
+    await isReady();
+    return made;
+  });
+
+  await step("the backup goes only on an empty VM, and brings the video and the person back", async () => {
+    await expect(run("./restore.sh", date)).rejects.toThrow("This VM has the data of an install.");
+    // The S3 server of the backup stays: its data is in a folder.
+    await compose("down", "--volumes");
+    await startCaddy();
+    await compose("up", "--detach", "--wait", "backup-s3");
+    await run("./restore.sh", date);
+    await isReady();
+    await linkPlays();
+    await using again = await newContext();
+    const app = await again.newPage();
+    await signInToApp(app);
+    await app.goto(`${APP}/${ORG}/projects/first`);
+    await expect(app.getByRole("main")).toContainText("First Video");
+  });
+});

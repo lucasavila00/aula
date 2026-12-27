@@ -1,0 +1,34 @@
+{
+  "realm": "aula",
+  "displayName": "aula-cloud",
+  "enabled": true,
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": true,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "587",
+    "starttls": "true",
+    "auth": "true",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}",
+    "from": "${SMTP_FROM}"
+  },
+  "clients": [
+    {
+      "clientId": "aula-cloud",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["https://${HOST_NAME}/callback"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://${HOST_NAME}/"
+      },
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${OIDC_CLIENT_SECRET}"
+    }
+  ]
+}
