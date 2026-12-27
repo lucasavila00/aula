@@ -99,18 +99,22 @@ fix: give one of these voices: aula/george, acme/maeve\n`,
   ]);
 });
 
-test("the requests that run at an error end, and their sentences are kept", { tags: ["program"], timeout: 20_000 }, async () => {
-  await using made = await speaking(SERVER_VOICE);
-  // The other three requests run at the same time as the one with this answer.
-  made.server.answers = [[500, {}, "no voice today"]];
-  const failed = await made.export(made.url);
-  expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
-  expect(failed.asked).toHaveLength(5);
-  const again = await made.export(made.url);
-  expect([again.code, again.stderr]).toEqual([0, ""]);
-  // The list of the voices, and the sentence that failed.
-  expect(again.asked).toHaveLength(2);
-});
+test(
+  "the requests that run at an error end, and their sentences are kept",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    // The other three requests run at the same time as the one with this answer.
+    made.server.answers = [[500, {}, "no voice today"]];
+    const failed = await made.export(made.url);
+    expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
+    expect(failed.asked).toHaveLength(5);
+    const again = await made.export(made.url);
+    expect([again.code, again.stderr]).toEqual([0, ""]);
+    // The list of the voices, and the sentence that failed.
+    expect(again.asked).toHaveLength(2);
+  },
+);
 
 test("an error of the server has its text, and not the URL", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await speaking(SERVER_VOICE);
