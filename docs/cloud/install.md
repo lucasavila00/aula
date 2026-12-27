@@ -251,7 +251,7 @@ docker run --detach --name s3 --restart unless-stopped \
 - The bucket must be there before the servers of aula-cloud start. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, AWS answers 403 for an object that is not there.
-- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files).
+- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days.
 
 ### The MP4 files
 
@@ -318,7 +318,7 @@ When the speech server is stopped, this is what works:
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| The bucket | All that the builds make. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. |
+| The bucket | All that the builds make. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. [The MP4 files](#the-mp4-files) need no backup. |
 | `builds` | The speech, the voice and music files of aula, and the `aula` programs. Only the builds use them, and make them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
@@ -377,7 +377,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-An object of the bucket never changes, and only [the MP4 files](#the-mp4-files) are deleted. So its backup can be of a later moment than that of the database, but not of an earlier one.
+An object of the bucket never changes. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days, and they need no backup. So the backup of the bucket can be of a later moment than that of the database, but not of an earlier one.
 
 ## Start with no data
 

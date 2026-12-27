@@ -394,7 +394,7 @@ The id of an MCP client is not in a table. It is the registration of the client 
 
 ## The bucket
 
-An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The operator can give the bucket a rule that deletes [the old files of `exports/`](../cloud/install.md#the-mp4-files).
+An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The bucket deletes only [the MP4 files](../cloud/install.md#the-mp4-files) in `exports/`, after 7 days, and they need no backup.
 
 | Key | What it is | When a build writes it |
 | --- | --- | --- |
