@@ -3,7 +3,7 @@
 use aula_cloud_contract::{BranchPath, DRAFT};
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
-use aula_cloud_store::jobs::JobId;
+use aula_cloud_store::jobs::{JobId, one_at_a_time};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::DraftRow;
@@ -58,9 +58,7 @@ impl GitBuild {
     ) -> Result<Followed, Failure> {
         let mut change = self.store.database.begin().await?;
         // Two calls at the same time write one after the other, and the last one reads the newest head.
-        sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR NO KEY UPDATE", project.key())
-            .fetch_optional(&mut *change)
-            .await?;
+        one_at_a_time(&mut change, project).await?;
         let copied = self.copy_from_git(&mut change, project, branch, by).await?;
         change.commit().await?;
         let (draft, new, subject) = match copied {

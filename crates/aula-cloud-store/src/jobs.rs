@@ -459,9 +459,9 @@ pub async fn ask(
     insert(change, bucket, &project.id, kind, by, None, most).await
 }
 
-/// Waits for each other request in the project, until the end of the transaction. So two equal requests at the same time make
-/// one job.
-async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Result<()> {
+/// Waits for each other transaction that calls it for the project, and lets the next one go at the end of this one. So two equal
+/// requests at the same time make one job.
+pub async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Result<()> {
     // `NO KEY`: a new row that names the project does not wait.
     sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR NO KEY UPDATE", project.key())
         .fetch_optional(change)
