@@ -62,16 +62,65 @@ async fn git_needs_a_token_of_the_repository() {
     refused(&asks(server, REFS, &[token, token]).await, two);
     refused(&asks(server, REFS, &[&format!("{token}, {token}")]).await, two);
 
-    let path = "/git/missing.git/info/refs?service=git-upload-pack";
-    let missing = asks(server, path, &[token]).await;
-    let says = "there is no repository missing: call the tool remote";
-    assert_eq!(missing, (StatusCode::NOT_FOUND, says.to_owned()));
     for path in ["/git/finance.git/HEAD", "/git/finance.git/info/refs", "/git/../a.git/info/refs"] {
         assert_eq!(asks(server, path, &[token]).await.0, StatusCode::NOT_FOUND, "{path}");
     }
 
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = now()").await;
     refused(&asks(server, REFS, &[token]).await, "the repository finance is archived");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_valid_token_each_address_gets_the_same_answer() {
+    let install = Install::new().await;
+    install.agent().await;
+    // The three addresses and the word `address` have the same length: a line of git starts with its length.
+    for address in ["private", "at-rest"] {
+        assert!(install.create(address).await);
+    }
+    let server = &install.server;
+    let token = async |address: &str, sign_in: i64| {
+        let project = install.project(address).await;
+        format!("Bearer {}", server.git_token(&project, sign_in).await.unwrap())
+    };
+    // Ana is an admin, and Bruno is not.
+    let (ana, bruno) = (token("private", 2).await, token("private", 3).await);
+    let bruno_before = token("at-rest", 3).await;
+    install
+        .sql(
+            "UPDATE projects SET archived_by = 'ana', archived_at = now()
+             WHERE id = (SELECT project FROM project_addresses WHERE address = 'at-rest')",
+        )
+        .await;
+
+    for service in ["git-upload-pack", "git-receive-pack"] {
+        let answer = async |address: &str, authorization: &[&str]| {
+            let path = format!("/git/{address}.git/info/refs?service={service}");
+            let (status, text) = asks(server, &path, authorization).await;
+            (status, text.replace(address, "address"))
+        };
+        let nothing = answer("missing", &[]).await;
+        refused(&nothing, "Call the tool remote of aula-cloud with the address \"address\"");
+        for address in ["missing", "private", "at-rest"] {
+            for wrong in [&[][..], &["Bearer wrong"]] {
+                assert_eq!(answer(address, wrong).await, nothing, "{address} {wrong:?}");
+            }
+        }
+        // A valid token of another project, and one of a project that the person cannot read any more.
+        for (address, token) in [
+            ("missing", &ana),
+            ("missing", &bruno),
+            ("at-rest", &bruno),
+            ("at-rest", &bruno_before),
+            ("private", &bruno_before),
+        ] {
+            assert_eq!(answer(address, &[token]).await, nothing, "{address}");
+        }
+        let archived = answer("at-rest", &[&ana]).await;
+        refused(&archived, "the repository address is archived");
+        assert_eq!(answer("private", &[&bruno]).await.0, StatusCode::OK);
+        assert!(!answer("private", &[&bruno]).await.1.contains("ERR"));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

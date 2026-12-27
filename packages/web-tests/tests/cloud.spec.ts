@@ -806,7 +806,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work",
     async () => {
-      const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+      const message = `fatal: remote error: the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
       const fresh = await remoteGit(bearer, "finance");
       // Change one character of the token itself: the server refuses it with 401, as an expired token.
       const query = fresh.token.indexOf("?");
