@@ -92,8 +92,6 @@ pub struct Command {
     pub for_server: Option<String>,
     /// `--narrator-url <url>`.
     pub narrator_url: Option<String>,
-    /// `--thumbnails <folder>`.
-    pub thumbnails: Option<String>,
     /// `--dry-run`.
     pub dry_run: bool,
     /// `--no-guides`.
@@ -124,7 +122,6 @@ impl Command {
             json: false,
             for_server: None,
             narrator_url: None,
-            thumbnails: None,
             dry_run: false,
             no_guides: false,
             captions: None,

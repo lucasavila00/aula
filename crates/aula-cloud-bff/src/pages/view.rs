@@ -372,7 +372,7 @@ fn no_video(build: &Build, video: &str) -> io::Error {
 
 /// The URL of the thumbnail of a video.
 pub fn still_url(address: &Address, video: &SiteVideo) -> String {
-    STILL.href(&StillPath { address: address.to_string(), hash: video.picture.clone() })
+    STILL.href(&StillPath { address: address.to_string(), name: video.picture.clone() })
 }
 
 /// The video `video` of a site of the project at `address`, for a page that has its link.

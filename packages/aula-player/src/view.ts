@@ -12,11 +12,11 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND, type VideoClip } from "aula-engine";
+import { type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import { readyEnd, type Span } from "./ready.ts";
-import type { LoadedChapter, PlayedCaption, TimelineChapter, VideoState } from "./saved/state.ts";
+import type { LoadedChapter, PlayedCaption, PlayedClip, TimelineChapter, VideoState } from "./saved/state.ts";
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
@@ -269,10 +269,9 @@ export class Page implements View {
   private clip: ShownClip | null | undefined = null;
   /** The clips of each loaded chapter, in order. */
   private clips = new Map<number, ShownClip[]>();
-  /** The URL of the clip file at a path, null when there is no such file, or the read's Left
-   * (`clipUrls` sets it). */
-  private clipUrl: (path: string) => Promise<Either<unknown, string | null | undefined>> = () =>
-    Promise.resolve({ _tag: "Right", right: null });
+  /** The URL of the saved file of a clip, or the read's Left (`clipUrls` sets it). */
+  private clipUrl: (name: string) => Promise<Either<unknown, string>> = () =>
+    fault("the page has no clips", "report it");
   /** The output volume of the page, from 0 to 1. */
   private level = 1;
   /** Sets the output volume of the sound (`wire` sets it). */
@@ -587,7 +586,7 @@ export class Page implements View {
     index: number,
     { scene, width, height, background }: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
     captions: ShapedCaptions,
-    clips: readonly VideoClip[],
+    clips: readonly PlayedClip[],
   ): void {
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
@@ -652,8 +651,8 @@ export class Page implements View {
     if (shown != null) this.onSettled();
   }
 
-  /** Gives the page the URLs of the clip files of the project. */
-  clipUrls(url: (path: string) => Promise<Either<unknown, string | null | undefined>>): void {
+  /** Gives the page the URLs of the saved files of the clips. */
+  clipUrls(url: (name: string) => Promise<Either<unknown, string>>): void {
     this.clipUrl = url;
   }
 
@@ -673,7 +672,7 @@ export class Page implements View {
   }
 
   /** Makes the element of `clip` of chapter `index`, hidden: the browser loads its file now. */
-  private makeClip(index: number, clip: VideoClip, background: string): ShownClip {
+  private makeClip(index: number, clip: PlayedClip, background: string): ShownClip {
     const element = this.document.createElement("div");
     element.className = "embed absolute inset-0 z-[1]";
     element.hidden = true;
@@ -709,7 +708,7 @@ export class Page implements View {
           this.failClip(state, errorText(found.left));
           return;
         }
-        if (found.right) picture.src = found.right;
+        picture.src = found.right;
       });
       pictures.push(picture);
     }
@@ -728,17 +727,11 @@ export class Page implements View {
       element.append(box);
     }
     if (clip.kind === "sound") element.append(media);
-    // The required clip file: no file at that path is the maker's defect, shown naming the path,
-    // never a silent poster. A failed read shows its
-    // reason the same way.
-    void this.clipUrl(clip.path).then((found) => {
+    // A failed read shows its reason with the path of the clip in the project, never a silent poster.
+    void this.clipUrl(clip.file).then((found) => {
       if (gone()) return;
       if (found._tag === "Left") {
         this.failClip(state, errorText(found.left));
-        return;
-      }
-      if (!found.right) {
-        this.failClip(state, "no file was found at that path");
         return;
       }
       media.src = found.right;

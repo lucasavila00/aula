@@ -45,8 +45,6 @@ const buildArgs = (out: string): string[] => [
   path.join(out, "site"),
   "--for-server",
   path.join(out, "aula-build.json"),
-  "--thumbnails",
-  path.join(out, "thumbnails"),
 ];
 
 test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 30_000 }, async () => {
@@ -261,7 +259,7 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_0
   expect(changed).toEqual([]);
 });
 
-test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 30_000 }, async () => {
+test("build writes the site and its metadata", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await project("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
@@ -280,7 +278,6 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
       "site/site-<hash>.json",
       "site/two-columns/page-<hash>.json",
       "site/two-columns/site-<hash>.json",
-      "thumbnails/two-columns.png",
     ]
   `);
   // The pages of a host play files: the site has the sampler, and no file of the voice.
@@ -303,7 +300,6 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
         chapters: 1,
         page: expect.stringMatching(/^two-columns\/page-[0-9a-f]{8}\.json$/),
         narrator: "aula/george",
-        thumbnail: path.join(good.out, "thumbnails/two-columns.png"),
       },
     ],
   });

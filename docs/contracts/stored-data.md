@@ -192,7 +192,7 @@ One row for each video of a site: what a viewer loads, and what the video says. 
 | `chapters` | `BIGINT` | No | The number of the chapters. |
 | `seconds` | `DOUBLE PRECISION` | No | The length with the first narrator. |
 | `page` | `TEXT` | No | The path of the data of the page of the video in the site: `<video>/page-<hash>.json`. |
-| `picture` | `TEXT` | No | The `<hash>` of the picture, a PNG. |
+| `picture` | `TEXT` | No | The name of the picture in the bucket: `<hash>.png`. |
 | `narrator` | `TEXT` | No | The first narrator. |
 | `voices` | `TEXT[]` | No | Each voice that has its audio. |
 | `aula` | `TEXT` | No | `<aula version>` |
@@ -207,7 +207,7 @@ The primary key is (`site`, `video`). (`site`, `link_id`) is unique. Index `site
 An item of `files` is a [`StoredFile`](../../crates/aula-cloud-store/src/sites.rs):
 
 ```json
-{ "first-week/index.html": { "hash": "5d1c…", "size": 8120, "type": "text/html; charset=utf-8" } }
+{ "aula-mix/5d1c….mp4": { "name": "5d1c….mp4", "size": 812000, "type": "video/mp4" } }
 ```
 
 From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absent.
@@ -391,12 +391,12 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 
 | Key | What it is | When a build writes it |
 | --- | --- | --- |
-| `files/<hash>` | A file of a video, or its picture. Builds that make the same file share the object. | Before the rows of the site |
+| `files/<hash>`, `files/<hash>.<extension>` | A file of a video. A clip and a PNG file of a thumbnail have an extension. Builds that make the same file share the object. | Before the rows of the site |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The first build of that version |
 | `npm/<aula version>.json` | The record of that player: a JSON object with two fields, `full` and `lite`, the `<path>` of the page of each player. If it exists, the complete player is there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
 
-The files of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.
+The clips and the pictures with an extension of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 
 A stop of the server before the rows leaves only objects that no row names.
 

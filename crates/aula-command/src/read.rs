@@ -117,7 +117,6 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--json" => command.json = true,
         "--for-server" => command.for_server = Some(value),
         "--narrator-url" => command.narrator_url = Some(value),
-        "--thumbnails" => command.thumbnails = Some(value),
         "--dry-run" => command.dry_run = true,
         "--no-guides" => command.no_guides = true,
         "--captions" => {

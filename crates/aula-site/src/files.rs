@@ -13,42 +13,23 @@ use aula_contract::{
 use aula_diagnostic::Diagnostic;
 use aula_stage::markdown;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 use crate::catalog::{self, NarrationLanguage};
-use crate::code::{hashed_name, sha256, with_hash};
+use crate::code::{hashed_name, sha256};
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, narration_catalog};
 use crate::stems;
 use crate::{HostedFile, SiteOptions, encode_component, hosted_file, site_paths};
-
-/// Where a copied file comes from: a file of the built page, or a file of the project (an imported
-/// file of a scene).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileSource {
-    /// A file of the built page, as `page_files` names it.
-    Page,
-    /// A file of the project, as `SiteFilesOptions::media` names it.
-    Project,
-}
-
-/// A file of a site that is a copy of a file of the page or of the project.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CopyFile {
-    /// The page or the project.
-    pub source: FileSource,
-    /// Its path there.
-    pub file: String,
-}
 
 /// Where the bytes of a file of a site come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SiteContent {
     /// This text: a page, the site list or `llms.txt`.
     Text(String),
-    /// A copy of a file of the page or of the project.
-    Copy(CopyFile),
+    /// A copy of the file of the built page with this path, one of `page_files`.
+    Page(String),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
     /// The file of a video with this name, which the CLI made (`SiteFilesOptions::saved`).
@@ -84,8 +65,6 @@ pub struct SiteSourceVideo {
     pub notice: Option<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
-    /// The files that it plays: the clip and the picture of each `embed`, from the project.
-    pub clips: Vec<String>,
 }
 
 /// The files of the videos of a site in [`MIX_FOLDER`].
@@ -141,8 +120,6 @@ pub enum SiteHost {
 pub struct SiteFilesOptions {
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
-    /// Each file that a video plays (`SiteSourceVideo::clips`), by its path from the project, and its bytes.
-    pub media: Vec<(String, Vec<u8>)>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
     /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
@@ -195,8 +172,6 @@ pub struct SiteBuilt {
     pub videos: Vec<BuiltVideo>,
 }
 
-/// The folder of the media files in the folder of a video.
-const MEDIA: &str = "media/";
 /// The data of the page of a video for a host that writes the page, in the folder of the video, before its hash
 /// (`hashed_name`).
 const PAGE_FILE: &str = "page.json";
@@ -533,24 +508,16 @@ impl View {
 }
 
 /// The playlists of the site list: the playlists of the project, each with its videos in order.
-/// `media` has the media files of each of `projects`.
-fn listed_playlists(
-    source: &SiteSource,
-    projects: &[SiteSourceVideo],
-    media: &[BTreeMap<String, String>],
-) -> Vec<SiteListPlaylist> {
+fn listed_playlists(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<SiteListPlaylist> {
     let videos = |id: &str| {
         projects
             .iter()
-            .zip(media)
-            .filter(|(project, _)| project.playlist == id)
-            .map(|(project, media)| SiteListVideo {
+            .filter(|project| project.playlist == id)
+            .map(|project| SiteListVideo {
                 id: project.id.clone(),
                 title: project.title.clone(),
                 description: project.description.clone(),
                 chapters: project.chapters,
-                bundle: format!("{}/", encode_component(&project.id)),
-                media: media.clone(),
             })
             .collect()
     };
@@ -584,7 +551,7 @@ fn saved_site(mix: &SiteMix) -> SavedSite {
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the site list, on a static host the root page,
-/// the page of each playlist and of each view of each video, on another host the data of the page of each video, the media files of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
+/// the page of each playlist and of each view of each video, on another host the data of the page of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
 /// videos (`saved`). A site that is not `live` has no hosted file and none of `live_files`. `source` is what the project
 /// gives the site. An error when the page is not a template of this version, when `--base` does not start and end with `/`,
 /// or when a site of a static host has no `saved`.
@@ -617,12 +584,7 @@ pub fn site_files(
         let (files, weights) = hosted_files(projects, language)?;
         (files, Some(weights))
     };
-    let mut media_files: Vec<SiteFile> = Vec::new();
-    let mut media: Vec<BTreeMap<String, String>> = Vec::new();
-    for project in projects {
-        media.push(video_media(project, options, &mut media_files)?);
-    }
-    let playlists = listed_playlists(source, projects, &media);
+    let playlists = listed_playlists(source, projects);
     let page_playlists: &[SiteListPlaylist] =
         if source.root == BuildRoot::Library { &playlists } else { &[] };
     let ids: Vec<String> = projects.iter().map(|video| video.id.clone()).collect();
@@ -642,14 +604,8 @@ pub fn site_files(
         .iter()
         .filter(|one| *one != "index.html")
         .filter(|one| options.live || !options.live_files.contains(one))
-        .map(|one| {
-            file(
-                one.as_str(),
-                SiteContent::Copy(CopyFile { source: FileSource::Page, file: one.clone() }),
-            )
-        })
+        .map(|one| file(one.as_str(), SiteContent::Page(one.clone())))
         .collect();
-    files.extend(media_files);
     let sections = llms_sections(source, projects);
     if sections.iter().any(|section| !section.videos.is_empty()) {
         files.push(file(
@@ -725,15 +681,11 @@ pub fn site_files(
                 }],
                 hosted: paths.hosted.clone(),
                 catalog: narration_catalog(),
-                files: every
-                    .iter()
-                    .filter(|path| path.starts_with(&folder) || page_files.contains(path))
-                    .cloned()
-                    .collect(),
+                files: every.iter().filter(|path| page_files.contains(path)).cloned().collect(),
             });
             let name = list_name(&list);
             let data = json(&PageData {
-                list: format!("{}{name}", video.bundle),
+                list: format!("{}/{name}", encode_component(&video.id)),
                 language,
                 live: None,
                 host: PageHost::Cloud { data: host_data.clone(), video: video.id.clone() },
@@ -800,26 +752,6 @@ pub fn site_files(
             .collect(),
     };
     Ok(SiteFiles { files, built })
-}
-
-/// Adds the files that `video` plays (`embed`) to `files`, in `<id>/media/`. Gives the path of each one from the folder of
-/// the video, by its path from the project.
-fn video_media(
-    video: &SiteSourceVideo,
-    options: &SiteFilesOptions,
-    files: &mut Vec<SiteFile>,
-) -> Result<BTreeMap<String, String>, Diagnostic> {
-    let mut media = BTreeMap::new();
-    for one in video.clips.iter().collect::<BTreeSet<_>>() {
-        let (_, bytes) = options.media.iter().find(|(path, _)| path == one).ok_or_else(|| {
-            Diagnostic::error(format!("the site has no bytes of the file {one}")).code("site-page")
-        })?;
-        let path = format!("{MEDIA}{}", with_hash(one, &sha256(bytes)));
-        let copy = CopyFile { source: FileSource::Project, file: one.clone() };
-        files.push(file(format!("{}/{path}", video.id), SiteContent::Copy(copy)));
-        media.insert(one.clone(), path);
-    }
-    Ok(media)
 }
 
 /// The sections of `llms.txt`: the videos, each linking its article page, under the title of each
@@ -920,8 +852,6 @@ mod tests {
             chapters: 1,
             notice: None,
             music: full.then(|| ("major-125".into(), "seed".into())),
-            // One clip in two places of the video.
-            clips: if full { vec!["intro/logo.svg".into(); 2] } else { Vec::new() },
         }
     }
 
@@ -942,15 +872,16 @@ mod tests {
     /// What the CLI made of the videos.
     fn saved() -> SavedVideos {
         let player = serde_json::json!({ "narrator": "aula/george" });
-        let video = VideoMix { files: vec!["ab".into()], starts: BTreeMap::new(), player };
+        let files = vec!["ab".to_owned(), "cd.svg".to_owned()];
+        let video =
+            VideoMix { files: files.clone(), thumbnail: None, starts: BTreeMap::new(), player };
         let videos = BTreeMap::from([("start-here".to_owned(), video)]);
-        SavedVideos { files: vec!["ab".into()], mix: SiteMix { videos } }
+        SavedVideos { files, mix: SiteMix { videos } }
     }
 
     fn options() -> SiteFilesOptions {
         SiteFilesOptions {
             base: None,
-            media: vec![("intro/logo.svg".into(), b"<svg/>".to_vec())],
             local_assets: true,
             cloud: None,
             host: SiteHost::Static,
@@ -1014,7 +945,7 @@ mod tests {
             .map(|file| {
                 let kind = match &file.content {
                     SiteContent::Text(_) => "text".to_owned(),
-                    SiteContent::Copy(copy) => format!("copy {:?} {}", copy.source, copy.file),
+                    SiteContent::Page(path) => format!("page {path}"),
                     SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
                     SiteContent::Saved(name) => format!("saved {name}"),
                 };
@@ -1092,22 +1023,11 @@ mod tests {
                 .map(|file| file.path.as_str())
                 .filter(|path| !path.starts_with("start-here/") && !path.ends_with(".html"))
                 .collect();
-            let mix: &[&str] = if options.saved.is_some() { &["aula-mix/ab"] } else { &[] };
+            let mix: &[&str] =
+                if options.saved.is_some() { &["aula-mix/ab", "aula-mix/cd.svg"] } else { &[] };
             let first = ["aula-npm/assets/index-0a1b2c3d.js", "llms.txt"];
             assert_eq!(page, [&first, mix, &[list_of(&files)]].concat());
             assert!(text(&files, list_of(&files)).contains("\"hosted\":[]"));
-            // Of the video, only the file of its `embed`.
-            let own: Vec<String> = files
-                .iter()
-                .filter_map(|file| file.path.strip_prefix("start-here/"))
-                .filter(|path| {
-                    !path.ends_with(".html")
-                        && !path.starts_with("site-")
-                        && !path.starts_with("page-")
-                })
-                .map(masked)
-                .collect();
-            assert_eq!(own, ["media/intro/logo-<hash>.svg"]);
             if options.saved.is_some() {
                 let html = text(&files, "start-here/index.html");
                 assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
@@ -1122,9 +1042,8 @@ mod tests {
         assert_eq!(
             masked(&listing(&files)),
             concat!(
-                "aula-npm/assets/index-<hash>.js | text/javascript | copy Page aula-npm/assets/index-<hash>.js\n",
-                "aula-npm/assets/live-<hash>.js | text/javascript | copy Page aula-npm/assets/live-<hash>.js\n",
-                "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Project intro/logo.svg\n",
+                "aula-npm/assets/index-<hash>.js | text/javascript | page aula-npm/assets/index-<hash>.js\n",
+                "aula-npm/assets/live-<hash>.js | text/javascript | page aula-npm/assets/live-<hash>.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
@@ -1132,6 +1051,7 @@ mod tests {
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-mix/ab | application/octet-stream | saved ab\n",
+                "aula-mix/cd.svg | image/svg+xml | saved cd.svg\n",
                 "site-<hash>.json | application/json | text\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
@@ -1173,25 +1093,8 @@ mod tests {
     fn each_file_has_the_hash_of_its_bytes_in_its_name_and_names_only_files_of_the_site() {
         let videos = [video("start-here", true), video("next", false)];
         let site = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap();
-        let bytes = |file: &SiteFile| match &file.content {
-            SiteContent::Text(text) => text.clone(),
-            SiteContent::Copy(_) => "<svg/>".to_owned(),
-            SiteContent::Hosted(_) | SiteContent::Saved(_) => String::new(),
-        };
-        let mut hashed = 0;
-        for file in site.files.iter().filter(|file| {
-            !file.path.ends_with(".html")
-                && file.path != "llms.txt"
-                && !file.path.starts_with("aula-")
-        }) {
-            let hash = &sha256(bytes(file).as_bytes())[..8];
-            assert!(file.path.contains(&format!("-{hash}.")), "{} {hash}", file.path);
-            hashed += 1;
-        }
-        // The list and the picture.
-        assert_eq!(hashed, 1 + 1);
-        // The page names the list, and the list the file of the `embed`.
         let list = list_of(&site.files);
+        assert_eq!(list, list_name(text(&site.files, list)));
         // The next build removes each file that the list names.
         let other = site.files.iter().filter(|one| one.path != list).map(|one| &one.path);
         let mut named = earlier_files(text(&site.files, list)).unwrap();
@@ -1200,13 +1103,6 @@ mod tests {
         other.sort();
         assert_eq!(named, other);
         assert!(text(&site.files, "index.html").contains(&format!("{{\"list\":\"{list}\",")));
-        let logo = hashed_name("media/intro/logo.svg", b"<svg/>");
-        for media in [
-            format!("\"bundle\":\"start-here/\",\"media\":{{\"intro/logo.svg\":\"{logo}\"}}"),
-            "\"bundle\":\"next/\",\"media\":{}".to_owned(),
-        ] {
-            assert!(text(&site.files, list).contains(&media), "{media}");
-        }
     }
 
     #[test]

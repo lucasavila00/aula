@@ -13,8 +13,6 @@ export const video = (
   title,
   description: null,
   chapters: 2,
-  bundle: `${id}/`,
-  media: {},
   ...more,
 });
 

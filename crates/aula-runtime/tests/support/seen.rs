@@ -1,6 +1,6 @@
 //! Files with a function that sees each read.
 
-use std::io;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use aula_runtime::{Files, Kind};
@@ -16,8 +16,12 @@ impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
         (self.read)(path);
         self.files.read(path)
     }
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        self.files.write(path, bytes)
+    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+        (self.read)(path);
+        self.files.open(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
+        self.files.create(path)
     }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
         self.files.list(path)

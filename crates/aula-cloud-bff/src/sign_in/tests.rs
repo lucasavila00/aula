@@ -236,7 +236,7 @@ async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     install.passed("ana/bonds", &SITE.repeat(5), "2026-12-01T10:00:00.000Z", json!([])).await;
     let text = "the picture of bonds";
     let hash = install.stores(text).await;
-    let file = json!({ "hash": hash, "size": text.len(), "type": "image/svg+xml" });
+    let file = json!({ "name": hash, "size": text.len(), "type": "image/svg+xml" });
     sqlx::query("UPDATE site_videos SET files = $1 WHERE site = $2")
         .bind(json!({ PICTURE: file }))
         .bind(SITE)

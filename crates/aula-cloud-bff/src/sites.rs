@@ -29,7 +29,7 @@ pub struct SiteVideo {
     pub seconds: f64,
     /// The path of its page in the site.
     pub page: String,
-    /// The hash of its picture.
+    /// The name of its picture in the bucket.
     pub picture: String,
     /// Its first narrator.
     pub narrator: String,
@@ -98,29 +98,29 @@ impl Server {
         Ok(file.fetch_optional(&self.store.database).await?.map(|Json(file)| file))
     }
 
-    /// Whether a video of the project has the picture `hash`.
-    pub async fn has_picture(&self, project: &ProjectId, hash: &str) -> sqlx::Result<bool> {
+    /// Whether a video of the project has the picture `name`.
+    pub async fn has_picture(&self, project: &ProjectId, name: &str) -> sqlx::Result<bool> {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM site_videos WHERE project = $1 AND picture = $2) AS "has!""#,
             project.key(),
-            hash,
+            name,
         )
         .fetch_one(&self.store.database)
         .await
     }
 
-    /// Whether a video of the published version of the project has the picture `hash`.
+    /// Whether a video of the published version of the project has the picture `name`.
     pub async fn published_has_picture(
         &self,
         project: &ProjectId,
-        hash: &str,
+        name: &str,
     ) -> sqlx::Result<bool> {
         let build = published(&self.store.database, project).await?;
         let Some(site) = build.and_then(|build| build.site) else { return Ok(false) };
         sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM site_videos WHERE site = $1 AND picture = $2) AS "has!""#,
             site,
-            hash,
+            name,
         )
         .fetch_one(&self.store.database)
         .await

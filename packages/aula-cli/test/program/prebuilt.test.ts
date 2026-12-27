@@ -17,11 +17,20 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
+import { decodePng } from "../png.ts";
 import { aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
 const MIX = "site/aula-mix/";
+
+/** What the page `page` of a site says of its saved videos. */
+function savedOf(page: string): SavedSite {
+  const start: { host: { saved: SavedSite } } = JSON.parse(
+    /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
+  );
+  return start.host.saved;
+}
 
 /** The second of the sample `sample` of a video. */
 const seconds = (sample: number): number => sample / 24_000;
@@ -71,10 +80,7 @@ async function narrating() {
         [...done.files].flatMap(([file, bytes]) => (file.startsWith(MIX) ? [[file.slice(MIX.length), bytes]] : [])),
       );
       const page = String(done.files.get("site/index.html"));
-      const start: { host: { saved: SavedSite } } = JSON.parse(
-        /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
-      );
-      const { saved } = start.host;
+      const saved = savedOf(page);
       const [mix] = Object.values(saved.videos);
       if (mix == null) throw new Error("the page names no saved video");
       const times: VideoTimes = JSON.parse(String(files.get(Object.values(mix.times)[0] ?? "")));
@@ -148,6 +154,11 @@ test(
         end: seconds(title.samples + said.samples),
       },
     });
+    // Only the host gets a picture of the video: the player paints the scene of the thumbnail.
+    const thumbnail = files.get(video?.thumbnail ?? "") ?? Buffer.of();
+    expect(video?.thumbnail).toBe(`${createHash("sha256").update(thumbnail).digest("hex")}.png`);
+    expect(decodePng(thumbnail)).toMatchObject({ width: 854, height: 480 });
+    files.delete(video?.thumbnail ?? "");
     expect(files).toEqual(first.files);
     // A site for a host has no sound of its own.
     expect(await fs.readdir(at("hosted"))).not.toContain("aula-mix");
@@ -229,19 +240,29 @@ test(
     // The site has the picture of the two chapters one time.
     const saved = [...copied.files].filter(([file]) => file.startsWith(MIX)).map(([, bytes]) => bytes);
     const shared = saved.filter((bytes) => bytes.equals(picture));
-    expect([shared.length, saved.length]).toEqual([1, 11]);
+    expect([shared.length, saved.length]).toEqual([1, 13]);
+    // A clip and its picture are copies with the hash of their bytes as their name, and they keep their extension.
+    const copyOf = async (name: string): Promise<string> => {
+      const bytes = await fs.readFile(path.join(made.cwd, name));
+      const copy = `${createHash("sha256").update(bytes).digest("hex")}${path.extname(name)}`;
+      expect(copied.files.get(`${MIX}${copy}`)).toEqual(bytes);
+      return copy;
+    };
+    const mix = savedOf(String(copied.files.get("site/index.html"))).videos["one-frame-streak"];
+    const { chapters }: VideoTimes = JSON.parse(String(copied.files.get(`${MIX}${mix?.times["aula/george"] ?? ""}`)));
+    expect(chapters.flatMap(({ clips }) => clips)).toMatchObject([
+      { path: "tone.wav", file: await copyOf("tone.wav"), image: await copyOf("tone.png"), kind: "sound" },
+    ]);
     // With `--copy-cdn` too, the site has no model and no stem.
     const files = [...copied.files.keys()].map((file) => file.slice("site/".length));
     expect(files.filter((file) => file.startsWith("aula-cdn/"))).toEqual([]);
     const live = await liveFiles();
     expect(files.filter((file) => live.includes(file))).toEqual([]);
-    // The folder of the video has no code and no script, and of the imported files only those of the `embed`.
+    // The folder of the video has only its pages.
     const video = files.filter((file) => file.startsWith("one-frame-streak/"));
     expect(video.map((file) => file.replace(/-[0-9a-f]{8}\./, ".")).toSorted()).toEqual([
       "one-frame-streak/article/index.html",
       "one-frame-streak/index.html",
-      "one-frame-streak/media/tone.png",
-      "one-frame-streak/media/tone.wav",
       "one-frame-streak/slides/index.html",
     ]);
     // Without those files too, the name of each file agrees with the files of the site (ADR 44).

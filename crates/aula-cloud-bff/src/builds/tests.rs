@@ -718,13 +718,19 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let mut keys: Vec<_> = result.as_object().unwrap().keys().collect();
     keys.sort();
     assert_eq!(keys, ["site", "state", "steps", "warnings"]);
-    let row = "SELECT player, files, snapshot, starts, narrator FROM site_videos WHERE site = $1 AND video = 'one'";
-    let (player, files, video, starts, narrator): (Value, Value, Value, Value, String) =
-        sqlx::query_as(row)
-            .bind(result["site"].as_str().unwrap())
-            .fetch_one(&install.server.store.database)
-            .await
-            .unwrap();
+    let row = "SELECT player, files, snapshot, starts, narrator, picture FROM site_videos WHERE site = $1 AND video = 'one'";
+    let (player, files, video, starts, narrator, picture): (
+        Value,
+        Value,
+        Value,
+        Value,
+        String,
+        String,
+    ) = sqlx::query_as(row)
+        .bind(result["site"].as_str().unwrap())
+        .fetch_one(&install.server.store.database)
+        .await
+        .unwrap();
     assert_eq!((&*narrator, &player["voices"]), (GEORGE, &json!([GEORGE])));
     let items = video["chapters"][0]["items"].as_array().unwrap();
     let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
@@ -733,13 +739,20 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let files = files.as_object().unwrap();
     assert!(files.keys().any(|path| path.starts_with("one/page-")), "{files:?}");
     for (path, file) in files {
-        let hash = file["hash"].as_str().unwrap();
-        let object = install.server.store.bucket.get(&format!("files/{hash}"), None).await.unwrap();
+        let name = file["name"].as_str().unwrap();
+        let object = install.server.store.bucket.get(&format!("files/{name}"), None).await.unwrap();
         let bytes = object.unwrap().body.collect().await.unwrap().to_vec();
         assert_eq!(file["size"], json!(bytes.len()), "{path}");
+        let (hash, extension) = name.split_once('.').unwrap_or((name, ""));
         assert_eq!(hash, format!("{:x}", Sha256::digest(&bytes)), "{path}");
-        assert!(path.strip_prefix("aula-mix/").is_none_or(|name| name == hash), "{path}");
+        assert!(path.strip_prefix("aula-mix/").is_none_or(|file| file == name), "{path}");
+        // Only the PNG file of the thumbnail has an extension: the video plays no clip.
+        assert_eq!(
+            (extension, bytes.starts_with(b"\x89PNG")),
+            if name == picture { ("png", true) } else { ("", false) }
+        );
     }
+    assert_eq!(files[&format!("aula-mix/{picture}")]["type"], "image/png");
     let times = player["times"][GEORGE].as_str().unwrap();
     assert!(files.contains_key(&format!("aula-mix/{times}")));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();

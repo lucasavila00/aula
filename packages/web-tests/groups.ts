@@ -100,7 +100,6 @@ export const GROUPS: readonly Group[] = [
       "speed.spec.ts",
       "view-moves.spec.ts",
       "downloads.spec.ts",
-      "bundles.spec.ts",
       "player-package.spec.ts",
       "library.spec.ts",
     ],

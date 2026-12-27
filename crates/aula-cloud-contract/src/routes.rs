@@ -268,7 +268,7 @@ routes! {
         HEALTH: &[GET, HEAD], "/health" (()), Anyone, NO_BODY;
         APP_FILE: &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, NO_BODY;
         CDN_FILE: &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
-        STILL: &[GET, HEAD], "/stills/{address}/{hash}" (StillPath), Listed, NO_BODY;
+        STILL: &[GET, HEAD], "/stills/{address}/{name}" (StillPath), Listed, NO_BODY;
         // The bytes of a file at a ref: a picture on the Code page, Download and View raw.
         RAW_CODE: &[GET, HEAD], "/projects/{address}/raw/{...path}" (CodePath), Person, NO_BODY;
         // The lines that the page of the build asks for: after those that it has.
@@ -304,8 +304,8 @@ pub struct FilePath {
 #[derive(Deserialize, Serialize)]
 pub struct StillPath {
     pub address: String,
-    /// The SHA-256 of the picture.
-    pub hash: String,
+    /// The name of the picture in the bucket.
+    pub name: String,
 }
 
 /// The path of a file of a site, for anyone with the link id of one of its videos.

@@ -25,8 +25,6 @@ pub const PROJECT: &str = "project";
 pub const SITE: &str = "dist";
 /// The metadata file in the project.
 const METADATA: &str = "aula-build.json";
-/// The folder of the thumbnails in the project.
-const THUMBNAILS: &str = "aula-thumbnails";
 /// The folder of `aula mix` in the project, with the speech and what the command makes of it.
 const MIX: &str = "aula-mix";
 /// The options of a command that runs the code of the videos. aula itself then limits its files, its addresses, its memory
@@ -50,14 +48,13 @@ pub async fn build(
     let from = project.to_owned();
     let ready = work.blocking(move || {
         // The commit can have the files that the build makes, or links in their places.
-        for made in [SITE, METADATA, THUMBNAILS] {
+        for made in [SITE, METADATA] {
             clear(&from.join(made))?;
         }
         Ok(new.iter().try_for_each(fs::create_dir)?)
     });
     ready.await?;
-    let thumbnails = project.join(THUMBNAILS);
-    let args = ["build", SITE, "--for-server", METADATA, "--thumbnails", THUMBNAILS];
+    let args = ["build", SITE, "--for-server", METADATA];
     let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
     let name = Step::AulaBuild.name();
     let run = Run { name, program, folder: project, temp: &temp, cache: &cache };
@@ -65,9 +62,7 @@ pub async fn build(
     let from = project.to_owned();
     let metadata = work.blocking(move || {
         let text = text(&from, METADATA).map_err(Read::none)?;
-        let metadata = Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)?;
-        metadata.check_thumbnails(&thumbnails)?;
-        Ok(metadata)
+        Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)
     });
     metadata.await
 }

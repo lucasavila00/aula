@@ -157,7 +157,7 @@ CREATE TABLE site_videos (
   seconds DOUBLE PRECISION NOT NULL,
   -- The path of the data of its page in the site: `<video>/page-<hash>.json`.
   page TEXT NOT NULL,
-  -- The SHA-256 of its picture, a PNG: the object `files/<picture>`.
+  -- The name of its picture, `<SHA-256>.png`: the object `files/<picture>`.
   picture TEXT NOT NULL,
   -- Its first narrator, and each of its prebuilt voices.
   narrator TEXT NOT NULL,

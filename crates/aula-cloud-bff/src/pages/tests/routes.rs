@@ -132,7 +132,7 @@ impl Examples<'_> {
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file("none.js")),
             Name::CDN_FILE => endpoint!(CDN_FILE, file("none/none.bin")),
-            Name::STILL => endpoint!(STILL, StillPath { address, hash: PICTURE.to_owned() }),
+            Name::STILL => endpoint!(STILL, StillPath { address, name: PICTURE.to_owned() }),
             Name::RAW_CODE => {
                 endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
             }

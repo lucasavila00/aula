@@ -73,8 +73,7 @@ never share this folder.
 environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
 project, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
 the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-So the folders that these commands write are in the folder of the project: `dist`, `aula-thumbnails` and
-`aula-mix`. The runner removes what a commit has there.
+So the folders that these commands write are in the folder of the project: `dist` and `aula-mix`. The runner removes what a commit has there.
 
 Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
 name. So the runner takes the files as they are.

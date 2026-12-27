@@ -18,12 +18,7 @@ pub fn sha256(bytes: &[u8]) -> String {
 /// The path of a file with the content `bytes`: `path` with the first 8 hex digits of its SHA-256
 /// before the extension, `<name>-<hash>.<ext>`.
 pub fn hashed_name(path: &str, bytes: &[u8]) -> String {
-    with_hash(path, &sha256(bytes))
-}
-
-/// `path` with the first digits of `sha256` before its extension.
-pub fn with_hash(path: &str, sha256: &str) -> String {
-    let hash = &sha256[..HASH];
+    let hash = &sha256(bytes)[..HASH];
     let name = path.rfind('/').map_or(0, |at| at + 1);
     match path[name..].rfind('.') {
         Some(dot) => format!("{}-{hash}{}", &path[..name + dot], &path[name + dot..]),

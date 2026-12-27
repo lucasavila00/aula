@@ -5,7 +5,7 @@ import { FIXTURES } from "../fixtures.ts";
 import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 
 // The landing page of the site of the fixtures, and the media files in the page of a video. The
-// files of a site (the paths, the titles, the Open Graph tags, the site list, `media/`, the splash)
+// files of a site (the paths, the titles, the Open Graph tags, the site list, the splash)
 // need no browser: the program tests of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the project (aula-player's project-state.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The voice is a fake, so CI downloads no model.

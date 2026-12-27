@@ -18,8 +18,6 @@ const video = (name: string): Video => ({
   title: `The ${name}`,
   description: null,
   chapters: 2,
-  bundle: `${name}/`,
-  media: {},
 });
 const playlist = (id: string, videos: Video[]): Playlist => ({
   id,

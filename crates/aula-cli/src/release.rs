@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::io;
+use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -68,6 +68,14 @@ impl Files for Release {
             None => self.0.read(path),
         }
     }
+    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+        match packaged(path) {
+            Some(path) => {
+                file(path).map(|bytes| Box::new(bytes) as _).ok_or_else(|| Errno::NOENT.into())
+            }
+            None => self.0.open(path),
+        }
+    }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
         packaged(path).map_or_else(|| self.0.list(path), entries)
     }
@@ -85,8 +93,8 @@ impl Files for Release {
             None => self.0.real(path),
         }
     }
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        self.0.write(path, bytes)
+    fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
+        self.0.create(path)
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
         self.0.make_folder(path)
