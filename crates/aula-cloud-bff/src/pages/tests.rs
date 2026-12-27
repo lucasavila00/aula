@@ -31,7 +31,7 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use crate::builds::tests::support::{SOON, until};
-use crate::builds::tests::{access, git_settings, listens, origin};
+use crate::builds::tests::{access, git_settings, limits, listens, origin};
 use crate::server::{Server, router};
 use crate::settings::Settings;
 use crate::stores::bucket::TestBucket;
@@ -84,12 +84,7 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         video_language: NarrationLanguage::En,
         access,
         git_build_url,
-        limits: Limits {
-            git_tokens_per_person_per_hour: NonZeroU32::MIN,
-            mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN,
-            builds_per_person_per_hour: NonZeroU32::MIN,
-            builds_at_once: NonZeroU32::MIN,
-        },
+        limits: Limits { mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN, ..limits(1) },
         cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
     }
 }
@@ -122,7 +117,7 @@ impl Install {
         let fakes = Url::parse("http://fakes.test").unwrap();
         let database = databases.url("054");
         let mut of_git =
-            git_settings(folder.path(), &fakes, 1, "054", 80, database.clone(), &bucket.0);
+            git_settings(folder.path(), &fakes, limits(1), "054", 80, database.clone(), &bucket.0);
         of_git.app_url = origin("http://app.test");
         let git_build = GitBuild::open(of_git, 0).await.unwrap();
         let calls = Arc::<Mutex<Vec<String>>>::default();
@@ -391,11 +386,9 @@ impl Install {
         .execute(&self.server.store.database)
         .await
         .unwrap();
-        if branch == "main" {
-            // As a publish does.
-            let mut database = self.server.store.database.acquire().await.unwrap();
-            take_link_ids(&mut database, &project, &site).await.unwrap().unwrap();
-        }
+        // As the end of a build does.
+        let mut database = self.server.store.database.acquire().await.unwrap();
+        take_link_ids(&mut database, &project, &site).await.unwrap().unwrap();
     }
 
     async fn send(&self, path: &str, headers: &[(&str, &str)]) -> Response<Body> {

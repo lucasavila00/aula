@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-contract.workspace = true
+serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

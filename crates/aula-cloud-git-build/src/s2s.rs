@@ -31,7 +31,8 @@ type Server = State<Arc<GitBuild>>;
 ///
 /// The folder of the hook of git cannot be made.
 pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
-    let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()))?;
+    let most = server.settings.limits.max_file_megabytes;
+    let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()), most)?;
     let calls = Router::new()
         .route(READ_FILE, post(file))
         .route(ASK_SPEECH, post(ask_speech))
@@ -117,12 +118,10 @@ async fn file(State(server): Server, Json(call): Json<ReadFile>) -> Response {
 }
 
 async fn ask_speech(State(server): Server, Json(call): Json<AskSpeech>) -> Response {
-    // The person who asks can go away: the server keeps the sound that it paid for.
-    match tokio::spawn(speech::of_url(server, call)).await {
-        Ok(Ok(Ok(bytes))) => bytes.into_response(),
-        Ok(Ok(Err(refusal))) => (StatusCode::UNPROCESSABLE_ENTITY, Json(refusal)).into_response(),
-        Ok(Err(failure)) => failed(ASK_SPEECH, &causes(&*failure)),
-        Err(error) => failed(ASK_SPEECH, &causes(&error)),
+    match speech::of_url(server, call).await {
+        Ok(Ok(bytes)) => bytes.into_response(),
+        Ok(Err(refusal)) => (StatusCode::UNPROCESSABLE_ENTITY, Json(refusal)).into_response(),
+        Err(failure) => failed(ASK_SPEECH, &causes(&*failure)),
     }
 }
 

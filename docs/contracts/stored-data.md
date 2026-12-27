@@ -36,15 +36,9 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 
 ### The size of the asset cache
 
-The git + build server cleans these folders of `cache/` every 10 minutes. First it removes each file that nobody used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. The next build makes a file again when it needs it.
+The git + build server cleans the folders of the speech and of the times in `cache/` every 10 minutes, as [aula does it on a computer](../../packages/aula-method/reference/cli.md#the-size-of-the-asset-cache). The limits come from [`cache` of the settings file](../cloud/install.md#the-settings), which must have each folder.
 
-| Folder | A file goes after | The largest size |
-| --- | --- | --- |
-| `aula-speech/` | 90 days | 10 GB |
-| `aula-times/` | 30 days | 500 MB |
-| `aula-measured/` | 30 days | 500 MB |
-
-A file with a use in the last 2 days always stays, also when its folder is too large. The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
+The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
 ## The database
 
@@ -86,7 +80,7 @@ One row for each project. The list of the projects comes from this table.
 
 ### `link_ids`
 
-The project of each `linkId` that was published ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that publishes a version makes the rows of its new links. A row never changes and is never deleted, so no other project can take the link.
+The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -208,7 +202,7 @@ One row for each MP4 file of a video that a person asked for. An equal request g
 | `content` | `TEXT`, unique | Yes | The SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. It is null when a newer row took its place. |
 | `asked_at` | `TIMESTAMPTZ` | No | The time of the first request. |
 | `size` | `BIGINT` | Yes | The bytes of the file. It is null before the file is there. |
-| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the 7 days of the file. It is null when `size` is null. |
+| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the file: [`limits.exportDays`](../cloud/install.md#the-settings) after the end of its job. It is null when `size` is null. |
 
 A file is expired after `expires_at`, or when the bucket does not have it any more. The row stays.
 
@@ -410,7 +404,7 @@ The id of an MCP client is not in a table. It is the registration of the client 
 
 ## The bucket
 
-An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The bucket deletes only [the MP4 files](../cloud/install.md#the-mp4-files) in `exports/`, after 7 days, and they need no backup.
+An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The bucket deletes only [the MP4 files](../cloud/install.md#the-mp4-files) in `exports/`, after `limits.exportDays`, and they need no backup.
 
 | Key | What it is | When a build writes it |
 | --- | --- | --- |
@@ -425,7 +419,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
 | `app/<path>` | A file of the web app, for example `app/app-3f9a1c2b.js`. The bucket has those of each release that started. | Never. A frontend server puts the files that are not there when it starts, before it answers a request. |
 
-The clips and the pictures with an extension of a site are 500 MB or less. A build over the limit fails.
+The clips and the pictures with an extension of a site have the megabytes of [`limits.maxProjectMediaMegabytes`](../cloud/install.md#the-settings) or less. A build over the limit fails.
 
 A stop of the server before the end of the row leaves only objects that no row names. The next build of the commit makes the same files and finds them.
 

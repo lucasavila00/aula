@@ -38,8 +38,8 @@
 // (`interface X extends Y {}`), add no meaning to `Y`: use `Y` directly. Aliases and interfaces
 // with type parameters, a parameterized target, a qualified name (`type X = Ns.Y`) or members of
 // their own are not reported. Two exemptions, because there the name itself is the point: an
-// exported alias or interface (its name is the API of its module — in `m`, `Mobject` is the
-// Manim name for what the class `MobjectClass` makes), and the index file of a package
+// exported alias or interface (its name is the API of its module — in `m`, `Brace` is the
+// Manim name for what the class `BraceMobject` makes), and the index file of a package
 // (`packages/<pkg>/src/**/index.ts`, outside fixtures), whose names are gathered as the
 // package's public surface.
 //

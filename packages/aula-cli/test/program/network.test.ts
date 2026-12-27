@@ -157,16 +157,23 @@ test.each<{ answer: Cloud["answers"][number]; result: string; error: RegExp }>([
   },
 );
 
-test("build-cloud asks for a sentence again only after a 429", { tags: ["program"], timeout: 10_000 }, async () => {
-  await using made = await spokenBy(SERVER_VOICE);
-  made.server.answers = [[429, { "Retry-After": "1" }, "busy"]];
-  const built = await made.build();
-  expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
-  const [list, ...asked] = built.asked;
-  expect(list).toBe("GET /voices  ");
-  for (const one of asked)
-    expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
-  expect(asked.length).toBe(new Set(asked).size + 1);
-  // The cache has each sentence, so the server only gives its list.
-  expect((await made.build()).asked).toEqual(["GET /voices  "]);
-});
+test(
+  "build-cloud asks for a sentence again only after a 429 and a 202",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using made = await spokenBy(SERVER_VOICE);
+    made.server.answers = [
+      [429, { "Retry-After": "1" }, "busy"],
+      [202, { "Retry-After": "1" }, "the sentence waits"],
+    ];
+    const built = await made.build();
+    expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
+    const [list, ...asked] = built.asked;
+    expect(list).toBe("GET /voices  ");
+    for (const one of asked)
+      expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
+    expect(asked.length).toBe(new Set(asked).size + 2);
+    // The cache has each sentence, so the server only gives its list.
+    expect((await made.build()).asked).toEqual(["GET /voices  "]);
+  },
+);

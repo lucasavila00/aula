@@ -137,7 +137,6 @@ impl Served {
 
     fn send(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
         let positional = vec![picture.to_owned()];
-        let cache = self.folder.join("cache");
         self.ask(&Request::Run(Box::new(Run {
             command: Command { positional, ..Command::new(CommandName::Draw) },
             args: vec![name.to_owned()],
@@ -145,7 +144,12 @@ impl Served {
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
             terminal: false,
-            variables: [("AULA_CACHE".to_owned(), cache.to_string_lossy().into_owned())].into(),
+            variables: [("AULA_CACHE", "cache"), ("XDG_CONFIG_HOME", "config")]
+                .map(|(name, folder)| {
+                    let folder = self.folder.join(folder);
+                    (name.to_owned(), folder.to_string_lossy().into_owned())
+                })
+                .into(),
             umask,
             stdin: Some(format!("// {name}")),
             sandbox: false,
@@ -278,24 +282,30 @@ fn a_client_that_goes_away_stops_its_command() {
     daemon.ends("stop");
 }
 
-/// The clock of the daemon is one year later than that of the files.
+/// The clock of the daemon is 40 days later than that of the files. The person gives another limit only for the speech.
 #[test]
 fn it_cleans_the_asset_cache_of_a_command() {
-    let year = || SystemTime::now() + Duration::from_secs(365 * 24 * 3600);
-    let daemon = Served::start_at("cleans", LONG, year);
-    let files = ["cache/aula-speech/a", "cache/cdn/a"].map(|file| daemon.folder.join(file));
-    for file in &files {
+    let later = || SystemTime::now() + Duration::from_secs(40 * 24 * 3600);
+    let daemon = Served::start_at("cleans", LONG, later);
+    let write = |file: &str, text: &str| {
+        let file = daemon.folder.join(file);
         fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
-        fs::write(file, "a").expect("a file");
-    }
+        fs::write(&file, text).expect("a file");
+        file
+    };
+    let limit =
+        "{ \"cache\": { \"speech\": { \"maxGigabytes\": 1, \"unusedDays\": 35 } } } // for all";
+    write("config/aula/config.jsonc", limit);
+    let files =
+        ["cache/aula-speech/a", "cache/aula-times/a", "cache/cdn/a"].map(|at| write(at, "a"));
     let mut client = daemon.run("prints");
     while next(&mut client).is_some() {}
     let start = Instant::now();
-    while files[0].exists() {
-        assert!(start.elapsed() < SOON, "the speech stays");
+    while files[0].exists() || files[1].exists() {
+        assert!(start.elapsed() < SOON, "the results stay");
         thread::sleep(Duration::from_millis(5));
     }
-    assert!(files[1].exists());
+    assert!(files[2].exists());
     daemon.stop();
     daemon.ends("stop");
 }

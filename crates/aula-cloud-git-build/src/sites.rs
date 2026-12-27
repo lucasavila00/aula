@@ -22,8 +22,6 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use crate::GitBuild;
 
-/// The most bytes of the clips and the pictures of a site.
-const LARGEST: u64 = 500_000_000;
 /// How many files a build sends at the same time.
 const AT_ONCE: usize = 16;
 
@@ -31,13 +29,13 @@ fn refused(why: &str) -> BuildFailure {
     BuildFailure::failed(format!("the site of aula build-cloud is refused: {why}"))
 }
 
-/// Sends the new files of `site`, a site of the project `project`: the hash of its site file.
+/// Sends the new files of `site`, a site of the project `project`: its site file, with the hash of it.
 pub async fn send(
     server: &GitBuild,
     work: &Work,
     project: &ProjectId,
     site: Site,
-) -> Result<String, BuildFailure> {
+) -> Result<(String, SiteFile), BuildFailure> {
     let bucket = &server.store.bucket;
     let lost = |error: Failure| BuildFailure::stopped(causes(&*error));
     let Site { aula, built, out, .. } = site;
@@ -49,6 +47,7 @@ pub async fn send(
     let texts = missing(bucket, texts).await.map_err(lost)?;
     let plays = missing(bucket, plays).await.map_err(lost)?;
     let (from, all, new) = (out.clone(), built.videos.clone(), plays.clone());
+    let most = server.settings.limits.max_project_media_megabytes.get();
     let files = work.blocking(move || {
         let (mut sizes, mut files) = (BTreeMap::new(), Vec::new());
         for video in &all {
@@ -71,9 +70,11 @@ pub async fn send(
         }
         let bytes: u64 =
             sizes.iter().filter(|(name, _)| name.contains('.')).map(|(_, size)| size).sum();
-        if bytes > LARGEST {
-            let most = LARGEST / 1_000_000;
-            return Err(refused(&format!("its clips and pictures have more than {most} MB")));
+        if bytes > u64::from(most) * 1_000_000 {
+            return Err(BuildFailure::failed(format!(
+                "the clips and the pictures of all the videos of this project have more than {most} MB together \
+                 (maxProjectMediaMegabytes): make them smaller, or move some of the videos to another project"
+            )));
         }
         Ok(files)
     });
@@ -90,8 +91,8 @@ pub async fn send(
     }
     let project = project.key().to_owned();
     let site = SiteFile { project, aula, site: built.site, videos: built.videos };
-    let site = serde_json::to_vec(&site).map_err(BuildFailure::stopped)?;
-    bucket.keep(SITES, site).await.map_err(lost)
+    let bytes = serde_json::to_vec(&site).map_err(BuildFailure::stopped)?;
+    Ok((bucket.keep(SITES, bytes).await.map_err(lost)?, site))
 }
 
 /// The keys of `keys` that the bucket does not have, each one time.

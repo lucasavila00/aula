@@ -69,7 +69,8 @@ const aula = (
     const child = spawn(AULA, args, {
       cwd: path.resolve(ROOT, project),
       stdio: "inherit",
-      env: { ...process.env, ...env },
+      // Not the settings of the person who runs the tests.
+      env: { ...process.env, XDG_CONFIG_HOME: "/nonexistent", ...env },
     });
     child.on("error", (error) => resolve(error.message));
     child.on("exit", (code, signal) =>

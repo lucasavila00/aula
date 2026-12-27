@@ -23,7 +23,7 @@ use crate::Files;
 use crate::chapters::{Failed, guarded};
 use crate::host::{Failure, write_first};
 use crate::run::State;
-use crate::speech_server::{AT_ONCE, SpeechServer};
+use crate::speech_server::SpeechServer;
 use crate::voice::Narrator;
 
 /// The folder of the speech in the asset cache.
@@ -163,7 +163,11 @@ impl Checking {
         // After an error, the sentences that run end, and no other one starts.
         let work = || work().inspect_err(|_| next.store(count, Ordering::Relaxed));
         let own = |(_, key): &(String, SpeechKey)| key.voice == default_voice(language);
-        let most = if missing.iter().all(own) { self.kept.gate.places() } else { AT_ONCE };
+        let most = if missing.iter().all(own) {
+            self.kept.gate.places()
+        } else {
+            self.own.speech_requests_at_once.get() as usize
+        };
         thread::scope(|scope| {
             let threads: Vec<_> =
                 (0..most.min(count)).map(|_| scope.spawn(|| guarded(work))).collect();
@@ -205,7 +209,7 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
-    use aula_results::{clean, storage};
+    use aula_results::{BUILT_IN, clean, storage};
 
     use super::*;
     use crate::Disk;
@@ -223,7 +227,8 @@ mod tests {
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
         assert!(cache.has("found").unwrap());
         assert!(!cache.has("none").unwrap());
-        clean(&storage(asset_cache.path()), SystemTime::now(), &aula_results::Disk).unwrap();
+        clean(&storage(asset_cache.path(), &BUILT_IN), SystemTime::now(), &aula_results::Disk)
+            .unwrap();
         assert!(cache.folder.join("found").exists());
         assert!(!cache.folder.join("other").exists());
     }

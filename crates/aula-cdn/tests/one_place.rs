@@ -11,10 +11,15 @@ use aula_cdn::HOSTED_ORIGIN;
 
 const MANIFEST: &str = "crates/aula-cdn/hosted.tsv";
 
-/// The files that may name the host: the constant, and the
-/// links to the website of the videos (each one is `<origin>/en/`, `/pt-br/` or `/es/`).
-const MAY_NAME_THE_HOST: [&str; 2] =
-    ["crates/aula-cdn/src/lib.rs", "packages/aula-method/METHOD.md"];
+/// The files that may name the host: the constant, the
+/// links to the website of the videos (each one is `<origin>/en/`, `/pt-br/` or `/es/`), and the settings files of aula-cloud, which
+/// has no built-in value for its setting `cdnUrl` (ADR 76).
+const MAY_NAME_THE_HOST: [&str; 4] = [
+    "crates/aula-cdn/src/lib.rs",
+    "packages/aula-method/METHOD.md",
+    "crates/aula-cloud-store/example/aula-cloud.jsonc",
+    "compose.yaml",
+];
 
 /// The files that may name a file of the manifest: the manifest and the registry files.
 const MAY_NAME_A_FILE: [&str; 4] = [
@@ -50,7 +55,7 @@ fn tracked_texts() -> Vec<(String, String)> {
 }
 
 #[test]
-fn only_the_constant_and_the_website_links_name_the_host() {
+fn only_the_constant_the_website_links_and_the_settings_name_the_host() {
     let host = HOSTED_ORIGIN.strip_prefix("https://").expect("an https origin");
     let texts = tracked_texts();
     let naming: Vec<&str> = texts

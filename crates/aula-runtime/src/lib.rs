@@ -25,6 +25,7 @@
 //!     version: "1.0.0",
 //!     memory: 16 << 30,
 //!     step: Duration::from_secs(10),
+//!     speech_requests_at_once: 8.try_into()?,
 //!     kept: Arc::new(aula_runtime::Kept::new(
 //!         8,
 //!         aula_runtime::Memory {
@@ -334,6 +335,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::process;
 use std::sync::Arc;
@@ -370,6 +372,8 @@ pub struct Program<'a> {
     /// The most time of one step: what the code of the first isolate does from one wait to the next one, or what each
     /// other isolate does for one step. The time in which a step waits, for example for a sentence, does not count.
     pub step: Duration,
+    /// The sentences that a run asks of the speech server at the same time.
+    pub speech_requests_at_once: NonZeroU32,
     /// What the process keeps from one run to the next. Give each run the same value.
     pub kept: Arc<Kept>,
     /// Stops the run from another thread.

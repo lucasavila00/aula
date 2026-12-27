@@ -20,7 +20,7 @@ const start = {
 
 test("the start of a player parses, and also what only the lite player reads", () => {
   expect(readStart(JSON.stringify(start))).toEqual({ value: start });
-  const lite = { ...start, comment: true, fills: true };
+  const lite = { ...start, takes: "issue", fills: true };
   expect(readStart(JSON.stringify(lite))).toEqual({ value: lite });
 });
 

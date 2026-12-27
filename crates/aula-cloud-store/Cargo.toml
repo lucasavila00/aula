@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-results.workspace = true
 aula-cloud-contract.workspace = true
 aula-cloud-s2s-contract.workspace = true
 aula-contract.workspace = true
@@ -17,7 +18,6 @@ aws-sdk-s3 = { version = "1.167", default-features = false, features = ["default
 base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["alloc", "serde"] }
 getrandom = "0.4"
-jsonc-parser = { version = "0.34", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true

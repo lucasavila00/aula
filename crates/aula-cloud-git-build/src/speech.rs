@@ -4,12 +4,17 @@
 //!
 //! A build asks it at `/narrator/<secret>`, on the listener of the calls. Each program in the network of the server
 //! reaches that listener, and a build has no token. So each build gets a random secret, which works until its end.
+//!
+//! Only `speechRequestsAtOnce` new sentences ask the real one at the same time (`turns.rs`). Another one waits for `WAIT`
+//! at most, and then gets the answer `202`: ask again. So the wait for a turn does not use the time that the aula program,
+//! the frontend server and a proxy give to an answer, and each answer that comes late is of the real speech server.
 
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write as _};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal, answered};
@@ -28,12 +33,18 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
+use tokio::sync::{OwnedMutexGuard, OwnedSemaphorePermit};
+use tokio::time::timeout;
 use url::Url;
 
 use crate::GitBuild;
+use crate::turns::{Locks, Turns};
 
-/// The most time of an answer of the speech server. The aula program waits for 5 minutes, so it gets this error.
+/// The most time of an answer of the speech server. The aula program and the frontend server wait for 5 minutes: more than
+/// this time and `WAIT`. So they get this error.
 const MOST: Duration = Duration::from_secs(4 * 60);
+/// The most time that a request waits for its turn.
+const WAIT: Duration = Duration::from_secs(30);
 /// The list of a speech server that is not there.
 const NO_VOICES: &[u8] = br#"{"voices":[]}"#;
 
@@ -50,7 +61,9 @@ pub struct Speech {
     /// The last list of the voices. It gives the versions.
     voices: Mutex<Option<Vec<ServerVoice>>>,
     /// The sentences that a request makes now, by their hash.
-    making: Mutex<HashMap<String, Weak<tokio::sync::Mutex<()>>>>,
+    making: Locks,
+    /// Who can ask the speech server now.
+    turns: Turns,
     /// The builds that run, by their secret.
     builds: Mutex<HashMap<String, JobId>>,
 }
@@ -59,6 +72,32 @@ pub struct Speech {
 enum Asker {
     Build(JobId),
     NarrationUrl(i64),
+}
+
+impl Asker {
+    /// Its name in the line of `Turns`.
+    fn name(&self) -> String {
+        match self {
+            Self::Build(id) => format!("build {}", id.key()),
+            Self::NarrationUrl(id) => format!("narration URL {id}"),
+        }
+    }
+}
+
+/// A new sentence that can ask the speech server now.
+struct New {
+    /// Its file.
+    file: PathBuf,
+    /// No other request makes it.
+    _own: OwnedMutexGuard<()>,
+    _place: OwnedSemaphorePermit,
+}
+
+/// What a request finds at the end of its wait.
+enum Found {
+    /// The sound of the sentence.
+    Kept(Vec<u8>),
+    New(New),
 }
 
 /// What the name of a sentence comes from.
@@ -98,14 +137,19 @@ const fn refusal(status: StatusCode, why: String) -> SpeechRefusal {
 }
 
 impl Speech {
-    pub fn open(server: Option<Url>, sounds: PathBuf) -> Result<Self, Failure> {
+    pub fn open(
+        server: Option<Url>,
+        at_once: NonZeroU32,
+        sounds: PathBuf,
+    ) -> Result<Self, Failure> {
         fs::create_dir_all(&sounds)?;
         Ok(Self {
             http: aula_cloud_build::client().redirect(Policy::none()).timeout(MOST).build()?,
             server,
             sounds,
             voices: Mutex::default(),
-            making: Mutex::default(),
+            making: Locks::default(),
+            turns: Turns::new(at_once),
             builds: Mutex::default(),
         })
     }
@@ -145,16 +189,16 @@ impl Speech {
         })
     }
 
-    /// The lock of the sentence `name`, for one request at a time.
-    fn lock_of(&self, name: &str) -> Arc<tokio::sync::Mutex<()>> {
-        let mut making = locked(&self.making);
-        if let Some(lock) = making.get(name).and_then(Weak::upgrade) {
-            return lock;
+    /// The sentence `name`: its sound, or the turn of `asker` to make it.
+    async fn find(&self, name: &str, asker: &Asker) -> io::Result<Found> {
+        let own = self.making.lock(name).await;
+        let file = self.sounds.join(format!("{name}.wav"));
+        match tokio::fs::read(&file).await {
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            read => return Ok(Found::Kept(read?)),
         }
-        making.retain(|_, lock| lock.strong_count() > 0);
-        let lock = Arc::default();
-        making.insert(name.to_owned(), Arc::downgrade(&lock));
-        lock
+        let place = self.turns.take(&asker.name()).await;
+        Ok(Found::New(New { file, _own: own, _place: place }))
     }
 }
 
@@ -182,9 +226,10 @@ async fn ask(request: RequestBuilder) -> Answer {
     Err(SpeechRefusal { status: status.as_u16(), retry_after, why })
 }
 
-/// The sound of a sentence. Only a new one asks the speech server, one time: the aula program asks again.
+/// The sound of a sentence. Only a new one asks the speech server, one time: the aula program asks again. When the one who
+/// asks goes away, a sentence that waits for its turn is not made, and one that has its turn is.
 async fn sentence(
-    server: &GitBuild,
+    server: Arc<GitBuild>,
     asker: Asker,
     request: SpeechRequest,
 ) -> Result<Answer, Failure> {
@@ -196,13 +241,34 @@ async fn sentence(
     };
     let named = serde_json::to_vec(&Named { text, version: &version, voice })?;
     let name = format!("{:x}", Sha256::digest(named));
-    let lock = speech.lock_of(&name);
-    let _turn = lock.lock().await;
-    let file = speech.sounds.join(format!("{name}.wav"));
-    match tokio::fs::read(&file).await {
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        read => return Ok(Ok(read?)),
+    let mut stopping = server.stopping.subscribe();
+    let found = tokio::select! {
+        found = timeout(WAIT, speech.find(&name, &asker)) => found.ok(),
+        // A server that stops starts no sentence.
+        _ = stopping.wait_for(|stops| *stops) => None,
+    };
+    match found {
+        Some(Ok(Found::Kept(sound))) => Ok(Ok(sound)),
+        Some(Ok(Found::New(new))) => {
+            tokio::spawn(make(server.clone(), asker, request, new)).await?
+        }
+        Some(Err(error)) => Err(error.into()),
+        None => Ok(Err(SpeechRefusal {
+            status: StatusCode::ACCEPTED.as_u16(),
+            retry_after: Some("1".to_owned()),
+            why: "the sentence waits for its turn at the speech server: ask again".to_owned(),
+        })),
     }
+}
+
+/// Asks the speech server for the sentence `new`, and keeps its sound.
+async fn make(
+    server: Arc<GitBuild>,
+    asker: Asker,
+    request: SpeechRequest,
+    new: New,
+) -> Result<Answer, Failure> {
+    let speech = &server.speech;
     let Some(url_of) = &speech.server else {
         return Err("a voice of no speech server has a version".into());
     };
@@ -216,8 +282,9 @@ async fn sentence(
         let why = "the speech server gave a file that is not a WAV file".to_owned();
         return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why)));
     }
+    let file = new.file.clone();
     let sound = tokio::task::spawn_blocking(move || keep(&file, &sound).map(|()| sound)).await??;
-    count(server, &asker, text).await?;
+    count(&server, &asker, &request.text).await?;
     Ok(Ok(sound))
 }
 
@@ -256,7 +323,7 @@ pub async fn of_url(server: Arc<GitBuild>, asked: AskSpeech) -> Result<Answer, F
     match asked {
         AskSpeech::Voices => Ok(server.speech.list().await),
         AskSpeech::Sentence { narration_url, voice, text } => {
-            sentence(&server, Asker::NarrationUrl(narration_url), SpeechRequest { voice, text })
+            sentence(server, Asker::NarrationUrl(narration_url), SpeechRequest { voice, text })
                 .await
         }
     }
@@ -287,14 +354,12 @@ async fn speech(
     let Some(id) = locked(&server.speech.builds).get(&secret).cloned() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    // The build can stop while the speech server speaks: the server keeps the sound that it paid for.
-    let said = async move { sentence(&server, Asker::Build(id), request).await };
-    let failure = match tokio::spawn(said).await {
-        Ok(Ok(answer)) => return answered("audio/wav", answer).map(Body::from),
-        Ok(Err(failure)) => causes(&*failure),
-        Err(error) => causes(&error),
-    };
-    eprintln!("aula-cloud error: the speech of a build: {failure}");
-    let why = "the log of aula-cloud-git-build has the error";
-    (StatusCode::INTERNAL_SERVER_ERROR, why).into_response()
+    match sentence(server, Asker::Build(id), request).await {
+        Ok(answer) => answered("audio/wav", answer).map(Body::from),
+        Err(failure) => {
+            eprintln!("aula-cloud error: the speech of a build: {}", causes(&*failure));
+            let why = "the log of aula-cloud-git-build has the error";
+            (StatusCode::INTERNAL_SERVER_ERROR, why).into_response()
+        }
+    }
 }
