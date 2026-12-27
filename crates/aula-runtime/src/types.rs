@@ -5,7 +5,8 @@
 //! | --- | --- |
 //! | A lazy part that no code loaded | `PART`, a small declaration |
 //! | The module of a video that the command does not use | No file: what comes from it is `any` |
-//! | Another TypeScript file of the project | The file that the loader finds |
+//! | Another file of the project | The file that the loader finds |
+//! | A package | The types that its `package.json` names, or else the file that the loader finds |
 //!
 //! It gets a file for each import when a file of the command imports it with a statement, also with `import type`.
 //!
@@ -24,9 +25,7 @@ use std::sync::{Arc, PoisonError};
 use std::{fs, iter};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_site::modules::{
-    TypesVideos, folder_of, in_folder, in_package, is_relative, outside_import,
-};
+use aula_site::modules::{TypesVideos, folder_of, in_folder, in_package};
 use aula_site::project::ENTRY;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -34,7 +33,7 @@ use serde_json::{Value, json};
 
 use crate::host::Failure;
 use crate::imports::{How, Place, Written};
-use crate::load::Named;
+use crate::load::{Named, is_declaration};
 use crate::project;
 use crate::{Files, TSCONFIG};
 use client::{Base, Open, Tsc};
@@ -312,9 +311,9 @@ impl Check {
         if !in_package(&path) {
             return Some(path);
         }
-        let Self { linked, reader, root, project, .. } = self;
+        let Self { linked, root, project, .. } = self;
         let found = linked.entry(path.clone()).or_insert_with(|| {
-            let real = reader.real(&root.join(&path));
+            let real = project.loader.on_disk(&path);
             let name = real.strip_prefix(root).ok()?.to_string_lossy().into_owned();
             (in_folder(&project.loader.input().folder, &name) && !in_package(&name)).then_some(name)
         });
@@ -349,26 +348,35 @@ impl Check {
         }
     }
 
-    /// What the imports of the files of `walk` name, when `tsc` does not find it by itself.
+    /// What the imports of the files of `walk` name: TypeScript finds only the packages of aula by itself. An import with an
+    /// error of aula has no file: what comes from it is `any`.
     fn resolutions(&mut self, walk: &Walk) -> Vec<Value> {
+        let project = Arc::clone(&self.project);
+        let loader = &project.loader;
         let part = part_in(self.reader.language());
         let mut found = BTreeMap::new();
         for (name, imports) in &walk.files {
-            for Written { specifier, how, .. } in imports {
-                let Some(target) = self.target(name, specifier) else { continue };
-                let has = walk.files.contains_key(&target) || walk.named.contains(&target);
-                let result = if has {
-                    if !is_relative(specifier) || !is_checked(&target) {
-                        continue;
-                    }
-                    json!({ "resolvedFileName": self.root.join(&target) })
-                } else if self.parts.contains(&target) {
-                    continue;
-                } else if *how == How::Lazy {
-                    json!({ "resolvedFileName": part })
+            for one in imports {
+                let Written { specifier, how, .. } = one;
+                let file = if loader.problem(name, one).is_some() {
+                    None
                 } else {
-                    json!({})
+                    let Some(target) = self.target(name, specifier) else { continue };
+                    let has = walk.files.contains_key(&target)
+                        || walk.named.contains(&target)
+                        || self.parts.contains(&target);
+                    if has {
+                        if let Some(package) = loader.package_folder(&target) {
+                            self.reader.allow(package);
+                        }
+                        let types = loader.types_of(name, specifier, &target);
+                        types.map(|types| self.reader.real(&types))
+                    } else {
+                        (*how == How::Lazy).then(|| part.clone())
+                    }
                 };
+                let result =
+                    file.map_or_else(|| json!({}), |file| json!({ "resolvedFileName": file }));
                 found.insert((folder_of(name), specifier), result);
             }
         }
@@ -416,10 +424,21 @@ impl Check {
         project: &Project,
         sources: &[Source],
     ) -> Result<Vec<Diagnostic>, String> {
+        let mut errors = Vec::new();
+        // The text of each import that has an error of aula. TypeScript has more errors there.
+        let mut wrong: HashMap<&str, Vec<(Place, Place)>> = HashMap::new();
+        for source in sources {
+            for one in &source.imports {
+                if let Some(problem) = self.project.loader.problem(&source.name, one) {
+                    errors.push(problem);
+                    wrong.entry(&source.path).or_default().push(one.span);
+                }
+            }
+        }
         let checked: Vec<&str> =
             sources.iter().map(|one| &*one.path).filter(|path| is_checked(path)).collect();
         if checked.is_empty() {
-            return Ok(Vec::new());
+            return Ok(errors);
         }
         let ask = json!({
             "snapshot": project.snapshot,
@@ -428,32 +447,17 @@ impl Check {
         });
         let syntax: Option<Vec<TypeError>> = self.ask("getSyntacticDiagnostics", &ask)?;
         let types: Option<Vec<TypeError>> = self.ask("getSemanticDiagnostics", &ask)?;
-        let mut known = HashSet::new();
-        let mut errors = Vec::new();
-        for source in sources {
-            for Written { specifier, at, .. } in &source.imports {
-                let problem =
-                    outside_import(&self.project.loader.input().folder, &source.name, specifier);
-                let Some(problem) = problem else { continue };
-                let place = Location::new(&source.name, at.0, at.1);
-                // TypeScript has an error at the same place: it does not get the file.
-                if known.insert(place.clone()) {
-                    errors.push(problem.at(place));
-                }
-            }
-        }
         for one in syntax.into_iter().flatten().chain(types.unwrap_or_default()) {
             let Some(source) = sources.iter().find(|source| source.path == one.file_name) else {
                 continue;
             };
-            if self.is_no_error(source, &one) {
-                continue;
-            }
             let at = place_of(&one);
-            let place = Location::new(&source.name, at.0, at.1);
-            if known.contains(&place) {
+            let mut wrong = wrong.get(&*source.path).into_iter().flatten();
+            if is_no_error(source, &one) || wrong.any(|(start, end)| (*start..=*end).contains(&at))
+            {
                 continue;
             }
+            let place = Location::new(&source.name, at.0, at.1);
             let mut lines = Vec::new();
             one.message.add_to(&mut lines, 0);
             errors.push(
@@ -463,17 +467,6 @@ impl Check {
             );
         }
         Ok(errors)
-    }
-
-    /// Whether the code runs with `error`: a package with no types is `any`, and so is a file that only the loader
-    /// finds.
-    fn is_no_error(&self, source: &Source, error: &TypeError) -> bool {
-        if !NO_MODULE.contains(&error.code) {
-            return error.code == NO_TYPES;
-        }
-        let at = place_of(error);
-        let written = source.imports.iter().find(|one| one.at == at);
-        written.is_some_and(|one| self.project.loader.resolve(&source.name, &one.specifier).is_ok())
     }
 
     /// `text` as aula shows it. `typeof import("…")` has the path of a module: from the project, or the name of the
@@ -492,6 +485,14 @@ impl Check {
     }
 }
 
+/// Whether the code runs with `error`, which is not in an import with an error of aula: a package with no types is `any`,
+/// and so is a file that only the loader finds.
+fn is_no_error(source: &Source, error: &TypeError) -> bool {
+    let at = place_of(error);
+    let import = || source.imports.iter().any(|one| one.at == at);
+    error.code == NO_TYPES || (NO_MODULE.contains(&error.code) && import())
+}
+
 /// The place where `error` starts.
 fn place_of(error: &TypeError) -> Place {
     (error.start_position.line + 1, error.start_position.character + 1)
@@ -505,5 +506,5 @@ fn is_code(path: &str) -> bool {
 /// Whether aula checks the types of the file `path`: a TypeScript file with code.
 fn is_checked(path: &str) -> bool {
     let code = [".ts", ".mts", ".cts"].iter().any(|end| path.ends_with(end));
-    code && ![".d.ts", ".d.mts", ".d.cts"].iter().any(|end| path.ends_with(end))
+    code && !is_declaration(Path::new(path))
 }

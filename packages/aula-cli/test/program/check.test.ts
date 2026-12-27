@@ -135,8 +135,8 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
       no-file: 1 error, 0 warnings, 0 open moves, 0 notes
       not-a-module/chapter.ts
-        1:18 error[import-kind]: "./notes.txt" is not a module or a file that aula loads
-             fix: import a module (.ts, .mts, .js, .mjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
+        1:18 error[import-kind]: "./notes.txt" is a .txt file: aula does not load this type
+             fix: aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
       not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
         15:3 error[module-error]: Expected \`,\` or \`)\` but found \`;\`
