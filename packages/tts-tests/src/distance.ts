@@ -44,5 +44,6 @@ export function medianFrameSnr(ours: Float32Array, reference: Float32Array): num
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
 
-/** The limits of the native code against the WebAssembly. */
-export const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
+/** The limits of the native code against the WebAssembly. The equalizer of a voice can make a band very quiet, and there the
+ * rounding is a larger part of the level: so the limit of the 99th percentile is higher than that of `LOG_MEL_GATES`. */
+export const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: 0.35 };
