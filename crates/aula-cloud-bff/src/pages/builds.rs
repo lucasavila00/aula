@@ -7,8 +7,9 @@ use aula_cloud_contract::{
     ListedBuild, NewestBuild, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath, QueuedBuild,
     RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{Build, BuildId, newest};
+use aula_cloud_store::records::{Build, newest};
 use aula_contract::Finding;
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
@@ -119,7 +120,8 @@ pub async fn build(
 /// The project and the build at `path`, for a person who can open its page.
 pub async fn at(view: &View, path: &BuildPath) -> Result<(Project, Build), Reply> {
     let project = view.project(&path.address).await?;
-    let build = view.server.store.build(&BuildId::of(&project.id, &path.commit, path.n)).await?;
+    let build =
+        view.server.store.build(&JobId::of_build(&project.id, &path.commit, path.n)).await?;
     Ok((project, build.ok_or_else(|| missing("not found"))?))
 }
 

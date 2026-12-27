@@ -122,7 +122,8 @@ impl Install {
 
     /// Each build in the order of the rows: its commit, its number and its state.
     async fn states(&self) -> Vec<(String, i64, String)> {
-        let rows = r#"SELECT "commit", n, state FROM builds ORDER BY created_at"#;
+        let rows =
+            r#"SELECT "commit", n, state FROM builds JOIN jobs ON id = job ORDER BY created_at"#;
         sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
 }
@@ -194,7 +195,8 @@ async fn a_killed_server_loses_no_build() {
         row(&first, 2, "stopped"),
     ];
     assert_eq!(install.states().await, expected);
-    let order = r#"SELECT "commit" FROM builds WHERE n = 1 ORDER BY started_at"#;
+    let order =
+        r#"SELECT "commit" FROM builds JOIN jobs ON id = job WHERE n = 1 ORDER BY started_at"#;
     let order: Vec<String> =
         sqlx::query_scalar(order).fetch_all(&install.server.store.database).await.unwrap();
     assert_eq!(order, [first.clone(), second, third]);
@@ -265,7 +267,9 @@ async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
     install.sign_in().await;
     install.stop_queue().await;
     let commit = install.push().await;
-    install.sql("UPDATE builds SET state = 'stopped', result = 'none'").await;
+    install
+        .sql("UPDATE jobs SET state = 'stopped', ended_at = now(); UPDATE builds SET result = 'none'")
+        .await;
     let retry = install.tool("retry", json!({ "build": format!("finance@{commit}/1") }));
     let next = install.build(&commit, 2).await;
     let stop = async {
@@ -307,14 +311,18 @@ async fn the_builds_start_in_the_order_of_their_places() {
     assert_eq!(waiting().await, expected(&[(one, 1), (two, 1), (three, 1)]));
 
     // A server that stopped in the second one left it so: its next build is at the top.
-    let stopped = r#"UPDATE builds SET state = 'stopped', result = 'none' WHERE "commit" = $1"#;
-    let next = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
-                  SELECT $2, project, branch, "commit", subject, 2, 'queued', pushed_by, platform, now(), now(), now(), TRUE
-                  FROM builds WHERE "commit" = $1"#;
+    let stopped = "UPDATE jobs SET state = 'stopped', ended_at = now() WHERE id = $1";
+    let next = r#"WITH next AS (
+                    INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, moved_at, by_queue)
+                    SELECT $2, kind, project, asked_by, platform, 'queued', now(), now(), now(), TRUE FROM jobs WHERE id = $1
+                  )
+                  INSERT INTO builds (job, branch, "commit", subject, n)
+                  SELECT $2, branch, "commit", subject, 2 FROM builds WHERE job = $1"#;
+    let first = install.build(two, 1).await;
     let database = &install.server.store.database;
-    sqlx::query(stopped).bind(two).execute(database).await.unwrap();
+    sqlx::query(stopped).bind(first.key()).execute(database).await.unwrap();
     let id = install.build(two, 2).await;
-    sqlx::query(next).bind(two).bind(id.key()).execute(database).await.unwrap();
+    sqlx::query(next).bind(first.key()).bind(id.key()).execute(database).await.unwrap();
     assert_eq!(waiting().await, expected(&[(two, 2), (one, 1), (three, 1)]));
 
     // A person moves two builds to the top: the newest move is the first one.
@@ -334,8 +342,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     for (_, commit, n) in &places {
         assert_eq!(install.ended(&install.build(commit, *n).await).await.0, "Failed");
     }
-    let started =
-        r#"SELECT "commit", n FROM builds WHERE started_at IS NOT NULL ORDER BY started_at"#;
+    let started = r#"SELECT "commit", n FROM builds JOIN jobs ON id = job WHERE started_at IS NOT NULL ORDER BY started_at"#;
     let started: Vec<(String, i64)> =
         sqlx::query_as(started).fetch_all(&install.server.store.database).await.unwrap();
     let places: Vec<_> = places.into_iter().map(|(_, commit, n)| (commit, n)).collect();
@@ -356,7 +363,7 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     install.narrator("aula/dora-pt");
     let commit = install.push().await;
     // The queue starts the build, and then its task cannot open the log.
-    install.sql("ALTER TABLE build_log RENAME TO away").await;
+    install.sql("ALTER TABLE job_log RENAME TO away").await;
     install.free().await;
     let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
     until(SOON, "the start of the build", async || install.states().await == [row(1, "running")])
@@ -365,7 +372,7 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     assert_eq!(install.states().await, [row(1, "running")]);
 
     // The same server ends it when the database works again.
-    install.sql("ALTER TABLE away RENAME TO build_log").await;
+    install.sql("ALTER TABLE away RENAME TO job_log").await;
     let (state, error) = install.ended(&install.build(&commit, 1).await).await;
     assert_eq!(state, "Stopped");
     assert!(error.ends_with("Build 2 of the commit starts by itself."), "{error}");

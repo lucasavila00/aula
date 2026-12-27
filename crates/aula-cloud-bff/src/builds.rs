@@ -8,10 +8,11 @@ use std::time::Duration;
 use aula_cloud_contract::{BuildState, Page, WarningCount};
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::jobs::{self, JobId, JobKind, tell_end};
 use aula_cloud_store::log::{self, Log};
-use aula_cloud_store::new_build::{Cause, Order, Queued, insert, start, tell_end};
+use aula_cloud_store::new_build::{Cause, Order, Queued, insert, start};
 use aula_cloud_store::projects::{Project, Unarchived};
-use aula_cloud_store::records::{Build, BuildId, newest};
+use aula_cloud_store::records::{Build, newest};
 use aula_cloud_store::stored::BuildResult;
 use aula_contract::Finding;
 use sqlx::PgConnection;
@@ -96,7 +97,7 @@ pub async fn retry(
     project: &Unarchived<Project>,
     commit: &str,
     by: Actor<'_>,
-) -> Result<Result<BuildId, NoBuild>, Failure> {
+) -> Result<Result<JobId, NoBuild>, Failure> {
     let address = &project.address;
     let old = || {
         let why = "has a newer build: call list, and retry its newest build";
@@ -105,7 +106,7 @@ pub async fn retry(
     let builds = server.store.builds_of(&project.id, commit).await?;
     let Some(newest) = newest(&builds) else {
         return match server.git.build_head(&project.id, commit, by).await? {
-            Ok(true) => Ok(Ok(BuildId::of(&project.id, commit, 1))),
+            Ok(true) => Ok(Ok(JobId::of_build(&project.id, commit, 1))),
             Ok(false) => old(),
             Err(refused) => Ok(Err(refused)),
         };
@@ -136,7 +137,7 @@ pub async fn stop(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), F
     let mut change = server.store.database.begin().await?;
     if stop_row(&mut change, build, by, &result, &kept).await? {
         change.commit().await?;
-        tell_end(&build.id, BuildState::Stopped, &result);
+        tell_end(JobKind::Build, &build.id, BuildState::Stopped, &result.errors, &result.steps);
     }
     Ok(())
 }
@@ -148,7 +149,7 @@ pub async fn restart(
     project: &Unarchived<Project>,
     build: &Build,
     by: Actor<'_>,
-) -> Result<Result<BuildId, String>, Failure> {
+) -> Result<Result<JobId, String>, Failure> {
     let result = stopped_result();
     let kept = result.keep(&server.store.bucket).await?;
     let mut change = server.store.database.begin().await?;
@@ -175,7 +176,7 @@ pub async fn restart(
         return Ok(Err(format!("{why}\nBuild {} continues.", build.n)));
     }
     change.commit().await?;
-    tell_end(&build.id, BuildState::Stopped, &result);
+    tell_end(JobKind::Build, &build.id, BuildState::Stopped, &result.errors, &result.steps);
     Ok(Ok(next))
 }
 
@@ -195,17 +196,12 @@ async fn stop_row(
     kept: &str,
 ) -> Result<bool, Failure> {
     let error = result.errors[0].to_string();
-    let stopped = sqlx::query!(
-        "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3, ended_at = now()
-         WHERE id = $4 AND state IN ('queued', 'running')",
-        by.person.key(),
-        error,
-        kept,
-        id.key(),
-    );
-    if stopped.execute(&mut *change).await?.rows_affected() == 0 {
+    if !jobs::stop(change, id, by, &error).await? {
         return Ok(false);
     }
+    sqlx::query!("UPDATE builds SET result = $1 WHERE job = $2", kept, id.key())
+        .execute(&mut *change)
+        .await?;
     let mut log = Log::open(&mut *change, id).await?;
     log.errors(&error);
     log::write(change, id, log.news().lines()).await?;
@@ -217,11 +213,7 @@ async fn stop_row(
 /// Puts `build` at the top of the queue, when it waits.
 pub async fn move_to_top(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), Failure> {
     let mut change = server.store.database.begin().await?;
-    let moved = sqlx::query!(
-        "UPDATE builds SET moved_at = now() WHERE id = $1 AND state = 'queued'",
-        build.id.key(),
-    );
-    if moved.execute(&mut *change).await?.rows_affected() == 1 {
+    if jobs::move_to_top(&mut change, &build.id).await? {
         let draft = Draft::of(&mut *change, &build.project, &build.branch).await?;
         record(&mut change, by, &Action::BuildMovedToTop(draft)).await?;
         change.commit().await?;
@@ -230,7 +222,7 @@ pub async fn move_to_top(server: &Server, build: &Build, by: Actor<'_>) -> Resul
 }
 
 /// The build `id` when it is ended. When this server stops, a build that did not end comes as it is.
-pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
+pub async fn ended(server: &Server, id: &JobId) -> Result<Build, Failure> {
     let stopping = server.stopping.subscribe();
     loop {
         let stops = *stopping.borrow();

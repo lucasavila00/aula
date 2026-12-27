@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, moved_at, stalled, by_queue)\n             SELECT $1, kind, project, asked_by, platform, 'queued', now(), now(), now(), $3, TRUE\n             FROM jobs WHERE id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "de1ec0c8579d024e7e7e03e5846377a47b8c2c5ca022b3a3b6157ff22bf346bd"
+}

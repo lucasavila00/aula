@@ -93,7 +93,7 @@ impl Server {
     pub async fn archived_site(&self, site: &str) -> Result<bool> {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (
-                 SELECT 1 FROM builds JOIN projects ON projects.id = builds.project
+                 SELECT 1 FROM builds JOIN jobs ON jobs.id = job JOIN projects ON projects.id = jobs.project
                  WHERE builds.site = $1 AND projects.archived_at IS NOT NULL
                ) AS "archived!""#,
             site,

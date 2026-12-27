@@ -11,8 +11,9 @@
 //! | `database` | Opens Postgres, and makes the tables |
 //! | `bucket` | The files that never change: all that a build makes |
 //! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
-//! | `new_build` | A new row of `builds`, with the hourly limit of a person |
-//! | `log`, `stored` | The log of a build, and the other files of a build in the bucket |
+//! | `jobs` | The rows of the queue |
+//! | `new_build` | A new build with its job, and the hourly limit of a person |
+//! | `log`, `stored` | The log of a job, and the other files of a build in the bucket |
 //! | `activity` | The row of an action of a person or an agent |
 //! | `players` | The keys of the player of each aula version |
 //!
@@ -51,6 +52,7 @@ use sqlx::PgPool;
 pub mod activity;
 pub mod bucket;
 pub mod database;
+pub mod jobs;
 pub mod log;
 pub mod new_build;
 pub mod people;

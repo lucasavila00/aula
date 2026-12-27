@@ -1,15 +1,21 @@
-# ADR 39: One function makes a build, and the rows are the queue
+# ADR 39: One function does a job, and the rows are the queue
 
 A person can retry each failed commit, and a crash of the server loses no build.
 
-## A build
+## A job
 
-A build is one row of the database and one function, which runs from the start to the end.
+The git + build server runs jobs. A job is one row of the table `jobs` and one function, which runs from the start to the end.
+
+- A build is the only kind of job.
+- `jobs` has what each job has: who asked for it, its place, its state, its step, its times and its log. The table of the kind has only the rest: `builds` has the commit and the site.
+- The queue does not know a kind. It gives the job to the code of its kind ([`jobs.rs`](../../crates/aula-cloud-git-build/src/jobs.rs)). The kinds are a list in the code, and there is no plug-in system.
+- A job is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended job never changes.
+
+## A build
 
 - A build that does not pass gives no links.
 - **Retry** makes a new build of the same commit, and runs the function from the start. It makes only the files that are not stored. A failed retry leaves the links of the last passed build.
 - **Publish** copies the result of the passed build of the draft. It runs no build.
-- A build is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended build never changes.
 
 ## The first build of a commit
 
@@ -21,25 +27,26 @@ Git has a commit before the database has its build. So the server can stop betwe
 
 ## The queue
 
-The rows are the queue ([`queue.rs`](../../crates/aula-cloud-git-build/src/queue.rs)). No memory has a build that waits, so it keeps its place when the server stops.
+The rows are the queue ([`queue.rs`](../../crates/aula-cloud-git-build/src/queue.rs)). No memory has a job that waits, so it keeps its place when the server stops.
 
-- First in, first out. **Move to top** puts a build before the others.
-- One task of the server, the queue task, starts a build when fewer than `buildsAtOnce` run.
+- First in, first out, for all the kinds together. **Move to top** puts a job before the others.
+- One task of the server, the queue task, starts a job when fewer than `buildsAtOnce` run.
+- A job stops after 60 minutes.
 
-A task writes to the row of its build only while the row is `running`. So the first end stays, and after a stop by a person the task writes nothing more.
+A task writes to the rows of its job only while the job is `running`. So the first end stays, and after a stop by a person the task writes nothing more.
 
-## A build that the server stopped
+## A job that the server stopped
 
-When the server stops, its builds end as `stopped`. The same transaction puts one new build of the commit at the top of the queue, for the same person.
+When the server stops, its jobs end as `stopped`. The same transaction puts one new job with the same work at the top of the queue, for the same person. For a build, it is the next build of the commit.
 
 A step stops at once. The sentences that are complete stay in the volume `builds`, and the next build makes only the others.
 
-### A lost build
+### A lost job
 
-One server has the queue ([ADR 46](46-cloud-server.md)). So a row that is `running` and has no task in the memory of this server is lost, for example after a crash. The queue task ends it in the same way.
+One server has the queue ([ADR 46](46-cloud-server.md)). So a job that is `running` and has no task in the memory of this server is lost, for example after a crash. The queue task ends it in the same way.
 
-- After a lost build there is one new build at most. So a build that makes the server crash runs two times, and then a person retries.
-- An archived project gets no new build.
+- After a lost job there is one new job at most. So a build that makes the server crash runs two times, and then a person retries.
+- An archived project gets no new job.
 
 ## The stop by a person
 

@@ -69,67 +69,76 @@ CREATE TABLE activity (
   project TEXT GENERATED ALWAYS AS (action ->> 'project') STORED REFERENCES projects (id)
 );
 
-CREATE TABLE builds (
+-- The queue of the git + build server, and each job that ended. The table of the kind of a job has the rest of it.
+CREATE TABLE jobs (
+  -- For a build: `<project id>@<commit>/<n>`.
   id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('build')),
   project TEXT NOT NULL REFERENCES projects (id),
-  branch TEXT NOT NULL,
-  "commit" TEXT NOT NULL,
-  -- The first line of the message of the commit.
-  subject TEXT NOT NULL,
-  n BIGINT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
-  step TEXT,
-  -- The SHA-256 of its site file: the object `sites/<site>`. A build that passed has one, and no other build.
-  site TEXT,
-  -- The first line of its first error.
-  error TEXT,
-  pushed_by TEXT NOT NULL REFERENCES people (id),
+  asked_by TEXT NOT NULL REFERENCES people (id),
   -- As in `activity`.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
+  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
+  step TEXT,
+  -- The first line of its first error.
+  error TEXT,
   created_at TIMESTAMPTZ NOT NULL,
   queued_at TIMESTAMPTZ,
+  -- The time when the job went to the top of the queue. NULL: its place is by queued_at.
+  moved_at TIMESTAMPTZ,
   started_at TIMESTAMPTZ,
   ended_at TIMESTAMPTZ,
-  warnings BIGINT NOT NULL DEFAULT 0,
-  -- The SHA-256 of its result file: the object `results/<result>`. NULL: the build did not end.
-  result TEXT,
-  -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `build_log`.
-  log TEXT,
-  -- How many builds before this one, for the same request, lost their task.
+  -- The person who stopped the job. NULL: no person did.
+  stopped_by TEXT REFERENCES people (id),
+  -- How many jobs before this one, for the same request, lost their task.
   stalled BIGINT NOT NULL DEFAULT 0,
-  -- Whether the queue made the build, after one that a stop of the server ended. It does not count for the limit of
+  -- Whether the queue made the job, after one that a stop of the server ended. It does not count for the limit of
   -- an hour.
   by_queue BOOLEAN NOT NULL DEFAULT FALSE,
-  -- The time when the build went to the top of the queue. NULL: its place is by queued_at.
-  moved_at TIMESTAMPTZ,
-  -- The person who stopped the build. NULL: no person did.
-  stopped_by TEXT REFERENCES people (id),
-  CHECK ((state = 'passed') = (site IS NOT NULL)),
-  CHECK ((state IN ('queued', 'running')) = (result IS NULL))
+  -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `job_log`.
+  log TEXT,
+  CHECK ((state IN ('queued', 'running')) = (ended_at IS NULL))
 );
-CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
-CREATE INDEX builds_project_created_at ON builds (project, created_at);
+CREATE INDEX jobs_project_created_at ON jobs (project, created_at);
 -- The list of the builds of all the projects.
-CREATE INDEX builds_created_at ON builds (created_at, id);
-CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
-CREATE INDEX builds_site ON builds (site);
--- The queue: the builds that wait or run.
-CREATE INDEX builds_active ON builds (state) WHERE state IN ('queued', 'running');
+CREATE INDEX jobs_created_at ON jobs (created_at, id);
+CREATE INDEX jobs_asked_by_queued_at ON jobs (asked_by, queued_at);
+-- The queue: the jobs that wait or run.
+CREATE INDEX jobs_active ON jobs (state) WHERE state IN ('queued', 'running');
 
--- The logs of the builds: a row for each line. A row never changes.
-CREATE TABLE build_log (
-  build TEXT NOT NULL REFERENCES builds (id) ON DELETE CASCADE,
-  -- The place of the line in the log of the build. The first is 1.
+-- The logs of the jobs: a row for each line. A row never changes.
+CREATE TABLE job_log (
+  job TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+  -- The place of the line in the log of the job. The first is 1.
   n BIGINT NOT NULL,
   at TIMESTAMPTZ NOT NULL,
   -- The step that ran, for example `npm ci`.
   step TEXT NOT NULL,
   -- NULL: the step started.
   text TEXT,
-  -- Whether the line is of the error that ended the build.
+  -- Whether the line is of the error that ended the job.
   error BOOLEAN NOT NULL,
-  PRIMARY KEY (build, n)
+  PRIMARY KEY (job, n)
 );
+
+-- What only a build has. The row of its job has its project, its state and its times.
+CREATE TABLE builds (
+  -- The id has the project, the commit and `n`: two builds never have the same three.
+  job TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+  branch TEXT NOT NULL,
+  "commit" TEXT NOT NULL,
+  -- The first line of the message of the commit.
+  subject TEXT NOT NULL,
+  n BIGINT NOT NULL,
+  -- The SHA-256 of its site file: the object `sites/<site>`. A build that passed has one, and no other build.
+  site TEXT,
+  -- The SHA-256 of its result file: the object `results/<result>`. NULL: the build did not end.
+  result TEXT,
+  warnings BIGINT NOT NULL DEFAULT 0,
+  CHECK (site IS NULL OR result IS NOT NULL)
+);
+CREATE INDEX builds_commit ON builds ("commit", n);
+CREATE INDEX builds_site ON builds (site);
 
 -- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
 
