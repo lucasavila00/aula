@@ -1,4 +1,4 @@
-// The engine's pure text rules (crates/aula-script): the narration of a chapter and its estimate. Each takes the
+// The engine's pure text rules (crates/aula-script): the estimated narration of a chapter. Each takes the
 // capabilities bag and reads the engine that the entry loaded; only the conversions that the
 // engine's generated bindings need stay here.
 import type { Capabilities } from "@beff/diy";
@@ -9,9 +9,9 @@ import { getEngine } from "./load.ts";
 import { definedAt, type Host, type StackFrame } from "./run.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { ChapterText, SayPart } from "./generated/interfaces/aula-engine-types.js";
-import type { Script, VideoText } from "./generated/narration.ts";
+import type { VideoText } from "./generated/narration.ts";
 import type { NarrationLanguage } from "./generated/site.ts";
-import type { Narration, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
+import type { Narration } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The fields of a video (`ResolvedVideo` of `@beff/aula`) that the narrator reads. */
 export interface NarratedVideo {
@@ -44,29 +44,6 @@ export function videoText(video: NarratedVideo, chapters: readonly ChapterText[]
     sentencePauseSeconds,
     chapters: [...chapters],
   };
-}
-
-/** The cues of a chapter of a script of the program, in the form of the engine. */
-export const engineCues = (cues: Script["cues"][number]): ScriptCue[] =>
-  cues.map(({ place, words, plain, sentences, ...cue }) => ({
-    ...cue,
-    ...(place == null ? {} : { place }),
-    words: [...words],
-    plain: [...plain],
-    sentences: Uint32Array.from(sentences),
-  }));
-
-/** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`
- * speaks the `words` of `cues[i]`, and has the start of each of them), at `sampleRate`. The
- * caller puts the samples of each speech at the `speechStartFrame` of its cue. A speech with
- * another number of starts than the words of its cue is an error. */
-export function chapterNarration(
-  capabilities: Capabilities<RunStorageCapability>,
-  cues: readonly ScriptCue[],
-  spoken: readonly SpokenCue[],
-  sampleRate: number,
-): Narration {
-  return getEngine(capabilities).engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
 /** The estimated narration of chapter `chapter` of `project` (0 is the title card), from the written texts of its

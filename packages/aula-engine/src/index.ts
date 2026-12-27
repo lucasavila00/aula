@@ -59,7 +59,6 @@ export type {
   Result,
   RoleFont,
   SayPart,
-  ScriptCue,
   StageFacts,
   Still,
   StillEmbed,
@@ -196,6 +195,6 @@ export {
 } from "./generated/constants.ts";
 export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
-export { chapterNarration, engineCues, estimateNarration, videoText } from "./text.ts";
+export { estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice } from "./voices.ts";

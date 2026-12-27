@@ -27,7 +27,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const tested = await pageEngine();
     const { tts } = getEngine(tested);
     const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain }));
-    const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: Uint32Array.of(0) }));
+    const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
     const speak = await programSpeech(tested, language, cues);
     const saved = await savedSentences(tested, language, TEXTS[language]);
     const voice = await BrowserVoice.load(tested, await voiceWeights(language));

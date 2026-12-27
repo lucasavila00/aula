@@ -258,13 +258,12 @@ pub fn checked(
                 let own: Vec<Option<CueTime>> = times.by_ref().take(cues.len()).collect();
                 let silent = cues.iter().zip(&own).filter(|(_, time)| time.is_none());
                 let silent: Vec<_> = silent.map(|(cue, _)| cue.no_spoken(chapter)).collect();
-                if !silent.is_empty()
-                    && let Some(one) = passes.iter_mut().find(|one| one.chapter == chapter)
-                {
+                if silent.is_empty() {
+                    let times = own.into_iter().flatten().collect();
+                    drawings.push((chapter, ChapterDrawing::new(&cues, times, keeps)?));
+                } else if let Some(one) = passes.iter_mut().find(|one| one.chapter == chapter) {
                     one.unspoken = silent;
                 }
-                let times = own.into_iter().flatten().collect();
-                drawings.push((chapter, ChapterDrawing { cues, times, keeps }));
             }
             // A cue with no spoken words stops the clock.
             if passes.iter().all(|one| one.unspoken.is_empty()) {

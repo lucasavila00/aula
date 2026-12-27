@@ -213,7 +213,7 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     }
     if (step.step === "rules") return { value: { _tag: "Right", right: await rules(step) } };
     const project = await withChapter(step.video, step.chapter);
-    const { value, bytes } = chapterStep(capabilities, project, step, host);
+    const { value, bytes } = chapterStep(project, step, host);
     return { value: { _tag: "Right", right: value }, bytes };
   };
 
