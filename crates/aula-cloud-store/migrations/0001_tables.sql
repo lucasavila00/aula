@@ -145,7 +145,7 @@ CREATE TABLE builds (
 CREATE INDEX builds_commit ON builds ("commit", n);
 CREATE INDEX builds_site ON builds (site);
 
--- One row for each MP4 file that a person asked for. The row of its job has who asked, its project, its state and its times.
+-- One row for each MP4 file that the server makes. Equal requests have one row while it waits, runs or has its file. The row of its job has who asked, its project, its state and its times.
 CREATE TABLE exports (
   -- A UUID. The file is the object `exports/<id>.mp4`.
   id TEXT PRIMARY KEY,
@@ -159,6 +159,8 @@ CREATE TABLE exports (
   height BIGINT NOT NULL CHECK (height IN (720, 1080)),
   fps BIGINT NOT NULL CHECK (fps IN (30, 60)),
   captions TEXT NOT NULL CHECK (captions IN ('track', 'picture', 'off')),
+  -- The hash of the project and of all that decides the bytes of the file. NULL: a newer row took its place.
+  content TEXT UNIQUE,
   asked_at TIMESTAMPTZ NOT NULL,
   -- The bytes of the file, and the end of its time. NULL: the job did not make the file.
   size BIGINT,

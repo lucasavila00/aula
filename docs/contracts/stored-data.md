@@ -181,7 +181,7 @@ The number `n` is unique for each project and commit: the build id has the three
 
 ### `exports`
 
-One row for each request for the MP4 file of a video. Each request has its own file, also when two requests are equal. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
+One row for each MP4 file of a video that a person asked for. An equal request gets the same row while its job waits or runs, and while the file is there. After a failure, a stop or the end of the file, an equal request makes a new row. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -193,7 +193,8 @@ One row for each request for the MP4 file of a video. Each request has its own f
 | `height` | `BIGINT` | No | 720 or 1080. |
 | `fps` | `BIGINT` | No | 30 or 60. |
 | `captions` | `TEXT` | No | `track`, `picture` or `off`. |
-| `asked_at` | `TIMESTAMPTZ` | No | The time of the request. |
+| `content` | `TEXT`, unique | Yes | The SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. It is null when a newer row took its place. |
+| `asked_at` | `TIMESTAMPTZ` | No | The time of the first request. |
 | `size` | `BIGINT` | Yes | The bytes of the file. It is null before the file is there. |
 | `expires_at` | `TIMESTAMPTZ` | Yes | The end of the 7 days of the file. It is null when `size` is null. |
 
