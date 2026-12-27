@@ -18,6 +18,7 @@
 //! | `Claim::Taken` | Another program, or other work of this program, makes the result. | It waits with `free`, and calls `claim` again. |
 //!
 //! ```rust,ignore
+//! let files: Arc<dyn LockFiles> = Arc::new(Disk);
 //! let bytes = loop {
 //!     match claim(&files, &path)? {
 //!         Claim::Here(bytes) => break bytes,
@@ -72,5 +73,5 @@
 mod cleaning;
 mod lock;
 
-pub use cleaning::{CLEAN_EVERY, Disk, Files, Folder, FolderLimit, Found, RECENT, clean};
-pub use lock::{Claim, Making, ResultFiles, claim, free, take_lock};
+pub use cleaning::{CLEAN_EVERY, CleanFiles, Disk, Folder, FolderLimit, Found, RECENT, clean};
+pub use lock::{Claim, LockFiles, Making, claim, free, take_lock};

@@ -1,6 +1,6 @@
 //! The lock of a kept result.
 
-use std::fs::{File, TryLockError};
+use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -9,12 +9,14 @@ use std::time::Duration;
 
 use tokio::time::sleep;
 
+use crate::Disk;
+
 /// The time between two looks at a lock that another one has.
 const LOOK: Duration = Duration::from_millis(10);
 
 /// What the lock needs of the file system. The program gives its own implementation, so that it can limit the files that the
 /// work reaches.
-pub trait ResultFiles: Send + Sync {
+pub trait LockFiles: Send + Sync {
     /// The bytes of the file `path`.
     ///
     /// # Errors
@@ -46,6 +48,25 @@ pub trait ResultFiles: Send + Sync {
     ///
     /// That of the system.
     fn remove_file(&self, path: &Path) -> io::Result<()>;
+}
+
+impl LockFiles for Disk {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        fs::read(path)
+    }
+    fn make_folder(&self, path: &Path) -> io::Result<()> {
+        fs::create_dir_all(path)
+    }
+    fn lock(&self, path: &Path) -> io::Result<Option<File>> {
+        let file = File::options().write(true).create(true).truncate(false).open(path)?;
+        take_lock(file, || path.metadata().map(|at| (at.dev(), at.ino())))
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        fs::remove_file(path)
+    }
 }
 
 /// Takes the lock of `file`. `at` gives the number of the disk and the number of the file at its path. `None`: another
@@ -83,7 +104,7 @@ pub enum Claim {
 
 /// The lock of a result that is not there. The drop gives the lock back.
 pub struct Making {
-    files: Arc<dyn ResultFiles>,
+    files: Arc<dyn LockFiles>,
     path: PathBuf,
     part: PathBuf,
     file: File,
@@ -119,7 +140,7 @@ fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> String {
     move |error| format!("cannot {work}: {error}")
 }
 
-fn read(files: &dyn ResultFiles, path: &Path) -> Result<Option<Vec<u8>>, String> {
+fn read(files: &dyn LockFiles, path: &Path) -> Result<Option<Vec<u8>>, String> {
     match files.read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -132,7 +153,7 @@ fn read(files: &dyn ResultFiles, path: &Path) -> Result<Option<Vec<u8>>, String>
 /// # Errors
 ///
 /// One line with the work that failed, its file and the error of the system.
-pub fn claim(files: &Arc<dyn ResultFiles>, path: &Path) -> Result<Claim, String> {
+pub fn claim(files: &Arc<dyn LockFiles>, path: &Path) -> Result<Claim, String> {
     if let Some(bytes) = read(&**files, path)? {
         return Ok(Claim::Here(bytes));
     }
@@ -154,7 +175,7 @@ pub fn claim(files: &Arc<dyn ResultFiles>, path: &Path) -> Result<Claim, String>
 /// # Errors
 ///
 /// One line with the work that failed, its file and the error of the system.
-pub async fn free(files: &Arc<dyn ResultFiles>, path: &Path) -> Result<(), String> {
+pub async fn free(files: &Arc<dyn LockFiles>, path: &Path) -> Result<(), String> {
     while matches!(claim(files, path)?, Claim::Taken) {
         sleep(LOOK).await;
     }
@@ -164,11 +185,11 @@ pub async fn free(files: &Arc<dyn ResultFiles>, path: &Path) -> Result<(), Strin
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::thread;
     use std::time::{Duration, SystemTime};
-    use std::{fs, thread};
 
     use super::*;
-    use crate::{Disk, Folder, FolderLimit, clean};
+    use crate::{Folder, FolderLimit, clean};
 
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -184,34 +205,12 @@ mod tests {
         FolderLimit { max_gigabytes: 0.0, unused_days }
     }
 
-    /// The files of the disk.
-    struct Real;
-
-    impl ResultFiles for Real {
-        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-            fs::read(path)
-        }
-        fn make_folder(&self, path: &Path) -> io::Result<()> {
-            fs::create_dir_all(path)
-        }
-        fn lock(&self, path: &Path) -> io::Result<Option<File>> {
-            let file = File::options().write(true).create(true).truncate(false).open(path)?;
-            take_lock(file, || path.metadata().map(|at| (at.dev(), at.ino())))
-        }
-        fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-            fs::rename(from, to)
-        }
-        fn remove_file(&self, path: &Path) -> io::Result<()> {
-            fs::remove_file(path)
-        }
-    }
-
-    fn disk() -> Arc<dyn ResultFiles> {
-        Arc::new(Real)
+    fn disk() -> Arc<dyn LockFiles> {
+        Arc::new(Disk)
     }
 
     /// The result at `path`, which `make` makes when no other thread does.
-    fn one_time(files: &Arc<dyn ResultFiles>, path: &Path, make: impl Fn() -> Vec<u8>) -> Vec<u8> {
+    fn one_time(files: &Arc<dyn LockFiles>, path: &Path, make: impl Fn() -> Vec<u8>) -> Vec<u8> {
         loop {
             match claim(files, path).unwrap() {
                 Claim::Here(bytes) => return bytes,

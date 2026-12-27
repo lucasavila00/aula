@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use cached_jobs::{ResultFiles, take_lock};
+use cached_jobs::{LockFiles, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
@@ -48,9 +48,9 @@ pub trait Files: Send + Sync {
 }
 
 /// The files of a run, for the lock of a kept result.
-struct FilesOfResults(Arc<dyn Files>);
+struct LockFilesOfRun(Arc<dyn Files>);
 
-impl ResultFiles for FilesOfResults {
+impl LockFiles for LockFilesOfRun {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         self.0.read(path)
     }
@@ -69,8 +69,8 @@ impl ResultFiles for FilesOfResults {
 }
 
 /// `files`, as `cached-jobs` uses them.
-pub fn of_results(files: &Arc<dyn Files>) -> Arc<dyn ResultFiles> {
-    Arc::new(FilesOfResults(Arc::clone(files)))
+pub fn lock_files(files: &Arc<dyn Files>) -> Arc<dyn LockFiles> {
+    Arc::new(LockFilesOfRun(Arc::clone(files)))
 }
 
 /// What is at a path.
@@ -346,7 +346,7 @@ mod tests {
         let folders = || Arc::new(Folders::open([&root]).unwrap()) as Arc<dyn Files>;
         for (name, files) in [("disk", &disk as &dyn Fn() -> _), ("folders", &folders)] {
             let path = root.join(name).join("a");
-            let (one, other) = (of_results(&files()), of_results(&files()));
+            let (one, other) = (lock_files(&files()), lock_files(&files()));
             let Claim::Own(making) = claim(&one, &path).unwrap() else { panic!("no one has it") };
             assert!(matches!(claim(&other, &path).unwrap(), Claim::Taken));
             making.keep(b"a").unwrap();
