@@ -25,7 +25,7 @@ use crate::{STEP, fix_time_zone_and_language, lower_priority, variables};
 /// The version of the TypeScript next to the program.
 const TYPESCRIPT: &str = env!("AULA_TYPESCRIPT");
 
-/// The daemon ends when no command ran for this time.
+/// The daemon ends when no command ran for this time: it uses about 200 MB while it waits.
 const IDLE: Duration = Duration::from_secs(600);
 
 /// The open files that the daemon needs at most. macOS starts a process with 256.

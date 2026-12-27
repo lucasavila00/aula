@@ -83,9 +83,9 @@ impl Examples<'_> {
                 page!(COMMIT_PLAYLIST, CommitPlaylistPath { address, commit, playlist })
             }
             Name::HISTORY => page!(HISTORY, ProjectPath { address }),
-            Name::VERSION => page!(VERSION, VersionPath { address, version: 1.0 }),
+            Name::VERSION => page!(VERSION, VersionPath { address, version: 1 }),
             Name::VERSION_VIDEO => {
-                page!(VERSION_VIDEO, VersionVideoPath { address, version: 1.0, video })
+                page!(VERSION_VIDEO, VersionVideoPath { address, version: 1, video })
             }
             Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { address }),
             Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { address }),
@@ -94,7 +94,7 @@ impl Examples<'_> {
                 page!(BLOB, CodePath { address, path: "main/videos/index.ts".to_owned() })
             }
             Name::PROJECT_BUILDS => page!(PROJECT_BUILDS, ProjectPath { address }),
-            Name::BUILD => page!(BUILD, BuildPath { address, commit, n: 1.0 }),
+            Name::BUILD => page!(BUILD, BuildPath { address, commit, n: 1 }),
             Name::BUILDS => page!(BUILDS, ()),
             Name::ACTIVITY => page!(ACTIVITY, ()),
             Name::PEOPLE => page!(PEOPLE, ()),
@@ -136,9 +136,9 @@ impl Examples<'_> {
             Name::RAW_CODE => {
                 endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
             }
-            Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1.0 }),
+            Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1 }),
             Name::RAW_BUILD_LOG => {
-                endpoint!(RAW_BUILD_LOG, BuildPath { address, commit, n: 1.0 })
+                endpoint!(RAW_BUILD_LOG, BuildPath { address, commit, n: 1 })
             }
             Name::LOGIN => endpoint!(LOGIN, ()),
             Name::CALLBACK => endpoint!(CALLBACK, ()),
@@ -179,8 +179,8 @@ impl Install {
             .header(header::REFERER, FROM)
             .header(header::COOKIE, format!("aula-session={person}"))
             .header(header::CONTENT_TYPE, "application/json")
-            // It has none of the fields of an action, so an action that a person can send answers 400.
-            .body(Body::from("[]"));
+            // It is not the body of an action, so an action that a person can send answers 400.
+            .body(Body::from("0"));
         self.answered(request.unwrap()).await
     }
 }

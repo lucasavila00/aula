@@ -1492,9 +1492,6 @@ interface engine {
   /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
   estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
-  /// The findings `findings` as a report: each file under its path, each finding one line, and
-  /// each fix once below the first finding that has it.
-  render-diagnostics: func(findings: list<diagnostic>) -> string;
   /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
   /// text in `message`). `frames` are its frames as the host maps and names them, the innermost first, with the frames that are not user code left out. `place`
   /// is the place on the first line of its stack (`syntax-place`), named by the host. `diagnostic` is

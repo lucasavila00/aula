@@ -16,7 +16,6 @@
     "./contract": "./src/contract.ts",
     "./parsers": "./src/parsers.ts",
     "./site": "./src/generated/site.ts",
-    "./command": "./src/generated/command.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
     "./test": "./test/page-engine.ts",
@@ -25,8 +24,6 @@
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./browser-voice": "./src/browser-voice.ts",
-    "./core-files": "./src/core-files.ts",
-    "./run-storage": "./src/run-storage.ts",
     "./mark.svg": "./src/mark.svg",
     "./web": "./scripts/web.ts",
     "./npm-licenses": "./scripts/npm-licenses.ts"

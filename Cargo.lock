@@ -408,9 +408,7 @@ name = "aula-command"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
- "aula-typescript",
  "serde",
- "ts-rs",
 ]
 
 [[package]]
@@ -517,6 +515,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "tokio",
  "url",
 ]

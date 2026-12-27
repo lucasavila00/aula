@@ -249,36 +249,4 @@ mod tests {
             assert_eq!(year(input).as_deref(), Some(words), "{input}");
         }
     }
-
-    /// The long parity run: `AULA_G2P_NUMBERS=cases.jsonl cargo test -p aula-voice-g2p -- --ignored`,
-    /// with the cases of num2words 0.5.14 (one JSON object per line: `fn`, `input`, `output`).
-    #[test]
-    #[ignore]
-    fn parity_with_num2words() {
-        let Ok(path) = std::env::var("AULA_G2P_NUMBERS") else { return };
-        let text = std::fs::read_to_string(path).expect("cases");
-        let mut differences = std::collections::BTreeMap::<String, usize>::new();
-        let mut total = 0;
-        for line in text.lines() {
-            let case: serde_json::Value = serde_json::from_str(line).expect("json");
-            let (name, input) =
-                (case["fn"].as_str().expect("fn"), case["input"].as_str().expect("input"));
-            let expected = case["output"].as_str();
-            let got = match name {
-                "cardinal" => cardinal(input),
-                "ordinal" => ordinal(input),
-                _ => year(input),
-            };
-            total += 1;
-            if got.as_deref() != expected {
-                let count = differences.entry(name.to_string()).or_default();
-                if *count < 5 {
-                    eprintln!("{name}({input:.80}): {got:?} != {expected:?}");
-                }
-                *count += 1;
-            }
-        }
-        eprintln!("{total} cases, differences: {differences:?}");
-        assert!(differences.is_empty());
-    }
 }

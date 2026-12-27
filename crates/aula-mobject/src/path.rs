@@ -130,17 +130,6 @@ pub fn path_length(points: &[P]) -> f64 {
     cubics(points).map(|c| cubic_length(&c)).sum()
 }
 
-/// The part of control points (four for each curve) from proportion `a` to `b` of their
-/// curves, counted by curve as `Path::partial` counts them (Manim's
-/// `pointwise_become_partial`). An empty part has no points.
-pub fn path_part(points: &[P], a: f64, b: f64) -> Vec<P> {
-    let curves: Vec<[P; 4]> = cubics(points).collect();
-    let Some(range) = part_range(curves.len(), a, b) else {
-        return vec![];
-    };
-    curves.iter().enumerate().filter_map(|(i, c)| part_piece(i, c, range)).flatten().collect()
-}
-
 /// The proportion of the curves (counted by curve) at proportion `x` of the arc length of
 /// curves of `lengths`. With no length, `x` itself.
 fn by_length(lengths: &[f64], x: f64) -> f64 {
@@ -694,18 +683,10 @@ mod tests {
     }
 
     #[test]
-    fn length_and_part_by_curves() {
+    fn length_of_curves() {
         // A line of length 1, then one of length 3.
         let line = |a: P, b: P| [a, a.lerp(b, 1.0 / 3.0), a.lerp(b, 2.0 / 3.0), b];
         let points: Vec<P> = [line([0.0, 0.0], [1.0, 0.0]), line([1.0, 0.0], [4.0, 0.0])].concat();
         assert!((path_length(&points) - 4.0).abs() < 1e-12);
-        // Half of two curves is the first one, and a point curve at the start of the second.
-        let part = path_part(&points, 0.0, 0.5);
-        assert_eq!(part.len(), 8);
-        assert_eq!(part[3], [1.0, 0.0]);
-        assert_eq!(part[4..], [[1.0, 0.0]; 4]);
-        let late = path_part(&points, 0.75, 1.0);
-        assert!((late[0][0] - 2.5).abs() < 1e-12 && late[3] == [4.0, 0.0]);
-        assert!(path_part(&points, 0.5, 0.5).is_empty());
     }
 }

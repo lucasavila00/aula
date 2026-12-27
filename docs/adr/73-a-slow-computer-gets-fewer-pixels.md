@@ -1,42 +1,20 @@
-# ADR 73: A slow computer gets fewer pixels
+# ADR 73: The player limits the pixels that it draws
 
-## Decision
+## A canvas with shapes has a limit
 
-**While a video plays, the player can draw the picture with fewer pixels than the screen shows.** The browser makes it larger. A video that does not play always has all its pixels.
+No canvas on which the player draws shapes of the video has more pixels than [one limit](../../packages/aula-player/src/render/limits.ts). The player cuts a larger picture into strips, draws each one on a hidden canvas, and copies it to [the canvas of the page](../../packages/aula-player/src/render/stage.ts). Chrome has a budget of memory for a canvas with curves, and is slow above it.
 
-The menu has a row for it: Advanced → Resolution.
+- The limit is the same in each browser and on each computer. A page cannot find out the budget, and a limit that is too low gives the same picture.
+- All strips are in one task and on one hidden canvas.
 
-| Value | Width and height of the picture |
-| --- | --- |
-| Auto (the first value) | 100%, or 50% on a computer that is too slow for 100% |
-| 100%, 75%, 50%, 25% | What the viewer picks. The player keeps it for the next visit. |
+## A slow computer gets fewer pixels
 
-## How Auto decides
+While a video plays, the player can draw it with fewer pixels than the screen shows. A video that does not play always has all its pixels.
 
-Auto counts the pictures of each second of play. The goal is the rate of the screen, and at most 120.
+- The viewer picks the resolution in the menu. The first value is **Auto**.
+- **Auto has two steps:** all pixels, or half of the width and of the height. It goes down when the pictures come too slowly. When this does not help, it goes back, because the pixels were not the cause.
+- **Auto never goes up again inside a video that got faster.** The size would change again and again on a computer near the limit.
 
-| Step | Rule |
-| --- | --- |
-| Go to 50% | 5 seconds with less than 80% of the goal, one after the other, in one chapter |
-| Look at the result | The mean of the next 5 seconds |
-| Stay at 50% | The mean is 80% of the goal or more, or 1.25 times the mean before |
-| Go back to 100% | The result is less than that. The pixels were not the cause. Auto tries again in the next chapter. |
+[`resolution.ts`](../../packages/aula-player/src/render/resolution.ts) has the numbers.
 
-- Auto never goes up again inside a video that got faster. It starts again at 100% for a new video and for a new size of the player.
-- A stage whose shorter side has less than 1080 pixels always has 100%.
-- A second does not count when the computer has other work, for example when it makes the voice or loads the next chapter.
-
-The rules are in [`resolution.ts`](../../packages/aula-player/src/render/resolution.ts).
-
-## The caption
-
-The caption has its own canvas over the picture, with all the pixels of the screen. Small text at 50% is hard to read.
-
-## Other ways
-
-| Way | Why not |
-| --- | --- |
-| A measurement of each paint | The time of a paint in the worker does not contain the work of the browser after it. |
-| 75% as a step of Auto | It saves less, and each step needs a new measurement. |
-| Up again inside a video | The size would change again and again on a computer that is near the limit. |
-| The size of the last visit | The computer can have less work today. The measurement takes 6 seconds. |
+The captions always have all the pixels of the screen, on their own canvas.

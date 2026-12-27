@@ -213,7 +213,7 @@ pub struct WriteComment {
     /// The id of the chapter.
     pub chapter: String,
     /// The number of the paragraph in the chapter. The first is 1.
-    pub number: f64,
+    pub number: usize,
     pub text: String,
     /// The page to show again.
     pub back: String,
@@ -289,9 +289,9 @@ pub struct ShowBuilds {
 pub struct ShowWarnings {
     pub address: String,
     pub commit: String,
-    pub n: f64,
+    pub n: i64,
     /// The place of the group in `groups` of [`ShownWarnings`].
-    pub group: f64,
+    pub group: usize,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
@@ -349,7 +349,7 @@ pub struct RetryBuild {
 pub struct BuildAction {
     pub address: String,
     pub commit: String,
-    pub n: f64,
+    pub n: i64,
     /// The page to show again.
     pub back: String,
 }
@@ -359,7 +359,7 @@ pub struct BuildAction {
 pub struct RestartBuild {
     pub address: String,
     pub commit: String,
-    pub n: f64,
+    pub n: i64,
     /// The page to show while the new build runs. `null`: the page of the new build.
     pub back: Option<String>,
 }
@@ -464,14 +464,14 @@ pub struct CommitPlaylistPath {
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionPath {
     pub address: String,
-    pub version: f64,
+    pub version: i64,
 }
 
 /// The path of the page of the diff of one video of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionVideoPath {
     pub address: String,
-    pub version: f64,
+    pub version: i64,
     pub video: String,
 }
 
@@ -487,7 +487,7 @@ pub struct CodePath {
 pub struct BuildPath {
     pub address: String,
     pub commit: String,
-    pub n: f64,
+    pub n: i64,
 }
 
 /// A video of the build of a commit.

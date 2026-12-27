@@ -9,8 +9,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::form_urlencoded;
 
-use crate::page::{fields, number_text};
-use crate::read::{needed, read_texts};
+use crate::page::fields;
+use crate::texts::{fields_of, read_texts};
 
 /// The methods of a page.
 pub(crate) const READ: &[Method] = &[Method::GET, Method::HEAD];
@@ -63,17 +63,16 @@ impl<P: DeserializeOwned> Path<P> {
     /// The parameters of `pathname`, or `None` when it is another path.
     pub(crate) fn find(&self, pathname: &str) -> Option<(Params, P)> {
         let params = matches(self.pattern, pathname)?;
-        let texts = params.0.iter().map(|(name, text)| ((*name).to_owned(), text.clone()));
-        let read = read_texts(texts).ok()?;
+        let read = read_texts(params.0.iter().map(|(name, text)| (*name, text))).ok()?;
         Some((params, read))
     }
 
     /// # Panics
     ///
-    /// When the fields of `P` are not the parameters of the path, or have a type that a link cannot have.
+    /// When the fields of `P` are not the parameters of the path.
     pub(crate) fn check(&self) {
-        let (mut fields, mut params) = (needed::<P>(), names(self.pattern));
-        fields.sort();
+        let (mut fields, mut params) = (fields_of::<P>().to_vec(), names(self.pattern));
+        fields.sort_unstable();
         params.sort_unstable();
         assert_eq!(fields, params, "the parameters of {} are the fields of its type", self.pattern);
     }
@@ -182,7 +181,7 @@ fn texts(value: &impl Serialize) -> Vec<(String, String)> {
     let texts =
         fields.0.into_iter().filter_map(|(name, json)| match serde_json::from_str(json.get()) {
             Ok(Value::String(text)) => Some((name, text)),
-            Ok(Value::Number(number)) => Some((name, number_text(number.as_f64()?))),
+            Ok(Value::Number(_)) => Some((name, json.get().to_owned())),
             _ => None,
         });
     texts.collect()

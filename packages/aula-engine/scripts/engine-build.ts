@@ -8,7 +8,7 @@
 // generated/browser-voice.wasm, the voice (crates/aula-browser-voice), which the voice worker loads (src/browser-voice.ts). The native `constants` binary of the engine
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
 // of five crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts,
-// crates/aula-site gives generated/site.ts, crates/aula-command gives generated/command.ts, crates/aula-narration gives generated/narration.ts, crates/aula-check gives generated/check.ts, and crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
+// crates/aula-site gives generated/site.ts, crates/aula-narration gives generated/narration.ts, crates/aula-check gives generated/check.ts, and crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
 // validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
 // texts of the Rust crates in the wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
@@ -461,7 +461,6 @@ function writeConstants(): void {
 function writeTypes(): void {
   writeFileSync(join(ENGINE, "contract.ts"), printed("aula-contract", "aula-contract"));
   writeFileSync(join(ENGINE, "site.ts"), printed("aula-site", "typescript"));
-  writeFileSync(join(ENGINE, "command.ts"), printed("aula-command", "command-types"));
   writeFileSync(join(ENGINE, "narration.ts"), printed("aula-narration", "narration-types"));
   writeFileSync(join(ENGINE, "check.ts"), printed("aula-check", "check-types"));
   const cloud = join(ROOT, COMPONENT_OUTPUTS.cloud);

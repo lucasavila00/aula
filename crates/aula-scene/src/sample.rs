@@ -1966,10 +1966,6 @@ mod tests {
         assert_eq!(lines.scene().seconds(), kept.scene().seconds());
         for k in 0..frames {
             let (a, b) = (drawn(lines, k), drawn(kept, k));
-            if std::env::var("DEBUG_FRAMES").is_ok() {
-                let short = |d: &Drawn| d.iter().map(|x| (x.0, x.2.clone())).collect::<Vec<_>>();
-                println!("{k}: {:?}\n    {:?}", short(&a), short(&b));
-            }
             assert_eq!(a.len(), b.len(), "frame {k}");
             for (x, y) in a.iter().zip(&b) {
                 assert_eq!((x.0, &x.2), (y.0, &y.2), "frame {k}");

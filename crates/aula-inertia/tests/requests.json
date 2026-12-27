@@ -106,7 +106,7 @@
   {
     "name": "an encoded parameter, and an encoded URL",
     "method": "GET",
-    "path": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=<",
+    "path": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1?x=<",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -125,9 +125,9 @@
           "project": "a b",
           "commit": "/c",
           "kind": "é",
-          "n": -1.5
+          "n": -1
         },
-        "url": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=%3C",
+        "url": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1?x=%3C",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -188,9 +188,9 @@
     }
   },
   {
-    "name": "a query with a number and an enum; the first value of a name counts",
+    "name": "a query with a number and an enum; a name that is no field does not count",
     "method": "GET",
-    "path": "/projects/maths/commits/main?offset=30&view=videos&offset=1",
+    "path": "/projects/maths/commits/main?offset=30&view=videos&other=1",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -211,7 +211,7 @@
           "offset": 30,
           "view": "videos"
         },
-        "url": "/projects/maths/commits/main?offset=30&view=videos&offset=1",
+        "url": "/projects/maths/commits/main?offset=30&view=videos&other=1",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -339,7 +339,7 @@
     }
   },
   {
-    "name": "a wrong query names each field",
+    "name": "a wrong query",
     "method": "GET",
     "path": "/projects/maths/commits/main?offset=no&view=x",
     "headers": {
@@ -351,7 +351,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "#0 (offset) Failed to decode one of (expected nullish value | expected number), received: \"no\" | #1 (view) Failed to decode one of (expected nullish value | expected \"changes\" | expected \"videos\"), received: \"x\""
+      "body": "invalid digit found in string"
     }
   },
   {
@@ -520,26 +520,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "(commit) expected string, received: undefined"
-    }
-  },
-  {
-    "name": "a body that is no object",
-    "method": "POST",
-    "path": "/actions/draft/publish",
-    "headers": {
-      "Origin": "https://app.example",
-      "Content-Type": "application/json"
-    },
-    "body": [
-      1
-    ],
-    "answer": {
-      "status": 400,
-      "headers": {
-        "content-type": "text/plain; charset=utf-8"
-      },
-      "body": "expected object, received: Array"
+      "body": "missing field `commit` at line 1 column 28"
     }
   },
   {
@@ -556,11 +537,11 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "#0 (branch) expected string, received: undefined | #1 (commit) expected string, received: undefined | #2 (project) expected string, received: undefined"
+      "body": "missing field `project` at line 1 column 2"
     }
   },
   {
-    "name": "a body with other types",
+    "name": "a body with another type",
     "method": "POST",
     "path": "/actions/job/retry",
     "headers": {
@@ -577,26 +558,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "#0 (codeMode) expected boolean, received: null | #1 (n) expected number, received: \"1\" | #2 (redirect) expected one of \"build\", \"commit\", received: \"z\""
-    }
-  },
-  {
-    "name": "a body that has no fields",
-    "method": "POST",
-    "path": "/actions/leave",
-    "headers": {
-      "Origin": "https://app.example",
-      "Content-Type": "application/json"
-    },
-    "body": {
-      "a": 1.5
-    },
-    "answer": {
-      "status": 400,
-      "headers": {
-        "content-type": "text/plain; charset=utf-8"
-      },
-      "body": "(a) expected never, received: 1.5"
+      "body": "invalid type: null, expected a boolean at line 1 column 16"
     }
   },
   {

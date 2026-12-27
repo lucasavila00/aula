@@ -2557,10 +2557,6 @@ impl Guest for Component {
         let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
         text::estimate_narration(&title, texts, pauses, front_end)
     }
-    fn render_diagnostics(findings: Vec<Diagnostic>) -> String {
-        let findings: Vec<_> = findings.into_iter().map(convert::from_wit).collect();
-        aula_diagnostic::report::text(&findings)
-    }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
         chapter_file: String,

@@ -14,7 +14,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{draft_of, level_of, whole};
+use super::drafts::{draft_of, level_of};
 use super::view::{View, head, info, milliseconds_of, missing, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
@@ -118,11 +118,9 @@ pub async fn build(
 
 /// The project and the build at `path`, for a person who can open its page.
 pub async fn at(view: &View, path: &BuildPath) -> Result<(Project, Build), Reply> {
-    let not_found = || missing("not found");
     let project = view.project(&path.address).await?;
-    let n = whole(path.n).and_then(|n| i64::try_from(n).ok()).ok_or_else(not_found)?;
-    let build = view.server.store.build(&BuildId::of(&project.id, &path.commit, n)).await?;
-    Ok((project, build.ok_or_else(not_found)?))
+    let build = view.server.store.build(&BuildId::of(&project.id, &path.commit, path.n)).await?;
+    Ok((project, build.ok_or_else(|| missing("not found"))?))
 }
 
 /// The most warnings that the page of a build shows at a time.

@@ -12,6 +12,7 @@ axum = { version = "0.8", default-features = false }
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true, features = ["raw_value"] }
+serde_urlencoded = "0.7"
 url = "2"
 
 [dev-dependencies]

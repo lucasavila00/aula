@@ -1,5 +1,5 @@
 //! aula's split of a cue into sentences: a voice that reads text speaks one sentence in each call
-//! (#934, ADR 03), and each voice puts the set pause between two sentences (#1009).
+//! (#934, ADR 59), and each voice puts the set pause between two sentences (#1009).
 //!
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
 //! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts

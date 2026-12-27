@@ -1,17 +1,14 @@
-# ADR 04: A site is static files
+# ADR 04: A site is static files, and only a correct video gets one
 
-`aula build` writes a site: pages, the player and the media files of each video, as plain files. Any static file server serves it. There is no server of aula: an agent that shows a video on a computer builds the site and starts a file server on its folder. What the person sees there is the published site.
+`aula build` writes a site: the pages, the player and the files of each video.
 
-[site_files](../../crates/aula-site/src/files.rs) makes one list of paths and what each file has. [`aula build`](../../crates/aula-runtime/src/checking/building.rs) writes it to disk.
+- **Any static file server serves a site**, with no special header. There is no server of aula.
+- **Each route has an HTML page**, so a direct link works.
+- **The build makes no picture for the pages.** It saves the scene of each chapter and of each thumbnail. The browser draws the video, the article, the slides and the stills from these scenes, when it shows them. So all views show the same video.
 
-## What the browser draws
+## The command finds the errors
 
-The [site engine](../../crates/aula-site/) supplies the paths for the site list, the pages and the media files. Each route has an HTML page so a direct link works on a static host. Within the app, the router changes the URL without restarting the workers.
-
-The build saves the scene of each chapter and of each thumbnail ([ADR 64](64-a-player-is-dynamic-or-prebuilt.md)), and makes no picture of them. The browser paints the article, the slides, the stills and the playback from these scenes, on demand. A card loads only the scene of its [thumbnail](16-lazy-entries.md). So all views show the same video, and a site has no picture of each paragraph.
-
-## What depends on the host
-
-- A page needs no special header: any static host can serve a site.
-- `aula build` [checks the publication](10-the-command-catches-the-browser-reports.md). Its base path and copies of [CDN files](38-asset-host.md) depend on the target host.
-- A host can request metadata and thumbnail PNGs alongside the site. These are separate outputs of the [build contract](36-cloud-v1-build-contract.md). aula-cloud keeps results for each [build](39-cloud-build-states.md) and makes the narration before playback.
+- `aula build` and `aula export` check the videos before they write.
+- **A failed check stops the whole site.** A site with a video left out would have links that do not work.
+- A warning stops the output only when the project makes warnings errors.
+- `aula check <chapter>` checks one chapter while others are not complete.

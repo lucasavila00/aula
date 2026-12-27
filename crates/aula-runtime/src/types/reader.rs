@@ -41,7 +41,7 @@ impl Reader {
         &self.language
     }
 
-    /// Whether the check reads `path`, by the rule of an import (ADR 58): a file in the folder of `aula.json`, or of a
+    /// Whether the check reads `path`, by the rule of an import (ADR 24): a file in the folder of `aula.json`, or of a
     /// package. The `package.json` above the folder says which modules the files are.
     fn may(&self, path: &Path) -> bool {
         path.starts_with(&self.folder)

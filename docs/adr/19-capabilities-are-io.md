@@ -1,39 +1,11 @@
 # ADR 19: A capability is I/O
 
-## Context
+A reader sees at the entry what a program can do.
 
-A reader must see what a program can do from its entry.
+- **A capability is I/O**, and the entry chooses how it is done. The entry makes the bag of the capabilities one time, with one `Capabilities.create`.
+- **Each other value is a plain function of the bag**, for example the engine and the narrator. Plain data, such as the language, is a parameter.
+- **A value of the run stays in `runStorage`**, the memory of one run, with [`once`](../../packages/aula-engine/src/run-storage.ts). Its function has the name `get<Name>Memoized`. The key has the name and each argument, for example `voice:pt-BR`.
+- A value that closes before the end of the run is in a local [`Lazy.scope`](../../packages/aula-engine/src/lazy.ts). A scope is never in a bag.
+- **A test replaces only I/O**, never a value that is built from it.
 
-## Decision
-
-### The rule
-
-A capability is I/O. The entry chooses how it is done.
-
-The entry makes the bag one time, with one `Capabilities.create`. No other code makes or changes a bag.
-
-Every other value is a plain function of the bag.
-
-### Values built from I/O
-
-Pass plain data such as the language as parameters. Derive services such as the engine and the narrator from the bag. Only the synchronous authoring API reads the engine from the [open run](18-local-video-run.md).
-
-### How a value is kept
-
-Use [once](../../packages/aula-engine/src/run-storage.ts) to keep a value for the run. Name the function `get<Name>Memoized` and include the arguments in its storage key, for example `voice:pt-BR`. Concurrent callers share the promise, including a rejection.
-
-The [engine loader](../../packages/aula-engine/src/load.ts) also stores the resolved client under `engine:loaded` so synchronous callers can read it with `getEngine(capabilities)`.
-
-`runStorage` is in memory. It lives for one run. A value that must outlive the run is a file.
-
-### A test
-
-```ts
-await using runStorage = memoryStorage();
-const capabilities = { assets: fixtureAssets(), clock: countingClock(), runStorage };
-expect(await getEngineMemoized(capabilities)).toBe(await getEngineMemoized(capabilities));
-```
-
-A test fakes only I/O. It never fakes a built value.
-
-For values with a shorter lifetime, use a [local lazy scope](17-lazy-scope.md).
+The one exception is [the synchronous authoring API](08-sync-moves.md), which reads the engine from the open run.

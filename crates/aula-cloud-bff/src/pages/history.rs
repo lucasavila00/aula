@@ -15,36 +15,29 @@ use super::changes::base_of_version;
 use super::drafts::retryable;
 use super::view::{View, head, info, missing, path_of, project_href, version_of};
 
-/// A number of a version, as a link has it.
-#[expect(clippy::cast_precision_loss, reason = "a project has fewer than 2^53 versions")]
-const fn number_of(version: &VersionRow) -> f64 {
-    version.number as f64
-}
-
 /// The link of the tab History of a project.
 pub fn history_href(address: &Address) -> String {
     aula_cloud_contract::HISTORY.href(&path_of(address), &())
 }
 
 fn version_href(address: &Address, version: &VersionRow) -> String {
-    let path = VersionPath { address: address.to_string(), version: number_of(version) };
+    let path = VersionPath { address: address.to_string(), version: version.number };
     aula_cloud_contract::VERSION.href(&path, &())
 }
 
 fn video_href(address: &Address, version: &VersionRow, video: &str) -> String {
     let (address, video) = (address.to_string(), video.to_owned());
-    let path = VersionVideoPath { address, version: number_of(version), video };
+    let path = VersionVideoPath { address, version: version.number, video };
     aula_cloud_contract::VERSION_VIDEO.href(&path, &())
 }
 
 /// The version `number` of `versions`, or the answer when there is none.
-#[expect(clippy::float_cmp, reason = "the numbers are whole")]
 fn find<'a>(
     versions: &'a [VersionRow],
     address: &Address,
-    number: f64,
+    number: i64,
 ) -> Result<&'a VersionRow, Reply> {
-    let version = versions.iter().find(|version| number_of(version) == number);
+    let version = versions.iter().find(|version| version.number == number);
     version.ok_or_else(|| missing(format!("{address} has no version {number}")))
 }
 
