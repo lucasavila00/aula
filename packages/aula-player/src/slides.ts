@@ -24,6 +24,7 @@
 
 import { createStore, type Readable } from "@tanstack/store";
 
+import type { DocumentCapability } from "./capabilities.ts";
 import type { Capabilities } from "@beff/diy";
 import { once, settled, type Either } from "aula-engine";
 import type { ParagraphTimes } from "aula-engine/contract";
@@ -38,7 +39,7 @@ import type { ToSlide } from "./render/protocol.ts";
 import type { Place } from "./route.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 
-type SlidesCapabilities = Capabilities<VideosIo>;
+type SlidesCapabilities = Capabilities<DocumentCapability | VideosIo>;
 
 /** What the slides view shows of the navigation. */
 interface SlidesState {
@@ -146,7 +147,7 @@ export function getSlidesMemoized(capabilities: SlidesCapabilities): Slides {
 
 /** What the page shows of timeline chapter `at` of the video `name`, asked for one time. */
 function getSlidesChapterMemoized(
-  capabilities: SlidesCapabilities,
+  capabilities: Capabilities<VideosIo>,
   name: string,
   at: number,
 ): Promise<ChapterSlidesMeta | null | undefined> {
