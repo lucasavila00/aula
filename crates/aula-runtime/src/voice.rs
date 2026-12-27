@@ -10,13 +10,15 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
+use aula_contract::{
+    MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
+};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Part, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
-use aula_narration::stored::{Cache, Stored, digest};
+use aula_narration::stored::SpeechKey;
 use aula_narration::text::{Reader, check_symbols};
 use aula_script::pace::speech_by_level;
 use aula_site::catalog::voice_files;
@@ -24,7 +26,7 @@ use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
-use cached_dag::{Claim, claim, free, in_order};
+use cached_dag::{Claim, claim, in_order, inputs_hash, kept_file};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
@@ -183,14 +185,6 @@ pub struct Voice {
     pub files: Arc<dyn Files>,
 }
 
-/// A result at one moment.
-pub enum Found<T> {
-    /// It is there.
-    Here(T),
-    /// Another program or another piece of work makes it.
-    Taken,
-}
-
 fn problem(failure: Failure) -> Diagnostic {
     Diagnostic::error(failure.message)
 }
@@ -207,35 +201,29 @@ impl Voice {
         }
     }
 
-    fn cache(&self) -> Cache<'_> {
-        Cache { folder: &self.cache, language: self.language }
+    /// The file of the speech of `sentence`.
+    pub fn speech_file(&self, sentence: &SpokenSentence) -> PathBuf {
+        kept_file(&self.cache.join(SPEECH_FOLDER), &SpeechKey::live(self.language, sentence))
     }
 
-    /// The value of the file `path`, or `None` when it is not there.
-    fn kept<T: Stored>(&self, path: &Path) -> Result<Option<T>, Diagnostic> {
+    /// The file of the measured cue of `sentences` with `pause` seconds between them.
+    fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
+        let sentences: Vec<_> =
+            sentences.iter().map(|one| SpeechKey::live(self.language, one)).collect();
+        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause))
+    }
+
+    /// The measured cue in the file `path`, or `None` when it is not there.
+    fn kept(&self, path: &Path) -> Result<Option<MeasuredCue>, Diagnostic> {
         let failed =
             |why: &str| Diagnostic::error(format!("read {} failed: {why}", path.display()));
         match self.files.read(path) {
-            Ok(bytes) => T::from_bytes(&bytes).map(Some).map_err(|error| failed(&error.message)),
+            Ok(bytes) => {
+                MeasuredCue::from_bytes(&bytes).map(Some).map_err(|error| failed(&error.message))
+            }
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
             Err(error) => Err(failed(&error.to_string())),
         }
-    }
-
-    /// The speech of `sentence` in its file of the asset cache, which this makes when it is not there. It is always as
-    /// the file has it: the first run and the next ones have the same speech.
-    pub fn sentence(&self, sentence: &SpokenSentence) -> Result<Found<SentenceSpeech>, Diagnostic> {
-        let path = &self.cache().speech(sentence);
-        let bytes = match claim(&lock_files(&self.files), path).map_err(Diagnostic::error)? {
-            Claim::Here(bytes) => bytes,
-            Claim::Own(making) => {
-                let bytes = self.speech(sentence)?.speech.to_bytes();
-                making.keep(&bytes).map_err(Diagnostic::error)?;
-                bytes
-            }
-            Claim::Taken => return Ok(Found::Taken),
-        };
-        SentenceSpeech::from_bytes(&bytes).map(Found::Here)
     }
 
     /// Does `work` with the G2P of the language.
@@ -322,7 +310,12 @@ impl Narrator {
         };
         Ok(Self {
             voice,
-            runner: Runner::new(&state.kept.queue, state.own.run, context),
+            runner: Runner::new(
+                &state.kept.queue,
+                state.own.run,
+                lock_files(&state.hosted.files),
+                context,
+            ),
             g2p: hosted::begin(state, call.g2p())?,
             weights: hosted::begin(state, call.weights())?,
             turns: Arc::new(Semaphore::new(state.kept.queue.places())),
@@ -378,23 +371,16 @@ impl Narrator {
         self.weights.clone().await.map_err(|failed| no_file(&failed))
     }
 
-    /// The speech of `sentence`. It is in the asset cache after the first call. While another one makes it, this waits with no
-    /// place.
+    /// The speech of `sentence`. It is in the asset cache after the first call.
     pub async fn sentence(
         &self,
         place: Place,
         sentence: &SpokenSentence,
     ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
-        let path = self.voice.cache().speech(sentence);
-        loop {
-            match self.runner.run(place, VideoNode::Speak { sentence: sentence.clone() }).await? {
-                Output::Speech(Found::Here(speech)) => return Ok(speech),
-                Output::Speech(Found::Taken) => {
-                    free(&lock_files(&self.voice.files), &path).await.map_err(Failure::from)?
-                }
-                _ => return Err(wrong_kind()),
-            }
+        match self.runner.run(place, VideoNode::Speak { sentence: sentence.clone() }).await? {
+            Output::Speech(speech) => Ok(speech),
+            _ => Err(wrong_kind()),
         }
     }
 
@@ -409,10 +395,11 @@ impl Narrator {
     ) -> Result<Vec<MeasuredCue>, Failed> {
         self.ready().await?;
         let voice = &self.voice;
+        let files = lock_files(&voice.files);
         let kept = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
-            let file = voice.cache().measured(&sentences, cue.sentence_pause);
-            let kept = voice.kept::<MeasuredCue>(&file)?;
+            let file = voice.measured_file(&sentences, cue.sentence_pause);
+            let kept = voice.kept(&file)?;
             Ok((cue.sentence_pause, sentences, file, kept))
         };
         let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
@@ -424,32 +411,24 @@ impl Narrator {
                 if let Some(kept) = kept {
                     return Ok(kept);
                 }
-                loop {
-                    let turn = self.turns.acquire().await.map_err(|error| failed(&error))?;
-                    let making = match claim(&lock_files(&voice.files), &file)
-                        .map_err(Failure::from)?
-                    {
-                        Claim::Here(bytes) => {
-                            done(sentences.len());
-                            return Ok(MeasuredCue::from_bytes(&bytes)?);
-                        }
-                        Claim::Own(making) => making,
-                        Claim::Taken => {
-                            drop(turn);
-                            free(&lock_files(&voice.files), &file).await.map_err(Failure::from)?;
-                            continue;
-                        }
-                    };
-                    let speech =
-                        in_order(sentences.iter().map(async |sentence: &SpokenSentence| {
-                            let speech = self.measured(place, sentence.clone()).await?;
-                            done(1);
-                            Ok::<_, Failed>(speech)
-                        }));
-                    let bytes = measured(speech.await?, pause).to_bytes();
-                    making.keep(&bytes).map_err(Failure::from)?;
-                    return Ok(MeasuredCue::from_bytes(&bytes)?);
-                }
+                let turn = || async {
+                    self.turns.acquire().await.map_err(|error| Failed::from(failed(&error)))
+                };
+                let (making, _turn) = match claim(&files, &file, turn).await? {
+                    Claim::Here(bytes) => {
+                        done(sentences.len());
+                        return Ok(MeasuredCue::from_bytes(&bytes)?);
+                    }
+                    Claim::Own(making, turn) => (making, turn),
+                };
+                let speech = in_order(sentences.iter().map(async |sentence: &SpokenSentence| {
+                    let speech = self.measured(place, sentence.clone()).await?;
+                    done(1);
+                    Ok::<_, Failed>(speech)
+                }));
+                let bytes = measured(speech.await?, pause).to_bytes();
+                making.keep(&bytes)?;
+                Ok(MeasuredCue::from_bytes(&bytes)?)
             };
         in_order(all.into_iter().enumerate().map(cue)).await
     }
@@ -473,8 +452,9 @@ impl Narrator {
         let mut all = Vec::new();
         for cue in cues {
             let sentences = cue.spoken_sentences()?.into_iter();
-            let sentences =
-                sentences.map(|sentence| (digest(*language, &sentence), sentence, None));
+            let sentences = sentences.map(|sentence| {
+                (inputs_hash(&SpeechKey::live(*language, &sentence)), sentence, None)
+            });
             all.push((cue.sentence_pause, sentences.collect::<Vec<_>>()));
         }
         {

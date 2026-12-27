@@ -1,12 +1,15 @@
 //! The functions of `host` that a caller can use with no isolate: `aula --host <function>`.
 
 use std::error::Error;
+use std::path::Path;
 
+use aula_narration::cue;
 use aula_narration::script::{Cue, narration};
-use aula_narration::{cue, stored};
+use aula_narration::stored::SpeechKey;
 use aula_script::narration::Spoken;
 use aula_site::catalog::voice_files;
 use aula_site::text_models::text_model;
+use cached_dag::kept_file;
 use serde_json::Value;
 
 use crate::host::Either;
@@ -40,7 +43,8 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
         }
         "speech.name" => {
             let (language, sentence) = serde_json::from_value(args)?;
-            serde_json::to_string(&stored::name(language, &sentence))
+            let key = SpeechKey::live(language, &sentence);
+            serde_json::to_string(&kept_file(Path::new(""), &key))
         }
         "voice.files" => {
             let (language,) = serde_json::from_value(args)?;

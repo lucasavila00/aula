@@ -5,20 +5,18 @@ use std::cell::Cell;
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::panic::resume_unwind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use aula_command::Command;
-use aula_contract::{
-    NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpeechKey, SpokenSentence, speech_hash,
-};
+use aula_contract::{NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpokenSentence};
 use aula_diagnostic::plural;
 use aula_narration::script::Cue;
 use aula_narration::speech::warped;
-use aula_narration::stored::{bytes, speech_wav};
+use aula_narration::stored::{SpeechKey, bytes, speech_wav};
 use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_on_server};
-use cached_dag::{Claim, Making, claim, free, in_order, joined};
+use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
 use tokio::time::sleep;
 
 use super::{Checking, Written};
@@ -38,14 +36,18 @@ pub(super) struct SpeechCache {
 }
 
 impl SpeechCache {
-    /// Whether the speech `hash` is there. The command reads it only later, so this is a use of the file: the cleaning of
+    /// The file of the speech of `key`.
+    pub fn file(&self, key: &SpeechKey) -> PathBuf {
+        kept_file(&self.folder, key)
+    }
+
+    /// Whether the speech `file` is there. The command reads it only later, so this is a use of the file: the cleaning of
     /// the asset cache keeps it until then.
-    fn has(&self, hash: &str) -> Result<bool, Failure> {
-        let path = self.folder.join(hash);
-        match self.files.mark_used(&path) {
+    fn has(&self, file: &Path) -> Result<bool, Failure> {
+        match self.files.mark_used(file) {
             Ok(()) => Ok(true),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(Failure::of_file(&error, &format!("read {}", path.display()))),
+            Err(error) => Err(Failure::of_file(&error, &format!("read {}", file.display()))),
         }
     }
 }
@@ -144,9 +146,9 @@ impl Checking {
                         let voice =
                             voice.ok_or_else(|| Failed::Isolate(format!("no voice {id}")))?;
                         let key = key(voice, language, &sentence);
-                        let hash = speech_hash(&key);
-                        if known.insert(hash.clone()) && !cache.has(&hash)? {
-                            missing.push((hash, key));
+                        let file = cache.file(&key);
+                        if known.insert(file.clone()) && !cache.has(&file)? {
+                            missing.push((file, key));
                         }
                     }
                 }
@@ -159,7 +161,7 @@ impl Checking {
         let sentences = plural(count, "sentence", "sentences");
         self.told(format!("speaking {sentences}"), false);
         let done = Cell::new(0);
-        let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (hash, key))| {
+        let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (file, key))| {
             let place = Place { sentence: at, ..Place::default() };
             if key.voice == default_voice(language) {
                 self.narrator.sentence(place, &key.sentence).await?;
@@ -167,7 +169,7 @@ impl Checking {
                 let server = server.ok_or_else(|| {
                     Failed::Isolate(format!("this computer cannot speak {}", key.voice))
                 })?;
-                self.ask(server, cache, place, hash, key).await?;
+                self.ask(server, cache, place, file, key).await?;
             }
             done.set(done.get() + 1);
             self.told(narrated_line(done.get(), count), false);
@@ -182,28 +184,19 @@ impl Checking {
         spoken.map(drop)
     }
 
-    /// Puts the speech `hash` of `server` into `cache`.
+    /// Puts the speech of `key` by `server` into `file` of `cache`.
     async fn ask(
         &self,
         server: &Arc<SpeechServer>,
         cache: &Arc<SpeechCache>,
         place: Place,
-        hash: String,
+        file: PathBuf,
         key: SpeechKey,
     ) -> Result<(), Failed> {
-        let path = cache.folder.join(hash);
-        let (turn, making) = loop {
-            let turn = server.turn().await?;
-            match claim(&lock_files(&cache.files), &path).map_err(Failure::from)? {
-                Claim::Here(_) => return Ok(()),
-                Claim::Own(making) => break (turn, making),
-                // The other sentences do not wait for it.
-                Claim::Taken => {
-                    drop(turn);
-                    free(&lock_files(&cache.files), &path).await.map_err(Failure::from)?;
-                }
-            }
-        };
+        // While another one makes the speech, the other sentences do not wait for it.
+        let files = lock_files(&cache.files);
+        let claimed = claim(&files, &file, || server.turn()).await?;
+        let Claim::Own(making, turn) = claimed else { return Ok(()) };
         let (server, narrator) = (Arc::clone(server), self.narrator.clone());
         let mut one = Asked { making, turn, server, narrator, place, key };
         let mut busy = Duration::ZERO;
@@ -244,7 +237,7 @@ impl Asked {
         };
         let own = self.narrator.sentence(self.place, sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
-        self.making.keep(&bytes(&speech)).map_err(Failure::from)?;
+        self.making.keep(&bytes(&speech))?;
         // The sentence has its turn until its speech is there.
         drop(self.turn);
         Ok(None)
@@ -277,8 +270,8 @@ mod tests {
             file.set_times(FileTimes::new().set_accessed(old).set_modified(old)).unwrap();
         }
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
-        assert!(cache.has("found").unwrap());
-        assert!(!cache.has("none").unwrap());
+        assert!(cache.has(&cache.folder.join("found")).unwrap());
+        assert!(!cache.has(&cache.folder.join("none")).unwrap());
         clean(&folders(asset_cache.path(), &BUILT_IN), SystemTime::now(), &cached_dag::Disk)
             .unwrap();
         assert!(cache.folder.join("found").exists());

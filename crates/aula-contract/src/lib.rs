@@ -54,8 +54,7 @@ pub const START_ID: &str = "aula-start";
 pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The file of the [`PlayerList`], in the folder that `aula player` writes.
 pub const PLAYER_LIST: &str = "player.json";
-/// The folder of the speech in the asset cache. A file is the speech of a sentence, with the name [`speech_hash`]. No page
-/// reads it.
+/// The folder of the speech in the asset cache. A file is the speech of a sentence. No page reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
 
 /// The folder of the measured speech of the cues in the asset cache.
@@ -83,7 +82,7 @@ pub const VIDEO_FILE: &str = "video.json";
 /// 3. The samples: mono, 24,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is
 ///    multiplied by 32,767 and rounded. A reader divides by 32,767.
 ///
-/// Each release reads the speech that another one stored, so from aula v1 this form and [`speech_hash`] never change.
+/// Each release reads the speech that another one stored, so from aula v1 this form never changes.
 pub const SPEECH_START: &[u8; 8] = b"aulaspk1";
 
 /// The clock of a stored speech ([`SPEECH_START`]).
@@ -677,44 +676,6 @@ pub struct SpokenSentence {
     pub plain: String,
     /// Its words with their readings, for a voice that reads phonemes.
     pub words: Vec<String>,
-}
-
-/// All that decides the speech of one sentence, and nothing else ([ADR 59]).
-///
-/// [ADR 59]: ../../docs/adr/59-speech-is-one-sentence.md
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct SpeechKey {
-    /// The language of the project.
-    pub language: NarrationLanguage,
-    /// The sentence.
-    pub sentence: SpokenSentence,
-    /// The version of the voice. Another text gives all the speech of the voice a new name, so it is made again.
-    pub version: String,
-    /// The id of the voice.
-    pub voice: String,
-}
-
-/// The name of the speech of one sentence, in the asset cache and in the memory of a player.
-///
-/// It is the SHA-256, in lowercase hex, of `key` in canonical JSON ([RFC 8785]). The fields of [`SpeechKey`]
-/// and of [`SpokenSentence`] are in the order of their names, as that form needs.
-///
-/// [RFC 8785]: https://www.rfc-editor.org/rfc/rfc8785
-///
-/// # Panics
-///
-/// Never: a key is always JSON.
-pub fn speech_hash(key: &SpeechKey) -> String {
-    format!("{:x}", Sha256::digest(canonical(key)))
-}
-
-/// The 32 bytes of [`speech_hash`].
-pub fn speech_digest(key: &SpeechKey) -> [u8; 32] {
-    Sha256::digest(canonical(key)).into()
-}
-
-fn canonical(key: &SpeechKey) -> Vec<u8> {
-    serde_json::to_vec(key).expect("a key is JSON")
 }
 
 /// The language of a narration: the required `language` of the `aula.json` of a project. The JSON has its tag

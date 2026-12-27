@@ -122,7 +122,7 @@ impl Stop {
     /// An error of `feed` stops it.
     pub fn run(
         &self,
-        mut command: Command,
+        command: &mut Command,
         feed: Option<Feed<'_>>,
     ) -> Result<Option<Ran>, Failure> {
         let input = if feed.is_some() { Stdio::piped() } else { Stdio::null() };
