@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use aula_contract::{BUILD_JSON, PLAYER_LIST, PlayerList};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
+use url::Url;
 
 use crate::group::Group;
 use crate::result::Read;
@@ -32,14 +33,14 @@ pub async fn build(
     program: &Path,
     work: &Work,
     project: &Path,
+    speech: Option<&Url>,
     say: Say<'_>,
 ) -> Result<(PathBuf, Read), Failure> {
     let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
     let made = temp.clone();
     work.blocking(move || Ok(fs::create_dir(made)?)).await?;
     let app = install.app.origin().ascii_serialization();
-    let speech = install.speech.iter();
-    let speech = speech.flat_map(|url| ["--narrator-url".into(), url.as_str().into()]);
+    let speech = speech.into_iter().flat_map(|url| ["--narrator-url".into(), url.as_str().into()]);
     let args = [
         "build-cloud".into(),
         out.clone().into_os_string(),

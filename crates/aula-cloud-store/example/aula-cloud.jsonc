@@ -15,8 +15,6 @@
     "region": "eu-central-1",
     "bucketName": "aula-cloud",
   },
-  // Optional: a speech server, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
-  "speechServerUrl": "http://phonon-native-en:8080",
 
   // For the frontend server.
   "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
@@ -26,8 +24,11 @@
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
 
   // For the git + build server.
+  // Optional: a speech server, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
+  "speechServerUrl": "http://phonon-native-en:8080",
   // The two volumes. `dataFolder` has the git repositories: back it up together with the database.
-  // `buildsFolder` has the speech and the programs that a build can make again: it needs no backup.
+  // `buildsFolder` has the speech and the programs that a build can make again: it needs no backup. With a speech
+  // server that you pay, back up its folder `sounds`.
   "dataFolder": "/data",
   // The folder of the git repositories, in `dataFolder`. To start with no data, write a new name here and a new name of a
   // database in `databaseUrl`. The old data stays.

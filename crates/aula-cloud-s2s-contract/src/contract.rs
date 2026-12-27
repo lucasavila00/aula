@@ -7,7 +7,7 @@ use sha2::{Digest as _, Sha256};
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::calls::{READ_FILE, ReadFile, add_calls};
-use crate::{EMAIL, PERSON};
+use crate::{ASK_SPEECH, AskSpeech, EMAIL, PERSON, SpeechRefusal};
 
 /// A hash of the calls, of their types and of the names of the headers: 16 hexadecimal characters. Two servers with the
 /// same one can call each other. A comment does not change it.
@@ -22,6 +22,8 @@ fn text() -> String {
     let mut contract = Contract::default();
     add_calls(&mut contract);
     contract.call::<ReadFile>(READ_FILE, "bytes");
+    contract.add::<SpeechRefusal>();
+    contract.call::<AskSpeech>(ASK_SPEECH, "bytes | SpeechRefusal");
     let Contract { mut calls, types, .. } = contract;
     let _ = writeln!(calls, "{PERSON}\n{EMAIL}");
     types.into_iter().fold(calls, |text, declaration| text + &declaration + "\n")
@@ -81,6 +83,7 @@ mod tests {
             "/log Log Array<Commit>",
             "/build-head BuildHead { Ok : boolean } | { Err : NoBuild }",
             "/file ReadFile bytes",
+            "/ask-speech AskSpeech bytes | SpeechRefusal",
             "aula-email",
             "type CommitId = string;",
             "type Platform = \"web\" | \"mcp\";",

@@ -45,6 +45,8 @@ use crate::web_app::WebApp;
 
 #[path = "tests/queue.rs"]
 mod of_queue;
+#[path = "tests/speech.rs"]
+mod of_speech;
 
 use of_queue::SLOW;
 
@@ -185,8 +187,12 @@ impl Install {
         let folder = fakes.at("");
         let app = &fakes.install.app;
         let git = git_settings(&folder, app, hourly, names, port, database.clone(), &bucket.0);
-        let git_build = GitBuild::open(git).await.unwrap();
-        let (url, git) = listens(aula_cloud_git_build::router(&git_build).unwrap()).await;
+        let git_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let of_git = git_listener.local_addr().unwrap();
+        let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
+        let url = Url::parse(&format!("http://{of_git}")).unwrap();
+        let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
+        let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
         let settings = Settings {
             app_url: origin(&format!("http://127.0.0.1:{port}")),
             oidc_issuer_url: "http://issuer.test".to_owned(),
@@ -197,7 +203,6 @@ impl Install {
             video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
             git_build_url: url,
-            speech_server_url: Some(app.clone()),
             limits: limits(hourly),
             cdn_url: app.clone(),
         };
@@ -760,6 +765,9 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     assert_eq!(install.ended(&passed).await.0, "Passed");
     let last = support::asked(LAST);
     assert_eq!((asked(), count()), (vec![last.clone(), last], 6));
+    // The first build paid for two sentences, though it did not end.
+    let two = "A square.The first video.".len();
+    assert_eq!(install.new_speech().await, [(2, two), (0, 0), (1, LAST.len())]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

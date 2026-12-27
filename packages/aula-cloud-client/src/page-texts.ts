@@ -50,7 +50,7 @@ export const isActive = ({ state }: Pick<BuildRow, "state">): boolean => state =
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
-  `${String(count)} ${count === 1 ? one : many}`;
+  `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
 /** The video and the chapter of a finding: `card-payment › chapter 2`. Null: it is of the project. */
 export const findingPlace = ({ video, chapterNumber }: Finding): string | null | undefined => {

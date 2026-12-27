@@ -38,7 +38,7 @@ aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origi
 | --- | --- |
 | The current folder | The project. It has `aula.json`, `package.json` and `package-lock.json`. |
 | `<out>` | A new or an empty folder outside the project. The command writes [its files](#the-files-of-a-build) there. The code of a video cannot reach it. |
-| `--narrator-url <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. |
+| `--narrator-url <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. In aula-cloud, it is [the git + build server](speech-server.md#aula-cloud-is-a-speech-server). |
 | `--language <language>` | The language of the install, as `aula.json` writes it: `en`, `pt-BR` or `es`. |
 | `--cloud <origin>` | The origin of the install. The program gets each CDN file from it. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache). All the builds of a host can share it. |

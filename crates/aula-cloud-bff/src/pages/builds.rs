@@ -215,6 +215,8 @@ pub async fn build_page(
         newest: newer(server, &project, &build, &all).await?,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
+        new_sentences: build.new_sentences,
+        new_characters: build.new_characters,
         retryable: project.archived.is_none()
             && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {

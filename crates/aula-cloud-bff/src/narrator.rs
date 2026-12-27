@@ -1,0 +1,93 @@
+//! The two requests of a narration URL (`docs/contracts/speech-server.md`): the voices of the install, for a person with no
+//! sign-in. The secret of the path is the access, and no log has it. The git + build server gives the answers.
+
+use aula_cloud_contract::{NARRATION_SPEECH, NarrationPath};
+use aula_cloud_s2s_contract::{AskSpeech, answered};
+use aula_contract::SpeechRequest;
+use axum::body::{Body, to_bytes};
+use axum::extract::Request;
+use axum::http::{StatusCode, header};
+use axum::response::Response;
+
+use crate::answer::{Failure, text};
+use crate::pages::WebApp;
+use crate::server::Server;
+use crate::session::id_of;
+
+impl Server {
+    /// The id of the narration URL with `secret`, or the answer when it does not work. It writes the time of the use.
+    async fn use_narration_url(&self, secret: &str) -> Result<Result<i64, Response>, Failure> {
+        let hash = id_of(secret);
+        let used = sqlx::query_scalar!(
+            "UPDATE narration_urls SET used_at = now()
+             WHERE secret_hash = $1 AND expired_at IS NULL AND expires_at > now() RETURNING id",
+            hash,
+        );
+        if let Some(id) = used.fetch_optional(&self.store.database).await? {
+            return Ok(Ok(id));
+        }
+        let expired = sqlx::query_scalar!(
+            r#"SELECT COALESCE(expired_at, expires_at) AS "expired!" FROM narration_urls
+               WHERE secret_hash = $1"#,
+            hash,
+        );
+        let expired = expired.fetch_optional(&self.store.database).await?;
+        Ok(Err(match expired {
+            Some(at) => text(
+                StatusCode::GONE,
+                format_args!(
+                    "This narration URL expired on {}. Ask an admin of the install for a new one.",
+                    at.format("%-d %B")
+                ),
+            ),
+            None => text(
+                StatusCode::NOT_FOUND,
+                "aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new \
+                 one.",
+            ),
+        }))
+    }
+}
+
+/// `/speech/<secret>/voices`.
+pub async fn voices(
+    WebApp { server, .. }: WebApp,
+    (): (),
+    _: Request,
+    NarrationPath { secret }: NarrationPath,
+) -> Result<Response, Failure> {
+    if let Err(refused) = server.use_narration_url(&secret).await? {
+        return Ok(refused);
+    }
+    let answer = server.git.ask_speech(AskSpeech::Voices).await?;
+    Ok(answered("application/json", answer).map(Body::from))
+}
+
+/// `/speech/<secret>/speech`. The body of another type than JSON gets 415.
+pub async fn speech(
+    WebApp { server, .. }: WebApp,
+    (): (),
+    request: Request,
+    NarrationPath { secret }: NarrationPath,
+) -> Result<Response, Failure> {
+    let narration_url = match server.use_narration_url(&secret).await? {
+        Ok(id) => id,
+        Err(refused) => return Ok(refused),
+    };
+    let (parts, body) = request.into_parts();
+    let kind = parts.headers.get(header::CONTENT_TYPE).and_then(|kind| kind.to_str().ok());
+    let kind = kind.and_then(|kind| kind.split(';').next());
+    if !kind.is_some_and(|kind| kind.trim().eq_ignore_ascii_case("application/json")) {
+        let why = "the Content-Type of the sentence must be application/json";
+        return Ok(text(StatusCode::UNSUPPORTED_MEDIA_TYPE, why));
+    }
+    let Ok(body) = to_bytes(body, NARRATION_SPEECH.most()).await else {
+        return Ok(text(StatusCode::PAYLOAD_TOO_LARGE, "the body is too large for one sentence"));
+    };
+    let SpeechRequest { voice, text } = match serde_json::from_slice(&body) {
+        Ok(request) => request,
+        Err(error) => return Ok(text(StatusCode::BAD_REQUEST, format_args!("the body: {error}"))),
+    };
+    let ask = AskSpeech::Sentence { narration_url, voice, text };
+    Ok(answered("audio/wav", server.git.ask_speech(ask).await?).map(Body::from))
+}

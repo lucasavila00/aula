@@ -135,10 +135,10 @@ async fn a_server_to_stop() {
     let install = env::var(INSTALL).expect("the test that starts it gives the install");
     let (folder, fakes, port, database, bucket): (PathBuf, Url, u16, Url, String) =
         serde_json::from_str(&install).unwrap();
-    // The test asks it nothing: it makes the builds.
+    // The test asks it nothing. Its builds ask it for the speech.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let settings = git_settings(&folder, &fakes, 4, "052", port, database, &bucket);
-    let server = GitBuild::open(settings).await.unwrap();
+    let server = GitBuild::open(settings, listener.local_addr().unwrap().port()).await.unwrap();
     let checked = server.follow_git(None).await.unwrap();
     serve(&server, checked, listener).await.unwrap();
 }

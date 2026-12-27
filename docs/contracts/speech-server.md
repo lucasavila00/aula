@@ -1,6 +1,6 @@
 # Contract: the speech server
 
-aula speaks one voice for each language. Each other voice comes from a speech server: an HTTP server with the two requests of this page. It can use a model, or call a provider that you pay. aula-cloud gets its URL from the setting [`speechServerUrl`](../cloud/install.md#the-settings).
+aula speaks one voice for each language. Each other voice comes from a speech server: an HTTP server with the two requests of this page. It can use a model, or call a provider that you pay. aula-cloud gets its URL from the setting [`speechServerUrl`](../cloud/install.md#the-settings), and is [a speech server itself](#aula-cloud-is-a-speech-server).
 
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a speech server with English voices. It is free, and you can start your own server from its code.
 
@@ -68,11 +68,34 @@ curl http://localhost:8080/speech -o speech.wav \
 
 The server has no authentication, so it must be in a private network. It must refuse a `POST /speech` with another content type than JSON, with `415`: then a web page cannot use a server on the computer of its reader.
 
+## aula-cloud is a speech server
+
+Only the git + build server of aula-cloud asks the server of `speechServerUrl`. It answers the two requests of this page itself:
+
+| Who asks | The URL of the speech server |
+| --- | --- |
+| A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
+| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
+
+- It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server one time. It does not ask again after a `429`: aula does that.
+- Each other answer of the server goes back with its status, its text and its `Retry-After`. The status is `502` when the server gives no answer, and `404` when its list does not have the voice.
+- A new sentence adds to the numbers of the build or of the narration URL.
+
+A narration URL that does not work gives one of these answers. The text is for an agent:
+
+| Status | Text |
+| --- | --- |
+| `410` | This narration URL expired on 3 January. Ask an admin of the install for a new one. |
+| `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new one. |
+
 ## The speech that is kept
 
-An install asks for a sentence one time, and keeps its speech in the volume `builds`. It asks for the sentence again only when one of these changes:
+An install asks for a sentence one time, and keeps its sound in the volume `builds`, at `sounds/<hash>.wav`. The hash is the SHA-256, in lowercase hexadecimal, of this JSON, with no space and with the fields in this order:
 
-- the text of the sentence, or the language
-- the `id` or the `version` of the voice
+```json
+{"text":"A bank owes deposits.","version":"1","voice":"acme/zoey"}
+```
+
+So it asks for the sentence again only when its text changes, or the `id` or the `version` of the voice.
 
 It also asks again for each sentence when [the volume is lost](../cloud/install.md#the-cost-of-a-lost-volume).

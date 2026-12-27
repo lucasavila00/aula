@@ -1,0 +1,195 @@
+//! The speech server in front of the real one: the new sentences of the builds and of the narration URLs.
+
+use super::*;
+
+/// A sentence of the project, and the two others.
+const SENTENCE: &str = "A square.";
+const OTHERS: [&str; 2] = ["The first video.", "Vello draws a square."];
+
+/// An answer to a narration URL.
+struct Said {
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Vec<u8>,
+}
+
+impl Said {
+    fn text(&self) -> &str {
+        str::from_utf8(&self.body).unwrap()
+    }
+}
+
+impl Install {
+    /// The new sentences of each build and their characters, in the order of the builds.
+    pub async fn new_speech(&self) -> Vec<(i64, usize)> {
+        let rows = "SELECT new_sentences, new_characters FROM builds JOIN jobs ON id = job ORDER BY created_at";
+        self.numbers(rows).await
+    }
+
+    /// The numbers of each narration URL.
+    async fn of_urls(&self) -> Vec<(i64, usize)> {
+        self.numbers("SELECT sentences, characters FROM narration_urls ORDER BY id").await
+    }
+
+    async fn numbers(&self, rows: &'static str) -> Vec<(i64, usize)> {
+        let rows: Vec<(i64, i64)> =
+            sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap();
+        rows.into_iter().map(|(count, letters)| (count, letters.try_into().unwrap())).collect()
+    }
+
+    /// A narration URL that the agent of Ana makes.
+    async fn narration_url(&self) -> String {
+        let (_, made) =
+            self.tool("make_narration_url", json!({ "name": "For Ben", "days": 1 })).await;
+        made["content"][0]["text"].as_str().unwrap().lines().nth(1).unwrap().to_owned()
+    }
+
+    async fn says(&self, request: reqwest::RequestBuilder) -> Said {
+        let answer = request.send().await.unwrap();
+        let (status, headers) = (answer.status(), answer.headers().clone());
+        Said { status, headers, body: answer.bytes().await.unwrap().into() }
+    }
+
+    /// Asks the narration URL `url` for a sentence.
+    async fn asks(&self, url: &str, voice: &str, text: &str) -> Said {
+        let request = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
+        self.says(self.http.post(format!("{url}/speech")).json(&request)).await
+    }
+
+    /// The sentences that the real speech server got since the last call.
+    fn paid(&self) -> Vec<String> {
+        let mut requests = self.fakes.shared.requests.lock().unwrap();
+        let mut paid: Vec<_> =
+            requests.drain(..).filter(|one| one.starts_with("POST /speech ")).collect();
+        paid.sort();
+        paid
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let voices = install.says(install.http.get(format!("{url}/voices"))).await;
+    assert_eq!(voices.status, StatusCode::OK);
+    assert_eq!(voices.body, serde_json::to_vec(&support::voices()).unwrap());
+
+    let two = [install.asks(&url, VOICE, SENTENCE), install.asks(&url, VOICE, SENTENCE)];
+    let two = futures_util::future::join_all(two).await;
+    for said in &two {
+        assert_eq!(said.status, StatusCode::OK);
+        assert_eq!(said.headers["content-type"], "audio/wav");
+    }
+    assert!(two[0].body.starts_with(b"RIFF") && two[0].body == two[1].body);
+    assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+    assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);
+    let named = format!(r#"{{"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
+    let builds = &install.git_build.settings.builds_folder;
+    let kept = builds.join("sounds").join(format!("{:x}.wav", Sha256::digest(named)));
+    assert_eq!(fs::read(kept).unwrap(), two[0].body);
+
+    // A build does not pay for the sentence of the URL.
+    let commit = install.push().await;
+    let (state, error) = install.ended(&install.build(&commit, 1).await).await;
+    assert_eq!(state, "Passed", "{error}");
+    assert_eq!(install.paid(), OTHERS.map(support::asked));
+    let page = install.props(&format!("/projects/finance/builds/{commit}/1")).await;
+    let numbers = (&page["newSentences"], &page["newCharacters"]);
+    assert_eq!(numbers, (&json!(2), &json!(OTHERS.concat().len())));
+
+    // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
+    fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();
+    let server = &install.server;
+    server.create_project(&address("money"), "money", Actor::web(&ana())).await.unwrap();
+    let money = server.store.owner("money").await.unwrap().and_then(Owner::open).unwrap();
+    let bare = format!("{}.git", install.finance().await.key());
+    let repositories = &install.git_build.settings.repositories;
+    let pushed = Command::new("git")
+        .arg("--git-dir")
+        .arg(repositories.join(bare))
+        .args(["push", "--quiet"])
+        .arg(repositories.join(format!("{}.git", money.id.key())))
+        .arg(format!("{commit}:refs/heads/draft"))
+        .status();
+    assert!(pushed.unwrap().success());
+    let push = Push {
+        repository: money.id.repository().clone(),
+        reference: "refs/heads/draft".to_owned(),
+        old: None,
+        new: CommitId::parse(&commit).unwrap(),
+        by: "ana".to_owned(),
+    };
+    install.git_build.pushed(&push).await.unwrap();
+    let (state, error) = install.ended(&JobId::of_build(&money.id, &commit, 1)).await;
+    assert_eq!(state, "Passed", "{error}");
+    assert_eq!(install.paid(), [""; 0]);
+    assert_eq!(install.new_speech().await, [(2, OTHERS.concat().len()), (0, 0)]);
+    assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);
+
+    // Another version of the voice is another sound.
+    let shared = &install.fakes.shared;
+    shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
+    install.says(install.http.get(format!("{url}/voices"))).await;
+    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::OK);
+    assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_narration_url_gives_each_error() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    // Each status of the speech server goes back, and nothing is paid. The server does not ask again.
+    for (status, after) in [(422, None), (429, Some("7")), (500, None)] {
+        let status = StatusCode::from_u16(status).unwrap();
+        install.fakes.shared.unspoken.send_replace(Some((SENTENCE, Some(status))));
+        let said = install.asks(&url, VOICE, SENTENCE).await;
+        assert_eq!((said.status, said.text()), (status, "closed for today"));
+        let given = said.headers.get("retry-after").map(|after| after.to_str().unwrap());
+        assert_eq!(given, after);
+        assert_eq!(install.paid().len(), 1);
+    }
+    let said = install.asks(&url, "acme/none", SENTENCE).await;
+    let none = "the speech server of aula-cloud does not have the voice acme/none";
+    assert_eq!((said.status, said.text()), (StatusCode::NOT_FOUND, none));
+    // The request that a web page can send with no question first.
+    let body = serde_json::to_string(&json!({ "voice": VOICE, "text": SENTENCE })).unwrap();
+    let plain = install.http.post(format!("{url}/speech")).header("content-type", "text/plain");
+    let said = install.says(plain.body(body)).await;
+    assert_eq!(said.status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    let said = install.asks(&url, VOICE, &"a".repeat(16 << 10)).await;
+    assert_eq!(said.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!((install.paid().len(), install.of_urls().await), (0, vec![(0, 0)]));
+    let used = "SELECT COUNT(used_at) FROM narration_urls";
+    let used: i64 =
+        sqlx::query_scalar(used).fetch_one(&install.server.store.database).await.unwrap();
+    assert_eq!(used, 1);
+
+    // The two requests of a URL that does not work.
+    let refused = async |url: &str, status: StatusCode, why: &str| {
+        let voices = install.says(install.http.get(format!("{url}/voices"))).await;
+        for said in [voices, install.asks(url, VOICE, SENTENCE).await] {
+            assert_eq!((said.status, said.text().trim_end()), (status, why));
+        }
+    };
+    install.sql("UPDATE narration_urls SET expires_at = '2026-01-03T10:00:00Z'").await;
+    let why = "This narration URL expired on 3 January. Ask an admin of the install for a new one.";
+    refused(&url, StatusCode::GONE, why).await;
+    install
+        .sql(
+            "UPDATE narration_urls SET expires_at = '2255-01-01', expired_by = 'ana',
+               expired_at = '2026-02-14T10:00:00Z'",
+        )
+        .await;
+    let why =
+        "This narration URL expired on 14 February. Ask an admin of the install for a new one.";
+    refused(&url, StatusCode::GONE, why).await;
+    let why = "aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new one.";
+    refused(&format!("{url}x"), StatusCode::NOT_FOUND, why).await;
+    assert_eq!(install.paid().len(), 0);
+
+    // A build has another secret: a guess gives nothing.
+    let of_build = install.server.settings.git_build_url.join("/narrator/none/voices").unwrap();
+    assert_eq!(install.says(install.http.get(of_build)).await.status, StatusCode::NOT_FOUND);
+}

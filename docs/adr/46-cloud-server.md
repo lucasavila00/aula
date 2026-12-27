@@ -53,9 +53,9 @@ To watch a video and to build a video have different needs:
 | --- | --- | --- |
 | Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. | Yes, of the same moment |
 | The bucket | All that a viewer needs. A build can make it again. | None |
-| `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech and the CDN files, and the aula programs. All the builds share it. The frontend server never reads it. | None |
+| `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech and the CDN files, the sounds of the speech server, and the aula programs. All the builds share it. The frontend server never reads it. | None |
 
-- **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer.
+- **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer. With a provider that you pay, [they cost money again](../cloud/install.md#the-cost-of-a-lost-volume).
 - **When the bucket is lost,** a person clicks **Retry**. The logs of the old builds are then lost.
 
 This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
@@ -94,6 +94,8 @@ When two changes meet, one of them fails, and the server does not try again. Use
 A build runs in the container of the git + build server.
 
 The speech server is another program, with its URL in the settings. It can be of any maker: it has [the API of aula](../contracts/speech-server.md), and it can call a provider that you pay. aula-cloud knows no provider and has no key of one.
+
+Only the git + build server asks it, also for a [narration URL](65-two-access-levels.md#a-narration-url), and keeps each sound. So an install pays for a sentence one time.
 
 The server gives the list of its voices and the sound of a sentence, and [aula finds the times of the words](59-speech-is-one-sentence.md#one-sentence-for-each-call).
 
