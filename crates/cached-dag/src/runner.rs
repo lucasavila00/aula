@@ -1,8 +1,8 @@
-//! The work of a run: each piece is one future, and what a piece takes is an `await` of another one. The futures of a command
-//! run on one thread. Its native work runs on other threads, when the gate of the process has a place for it (`gate`).
+//! The nodes of a run. The output of a node that another node needs is an `await` before it. The nodes run on other
+//! threads, when the queue of the process has a place for them.
 //!
-//! The end of a command drops its future. The work that waits then never starts, and the work that runs ends its piece: it
-//! has its place and its memory until then.
+//! The end of a run drops its future. The nodes that wait then never start, and the nodes that run end: each has its place and
+//! its memory until then.
 
 use std::any::Any;
 use std::cell::Cell;
@@ -12,56 +12,64 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::task::Poll;
 
-use futures_util::future::{Either, FutureExt, select};
+use futures_util::future::{Either, select};
 use futures_util::stream::{FuturesOrdered, StreamExt};
-use tokio::sync::oneshot::Receiver;
 use tokio::task::{JoinHandle, spawn_blocking};
 
-use crate::chapters::Failed;
-use crate::gate::Gate;
-use crate::kept::Kept;
-use crate::order::Order;
+use crate::{Error, Node, Queue};
 
-/// Starts the native work of a run.
-#[derive(Clone)]
-pub struct Runner {
-    gate: Arc<Gate>,
+/// Runs the nodes of one run.
+pub struct Runner<N: Node> {
+    queue: Arc<Queue<N>>,
     run: u64,
+    context: Arc<N::Context>,
 }
 
-impl Runner {
-    /// That of the run `run`.
-    pub fn new(kept: &Kept, run: u64) -> Self {
-        Self { gate: Arc::clone(&kept.gate), run }
+// `derive` needs a node that is `Clone`.
+impl<N: Node> Clone for Runner<N> {
+    fn clone(&self) -> Self {
+        let (queue, context) = (Arc::clone(&self.queue), Arc::clone(&self.context));
+        Self { queue, run: self.run, context }
+    }
+}
+
+impl<N: Node> Runner<N> {
+    /// That of the run `run`, a number that no other run of `queue` has. Each node of the run gets `context`.
+    #[must_use]
+    pub fn new(queue: &Arc<Queue<N>>, run: u64, context: N::Context) -> Self {
+        Self { queue: Arc::clone(queue), run, context: Arc::new(context) }
     }
 
-    /// Does `work`, which needs `memory` bytes, on a thread of its own, when the gate lets it start. `order` is its place in the
-    /// command. A panic is its error, and so is a `memory` that the process never has.
+    /// Runs `node` on a thread of its own, when the queue lets it start. `place` is its place among the nodes of its layer.
     ///
-    /// The work has no place before this call. So all that it waits for, such as a download or the result of other work, is an
-    /// `await` before the call.
-    pub async fn run<T: Send + 'static>(
-        &self,
-        order: Order,
-        memory: u64,
-        work: impl FnOnce() -> Result<T, Failed> + Send + 'static,
-    ) -> Result<T, Failed> {
-        let place = self.gate.enter(self.run, order, memory).await?;
+    /// The node is ready: it has all its inputs, so it goes into the queue now. All that it depends on, such as a download or the
+    /// output of another node, is an `await` before this call, with no place and no memory.
+    ///
+    /// # Errors
+    ///
+    /// The node failed or panicked, or its memory is more than the budget of the queue.
+    pub async fn run(&self, place: N::Place, node: N) -> Result<N::Output, N::Failed> {
+        let entry = self.queue.enter(self.run, place, &node).await.map_err(Error::TooLarge)?;
+        let context = Arc::clone(&self.context);
         let made = joined(spawn_blocking(move || {
-            let made = catch_unwind(AssertUnwindSafe(work));
-            (made.unwrap_or_else(|panic| Err(Failed::Isolate(defect(&*panic)))), place)
+            let made = catch_unwind(AssertUnwindSafe(|| node.run(&context)));
+            (made.unwrap_or_else(|panic| Err(Error::Panic(panic).into())), entry)
         }));
-        // The place comes back here, on the thread of the futures: no work starts between an error and `in_order`.
-        let (made, _place) = made.await.unwrap_or_else(|panic| resume_unwind(panic));
+        // The place comes back here, on the thread of the futures: no node starts between an error and `in_order`.
+        let (made, _entry) = made.await.unwrap_or_else(|panic| resume_unwind(panic));
         made
     }
 }
 
 /// Does `works` at the same time: what each one gave, in their order. The error is the first one in that order, so it is the
 /// same in each run. After an error, the works after it do not start, and the works before it end.
-pub async fn in_order<T, F: Future<Output = Result<T, Failed>>>(
+///
+/// # Errors
+///
+/// The first error in the order of `works`.
+pub async fn in_order<T, E, F: Future<Output = Result<T, E>>>(
     works: impl IntoIterator<Item = F>,
-) -> Result<Vec<T>, Failed> {
+) -> Result<Vec<T>, E> {
     let failed = Cell::new(usize::MAX);
     let one = |(at, work): (usize, F)| {
         let failed = &failed;
@@ -92,6 +100,10 @@ pub async fn in_order<T, F: Future<Output = Result<T, Failed>>>(
 }
 
 /// Does `first` and `second` at the same time. An error of `first` comes before one of `second`, and it ends `second`.
+///
+/// # Errors
+///
+/// That of `first`, or that of `second`.
 pub async fn both<A, B, E>(
     first: impl Future<Output = Result<A, E>>,
     second: impl Future<Output = Result<B, E>>,
@@ -102,29 +114,12 @@ pub async fn both<A, B, E>(
     }
 }
 
-/// What `work` gives. A panic is a defect of aula.
-pub async fn guarded<T>(work: impl Future<Output = Result<T, Failed>>) -> Result<T, Failed> {
-    let made = AssertUnwindSafe(work).catch_unwind().await;
-    made.unwrap_or_else(|panic| Err(Failed::Isolate(defect(&*panic))))
-}
-
-/// The error of a panic.
-pub fn defect(panic: &(dyn Any + Send)) -> String {
-    let text = panic.downcast_ref::<String>().map(String::as_str);
-    let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-    format!("a defect of aula: {}", text.unwrap_or("a thread panicked"))
-}
-
-/// What the sender of `got` sends. It goes with no value only when the run ended: the future of the command is dropped then,
-/// so this one does not go on.
-pub async fn received<T>(got: Receiver<T>) -> T {
-    match got.await {
-        Ok(got) => got,
-        Err(_) => pending().await,
-    }
-}
-
-/// What `task` gives, or its panic. It is cancelled only when the run ended, as in [`received`].
+/// What `task` gives, or its panic. A task is cancelled only when the run ended: the future of the run is dropped then, so this
+/// one does not go on.
+///
+/// # Errors
+///
+/// The panic of the task.
 pub async fn joined<T>(task: JoinHandle<T>) -> Result<T, Box<dyn Any + Send>> {
     match task.await.map_err(tokio::task::JoinError::try_into_panic) {
         Ok(made) => Ok(made),
@@ -138,14 +133,51 @@ mod tests {
     use std::sync::{Mutex, mpsc};
     use std::time::Duration;
 
+    use futures_util::FutureExt;
+    use tokio::runtime::Builder;
     use tokio::sync::oneshot::channel;
     use tokio::time::timeout;
 
     use super::*;
-    use crate::order::Layer;
-    use crate::outside::new_runtime;
 
-    const ANY: Order = Order::first(Layer::Check);
+    /// A node of a test: a closure. A real program has an enum.
+    struct Work(Box<dyn FnOnce() -> Result<(), String> + Send>);
+
+    impl Node for Work {
+        type Context = ();
+        type Place = ();
+        type Output = ();
+        type Failed = String;
+
+        fn name(&self) -> &'static str {
+            "a work"
+        }
+        fn layer(&self) -> u8 {
+            0
+        }
+        fn memory(&self) -> u64 {
+            MB
+        }
+        fn run(self, (): &()) -> Result<(), String> {
+            (self.0)()
+        }
+    }
+
+    impl From<Error> for String {
+        fn from(error: Error) -> Self {
+            match error {
+                Error::TooLarge(_) => "too large".to_owned(),
+                Error::Panic(panic) => {
+                    format!("a panic: {}", panic.downcast_ref::<&str>().expect("a text"))
+                }
+            }
+        }
+    }
+
+    fn work(work: impl FnOnce() -> Result<(), String> + Send + 'static) -> Work {
+        Work(Box::new(work))
+    }
+
     const MB: u64 = 1 << 20;
     /// The most time of a wait of a test.
     const MOST: Duration = Duration::from_secs(5);
@@ -165,22 +197,16 @@ mod tests {
     }
 
     /// The runner of a run on a computer with `cores` cores.
-    fn runner(cores: u32) -> Runner {
-        Runner::new(&Kept::new(cores, 16 << 30), 1)
+    fn runner(cores: usize) -> Runner<Work> {
+        Runner::new(&Arc::new(Queue::new(cores, 16 << 30, 0, 0)), 1, ())
     }
 
     /// What `work` gives. It fails when `what` does not come.
     fn ends<T>(what: &str, work: impl Future<Output = T>) -> T {
-        let runtime = new_runtime().map_err(|failure| failure.message).expect("a runtime");
+        let runtime = Builder::new_multi_thread().worker_threads(1).enable_all().build();
+        let runtime = runtime.expect("a runtime");
         let made = runtime.block_on(async { timeout(MOST, work).await });
         made.unwrap_or_else(|_| panic!("{what} did not come in {MOST:?}"))
-    }
-
-    fn text<T>(made: Result<T, Failed>) -> String {
-        match made {
-            Err(Failed::Isolate(text)) => text,
-            _ => panic!("no error of an isolate"),
-        }
     }
 
     #[test]
@@ -191,19 +217,21 @@ mod tests {
         ends("the end of the next work", async {
             let first = {
                 let log = log.clone();
-                runner.run(ANY, MB, move || {
+                let node = work(move || {
                     let _ = starts.send(());
                     end.recv_timeout(MOST).expect("the test ends the first work");
                     log.add("the first work ends");
                     Ok(())
-                })
+                });
+                runner.run((), node)
             };
             let waits = || {
                 let log = log.clone();
-                runner.run(ANY, MB, move || {
+                let node = work(move || {
                     log.add("work that waited starts");
                     Ok(())
-                })
+                });
+                runner.run((), node)
             };
             let command =
                 in_order([first.boxed_local(), waits().boxed_local(), waits().boxed_local()]);
@@ -211,13 +239,14 @@ mod tests {
             let stopped = select(command.boxed_local(), started).await;
             assert!(matches!(stopped, Either::Right(_)), "the first work does not end");
             drop(stopped);
-            let next = runner.run(ANY, MB, {
+            let next = {
                 let log = log.clone();
-                move || {
+                let node = work(move || {
                     log.add("the next work starts");
                     Ok(())
-                }
-            });
+                });
+                runner.run((), node)
+            };
             let first_ends = async {
                 assert_eq!(log.take(), [""; 0]);
                 ends_first.send(()).expect("the first work waits");
@@ -239,23 +268,23 @@ mod tests {
             let (runner, log) = (&runner, log.clone());
             let (fails, failed) = (fails.clone(), failed.take());
             async move {
-                let made = runner.run(ANY, MB, move || match chapter {
+                let node = work(move || match chapter {
                     1 => {
                         let failed = failed.expect("the chapter 1 has it");
                         failed.recv_timeout(MOST).expect("the chapter 3 fails");
-                        Err(Failed::Isolate("the chapter 1".to_owned()))
+                        Err("the chapter 1".to_owned())
                     }
                     2 => {
                         log.add("the chapter 2 ends");
                         Ok(())
                     }
-                    3 => Err(Failed::Isolate("the chapter 3".to_owned())),
+                    3 => Err("the chapter 3".to_owned()),
                     _ => {
                         log.add("the chapter 4 starts");
                         Ok(())
                     }
                 });
-                let made = made.await;
+                let made = runner.run((), node).await;
                 if chapter == 3 {
                     fails.send(()).expect("the chapter 1 waits");
                 }
@@ -263,7 +292,7 @@ mod tests {
             }
         });
         let made = ends("the error", in_order(chapters));
-        assert_eq!(text(made), "the chapter 1");
+        assert_eq!(made, Err("the chapter 1".to_owned()));
         assert_eq!(log.take(), ["the chapter 2 ends"]);
     }
 
@@ -271,12 +300,10 @@ mod tests {
     fn a_panic_is_the_error_of_its_work_and_gives_the_place_back() {
         let runner = runner(1);
         let (made, next) = ends("the next work", async {
-            let made = runner.run(ANY, MB, || -> Result<(), Failed> { panic!("no chapter {}", 7) });
-            (made.await, runner.run(ANY, MB, || Ok(1)).await)
+            let made = runner.run((), work(|| panic!("no chapter 7")));
+            (made.await, runner.run((), work(|| Ok(()))).await)
         });
-        assert_eq!(text(made), "a defect of aula: no chapter 7");
-        assert!(matches!(next, Ok(1)));
-        let made = ends("the error of the future", guarded(async { panic!("no video") }));
-        assert_eq!(text::<()>(made), "a defect of aula: no video");
+        assert_eq!(made, Err("a panic: no chapter 7".to_owned()));
+        assert_eq!(next, Ok(()));
     }
 }

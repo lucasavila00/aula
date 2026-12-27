@@ -30,9 +30,9 @@ use serde_json::json;
 use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
 use crate::ffmpeg::Stop;
-use crate::gate::NO_WORK;
 use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{PROBE_MEMORY, heard};
+use crate::nodes::NO_WORK;
 use crate::voice::{SENTENCE_MEMORY, Voice};
 use crate::{Disk, Kept, asset_cache};
 
@@ -174,8 +174,8 @@ fn sheet() -> u64 {
         tiles: (0..16).map(tile).collect(),
     };
     let out = out.path().to_string_lossy();
-    let job = Pictures { scene: &scene, out: &out, page, guides: true };
-    let made = peak(|| pictures(&Disk::default(), job, |_| Ok(String::new()), || Ok(())).is_ok());
+    let sheet = Pictures { scene: &scene, out: &out, page, guides: true };
+    let made = peak(|| pictures(&Disk::default(), sheet, |_| Ok(String::new()), || Ok(())).is_ok());
     assert!(Path::new(&*out).join("sheet/sheet.png").exists());
     made
 }

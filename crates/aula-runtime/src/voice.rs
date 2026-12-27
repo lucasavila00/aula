@@ -14,7 +14,7 @@ use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
-use aula_narration::script::{Cue, Lexicon, Script, VideoText};
+use aula_narration::script::{Cue, Lexicon, Part, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
 use aula_narration::stored::{Cache, Stored, digest};
 use aula_narration::text::{Reader, check_symbols};
@@ -24,7 +24,7 @@ use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
-use cached_jobs::{Claim, claim, free};
+use cached_dag::{Claim, claim, free, in_order};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
@@ -33,9 +33,9 @@ use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
-use crate::order::Order;
+use crate::nodes::{Context, OfProject, Output, Place, Runner, VideoNode, wrong_kind};
+use crate::project::Project;
 use crate::run::State;
-use crate::runner::{Runner, in_order};
 use crate::{Files, Host};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
@@ -184,7 +184,7 @@ pub struct Voice {
 }
 
 /// A result at one moment.
-enum Found<T> {
+pub enum Found<T> {
     /// It is there.
     Here(T),
     /// Another program or another piece of work makes it.
@@ -222,13 +222,10 @@ impl Voice {
         }
     }
 
-    /// The speech of `sentence` in the file `path`, which this makes when it is not there. It is always as the file has it:
-    /// the first run and the next ones have the same speech.
-    fn sentence(
-        &self,
-        path: &Path,
-        sentence: &SpokenSentence,
-    ) -> Result<Found<SentenceSpeech>, Diagnostic> {
+    /// The speech of `sentence` in its file of the asset cache, which this makes when it is not there. It is always as
+    /// the file has it: the first run and the next ones have the same speech.
+    pub fn sentence(&self, sentence: &SpokenSentence) -> Result<Found<SentenceSpeech>, Diagnostic> {
+        let path = &self.cache().speech(sentence);
         let bytes = match claim(&lock_files(&self.files), path).map_err(Diagnostic::error)? {
             Claim::Here(bytes) => bytes,
             Claim::Own(making) => {
@@ -282,7 +279,7 @@ impl Voice {
     }
 
     /// The predicted time of `sentence`, which the model gives.
-    fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
+    pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
         let model = |tokens: &[u32]| {
             self.runs(|engine| {
                 let frames = engine.durations(tokens, &Options::default());
@@ -302,7 +299,7 @@ fn no_file(failed: &hosted::Failed) -> Diagnostic {
 #[derive(Clone)]
 pub struct Narrator {
     voice: Arc<Voice>,
-    runner: Runner,
+    pub runner: Runner,
     g2p: Arrival,
     weights: Arrival,
     /// The cues that are measured at the same time. A cue has its lock while its sentences wait for a place, so only as many
@@ -311,37 +308,65 @@ pub struct Narrator {
 }
 
 impl Narrator {
-    /// Starts to get the model files that are not there.
-    pub fn new(state: &mut State, call: &VoiceCall) -> Result<Self, Failure> {
+    /// The voice of `project`. It starts to get the model files that are not there.
+    pub fn new(
+        state: &mut State,
+        project: Arc<Project>,
+        call: &VoiceCall,
+    ) -> Result<Self, Failure> {
+        let voice = Arc::new(Voice::new(state, call));
+        let context = Context {
+            files: Arc::clone(&state.files),
+            stop: Arc::clone(&state.programs.0),
+            of_project: Some(OfProject { project, voice: Arc::clone(&voice) }),
+        };
         Ok(Self {
-            voice: Arc::new(Voice::new(state, call)),
-            runner: Runner::new(&state.kept, state.own.run),
+            voice,
+            runner: Runner::new(&state.kept.queue, state.own.run, context),
             g2p: hosted::begin(state, call.g2p())?,
             weights: hosted::begin(state, call.weights())?,
-            turns: Arc::new(Semaphore::new(state.kept.gate.places())),
+            turns: Arc::new(Semaphore::new(state.kept.queue.places())),
         })
     }
 
-    /// Does `work` on a sentence or on a part of the script.
-    async fn run<T: Send + 'static>(
-        &self,
-        order: Order,
-        work: impl FnOnce(&Voice) -> Result<T, Diagnostic> + Send + 'static,
-    ) -> Result<T, Failed> {
-        let voice = Arc::clone(&self.voice);
-        self.runner.run(order, SENTENCE_MEMORY, move || Ok(work(&voice)?)).await
+    /// Runs `node`, which reads a part of the script.
+    async fn part(&self, place: Place, node: VideoNode) -> Result<Part, Failed> {
+        match self.runner.run(place, node).await? {
+            Output::Script(part) => Ok(part),
+            _ => Err(wrong_kind()),
+        }
     }
 
-    /// The narration script of `text`. The title and the chapters are read at the same time. `order` is that of the video.
-    pub async fn script(&self, order: Order, text: &Arc<VideoText>) -> Result<Script, Failed> {
+    /// The predicted time of `sentence`.
+    async fn time(&self, place: Place, sentence: SpokenSentence) -> Result<SentenceTime, Failed> {
+        match self.runner.run(place, VideoNode::Time { sentence }).await? {
+            Output::Time(time) => Ok(time),
+            _ => Err(wrong_kind()),
+        }
+    }
+
+    /// The speech of `sentence`, to measure it.
+    async fn measured(
+        &self,
+        place: Place,
+        sentence: SpokenSentence,
+    ) -> Result<SpokenSpeech, Failed> {
+        match self.runner.run(place, VideoNode::Measure { sentence }).await? {
+            Output::Measured(speech) => Ok(speech),
+            _ => Err(wrong_kind()),
+        }
+    }
+
+    /// The narration script of `text`. The title and the chapters are read at the same time. `place` is that of the video.
+    pub async fn script(&self, place: Place, text: &Arc<VideoText>) -> Result<Script, Failed> {
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
         let lexicon = Arc::new(Lexicon::default());
         let read = |part| {
             let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
-            let order = Order { chapter: part, ..order };
-            self.run(order, move |voice| {
-                voice.reads(|reader| Ok(text.read(part, &lexicon, reader)))
-            })
+            self.part(
+                Place { chapter: part, ..place },
+                VideoNode::ReadScript { text, part, lexicon },
+            )
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
@@ -357,27 +382,27 @@ impl Narrator {
     /// place.
     pub async fn sentence(
         &self,
-        order: Order,
+        place: Place,
         sentence: &SpokenSentence,
     ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
-        let work = Arc::new((self.voice.cache().speech(sentence), sentence.clone()));
+        let path = self.voice.cache().speech(sentence);
         loop {
-            let own = Arc::clone(&work);
-            match self.run(order, move |voice| voice.sentence(&own.0, &own.1)).await? {
-                Found::Here(speech) => return Ok(speech),
-                Found::Taken => {
-                    free(&lock_files(&self.voice.files), &work.0).await.map_err(Failure::from)?
+            match self.runner.run(place, VideoNode::Speak { sentence: sentence.clone() }).await? {
+                Output::Speech(Found::Here(speech)) => return Ok(speech),
+                Output::Speech(Found::Taken) => {
+                    free(&lock_files(&self.voice.files), &path).await.map_err(Failure::from)?
                 }
+                _ => return Err(wrong_kind()),
             }
         }
     }
 
     /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `new` gets the number of the
-    /// sentences that are not in the cache, and `done` that of the sentences that ended after its last call. `order` is that of the chapter.
+    /// sentences that are not in the cache, and `done` that of the sentences that ended after its last call. `place` is that of the chapter.
     pub async fn measure(
         &self,
-        order: Order,
+        place: Place,
         cues: &[Cue],
         new: impl Fn(usize),
         done: impl Fn(usize),
@@ -395,7 +420,7 @@ impl Narrator {
         new(missing.map(|(_, sentences, ..)| sentences.len()).sum());
         let cue =
             async |(at, (pause, sentences, file, kept)): (usize, (f64, Vec<_>, PathBuf, _))| {
-                let order = Order { sentence: at, ..order };
+                let place = Place { sentence: at, ..place };
                 if let Some(kept) = kept {
                     return Ok(kept);
                 }
@@ -417,11 +442,9 @@ impl Narrator {
                     };
                     let speech =
                         in_order(sentences.iter().map(async |sentence: &SpokenSentence| {
-                            let sentence = sentence.clone();
-                            let speech =
-                                self.run(order, move |voice| voice.speech(&sentence)).await?;
+                            let speech = self.measured(place, sentence.clone()).await?;
                             done(1);
-                            Ok(speech)
+                            Ok::<_, Failed>(speech)
                         }));
                     let bytes = measured(speech.await?, pause).to_bytes();
                     making.keep(&bytes).map_err(Failure::from)?;
@@ -432,20 +455,20 @@ impl Narrator {
     }
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. A sentence that the process timed before is
-    /// in its table, and needs no place. `place` is that of an error of the voice file. `done` gets the number of the cues that
-    /// have their time. `order` is that of the video.
+    /// in its table, and needs no place. `file` is that of an error of the voice file. `done` gets the number of the cues that
+    /// have their time. `place` is that of the video.
     pub async fn times(
         &self,
-        order: Order,
+        place: Place,
         cues: &[&Cue],
-        place: &Location,
+        file: &Location,
         done: impl Fn(usize),
     ) -> Result<Vec<Option<CueTime>>, Failed> {
         if cues.is_empty() {
             return Ok(Vec::new());
         }
         let got = self.weights.clone().await;
-        got.map_err(|failed| no_file(&failed).at(place.clone()))?;
+        got.map_err(|failed| no_file(&failed).at(file.clone()))?;
         let Voice { language, kept, .. } = &*self.voice;
         let mut all = Vec::new();
         for cue in cues {
@@ -462,12 +485,12 @@ impl Narrator {
         }
         let (ends, new) = (Cell::new(0), RefCell::new(Vec::new()));
         let times = in_order(all.into_iter().enumerate().map(async |(at, (pause, sentences))| {
-            let order = Order { sentence: at, ..order };
+            let place = Place { sentence: at, ..place };
             let times = sentences.into_iter().map(async |(key, sentence, time)| {
                 if let Some(time) = time {
-                    return Ok(time);
+                    return Ok::<_, Failed>(time);
                 }
-                let time = self.run(order, move |voice| voice.time(&sentence)).await?;
+                let time = self.time(place, sentence).await?;
                 new.borrow_mut().push((key, time.clone()));
                 Ok(time)
             });

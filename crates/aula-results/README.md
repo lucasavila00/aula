@@ -3,7 +3,7 @@
 <!-- cargo-rdme start -->
 
 The results that aula keeps on the disk, so that the next command does not make them again: where each kind is, and
-how large its folder can be. `crates/cached-jobs` has the rest: the lock of a result, and the job that cleans the folders.
+how large its folder can be. `crates/cached-dag` has the rest: the lock of a result, and the cleaning of the folders.
 
 It is a separate crate because two programs clean the folders: the background process of `aula`
 (`crates/aula-daemon`), and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does not have
@@ -12,7 +12,7 @@ the runtime of the commands.
 ## The layers
 
 A layer is one kind of result. `folders` is the table with the place of each one. The folders are in the asset cache,
-next to `cdn/`, which has the files that aula downloads. `cdn/` is no layer, and the job never looks at it.
+next to `cdn/`, which has the files that aula downloads. `cdn/` is no layer, and the cleaning never looks at it.
 
 Each folder has a limit (`CacheLimits`):
 

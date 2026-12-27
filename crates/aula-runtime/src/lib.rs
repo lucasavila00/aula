@@ -179,9 +179,9 @@
 //! A command first gets the model files that it needs, as each other hosted file.
 //!
 //! The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-//! not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of these folders, and `cached-jobs` cleans them.
+//! not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of these folders, and `cached-dag` cleans them.
 //! Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
-//! (`cached-jobs`). So the asset cache must be on a file system with locks.
+//! (`cached-dag`). So the asset cache must be on a file system with locks.
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
 //!
 //! `aula check` needs no sound: the voice predicts the time of each sentence. `Kept` has these times in memory (`src/times.rs`), so
@@ -253,9 +253,9 @@
 //!
 //! ## The cores and the memory
 //!
-//! One gate (`src/gate.rs`) starts each piece of work of all the runs with the same `Kept`: a step in an isolate, a
-//! sentence, a contact sheet, the sound of a chapter, or the video of a chapter with its `ffmpeg`. Each kind of work has
-//! an estimate of its memory, next to its code.
+//! One queue ([`cached-dag`](../cached-dag)) starts each piece of work of all the runs with the same `Kept`: a step in an
+//! isolate, or a `VideoNode`. `src/nodes.rs` has the list of them: a sentence, a contact sheet, the sound of a chapter, or the
+//! video of a chapter with its `ffmpeg`. `VideoNode::memory` gives the estimate of the memory of each one.
 //!
 //! ```text
 //! budget = the most memory of `Kept::new` - 360 MB
@@ -263,7 +263,7 @@
 //! work starts when   used + its estimate  <=  budget
 //! ```
 //!
-//! The gate counts only these fixed sizes, and not what the process or the computer uses at that moment. Otherwise work can
+//! The queue counts only these fixed sizes, and not what the process or the computer uses at that moment. Otherwise work can
 //! wait with no end for memory that no work gives back. So the process can use more than its limit: for example, the
 //! `tsc` of each open project does not count. The first isolate of a run is in the 360 MB: it lives as long as
 //! the run, so it must not wait for memory, and nothing must wait for its memory.
@@ -280,12 +280,12 @@
 //!
 //! ### The order of the work
 //!
-//! A command is one future (`src/runner.rs`). A piece of native work is one call of `Runner::run`, and what the piece takes is an
-//! `await` before that call. A piece that waits for other work, for a download or for the speech server has no place.
+//! A command is one future: the graph. A `VideoNode` is one call of `Runner::run`, and what it depends on is an `await` before that call.
+//! A piece that waits for other work, for a download or for the speech server has no place.
 //!
 //! `aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
 //! the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
-//! writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`src/order.rs`):
+//! writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):
 //!
 //! 1. The checks.
 //! 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
@@ -333,7 +333,6 @@ mod entropy;
 mod export_cloud;
 mod ffmpeg;
 mod files;
-mod gate;
 mod highlight;
 mod host;
 mod hosted;
@@ -345,7 +344,7 @@ mod load;
 mod modules;
 mod mp4;
 mod network;
-mod order;
+mod nodes;
 #[cfg(test)]
 mod orders;
 mod outside;
@@ -355,7 +354,6 @@ mod platform;
 mod player;
 mod project;
 mod run;
-mod runner;
 mod speech_server;
 mod times;
 mod types;

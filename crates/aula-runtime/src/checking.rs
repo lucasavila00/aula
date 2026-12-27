@@ -11,7 +11,8 @@ mod running;
 mod saving;
 mod speaking;
 
-pub use self::export::mix_memory;
+pub use self::export::{mix_memory, mixed, no_music};
+pub use self::saving::{ChapterToSave, SavedChapter, StoredVoice};
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
@@ -51,15 +52,13 @@ use self::running::Ran;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
-use crate::gate::MORE;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
 use crate::load::{FullGraph, Hash, Modules};
-use crate::order::{Layer, Order};
+use crate::nodes::{Layer, MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
-use crate::runner::{Runner, guarded};
 use crate::voice::Narrator;
 use crate::{Files, Kept};
 
@@ -241,15 +240,16 @@ impl Checking {
         let closed = || "no project is open".to_owned();
         let pool = state.isolates.as_ref().map(|one| Arc::clone(&one.0)).ok_or_else(closed)?;
         let project = state.project.get().cloned().ok_or_else(closed)?;
+        let narrator = narrator(state)?;
         Ok(Self {
             first: First::of(state),
             steps,
             pool,
-            narrator: narrator(state)?,
+            runner: narrator.runner.clone(),
+            narrator,
             files: Arc::clone(&state.files),
             version: Arc::clone(&state.version),
             kept: Arc::clone(&state.kept),
-            runner: Runner::new(&state.kept, state.own.run),
             stop: Arc::clone(&state.programs.0),
             temp: state.host.env().temp,
             cloud: cloud_of(state, &project),
@@ -414,7 +414,7 @@ impl Checking {
         let id = selected.one()?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
-        let steps = Steps::new(&self.pool, &video.id, Order::first(Layer::Check), None);
+        let steps = Steps::new(&self.pool, &video.id, Layer::Check, Place::default(), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), ..) = made?;
@@ -614,14 +614,14 @@ impl Checking {
         };
         let count = selected.ids.len();
         let one = async |at, id: &String, loaded: Loaded, parts, scene: Option<ThumbnailScene>| {
-            let order = Order { video: at, ..Order::first(Layer::Check) };
+            let place = Place { video: at, ..Place::default() };
             let loaded = match loaded {
                 Ok(loaded) => loaded,
                 Err(problems) => return (Err(problems), Vec::new()),
             };
             let (first, video) = (self.first.clone(), id.clone());
             let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
-            let steps = Steps::new(&self.pool, id, order, Some(working));
+            let steps = Steps::new(&self.pool, id, Layer::Check, place, Some(working));
             let made = guarded(async {
                 let plan = run_targets(loaded.last_chapter(), given)?;
                 let keeps = match build {
@@ -719,8 +719,8 @@ impl Checking {
         cloud: Option<Out>,
     ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
         // The steps of the chapters have no error of their own for this.
-        if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, MORE) {
-            return (Err(problem.into()), vec![]);
+        if let Err(error) = self.kept.queue.holds("a chapter", ISOLATE_MEMORY) {
+            return (Err(too_large(&error, MORE).into()), vec![]);
         }
         self.graph =
             needs_all(command).then(|| FullGraph::new(Arc::clone(&self.project.loader.graph)));

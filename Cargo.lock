@@ -360,7 +360,7 @@ dependencies = [
  "aula-results",
  "aula-site",
  "axum",
- "cached-jobs",
+ "cached-dag",
  "chrono",
  "futures-util",
  "reqwest",
@@ -443,7 +443,7 @@ dependencies = [
  "aula-results",
  "aula-runtime",
  "aula-scene",
- "cached-jobs",
+ "cached-dag",
  "nix",
  "rustix 1.1.6",
  "serde",
@@ -601,7 +601,7 @@ name = "aula-results"
 version = "0.1.0"
 dependencies = [
  "aula-contract",
- "cached-jobs",
+ "cached-dag",
  "serde",
 ]
 
@@ -626,7 +626,7 @@ dependencies = [
  "aula-stage",
  "aula-voice-g2p",
  "aula-voice-tts",
- "cached-jobs",
+ "cached-dag",
  "cap-std",
  "futures-util",
  "getrandom 0.4.4",
@@ -1358,9 +1358,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "cached-jobs"
+name = "cached-dag"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "serde",
  "tempfile",
  "tokio",

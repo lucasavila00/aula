@@ -2,22 +2,22 @@
 
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::future::Future;
+use std::future::{Future, pending};
 use std::panic::resume_unwind;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
+use cached_dag::joined;
 use futures_util::future::{BoxFuture, Either, FutureExt, select};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
-use tokio::sync::oneshot::{Sender, channel};
+use tokio::sync::oneshot::{Receiver, Sender, channel};
 
 use crate::host::{Args, Failure, Return, Scope};
 use crate::isolates::{Stepped, stepped};
 use crate::network::{Client, certificates, proxies};
 use crate::platform;
 use crate::run::{State, settle, string, text_of};
-use crate::runner::{joined, received};
 use crate::{Files, Host};
 
 /// A promise that is not settled.
@@ -129,6 +129,15 @@ impl Outside {
         self.last += 1;
         self.promises.insert(self.last, promise);
         self.last
+    }
+}
+
+/// What the sender of `got` sends. It goes with no value only when the run ended: the future of the command is dropped then,
+/// so this one does not go on.
+pub async fn received<T>(got: Receiver<T>) -> T {
+    match got.await {
+        Ok(got) => got,
+        Err(_) => pending().await,
     }
 }
 

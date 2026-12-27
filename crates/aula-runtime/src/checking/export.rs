@@ -22,9 +22,10 @@ use aula_site::{HostedFile, catalog, hosted_file, stems};
 use aula_stage::mix::{ChapterMix, Part, Sound, join};
 use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
+use cached_dag::in_order;
 use futures_util::future::FutureExt;
 
-use super::saving::Voice;
+use super::saving::StoredVoice;
 use super::speaking::Said;
 use super::{Checking, made_of, say, text_of};
 use crate::chapters::{Failed, Steps, of_json};
@@ -33,13 +34,12 @@ use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
-use crate::order::{Layer, Order};
+use crate::nodes::{Layer, Output, Place, VideoNode, wrong_kind};
 use crate::run::State;
-use crate::runner::in_order;
 use crate::speech_server::SpeechServer;
 
 /// An error of the music.
-pub(super) fn no_music(message: String) -> Failed {
+pub fn no_music(message: String) -> Failed {
     Diagnostic::error(message).code("music-error").into()
 }
 
@@ -49,7 +49,7 @@ pub fn mix_memory(samples: u32) -> u64 {
 }
 
 /// The sound of chapter `index` of `count`: its music, and the speech of each cue at its place.
-pub(super) fn mixed(
+pub fn mixed(
     bed: Option<&Bed>,
     timeline: &ChapterTimeline,
     speeches: &[CueSpeech],
@@ -145,7 +145,7 @@ impl Checking {
         let video =
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
         let warnings_are_errors = video.warnings_are_errors;
-        let steps = Steps::new(&self.pool, id, Order::first(Layer::Check), None);
+        let steps = Steps::new(&self.pool, id, Layer::Check, Place::default(), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), _, cues) = made?;
@@ -215,7 +215,7 @@ impl Checking {
         let said = Said { cues, voices: std::slice::from_ref(&voice.voice.id) };
         self.speak([said], std::slice::from_ref(voice), server, &cache).await?;
         let language = self.project.declared.json.language;
-        let voice = Voice { cache, voice: voice.clone(), language };
+        let voice = StoredVoice { cache, voice: voice.clone(), language };
         let speech = cues.iter().map(|own| voice.speech(own).map(Arc::new));
         Ok(speech.collect::<Result<_, _>>()?)
     }
@@ -256,7 +256,7 @@ impl Checking {
     /// `aula export`: checks the video as `aula check` does, with each open move an error, and stops on an error. Then it
     /// narrates the script, draws each chapter on the narration, mixes the sound, and writes one MP4 file (H.264 and AAC).
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
-        enough_memory(command, self.kept.gate.most_memory())?;
+        enough_memory(command, self.kept.queue.most_memory())?;
         let selected = self.select(command.name, command.video.as_deref(), true).await?;
         let id = selected.one()?;
         let loaded = self.load_one(&selected, None).await?;
@@ -292,7 +292,7 @@ impl Checking {
         let timed = |own: &Arc<Vec<CueSpeech>>| own.iter().map(time).collect();
         let drew =
             |at: usize, ok| self.told(drawn_line(at + 1, names.len(), &names[at], ok), false);
-        let steps = Steps::new(&self.pool, id, Order::first(Layer::Draw), None);
+        let steps = Steps::new(&self.pool, id, Layer::Draw, Place::default(), None);
         let drawings = cues.iter().zip(narrated.iter().map(timed)).enumerate();
         let drawings = drawings.map(|(at, (cues, times))| (at, &**cues, times));
         let drawn = drawn(&steps, drawings, drew).await;
@@ -308,15 +308,18 @@ impl Checking {
             None => None,
         };
         let count = chapters.len();
-        let mixes =
-            chapters.iter().zip(&narrated).enumerate().map(|(index, ((timeline, _), own))| {
-                let (bed, own) = (bed.clone(), Arc::clone(own));
+        let mixes = chapters.iter().zip(&narrated).enumerate().map(
+            async |(index, ((timeline, _), own))| {
+                let (bed, speech) = (bed.clone(), Arc::clone(own));
                 let chapter = timeline.chapter.clone();
-                let order = Order { chapter: index, ..Order::first(Layer::Mix) };
-                self.runner.run(order, mix_memory(chapter.samples as u32), move || {
-                    mixed(bed.as_deref(), &chapter, &own, (index, count)).map_err(no_music)
-                })
-            });
+                let place = Place { chapter: index, ..Place::default() };
+                let node = VideoNode::Mix { bed, chapter, speech, index, count };
+                match self.runner.run(place, node).await? {
+                    Output::Sound(sound) => Ok(sound),
+                    _ => Err(wrong_kind()),
+                }
+            },
+        );
         let mixes = in_order(mixes).await?;
         let parts = chapters.iter().zip(&mixes);
         let parts: Vec<_> = parts

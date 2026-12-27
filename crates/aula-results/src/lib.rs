@@ -1,5 +1,5 @@
 //! The results that aula keeps on the disk, so that the next command does not make them again: where each kind is, and
-//! how large its folder can be. `crates/cached-jobs` has the rest: the lock of a result, and the job that cleans the folders.
+//! how large its folder can be. `crates/cached-dag` has the rest: the lock of a result, and the cleaning of the folders.
 //!
 //! It is a separate crate because two programs clean the folders: the background process of `aula`
 //! (`crates/aula-daemon`), and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does not have
@@ -8,7 +8,7 @@
 //! # The layers
 //!
 //! A layer is one kind of result. `folders` is the table with the place of each one. The folders are in the asset cache,
-//! next to `cdn/`, which has the files that aula downloads. `cdn/` is no layer, and the job never looks at it.
+//! next to `cdn/`, which has the files that aula downloads. `cdn/` is no layer, and the cleaning never looks at it.
 //!
 //! Each folder has a limit (`CacheLimits`):
 //!
@@ -20,10 +20,10 @@
 use std::path::Path;
 
 use aula_contract::{MEASURED_FOLDER, SPEECH_FOLDER};
-use cached_jobs::{Folder, FolderLimit};
+use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
 
-/// The least days of [`FolderLimit::unused_days`]: a file with a use in the time [`cached_jobs::RECENT`] stays.
+/// The least days of [`FolderLimit::unused_days`]: a file with a use in the time [`cached_dag::RECENT`] stays.
 const LEAST_DAYS: u32 = 3;
 
 /// The limit of the folder of each layer: `cache` of a settings file. The one of aula-cloud has each limit. The one of a

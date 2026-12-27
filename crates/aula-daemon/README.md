@@ -17,7 +17,7 @@ connections, and gives each command its environment, its output and its end.
 | A client does not see the files that the daemon sees | It runs nothing, and says so. |
 | A client asks for the stop | It stops all the commands, and ends. |
 | Its program file was replaced | It starts no new command, and ends after those that run. |
-| A command uses an asset cache that no command before it used | It cleans the results in it (`cached-jobs`), now and then every 10 minutes, on a thread of its own. |
+| A command uses an asset cache that no command before it used | It cleans the results in it (`cached-dag`), now and then every 10 minutes, on a thread of its own. |
 | No command ran for some time (`Daemon::idle`) | It ends. |
 
 The code of a command runs in new isolates. Nothing that it made is there for the next command.

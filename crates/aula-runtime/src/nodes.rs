@@ -1,0 +1,294 @@
+//! The nodes of the graph of a video: the native work that needs a core and memory. [`VideoNode`] is the whole list, and each fact
+//! of a kind is a line of a `match` here. `cached-dag` runs them, and its README says how to build a graph.
+//!
+//! To add a node, add a variant with its inputs, and then a line to each `match` that the compiler shows.
+
+use std::any::Any;
+use std::future::Future;
+use std::panic::AssertUnwindSafe;
+use std::process::Command;
+use std::sync::Arc;
+
+use aula_check::export::{ClipFile, ExportChapter, VideoFormat};
+use aula_check::sheets::Sheet;
+use aula_contract::{SpokenSentence, VideoTimes};
+use aula_diagnostic::Diagnostic;
+use aula_narration::cue::{CueSpeech, CueTime};
+use aula_narration::script::{Cue, Lexicon, Part, VideoText};
+use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
+use aula_stage::music::Bed;
+use aula_stage::timeline::ChapterTimeline;
+use cached_dag::{Error, TooLarge};
+use futures_util::future::FutureExt;
+
+use crate::Files;
+use crate::chapters::Failed;
+use crate::checking::{ChapterToSave, SavedChapter, StoredVoice, mix_memory, mixed, no_music};
+use crate::draw::{PICTURES_MEMORY, Pictures, Scene, clip_memory, pictures};
+use crate::export_cloud::Folder;
+use crate::ffmpeg::Stop;
+use crate::mp4::{Did, PROBE_MEMORY, probe, render};
+use crate::project::Project;
+use crate::voice::{Found, SENTENCE_MEMORY, Voice};
+
+/// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
+pub const NO_WORK: u64 = 360 << 20;
+
+/// What a person can do when work is too large.
+pub const MORE: &str =
+    "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
+
+/// What a `VideoNode` or a step makes. The first one here starts first: the checks, because a person waits for them, and then the
+/// last thing that a file needs, so that few pictures and sounds wait in memory.
+#[derive(Clone, Copy)]
+pub enum Layer {
+    /// A finding.
+    Check,
+    /// The video of a chapter of an MP4 file.
+    Render,
+    /// The saved files of a chapter.
+    Save,
+    /// The sound of a chapter.
+    Mix,
+    /// The picture of a chapter.
+    Draw,
+    /// The speech of a sentence, or its times.
+    Speech,
+}
+
+/// The queue of a process.
+pub type Queue = cached_dag::Queue<VideoNode>;
+/// Runs each `VideoNode` of a run.
+pub type Runner = cached_dag::Runner<VideoNode>;
+
+/// The place of a `VideoNode` or a step in its run, in the order of the project. The comparison of two values is the whole rule.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Place {
+    pub video: usize,
+    pub voice: usize,
+    pub chapter: usize,
+    pub sentence: usize,
+}
+
+/// A node of the graph of a video, with its inputs.
+pub enum VideoNode {
+    /// Reads a part of the script: the title or a chapter.
+    ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> },
+    /// Predicts the time of a sentence.
+    Time { sentence: SpokenSentence },
+    /// Makes the speech of a sentence, and keeps it in the asset cache.
+    Speak { sentence: SpokenSentence },
+    /// Makes the speech of a sentence, to measure it.
+    Measure { sentence: SpokenSentence },
+    /// Reads the times of the cues of `chapter` from their stored speech.
+    StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize },
+    /// Draws a contact sheet and its pictures into the folder `out`.
+    Sheet { scene: Arc<Scene>, out: String, page: Sheet, guides: bool },
+    /// Mixes the final sound of the chapter `index` of `count`.
+    Mix {
+        bed: Option<Arc<Bed>>,
+        chapter: ChapterTimeline,
+        speech: Arc<Vec<CueSpeech>>,
+        index: usize,
+        count: usize,
+    },
+    /// Reads the final sound of `chapter` from the files that a build saved.
+    SavedSound { folder: Folder, times: Arc<VideoTimes>, chapter: usize },
+    /// Makes the final sound of a chapter, and writes its saved files.
+    Save(Box<ChapterToSave>),
+    /// Looks if a clip has sound. `ffmpeg` has no argument.
+    Probe { ffmpeg: Command, file: String, picture: Option<String> },
+    /// Makes the video of a chapter. `ffmpeg` has its arguments.
+    Render {
+        ffmpeg: Command,
+        scene: Arc<Scene>,
+        chapter: ExportChapter,
+        format: VideoFormat,
+        did: Arc<dyn Fn(Did) + Send + Sync>,
+    },
+}
+
+/// The output of a [`VideoNode`].
+pub enum Output {
+    Script(Part),
+    Time(SentenceTime),
+    Speech(Found<SentenceSpeech>),
+    Measured(SpokenSpeech),
+    Times(Vec<CueTime>),
+    Sheet,
+    Sound(Vec<f32>),
+    Saved(Box<SavedChapter>),
+    Clip(ClipFile),
+    Video,
+}
+
+/// What each [`VideoNode`] of a run uses, and what is the same for all of them.
+pub struct Context {
+    pub files: Arc<dyn Files>,
+    /// What stops the ffmpeg of the run.
+    pub stop: Arc<Stop>,
+    /// `aula export-cloud` has no project and no voice.
+    pub of_project: Option<OfProject>,
+}
+
+/// What each [`VideoNode`] of a run with an open project uses.
+pub struct OfProject {
+    pub project: Arc<Project>,
+    pub voice: Arc<Voice>,
+}
+
+impl Context {
+    fn of_project(&self) -> Result<&OfProject, Failed> {
+        self.of_project
+            .as_ref()
+            .ok_or_else(|| Failed::Isolate(defect(&"a VideoNode has no project")))
+    }
+
+    fn voice(&self) -> Result<&Voice, Failed> {
+        Ok(&self.of_project()?.voice)
+    }
+}
+
+impl cached_dag::Node for VideoNode {
+    type Context = Context;
+    type Place = Place;
+    type Output = Output;
+    type Failed = Failed;
+
+    fn name(&self) -> &'static str {
+        match self {
+            Self::ReadScript { .. } | Self::Time { .. } => "a check",
+            Self::Probe { .. } | Self::Render { .. } => "the video of a chapter",
+            Self::Save(_) | Self::Mix { .. } | Self::SavedSound { .. } => "the sound of a chapter",
+            Self::Sheet { .. } => "a sheet of pictures",
+            Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => "a sentence",
+        }
+    }
+
+    fn layer(&self) -> u8 {
+        let layer = match self {
+            Self::ReadScript { .. } | Self::Time { .. } => Layer::Check,
+            Self::Probe { .. } | Self::Render { .. } => Layer::Render,
+            Self::Save(_) => Layer::Save,
+            Self::Mix { .. } | Self::SavedSound { .. } => Layer::Mix,
+            Self::Sheet { .. } => Layer::Draw,
+            Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => Layer::Speech,
+        };
+        layer as u8
+    }
+
+    /// `src/peaks.rs` measures them.
+    fn memory(&self) -> u64 {
+        match self {
+            Self::ReadScript { .. }
+            | Self::Time { .. }
+            | Self::Speak { .. }
+            | Self::Measure { .. }
+            | Self::StoredTimes { .. } => SENTENCE_MEMORY,
+            Self::Sheet { .. } => PICTURES_MEMORY,
+            Self::Mix { chapter, .. } => mix_memory(chapter.samples as u32),
+            Self::SavedSound { times, chapter, .. } => mix_memory(times.chapters[*chapter].samples),
+            Self::Save(chapter) => mix_memory(chapter.samples_to_mix()),
+            Self::Probe { .. } => PROBE_MEMORY,
+            Self::Render { format, .. } => clip_memory(*format),
+        }
+    }
+
+    fn run(self, context: &Context) -> Result<Output, Failed> {
+        Ok(match self {
+            Self::ReadScript { text, part, lexicon } => {
+                let read = context.voice()?.reads(|reader| Ok(text.read(part, &lexicon, reader)));
+                Output::Script(read?)
+            }
+            Self::Time { sentence } => Output::Time(context.voice()?.time(&sentence)?),
+            Self::Speak { sentence } => Output::Speech(context.voice()?.sentence(&sentence)?),
+            Self::Measure { sentence } => Output::Measured(context.voice()?.speech(&sentence)?),
+            Self::StoredTimes { voice, cues, chapter } => {
+                Output::Times(voice.times(chapter, &cues[chapter])?)
+            }
+            Self::Sheet { scene, out, page, guides } => {
+                let project = &context.of_project()?.project;
+                let sheet = Pictures { scene: &scene, out: &out, page, guides };
+                let stop = || context.stop.check();
+                pictures(&*context.files, sheet, |name| project.file(name), stop)?;
+                Output::Sheet
+            }
+            Self::Mix { bed, chapter, speech, index, count } => {
+                let sound = mixed(bed.as_deref(), &chapter, &speech, (index, count));
+                Output::Sound(sound.map_err(no_music)?)
+            }
+            Self::SavedSound { folder, times, chapter } => {
+                Output::Sound(folder.sound(&times.chapters[chapter])?)
+            }
+            Self::Save(chapter) => Output::Saved(Box::new(chapter.save()?)),
+            Self::Probe { ffmpeg, file, picture } => {
+                Output::Clip(probe(ffmpeg, &context.stop, file, picture)?)
+            }
+            Self::Render { ffmpeg, scene, chapter, format, did } => {
+                render(ffmpeg, &context.stop, &scene, &chapter, format, &*did)?;
+                Output::Video
+            }
+        })
+    }
+}
+
+/// The error of a [`VideoNode`] that gave the output of another kind.
+pub fn wrong_kind() -> Failed {
+    Failed::Isolate(defect(&"a VideoNode gave the output of another kind"))
+}
+
+/// The bytes in GB, for a person.
+fn gigabytes(bytes: u64) -> f64 {
+    bytes as f64 / f64::from(1 << 30)
+}
+
+/// The error of work that never fits, with `fix`.
+pub fn too_large(TooLarge { what, needs, most_memory }: &TooLarge, fix: &str) -> Diagnostic {
+    let (needs, all) = (gigabytes(*needs), gigabytes(*most_memory));
+    let error =
+        format!("{what} needs about {needs:.1} GB of memory, and aula can use {all:.1} GB here");
+    Diagnostic::error(error).code("not-enough-memory").hint(fix)
+}
+
+impl From<Error> for Failed {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::TooLarge(error) => too_large(&error, MORE).into(),
+            Error::Panic(panic) => Self::Isolate(defect(&*panic)),
+        }
+    }
+}
+
+/// What `work` gives. A panic is a defect of aula.
+pub async fn guarded<T>(work: impl Future<Output = Result<T, Failed>>) -> Result<T, Failed> {
+    let made = AssertUnwindSafe(work).catch_unwind().await;
+    made.unwrap_or_else(|panic| Err(Failed::Isolate(defect(&*panic))))
+}
+
+/// The error of a panic.
+pub fn defect(panic: &(dyn Any + Send)) -> String {
+    let text = panic.downcast_ref::<String>().map(String::as_str);
+    let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
+    format!("a defect of aula: {}", text.unwrap_or("a thread panicked"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::outside::new_runtime;
+
+    #[test]
+    fn a_node_that_never_fits_and_a_panic_are_errors_of_aula() {
+        let queue = Queue::new(8, 1 << 30, NO_WORK, 0);
+        let error = queue.holds("a chapter at --resolution 2160", 1000 << 20);
+        let error = too_large(&error.expect_err("it never fits"), "use less");
+        assert_eq!(
+            error.message,
+            "a chapter at --resolution 2160 needs about 1.3 GB of memory, and aula can use 1.0 GB here"
+        );
+        let runtime = new_runtime().map_err(|failure| failure.message).expect("a runtime");
+        let made = runtime.block_on(guarded::<()>(async { panic!("no video") }));
+        let Err(Failed::Isolate(text)) = made else { panic!("no error of an isolate") };
+        assert_eq!(text, "a defect of aula: no video");
+    }
+}

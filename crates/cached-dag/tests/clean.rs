@@ -1,4 +1,4 @@
-//! The job that cleans the folders of the results.
+//! The cleaning of the folders of the results.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use cached_jobs::{CleanFiles, Folder, FolderLimit, Found, clean};
+use cached_dag::{CleanFiles, Folder, FolderLimit, Found, clean};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -15,7 +15,7 @@ fn now() -> SystemTime {
 }
 
 /// Files in memory: the path, the bytes, and the days since the last use. A file with the name `stuck` cannot be removed,
-/// and a command reads the file `read` after the job listed it.
+/// and a command reads the file `read` after the cleaning listed it.
 struct Fake(RefCell<BTreeMap<PathBuf, (u64, u32)>>);
 
 impl CleanFiles for Fake {
@@ -78,14 +78,14 @@ fn a_file_of_the_last_2_days_stays() {
 }
 
 #[test]
-fn a_file_that_a_command_reads_during_the_job_stays() {
+fn a_file_that_a_command_reads_during_the_cleaning_stays() {
     let (stay, done) = left(&[("/a/old", 10, 40), ("/a/read", 10, 40)]);
     assert_eq!(stay, ["/a/read"]);
     done.unwrap();
 }
 
 #[test]
-fn an_error_does_not_stop_the_job() {
+fn an_error_does_not_stop_the_cleaning() {
     let (stay, done) = left(&[("/a/old", 1, 40), ("/a/stuck", 1, 50), ("/b/old", 1, 40)]);
     assert_eq!(stay, ["/a/stuck"]);
     assert_eq!(done.unwrap_err(), "cannot remove /a/stuck: permission denied");

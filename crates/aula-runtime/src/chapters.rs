@@ -12,15 +12,15 @@ use aula_narration::chapters::{
 };
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Script, SpokenChapter, VideoText};
+use cached_dag::both;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::host::{Either, Failure};
 use crate::isolates::{Answer, Pool};
-use crate::order::Order;
+use crate::nodes::{Layer, Place};
 use crate::project::Project;
 use crate::run::{Printed, State};
-use crate::runner::both;
 use crate::voice::{Narrator, VoiceCall};
 
 /// Why there is no value.
@@ -47,8 +47,10 @@ impl From<Diagnostic> for Failed {
 pub struct Steps {
     pool: Arc<Pool>,
     video: String,
+    /// That of the steps.
+    layer: Layer,
     /// That of the video.
-    order: Order,
+    place: Place,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
     printed: RefCell<Vec<Printed>>,
     /// What gets the lines of a long check.
@@ -70,11 +72,12 @@ impl Steps {
     pub fn new(
         pool: &Arc<Pool>,
         video: &str,
-        order: Order,
+        layer: Layer,
+        place: Place,
         working: Option<Box<dyn Fn(String)>>,
     ) -> Self {
         let (pool, video) = (Arc::clone(pool), video.to_owned());
-        Self { pool, video, order, printed: RefCell::default(), working }
+        Self { pool, video, layer, place, printed: RefCell::default(), working }
     }
 
     /// What the code of the chapters wrote.
@@ -100,7 +103,8 @@ impl Steps {
         let begin = |(chapter, work)| {
             let step = ChapterStep { video: self.video.clone(), chapter, work };
             let step = serde_json::to_string(&step).map_err(|e| Failed::Isolate(e.to_string()))?;
-            Ok(self.pool.step(Order { chapter: chapter as usize, ..self.order }, step))
+            let place = Place { chapter: chapter as usize, ..self.place };
+            Ok(self.pool.step(self.layer, place, step))
         };
         let begun = steps.into_iter().map(begin).collect::<Result<Vec<_>, Failed>>()?;
         let count = begun.len();
@@ -197,7 +201,7 @@ pub async fn checked(
         }
     }
     let text = Arc::new(text);
-    let script = narrator.script(steps.order, &text).await?;
+    let script = narrator.script(steps.place, &text).await?;
     let mut unread = Vec::new();
     let mut passes = Vec::new();
     if chapters.contains(&0) {
@@ -216,7 +220,7 @@ pub async fn checked(
         let done = |done| steps.say(|| timed_parts(done, all.len()));
         // The narrator never times a text with an error: a paragraph that is too long.
         let times =
-            async { narrator.times(steps.order, &all, text.place(), done).await.map_err(Some) };
+            async { narrator.times(steps.place, &all, text.place(), done).await.map_err(Some) };
         // An error of `None`: the times have no use.
         let orders = async {
             let orders = steps.order(&passes).await.map_err(Some)?;
@@ -271,8 +275,8 @@ pub fn cloud_of(state: &State, project: &Project) -> Option<String> {
 
 /// The voice of the open project.
 pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
-    let project = state.project.get().ok_or_else(|| "no project is open".to_owned())?;
+    let project = state.project.get().cloned().ok_or_else(|| "no project is open".to_owned())?;
     let language = project.declared.json.language;
-    let call = VoiceCall { language, cloud: cloud_of(state, project) };
-    Narrator::new(state, &call)
+    let call = VoiceCall { language, cloud: cloud_of(state, &project) };
+    Narrator::new(state, project, &call)
 }

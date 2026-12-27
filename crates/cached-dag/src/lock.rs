@@ -129,7 +129,7 @@ impl Making {
 impl Drop for Making {
     fn drop(&mut self) {
         if !self.kept {
-            // This one has the lock, so the file is its own. The job that cleans the folder removes one that stays.
+            // This one has the lock, so the file is its own. The cleaning of the folder removes one that stays.
             let _ = self.files.remove_file(&self.part);
         }
     }
@@ -193,9 +193,9 @@ mod tests {
 
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
-    /// A folder of `CACHED_JOBS_TEST_FOLDER`, to try another file system, or a temporary one.
+    /// A folder of `CACHED_DAG_TEST_FOLDER`, to try another file system, or a temporary one.
     fn folder() -> tempfile::TempDir {
-        std::env::var_os("CACHED_JOBS_TEST_FOLDER")
+        std::env::var_os("CACHED_DAG_TEST_FOLDER")
             .map_or_else(tempfile::tempdir, tempfile::tempdir_in)
             .unwrap()
     }
@@ -248,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn the_job_leaves_a_file_that_a_program_writes() {
+    fn the_cleaning_leaves_a_file_that_a_program_writes() {
         let folder = folder();
         let path = folder.path().join("a");
         let part = folder.path().join("a.part");
@@ -266,9 +266,9 @@ mod tests {
         assert!(!part.exists());
     }
 
-    /// For the job, each file is old. It removes what the threads made, also between two of their steps.
+    /// For the cleaning, each file is old. It removes what the threads made, also between two of their steps.
     #[test]
-    fn the_job_breaks_no_result_that_many_threads_need() {
+    fn the_cleaning_breaks_no_result_that_many_threads_need() {
         let folder = folder();
         let path = folder.path().join("a");
         let folders = [Folder { path: folder.path().into(), limit: limit(0) }];

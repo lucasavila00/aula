@@ -9,7 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-contract.workspace = true
-cached-jobs.workspace = true
+cached-dag.workspace = true
 serde = { version = "1", features = ["derive"] }
 
 [lints]

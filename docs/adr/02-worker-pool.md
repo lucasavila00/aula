@@ -18,7 +18,7 @@ The native code of a command gives the steps that run the code of a chapter to m
 - **There is one way, also with one core.** No option gives the number of isolates: it follows the cores and the memory.
 - **An error is data.** The command shows the first error in the order of the chapters, also for its native work. A chapter that stops its engine stops only its isolate.
 - **A step has a time limit.**
-- **The runs of one process share the cores and the memory.** One gate starts all their work: the steps, the voice, the pictures and `ffmpeg`. Work starts when the estimate of its memory fits, and 1 GB stays free. The next piece is that of the run that has the fewest.
+- **The runs of one process share the cores and the memory.** One queue ([`cached-dag`](../../crates/cached-dag/README.md)) starts all their work: the steps, the voice, the pictures and `ffmpeg`. Work starts when the estimate of its memory fits, and 1 GB stays free. The next piece is that of the run that has the fewest.
 - **In a command, the checks start first, then the work nearest to the end of a file.** So few pictures wait in memory. The order in which work starts changes no file and no text.
 - **`aula check`, `aula build` and `aula build-cloud` have one path.** They differ only in the folder of the files and in what they write at the end.
 - **A piece of work awaits only what it takes.** A command is one future, and a piece that waits has no place. The end of the command drops the future.

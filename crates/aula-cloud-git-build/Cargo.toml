@@ -18,7 +18,7 @@ aula-git-server.workspace = true
 aula-machine.workspace = true
 aula-results.workspace = true
 aula-site.workspace = true
-cached-jobs.workspace = true
+cached-dag.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

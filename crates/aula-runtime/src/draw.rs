@@ -69,21 +69,21 @@ pub struct Pictures<'a> {
     pub guides: bool,
 }
 
-/// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them at the size
+/// Writes each picture of `pictures` as `<out>/<folder>/<name>.png`, and the sheet that tiles them at the size
 /// that it gives. `file_of` gives the path on the disk of the picture of a clip. An error of the
 /// drawing writes no file.
 pub fn pictures(
     files: &dyn Files,
-    job: Pictures<'_>,
+    pictures: Pictures<'_>,
     file_of: impl Fn(&str) -> Result<String, Failure>,
     stop: impl Fn() -> Result<(), Failure>,
 ) -> Result<(), Failure> {
-    let mut scene = job.scene.player()?;
-    let Sheet { folder, file, cols, rows, width, height, tiles } = job.page;
+    let mut scene = pictures.scene.player()?;
+    let Sheet { folder, file, cols, rows, width, height, tiles } = pictures.page;
     let mut drawn = Vec::with_capacity(tiles.len());
     for Tile { name, frame, embed } in tiles {
         stop()?;
-        let mut picture = scene.still(frame, job.guides);
+        let mut picture = scene.still(frame, pictures.guides);
         if let Some(TileEmbed { picture: file, lines }) = embed {
             let file = file.map(|file| read(files, &file_of(&file)?)).transpose()?;
             let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
@@ -92,7 +92,7 @@ pub fn pictures(
         drawn.push((name, picture));
     }
 
-    let folder = Path::new(job.out).join(folder);
+    let folder = Path::new(pictures.out).join(folder);
     make_folder(files, &folder)?;
     let tiles: Vec<_> = drawn.iter().map(|(name, picture)| (name.as_str(), picture)).collect();
     let sheet = sheet(&tiles, (cols, rows), (width, height))?;
