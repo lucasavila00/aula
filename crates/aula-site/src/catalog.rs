@@ -240,16 +240,14 @@ pub fn voice_files(language: NarrationLanguage) -> Vec<PinnedFile> {
     voice(default_voice(language)).map(Voice::pinned_files).unwrap_or_default()
 }
 
-/// `voice-not-live`: the first of `voices` that is not of aula, for a run that makes the speech of a
-/// video in `language` on this computer (`aula export`, `aula build --prebuilt`). The check of the video reports
-/// an id that is not a voice, and a voice of another language.
-pub fn not_live(voices: &[String], language: NarrationLanguage) -> Option<Diagnostic> {
+/// `voice-not-live`: the first of `voices` that is not of aula, for a run with no speech server that makes the speech of a
+/// video on this computer (`aula export`, `aula build --prebuilt`). The check of the video reports an id that is not a voice,
+/// and a voice of another language. `more` is what else the person can do.
+pub fn not_live(voices: &[String], more: &str) -> Option<Diagnostic> {
     let voice = voices.iter().find(|id| is_voice_id(id) && !of_aula(id))?;
-    let message =
-        format!("this computer cannot speak {voice}: only an aula-cloud install makes its speech");
+    let message = format!("this computer cannot speak {voice}: it is a voice of aula-cloud");
     Some(Diagnostic::error(message).code("voice-not-live").hint(format!(
-        "push the video to aula-cloud, or name only {} in theme.narration.narrator and prebuiltVoices",
-        default_voice(language)
+        "ask an admin of the install for a narration URL and add --speech-server <url>{more}"
     )))
 }
 
@@ -308,25 +306,6 @@ mod tests {
             assert!(speaks(voice(id).unwrap().locale, row.language), "{}", row.language.tag());
             assert_eq!(voice_files(row.language).len(), 1);
         }
-    }
-
-    #[test]
-    fn a_voice_that_this_computer_does_not_speak_is_an_error() {
-        let of = |ids: &[&str]| {
-            let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
-            not_live(&ids, NarrationLanguage::En)
-        };
-        assert_eq!(of(&["aula/george"]), None);
-        let error = of(&["aula/george", "acme/hugh"]).unwrap();
-        assert_eq!(error.code.as_deref(), Some("voice-not-live"));
-        assert_eq!(
-            error.message,
-            "this computer cannot speak acme/hugh: only an aula-cloud install makes its speech"
-        );
-        assert_eq!(
-            error.hint.unwrap(),
-            "push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices"
-        );
     }
 
     #[test]

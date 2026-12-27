@@ -40,7 +40,7 @@ pub async fn build(
     let made = temp.clone();
     work.blocking(move || Ok(fs::create_dir(made)?)).await?;
     let app = install.app.origin().ascii_serialization();
-    let speech = speech.into_iter().flat_map(|url| ["--narrator-url".into(), url.as_str().into()]);
+    let speech = speech.into_iter().flat_map(|url| ["--speech-server".into(), url.as_str().into()]);
     let args = [
         "build-cloud".into(),
         out.clone().into_os_string(),

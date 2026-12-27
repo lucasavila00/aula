@@ -54,7 +54,7 @@ export async function buildHosted(
   await using server = await startServer(async (request, response) => {
     response.end(request.url === "/voices" ? serverVoices() : speechWav("a sentence"));
   });
-  const options = ["--narrator-url", server.url, "--language", "en", "--cloud", hosts.hostedOrigin()];
+  const options = ["--speech-server", server.url, "--language", "en", "--cloud", hosts.hostedOrigin()];
   const build = async (): Promise<string | null | undefined> => {
     await rm(videosOf(site), { recursive: true, force: true });
     return aula(project, ["build-cloud", videosOf(site), ...options], { AULA_CACHE: cache });

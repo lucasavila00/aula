@@ -16,6 +16,7 @@ use aula_site::{
     SavedVideos, SiteContent, SiteFilesOptions, SiteSource, SiteSourceVideo, site_files,
 };
 
+use super::saving::Speech;
 use super::{BuildCheck, Checking, ProjectChecked, Scope, Written};
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
@@ -146,7 +147,8 @@ impl Checking {
     /// `aula build <out>`: checks the project, then writes its site. An error of the check stops it.
     pub(super) fn build(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let out = resolve(cwd, command.positional.first().map_or("", String::as_str));
-        let build = BuildCheck::Site { prebuilt: command.prebuilt };
+        let server = self.speech_server(command)?;
+        let build = BuildCheck::Site { only_aula: command.prebuilt && server.is_none() };
         let checked = self.project(&Scope { given: &[], only: None, build: Some(build) }, false)?;
         self.say(&checked.end.lines)?;
         if !checked.end.ok {
@@ -159,7 +161,10 @@ impl Checking {
         site_out(folder, &out)?;
         self.may_change()?;
         let work = self.work_folder()?;
-        let saved = self.saved(&checked.videos, command.prebuilt, &work.path)?;
+        let saved = match command.prebuilt {
+            true => self.saved_prebuilt(&checked.videos, server.as_ref(), &work.path)?,
+            false => self.saved(&checked.videos, &Speech::Browser, &work.path)?,
+        };
         let files = self.site(command, &checked, saved)?;
         let size = self.write_site(&files, &out, &work.path)?;
         let line = site_line(folder, &out, checked.videos.len(), files.len(), size);

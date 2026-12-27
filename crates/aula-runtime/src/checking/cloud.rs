@@ -9,12 +9,10 @@ use aula_check::types::CheckEnd;
 use aula_command::{BuildStep, Command};
 use aula_contract::{
     BUILD_JSON, BuildEnd, BuildJson, BuildSite, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
-    PlayFile, ServerVoice, SiteChapter, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name,
-    file_type,
+    PlayFile, SiteChapter, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name, file_type,
 };
 use aula_diagnostic::{Diagnostic, Severity, plural, report};
 use aula_site::SiteSourcePlaylist;
-use aula_site::catalog::{cloud_voices, needs_speech_server, not_on_cloud};
 use aula_site::out::site_out;
 use serde::Serialize;
 
@@ -28,7 +26,7 @@ use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
 use crate::host::Failure;
 use crate::run::{Printed, State};
-use crate::speech_server::{BROKEN, SpeechServer};
+use crate::speech_server::BROKEN;
 
 /// The folder of the command. The code of the project does not reach it.
 #[derive(Clone)]
@@ -159,26 +157,6 @@ impl Checking {
         Err(Diagnostic::error(message).code("wrong-language"))
     }
 
-    /// The voices that speak `videos`: those of aula, and those of the speech server when a video names one of them. It stops
-    /// before the first sentence when a voice is not there.
-    fn cloud_voices(
-        &self,
-        videos: &[Written],
-        server: Option<&SpeechServer>,
-    ) -> Result<Vec<ServerVoice>, Failed> {
-        let mut ids = videos.iter().flat_map(|video| video.listed.voices());
-        let voices = match server {
-            Some(server) if needs_speech_server(&mut ids) => server.voices()?,
-            _ => vec![],
-        };
-        let voices = cloud_voices(self.project.declared.json.language, voices);
-        let wrong: Vec<_> = videos
-            .iter()
-            .filter_map(|Written { listed, .. }| not_on_cloud(&listed.id, listed.voices(), &voices))
-            .collect();
-        if wrong.is_empty() { Ok(voices) } else { Err(Failed::Problems(wrong)) }
-    }
-
     /// The end of a build whose sentences are not all spoken: `failed` has the reason. A sentence that is spoken stays in the
     /// asset cache.
     fn unspoken(
@@ -225,14 +203,8 @@ impl Checking {
         }
 
         self.begins(BuildStep::Speak)?;
-        let server = command.narrator_url.as_deref();
-        let server = server.map(|url| SpeechServer::new(url, self.first.clone(), self.own.clone()));
-        let (server, cache) = (server.transpose()?, self.speech_cache()?);
-        let voices = self.cloud_voices(&videos, server.as_ref()).and_then(|voices| {
-            self.speak(&videos, &voices, server.as_ref(), &cache)?;
-            Ok(voices)
-        });
-        let voices = match voices {
+        let (server, cache) = (self.speech_server(command)?, self.speech_cache()?);
+        let voices = match self.speak_videos(&videos, server.as_ref(), &cache) {
             Err(failed @ Failed::Problems(_)) => return self.unspoken(&out, warnings, failed),
             voices => voices?,
         };
