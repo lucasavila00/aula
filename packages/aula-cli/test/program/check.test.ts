@@ -89,7 +89,7 @@ test(
   "a file that does not load is an error at its import, and the other videos are checked",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "good"];
+    const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "pair", "good"];
     await using loaded = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
@@ -126,6 +126,14 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       }),
       "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./card.js" }',
       "node_modules/a-kit/card.js": 'export const card = () => {\n  throw new Error("the card failed");\n};\n',
+      // A chapter can import another one. The module of a video can import only a type of a chapter: that loads nothing.
+      "pair/index.ts": videoModule("pair", {
+        head: 'import { Size } from "./chapter.ts";\nexport const size: Size = 1;',
+        fields: "",
+        chapters: '() => import("./chapter.ts"), () => import("./next.ts")',
+      }),
+      "pair/chapter.ts": `export type Size = number;\n${CHAPTER}`,
+      "pair/next.ts": `import first from "./chapter.ts";\nexport const id = first.id;\n${CHAPTER.replace('"one"', '"two"')}`,
       "good/index.ts": videoModule("good", ONE_CHAPTER),
       "good/chapter.ts": CHAPTER,
     });
@@ -156,10 +164,15 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       node_modules/a-kit/card.js
         2:9 error[thrown]: the card failed
       kit: 1 error, 0 warnings, 0 open moves, 0 notes
+      pair/chapter.ts
+        12:9 warning[test-warning]: a warning of a move
+      pair/next.ts
+        13:9 warning[test-warning]: a warning of a move
+      pair: 0 errors, 2 warnings, 0 open moves, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
       good: 0 errors, 1 warning, 0 open moves, 0 notes
-      project: 8 videos, 6 errors, 4 warnings, 0 open moves, 0 notes
+      project: 9 videos, 6 errors, 6 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
       "
