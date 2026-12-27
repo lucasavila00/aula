@@ -1,5 +1,5 @@
 // Writes the output of ONNX Runtime that crates/aula-site/tests/voice_releases.rs compares the engine with:
-// `<release>.f32` beside that test, which has the form of the file. Run it for each new release of the Spanish
+// `<release>.f32` beside that test, which has the form of the file. Run it for each new release of the English
 // voice, commit the new file and delete the old one:
 //
 //   node packages/tts-tests/scripts/onnx-output.ts
@@ -16,16 +16,16 @@ import * as ort from "onnxruntime-web";
 
 import { levels } from "../src/mel.ts";
 
-const RELEASE = "v0.0.5-es-419";
+const RELEASE = "v0.0.14-george";
 /** The SHA-256 of the ONNX export of the release. */
-const MODEL = "8bba75d427d1bfaf7ebb301b8ff79bc7e6b8a6bdf232d7f118887fa770edcfb5";
+const MODEL = "3eeed1d2c106901af0dd71eedd067d7575520d6e944c2f3fb0e7d26072e0c4b7";
 
-/** The phonemes of "¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!", the cue of the
- * test. */
-const PHONEMES = "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!";
+/** The phonemes of "Why does the move wait? It starts on the first word of its say, and not before.", the cue of the test. */
+const PHONEMES = "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.";
 
-/** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts). */
-const SPECTRUM = "/out/Add_output_0";
+/** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts):
+ * the input of the split into its three parts. */
+const SPECTRUM = "/Add_752_output_0";
 
 /** A protobuf field with bytes. */
 const field = (id: number, body: readonly number[]): number[] => [(id << 3) | 2, body.length, ...body];
