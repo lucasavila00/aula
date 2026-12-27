@@ -299,10 +299,10 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
 | --- | --- | --- |
 | `cache.<setting>` | The limits of a folder of [the asset cache](#the-size-of-the-asset-cache). An entry needs the two numbers. `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. | The numbers of the table of the asset cache |
 | `limits.speechRequestsAtOnce` | The sentences that a command asks of [the speech server](#a-voice-that-is-not-of-aula) at the same time. It is a whole number of 1 or more. | 8 |
-| `limits.maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. | 4 |
+| `limits.maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. When the computer or its container has less memory, that number is the limit. | 4 |
 
 - The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
-- With less memory, aula does less work at the same time, and is slower. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
+- With less memory, aula does less work at the same time, and is slower. Work that is larger than the limit is the error `not-enough-memory`, for example a video at 2160 in 1 GB. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
 - A change needs no restart. A wrong file stops each command, with an error that names the setting.
 
 ## Diagnostics

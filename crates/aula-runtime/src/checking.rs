@@ -51,8 +51,9 @@ use self::running::Ran;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
+use crate::gate::MORE;
 use crate::host::{Either, Failure, files_of, look, serve};
-use crate::isolates::{Pool, Stepped};
+use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
 use crate::load::{FullGraph, Hash, Modules};
 use crate::order::{Layer, Order};
 use crate::outside::{First, keep_function, on_thread};
@@ -717,6 +718,10 @@ impl Checking {
         command: &Command,
         cloud: Option<Out>,
     ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
+        // The steps of the chapters have no error of their own for this.
+        if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, MORE) {
+            return (Err(problem.into()), vec![]);
+        }
         self.graph =
             needs_all(command).then(|| FullGraph::new(Arc::clone(&self.project.loader.graph)));
         if let Some(out) = cloud {
