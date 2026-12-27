@@ -76,7 +76,7 @@ function Closing({
   readonly state: ListedIssue["state"];
 }) {
   if (state.kind === "closed") {
-    return <Answer capabilities={capabilities} address={address} answer={state.answer} time={state.time} />;
+    return <Answer capabilities={capabilities} address={address} answer={state.answer} time={state.time} ofProject />;
   }
   return state.drafts.map(({ branch, name }) => (
     <p key={branch} className="m-0">

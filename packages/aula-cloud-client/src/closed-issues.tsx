@@ -1,8 +1,8 @@
 // The closed issues of a video. One button shows them after the open ones, and each has what closed it. The list only
 // shows: nobody writes on a closed issue.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Text } from "@cloudflare/kumo";
-import { useAction } from "aula-inertia/react";
+import { Badge, Button, Link, Text } from "@cloudflare/kumo";
+import { Link as InertiaLink, useAction } from "aula-inertia/react";
 import { type ReactNode, type Ref, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -97,18 +97,21 @@ export function ListHead({
   );
 }
 
-/** What closed an issue: a person with an answer, or the publish of a draft. */
+/** What closed an issue: a person with an answer, or the version of a draft. */
 export function Answer({
   capabilities,
   address,
   answer,
   time,
+  ofProject,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
   readonly answer: IssueAnswer;
   /** The time of the close. */
   readonly time: string;
+  /** In the list of a project: the text names the draft too. */
+  readonly ofProject: boolean;
 }) {
   return (
     <div className={`mt-1 text-[14px] ${BELOW}`}>
@@ -116,9 +119,29 @@ export function Answer({
         <MessageText text={answer.text} said={{ person: answer.person, platform: "web", time }} did="closed it" />
       ) : (
         <p className="m-0 text-kumo-default">
-          Closed by the draft{" "}
-          <DraftLink capabilities={capabilities} address={address} branch={answer.branch} name={answer.name} />, version{" "}
-          {String(answer.version)}{" "}
+          {ofProject ? (
+            <>
+              The draft{" "}
+              <DraftLink capabilities={capabilities} address={address} branch={answer.branch} name={answer.name} />{" "}
+              fixed it in{" "}
+            </>
+          ) : (
+            "Fixed in "
+          )}
+          <Link
+            variant="plain"
+            // Above the link of the whole row (`WHOLE_ROW`).
+            className="relative"
+            render={
+              <InertiaLink
+                capabilities={capabilities}
+                to="/projects/{address}/history/{version}"
+                params={{ address, version: answer.version }}
+              />
+            }
+          >
+            version {String(answer.version)}
+          </Link>{" "}
           <span className="text-[13px] text-kumo-subtle">
             ·{" "}
             <time dateTime={time} title={shortTime(time)}>
@@ -156,7 +179,7 @@ export function ClosedRow({
       below={
         <div className="flex flex-col gap-1">
           {place == null ? <p className="m-0">{oldParagraph(issue)}</p> : <GoTo place={place} video={video} />}
-          <Answer capabilities={capabilities} address={address} answer={answer} time={closed} />
+          <Answer capabilities={capabilities} address={address} answer={answer} time={closed} ofProject={false} />
         </div>
       }
     />
