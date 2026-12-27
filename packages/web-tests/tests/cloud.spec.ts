@@ -156,7 +156,7 @@ const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `L
  * Gives why the page refused it, or null. */
 async function publishAs(
   session: string,
-  draft: { address: string; branch: string; commit: string; base: string | null },
+  draft: { address: string; branch: string; commit: string; base: string | null | undefined },
 ): Promise<string | null | undefined> {
   const answer = await actionAs(session, "/actions/draft/publish", "POST", draft);
   if (answer.status === 303) return null;
