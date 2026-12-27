@@ -64,8 +64,33 @@ impl cached_dag::Node for PictureNode {
 | The caller gives no memory and no layer. | Two callers can then not give two sizes for the same work. |
 | A node ends by itself. | Until then it has its core and its memory. |
 | A process has one `Queue`, and each command has one `Runner`. | Two queues count the memory two times. |
+| A run whose nodes use workers calls `end_workers` at its end. | A worker that waits for a node keeps its memory. |
 
 A node that is larger than the whole budget is the error `TooLarge`, at once. Each other node that is ready starts in the end.
+
+### The workers
+
+Some nodes need a value that takes long to make and that stays on one thread, for example an interpreter with its loaded code.
+For these nodes, `Node::in_worker` is true. The caller sees no difference: it is the same call of `runner.run`.
+
+| | A node on a thread of its own | A node in a worker |
+| --- | --- | --- |
+| What runs it | `Node::run` | `Node::work`, which is the whole life of the worker: it makes the value, and then does one node after the other |
+| Its memory | `memory`, from its start to its end | `memory` is that of the worker, as long as the worker lives. The node adds nothing. |
+
+```rust
+fn work(worker: &Worker<Self>, context: &Context) -> Result<(), Failed> {
+    let mut interpreter = Interpreter::new(&context.code)?;
+    while let Some(node) = worker.next() {
+        worker.made(Ok(Output::Text(interpreter.call(node)?)), true);
+    }
+    Ok(())
+}
+```
+
+- A node goes directly to one worker of its run: to one that waits for a node, or to a new one.
+- An error of `work` is the error of the node that runs. The next node gets a new worker.
+- `next` gives `None` when the run ended, or when another node needs the memory of the worker.
 
 ### How to build a graph
 

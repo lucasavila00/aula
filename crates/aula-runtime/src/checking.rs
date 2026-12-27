@@ -53,9 +53,9 @@ use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_js
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
-use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
+use crate::isolates::{ISOLATE_MEMORY, Stepped};
 use crate::load::{FullGraph, Hash, Modules};
-use crate::nodes::{Layer, MORE, Place, Runner, guarded, too_large};
+use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
@@ -67,7 +67,6 @@ pub struct Checking {
     first: First,
     /// The kept function that does a `ProjectStep`.
     steps: u32,
-    pool: Arc<Pool>,
     project: Arc<Project>,
     /// All the files of the project, for a command whose results other commands can use.
     graph: Option<FullGraph>,
@@ -238,13 +237,11 @@ impl Checking {
         let steps = keep_function(scope, steps);
         let state = State::of(scope);
         let closed = || "no project is open".to_owned();
-        let pool = state.isolates.as_ref().map(|one| Arc::clone(&one.0)).ok_or_else(closed)?;
         let project = state.project.get().cloned().ok_or_else(closed)?;
         let narrator = narrator(state)?;
         Ok(Self {
             first: First::of(state),
             steps,
-            pool,
             runner: narrator.runner.clone(),
             narrator,
             files: Arc::clone(&state.files),
@@ -414,7 +411,7 @@ impl Checking {
         let id = selected.one()?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
-        let steps = Steps::new(&self.pool, &video.id, Layer::Check, Place::default(), None);
+        let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), ..) = made?;
@@ -621,7 +618,7 @@ impl Checking {
             };
             let (first, video) = (self.first.clone(), id.clone());
             let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
-            let steps = Steps::new(&self.pool, id, Layer::Check, place, Some(working));
+            let steps = Steps::new(&self.runner, id, place, Some(working));
             let made = guarded(async {
                 let plan = run_targets(loaded.last_chapter(), given)?;
                 let keeps = match build {

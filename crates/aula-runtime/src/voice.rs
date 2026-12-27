@@ -303,19 +303,21 @@ impl Narrator {
         call: &VoiceCall,
     ) -> Result<Self, Failure> {
         let voice = Arc::new(Voice::new(state, call));
+        let closed = || "only the first isolate of a run has a voice".to_owned();
+        let isolate = Arc::clone(&state.isolates.as_ref().ok_or_else(closed)?.start);
         let context = Context {
             files: Arc::clone(&state.files),
             stop: Arc::clone(&state.programs.0),
-            of_project: Some(OfProject { project, voice: Arc::clone(&voice) }),
+            of_project: Some(OfProject { project, voice: Arc::clone(&voice), isolate }),
         };
+        let files = lock_files(&state.hosted.files);
+        let runner = Runner::new(&state.kept.queue, state.own.run, files, context);
+        if let Some(isolates) = &mut state.isolates {
+            isolates.runner = Some(runner.clone());
+        }
         Ok(Self {
             voice,
-            runner: Runner::new(
-                &state.kept.queue,
-                state.own.run,
-                lock_files(&state.hosted.files),
-                context,
-            ),
+            runner,
             g2p: hosted::begin(state, call.g2p())?,
             weights: hosted::begin(state, call.weights())?,
             turns: Arc::new(Semaphore::new(state.kept.queue.places())),
