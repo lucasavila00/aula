@@ -23,7 +23,7 @@ use crate::music::{Bed, Channel, Chapter};
 
 /// The gain of the mix, in decibels: the layer `Headroom`, on the sum of the two channels. The loud vowels of a voice of
 /// aula, with the music under them, have a true peak over 0 dBTP. At this gain, the true peak of a video is -1 dBTP or
-/// lower (ITU-R BS.1770, issue #824): `packages/dev-scripts/test/true-peak.test.ts`.
+/// lower (ITU-R BS.1770, issue #824): `crates/aula-narration/tests/with_models/music.rs`.
 pub const GAIN_DB: f64 = -2.0;
 
 /// The sound of one cue: its first sample in the chapter, and its samples, at the rate of the

@@ -256,9 +256,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
 
   packages/aula-player:
     dependencies:
@@ -460,9 +457,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
