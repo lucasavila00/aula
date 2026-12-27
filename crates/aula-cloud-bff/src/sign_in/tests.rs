@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::projects::Owner;
+use aula_cloud_store::projects::{Address, Owner};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use serde_json::{Value, json};
@@ -18,8 +18,9 @@ use crate::oauth::authorize::tests::{
     give, install, new_key, open, register, send,
 };
 use crate::pages::tests::ana;
-use crate::server::router;
+use crate::server::{Server, router};
 use crate::session::parameter;
+use crate::spaces::tests::{acme, space};
 
 /// The commit of the build that `start` makes, and a file of its site.
 const COMMIT: &str = "0123456701234567012345670123456701234567";
@@ -44,7 +45,7 @@ struct Keys {
 const KEYS: [&str; 7] = ["page", "visit", "file", "mcp", "token", "git", "card"];
 
 /// A page that needs a sign-in.
-const PAGE: &str = "/projects/finance";
+const PAGE: &str = "/acme/projects/finance";
 
 /// The path of a URL of the app.
 fn path_of(url: &str) -> String {
@@ -54,7 +55,7 @@ fn path_of(url: &str) -> String {
 
 /// Signs in to the web app: the cookie. `cookies` are those that the browser has.
 async fn browser(server: &Arc<Server>, cookies: &str) -> String {
-    let login = open(server, "/login", "").await;
+    let login = open(server, "/acme/login", "").await;
     let cookies = format!("{}; {cookies}", login.cookies);
     let done = open(server, &callback_url(&login, &random_code()), &cookies).await;
     assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
@@ -63,7 +64,7 @@ async fn browser(server: &Arc<Server>, cookies: &str) -> String {
 
 /// Asks for **Sign out**.
 async fn sign_out(server: &Arc<Server>, session: &str) -> Got {
-    let request = Request::post("/actions/sign-out")
+    let request = Request::post("/acme/actions/sign-out")
         .header(header::HOST, "app.test")
         .header(header::ORIGIN, "http://app.test")
         .header(header::COOKIE, session)
@@ -87,7 +88,7 @@ async fn chat(server: &Arc<Server>, client: &str) -> (String, String) {
         ("code", &done.parameter("code").unwrap()),
         ("code_verifier", VERIFIER),
     ];
-    tokens(&give(server, "/token", "", form(&fields)).await)
+    tokens(&give(server, "/acme/token", "", form(&fields)).await)
 }
 
 fn tokens(got: &Got) -> (String, String) {
@@ -130,13 +131,19 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server.store.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
+        let finance = server
+            .store
+            .owner(&server.acme().await, "finance")
+            .await
+            .unwrap()
+            .and_then(Owner::open)
+            .unwrap();
         let site = sqlx::query_scalar("SELECT site FROM builds");
         let site: String = site.fetch_one(&server.store.database).await.unwrap();
         Self {
             ids: [web, mcp],
             session,
-            card: path_of(&card_url(server, mcp, &site, PICTURE).unwrap()),
+            card: path_of(&card_url(server, &*server.member(mcp).await, &site, PICTURE).unwrap()),
             client,
             access,
             refresh,
@@ -155,14 +162,14 @@ impl Keys {
                 .header("x-inertia", "true")
                 .header("x-inertia-version", "1.10.0")
                 .body(Body::empty()),
-            "file" => on_app(&format!("/s/{}/{PICTURE}", self.site))
+            "file" => on_app(&format!("/acme/s/{}/{PICTURE}", self.site))
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
             "card" => on_app(&self.card).body(Body::empty()),
             "mcp" => {
                 let body =
                     json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
-                Request::post("/mcp")
+                Request::post("/acme/mcp")
                     .header(header::HOST, "app.test")
                     .header(header::AUTHORIZATION, format!("Bearer {}", self.access))
                     .header(header::ACCEPT, "application/json, text/event-stream")
@@ -175,9 +182,9 @@ impl Keys {
                     ("client_id", &*self.client),
                     ("refresh_token", &self.refresh),
                 ];
-                return give(server, "/token", "", form(&fields)).await;
+                return give(server, "/acme/token", "", form(&fields)).await;
             }
-            "git" => on_app("/git/finance.git/info/refs?service=git-upload-pack")
+            "git" => on_app("/acme/git/finance.git/info/refs?service=git-upload-pack")
                 .header(header::AUTHORIZATION, format!("Bearer {}", self.git))
                 .body(Body::empty()),
             other => panic!("no key {other}"),
@@ -202,7 +209,7 @@ impl Keys {
         assert_eq!(got.status, status, "{key}: {}", got.body);
         assert!(got.body.contains(body), "{key}: {}", got.body);
         if key == "page" {
-            assert_eq!(got.location.unwrap().query(), Some("next=%2Fprojects%2Ffinance"));
+            assert_eq!(got.location.unwrap().query(), Some("next=%2Facme%2Fprojects%2Ffinance"));
         }
     }
 
@@ -237,7 +244,13 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
     let finance = aula_cloud_store::projects::Address::parse("finance").unwrap();
-    assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
+    assert!(
+        install
+            .server
+            .create_project(&install.server.acme().await, &finance, "finance", Actor::web(&ana()))
+            .await
+            .unwrap()
+    );
     install.passed("ana/bonds", COMMIT, "2026-12-01T10:00:00.000Z", json!([])).await;
     let text = "the picture of bonds";
     install.stores_file("a.svg", text).await;
@@ -252,7 +265,7 @@ async fn each_key_gets_each_answer_of_the_issuer() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let down = format!("{} is down: try again", server.settings.oidc_issuer_url);
+    let down = format!("{} is down: try again", server.settings.spaces[0].provider.issuer);
     let log = "aula-cloud failed: its log has the error";
 
     for key in KEYS {
@@ -344,7 +357,7 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         let got = open(server, PAGE, &session).await;
         assert_eq!(got.status, status, "{}", got.body);
         // The home page has an answer for a person whose sign-in ended.
-        let home = open(server, "/", &session).await;
+        let home = open(server, "/acme", &session).await;
         assert_eq!(home.status, if status == 302 { 200 } else { status }, "{}", home.body);
         assert_eq!(home.body.contains(r#""component":"Welcome""#), status == 302, "{}", home.body);
         *issuer.says.lock().unwrap() = Says::Yes;
@@ -363,10 +376,10 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
     pass(server, 3600).await;
     *issuer.key.lock().unwrap() = new_key("next");
     *issuer.down.lock().unwrap() = true;
-    server.discovery.pass(Duration::from_secs(5)).await;
+    server.authentication.discoveries.pass(Duration::from_secs(5)).await;
     assert_eq!(open(server, PAGE, &session).await.status, DOWN);
     *issuer.down.lock().unwrap() = false;
-    server.discovery.pass(Duration::from_secs(5)).await;
+    server.authentication.discoveries.pass(Duration::from_secs(5)).await;
     ask_again(server).await;
     assert_eq!(open(server, PAGE, &session).await.status, StatusCode::OK);
 }
@@ -446,7 +459,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     // The person of `install`, and the new sign-in.
     assert_eq!(count(server, "sign_ins").await, 2);
     assert_eq!(count(server, "git_tokens").await, 0);
-    server.end(newest(server).await).await.unwrap();
+    server.authentication.end(newest(server).await).await.unwrap();
     assert_eq!(open(server, PAGE, &session).await.status, StatusCode::FOUND);
     browser(server, "").await;
     assert!(newest(server).await > last + 1);
@@ -484,13 +497,8 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
 
     // The refresh token of another person does not open in this row.
     pass(server, 3600).await;
-    sqlx::raw_sql(
-        "INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com')",
-    )
-    .execute(&server.store.database)
-    .await
-    .unwrap();
-    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = $1")
+    server.add_person("acme", "bob", "bob@example.com").await;
+    sqlx::query("UPDATE sign_ins SET subject = 'bob' WHERE id = $1")
         .bind(keys.ids[1])
         .execute(&server.store.database)
         .await
@@ -504,7 +512,9 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     let install = start(&issuer).await;
     let server = &install.server;
     let secret = &server.settings.token_signing_secret;
-    let login = open(server, "/login?next=%2Fv%2F3q2-7wAAECk0NTY3ODkxMg%3Fat%3Dloans.2", "").await;
+    let login =
+        open(server, "/acme/login?next=%2Facme%2Fv%2F3q2-7wAAECk0NTY3ODkxMg%3Fat%3Dloans.2", "")
+            .await;
     let url = callback_url(&login, "a");
     let state = login.parameter("state").unwrap();
     let (name, sealed) = login.cookies.split_once('=').unwrap();
@@ -513,7 +523,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     late["expires_at"] = json!(crate::session::now().unwrap());
     for cookie in [
         format!("{state}.verifier./"),
-        open(server, "/login", "").await.cookies.split_once('=').unwrap().1.to_owned(),
+        open(server, "/acme/login", "").await.cookies.split_once('=').unwrap().1.to_owned(),
         sealed::seal_value("another secret", Use::Login, &state, &value).unwrap(),
         sealed::seal_value(secret, Use::SignIn, &state, &value).unwrap(),
         sealed::seal_value(secret, Use::Login, &state, &late).unwrap(),
@@ -525,7 +535,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
 
     let done = open(server, &url, &login.cookies).await;
     let link = done.location.unwrap();
-    assert_eq!((link.path(), link.query()), ("/v/3q2-7wAAECk0NTY3ODkxMg", Some("at=loans.2")));
+    assert_eq!((link.path(), link.query()), ("/acme/v/3q2-7wAAECk0NTY3ODkxMg", Some("at=loans.2")));
     assert_eq!(*issuer.asked.lock().unwrap(), 1);
 }
 
@@ -534,9 +544,9 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let again = format!("{} is down: try again", server.settings.oidc_issuer_url);
+    let again = format!("{} is down: try again", server.settings.spaces[0].provider.issuer);
     let session = browser(server, "").await;
-    let login = open(server, "/login", "").await;
+    let login = open(server, "/acme/login", "").await;
     let client = register(server).await;
     let (handle, cookies) = consent_page(server, &client).await;
     let allowed = answer(server, &handle, &cookies, "allow").await;
@@ -552,8 +562,8 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     *issuer.says.lock().unwrap() = Says::Yes;
 
     *issuer.down.lock().unwrap() = true;
-    server.discovery.pass(Duration::from_secs(5 * 60)).await;
-    down(open(server, "/login", "").await);
+    server.authentication.discoveries.pass(Duration::from_secs(5 * 60)).await;
+    down(open(server, "/acme/login", "").await);
     down(open(server, &callback_url(&login, "a"), &login.cookies).await);
     down(answer(server, &handle, &cookies, "allow").await);
     down(open(server, &callback_url(&allowed, "b"), &allowed.cookies).await);
@@ -563,17 +573,17 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
 
     // The same sign-ins work when the issuer is up again.
     *issuer.down.lock().unwrap() = false;
-    server.discovery.pass(Duration::from_secs(5)).await;
+    server.authentication.discoveries.pass(Duration::from_secs(5)).await;
     for (sign_in, code) in [(&login, "a"), (&allowed, "b")] {
         let done = open(server, &callback_url(sign_in, code), &sign_in.cookies).await;
         assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
     }
 
     // A wrong issuer in the settings is not down.
-    let wrong = format!("{}/wrong", server.settings.oidc_issuer_url);
+    let wrong = format!("{}/wrong", server.settings.spaces[0].provider.issuer);
     let install =
-        crate::pages::tests::Install::with(|settings| settings.oidc_issuer_url = wrong).await;
-    let failed = open(&install.server, "/login", "").await;
+        crate::pages::tests::Install::with(|settings| settings.spaces = vec![acme(&wrong)]).await;
+    let failed = open(&install.server, "/acme/login", "").await;
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
 }
 
@@ -584,10 +594,10 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     let server = &install.server;
 
     // The browser has the cookies of the two sign-ins. Each tab comes back to its page.
-    let first = open(server, "/login?next=%2Ffinance", "").await;
-    let second = open(server, "/login?next=%2Factivity", "").await;
+    let first = open(server, "/acme/login?next=%2Facme%2Ffinance", "").await;
+    let second = open(server, "/acme/login?next=%2Facme%2Factivity", "").await;
     let cookies = format!("{}; {}", first.cookies, second.cookies);
-    for (login, page) in [(&first, "/finance"), (&second, "/activity")] {
+    for (login, page) in [(&first, "/finance"), (&second, "/acme/activity")] {
         let done = open(server, &callback_url(login, &random_code()), &cookies).await;
         assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
         assert_eq!(done.location.unwrap().path(), page);
@@ -597,7 +607,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
     // browser comes back to the page of the button.
     let action = |page: Option<&str>| {
-        let request = Request::post("/actions/code-mode")
+        let request = Request::post("/acme/actions/code-mode")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header("x-inertia", "true")
@@ -609,9 +619,12 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
         router(server).oneshot(request.body(Body::from(r#"{"codeMode":true}"#)).unwrap())
     };
     for (page, next) in [
-        (Some("http://app.test/projects/finance/drafts?page=2"), "/projects/finance/drafts?page=2"),
-        (Some("http://other.test/projects/finance"), "/"),
-        (None, "/"),
+        (
+            Some("http://app.test/acme/projects/finance/drafts?page=2"),
+            "/acme/projects/finance/drafts?page=2",
+        ),
+        (Some("http://other.test/acme/projects/finance"), "/acme"),
+        (None, "/acme"),
     ] {
         let answer = action(page).await.unwrap();
         assert_eq!(answer.status(), StatusCode::CONFLICT);
@@ -631,7 +644,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let install = start(&issuer).await;
     let server = &install.server;
     let bar = async |session: &str| {
-        let keys = Request::get("/activity")
+        let keys = Request::get("/acme/activity")
             .header(header::HOST, "app.test")
             .header(header::COOKIE, session)
             .header("x-inertia", "true")
@@ -670,7 +683,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     // With no email, there is no sign-in: not of a browser, and not of a client.
     *issuer.email.lock().unwrap() = None;
     let sign_ins = count(server, "sign_ins").await;
-    let login = open(server, "/login", "").await;
+    let login = open(server, "/acme/login", "").await;
     let (handle, cookies) = consent_page(server, &register(server).await).await;
     let allowed = answer(server, &handle, &cookies, "allow").await;
     for step in [login, allowed] {
@@ -679,4 +692,91 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
         assert!(got.body.contains("gave no email for this person"), "{}", got.body);
     }
     assert_eq!(count(server, "sign_ins").await, sign_ins);
+}
+
+/// Two spaces with two issuers, which give the same subject and the same email.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_opens_only_the_spaces_of_its_provider() {
+    let (of_acme, of_beta) = (Provider::start().await, Provider::start().await);
+    let install = crate::pages::tests::Install::with(|settings| {
+        let mut beta = space("beta", &of_beta.url, "aula");
+        beta.forced_admin = "boss@example.com".to_owned();
+        settings.spaces = vec![acme(&of_acme.url), beta];
+    })
+    .await;
+    let server = &install.server;
+    let project = Address::parse("finance").unwrap();
+    let id = server.acme().await;
+    assert!(server.create_project(&id, &project, "Finance", Actor::web(&ana())).await.unwrap());
+    let status = async |path: &str, cookies: &str| open(server, path, cookies).await.status;
+
+    let client = register(server).await;
+    let (access, refresh) = chat(server, &client).await;
+    let acme = browser(server, "").await;
+    assert_eq!(status("/acme", &acme).await, StatusCode::OK);
+    assert_eq!(open(server, "/beta", &acme).await.location.unwrap().path(), "/beta/login");
+    let login = open(server, "/beta/login", &acme).await;
+    assert!(login.location.as_ref().unwrap().as_str().starts_with(&of_beta.url));
+    let done = open(server, &callback_url(&login, &random_code()), &login.cookies).await;
+    assert_eq!(done.location.as_ref().unwrap().path(), "/beta");
+    // The browser has the two sign-ins, and there are two accounts.
+    let both = format!("{acme}; {}", done.cookies);
+    for space in ["/acme", "/beta"] {
+        assert_eq!(status(space, &both).await, StatusCode::OK, "{space}");
+    }
+    assert_eq!(count(server, "people").await, 2);
+    let admins = async |space: &str| {
+        let page = open(server, &format!("/{space}/narration-urls"), &both).await;
+        page.status
+    };
+    assert_eq!(admins("acme").await, StatusCode::OK);
+    assert_eq!(admins("beta").await, StatusCode::FORBIDDEN);
+
+    // The agent of the one space is no agent of the other.
+    let initialize = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
+    for (space, expected) in [("acme", StatusCode::OK), ("beta", StatusCode::UNAUTHORIZED)] {
+        let request = Request::post(format!("/{space}/mcp"))
+            .header(header::HOST, "app.test")
+            .header(header::AUTHORIZATION, format!("Bearer {access}"))
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(initialize.to_string()));
+        let answer = router(server).oneshot(request.unwrap()).await.unwrap();
+        assert_eq!(answer.status(), expected, "{space}");
+        let app = format!("http://app.test/{space}");
+        if expected == StatusCode::UNAUTHORIZED {
+            let asks = answer.headers()[header::WWW_AUTHENTICATE].to_str().unwrap();
+            let resource = "http://app.test/.well-known/oauth-protected-resource/beta/mcp";
+            assert!(asks.contains(resource), "{asks}");
+        }
+        let document = async |path: String| {
+            let document = open(server, &format!("/.well-known/{path}"), "").await;
+            serde_json::from_str::<Value>(&document.body).unwrap()
+        };
+        let resource = document(format!("oauth-protected-resource/{space}/mcp")).await;
+        let expected = json!([format!("{app}/mcp"), [app]]);
+        assert_eq!(json!([resource["resource"], resource["authorization_servers"]]), expected);
+        let issuer = document(format!("oauth-authorization-server/{space}")).await;
+        let links = ["issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint"];
+        let of_space = ["", "/authorize", "/token", "/register"].map(|end| format!("{app}{end}"));
+        assert_eq!(json!(links.map(|link| &issuer[link])), json!(of_space));
+    }
+    let renew = form(&[
+        ("grant_type", "refresh_token"),
+        ("client_id", &client),
+        ("refresh_token", &refresh),
+    ]);
+    let refused = give(server, "/beta/token", "", renew.clone()).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
+    assert_eq!(give(server, "/acme/token", "", renew).await.status, StatusCode::OK);
+
+    // A provider that is down, or says no, closes only its space.
+    pass(server, DAY).await;
+    *of_beta.says.lock().unwrap() = Says::This(503, "");
+    assert_eq!(status("/beta", &both).await, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(status("/acme", &both).await, StatusCode::OK);
+    ask_again(server).await;
+    *of_beta.says.lock().unwrap() = Says::This(400, r#"{"error":"invalid_grant"}"#);
+    assert_eq!(status("/beta", &both).await, StatusCode::FOUND);
+    assert_eq!(status("/acme", &both).await, StatusCode::OK);
 }

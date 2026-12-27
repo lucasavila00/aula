@@ -15,11 +15,13 @@ use tokio::sync::watch;
 
 use crate::answer::{Failure, text};
 use crate::git_build::GitBuild;
-use crate::issuer::Discovery;
+use crate::issuer::Discoveries;
 use crate::memory::Memory;
 use crate::pages::WebApp;
 use crate::routes::Routes;
 use crate::settings::Settings;
+use crate::sign_in::Authentication;
+use crate::spaces::StaticSpaceManager;
 use crate::web_app;
 
 /// What a route needs of the install.
@@ -31,12 +33,12 @@ pub struct Server {
     pub memory: Memory,
     /// The git + build server.
     pub git: GitBuild,
-    /// The network.
-    pub http: Client,
+    /// Who has a sign-in. Only the guard asks it (`levels.rs`).
+    pub authentication: Arc<Authentication>,
+    /// The spaces, and who is in each one.
+    pub spaces: StaticSpaceManager,
     /// The network, for the files of aula's CDN: a redirect goes on.
     pub cdn: Client,
-    /// What the issuer says of itself.
-    pub discovery: Discovery,
     pub web_app: web_app::WebApp,
     /// Whether the server stops: no request waits for a build.
     pub stopping: watch::Sender<bool>,
@@ -56,14 +58,22 @@ impl Server {
             token: store.s2s_token().await?,
             contract: aula_cloud_s2s_contract::contract(),
         };
+        let authentication = Authentication {
+            database: store.database.clone(),
+            http: client().redirect(Policy::none()).build()?,
+            app: settings.app_url.url.clone(),
+            secret: settings.token_signing_secret.clone(),
+            discoveries: Discoveries::default(),
+        };
+        let spaces = StaticSpaceManager::open(&store, &settings.spaces).await?;
         Ok(Arc::new(Self {
+            authentication: Arc::new(authentication),
+            spaces,
             settings,
             store,
             memory: Memory::default(),
             git,
-            http: client().redirect(Policy::none()).build()?,
             cdn: client().build()?,
-            discovery: Discovery::default(),
             web_app,
             stopping: watch::Sender::new(false),
         }))
