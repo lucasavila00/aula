@@ -55,8 +55,8 @@ function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavi
   onNavigate(href);
 }
 
-/** The link to the level above the page: "‹ Projects", or "‹ Project" and the name of the project. A
- * long name is cut. */
+/** The link to the level above the page: "‹ Your organizations", "‹ Projects", or "‹ Project" and the name of the
+ * project. A long name is cut. */
 function Up({
   up,
   archived,
@@ -70,7 +70,7 @@ function Up({
     >
       <CaretLeftIcon aria-hidden="true" className="size-4 flex-none" />
       {up.project == null ? (
-        <span className="font-semibold">Projects</span>
+        <span className="font-semibold">{up.href === "/" ? "Your organizations" : "Projects"}</span>
       ) : (
         <span className="flex min-w-0 items-center gap-x-1.5 upto640:flex-col upto640:items-start">
           <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">
@@ -223,8 +223,6 @@ function Profile({
   readonly onAbout: () => void;
 }) {
   if (data.user == null) {
-    // A page of no space has no link to sign in.
-    if (data.signIn == null) return null;
     return (
       <LinkButton variant="ghost" href={data.signIn}>
         Sign in
@@ -249,13 +247,15 @@ function Profile({
             <DropdownMenu.Separator />
             <AppearanceItems capabilities={capabilities} />
             <DropdownMenu.Separator />
-            <DropdownMenu.CheckboxItem
-              checked={data.codeMode}
-              closeOnClick={false}
-              onCheckedChange={(on) => onCodeModeChange?.(on)}
-            >
-              Code mode
-            </DropdownMenu.CheckboxItem>
+            {data.org != null && (
+              <DropdownMenu.CheckboxItem
+                checked={data.codeMode}
+                closeOnClick={false}
+                onCheckedChange={(on) => onCodeModeChange?.(on)}
+              >
+                Code mode
+              </DropdownMenu.CheckboxItem>
+            )}
             {data.level === "admin" && (
               <DropdownMenu.CheckboxItem
                 checked={data.showArchived}
@@ -265,7 +265,7 @@ function Profile({
                 Show archived projects
               </DropdownMenu.CheckboxItem>
             )}
-            <DropdownMenu.Separator />
+            {data.org != null && <DropdownMenu.Separator />}
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
             <DropdownMenu.Item onClick={() => onSignOut?.()}>Sign out</DropdownMenu.Item>
           </DropdownMenu.Popup>

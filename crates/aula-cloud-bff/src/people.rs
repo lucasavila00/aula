@@ -1,5 +1,5 @@
-//! The members of a space: the table `members`, and the page that lists them. `spaces.rs` writes a row when a person
-//! comes into the space for the first time.
+//! The members of an organization: the table `members`, and the page that lists them. `orgs.rs` writes a row when a person
+//! joins.
 
 use aula_cloud_contract::{Page, PersonRow};
 use aula_cloud_store::people::PersonId;
@@ -12,13 +12,12 @@ use crate::answer::Failure;
 use crate::levels::{Allowed, Level, Member, column};
 use crate::paging::{cursor_of, page};
 use crate::server::Server;
-use crate::spaces::SpaceManager as _;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
 
 impl Server {
-    /// The page at `cursor` of the persons in the space of `member`, in the order of their emails, or why there is none.
+    /// The page at `cursor` of the persons in the organization of `member`, in the order of their emails, or why there is none.
     pub async fn people(
         &self,
         member: &Member,
@@ -27,20 +26,25 @@ impl Server {
         let rows = sqlx::query!(
             r#"SELECT id, email, level, level_at,
                  (SELECT admins.email FROM people admins WHERE admins.id = level_by) AS level_by
-               FROM members JOIN people ON people.id = person WHERE space = $1 ORDER BY email, id"#,
-            member.space.id.key(),
+               FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id"#,
+            member.org.id.key(),
         )
         .fetch_all(&self.store.database)
         .await?;
+        let is_admin = |email: &str, level: &str| {
+            self.is_forced_admin(&member.org.id, email) || level == column(Level::Admin)
+        };
+        let admins = rows.iter().filter(|row| is_admin(&row.email, &row.level)).count();
         Ok(page(cursor, ROWS_OF_PAGE, rows.len(), |range| {
             let rows = rows.into_iter().skip(range.start).take(range.len()).map(|row| {
-                let forced = self.spaces.is_forced_admin(&member.space.id, &row.email);
-                let is_admin = forced || row.level == column(Level::Admin);
+                let forced = self.is_forced_admin(&member.org.id, &row.email);
+                let is_admin = is_admin(&row.email, &row.level);
                 PersonRow {
                     id: row.id,
                     level: if is_admin { Level::Admin } else { Level::Write },
                     email: row.email,
                     forced,
+                    last_admin: is_admin && admins == 1,
                     level_set: done_by(row.level_by, row.level_at).filter(|_| !forced),
                 }
             });
@@ -49,34 +53,49 @@ impl Server {
     }
 
     /// Gives the person `id` a level: the cursor of the page of `people` that has the person. The forced admin
-    /// keeps theirs.
+    /// keeps theirs, and so does the last admin.
     pub async fn set_level(&self, by: &Allowed, id: &str, level: Level) -> Result<String, Reply> {
+        let mut change = self.store.database.begin().await.map_err(Failure::from)?;
+        // One change of a level at a time: two admins cannot take the level of each other.
+        sqlx::query!("SELECT id FROM orgs WHERE id = $1 FOR NO KEY UPDATE", by.org.id.key())
+            .fetch_one(&mut *change)
+            .await
+            .map_err(Failure::from)?;
         let rows = sqlx::query!(
-            "SELECT id, email FROM members JOIN people ON people.id = person WHERE space = $1 ORDER BY email, id",
-            by.space.key(),
+            "SELECT id, email, level FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id",
+            by.org.id.key(),
         )
-        .fetch_all(&self.store.database)
+        .fetch_all(&mut *change)
         .await
         .map_err(Failure::from)?;
         let index = rows.iter().position(|row| row.id == id);
         let index =
             index.ok_or_else(|| failure(StatusCode::NOT_FOUND, "there is no such person"))?;
-        if self.spaces.is_forced_admin(&by.space, &rows[index].email) {
-            let why = "The server sets the level of this person (forcedAdminEmail).";
+        if self.is_forced_admin(&by.org.id, &rows[index].email) {
+            let why = "The server sets the level of this person (adminEmail).";
+            return Err(failure(StatusCode::FORBIDDEN, why));
+        }
+        let is_admin = |email: &str, level: &str| {
+            self.is_forced_admin(&by.org.id, email) || level == column(Level::Admin)
+        };
+        let mut others = rows.iter().filter(|row| row.id != id);
+        if level == Level::Write && !others.any(|row| is_admin(&row.email, &row.level)) {
+            let why = "An organization has one admin or more. Make another person an admin first.";
             return Err(failure(StatusCode::FORBIDDEN, why));
         }
         let level = column(level);
         sqlx::query!(
             "UPDATE members SET level = $1, level_by = $3, level_at = now()
-             WHERE space = $4 AND person = $2 AND level <> $1",
+             WHERE org = $4 AND person = $2 AND level <> $1",
             level,
             id,
             by.person.key(),
-            by.space.key(),
+            by.org.id.key(),
         )
-        .execute(&self.store.database)
+        .execute(&mut *change)
         .await
         .map_err(Failure::from)?;
+        change.commit().await.map_err(Failure::from)?;
         Ok(cursor_of(index, ROWS_OF_PAGE))
     }
 

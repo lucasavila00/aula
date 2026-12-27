@@ -71,7 +71,7 @@ async fn git_needs_a_token_of_the_repository() {
     }
 
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = now()").await;
-    refused(&asks(server, REFS, &[token]).await, "the repository finance is archived");
+    refused(&asks(server, REFS, &[token]).await, "the repository acme/finance is archived");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -104,7 +104,7 @@ async fn with_no_valid_token_each_address_gets_the_same_answer() {
             (status, text.replace(address, "address"))
         };
         let nothing = answer("missing", &[]).await;
-        refused(&nothing, "Call the tool remote of aula-cloud with the address \"address\"");
+        refused(&nothing, "Call the tool remote of aula-cloud with the address \"acme/address\"");
         for address in ["missing", "private", "at-rest"] {
             for wrong in [&[][..], &["Bearer wrong"]] {
                 assert_eq!(answer(address, wrong).await, nothing, "{address} {wrong:?}");
@@ -121,7 +121,7 @@ async fn with_no_valid_token_each_address_gets_the_same_answer() {
             assert_eq!(answer(address, &[token]).await, nothing, "{address}");
         }
         let archived = answer("at-rest", &[&ana]).await;
-        refused(&archived, "the repository address is archived");
+        refused(&archived, "the repository acme/address is archived");
         assert_eq!(answer("private", &[&bruno]).await.0, StatusCode::OK);
         assert!(!answer("private", &[&bruno]).await.1.contains("ERR"));
     }
@@ -185,13 +185,13 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
         json!({ "address": "finance", "branch": "ana/bonds", "commit": commit, "base": null });
     let (status, page) = install.act("draft/publish", publish).await;
     assert_eq!((status.as_u16(), &page["props"]["message"]), (503, &json!(AGAIN)));
-    let made = install.answer_of("ana", "remote", json!({ "address": "new" })).await;
+    let made = install.answer_of("ana", "remote", json!({ "address": "acme/new" })).await;
     assert_eq!(made["error"]["message"], AGAIN);
 
     // What needs only Postgres goes on.
     assert_eq!(install.get("/health").await.0, StatusCode::OK);
     assert_eq!(install.page("/acme/projects/finance/drafts").await.0, "Branches");
     assert_eq!(install.page("/acme/projects/finance/history").await.0, "History");
-    let issues = install.tool("issues", json!({ "address": "finance" })).await;
+    let issues = install.tool("issues", json!({ "address": "acme/finance" })).await;
     assert_ne!(issues["isError"], true, "{issues}");
 }

@@ -1,10 +1,10 @@
-//! `/<space>/token`: a client gives its code or its refresh token, and gets tokens. It ends a token there too
+//! `/token`: a client gives its code or its refresh token, and gets tokens. It ends a token there too
 //! (RFC 7009).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use aula_cloud_contract::{MCP, SpacePath, TOKEN};
+use aula_cloud_contract::{MCP, TOKEN};
 use aula_cloud_store::random;
 use axum::Json;
 use axum::body::Body;
@@ -18,10 +18,9 @@ use url::{Url, form_urlencoded};
 
 use super::client::Client;
 use super::{NOT_KEPT, OAuthError, read};
-use crate::levels::Entered;
 use crate::server::Server;
 use crate::session::id_of;
-use crate::spaces::Space;
+use crate::sign_in::Renewed;
 
 /// An access token lasts one hour. A refresh token has no end of its own.
 const ACCESS_SECONDS: i64 = 3600;
@@ -31,7 +30,6 @@ type Form = HashMap<String, String>;
 /// Gives the client its tokens.
 pub async fn token(
     server: &Arc<Server>,
-    space: Space,
     headers: &HeaderMap,
     body: Body,
 ) -> Result<Response, OAuthError> {
@@ -42,16 +40,16 @@ pub async fn token(
     let Some(grant_type) = grant_type else {
         let token = form.get("token");
         let token = token.ok_or_else(|| OAuthError::new("unsupported_grant_type", UNSUPPORTED))?;
-        end(server, &space, &client, token).await?;
+        end(server, &client, token).await?;
         return Ok((StatusCode::OK, NOT_KEPT).into_response());
     };
-    if !server.asks_for_mcp(&space, &body) {
+    if !server.asks_for_mcp(&body) {
         let reason = "The resource is not the one of this server";
         return Err(OAuthError::new("invalid_target", reason));
     }
     let answer = match grant_type {
-        "authorization_code" => of_code(server, space, &client, &form).await?,
-        "refresh_token" => of_refresh(server, space, &client, &form).await?,
+        "authorization_code" => of_code(server, &client, &form).await?,
+        "refresh_token" => of_refresh(server, &client, &form).await?,
         _ => return Err(OAuthError::new("unsupported_grant_type", UNSUPPORTED)),
     };
     Ok((StatusCode::OK, NOT_KEPT, Json(answer)).into_response())
@@ -137,7 +135,6 @@ fn basic(headers: &HeaderMap) -> Option<Option<(String, String)>> {
 /// it, and its sign-in ends.
 async fn of_code(
     server: &Arc<Server>,
-    space: Space,
     client: &Client,
     form: &Form,
 ) -> Result<serde_json::Value, OAuthError> {
@@ -148,9 +145,8 @@ async fn of_code(
     let code = id_of(code);
     let grant = sqlx::query!(
         "SELECT id, client, redirect_uri, scope, code_challenge, code_used FROM oauth_grants
-           WHERE code = $1 AND space = $2 AND (code_used OR code_ends > now())",
+           WHERE code = $1 AND (code_used OR code_ends > now())",
         code,
-        space.id.key(),
     )
     .fetch_optional(&server.store.database)
     .await?;
@@ -161,7 +157,7 @@ async fn of_code(
         return refused("Client ID mismatch");
     }
     if grant.code_used {
-        server.authentication.end(grant.id).await?;
+        server.end(grant.id).await?;
         return refused(CODE_USED);
     }
     let verifier = form.get("code_verifier");
@@ -177,8 +173,7 @@ async fn of_code(
     {
         return refused("redirect_uri does not match the authorization request");
     }
-    let resource = resource(server, &space);
-    renewed(server, space, grant.id).await?;
+    renewed(server, grant.id).await?;
 
     let (refresh, access) = (random()?, random()?);
     let kept_refresh = id_of(&refresh);
@@ -192,7 +187,7 @@ async fn of_code(
     if moved.rows_affected() == 0 {
         // Another request used it since the read above.
         change.rollback().await?;
-        server.authentication.end(grant.id).await?;
+        server.end(grant.id).await?;
         return refused(CODE_USED);
     }
     sqlx::query!(
@@ -212,7 +207,7 @@ async fn of_code(
     .execute(&mut *change)
     .await?;
     change.commit().await?;
-    Ok(answer(&resource, &access, &refresh, &grant.scope))
+    Ok(answer(server, &access, &refresh, &grant.scope))
 }
 
 /// Whether a code verifier has the form of RFC 7636. A shorter one can be guessed from its challenge.
@@ -221,18 +216,15 @@ fn is_verifier(text: &str) -> bool {
         && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
 }
 
-/// Lets a client go on when its sign-in is that of a member of `space`.
-async fn renewed(server: &Server, space: Space, sign_in: i64) -> Result<(), OAuthError> {
-    let provider = space.provider.clone();
-    match server.enter(space, sign_in).await? {
-        Entered::Member(_) => Ok(()),
-        Entered::Ended | Entered::NotMember => {
-            Err(OAuthError::new("invalid_grant", "The sign-in ended: sign in again"))
-        }
-        Entered::Unavailable => Err(OAuthError::Refused {
+/// Lets a client go on when its sign-in is good.
+async fn renewed(server: &Arc<Server>, sign_in: i64) -> Result<(), OAuthError> {
+    match server.renew(sign_in).await? {
+        Renewed::Signed(_) => Ok(()),
+        Renewed::Ended => Err(OAuthError::new("invalid_grant", "The sign-in ended: sign in again")),
+        Renewed::Unavailable => Err(OAuthError::Refused {
             status: StatusCode::SERVICE_UNAVAILABLE,
             code: "temporarily_unavailable",
-            description: provider.try_again(),
+            description: server.try_again().to_string(),
             challenge: None,
         }),
     }
@@ -245,7 +237,6 @@ async fn renewed(server: &Server, space: Space, sign_in: i64) -> Result<(), OAut
 /// comes, two clients have the tokens of one sign-in, and the sign-in ends.
 async fn of_refresh(
     server: &Arc<Server>,
-    space: Space,
     client: &Client,
     form: &Form,
 ) -> Result<serde_json::Value, OAuthError> {
@@ -255,17 +246,12 @@ async fn of_refresh(
     let given = id_of(given);
     let refused = |reason: &str| OAuthError::new("invalid_grant", reason);
     let unknown = || refused("Invalid refresh token");
-    let id = sqlx::query_scalar!(
-        r#"SELECT "grant" FROM oauth_refresh_tokens JOIN oauth_grants ON oauth_grants.id = "grant"
-           WHERE oauth_refresh_tokens.id = $1 AND space = $2"#,
-        given,
-        space.id.key(),
-    )
-    .fetch_optional(&server.store.database)
-    .await?;
+    let id =
+        sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1"#, given)
+            .fetch_optional(&server.store.database)
+            .await?;
     let id = id.ok_or_else(unknown)?;
-    let resource = resource(server, &space);
-    renewed(server, space, id).await?;
+    renewed(server, id).await?;
 
     // One refresh of a grant at a time. The token is read after the lock: two refreshes with the same token do not
     // read the same state of it.
@@ -287,7 +273,7 @@ async fn of_refresh(
     .await?;
     if given_now.old {
         change.rollback().await?;
-        server.authentication.end(grant.id).await?;
+        server.end(grant.id).await?;
         return Err(refused("The refresh token was used before: sign in again"));
     }
     let (refresh, access) = (random()?, random()?);
@@ -325,29 +311,22 @@ async fn of_refresh(
     .execute(&mut *change)
     .await?;
     change.commit().await?;
-    Ok(answer(&resource, &access, &refresh, &grant.scope))
+    Ok(answer(server, &access, &refresh, &grant.scope))
 }
 
 /// Ends a refresh token with its sign-in, or an access token alone. A token of another client is refused
-/// (RFC 7009). One that the space does not know has ended already.
-async fn end(
-    server: &Server,
-    space: &Space,
-    client: &Client,
-    token: &str,
-) -> Result<(), OAuthError> {
+/// (RFC 7009). One that the server does not know has ended already.
+async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthError> {
     let token = id_of(token);
     let owner = sqlx::query_scalar!(
-        r#"SELECT client FROM oauth_grants WHERE space = $2 AND id IN
+        r#"SELECT client FROM oauth_grants WHERE id IN
              (SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1
               UNION SELECT "grant" FROM oauth_tokens WHERE id = $1)"#,
         token,
-        space.id.key(),
     )
     .fetch_optional(&server.store.database)
     .await?;
-    let Some(owner) = owner else { return Ok(()) };
-    if owner != client.key {
+    if owner.is_some_and(|owner| owner != client.key) {
         return Err(OAuthError::new("invalid_grant", "Client ID mismatch"));
     }
     sqlx::query!(
@@ -363,33 +342,27 @@ async fn end(
     Ok(())
 }
 
-/// The URL of the MCP server of `space`.
-fn resource(server: &Server, space: &Space) -> String {
-    let path = SpacePath { space: space.address.to_string() };
-    format!("{}{}", server.settings.app_url.url, MCP.href(&path))
-}
-
-fn answer(resource: &str, access: &str, refresh: &str, scope: &str) -> serde_json::Value {
+fn answer(server: &Server, access: &str, refresh: &str, scope: &str) -> serde_json::Value {
     json!({
         "access_token": access,
         "token_type": "bearer",
         "expires_in": ACCESS_SECONDS,
         "refresh_token": refresh,
         "scope": scope,
-        "resource": resource,
+        "resource": format!("{}{}", server.settings.app_url.url, MCP.href(&())),
     })
 }
 
 impl Server {
-    /// Whether each `resource` of a form or of a query is the MCP server of `space` (RFC 8707).
-    pub fn asks_for_mcp(&self, space: &Space, form: &[u8]) -> bool {
+    /// Whether each `resource` of a form or of a query is the MCP server of the app (RFC 8707).
+    pub fn asks_for_mcp(&self, form: &[u8]) -> bool {
         let app = &self.settings.app_url.root;
         let mut resources = form_urlencoded::parse(form)
             .filter(|(name, value)| name == "resource" && !value.is_empty());
         resources.all(|(_, resource)| {
             Url::parse(&resource).is_ok_and(|url| {
                 url.origin() == app.origin()
-                    && MCP.read(url.path()).is_some_and(|path| path.space == space.address.as_str())
+                    && MCP.read(url.path()).is_some()
                     && url.fragment().is_none()
             })
         })

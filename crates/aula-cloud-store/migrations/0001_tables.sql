@@ -1,13 +1,22 @@
 -- docs/contracts/stored-data.md says what each column means.
 
--- The spaces: each one has its projects and its people. The settings file has the name of a space, its provider and its
--- forced admin.
-CREATE TABLE spaces (
+-- The organizations: each one has its projects and its people (docs/adr/77-organizations-own-the-projects.md).
+CREATE TABLE orgs (
   -- A UUID. It never changes.
   id TEXT PRIMARY KEY,
-  -- The first part of each path of the space. It never changes: the public links have it.
-  address TEXT NOT NULL UNIQUE
+  -- What people read.
+  name TEXT NOT NULL
 );
+
+-- The first part of each path of an organization. No row goes away: an old address continues to work, and no other
+-- organization can get it.
+CREATE TABLE org_addresses (
+  address TEXT PRIMARY KEY,
+  org TEXT NOT NULL REFERENCES orgs (id),
+  main BOOLEAN NOT NULL
+);
+-- An organization has one main address.
+CREATE UNIQUE INDEX org_addresses_main ON org_addresses (org) WHERE main;
 
 -- The accounts: each person who signed in one time or more. Only this table has an email: the others name a person by
 -- the id.
@@ -17,13 +26,14 @@ CREATE TABLE people (
   -- In lower case. Each yes of the issuer writes the one that it gives. Two accounts can have the same one.
   email TEXT NOT NULL,
   code_mode BOOLEAN NOT NULL DEFAULT FALSE,
-  -- Whether the web app shows the archived projects. It counts only in a space where the person is an admin.
+  -- Whether the web app shows the archived projects. It counts only in an organization where the person is an admin.
   show_archived BOOLEAN NOT NULL DEFAULT FALSE,
   -- The first sign-in.
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Who a person is at an issuer. A row never changes.
+-- Who a person is at an issuer. aula-cloud never changes a row: only the admin of the database does, after a change of the
+-- issuer.
 CREATE TABLE identities (
   issuer TEXT NOT NULL,
   -- The id of the person at the issuer.
@@ -33,17 +43,16 @@ CREATE TABLE identities (
   PRIMARY KEY (issuer, subject)
 );
 
--- Who came into a space, and their level there. A row alone does not open the space: the person needs a sign-in with the
--- provider of the space (docs/adr/77-a-space-names-its-provider.md).
+-- Who is in an organization, and their level there.
 CREATE TABLE members (
-  space TEXT NOT NULL REFERENCES spaces (id),
+  org TEXT NOT NULL REFERENCES orgs (id),
   person TEXT NOT NULL REFERENCES people (id),
-  -- Not the level of the forced admin of the space: `level` of crates/aula-cloud-bff/src/spaces.rs.
+  -- Not the level of the admin of `seedOrg`: `memberships` of crates/aula-cloud-bff/src/orgs.rs.
   level TEXT NOT NULL DEFAULT 'write' CHECK (level IN ('write', 'admin')),
   -- The admin who set the level. NULL: nobody changed it.
   level_by TEXT REFERENCES people (id),
   level_at TIMESTAMPTZ,
-  PRIMARY KEY (space, person),
+  PRIMARY KEY (org, person),
   CHECK ((level_by IS NULL) = (level_at IS NULL))
 );
 
@@ -52,7 +61,7 @@ CREATE TABLE projects (
   -- A UUID.
   id TEXT PRIMARY KEY,
   -- It never changes.
-  space TEXT NOT NULL REFERENCES spaces (id),
+  org TEXT NOT NULL REFERENCES orgs (id),
   name TEXT NOT NULL,
   -- NULL for a project that is not archived.
   archived_by TEXT REFERENCES people (id),
@@ -64,30 +73,30 @@ CREATE TABLE projects (
   -- The admin who set the visibility. NULL: nobody changed it.
   visibility_by TEXT REFERENCES people (id),
   visibility_at TIMESTAMPTZ,
-  -- For the references of the tables that have a space too: their space is that of their project.
-  UNIQUE (id, space),
+  -- For the references of the tables that have an organization too: their organization is that of their project.
+  UNIQUE (id, org),
   CHECK ((archived_by IS NULL) = (archived_at IS NULL)),
   CHECK ((visibility_by IS NULL) = (visibility_at IS NULL))
 );
 
--- The link id of each video of a build that passed: the end of its link /<space>/v/<link id>. The end of the build writes
--- it, and a row never changes: in a space, a link id is of one project forever, as an address.
+-- The link id of each video of a build that passed: the end of its link /<org>/v/<link id>. The end of the build writes
+-- it, and a row never changes: in an organization, a link id is of one project forever, as an address.
 CREATE TABLE link_ids (
-  space TEXT NOT NULL,
+  org TEXT NOT NULL,
   link_id TEXT NOT NULL,
   project TEXT NOT NULL,
-  PRIMARY KEY (space, link_id),
-  FOREIGN KEY (project, space) REFERENCES projects (id, space)
+  PRIMARY KEY (org, link_id),
+  FOREIGN KEY (project, org) REFERENCES projects (id, org)
 );
 
 CREATE TABLE project_addresses (
-  space TEXT NOT NULL,
+  org TEXT NOT NULL,
   address TEXT NOT NULL,
   project TEXT NOT NULL,
   main BOOLEAN NOT NULL,
-  -- An address opens one project only of its space.
-  PRIMARY KEY (space, address),
-  FOREIGN KEY (project, space) REFERENCES projects (id, space)
+  -- An address opens one project only of its organization.
+  PRIMARY KEY (org, address),
+  FOREIGN KEY (project, org) REFERENCES projects (id, org)
 );
 -- A project has one main address.
 CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE main;
@@ -95,7 +104,7 @@ CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE 
 -- One row for each action of a person or an agent. A higher id is a newer action.
 CREATE TABLE activity (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  space TEXT NOT NULL REFERENCES spaces (id),
+  org TEXT NOT NULL REFERENCES orgs (id),
   at TIMESTAMPTZ NOT NULL,
   person TEXT NOT NULL REFERENCES people (id),
   -- 'web': the person did it on a page. 'mcp': their agent did it with a tool, or pushed.
@@ -104,9 +113,9 @@ CREATE TABLE activity (
   action JSONB NOT NULL,
   -- The project of the action. NULL: the action is of no project, and only an admin sees it.
   project TEXT GENERATED ALWAYS AS (action ->> 'project') STORED,
-  FOREIGN KEY (project, space) REFERENCES projects (id, space)
+  FOREIGN KEY (project, org) REFERENCES projects (id, org)
 );
-CREATE INDEX activity_space ON activity (space, id);
+CREATE INDEX activity_org ON activity (org, id);
 
 -- The queue of the git + build server, and each job that ended. The table of the kind of a job has the rest of it.
 CREATE TABLE jobs (
@@ -349,10 +358,7 @@ CREATE TABLE sign_ins (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   issuer TEXT NOT NULL,
   subject TEXT NOT NULL,
-  -- The client id of aula-cloud at the issuer: the refresh token is of this client. The issuer and the client are the
-  -- provider of the sign-in, and it opens only the spaces that name them.
-  client TEXT NOT NULL,
-  -- The refresh token of the issuer, encrypted with a key of `TOKEN_SIGNING_SECRET`. The issuer and the `subject` are
+  -- The refresh token of the issuer, encrypted with a key of `TOKEN_SIGNING_SECRET`. The `subject` is
   -- its associated data: it cannot be read in the row of another identity.
   upstream BYTEA NOT NULL,
   -- The last time that the issuer said yes.
@@ -361,9 +367,9 @@ CREATE TABLE sign_ins (
   -- seconds do not ask it again.
   unknown_at TIMESTAMPTZ,
   unknown_down BOOLEAN,
-  -- The SHA-256 of the cookie of the browser. NULL for an MCP client.
+  -- The SHA-256 of the cookie `aula-session`. NULL for an MCP client.
   cookie TEXT UNIQUE,
-  FOREIGN KEY (issuer, subject) REFERENCES identities (issuer, subject),
+  FOREIGN KEY (issuer, subject) REFERENCES identities (issuer, subject) ON UPDATE CASCADE,
   CHECK ((unknown_at IS NULL) = (unknown_down IS NULL))
 );
 CREATE INDEX sign_ins_confirmed_at ON sign_ins (confirmed_at);
@@ -379,9 +385,6 @@ CREATE TABLE oauth_consents (
 -- What a person allowed to an MCP client. Its id is the id of its sign-in.
 CREATE TABLE oauth_grants (
   id BIGINT PRIMARY KEY REFERENCES sign_ins (id) ON DELETE CASCADE,
-  -- The space of the MCP server that its tokens open.
-  space TEXT NOT NULL REFERENCES spaces (id),
-  -- The MCP client.
   client TEXT NOT NULL,
   redirect_uri TEXT NOT NULL,
   scope TEXT NOT NULL,
@@ -419,11 +422,11 @@ CREATE TABLE git_tokens (
 );
 CREATE INDEX git_tokens_sign_in ON git_tokens (sign_in);
 
--- The secret URLs that an admin makes: `<app>/<space>/speech/<secret>`. A row is never deleted.
+-- The secret URLs that an admin makes: `<app>/<org>/speech/<secret>`. A row is never deleted.
 CREATE TABLE narration_urls (
   -- A higher id is a newer URL.
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  space TEXT NOT NULL REFERENCES spaces (id),
+  org TEXT NOT NULL REFERENCES orgs (id),
   -- The SHA-256 of the secret, in hexadecimal.
   secret_hash TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,

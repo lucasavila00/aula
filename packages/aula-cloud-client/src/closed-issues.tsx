@@ -39,13 +39,13 @@ export function ClosedButton({
 /** The state of the closed issues of a video, their button and the controls of their pages. */
 export function useClosedList(
   capabilities: Capabilities<CloudInertiaCapability>,
-  space: string,
+  org: string,
   /** The link of the page of the video. */
   link: string,
   closed: ClosedIssues,
 ) {
   const [shown, setShown] = useState(false);
-  const show = useAction(capabilities, "/{space}/actions/issues/closed", { space });
+  const show = useAction(capabilities, "/{org}/actions/issues/closed", { org });
   const page = shown ? closed.page : null;
   const read = (cursor: string | null | undefined): void =>
     void show.submit(
@@ -101,14 +101,14 @@ export function ListHead({
 /** What closed an issue: a person with an answer, or the version of a draft. */
 export function Answer({
   capabilities,
-  space,
+  org,
   address,
   answer,
   time,
   ofProject,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly answer: IssueAnswer;
   /** The time of the close. */
@@ -127,7 +127,7 @@ export function Answer({
               The draft{" "}
               <DraftLink
                 capabilities={capabilities}
-                space={space}
+                org={org}
                 address={address}
                 branch={answer.branch}
                 name={answer.name}
@@ -144,8 +144,8 @@ export function Answer({
             render={
               <InertiaLink
                 capabilities={capabilities}
-                to="/{space}/projects/{address}/history/{version}"
-                params={{ space, address, version: answer.version }}
+                to="/{org}/projects/{address}/history/{version}"
+                params={{ org, address, version: answer.version }}
               />
             }
           >
@@ -167,14 +167,14 @@ export function Answer({
 export function ClosedRow({
   capabilities,
   codeMode,
-  space,
+  org,
   address,
   issue,
   video,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly issue: ClosedIssue;
   /** The video above the list. */
@@ -192,7 +192,7 @@ export function ClosedRow({
           {place == null ? <p className="m-0">{oldParagraph(issue)}</p> : <GoTo place={place} video={video} />}
           <Answer
             capabilities={capabilities}
-            space={space}
+            org={org}
             address={address}
             answer={answer}
             time={closed}

@@ -35,10 +35,10 @@ use url::Url;
 
 use super::retry;
 use crate::grants::card_url;
+use crate::orgs::tests::seed;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
 use crate::settings::Settings;
-use crate::spaces::tests::acme;
 use crate::stores::bucket::{TestBucket, key, place};
 use crate::stores::database::{Databases, password};
 use crate::web_app::WebApp;
@@ -54,7 +54,7 @@ const ANA: &str = "ana@acme.com";
 /// The sign-in of the chat (`sign_in`). The one of the browser is 1.
 const CHAT: i64 = 2;
 /// The cookie of the browser of Ana.
-const SESSION: (&str, &str) = ("cookie", "aula-session-7d3bef4560e2a676=ana");
+const SESSION: (&str, &str) = ("cookie", "aula-session=ana");
 const VOICE: &str = "acme/zoey";
 /// The link of the video of the project, when it is published.
 const LINK: &str = "/acme/v/b25lLW9uZS1vbmUtb25lLQ";
@@ -210,7 +210,12 @@ impl Install {
         let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
         let settings = Settings {
             app_url: origin(&format!("http://127.0.0.1:{port}")),
-            spaces: vec![acme("http://issuer.test")],
+            oidc_issuer_url: "http://issuer.test".to_owned(),
+            oidc_client_id: "aula".to_owned(),
+            client_secret: "secret".to_owned(),
+            auto_join_org: Some(seed().address),
+            seed_org: Some(seed()),
+            can_create_orgs: false,
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
@@ -219,7 +224,7 @@ impl Install {
             cdn_url: app.clone(),
         };
         let server = Server::open(settings, web_app(&folder)).await.unwrap();
-        server.add_person("acme", "ana", ANA).await;
+        server.add_person("ana", ANA).await;
         // The program of this checkout is in no release.
         let programs = &git_build.install.programs;
         if !programs.join(format!("aula-{}", support::version())).exists() {
@@ -234,7 +239,7 @@ impl Install {
     /// server before it.
     pub async fn occupy(&self) {
         // No page shows a project with no address.
-        self.sql("INSERT INTO projects (id, space, name) SELECT '00000000-0000-0000-0000-000000000000', id, 'occupied' FROM spaces").await;
+        self.sql("INSERT INTO projects (id, org, name) SELECT '00000000-0000-0000-0000-000000000000', id, 'occupied' FROM orgs").await;
         self.sql(
             r#"INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at)
                VALUES ('occupied', 'build', '00000000-0000-0000-0000-000000000000', 'ana', 'web', 'running', '2026-01-01T00:00:00.000Z');
@@ -315,8 +320,8 @@ impl Install {
 
     /// The person `ana` signs in, in the browser and in a chat.
     pub async fn sign_in(&self) {
-        self.server.add_sign_in("acme", "ana", Some("ana")).await;
-        assert_eq!(self.server.add_agent("acme", "ana", "ana").await, CHAT);
+        self.server.add_sign_in("ana", Some("ana")).await;
+        assert_eq!(self.server.add_agent("ana", "ana").await, CHAT);
     }
 
     pub fn narrator(&mut self, voice: &str) {
@@ -632,7 +637,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     // The card of a chat has no cookie.
     let card = card_url(
         &install.server,
-        &*install.server.member(CHAT).await,
+        &install.server.member_of(CHAT).await,
         site,
         &format!("one/{name}"),
     )
@@ -918,7 +923,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let error = aula_cloud_build::text(&result.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
-    let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
+    let none =
+        "acme/finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);
 
     // The server stops in the middle of the build. A lost build of an archived project gets no next build.
@@ -966,8 +972,7 @@ impl Install {
     async fn act(&self, path: &str, body: Value) -> (StatusCode, Value) {
         let app = &self.server.settings.app_url.url;
         let request = self.http.post(format!("{app}/acme/actions/{path}"));
-        let request =
-            request.header("origin", app).header("cookie", "aula-session-7d3bef4560e2a676=ana");
+        let request = request.header("origin", app).header("cookie", "aula-session=ana");
         let answer = request.header("x-inertia", "true").json(&body).send().await.unwrap();
         let status = answer.status();
         match answer.headers().get(header::LOCATION) {
@@ -998,7 +1003,7 @@ impl Install {
     async fn props(&self, path: &str) -> Value {
         let version = support::version();
         let headers = [
-            ("cookie", "aula-session-7d3bef4560e2a676=ana"),
+            ("cookie", "aula-session=ana"),
             ("x-inertia", "true"),
             ("x-inertia-version", version.as_str()),
         ];
@@ -1010,8 +1015,7 @@ impl Install {
     /// The lines of the log of `build` after `next`, as its page gets them.
     async fn lines(&self, build: &str, next: u64) -> Value {
         let url = format!("{}{build}/log?after={next}", self.server.settings.app_url.url);
-        let (status, headers, log) =
-            self.get(&url, &[("cookie", "aula-session-7d3bef4560e2a676=ana")]).await;
+        let (status, headers, log) = self.get(&url, &[("cookie", "aula-session=ana")]).await;
         assert_eq!(
             (status, &headers["x-content-type-options"]),
             (StatusCode::OK, &"nosniff".parse().unwrap())
@@ -1138,13 +1142,10 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
         for headers in [&[][..], &[("cookie", "aula-session=other")]] {
             let (status, headers, body) = install.get(&url, headers).await;
             assert_eq!((status, body.len()), (StatusCode::FOUND, 0), "{url}");
-            assert!(
-                headers["location"].to_str().unwrap().starts_with("/acme/login?"),
-                "{headers:?}"
-            );
+            assert!(headers["location"].to_str().unwrap().starts_with("/login?"), "{headers:?}");
         }
     }
-    let ana = [("cookie", "aula-session-7d3bef4560e2a676=ana")];
+    let ana = [("cookie", "aula-session=ana")];
     for path in ["finance/builds/0/1/log.txt", "other/builds/0/1/log?after=0"] {
         let (status, ..) = install.get(&format!("{app}/acme/projects/{path}"), &ana).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
@@ -1217,7 +1218,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
     );
     let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
-    let chat = server.member(CHAT).await;
+    let chat = server.person_of(CHAT).await;
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
     install.free().await;
@@ -1323,7 +1324,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         part("/start/files") + &part(&format!("/start/player/times/{}", VOICE.replace('/', "~1")));
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
-    let (_, rest) = page.split_once("/acme/card/").unwrap().1.split_once('/').unwrap();
+    let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();
     let wrong = format!("{}/card/wrong/{rest}", server.settings.app_url.url);
     for url in [&page, &wrong] {
         let ask = install.http.request(reqwest::Method::OPTIONS, url);
@@ -1344,7 +1345,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(text.ends_with(&format!("the build of {main} has no video two")), "{text}");
 
     // The limits: 1 token and 5 calls of a tool. The second `remote` is the fifth call.
-    let remote = json!({ "address": "finance" });
+    let remote = json!({ "address": "acme/finance" });
     assert_eq!(install.tool("remote", remote.clone()).await.0, StatusCode::OK);
     for limit in [
         "Token limit reached: 1 write token in one hour (gitTokensPerPersonPerHour) for ana@acme.com.\nTry again after ",
@@ -1368,7 +1369,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     const DRAFT: &str = "/acme/projects/finance/drafts/draft";
     let install = Install::new(10).await;
     install.sign_in().await;
-    install.server.add_person("acme", "bruno", "bruno@acme.com").await;
+    install.server.add_person("bruno", "bruno@acme.com").await;
     let server = &install.server;
     let row = |person: &str, platform: &str, kind: &str| {
         (person.to_owned(), platform.to_owned(), kind.to_owned())
@@ -1392,7 +1393,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     not_built(&install.props(DRAFT).await);
     not_built(&install.props(&of_commit).await);
     let (_, listed) = install.tool("list", json!({})).await;
-    let first = format!("not built: retry the build finance@{commit}/1");
+    let first = format!("not built: retry the build acme/finance@{commit}/1");
     assert!(listed.to_string().contains(&first), "{listed}");
     // Nothing runs: the card has an error, the page of the video says why, and Publish refuses.
     let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
@@ -1467,7 +1468,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
              DELETE FROM activity WHERE action ->> 'kind' = 'draftPublished'",
         )
         .await;
-    let retry = json!({ "build": format!("finance@{main}/1") });
+    let retry = json!({ "build": format!("acme/finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
     let site = server.store.build(&install.build(&commit, 1).await).await.unwrap().unwrap().site;
     install.sql("UPDATE jobs SET state = 'stopped'; UPDATE builds SET site = NULL").await;
@@ -1542,7 +1543,7 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
         let rows = sqlx::query_as::<_, (String, String, i64)>(rows);
         rows.fetch_optional(&install.server.store.database).await.unwrap()
     };
-    install.server.add_person("acme", "bruno", "bruno@acme.com").await;
+    install.server.add_person("bruno", "bruno@acme.com").await;
 
     let of = |person: &str, head: &str, builds| Some((person.to_owned(), head.to_owned(), builds));
 
@@ -1667,7 +1668,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
             .await
             .unwrap()
     );
-    let taken = "one [link-id-taken]: another project of the space has the linkId of this video";
+    let taken =
+        "one [link-id-taken]: another project of the organization has the linkId of this video";
     let refused = ("Failed".to_owned(), taken.to_owned());
     install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
     let (commit, build) = push_draft(&install, "copy", "first", None).await;
@@ -1685,7 +1687,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let (_, listed) = install.tool("list", json!({})).await;
     let listed = listed["content"][0]["text"].as_str().unwrap();
     assert!(listed.contains(taken), "{listed}");
-    let (_, errors) = install.tool("errors", json!({ "build": format!("copy@{commit}/2") })).await;
+    let (_, errors) =
+        install.tool("errors", json!({ "build": format!("acme/copy@{commit}/2") })).await;
     let error = &errors["structuredContent"]["errors"]["items"][0];
     let fix = error["fix"].as_str().unwrap();
     let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
@@ -1753,7 +1756,7 @@ async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
     // The two builds come to their end, and wait there for a transaction that has the link id.
     let database = &install.server.store.database;
     let mut first = database.begin().await.unwrap();
-    sqlx::query("INSERT INTO link_ids (space, link_id, project) SELECT space, $1, id FROM projects WHERE id = $2")
+    sqlx::query("INSERT INTO link_ids (org, link_id, project) SELECT org, $1, id FROM projects WHERE id = $2")
         .bind(LINK.strip_prefix("/acme/v/").unwrap())
         .bind(install.finance().await.key())
         .execute(&mut *first)
@@ -1773,7 +1776,8 @@ async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
 
     let mut ends = [install.ended(&finance).await, install.ended(&copy).await];
     ends.sort();
-    let taken = "one [link-id-taken]: another project of the space has the linkId of this video";
+    let taken =
+        "one [link-id-taken]: another project of the organization has the linkId of this video";
     assert_eq!(
         ends,
         [("Failed", taken), ("Passed", "")]
@@ -1804,7 +1808,7 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     let id = install.build(&main, 1).await;
     assert_eq!(install.ended(&id).await.0, "Passed");
     let app = install.server.settings.app_url.url.clone();
-    let person = [("cookie", "aula-session-7d3bef4560e2a676=ana")];
+    let person = [("cookie", "aula-session=ana")];
     let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
     for path in ["/acme", "/acme/projects/finance", "/acme/projects/finance/drafts/draft", LINK] {
         assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
@@ -1831,7 +1835,7 @@ async fn git_and_the_tools_take_an_old_address() {
     assert!(renamed.unwrap());
 
     // The tool remote gives the main address, and makes no second project.
-    let (_, given) = install.tool("remote", json!({ "address": "finance" })).await;
+    let (_, given) = install.tool("remote", json!({ "address": "acme/finance" })).await;
     let given = given["content"][0]["text"].as_str().unwrap().to_owned();
     assert!(given.starts_with(&format!("Git URL: {app}/acme/git/money.git\n")), "{given}");
     assert_eq!(
@@ -1855,14 +1859,14 @@ async fn git_and_the_tools_take_an_old_address() {
     let (_, listed) = install.tool("list", json!({})).await;
     let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
-    let build = json!({ "build": format!("finance@{commit}/1") });
+    let build = json!({ "build": format!("acme/finance@{commit}/1") });
     let (_, warned) = install.tool("warnings", build.clone()).await;
     let (_, retried) = install.tool("retry", build).await;
     for (answer, part, refused) in [
-        (listed, format!("(money@{commit}/1)"), false),
+        (listed, format!("(acme/money@{commit}/1)"), false),
         (shown, format!("{app}/acme/projects/money/commit/{commit}/videos/one"), false),
-        (warned, format!("money@{commit}/1"), false),
-        (retried, format!("retry refused: the build money@{commit}/1 passed"), true),
+        (warned, format!("acme/money@{commit}/1"), false),
+        (retried, format!("retry refused: the build acme/money@{commit}/1 passed"), true),
     ] {
         let text = answer.to_string();
         assert_eq!(answer["isError"] == true, refused, "{text}");
@@ -1876,7 +1880,7 @@ async fn git_and_the_tools_take_an_old_address() {
 async fn the_tool_remote_refuses_an_address_with_capitals() {
     let install = Install::new(10).await;
     install.sign_in().await;
-    let (_, refused) = install.tool("remote", json!({ "address": "Finance" })).await;
+    let (_, refused) = install.tool("remote", json!({ "address": "acme/Finance" })).await;
     assert_eq!(refused["isError"], true);
     let text = refused["content"][0]["text"].as_str().unwrap();
     assert!(text.starts_with("Use the address finance: "), "{text}");
@@ -1884,7 +1888,7 @@ async fn the_tool_remote_refuses_an_address_with_capitals() {
         install.server.unarchived_projects(&install.server.acme().await).await.unwrap().len(),
         1
     );
-    let (_, given) = install.tool("remote", json!({ "address": "finance" })).await;
+    let (_, given) = install.tool("remote", json!({ "address": "acme/finance" })).await;
     assert_ne!(given["isError"], true, "{given}");
 }
 
@@ -1896,7 +1900,7 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
     let package = r#"{ "dependencies": { "b": "2\u0000" } }"#;
     install.fakes.files.insert("package.json".to_owned(), package.to_owned());
     let commit = install.push().await;
-    let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
+    let (key, id) = (install.build(&commit, 1).await, format!("acme/finance@{commit}/1"));
     let why = "package-lock.json does not have b 2\0 of package.json: run `npm install` and commit package-lock.json";
     assert_eq!(install.ended(&key).await, ("Failed".to_owned(), why.replace('\0', "")));
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
@@ -1951,7 +1955,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     // The output of git push gives the id that the tools take.
     let told = install.pushed("ana", &commit).await.unwrap();
     let id = told[0].strip_prefix("Build ").unwrap().split_once(" started. Call list").unwrap().0;
-    assert_eq!(id, format!("finance@{commit}/1"));
+    assert_eq!(id, format!("acme/finance@{commit}/1"));
     let key = install.build(&commit, 1).await;
     assert_eq!(install.ended(&key).await.0, "Passed");
     // The result of a check with 61 warnings: one is of the project.
@@ -2057,7 +2061,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
         let why = format!("the cursor \"{cursor}\" is not of this list");
         assert!(wrong["isError"] == true && text_of(&wrong).contains(&why), "{wrong}");
     }
-    let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
+    let unknown = call("warnings", json!({ "build": "acme/finance@0/1" })).await;
     assert_eq!(unknown["isError"], true);
     assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
 }

@@ -1,7 +1,7 @@
 {
   "errors": {},
   "bar": {
-    "space": "acme",
+    "org": "acme",
     "home": "/acme",
     "up": {
       "project": "test123",
@@ -10,6 +10,7 @@
     "draft": null,
     "user": "lucas@example.com",
     "level": "admin",
+    "narrationUrls": true,
     "codeMode": false,
     "showArchived": false,
     "archived": false,
@@ -21,13 +22,13 @@
         "href": "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567"
       }
     },
-    "signIn": "/acme/login"
+    "signIn": "/login"
   },
   "head": {
     "title": "Version 2 · test123 · aula-cloud",
     "description": null
   },
-  "space": "acme",
+  "org": "acme",
   "address": "test123",
   "check": {
     "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72",

@@ -6,9 +6,9 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::Failure;
+use crate::orgs::OrgId;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
-use crate::spaces::SpaceId;
 
 /// Who does an action: a person on a page, or the agent of the person.
 #[derive(Clone, Copy)]
@@ -257,8 +257,8 @@ pub async fn record(
     action: &Action,
 ) -> Result<(), Failure> {
     sqlx::query!(
-        "INSERT INTO activity (space, at, person, platform, action)
-         VALUES ((SELECT space FROM projects WHERE id = $3::JSONB ->> 'project'), now(), $1, $2, $3)",
+        "INSERT INTO activity (org, at, person, platform, action)
+         VALUES ((SELECT org FROM projects WHERE id = $3::JSONB ->> 'project'), now(), $1, $2, $3)",
         by.person.key(),
         by.column(),
         Json(action) as _,
@@ -268,16 +268,16 @@ pub async fn record(
     Ok(())
 }
 
-/// The same for an action of no project, in `space`.
+/// The same for an action of no project, in `org`.
 pub async fn record_in(
     connection: &mut PgConnection,
-    space: &SpaceId,
+    org: &OrgId,
     by: Actor<'_>,
     action: &Action,
 ) -> Result<(), Failure> {
     sqlx::query!(
-        "INSERT INTO activity (space, at, person, platform, action) VALUES ($1, now(), $2, $3, $4)",
-        space.key(),
+        "INSERT INTO activity (org, at, person, platform, action) VALUES ($1, now(), $2, $3, $4)",
+        org.key(),
         by.person.key(),
         by.column(),
         Json(action) as _,

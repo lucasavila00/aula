@@ -18,7 +18,7 @@ use sqlx::postgres::{PgTypeInfo, PgValueRef};
 use sqlx::{Decode, PgConnection, Postgres, Result, Type};
 use uuid::Uuid;
 
-use crate::spaces::{SpaceAddress, SpaceId};
+use crate::orgs::{OrgAddress, OrgId};
 use crate::{Failure, Store, iso};
 
 /// The id of a project: a UUID. It is also the id of its git repository.
@@ -103,8 +103,8 @@ impl std::fmt::Display for Address {
 pub struct Project {
     /// Its id.
     pub id: ProjectId,
-    /// The address of its space. It never changes.
-    pub space: SpaceAddress,
+    /// The main address of its organization.
+    pub org: OrgAddress,
     /// The main address.
     pub address: Address,
     /// What people read.
@@ -117,6 +117,13 @@ pub struct Project {
     pub visibility_set: Option<DoneBy>,
 }
 
+impl Project {
+    /// The organization and the address, as the tools and git name the project: `acme/finance`.
+    pub fn path(&self) -> String {
+        format!("{}/{}", self.org, self.address)
+    }
+}
+
 /// Who did something, from the time and the email of a row. No time: nobody did it.
 pub fn done_by(person: Option<String>, time: Option<DateTime<Utc>>) -> Option<DoneBy> {
     time.map(|time| DoneBy { person: person.unwrap_or_default(), time: iso(time) })
@@ -126,17 +133,17 @@ pub fn done_by(person: Option<String>, time: Option<DateTime<Utc>>) -> Option<Do
 macro_rules! projects {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query!(
-            r#"SELECT projects.id AS "id: ProjectId", spaces.address AS "space: SpaceAddress", main.address AS "address: Address", projects.name,
+            r#"SELECT projects.id AS "id: ProjectId", org.address AS "org: OrgAddress", main.address AS "address: Address", projects.name,
                  projects.visibility AS "visibility: VisibilityColumn", archived_at, visibility_at,
                  (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,
                  (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by
-               FROM projects JOIN spaces ON spaces.id = projects.space
+               FROM projects JOIN org_addresses org ON org.org = projects.org AND org.main
                  JOIN project_addresses main ON main.project = projects.id AND main.main "# + $end
             $(, $value)*
         )
         .map(|row| Project {
             id: row.id,
-            space: row.space,
+            org: row.org,
             address: row.address,
             name: row.name,
             archived: done_by(row.archived_by, row.archived_at),
@@ -232,9 +239,9 @@ pub async fn lock(
 }
 
 impl Store {
-    /// Who has `address` in `space`.
-    pub async fn owner(&self, space: &SpaceId, address: &str) -> Result<Option<Owner>> {
-        let project = self.project_at(space, address).await?;
+    /// Who has `address` in `org`.
+    pub async fn owner(&self, org: &OrgId, address: &str) -> Result<Option<Owner>> {
+        let project = self.project_at(org, address).await?;
         Ok(project.map(Owner::of))
     }
 
@@ -244,26 +251,26 @@ impl Store {
         Ok(project.fetch_optional(&self.database).await?.map(Unarchived))
     }
 
-    /// The project that `address` opens in `space`. It can be archived, so only this file calls it. `address` is a text from
+    /// The project that `address` opens in `org`. It can be archived, so only this file calls it. `address` is a text from
     /// outside: it can be an address that is not the main one, or no address.
-    async fn project_at(&self, space: &SpaceId, address: &str) -> Result<Option<Project>> {
+    async fn project_at(&self, org: &OrgId, address: &str) -> Result<Option<Project>> {
         projects!(
-            "WHERE projects.id = (SELECT project FROM project_addresses WHERE space = $1 AND address = $2)",
-            space.key(),
+            "WHERE projects.id = (SELECT project FROM project_addresses WHERE org = $1 AND address = $2)",
+            org.key(),
             address,
         )
         .fetch_optional(&self.database)
         .await
     }
 
-    /// Each project of `space`, in the order of the main addresses. One can be archived: `Owner::of` says it.
-    pub async fn projects(&self, space: &SpaceId) -> Result<Vec<Project>> {
-        projects!("WHERE projects.space = $1 ORDER BY main.address", space.key())
+    /// Each project of `org`, in the order of the main addresses. One can be archived: `Owner::of` says it.
+    pub async fn projects(&self, org: &OrgId) -> Result<Vec<Project>> {
+        projects!("WHERE projects.org = $1 ORDER BY main.address", org.key())
             .fetch_all(&self.database)
             .await
     }
 
-    /// Each project of all the spaces, for the work of the servers that is of no person.
+    /// Each project of all the organizations, for the work of the servers that is of no person.
     pub async fn all_projects(&self) -> Result<Vec<Project>> {
         projects!("ORDER BY projects.id").fetch_all(&self.database).await
     }

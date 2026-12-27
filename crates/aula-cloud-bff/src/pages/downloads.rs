@@ -22,7 +22,7 @@ use crate::exports::Export;
 use crate::grants::{self, Download};
 use crate::media::{put, ranged};
 use crate::server::Server;
-use crate::spaces::Space;
+use aula_cloud_store::orgs::Org;
 
 /// How many files the page looks for at the same time.
 const AT_ONCE: usize = 16;
@@ -34,7 +34,7 @@ const NOT_VALID: &str = "This link is not valid. Ask for a new one in the chat."
 /// The link of an MP4 file.
 pub fn file_href(project: &Project, id: &ExportId) -> String {
     DOWNLOAD.href(&DownloadPath {
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
         file: id.as_str().to_owned(),
     })
@@ -113,7 +113,7 @@ async fn row(server: &Server, project: &Project, export: &Export) -> Result<Down
 /// The page of a project, with another page of its MP4 files.
 pub async fn show(_: WebApp, view: View, _: Request, body: ShowDownloads) -> Result<Reply, Reply> {
     let ShowDownloads { address, query, cursor } = body;
-    let path = ProjectPath { space: view.space().space, address };
+    let path = ProjectPath { org: view.org().org, address };
     let page = downloads_page(&view, &path, query.clone(), cursor.as_deref()).await?;
     Ok(page_at(&DOWNLOADS, &path, &query, &page))
 }
@@ -182,15 +182,16 @@ async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Resul
 /// The bytes of an MP4 file, for anyone with the link that an agent gave.
 pub async fn file_of_link(
     app: WebApp,
-    space: Space,
+    org: Option<Org>,
     request: extract::Request,
     DownloadLinkPath { token, .. }: DownloadLinkPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
     let server = &app.server;
+    let Some(org) = org else { return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)) };
     let export = match grants::download(server, &token)? {
         Download::File(id) => match server.export_of(&id).await? {
-            Some(export) if server.is_in(&export.project, &space.id).await? => Some(export),
+            Some(export) if server.is_in(&export.project, &org.id).await? => Some(export),
             Some(_) => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
             None => None,
         },

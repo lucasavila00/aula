@@ -98,13 +98,13 @@ function OnPublished({
 }
 
 /** The draft of a list. */
-type DraftOf = Pick<BranchProps, "space" | "address" | "branch" | "state" | "issues">;
+type DraftOf = Pick<BranchProps, "org" | "address" | "branch" | "state" | "issues">;
 
 /** One issue of the list. */
 function DraftIssueRow({
   capabilities,
   codeMode,
-  draft: { address, branch, state },
+  draft: { org, address, branch, state },
   archived,
   issue,
   video,
@@ -150,7 +150,7 @@ function DraftIssueRow({
               {asks && (
                 <AskAgent
                   capabilities={capabilities}
-                  prompt={issuePrompt({ address, branch }, issue, says?.kind === "same" ? "in the video" : "gone")}
+                  prompt={issuePrompt({ org, address, branch }, issue, says?.kind === "same" ? "in the video" : "gone")}
                 />
               )}
               {onClose != null && <MessageAction icon={CheckIcon} name="Close" onClick={onClose} />}
@@ -219,7 +219,7 @@ export function DraftVideoIssues({
   readonly closed: VideoProps["closed"];
   readonly video: BelowVideo;
 }) {
-  const list = useClosedList(capabilities, draft.space, video.link, closed);
+  const list = useClosedList(capabilities, draft.org, video.link, closed);
   const { close, dialog } = useClosing(capabilities, draft, list.hide);
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
@@ -250,7 +250,7 @@ export function DraftVideoIssues({
               <ClosedRow
                 capabilities={capabilities}
                 codeMode={codeMode}
-                space={draft.space}
+                org={draft.org}
                 address={draft.address}
                 issue={issue}
                 video={video}

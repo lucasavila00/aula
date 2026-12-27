@@ -11,7 +11,7 @@ pub struct FilePath {
 /// A path of git: `<address>.git`, and what git asks of the repository.
 #[derive(Deserialize, Serialize)]
 pub struct GitPath {
-    pub space: String,
+    pub org: String,
     pub path: String,
 }
 
@@ -19,7 +19,7 @@ pub struct GitPath {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkFilePath {
-    pub space: String,
+    pub org: String,
     pub link_id: String,
     /// The hash of the site file.
     pub site: String,
@@ -37,7 +37,7 @@ pub struct PlayerPath {
 /// The path of the page or of a file of a video.
 #[derive(Deserialize, Serialize)]
 pub struct SiteFilePath {
-    pub space: String,
+    pub org: String,
     pub site: String,
     /// `<video>/<view>` for the page of the video, or `<video>/<name of a file>`.
     pub path: String,
@@ -46,14 +46,14 @@ pub struct SiteFilePath {
 /// The path of an MP4 file, for anyone with the link that an agent gave.
 #[derive(Deserialize, Serialize)]
 pub struct DownloadLinkPath {
-    pub space: String,
+    pub org: String,
     pub token: String,
 }
 
 /// The path of a file of a video, in the card of a chat.
 #[derive(Deserialize, Serialize)]
 pub struct CardFilePath {
-    pub space: String,
+    pub org: String,
     pub token: String,
     pub site: String,
     /// `<video>/<name of the file>`.

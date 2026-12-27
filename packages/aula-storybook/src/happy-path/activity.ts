@@ -39,7 +39,7 @@ const rowOf = ([time, by, text, { name, href }, times]: Done): ActivityRow => ({
 
 const projectAt = (name: string, address: string): Named => ({
   name,
-  href: cloudApp.href({ to: "/{space}/projects/{address}", params: { space: "acme", address } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}", params: { org: "acme", address } }),
 });
 const EXPLAINERS = projectAt(PROJECT_NAME, ADDRESS);
 const draftOf = (name: string, branch: string, project: Named): Named => ({
@@ -124,7 +124,7 @@ const WEEK: readonly Done[] = [
 const SIZE = 10;
 const pageOf = (rows: readonly Done[], start: number): ActivityProps & Bar => ({
   ...homePage,
-  space: "acme",
+  org: "acme",
   activity: {
     items: rows.slice(start, start + SIZE).map(rowOf),
     previousCursor: start === 0 ? null : String(start - SIZE),

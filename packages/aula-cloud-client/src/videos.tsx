@@ -105,14 +105,14 @@ const totalOf = (videos: readonly TabVideo[]): string => clockOf(videos.reduce((
  * above already names it. */
 export function VideoList({
   capabilities,
-  space,
+  org,
   address,
   current,
   codeMode,
   build,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  space: string;
+  org: string;
   address: string;
   current: TabVideos | null | undefined;
   codeMode: boolean;
@@ -134,7 +134,7 @@ export function VideoList({
         {codeMode && build && (
           <>
             {" · build of "}
-            <CommitRef capabilities={capabilities} space={space} address={address} commit={current.commit} />
+            <CommitRef capabilities={capabilities} org={org} address={address} commit={current.commit} />
           </>
         )}
       </Text>

@@ -38,14 +38,14 @@ const COMMITS: usize = 30;
 const ROWS_OF_PAGE: usize = 10;
 
 pub fn draft_href(project: &Project, branch: &str) -> String {
-    let ProjectPath { space, address } = path_of(project);
-    let path = BranchPath { space, address, branch: branch.to_owned() };
+    let ProjectPath { org, address } = path_of(project);
+    let path = BranchPath { org, address, branch: branch.to_owned() };
     aula_cloud_contract::DRAFT.href(&path, &())
 }
 
 fn video_href(project: &Project, branch: &str, video: &str) -> String {
-    let (ProjectPath { space, address }, branch) = (path_of(project), branch.to_owned());
-    let path = BranchVideoPath { space, address, video: video.to_owned(), branch };
+    let (ProjectPath { org, address }, branch) = (path_of(project), branch.to_owned());
+    let path = BranchVideoPath { org, address, video: video.to_owned(), branch };
     aula_cloud_contract::DRAFT_VIDEO.href(&path, &())
 }
 
@@ -190,7 +190,7 @@ pub async fn draft_page(
     Ok(BranchProps {
         head: page_head(&[&draft.name, &project.name]),
         bar: view.bar_in_project(&project, drafts_href(&project)),
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
         commit: commit.to_owned(),
         time: iso(draft.pushed_at),
@@ -292,7 +292,7 @@ pub async fn commits_page(
         bar: view.bar_in_level(&project, level_of(&project, &path.branch, &name)),
         head: page_head(&[&title, &project.name]),
         name,
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
         project_name: project.name,
         branch: path.branch.clone(),
@@ -429,7 +429,7 @@ pub async fn commit(
         code_changes,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         retryable: retryable(&project, &builds, is_head),
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
     })
 }

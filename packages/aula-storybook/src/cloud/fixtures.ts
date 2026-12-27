@@ -32,7 +32,7 @@ import type {
   VersionRow,
   VideoProps,
   WatchProps,
-  SpacesProps,
+  OrgsProps,
   WelcomeProps,
   ListedHomeProps,
   ListedPlaylistProps,
@@ -231,12 +231,13 @@ type PageOptions = {
 const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
-    space: "acme",
+    org: "acme",
     home: "/acme",
     up,
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
     level: options?.level ?? "admin",
+    narrationUrls: (options?.level ?? "admin") === "admin",
     codeMode: options?.codeMode ?? true,
     showArchived: false,
     archived: false,
@@ -248,7 +249,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
         href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
       },
     },
-    signIn: "/acme/login",
+    signIn: "/login?next=%2Facme",
   },
 });
 
@@ -257,31 +258,31 @@ const PROJECTS: TopBarData["up"] = { project: null, href: "/acme", level: null }
 /** The levels above a page of a project: the tab of the project that has the page. */
 const inVideos = (address: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/{space}/projects/{address}", params: { space: "acme", address } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}", params: { org: "acme", address } }),
   level: null,
 });
 const inDrafts = (address: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/{space}/projects/{address}/drafts", params: { space: "acme", address } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}/drafts", params: { org: "acme", address } }),
   level: null,
 });
 const inHistory = (address: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/{space}/projects/{address}/history", params: { space: "acme", address } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}/history", params: { org: "acme", address } }),
   level: null,
 });
 
 /** The way up of a page below a level of a project. */
 const inLevel = (address: string, title: string, href: string): TopBarData["up"] => ({
   project: projectName(address),
-  href: cloudApp.href({ to: "/{space}/projects/{address}", params: { space: "acme", address } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}", params: { org: "acme", address } }),
   level: { title, href },
 });
 const inDraft = (address: string, name: string, branch: string): TopBarData["up"] =>
   inLevel(
     address,
     name,
-    cloudApp.href({ to: "/{space}/projects/{address}/drafts/{...branch}", params: { space: "acme", address, branch } }),
+    cloudApp.href({ to: "/{org}/projects/{address}/drafts/{...branch}", params: { org: "acme", address, branch } }),
   );
 
 /** A tab of a project, and its head. */
@@ -292,7 +293,7 @@ const tabOf = (
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
   project: {
-    space: "acme",
+    org: "acme",
     address,
     name: projectName(address),
     visibility: "private",
@@ -309,8 +310,8 @@ const LONG_PLAYLIST = "A very long playlist title for the company's video catalo
 /** The page of the playlist `playlist` of the published build. */
 const playlistHref = (address: string, playlist: string): string =>
   cloudApp.href({
-    to: "/{space}/projects/{address}/playlists/{playlist}",
-    params: { space: "acme", address, playlist },
+    to: "/{org}/projects/{address}/playlists/{playlist}",
+    params: { org: "acme", address, playlist },
   });
 
 /** The counts of a project of two playlists, and of one with no published video. */
@@ -318,12 +319,12 @@ const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
 const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
 
 /** The URL of the MCP server of the install. */
-const INSTALL = { connector: `${APP}/acme/mcp` };
+const INSTALL = { connector: `${APP}/mcp` };
 
 // The Videos page.
 const typicalProjects: VideosProps["projects"] = [
   {
-    space: "acme",
+    org: "acme",
     address: "demo-videos",
     name: projectName("demo-videos"),
     archived: null,
@@ -335,7 +336,7 @@ const typicalProjects: VideosProps["projects"] = [
     ],
   },
   {
-    space: "acme",
+    org: "acme",
     address: "product-launch",
     name: projectName("product-launch"),
     archived: null,
@@ -344,7 +345,7 @@ const typicalProjects: VideosProps["projects"] = [
     playlists: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
   {
-    space: "acme",
+    org: "acme",
     address: "safety",
     name: projectName("safety"),
     archived: null,
@@ -356,28 +357,32 @@ const typicalProjects: VideosProps["projects"] = [
 
 export const videosEmptyWriter: VideosProps = {
   ...page(null),
-  space: "acme",
+  org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: [],
 };
 export const videosOneWriter: VideosProps = {
   ...page(null),
-  space: "acme",
+  org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects.slice(0, 1),
 };
 export const videosTypicalWriter: VideosProps = {
   ...page(null),
-  space: "acme",
+  org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects,
 };
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
-  space: "acme",
+  org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects,
@@ -497,7 +502,7 @@ const buildRow = (
   error?: string | null | undefined,
 ): BuildRow => ({
   id: `${address}@${commit}/${String(n)}`,
-  space: "acme",
+  org: "acme",
   address,
   projectName: projectName(address),
   branch,
@@ -605,7 +610,7 @@ export const branchEmptyWriter: BranchProps = {
   info: null,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -628,7 +633,7 @@ const branchTypicalWriter: BranchProps = {
   info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -651,7 +656,7 @@ export const branchLongNames: BranchProps = {
   info: INFO,
   ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR }),
   ...draftHead(LONG_ADDRESS, LONG_BRANCH, LONG_FEATURE),
-  space: "acme",
+  org: "acme",
   address: LONG_ADDRESS,
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
@@ -680,7 +685,7 @@ export const branchPublishRefused: BranchProps = {
   info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -1022,7 +1027,7 @@ const commitsPage = (rows: readonly CommitRow[], start: number): CommitsProps["c
 const DOCS_DRAFT = inDraft("demo-videos", "Add the docs page and its screenshots", "feature/add-docs");
 export const commitsTypicalWriter: CommitsProps = {
   ...page(DOCS_DRAFT),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1035,7 +1040,7 @@ export const commitsCodeModeOff: CommitsProps = {
 };
 export const commitsEmptyWriter: CommitsProps = {
   ...page(DOCS_DRAFT),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1048,10 +1053,10 @@ export const commitsFrom = (start: number): CommitsProps => ({
     inLevel(
       "demo-videos",
       "History",
-      cloudApp.href({ to: "/{space}/projects/{address}/history", params: { space: "acme", address: "demo-videos" } }),
+      cloudApp.href({ to: "/{org}/projects/{address}/history", params: { org: "acme", address: "demo-videos" } }),
     ),
   ),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "main",
@@ -1060,7 +1065,7 @@ export const commitsFrom = (start: number): CommitsProps => ({
 });
 export const commitsLongNames: CommitsProps = {
   ...page(inDraft(LONG_ADDRESS, "Add the docs page and its screenshots", LONG_BRANCH), { user: LONG_AUTHOR }),
-  space: "acme",
+  org: "acme",
   address: LONG_ADDRESS,
   projectName: projectName(LONG_ADDRESS),
   name: "Add the docs page and its screenshots",
@@ -1220,7 +1225,7 @@ export const versionTypicalWriter: VersionProps = {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("demo-videos")),
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
   draftName: "Add the doubling example",
@@ -1299,7 +1304,7 @@ export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
   ...VIDEO_DATA,
   share: { link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`, embed: null, visibility: "private" },
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1320,16 +1325,30 @@ export const videoOfPublic: VideoProps = {
     visibility: "public-unlisted",
   },
 };
-/** The home page of a person with no sign-in. */
-/** The page `/` of a person with a sign-in for two spaces. */
-export const spaces: SpacesProps = {
-  head: { title: "aula-cloud", description: null },
-  spaces: [
+/** The bar of the page `/`: it is of no organization. */
+const barOfNoOrg: TopBarData = {
+  ...page(null).bar,
+  org: null,
+  home: "/",
+  level: null,
+  narrationUrls: false,
+  codeMode: false,
+};
+/** The page `/` of a person in two organizations. */
+export const orgs: OrgsProps = {
+  bar: barOfNoOrg,
+  head: { title: "Your organizations · aula-cloud", description: null },
+  app: APP,
+  canCreate: true,
+  orgs: [
     { name: "Acme", href: "/acme" },
     { name: "The finance team", href: "/finance-team" },
   ],
 };
-export const welcome: WelcomeProps = { signIn: "/acme/login" };
+/** The page `/` of a new person. */
+export const orgsEmpty: OrgsProps = { ...orgs, orgs: [] };
+/** The home page of a person with no sign-in. */
+export const welcome: WelcomeProps = { signIn: "/login?next=%2Facme" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, level: null, codeMode: false },
@@ -1357,7 +1376,7 @@ export const listedProject: ListedProjectProps = {
   bar: watchTypical.bar,
   head: { title: projectTypicalWriter.project.name, description: null },
   project: {
-    space: "acme",
+    org: "acme",
     address: "demo-videos",
     name: projectTypicalWriter.project.name,
     kind: "library",
@@ -1376,7 +1395,7 @@ export const listedProjectEmpty: ListedProjectProps = {
 };
 /** A listed project of one video. */
 const listedOfOneVideo: ListedProjectProps["project"] = {
-  space: "acme",
+  org: "acme",
   address: "first-week",
   name: "Your first week",
   kind: "video",
@@ -1391,7 +1410,7 @@ const listedOfOneVideo: ListedProjectProps["project"] = {
 };
 /** The home page of a person with no sign-in, with two listed projects. */
 export const listedHome: ListedHomeProps = {
-  space: "acme",
+  org: "acme",
   bar: watchTypical.bar,
   head: { title: "aula-cloud", description: "Narrated videos that anyone can watch." },
   projects: {
@@ -1429,22 +1448,22 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
     draft: {
       state,
       href: cloudApp.href({
-        to: "/{space}/projects/{address}/drafts/{...branch}",
-        params: { space: "acme", address: "demo-videos", branch: "feature/add-docs" },
+        to: "/{org}/projects/{address}/drafts/{...branch}",
+        params: { org: "acme", address: "demo-videos", branch: "feature/add-docs" },
       }),
     },
   }),
   ...VIDEO_DATA,
   draft: "feature/add-docs",
-  space: "acme",
+  org: "acme",
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
   playlist: {
     title: "Publishing",
     href: cloudApp.href({
-      to: "/{space}/projects/{address}/commit/{commit}/playlists/{playlist}",
-      params: { space: "acme", address: "demo-videos", commit: DEMO_MAIN, playlist: "publishing" },
+      to: "/{org}/projects/{address}/commit/{commit}/playlists/{playlist}",
+      params: { org: "acme", address: "demo-videos", commit: DEMO_MAIN, playlist: "publishing" },
     }),
     position: 1,
     count: 1,
@@ -1473,7 +1492,7 @@ export const videoLongNames: VideoProps = {
   ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
   ...VIDEO_DATA,
   draft: "feature/add-docs",
-  space: "acme",
+  org: "acme",
   address: LONG_ADDRESS,
   title: longTitle,
   frame: "about:blank",
@@ -1628,7 +1647,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
-  space: "acme",
+  org: "acme",
   address: "finance",
   name: LIQUIDITY,
   branch: LIQUIDITY_BRANCH,
@@ -1661,7 +1680,7 @@ export const designVersion: VersionProps = {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),
-  space: "acme",
+  org: "acme",
   address: "finance",
   version: {
     number: 3,

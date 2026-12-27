@@ -90,9 +90,7 @@ async fn the_code_of_a_project() {
     }
 
     // The bytes of a file.
-    let bytes = async |path: &str| {
-        install.send(path, &[("cookie", "aula-session-7d3bef4560e2a676=ana")]).await
-    };
+    let bytes = async |path: &str| install.send(path, &[("cookie", "aula-session=ana")]).await;
     let answer = bytes(&raw(DRAFT, "docs/old/notes.txt")).await;
     let headers = answer.headers();
     assert_eq!(headers[header::CONTENT_TYPE], "text/plain;charset=utf-8");
@@ -134,7 +132,7 @@ async fn the_code_of_a_project() {
         install.calls.lock().unwrap().clear();
         let path = format!("/acme/projects/finance/{page}");
         let keeps = [
-            ("cookie", "aula-session-7d3bef4560e2a676=ana"),
+            ("cookie", "aula-session=ana"),
             ("x-inertia", "true"),
             ("x-inertia-version", "1.10.0"),
             ("x-inertia-except-once-props", key),

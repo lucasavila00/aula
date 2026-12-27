@@ -2,7 +2,7 @@
 
 use super::*;
 
-const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not an admin of this space, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
+const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not one, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
 const START: &str = "http://app.test/acme/speech/";
 
 fn text_of(answer: &Value) -> &str {

@@ -22,12 +22,12 @@ const ERROR = <StateIcon state="failed" size={16} />;
 const WARNING = <WarningIcon size={16} weight="fill" aria-hidden="true" className="flex-none text-kumo-warning" />;
 
 /** The build that has the annotations. */
-type Of = Pick<BuildRow, "space" | "address" | "commit" | "n" | "step">;
+type Of = Pick<BuildRow, "org" | "address" | "commit" | "n" | "step">;
 
 /** The file of an annotation. It opens in the tab Code, at the commit of the build. */
 function FileLink({
   capabilities,
-  build: { space, address, commit },
+  build: { org, address, commit },
   finding,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -43,7 +43,7 @@ function FileLink({
     <Link
       variant="plain"
       className="font-mono text-[13px]"
-      render={<InertiaLink capabilities={capabilities} {...codeLink({ space, address }, { ref: commit, file })} />}
+      render={<InertiaLink capabilities={capabilities} {...codeLink({ org, address }, { ref: commit, file })} />}
     >
       {text}
     </Link>
@@ -114,11 +114,11 @@ function Warnings({
 }) {
   /** Whether the group `group` is open. The other groups are closed. */
   const [open, setOpen] = useState(false);
-  const { space, address, commit, n } = build;
+  const { org, address, commit, n } = build;
   const show = (next: number, cursor: string | null | undefined): void => {
     void capabilities.inertia.post(
-      "/{space}/actions/build/warnings",
-      { space },
+      "/{org}/actions/build/warnings",
+      { org },
       { address, commit, n, group: next, cursor },
       { only: ["warnings"], preserveScroll: true, preserveState: true, onSuccess: () => setOpen(true) },
     );
@@ -232,7 +232,7 @@ export function DraftErrors({
   readonly build: Of & Pick<BuildRow, "id" | "branch">;
   readonly errors: readonly Finding[];
 }) {
-  const { space, address, commit, n } = build;
+  const { org, address, commit, n } = build;
   return (
     <RowsPart
       title="Errors"
@@ -248,8 +248,8 @@ export function DraftErrors({
             render={
               <InertiaLink
                 capabilities={capabilities}
-                to="/{space}/projects/{address}/builds/{commit}/{n}"
-                params={{ space, address, commit, n }}
+                to="/{org}/projects/{address}/builds/{commit}/{n}"
+                params={{ org, address, commit, n }}
               />
             }
           >

@@ -10,14 +10,14 @@
 //! | [`Server::readable`] | A read for a person | Only when the [`Reader`] of the person can read it. |
 //!
 //! [`Server::unarchived_projects`] and [`Server::readable_projects`] are the same two for a list.
-//! [`Server::reads_site`] is the check of the files of a video. Each of them reads only one space.
+//! [`Server::reads_site`] is the check of the files of a video. Each of them reads only one organization.
 
 use aula_cloud_contract::Visibility;
 use aula_cloud_s2s_contract::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
+use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
-use aula_cloud_store::spaces::SpaceId;
 use sqlx::Result;
 
 use crate::answer::Failure;
@@ -60,7 +60,7 @@ impl Server {
         address: &str,
         reader: &Reader,
     ) -> Result<Result<Unarchived<Project>, Closed>> {
-        Ok(match self.store.owner(reader.space(), address).await? {
+        Ok(match self.store.owner(reader.org(), address).await? {
             Some(Owner::Open(project)) => Ok(project),
             Some(Owner::Archived(_)) if reader.reads_archived() => Err(Closed::Archived),
             Some(Owner::Archived(_)) | None => Err(Closed::Missing),
@@ -69,31 +69,31 @@ impl Server {
 
     /// The project that `address` opens, when `reader` can read it.
     pub async fn readable(&self, address: &str, reader: &Reader) -> Result<Option<Project>> {
-        Ok(match self.store.owner(reader.space(), address).await? {
+        Ok(match self.store.owner(reader.org(), address).await? {
             Some(Owner::Open(project)) => Some(project.into_inner()),
             Some(Owner::Archived(project)) => reader.reads_archived().then_some(project),
             None => None,
         })
     }
 
-    /// The projects of `space` that are not archived, in the order of their main addresses.
-    pub async fn unarchived_projects(&self, space: &SpaceId) -> Result<Vec<Unarchived<Project>>> {
-        let projects = self.store.projects(space).await?.into_iter();
+    /// The projects of `org` that are not archived, in the order of their main addresses.
+    pub async fn unarchived_projects(&self, org: &OrgId) -> Result<Vec<Unarchived<Project>>> {
+        let projects = self.store.projects(org).await?.into_iter();
         Ok(projects.filter_map(|project| Owner::of(project).open()).collect())
     }
 
     /// The projects that `reader` can read, in the order of their main addresses. The archived ones are last.
     pub async fn readable_projects(&self, reader: &Reader) -> Result<Vec<Project>> {
-        let mut projects = self.store.projects(reader.space()).await?;
+        let mut projects = self.store.projects(reader.org()).await?;
         projects.retain(|project| project.archived.is_none() || reader.reads_archived());
         projects.sort_by_key(|project| project.archived.is_some());
         Ok(projects)
     }
 
-    /// Whether the project `project` is in `space`.
-    pub async fn is_in(&self, project: &ProjectId, space: &SpaceId) -> Result<bool> {
-        let of = sqlx::query_scalar!("SELECT space FROM projects WHERE id = $1", project.key());
-        Ok(of.fetch_optional(&self.store.database).await?.as_deref() == Some(space.key()))
+    /// Whether the project `project` is in `org`.
+    pub async fn is_in(&self, project: &ProjectId, org: &OrgId) -> Result<bool> {
+        let of = sqlx::query_scalar!("SELECT org FROM projects WHERE id = $1", project.key());
+        Ok(of.fetch_optional(&self.store.database).await?.as_deref() == Some(org.key()))
     }
 
     /// Whether a project that `reader` can read has the site `site`. `grants.rs` asks it for each file of a person.
@@ -101,24 +101,24 @@ impl Server {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (
                  SELECT 1 FROM builds JOIN jobs ON jobs.id = job JOIN projects ON projects.id = jobs.project
-                 WHERE builds.site = $1 AND space = $2 AND (archived_at IS NULL OR $3)
+                 WHERE builds.site = $1 AND org = $2 AND (archived_at IS NULL OR $3)
                ) AS "reads!""#,
             site,
-            reader.space().key(),
+            reader.org().key(),
             reader.reads_archived(),
         )
         .fetch_one(&self.store.database)
         .await
     }
 
-    /// Makes a project of `space` with no commit. `false` when `address` has a project there. `name` is one line
+    /// Makes a project of `org` with no commit. `false` when `address` has a project there. `name` is one line
     /// (`clean_name`). `person` makes it.
     ///
     /// The address comes first: another create of the same address waits for its row, and makes no repository. When the
     /// repository cannot be made, the address stays free.
     pub async fn create_project(
         &self,
-        space: &SpaceId,
+        org: &OrgId,
         address: &Address,
         name: &str,
         by: Actor<'_>,
@@ -126,17 +126,17 @@ impl Server {
         let id = ProjectId::new()?;
         let mut change = self.store.database.begin().await?;
         sqlx::query!(
-            "INSERT INTO projects (id, space, name) VALUES ($1, $2, $3)",
+            "INSERT INTO projects (id, org, name) VALUES ($1, $2, $3)",
             id.key(),
-            space.key(),
+            org.key(),
             name,
         )
         .execute(&mut *change)
         .await?;
         let added = sqlx::query!(
-            "INSERT INTO project_addresses (space, address, project, main) VALUES ($1, $2, $3, TRUE)
-             ON CONFLICT (space, address) DO NOTHING",
-            space.key(),
+            "INSERT INTO project_addresses (org, address, project, main) VALUES ($1, $2, $3, TRUE)
+             ON CONFLICT (org, address) DO NOTHING",
+            org.key(),
             address.as_str(),
             id.key(),
         )
@@ -172,9 +172,9 @@ impl Server {
         .fetch_one(&mut *change)
         .await?;
         sqlx::query!(
-            "INSERT INTO project_addresses (space, address, project, main)
-             SELECT space, $1, id, FALSE FROM projects WHERE id = $2
-             ON CONFLICT (space, address) DO NOTHING",
+            "INSERT INTO project_addresses (org, address, project, main)
+             SELECT org, $1, id, FALSE FROM projects WHERE id = $2
+             ON CONFLICT (org, address) DO NOTHING",
             address.as_str(),
             id.key(),
         )

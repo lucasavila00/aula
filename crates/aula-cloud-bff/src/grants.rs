@@ -2,17 +2,20 @@
 //!
 //! | What | Where it is |
 //! | --- | --- |
-//! | The cookie of the web app (`session.rs`) | The browser of a person: `/<space>/s/<site>/<path>` |
-//! | A card token | The path of the card of a chat, which has no cookie: `/<space>/card/<token>/s/<site>/<path>` |
-//! | A download token | The link that an agent gives to a person: `/<space>/download/<token>` |
+//! | The cookie of the web app (`session.rs`) | The browser of a person: `/<org>/s/<site>/<path>` |
+//! | A card token | The path of the card of a chat, which has no cookie: `/<org>/card/<token>/s/<site>/<path>` |
+//! | A download token | The link that an agent gives to a person: `/<org>/download/<token>` |
 //!
-//! The first two are keys of a sign-in, and `Server::enter` says if one still works. They open a site only while the person can
-//! read a project of the space that has it. A card token opens one site. A download token opens one MP4 file,
+//! The first two are keys of a sign-in, and `Server::renew` says if one still works. They open a site only while the person can
+//! read a project of the organization that has it. A card token opens one site. A download token opens one MP4 file,
 //! for `DOWNLOAD`. The two tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
 //! `TOKEN_SIGNING_SECRET`, each in base64url.
 
+use std::sync::Arc;
+
 use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
 use aula_cloud_store::exports::ExportId;
+use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
@@ -22,10 +25,9 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 use crate::answer::Failure;
-use crate::levels::{Entered, Member, Reader};
+use crate::levels::{Member, Reader};
 use crate::server::Server;
-use crate::sign_in::Provider;
-use crate::spaces::Space;
+use crate::sign_in::Renewed;
 
 /// How long a download token works. It counts at the start of the request.
 pub const DOWNLOAD: TimeDelta = TimeDelta::minutes(15);
@@ -53,8 +55,8 @@ pub enum Download {
 pub enum Access {
     Open,
     Denied,
-    /// The issuer is down: the text for the person.
-    Unavailable(String),
+    /// The issuer is down.
+    Unavailable,
 }
 
 /// The URL of `path` of a site, for the card of a chat of `member`. The token is in the path, so each file of the
@@ -65,25 +67,23 @@ pub fn card_url(
     site: &str,
     path: &str,
 ) -> Result<String, Failure> {
-    let (space, sign_in) = (member.space.address.to_string(), member.person.sign_in);
+    let (org, sign_in) = (member.org.address.to_string(), member.person.sign_in);
     let site = site.to_owned();
     let token = sign(server, &Claims::Card { site: site.clone(), sign_in })?;
-    let file = CARD_FILE.href(&CardFilePath { space, token, site, path: path.to_owned() });
+    let file = CARD_FILE.href(&CardFilePath { org, token, site, path: path.to_owned() });
     Ok(format!("{}{file}", server.settings.app_url.url))
 }
 
-/// The access of a card with `token` to `site` in `space`.
+/// The access of a card with `token` to `site` in `org`.
 pub async fn card(
-    server: &Server,
-    space: Space,
+    server: &Arc<Server>,
+    org: Option<&Org>,
     token: &str,
     site: &str,
 ) -> Result<Access, Failure> {
     match signed(server, token)? {
         Some(Claims::Card { site: of, sign_in }) if of == site => {
-            let provider = space.provider.clone();
-            let entered = server.enter(space, sign_in).await?;
-            access(server, entered, &provider, site, Member::in_chat).await
+            access(server, server.renew(sign_in).await?, org, site, Member::in_chat).await
         }
         _ => Ok(Access::Denied),
     }
@@ -97,10 +97,8 @@ pub fn download_url(
     ends: DateTime<Utc>,
 ) -> Result<String, Failure> {
     let claims = Claims::Download { file: id.as_str().to_owned(), ends: ends.timestamp() };
-    let link = DOWNLOAD_LINK.href(&DownloadLinkPath {
-        space: project.space.to_string(),
-        token: sign(server, &claims)?,
-    });
+    let link = DOWNLOAD_LINK
+        .href(&DownloadLinkPath { org: project.org.to_string(), token: sign(server, &claims)? });
     Ok(format!("{}{link}", server.settings.app_url.url))
 }
 
@@ -113,19 +111,27 @@ pub fn download(server: &Server, token: &str) -> Result<Download, Failure> {
     })
 }
 
-/// The access to `site` of the member of a key. `reader` says where the person watches. The project can be archived, and
+/// The access to `site` in `org` of the person of a key. `reader` says where the person watches. The project can be archived, and
 /// the level of the person can change, after the person got the key: each request asks for the two.
 pub async fn access(
     server: &Server,
-    entered: Entered,
-    provider: &Provider,
+    person: Renewed,
+    org: Option<&Org>,
     site: &str,
     reader: fn(&Member) -> Reader,
 ) -> Result<Access, Failure> {
-    Ok(match entered {
-        Entered::Member(member) if server.reads_site(site, &reader(&member)).await? => Access::Open,
-        Entered::Member(_) | Entered::Ended | Entered::NotMember => Access::Denied,
-        Entered::Unavailable => Access::Unavailable(provider.try_again()),
+    let person = match person {
+        Renewed::Signed(person) => person,
+        Renewed::Ended => return Ok(Access::Denied),
+        Renewed::Unavailable => return Ok(Access::Unavailable),
+    };
+    let member = match org {
+        Some(org) => server.member(org, &person).await?,
+        None => None,
+    };
+    Ok(match member {
+        Some(member) if server.reads_site(site, &reader(&member)).await? => Access::Open,
+        Some(_) | None => Access::Denied,
     })
 }
 

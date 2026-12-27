@@ -1,6 +1,6 @@
-//! The page of the activity: the actions of all the projects of the space, and those of an admin in no project.
+//! The page of the activity: the actions of all the projects of the organization, and those of an admin in no project.
 
-use aula_cloud_contract::{ActivityProps, SpacePath};
+use aula_cloud_contract::{ActivityProps, OrgPath};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
@@ -11,7 +11,7 @@ pub async fn activity(
     _: WebApp,
     view: View,
     _: Request,
-    _: SpacePath,
+    _: OrgPath,
     (): (),
 ) -> Result<ActivityProps, Reply> {
     activity_page(&view, None).await
@@ -24,7 +24,7 @@ pub async fn activity_page(view: &View, cursor: Option<&str>) -> Result<Activity
     Ok(ActivityProps {
         bar: view.bar_of_home(),
         head: page_head(&["Activity"]),
-        space: view.space().space,
+        org: view.org().org,
         activity,
     })
 }

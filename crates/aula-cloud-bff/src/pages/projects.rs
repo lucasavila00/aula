@@ -1,8 +1,8 @@
-//! The home page of a space, and the page of a project: the published videos.
+//! The home page of an organization, and the page of a project: the published videos.
 
 use aula_cloud_contract::{
-    LOGIN, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, Published, PublishedVideo, SpacePath, VideosProps, WelcomeProps,
+    OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
+    ProjectSettingsProps, Published, PublishedVideo, VideosProps,
 };
 use aula_cloud_store::projects::Project;
 use aula_contract::BuildRoot;
@@ -11,28 +11,26 @@ use axum::http::HeaderMap;
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, View, page_head, path_of_space, project_href};
-use super::{Visitor, WebApp};
+use super::view::{Passed, View, page_head, project_href};
+use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
-use crate::media::UNLISTED;
 use crate::server::Server;
 
 pub async fn videos(
     app: WebApp,
     visitor: Visitor,
     request: Request,
-    _: SpacePath,
+    _: OrgPath,
     (): (),
 ) -> Result<VideosProps, Reply> {
     let view = match visitor {
         Visitor::Person(view) => view,
-        Visitor::Stranger(space, ()) => {
-            let listed = app.server.listed_projects(&space.id).await?;
+        Visitor::Stranger(stranger, ()) => {
+            let listed = app.server.listed_projects(&stranger.org.id).await?;
             return Err(if listed.is_empty() {
-                let props = WelcomeProps { sign_in: LOGIN.href(&path_of_space(&space.address)) };
-                page_here(&request, &props, HeaderMap::from_iter([UNLISTED]))
+                closed_home(stranger.person.as_ref(), &request)
             } else {
-                let page = home_page(&app.server, &space, listed, None).await?;
+                let page = home_page(&app.server, &stranger, listed, None).await?;
                 page_here(&request, &page, HeaderMap::new())
             });
         }
@@ -43,7 +41,7 @@ pub async fn videos(
         projects.push(ProjectRow {
             published: playlists_of(&app.server, &project, published.as_ref()).await?,
             open_drafts: app.server.open_drafts(&project.id).await?,
-            space: project.space.to_string(),
+            org: project.org.to_string(),
             address: project.address.to_string(),
             name: project.name,
             archived: project.archived,
@@ -53,7 +51,8 @@ pub async fn videos(
     Ok(VideosProps {
         bar,
         head: page_head(&[]),
-        space: view.space().space,
+        org: view.org().org,
+        org_name: view.member.org.name.clone(),
         app,
         connector: view.connector(),
         projects,
@@ -68,8 +67,8 @@ pub async fn project(
     (): (),
 ) -> Result<ProjectProps, Reply> {
     match visitor {
-        Visitor::Stranger(space, project) => {
-            let page = project_page(&app.server, &space, &project).await?;
+        Visitor::Stranger(stranger, project) => {
+            let page = project_page(&app.server, &stranger, &project).await?;
             Err(page_here(&request, &page, HeaderMap::new()))
         }
         Visitor::Person(view) => videos_page(&view, &path).await,
@@ -122,7 +121,7 @@ pub async fn head_of(
     let playlists = (kind != BuildRoot::Video).then_some(listed.len());
     let videos = listed.iter().map(|(_, videos)| videos.len()).sum();
     Ok(ProjectHead {
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
         name: project.name.clone(),
         visibility: project.visibility,

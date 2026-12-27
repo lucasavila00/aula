@@ -17,8 +17,7 @@ impl Install {
     /// The answer to a request for `path` with the session of `person`.
     async fn sees(&self, person: &str, path: &str) -> Answer {
         let request = Request::builder().uri(path).header(header::HOST, "app.test");
-        let request =
-            request.header(header::COOKIE, format!("aula-session-7d3bef4560e2a676={person}"));
+        let request = request.header(header::COOKIE, format!("aula-session={person}"));
         self.answered(request.body(Body::empty()).unwrap()).await
     }
 
@@ -243,8 +242,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     install.agent().await;
     install.sign_in("bruno").await;
     install.create("other").await;
-    let on_draft = json!({ "address": "finance", "branch": DRAFT });
-    let of_project = json!({ "address": "finance" });
+    let on_draft = json!({ "address": "acme/finance", "branch": DRAFT });
+    let of_project = json!({ "address": "acme/finance" });
     let issues = install.tool("issues", of_project.clone()).await;
     let issue = issues["structuredContent"]["issues"]["items"][0]["id"].clone();
     let threads = install.tool("threads", on_draft.clone()).await;
@@ -252,7 +251,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     assert!(issue.is_string() && thread.is_string(), "{issues} {threads}");
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
-    let build = format!("finance@{}/1", finance.draft);
+    let build = format!("acme/finance@{}/1", finance.draft);
     let video = &*install.video("finance", "bonds").await;
     let links = [
         format!("http://app.test{video}"),
@@ -277,9 +276,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let list = install.tool("list", json!({})).await;
     let list = text_of(&list);
     let (other, archived) = (
-        list.find("other (other): no version yet").unwrap(),
-        list.find("ARCHIVED, only to read: finance (finance), archived by ana@example.com at ")
-            .unwrap(),
+        list.find("other (acme/other): no version yet").unwrap(),
+        list.find(
+            "ARCHIVED, only to read: finance (acme/finance), archived by ana@example.com at ",
+        )
+        .unwrap(),
     );
     assert!(other < archived, "{list}");
     let of_bruno = install.tool_of("bruno", "list", json!({})).await;
@@ -306,12 +307,12 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let writes = [
         ("remote", of_project.clone()),
         ("retry", json!({ "build": build })),
-        ("export", json!({ "address": "finance", "video": "bonds" })),
+        ("export", json!({ "address": "acme/finance", "video": "bonds" })),
         ("fixes", with(json!({ "issues": [issue] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
         ("start_thread", with(json!({ "text": "Say it again." }))),
         ("write_issue", json!({ "link": links[0], "text": "Slow.", "seconds": 3 })),
-        ("archive", json!({ "address": "finance", "id": issue })),
+        ("archive", json!({ "address": "acme/finance", "id": issue })),
     ];
     for (tool, input) in writes {
         let refused = install.tool(tool, input.clone()).await;
@@ -381,7 +382,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "people/level",
         "code-mode",
         "archived-projects",
-        "sign-out",
+        "org/rename",
     ];
     let mut known: Vec<_> = writes.iter().map(|(action, _)| *action).chain(others).collect();
     let mut all = actions();

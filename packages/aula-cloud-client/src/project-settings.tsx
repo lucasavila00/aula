@@ -8,10 +8,10 @@ import { type FormEvent, useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
-import { type ProjectHead, projectErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
+import { type ProjectHead, nameErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
-import { AddressField, NameField, typedAddress } from "./project-fields.tsx";
+import { AddressField, NameField, projectStart, typedAddress } from "./name-fields.tsx";
 import { VISIBILITY } from "./visibility.ts";
 
 /** What each value means. */
@@ -44,14 +44,14 @@ type SectionProps = {
 function General({
   capabilities,
   app,
-  project: { space, address, name },
+  project: { org, address, name },
 }: Omit<SectionProps, "level"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  /** The URL of the space: the start of the address. */
+  /** The URL of the organization: the start of the address. */
   readonly app: string;
 }) {
   const { url } = usePage();
-  const rename = useAction(capabilities, "/{space}/actions/project/rename", { space });
+  const rename = useAction(capabilities, "/{org}/actions/project/rename", { org });
   /** What the person typed, or null while a field has the value of the project. */
   const [typedName, setTypedName] = useState<string | null | undefined>(null);
   const [typed, setTyped] = useState<string | null | undefined>(null);
@@ -78,7 +78,7 @@ function General({
           setSaved(true);
         },
         onError: (refused) => {
-          const errors = projectErrorsParser.parse(refused);
+          const errors = nameErrorsParser.parse(refused);
           setNameError(errors.name);
           setAddressError(errors.address);
           const wrong = errors.name == null ? "address" : "name";
@@ -101,7 +101,7 @@ function General({
           readOnly={rename.pending}
         />
         <AddressField
-          app={app}
+          start={projectStart(app)}
           note="Old links and clones continue to work."
           value={newAddress}
           onChange={(value) => {
@@ -129,10 +129,10 @@ function General({
 function WhoCanWatch({
   capabilities,
   level,
-  project: { space, address, name, visibility, visibilitySet },
+  project: { org, address, name, visibility, visibilitySet },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { url } = usePage();
-  const change = useAction(capabilities, "/{space}/actions/project/visibility", { space });
+  const change = useAction(capabilities, "/{org}/actions/project/visibility", { org });
   const [asks, setAsks] = useState(false);
   /** The value that the dialog asks for. It stays while the dialog closes. */
   const [asked, setAsked] = useState<Visibility>("public-unlisted");
@@ -188,7 +188,7 @@ function WhoCanWatch({
 function Archive({
   capabilities,
   level,
-  project: { space, address, name },
+  project: { org, address, name },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const [open, setOpen] = useState(false);
   const about = useId();
@@ -212,7 +212,7 @@ function Archive({
         open={open}
         onOpenChange={setOpen}
         repo={name}
-        onDelete={() => capabilities.inertia.post("/{space}/actions/project/archive", { space }, { address })}
+        onDelete={() => capabilities.inertia.post("/{org}/actions/project/archive", { org }, { address })}
       />
     </Part>
   );

@@ -5,7 +5,7 @@
 
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildAction, BuildPath, COMMIT_VIDEO, CloseDraft, CloseIssue,
-    CreateProject, PROJECT, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
+    CreateProject, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject,
     RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
     ShowBuilds, ShowClosedIssues, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects,
     ShowWarnings, StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteIssue,
@@ -25,9 +25,9 @@ use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
 use super::narration_urls::narration_urls_page;
 use super::people::people_page;
-use super::video::{VideoAt, no_video, video_page};
+use super::video::{VideoAt, VideoLink, no_video, video_page};
 use super::view::{View, drafts_href, home, missing, path_of};
-use super::{Visitor, WebApp};
+use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
 use crate::builds;
 use crate::issues::{ClosedPage, NewIssue, WrittenText};
@@ -46,10 +46,10 @@ async fn project_errors(
     name: &str,
     address: &Result<Address, String>,
     of: Option<&ProjectId>,
-) -> Result<ProjectErrors, Failure> {
+) -> Result<NameErrors, Failure> {
     let address = match address {
         Err(refused) => Some(refused.clone()),
-        Ok(address) => match server.store.owner(&member.space.id, address.as_str()).await? {
+        Ok(address) => match server.store.owner(&member.org.id, address.as_str()).await? {
             None => None,
             Some(Owner::Archived(_)) => {
                 Some("An archived project has this address. Change it.".to_owned())
@@ -58,7 +58,7 @@ async fn project_errors(
             Some(Owner::Open(_)) => Some("Another project has this address. Change it.".to_owned()),
         },
     };
-    Ok(ProjectErrors { name: name.is_empty().then_some("Type a name."), address })
+    Ok(NameErrors { name: name.is_empty().then_some("Type a name."), address })
 }
 
 /// The page `back` again, with why the server refused the text.
@@ -96,19 +96,14 @@ pub async fn create(
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app
             .server
-            .create_project(
-                &view.member.space.id,
-                address,
-                &name,
-                Actor::web(&view.member.person.id),
-            )
+            .create_project(&view.member.org.id, address, &name, Actor::web(&view.member.person.id))
             .await?
     {
-        let path = ProjectPath { space: view.space().space, address: address.to_string() };
+        let path = ProjectPath { org: view.org().org, address: address.to_string() };
         return Ok(redirect(PROJECT.href(&path, &())));
     }
     let errors = project_errors(&view, &name, &address, None).await?;
-    Ok(page_again(home(&view.member.space.address), &errors))
+    Ok(page_again(home(&view.member.org.address), &errors))
 }
 
 /// Gives a project its name and its main address. The page `back` shows why it cannot.
@@ -141,7 +136,7 @@ pub async fn archive(
 ) -> Result<Reply, Reply> {
     let project = view.unarchived(&body.address).await?;
     app.server.archive(&project, &allowed).await?;
-    Ok(redirect(home(&view.member.space.address)))
+    Ok(redirect(home(&view.member.org.address)))
 }
 
 /// Sets who can watch the published videos of a project. The page `back` shows the new value.
@@ -311,8 +306,9 @@ pub async fn show_closed_issues(
     let ShowClosedIssues { link, cursor } = body;
     let shown = Some(ClosedPage { cursor: cursor.as_deref() });
     let query = VideoQuery { at: None };
-    let asked =
-        VideoAt::read(&view.server, &link, &view.member.space, &view.member.in_web_app()).await?;
+    let of = VideoLink::read(&link).filter(|link| link.org() == view.org().org);
+    let of = of.ok_or_else(no_video)?;
+    let asked = VideoAt::read(&view.server, of, &view.member.in_web_app()).await?;
     let page = video_page(&view, &asked.ok_or_else(no_video)?, &query, shown).await?;
     if let Some(path) = WATCH.read(&link) {
         return Ok(page_at(&WATCH, &path, &query, &page));
@@ -330,11 +326,8 @@ pub async fn show_commits(
 ) -> Result<Reply, Reply> {
     let ShowCommits { address, branch, cursor } = body;
     let project = view.project(&address).await?;
-    let path = BranchPath {
-        space: project.space.to_string(),
-        address: project.address.to_string(),
-        branch,
-    };
+    let path =
+        BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = commits_page(&view, &path, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
 }
@@ -347,8 +340,8 @@ pub async fn show_warnings(
     body: ShowWarnings,
 ) -> Result<Reply, Reply> {
     let ShowWarnings { address, commit, n, group, cursor } = body;
-    let ProjectPath { space, address } = path_of(&view.project(&address).await?);
-    let path = BuildPath { space, address, commit, n };
+    let ProjectPath { org, address } = path_of(&view.project(&address).await?);
+    let path = BuildPath { org, address, commit, n };
     let page = build_page(&view, &path, group, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
 }
@@ -363,7 +356,7 @@ pub async fn show_builds(
     let cursor = body.cursor.as_deref();
     let Some(address) = body.address else {
         let page = builds_page(&view, cursor).await?;
-        return Ok(page_at(&aula_cloud_contract::BUILDS, &view.space(), &(), &page));
+        return Ok(page_at(&aula_cloud_contract::BUILDS, &view.org(), &(), &page));
     };
     let path = path_of(&view.project(&address).await?);
     let page = project_builds_page(&view, &path, cursor).await?;
@@ -378,7 +371,7 @@ pub async fn show_activity(
     body: ShowActivity,
 ) -> Result<Reply, Reply> {
     let page = activity_page(&view, body.cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::ACTIVITY, &view.space(), &(), &page))
+    Ok(page_at(&aula_cloud_contract::ACTIVITY, &view.org(), &(), &page))
 }
 
 /// The page of the people, with another page of its list.
@@ -389,7 +382,7 @@ pub async fn show_people(
     body: ShowPeople,
 ) -> Result<Reply, Reply> {
     let page = people_page(&view, body.cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.space(), &(), &page))
+    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &(), &page))
 }
 
 /// The page of the narration URLs, with another page of its list.
@@ -400,7 +393,7 @@ pub async fn show_narration_urls(
     body: ShowNarrationUrls,
 ) -> Result<Reply, Reply> {
     let page = narration_urls_page(&view, &allowed, body.cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::NARRATION_URLS, &view.space(), &(), &page))
+    Ok(page_at(&aula_cloud_contract::NARRATION_URLS, &view.org(), &(), &page))
 }
 
 /// The home page of a person with no sign-in, with another page of the listed projects. With no such project, a
@@ -411,15 +404,16 @@ pub async fn show_projects(
     request: Request,
     body: ShowProjects,
 ) -> Result<Reply, Reply> {
-    let (space, is_member) = match &visitor {
-        Visitor::Stranger(space, ()) => (space, false),
-        Visitor::Person(view) => (&view.member.space, true),
+    let stranger = match visitor {
+        Visitor::Person(view) => return Ok(redirect(home(&view.member.org.address))),
+        Visitor::Stranger(stranger, ()) => stranger,
     };
-    let (home, listed) = (home(&space.address), app.server.listed_projects(&space.id).await?);
-    if listed.is_empty() && is_member {
-        return Ok(redirect(home));
+    let listed = app.server.listed_projects(&stranger.org.id).await?;
+    if listed.is_empty() {
+        return Ok(closed_home(stranger.person.as_ref(), &request));
     }
-    let page = home_page(&app.server, space, listed, body.cursor.as_deref()).await?;
+    let home = home(&stranger.org.address);
+    let page = home_page(&app.server, &stranger, listed, body.cursor.as_deref()).await?;
     let url = app.server.settings.app_url.root.join(&home).map_err(Failure::from)?;
     let home = Request { url, ..request };
     Ok(page_here(&home, &page, HeaderMap::new()))
@@ -429,14 +423,15 @@ pub async fn show_projects(
 pub async fn set_level(
     app: WebApp,
     (view, allowed): (View, Allowed),
-    request: Request,
+    _: Request,
     body: SetLevel,
 ) -> Result<Reply, Reply> {
     let cursor = app.server.set_level(&allowed, &body.person, body.level).await?;
     // An admin can change their own level: this reads it again.
-    let view = app.view(view.member.space, &request).await?;
+    let member = app.server.member(&view.member.org, &view.member.person).await?;
+    let view = View { member: member.ok_or_else(|| missing("not found"))?, ..view };
     let page = people_page(&view, Some(&cursor)).await?;
-    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.space(), &(), &page))
+    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &(), &page))
 }
 
 /// Builds a commit again, or makes the first build of a commit that has none.
@@ -470,7 +465,7 @@ async fn started(
     }
     let build = server.store.build(next).await?.ok_or_else(|| missing("not found"))?;
     let path = BuildPath {
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
         commit,
         n: build.n,
@@ -482,8 +477,7 @@ async fn started(
 pub async fn stop(app: WebApp, view: View, _: Request, body: BuildAction) -> Result<Reply, Reply> {
     let BuildAction { address, commit, n, back } = body;
     let back = page_of(&app, &back)?;
-    let (_, build) =
-        at(&view, &BuildPath { space: view.space().space, address, commit, n }).await?;
+    let (_, build) = at(&view, &BuildPath { org: view.org().org, address, commit, n }).await?;
     builds::stop(&app.server, &build, Actor::web(&view.member.person.id)).await?;
     Ok(redirect(back))
 }
@@ -497,8 +491,7 @@ pub async fn move_to_top(
 ) -> Result<Reply, Reply> {
     let BuildAction { address, commit, n, back } = body;
     let back = page_of(&app, &back)?;
-    let (_, build) =
-        at(&view, &BuildPath { space: view.space().space, address, commit, n }).await?;
+    let (_, build) = at(&view, &BuildPath { org: view.org().org, address, commit, n }).await?;
     builds::move_to_top(&app.server, &build, Actor::web(&view.member.person.id)).await?;
     Ok(redirect(back))
 }
@@ -514,8 +507,7 @@ pub async fn restart(
     let project = view.unarchived(&address).await?;
     let back = back.map(|back| page_of(&app, &back)).transpose()?;
     let (_, build) =
-        at(&view, &BuildPath { space: view.space().space, address, commit: commit.clone(), n })
-            .await?;
+        at(&view, &BuildPath { org: view.org().org, address, commit: commit.clone(), n }).await?;
     let by = Actor::web(&view.member.person.id);
     let next = builds::restart(&app.server, &project, &build, by).await?;
     let next = next.map_err(|why| failure(StatusCode::CONFLICT, why))?;
@@ -549,11 +541,8 @@ async fn refused(
     branch: String,
     why: String,
 ) -> Result<Reply, Reply> {
-    let path = BranchPath {
-        space: project.space.to_string(),
-        address: project.address.to_string(),
-        branch,
-    };
+    let path =
+        BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = draft_page(view, request, &path, Some(why)).await?;
     Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))
 }

@@ -1,12 +1,12 @@
 # ADR 65: A person has one of two levels
 
-| Level | What the person can do in a space |
+| Level | What the person can do in an organization |
 | --- | --- |
 | `write` | All but the actions of an admin. A new person has this level. |
 | `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), changes a level, and makes, lists and expires a [narration URL](#a-narration-url). |
 
-- A level is for one [space](77-a-space-names-its-provider.md): an admin of a space is not an admin of another one. No level is above the spaces.
-- The setting `forcedAdminEmail` of a space names one person who is always an admin of it, and nobody can change that. The server does not start without it.
+- A level is for one [organization](77-a-organization-names-its-provider.md): an admin of an organization is not an admin of another one. No level is above the organizations.
+- The setting `forcedAdminEmail` of an organization names one person who is always an admin of it, and nobody can change that. The server does not start without it.
 - The issuer does not give the level: each company names its groups in another way.
 
 ## The check

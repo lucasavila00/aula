@@ -492,7 +492,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
     head: { title: "Build of Add the docs page · Demo videos · aula-cloud", description: null },
     build: {
       id: `demo-videos@${commit}/1`,
-      space: "acme",
+      org: "acme",
       address: "demo-videos",
       projectName: "Demo videos",
       branch: "feature/add-docs",
@@ -625,7 +625,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     const props = (): ActivityProps => ({
       bar: versionTypicalWriter.bar,
       head: { title: "Activity · aula-cloud", description: null },
-      space: "acme",
+      org: "acme",
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",

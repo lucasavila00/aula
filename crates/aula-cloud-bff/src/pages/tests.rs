@@ -32,9 +32,9 @@ use url::Url;
 
 use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{access, git_settings, limits, listens, origin};
+use crate::orgs::tests::seed;
 use crate::server::{Server, router};
 use crate::settings::Settings;
-use crate::spaces::tests::acme;
 use crate::stores::bucket::TestBucket;
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
@@ -45,9 +45,9 @@ mod downloads;
 mod faults;
 mod git;
 mod narration_urls;
+mod orgs;
 mod rollout;
 mod routes;
-mod spaces;
 mod strangers;
 
 use strangers::PICTURE;
@@ -78,7 +78,12 @@ const OF_APP: &str = "app-01234567.js";
 fn settings(access: Access, git_build_url: Url) -> Settings {
     Settings {
         app_url: origin("http://app.test"),
-        spaces: vec![acme("http://issuer.test")],
+        oidc_issuer_url: "http://issuer.test".to_owned(),
+        oidc_client_id: "aula".to_owned(),
+        client_secret: "secret".to_owned(),
+        auto_join_org: Some(seed().address),
+        seed_org: Some(seed()),
+        can_create_orgs: false,
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
         access,
@@ -149,15 +154,15 @@ impl Install {
 
     /// Signs in a browser of a new person, with the cookie `name`.
     async fn sign_in(&self, name: &str) {
-        self.server.add_person("acme", name, &format!("{name}@example.com")).await;
-        self.server.add_sign_in("acme", name, Some(name)).await;
+        self.server.add_person(name, &format!("{name}@example.com")).await;
+        self.server.add_sign_in(name, Some(name)).await;
     }
 
     /// Signs in the MCP clients of Ana and Bruno, with the tokens `ana` and `bruno`.
     async fn agent(&self) {
         for name in ["ana", "bruno"] {
-            self.server.add_person("acme", name, &format!("{name}@example.com")).await;
-            self.server.add_agent("acme", name, name).await;
+            self.server.add_person(name, &format!("{name}@example.com")).await;
+            self.server.add_agent(name, name).await;
         }
     }
 
@@ -392,7 +397,7 @@ impl Install {
 
     /// The answer to a person with a session.
     async fn get(&self, path: &str) -> (StatusCode, Vec<u8>) {
-        let answer = self.send(path, &[("cookie", "aula-session-7d3bef4560e2a676=ana")]).await;
+        let answer = self.send(path, &[("cookie", "aula-session=ana")]).await;
         let status = answer.status();
         (status, to_bytes(answer.into_body(), usize::MAX).await.unwrap().into())
     }
@@ -404,7 +409,7 @@ impl Install {
 
     /// The component and the props of the page at `path`, for the person with the cookie `session`.
     async fn page_of(&self, session: &str, path: &str) -> (String, Value) {
-        let cookie = format!("aula-session-7d3bef4560e2a676={session}");
+        let cookie = format!("aula-session={session}");
         let headers =
             [("cookie", cookie.as_str()), ("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
         let answer = self.send(path, &headers).await;
@@ -424,7 +429,7 @@ impl Install {
         let request = Request::post(format!("/acme/actions/{path}"))
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
-            .header(header::COOKIE, format!("aula-session-7d3bef4560e2a676={session}"))
+            .header(header::COOKIE, format!("aula-session={session}"))
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-inertia", "true")
             .body(Body::from(body.to_string()))
@@ -452,7 +457,7 @@ impl Install {
     async fn answer_of(&self, token: &str, name: &str, arguments: Value) -> Value {
         let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": { "name": name, "arguments": arguments } });
-        let request = Request::post("/acme/mcp")
+        let request = Request::post("/mcp")
             .header(header::HOST, "app.test")
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::ACCEPT, "application/json, text/event-stream")
@@ -544,10 +549,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["projects"][0]["playlists"], playlists);
     let (_, props) = install.page("/acme/projects/finance").await;
     assert_eq!(props["playlists"], playlists);
-    assert_eq!(props["connector"], "http://app.test/acme/mcp");
+    assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/acme", "level": null }));
     let head = json!({
-        "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
+        "org": "acme", "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
         "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1, "openIssues": 0,
     });
     assert_eq!(props["project"], head);
@@ -742,7 +747,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(answer.status(), StatusCode::FOUND);
     assert_eq!(
         answer.headers()[header::LOCATION],
-        "/acme/login?next=%2Facme%2Fprojects%2Ffinance%3Fa%3Db"
+        "/login?next=%2Facme%2Fprojects%2Ffinance%3Fa%3Db"
     );
 
     // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
@@ -859,9 +864,9 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
             issues.map(|one| json!([one["text"], one["title"], one["closes"], one["says"]]));
         facts.collect::<Vec<_>>()
     };
-    let open = install.tool("issues", json!({ "address": "finance" })).await;
+    let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     let same = &open["structuredContent"]["issues"]["items"][0]["id"];
-    let list = json!({ "address": "finance", "branch": "ana/fix", "issues": [same] });
+    let list = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [same] });
     install.tool("fixes", list).await;
     // No build of the draft passed: nobody knows what it says.
     assert_eq!(issues().await, [json!(["Same", "Bonds", true, null])]);
@@ -881,7 +886,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     );
 
     // The draft closes none now. The page of its video has them all: the first one is not on the page of the draft.
-    let none = json!({ "address": "finance", "branch": "ana/fix", "issues": [] });
+    let none = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [] });
     install.tool("fixes", none).await;
     let (_, page) =
         install.page(&format!("/acme/projects/finance/commit/{fix}/videos/bonds")).await;
@@ -980,14 +985,14 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The draft of the agent: chapter one is gone, one paragraph is right, and the other one is new.
     let fix = install.commit("ana/fix", "fix").await;
     let list = async |ids: &[&Value]| {
-        let body = json!({ "address": "finance", "branch": "ana/fix", "issues": ids });
+        let body = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": ids });
         install.tool("fixes", body).await
     };
     let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
     let chapters = json!([chapter("two", NEW), chapter("three", "Year three shows it.")]);
     install.passed("ana/fix", &fix, day, chapters).await;
     assert_eq!(write(&fix, "two", 1, "Draft").await.0, StatusCode::BAD_REQUEST);
-    let open = install.tool("issues", json!({ "address": "finance" })).await;
+    let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     let open = &open["structuredContent"]["issues"];
     assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &shown[0]));
     let answer = text(&list(&[&ana]).await);
@@ -1072,7 +1077,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     install.passed("ana/closed", &closed, day, json!([chapter("two", NEW)])).await;
     let body = json!({ "address": "finance", "branch": "ana/closed", "commit": closed });
     assert_eq!(install.act("draft/close", body).await.0, SEE);
-    let body = json!({ "address": "finance", "branch": "ana/closed", "issues": [ana] });
+    let body = json!({ "address": "acme/finance", "branch": "ana/closed", "issues": [ana] });
     let refused = install.tool("fixes", body).await;
     assert!(text(&refused).contains("the draft is closed"), "{refused}");
 
@@ -1330,7 +1335,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     // The agent reads the two threads.
     install.agent().await;
     let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
-    let draft = json!({ "address": "finance", "branch": "ana/homework" });
+    let draft = json!({ "address": "acme/finance", "branch": "ana/homework" });
     let read = install.tool("threads", draft.clone()).await;
     let read = &read["structuredContent"]["threads"];
     assert_eq!((&read["total"], &read["items"]), (&json!(2), &threads().await));
@@ -1341,7 +1346,8 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     };
     let all = text(&install.tool("list", json!({})).await);
     assert!(all.contains(&line("2 open threads stop")), "{all}");
-    let none = install.tool("threads", json!({ "address": "finance", "branch": "main" })).await;
+    let none =
+        install.tool("threads", json!({ "address": "acme/finance", "branch": "main" })).await;
     assert_eq!(text(&none), "threads refused:\nthe project has no such draft");
 
     // It asks a question: the thread stays open. Then what a commit cannot do.
@@ -1387,7 +1393,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     ] {
         assert_eq!(answer(thread, text, commit).await, (true, format!("answer refused: {why}")));
     }
-    let call = json!({ "address": "finance", "branch": "main", "thread": id, "text": "Done" });
+    let call = json!({ "address": "acme/finance", "branch": "main", "thread": id, "text": "Done" });
     assert_eq!(text(&install.tool("answer", call).await), format!("answer refused: {main}"));
 
     // It pushes a commit: the old head is not the newest one now. The new head closes the thread.
@@ -1541,7 +1547,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let day = "2026-12-01T10:00:00.000Z";
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
     let call = async |token: &str, tool: &str, more: Value| {
-        let mut input = json!({ "address": "finance" });
+        let mut input = json!({ "address": "acme/finance" });
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         let answer = install.tool_of(token, tool, input).await;
         answer["content"][0]["text"].as_str().unwrap().to_owned()
@@ -1625,8 +1631,9 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     }
     let more = json!({ "branch": "ana/homework", "thread": mistake, "text": "Hello" });
     assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
-    let open =
-        install.tool("threads", json!({ "address": "finance", "branch": "ana/homework" })).await;
+    let open = install
+        .tool("threads", json!({ "address": "acme/finance", "branch": "ana/homework" }))
+        .await;
     assert_eq!(open["structuredContent"]["threads"]["total"], 0);
     assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
@@ -1644,7 +1651,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     install.agent().await;
     install.finance().await;
     let call = async |token: &str, tool: &str, more: Value| {
-        let mut input = json!({ "address": "finance" });
+        let mut input = json!({ "address": "acme/finance" });
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         let answer = install.tool_of(token, tool, input).await;
         answer["content"][0]["text"].as_str().unwrap().to_owned()
@@ -1668,7 +1675,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     };
     // `list` says which video each link is of.
     let listed = install.tool("list", json!({})).await["content"][0]["text"].to_string();
-    assert!(listed.contains(&format!(": bonds: {link} (finance@")), "{listed}");
+    assert!(listed.contains(&format!(": bonds: {link} (acme/finance@")), "{listed}");
     let of_draft = format!("http://app.test/acme/projects/finance/commit/{first}/videos/bonds");
 
     // What names no paragraph. The title card is 2.5 s, a chapter is 4.5 s, and a paragraph starts after 0.5 s.
@@ -1751,7 +1758,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     // No list has it, and the draft gives no warning for it.
     let left = issues().await;
     assert_eq!((left.as_array().unwrap().len(), &left[0]["paragraph"]), (1, &json!(PAYS)));
-    let open = install.tool("issues", json!({ "address": "finance" })).await;
+    let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     assert_eq!(open["structuredContent"]["issues"]["total"], 1);
     let (_, draft) = install.page("/acme/projects/finance/drafts/ana/fix").await;
     assert_eq!(draft["issues"], json!([]));
@@ -1805,7 +1812,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         assert!(call("ana", "archive", json!({ "id": id })).await.starts_with("Archived"));
     }
     let times = async |narrator: Value| {
-        let input = json!({ "address": "finance", "narrator": narrator });
+        let input = json!({ "address": "acme/finance", "narrator": narrator });
         let open = install.tool("issues", input).await;
         let open = open["structuredContent"]["issues"]["items"].as_array().unwrap().clone();
         open.iter().map(|one| one["place"]["seconds"].clone()).collect::<Vec<_>>()
@@ -1846,7 +1853,7 @@ async fn the_number_of_open_drafts() {
 
     let (_, home) = install.page("/acme").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
-    assert_eq!(home["connector"], "http://app.test/acme/mcp");
+    assert_eq!(home["connector"], "http://app.test/mcp");
     for tab in ["", "/drafts", "/history", "/settings", "/tree", "/builds"] {
         let (_, props) = install.page(&format!("/acme/projects/finance{tab}")).await;
         assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
@@ -1887,7 +1894,7 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.act("project/rename", named).await, (SEE, json!(back)));
     assert_eq!(install.page("/acme").await.1["projects"][0]["name"], "Money");
     let message = json!("back is a path of the web app");
-    for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none"] {
+    for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none/none"] {
         let rename =
             json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
         let retry = json!({ "address": "finance", "commit": "0", "back": back });
@@ -2019,7 +2026,7 @@ async fn the_addresses_of_a_project() {
 
     // Each page and each video link moves, with the rest of the path and the query.
     let link = async |path: &str| {
-        let answer = install.send(path, &[("cookie", "aula-session-7d3bef4560e2a676=ana")]).await;
+        let answer = install.send(path, &[("cookie", "aula-session=ana")]).await;
         let to = answer.headers().get(header::LOCATION).map(|to| to.to_str().unwrap().to_owned());
         (answer.status(), to)
     };
@@ -2058,7 +2065,7 @@ async fn the_addresses_of_a_project() {
     }
     // With no session, the browser signs in first.
     let answer = install.send("/acme/projects/finance", &[]).await;
-    assert_eq!(answer.headers()[header::LOCATION], "/acme/login?next=%2Facme%2Fprojects%2Ffinance");
+    assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Facme%2Fprojects%2Ffinance");
     // The Code tab and the pictures work at each address.
     let (_, props) = install.page("/acme/projects/money-course/tree").await;
     assert_eq!(props["location"]["repo"], "money-course");
@@ -2069,7 +2076,7 @@ async fn the_addresses_of_a_project() {
     assert_eq!(install.act("draft/rename", named).await, (SEE, moved));
 
     // An old address is not free, for each other project.
-    assert_eq!(rename("other", "finance", "/").await.1["props"]["errors"]["address"], used);
+    assert_eq!(rename("other", "finance", "/acme").await.1["props"]["errors"]["address"], used);
     let new = json!({ "address": "finance", "name": "Finance" });
     let (_, page) = install.act("project/create", new).await;
     assert_eq!(page["props"]["errors"], json!({ "address": used }));
@@ -2318,9 +2325,8 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     }
     install.agent().await;
     install.sign_in("bruno").await;
-    let ana =
-        json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "levelSet": null });
-    let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "levelSet": set });
+    let ana = json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": true, "levelSet": null });
+    let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "lastAdmin": false, "levelSet": set });
     let set = |person: &str, level: &str| json!({ "person": person, "level": level });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
@@ -2361,8 +2367,9 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let list = install.tool("list", json!({})).await;
     let list = list["content"][0]["text"].as_str().unwrap();
     let at = archived["time"].as_str().unwrap();
-    let line =
-        format!("only to read: finance (finance), archived by {BRUNO} at {at}: no version yet");
+    let line = format!(
+        "only to read: finance (acme/finance), archived by {BRUNO} at {at}: no version yet"
+    );
     assert!(list.contains(&line), "{list}");
 
     // An admin changes their own level.

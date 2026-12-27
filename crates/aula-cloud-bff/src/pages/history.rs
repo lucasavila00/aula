@@ -23,7 +23,7 @@ pub fn history_href(project: &Project) -> String {
 
 fn version_href(project: &Project, version: &VersionRow) -> String {
     let path = VersionPath {
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
         version: version.number,
     };
@@ -31,8 +31,8 @@ fn version_href(project: &Project, version: &VersionRow) -> String {
 }
 
 fn video_href(project: &Project, version: &VersionRow, video: &str) -> String {
-    let (ProjectPath { space, address }, video) = (path_of(project), video.to_owned());
-    let path = VersionVideoPath { space, address, version: version.number, video };
+    let (ProjectPath { org, address }, video) = (path_of(project), video.to_owned());
+    let path = VersionVideoPath { org, address, version: version.number, video };
     aula_cloud_contract::VERSION_VIDEO.href(&path, &())
 }
 
@@ -115,7 +115,7 @@ pub async fn version(
         base,
         code_changes,
         info: passed.map(|passed| info(&passed.site)),
-        space: project.space.to_string(),
+        org: project.org.to_string(),
         address: project.address.to_string(),
     })
 }

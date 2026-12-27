@@ -238,25 +238,26 @@ const draftLink = (id: string): string => `/acme/projects/${ADDRESS}/commit/${HE
 /** The page of a playlist of a project. */
 const playlistHref = (address: string, playlist: string): string =>
   cloudApp.href({
-    to: "/{space}/projects/{address}/playlists/{playlist}",
-    params: { space: "acme", address, playlist },
+    to: "/{org}/projects/{address}/playlists/{playlist}",
+    params: { org: "acme", address, playlist },
   });
 
-const params = { space: "acme", address: ADDRESS };
-const projectHref = cloudApp.href({ to: "/{space}/projects/{address}", params });
-const draftsHref = cloudApp.href({ to: "/{space}/projects/{address}/drafts", params });
-const historyHref = cloudApp.href({ to: "/{space}/projects/{address}/history", params });
+const params = { org: "acme", address: ADDRESS };
+const projectHref = cloudApp.href({ to: "/{org}/projects/{address}", params });
+const draftsHref = cloudApp.href({ to: "/{org}/projects/{address}/drafts", params });
+const historyHref = cloudApp.href({ to: "/{org}/projects/{address}/history", params });
 
 /** The bar of a page below `up`. */
 const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: PageHead } => ({
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
-    space: "acme",
+    org: "acme",
     home: "/acme",
     up,
     draft: null,
     user: ANA,
     level: "admin",
+    narrationUrls: true,
     codeMode: false,
     showArchived: false,
     archived: false,
@@ -284,7 +285,7 @@ const tabOf = (
 ): { readonly bar: TopBarData; readonly head: PageHead; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/acme", level: null }),
   project: {
-    space: "acme",
+    org: "acme",
     address: ADDRESS,
     name: PROJECT_NAME,
     visibility: "private",
@@ -324,7 +325,7 @@ const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row[
   }));
 
 const row: Row = {
-  space: "acme",
+  org: "acme",
   address: ADDRESS,
   name: PROJECT_NAME,
   archived: null,
@@ -335,7 +336,7 @@ const row: Row = {
 const projects: readonly Row[] = [
   row,
   {
-    space: "acme",
+    org: "acme",
     address: "team-onboarding",
     name: "Team onboarding",
     archived: null,
@@ -345,7 +346,7 @@ const projects: readonly Row[] = [
   },
   // Nothing is published: the server knows no playlist.
   {
-    space: "acme",
+    org: "acme",
     address: "product-launch",
     name: "Product launch",
     archived: null,
@@ -355,9 +356,9 @@ const projects: readonly Row[] = [
   },
 ];
 
-const connector = `${APP}/acme/mcp`;
+const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, space: "acme", app: APP, connector, projects };
+export const home: VideosProps = { ...homePage, org: "acme", orgName: "Acme", app: APP, connector, projects };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
@@ -514,7 +515,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
 
 const build: BuildRow = {
   id: `${ADDRESS}@${HEAD}/1`,
-  space: "acme",
+  org: "acme",
   address: ADDRESS,
   projectName: PROJECT_NAME,
   branch: BRANCH,
@@ -558,7 +559,7 @@ const INFO: Info = {
 /** The draft page, ready to publish: it opens on Changes. The review is finished. */
 export const draft: BranchProps = {
   info: INFO,
-  space: "acme",
+  org: "acme",
   ...inProject(draftsHref),
   name: DRAFT,
   branch: BRANCH,
@@ -633,7 +634,7 @@ const [firstPlaylist] = EXPLAINERS;
 
 /** The page of the video with its issues, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
-  space: "acme",
+  org: "acme",
   ...inProject(projectHref),
   commit: VERSION_3,
   draft: null,
@@ -665,8 +666,8 @@ export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame)
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);
   const href = cloudApp.href({
-    to: "/{space}/projects/{address}/drafts/{...branch}",
-    params: { space: "acme", address: ADDRESS, branch: BRANCH },
+    to: "/{org}/projects/{address}/drafts/{...branch}",
+    params: { org: "acme", address: ADDRESS, branch: BRANCH },
   });
   return {
     ...ofVersion,
@@ -677,8 +678,8 @@ export const videoOfDraft = (frame: string): VideoProps => {
     playlist: {
       title: firstPlaylist.title,
       href: cloudApp.href({
-        to: "/{space}/projects/{address}/commit/{commit}/playlists/{playlist}",
-        params: { space: "acme", address: ADDRESS, commit: HEAD, playlist: firstPlaylist.id },
+        to: "/{org}/projects/{address}/commit/{commit}/playlists/{playlist}",
+        params: { org: "acme", address: ADDRESS, commit: HEAD, playlist: firstPlaylist.id },
       }),
       position: 1,
       count: firstPlaylist.videos.length,
@@ -712,7 +713,7 @@ const version3: Version = {
 const changes = changesWith(videoLink);
 
 export const version: VersionProps = {
-  space: "acme",
+  org: "acme",
   info: INFO,
   ...inProject(historyHref),
   version: version3,

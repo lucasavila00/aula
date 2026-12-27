@@ -7,10 +7,27 @@ import {
   DownloadSimpleIcon,
   FilePlusIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useId, type RefObject, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Badge, Banner, Button, Input, LayerCard, LayerDialog, DropdownMenu, cn } from "@cloudflare/kumo";
-import { ArtifactsLink, useArrivalFocus, useArtifactsView } from "./artifacts-context";
-import { toError, useRepositories, useRepositorySearch } from "./artifacts-data";
+import {
+  ArtifactsLink,
+  useArrivalFocus,
+  useArtifactsView,
+} from "./artifacts-context";
+import {
+  toError,
+  useRepositories,
+  useRepositorySearch,
+} from "./artifacts-data";
 import {
   ArtifactsEmpty,
   ArtifactsErrorState,
@@ -45,8 +62,18 @@ import {
 // =============================================================================
 
 export function ArtifactsRepoList() {
-  const { props, labels, namespaces, generation, creating, createLocation, setCreating } = useArtifactsView();
-  const start = creating ? (createLocation?.mode ?? (props.onCreateRepo ? "empty" : "import")) : null;
+  const {
+    props,
+    labels,
+    namespaces,
+    generation,
+    creating,
+    createLocation,
+    setCreating,
+  } = useArtifactsView();
+  const start = creating
+    ? (createLocation?.mode ?? (props.onCreateRepo ? "empty" : "import"))
+    : null;
   const trigger = useRef<HTMLButtonElement>(null);
   const canCreate = Boolean(props.onCreateRepo || props.onImportRepo);
   const importOnly = !props.onCreateRepo && Boolean(props.onImportRepo);
@@ -55,9 +82,15 @@ export function ArtifactsRepoList() {
   const filterOpen = filtering || filter !== "";
   const query = filter.trim();
   const list = useRepositories(props.repos, namespaces, generation, !!query);
-  const search = useRepositorySearch(props.repos, namespaces, query, generation);
+  const search = useRepositorySearch(
+    props.repos,
+    namespaces,
+    query,
+    generation,
+  );
   const response = query ? search : list;
-  const pending = !!query && !search?.data && (!search?.error || search.isFetching);
+  const pending =
+    !!query && !search?.data && (!search?.error || search.isFetching);
   // Keep the most recent result visible during debounce and fetch. Its cursor
   // belongs to the previous query, so paging is disabled until the new one settles.
   const previous = useRef<{ source: typeof list; query: string } | null>(null);
@@ -72,7 +105,10 @@ export function ArtifactsRepoList() {
   const visible = items ?? [];
   const total = repos?.data?.totalCount ?? (hasMore ? 0 : visible.length);
   const canPage =
-    hasMore && visible.length > 0 && (repos?.data?.totalCount === undefined || visible.length < repos.data.totalCount);
+    hasMore &&
+    visible.length > 0 &&
+    (repos?.data?.totalCount === undefined ||
+      visible.length < repos.data.totalCount);
   const empty = !query && items?.length === 0 && !repos?.error && !filterOpen;
   const rows = useMemo(
     () =>
@@ -86,14 +122,20 @@ export function ArtifactsRepoList() {
   const unavailable = !!repos?.error && !items?.length;
   const status = statusOf(repos, () => visible.length === 0);
   const focus = useArrivalFocus(status !== "loading");
-  if (start && !(start === "import" ? props.onImportRepo : props.onCreateRepo)) {
+  if (
+    start &&
+    !(start === "import" ? props.onImportRepo : props.onCreateRepo)
+  ) {
     return (
       <LayerCard>
         <ArtifactsEmpty
           icon={<WarningIcon size={32} aria-hidden />}
           title={labels.actionUnavailable}
           contents={
-            <ArtifactsLink to={null} button={{ size: "sm", variant: "secondary" }}>
+            <ArtifactsLink
+              to={null}
+              button={{ size: "sm", variant: "secondary" }}
+            >
               {labels.backToRepositories}
             </ArtifactsLink>
           }
@@ -167,14 +209,34 @@ export function ArtifactsRepoList() {
   );
 
   return (
-    <LayerCard {...focus} data-artifacts-part="repo-list" data-status={status} className="text-pretty outline-none">
+    <LayerCard
+      {...focus}
+      data-artifacts-part="repo-list"
+      data-status={status}
+      className="text-pretty outline-none"
+    >
       {!empty && (!unavailable || !!query) && (
-        <div className={cn(HEADER_CLASSES, "flex-nowrap @max-[360px]/artifacts:gap-1.5")}>
-          <h2 className={cn(TITLE_CLASSES, filterOpen && "@max-[640px]/artifacts:hidden")}>
+        <div
+          className={cn(
+            HEADER_CLASSES,
+            "flex-nowrap @max-[360px]/artifacts:gap-1.5",
+          )}
+        >
+          <h2
+            className={cn(
+              TITLE_CLASSES,
+              filterOpen && "@max-[640px]/artifacts:hidden",
+            )}
+          >
             <span className="truncate">{labels.repositories}</span>
             {total > 0 && <Badge variant="secondary">{total}</Badge>}
           </h2>
-          <span className={cn("flex-1", filterOpen && "@max-[640px]/artifacts:hidden")} />
+          <span
+            className={cn(
+              "flex-1",
+              filterOpen && "@max-[640px]/artifacts:hidden",
+            )}
+          />
           {/* Shown (disabled) while loading, so it doesn't pop in. */}
           {(filterOpen || !items || items.length > 0) && (
             <ArtifactsSearchMorph
@@ -194,15 +256,33 @@ export function ArtifactsRepoList() {
             (props.onCreateRepo && props.onImportRepo ? (
               <DropdownMenu>
                 <DropdownMenu.Trigger
-                  render={<Button ref={trigger} size="sm" variant="primary" icon={<PlusIcon aria-hidden />} />}
+                  render={
+                    <Button
+                      ref={trigger}
+                      size="sm"
+                      variant="primary"
+                      icon={<PlusIcon aria-hidden />}
+                    />
+                  }
                 >
                   {labels.newRepository}
                 </DropdownMenu.Trigger>
-                <DropdownMenu.Content side="bottom" align="end" sideOffset={6} className="w-52">
-                  <DropdownMenu.Item icon={<FilePlusIcon />} onClick={() => setCreating("empty")}>
+                <DropdownMenu.Content
+                  side="bottom"
+                  align="end"
+                  sideOffset={6}
+                  className="w-52"
+                >
+                  <DropdownMenu.Item
+                    icon={<FilePlusIcon />}
+                    onClick={() => setCreating("empty")}
+                  >
                     {labels.createFromScratch}
                   </DropdownMenu.Item>
-                  <DropdownMenu.Item icon={<DownloadSimpleIcon />} onClick={() => setCreating("import")}>
+                  <DropdownMenu.Item
+                    icon={<DownloadSimpleIcon />}
+                    onClick={() => setCreating("import")}
+                  >
                     {labels.importFromExisting}
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
@@ -222,11 +302,22 @@ export function ArtifactsRepoList() {
         </div>
       )}
       {start && (
-        <ArtifactsCreateRepo key={start} selectedMode={start} onClose={() => setCreating(null)} restoreTo={trigger} />
+        <ArtifactsCreateRepo
+          key={start}
+          selectedMode={start}
+          onClose={() => setCreating(null)}
+          restoreTo={trigger}
+        />
       )}
       {!held && staleListError(repos, labels.loadRepositoriesFailed)}
       {body}
-      {canPage && <ArtifactsListFooter list={repos} disabled={!!held} title={labels.loadMoreRepositoriesFailed} />}
+      {canPage && (
+        <ArtifactsListFooter
+          list={repos}
+          disabled={!!held}
+          title={labels.loadMoreRepositoriesFailed}
+        />
+      )}
     </LayerCard>
   );
 }
@@ -263,14 +354,22 @@ function RepoRow({ repo }: { repo: ArtifactsRepo }) {
     >
       {/* Extra room before "Pushed …", so a long name or description never runs into it. */}
       <span className="mr-4 grid min-w-0 flex-1 gap-0.5 @min-[640px]/artifacts:mr-10">
-        <span className="max-w-xl min-w-0 truncate font-medium">{repo.name}</span>
-        {repo.description && <span className="max-w-xl truncate text-xs text-kumo-subtle">{repo.description}</span>}
+        <span className="max-w-xl min-w-0 truncate font-medium">
+          {repo.name}
+        </span>
+        {repo.description && (
+          <span className="max-w-xl truncate text-xs text-kumo-subtle">
+            {repo.description}
+          </span>
+        )}
       </span>
       <span
         className="shrink-0 text-xs whitespace-nowrap text-kumo-subtle @max-[640px]/artifacts:hidden"
         suppressHydrationWarning
       >
-        {repo.last_push_at ? labels.pushed(labels.timeAgo(toMillis(repo.last_push_at))) : labels.noPushes}
+        {repo.last_push_at
+          ? labels.pushed(labels.timeAgo(toMillis(repo.last_push_at)))
+          : labels.noPushes}
       </span>
       <CaretRightIcon className="size-3.5 shrink-0 text-kumo-subtle" />
     </ArtifactsLink>
@@ -290,7 +389,8 @@ function ArtifactsCreateRepo({
   onClose: () => void;
   restoreTo: RefObject<HTMLButtonElement | null>;
 }) {
-  const { props, labels, navigate, createLocation, namespaces } = useArtifactsView();
+  const { props, labels, navigate, createLocation, namespaces } =
+    useArtifactsView();
   const { onCreateRepo, onImportRepo } = props;
   const submission = useRef<symbol | null>(null);
   const namespace = createLocation?.namespace ?? namespaces[0] ?? "";
@@ -314,12 +414,18 @@ function ArtifactsCreateRepo({
   }, [namespace, mode]);
 
   const trimmedName = name.trim();
-  const nameError = trimmedName && !NAME_PATTERN.test(trimmedName) ? labels.nameRule : undefined;
+  const nameError =
+    trimmedName && !NAME_PATTERN.test(trimmedName)
+      ? labels.nameRule
+      : undefined;
   const trimmedUrl = url.trim();
   const remote = httpsRemote(trimmedUrl);
   const urlError = trimmedUrl && !remote ? labels.sourceUrlRule : undefined;
   const canSubmit =
-    Boolean(submitRepo) && !pending && NAME_PATTERN.test(trimmedName) && (mode === "empty" || remote !== null);
+    Boolean(submitRepo) &&
+    !pending &&
+    NAME_PATTERN.test(trimmedName) &&
+    (mode === "empty" || remote !== null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -334,11 +440,14 @@ function ArtifactsCreateRepo({
         namespace,
         name: trimmedName,
         description: description.trim() || undefined,
-        ...(mode === "import" ? { url: trimmedUrl, branch: branch.trim() || undefined } : {}),
+        ...(mode === "import"
+          ? { url: trimmedUrl, branch: branch.trim() || undefined }
+          : {}),
       });
       if (submission.current !== request) return;
       navigate({
-        ...((namespaces.length > 1 || createLocation?.namespace !== undefined) && { namespace }),
+        ...((namespaces.length > 1 ||
+          createLocation?.namespace !== undefined) && { namespace }),
         repo: created.name,
       });
     } catch (cause) {
@@ -349,7 +458,8 @@ function ArtifactsCreateRepo({
     }
   };
 
-  const title = mode === "import" ? labels.importRepository : labels.createRepository;
+  const title =
+    mode === "import" ? labels.importRepository : labels.createRepository;
   return (
     <LayerDialog
       open
@@ -358,7 +468,10 @@ function ArtifactsCreateRepo({
         if (!next && !pending) onClose();
       }}
     >
-      <LayerDialog.Content size="sm" finalFocus={restoreTo.current ? restoreTo : true}>
+      <LayerDialog.Content
+        size="sm"
+        finalFocus={restoreTo.current ? restoreTo : true}
+      >
         <LayerDialog.Title>{title}</LayerDialog.Title>
         <LayerDialog.Body>
           <form
@@ -414,14 +527,21 @@ function ArtifactsCreateRepo({
             {error && (
               <Banner
                 variant="error"
-                title={mode === "import" ? labels.importFailed : labels.createFailed}
+                title={
+                  mode === "import" ? labels.importFailed : labels.createFailed
+                }
                 description={error}
               />
             )}
           </form>
         </LayerDialog.Body>
         <LayerDialog.Actions dismissLabel={labels.cancel}>
-          <LayerDialog.Action type="submit" form={formId} loading={pending} disabled={!canSubmit}>
+          <LayerDialog.Action
+            type="submit"
+            form={formId}
+            loading={pending}
+            disabled={!canSubmit}
+          >
             {title}
           </LayerDialog.Action>
         </LayerDialog.Actions>

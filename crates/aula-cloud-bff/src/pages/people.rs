@@ -1,6 +1,6 @@
-//! The page of the people: each member of the space, with their level.
+//! The page of the people: each member of the organization, with their level.
 
-use aula_cloud_contract::{PeopleProps, SpacePath};
+use aula_cloud_contract::{OrgPath, PeopleProps};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
@@ -11,7 +11,7 @@ pub async fn people(
     _: WebApp,
     view: View,
     _: Request,
-    _: SpacePath,
+    _: OrgPath,
     (): (),
 ) -> Result<PeopleProps, Reply> {
     people_page(&view, None).await
@@ -24,7 +24,7 @@ pub async fn people_page(view: &View, cursor: Option<&str>) -> Result<PeopleProp
     Ok(PeopleProps {
         bar: view.bar_of_home(),
         head: page_head(&["People"]),
-        space: view.space().space,
+        org: view.org().org,
         people,
     })
 }

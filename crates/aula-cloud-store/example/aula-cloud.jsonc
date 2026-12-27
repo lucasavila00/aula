@@ -17,28 +17,17 @@
   },
 
   // For the frontend server.
-  // The spaces. Each one has its own projects, people and links. Most installs have one.
-  "spaceManager": {
-    // This file has each space.
-    "kind": "static",
-    "spaces": [
-      {
-        // The first part of each URL of the space: https://videos.example.com/acme. Never change it: a space with another
-        // address is a new space with no projects.
-        "address": "acme",
-        "name": "Acme",
-        // This person is always an admin of the space.
-        "forcedAdminEmail": "ana@example.com",
-        // How people sign in. Each person who signs in here is a member of the space.
-        "sso": {
-          "issuerUrl": "https://keycloak.example.com/realms/videos",
-          "clientId": "aula-cloud",
-          // The name of the environment variable that has the secret of the client.
-          "clientSecretVariable": "ACME_OIDC_CLIENT_SECRET",
-        },
-      },
-    ],
-  },
+  "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
+  // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
+  "oidcClientId": "aula-cloud",
+  // Optional: an organization that the server makes at its start. The address is the first part of each of its URLs:
+  // https://videos.example.com/acme. The person with adminEmail is always an admin of it. An admin can rename it in the web app:
+  // do not change it here.
+  "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "ana@example.com" },
+  // Optional: the address of the organization that each person joins when they sign in.
+  "autoJoinOrg": "acme",
+  // Whether people can make organizations.
+  "canCreateOrgs": false,
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
   // aula's CDN: the voice files and the music.

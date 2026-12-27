@@ -8,13 +8,13 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 /** The name of a draft, as the link of its page. */
 export function DraftLink({
   capabilities,
-  space,
+  org,
   address,
   branch,
   name,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly branch: string;
   readonly name: string;
@@ -27,8 +27,8 @@ export function DraftLink({
       render={
         <InertiaLink
           capabilities={capabilities}
-          to="/{space}/projects/{address}/drafts/{...branch}"
-          params={{ space, address, branch }}
+          to="/{org}/projects/{address}/drafts/{...branch}"
+          params={{ org, address, branch }}
         />
       }
     >

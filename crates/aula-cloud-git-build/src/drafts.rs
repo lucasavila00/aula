@@ -41,7 +41,7 @@ pub(crate) enum Copied {
     Main(Result<bool, String>),
 }
 
-/// The member of the space of `project` with `email`: the newest account, when more than one has it.
+/// The member of the organization of `project` with `email`: the newest account, when more than one has it.
 pub(crate) async fn person_with(
     database: impl PgExecutor<'_>,
     project: &ProjectId,
@@ -49,7 +49,7 @@ pub(crate) async fn person_with(
 ) -> sqlx::Result<Option<PersonId>> {
     sqlx::query_scalar!(
         r#"SELECT people.id AS "id: PersonId"
-           FROM projects JOIN members USING (space) JOIN people ON people.id = members.person
+           FROM projects JOIN members USING (org) JOIN people ON people.id = members.person
            WHERE projects.id = $1 AND email = $2 ORDER BY people.created_at DESC LIMIT 1"#,
         project.key(),
         email,

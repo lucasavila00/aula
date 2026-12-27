@@ -10,13 +10,13 @@ use aula_contract::BuildRoot;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
+use super::Stranger;
 use super::playlist::{playlist_href, playlists};
 use super::video::watch_href;
 use super::view::{Passed, bar_of_stranger, open_still_url, path_of, project_href, video_of};
 use crate::answer::Failure;
 use crate::paging::page;
 use crate::server::Server;
-use crate::spaces::Space;
 
 /// The most projects that the home page shows at a time.
 const PROJECTS_OF_PAGE: usize = 10;
@@ -24,7 +24,7 @@ const PROJECTS_OF_PAGE: usize = 10;
 /// The home page with the page at `cursor` of the projects `listed` (`Server::listed_projects`).
 pub async fn home_page(
     server: &Server,
-    space: &Space,
+    stranger: &Stranger,
     mut listed: Vec<(Project, Passed)>,
     cursor: Option<&str>,
 ) -> Result<ListedHomeProps, Reply> {
@@ -38,14 +38,14 @@ pub async fn home_page(
     let project =
         |(project, published): &(Project, Passed)| listed_project(project, Some(published));
     let projects = shown.map(|listed| listed.iter().map(project).collect());
-    let bar = bar_of_stranger(server, Some(space));
-    Ok(ListedHomeProps { bar, head, space: space.address.to_string(), projects })
+    let bar = bar_of_stranger(server, stranger);
+    Ok(ListedHomeProps { bar, head, org: stranger.org.address.to_string(), projects })
 }
 
 /// The page of the project.
 pub async fn project_page(
     server: &Server,
-    space: &Space,
+    stranger: &Stranger,
     project: &Project,
 ) -> Result<ListedProjectProps, Failure> {
     let published = server.published(&project.id).await?;
@@ -56,13 +56,13 @@ pub async fn project_page(
         _ => None,
     };
     let head = PageHead { title: project.name.clone(), description };
-    Ok(ListedProjectProps { bar: bar_of_stranger(server, Some(space)), head, project })
+    Ok(ListedProjectProps { bar: bar_of_stranger(server, stranger), head, project })
 }
 
 /// The page of the playlist `playlist`, or `None` when the published version has no such playlist.
 pub async fn playlist_page(
     server: &Server,
-    space: &Space,
+    stranger: &Stranger,
     project: &Project,
     playlist: &str,
 ) -> Result<Option<ListedPlaylistProps>, Failure> {
@@ -73,7 +73,7 @@ pub async fn playlist_page(
     let playlists = listed_project(project, published.as_ref()).playlists;
     let playlist = playlists.into_iter().find(|playlist| playlist.link.as_ref() == Some(&link));
     Ok(playlist.map(|playlist| ListedPlaylistProps {
-        bar: TopBarData { up: Some(up), ..bar_of_stranger(server, Some(space)) },
+        bar: TopBarData { up: Some(up), ..bar_of_stranger(server, stranger) },
         head: PageHead { title: playlist.title, description: playlist.description },
         videos: playlist.videos,
     }))
@@ -82,11 +82,11 @@ pub async fn playlist_page(
 /// What anyone can see of a listed project: its playlists that have a published video, in order.
 /// `published` is its published version.
 fn listed_project(project: &Project, published: Option<&Passed>) -> ListedProject {
-    let ProjectPath { space, address } = path_of(project);
+    let ProjectPath { org, address } = path_of(project);
     let name = project.name.clone();
     let Some(Passed { id, site, .. }) = published else {
         let kind = BuildRoot::Playlist;
-        return ListedProject { space, address, name, kind, playlists: Vec::new() };
+        return ListedProject { org, address, name, kind, playlists: Vec::new() };
     };
     let has_pages = !playlists(&site.site).is_empty();
     let mut listed = Vec::new();
@@ -101,5 +101,5 @@ fn listed_project(project: &Project, published: Option<&Passed>) -> ListedProjec
             videos: videos.collect(),
         });
     }
-    ListedProject { space, address, name, kind: site.site.root, playlists: listed }
+    ListedProject { org, address, name, kind: site.site.root, playlists: listed }
 }

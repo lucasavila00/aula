@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"grant\" FROM oauth_refresh_tokens WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "grant",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "oauth_refresh_tokens",
+            "name": "grant"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8396e989184cdab21c70ba54cfc295c166e6ff7c42a3ed0fb90b5984c44ec755"
+}

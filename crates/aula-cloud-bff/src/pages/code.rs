@@ -243,9 +243,9 @@ impl Files<'_> {
         if size > FILE_BYTES {
             return Ok(CodeFile::TooLarge);
         }
-        let ProjectPath { space, address } = path_of(self.project);
+        let ProjectPath { org, address } = path_of(self.project);
         let url =
-            RAW_CODE.href(&CodePath { space, address, path: format!("{}/{path}", self.commit) });
+            RAW_CODE.href(&CodePath { org, address, path: format!("{}/{path}", self.commit) });
         Ok(match text_of(&bytes) {
             Some(text) => CodeFile::Text { text, size, url },
             None => CodeFile::Binary { size, url },
