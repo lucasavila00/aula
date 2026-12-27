@@ -32,7 +32,7 @@ println!("{} videos, {} files of the player", site.built.videos.len(), list.file
 
 ### The steps
 
-A report has the time of each step, by the name that the web app shows.
+The caller gets each step when it starts. The web app shows its name.
 
 | Step | What it does |
 | --- | --- |
