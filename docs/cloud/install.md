@@ -172,7 +172,7 @@ The secrets are not in the file. A server reads them from its environment variab
 | `DATABASE_PASSWORD` | The two | The password of Postgres |
 | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
 | `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
-| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients and the cards come from it. |
+| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from it. |
 | `FORCED_ADMIN_EMAIL` | The frontend server | The email of the person who is always an admin ([the levels](#the-levels)) |
 
 Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new `OIDC_CLIENT_SECRET` signs nobody out.
@@ -255,7 +255,7 @@ docker run --detach --name s3 --restart unless-stopped \
 
 ### The MP4 files
 
-A person can download a video as an MP4 file. The file is in the bucket, in `exports/`, and people can download it for 7 days. Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule:
+A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `exports/`, and people can download it for 7 days. Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule:
 
 | Setting of the rule | Value |
 | --- | --- |

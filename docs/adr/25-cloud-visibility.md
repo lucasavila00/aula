@@ -16,10 +16,11 @@ The files of a site need an access check, also when the caller knows the id of t
 
 ## With no sign-in
 
-A person with no sign-in gets only the home page and what a public project opens.
+A person with no sign-in gets only the home page, what a public project opens, and the MP4 file of [a link that an agent gave](../contracts/public-urls.md#the-link-of-an-mp4-file).
 
 - The home page shows the listed projects. When there are none, it tells nothing of the other ones.
 - A request with no sign-in writes nothing of a project, and starts no build.
+- The link of an MP4 file works for 15 minutes, because a chat can show it to other people. It is a path of `<app>`: the bucket can be in a private network.
 - A closed page gives the same sign-in when nothing is there. So it does not tell that a video or a project exists.
 
 ## A public project

@@ -34,6 +34,12 @@ pub struct SiteFilePath {
     pub path: String,
 }
 
+/// The path of an MP4 file, for anyone with the link that an agent gave.
+#[derive(Deserialize, Serialize)]
+pub struct DownloadLinkPath {
+    pub token: String,
+}
+
 /// The path of a file of a video, in the card of a chat.
 #[derive(Deserialize, Serialize)]
 pub struct CardFilePath {
