@@ -65,8 +65,7 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let main = "export const provided = {};
         const { setTimeout } = globalThis;
         export async function serve(declared, host) {
-            const end = Date.now() + 5000;
-            while (!host.project.exists('node_modules/.cache/aula/update.json') && Date.now() < end)
+            for (let left = 1000; left > 0 && !host.project.exists('node_modules/.cache/aula/update.json'); left--)
                 await new Promise((resolve) => setTimeout(resolve, 5));
             const left = [{ severity: 'error', message: 'the command', stack: [], related: [] }];
             return async () => ({ value: { _tag: 'Left', left }, last: false });

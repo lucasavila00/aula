@@ -40,9 +40,11 @@ use crate::web_app::WebApp;
 
 mod archived;
 mod code;
+mod downloads;
 mod faults;
 mod git;
 mod narration_urls;
+mod rollout;
 mod routes;
 mod strangers;
 
@@ -68,6 +70,8 @@ pub fn ana() -> PersonId {
 }
 
 const OF_AULA: &str = "1.10.0";
+/// A file of the web app.
+const OF_APP: &str = "app-01234567.js";
 
 fn settings(access: Access, git_build_url: Url) -> Settings {
     Settings {
@@ -90,7 +94,10 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
     }
 }
 
+/// The web app in `folder`, with one file, `OF_APP`.
 fn web_app(folder: &Path, version: &str) -> WebApp {
+    fs::create_dir_all(folder.join("app")).unwrap();
+    fs::write(folder.join("app").join(OF_APP), "the web app").unwrap();
     WebApp {
         folder: folder.to_owned(),
         version: version.to_owned(),
@@ -495,7 +502,7 @@ fn git(folder: &Path, arguments: &[&str]) -> String {
 fn chapter(id: &str, text: &str) -> Value {
     json!({
         "id": id, "heading": id.to_uppercase(), "fingerprint": text, "picture": "p", "seconds": 4.5,
-        "items": [{ "kind": "say", "seconds": 0.5, "text": text, "timing": null }],
+        "items": [{ "kind": "say", "text": text }],
     })
 }
 
@@ -635,7 +642,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let commits = &props["commits"];
     assert_eq!((&commits["items"][1]["hash"], &commits["total"]), (&json!(first), &json!(2)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
-    assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
+    assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(false)));
     assert_eq!(props["info"], info);
     let of_draft = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(of_draft, (&json!(first), &json!(null)));
@@ -797,7 +804,7 @@ async fn a_project_with_a_version_and_a_draft() {
         };
         json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
     };
-    // A retry of `second` that failed: it is newer than the build of `third`.
+    // A second build of `second`, which failed: it is newer than the build of `third`.
     install
         .sql(
             r#"WITH old AS (
@@ -2483,6 +2490,7 @@ async fn each_page_has_a_title() {
         ("/projects/finance", "Finance course · aula-cloud"),
         ("/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),
         ("/projects/finance/history", "History · Finance course · aula-cloud"),
+        ("/projects/finance/downloads", "Downloads · Finance course · aula-cloud"),
         ("/projects/finance/settings", "Settings · Finance course · aula-cloud"),
         ("/projects/finance/tree", "Code · Finance course · aula-cloud"),
         ("/projects/finance/builds", "Builds · Finance course · aula-cloud"),

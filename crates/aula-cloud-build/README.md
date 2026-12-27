@@ -15,6 +15,8 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 | --- | --- |
 | `build` | The videos of a commit with the folder of their files, or why there is none |
 | `player` | The files of the player of the program, and their list |
+| `program` | The program of a version of aula |
+| `export` | The MP4 file of a video, from its saved files |
 
 ```rust
 use aula_cloud_build::{Commit, Event, Install, Work, build, player};
@@ -32,7 +34,7 @@ println!("{} videos, {} files of the player", site.built.videos.len(), list.file
 
 ### The steps
 
-A report has the time of each step, by the name that the web app shows.
+The caller gets each step when it starts. The web app shows its name.
 
 | Step | What it does |
 | --- | --- |
@@ -77,7 +79,10 @@ limit of its own. The runner has no limit of its own. aula looks every 5 seconds
 between two looks. So give the container of the server more memory than the builds that run at the same time can have:
 the system can stop the server when its container is full. There is no limit of the disk.
 
-`aula player` runs no code of a video, and it has no limit.
+`aula player` and `aula export-cloud` run no code of a video, and they have no limit.
+
+`aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders
+of the run.
 
 ### The processes
 

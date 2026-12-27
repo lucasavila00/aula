@@ -104,6 +104,14 @@ aula_inertia::routes! {
         action "/actions/build/restart" => RESTART_BUILD(body: RestartBuild);
         action "/actions/build/move-to-top" => MOVE_BUILD_TO_TOP(body: BuildAction);
 
+        // The MP4 files of the videos.
+        page "/projects/{address}/downloads"
+            => DOWNLOADS(path: ProjectPath, query: DownloadsQuery) -> DownloadsProps;
+        get "/projects/{address}/downloads/{file}" => DOWNLOAD(path: DownloadPath);
+        action "/actions/downloads/show" => SHOW_DOWNLOADS(body: ShowDownloads);
+        action "/actions/download/stop" => STOP_DOWNLOAD(body: DownloadAction);
+        action "/actions/download/move-to-top" => MOVE_DOWNLOAD_TO_TOP(body: DownloadAction);
+
         // The comments and the threads.
         action "/actions/comment/write" => WRITE_COMMENT(body: WriteComment);
         action "/actions/comment/close" => CLOSE_COMMENT(body: CloseComment);
@@ -130,7 +138,7 @@ aula_inertia::routes! {
         action "/actions/archived-projects" => SET_SHOW_ARCHIVED(body: SetShowArchived), needs: Right::ShowArchived;
     }
 
-    // The servers for an agent, for git and for the voices, and the player in another site. The handler checks the credential.
+    // The servers for an agent, for git and for the voices, the download of an MP4 file, and the player in another site. The handler checks the credential.
     scope who: CredentialHolder, cache: Nobody {
         any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MIB;
         any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MIB;
@@ -140,6 +148,8 @@ aula_inertia::routes! {
         get "/speech/{secret}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;
         post "/speech/{secret}/speech"
             => NARRATION_SPEECH(path: NarrationPath), needs: Credential::NarrationUrl, max_body: 16 * KIB;
+        // The MP4 file of a video, with the link that the tool `export` gives.
+        get "/download/{token}" => DOWNLOAD_LINK(path: DownloadLinkPath), needs: Credential::DownloadToken;
         get "/embed/{linkId}" => EMBED(path: WatchPath), needs: Credential::LinkId;
     }
 

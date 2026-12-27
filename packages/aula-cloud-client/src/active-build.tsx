@@ -1,7 +1,7 @@
-// The actions of a build that waits or runs: buttons on its page, and a menu in the queue.
+// The actions of a build that waits or runs: buttons on its page, and a menu in the queue. An MP4 file has the same menu.
 import type { Capabilities } from "@beff/diy";
 import { Button, DropdownMenu } from "@cloudflare/kumo";
-import { ArrowClockwiseIcon, ArrowLineUpIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, ArrowLineUpIcon, type Icon, StopIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -18,25 +18,37 @@ interface ActiveBuild {
   readonly afterRestart?: string | null | undefined;
 }
 
+/** What a person can do with work that waits or runs. */
+interface Action {
+  readonly name: string;
+  readonly Icon: Icon;
+  readonly pending: boolean;
+  readonly run: () => Promise<void>;
+}
+
+export const moveToTop = (pending: boolean, run: () => Promise<void>): Action => ({
+  name: "Move to top",
+  Icon: ArrowLineUpIcon,
+  pending,
+  run,
+});
+export const stopWork = (pending: boolean, run: () => Promise<void>): Action => ({
+  name: "Stop",
+  Icon: StopIcon,
+  pending,
+  run,
+});
+
 /** What a person can do with the build. The first one of the queue is at the top already. */
 function useBuildActions(
   capabilities: Capabilities<CloudInertiaCapability>,
   { build: { address, commit, n, place }, archived, back, afterRestart }: ActiveBuild,
-) {
+): readonly Action[] {
   const move = useAction(capabilities, "/actions/build/move-to-top");
   const restart = useAction(capabilities, "/actions/build/restart");
   const stop = useAction(capabilities, "/actions/build/stop");
   return [
-    ...(place != null && place > 1
-      ? [
-          {
-            name: "Move to top",
-            Icon: ArrowLineUpIcon,
-            pending: move.pending,
-            run: () => move.submit({ address, commit, n, back }),
-          },
-        ]
-      : []),
+    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ address, commit, n, back }))] : []),
     ...(archived
       ? []
       : [
@@ -47,7 +59,7 @@ function useBuildActions(
             run: () => restart.submit({ address, commit, n, back: afterRestart }),
           },
         ]),
-    { name: "Stop", Icon: StopIcon, pending: stop.pending, run: () => stop.submit({ address, commit, n, back }) },
+    stopWork(stop.pending, () => stop.submit({ address, commit, n, back })),
   ];
 }
 
@@ -78,7 +90,11 @@ export function BuildMenu({
   name,
   ...build
 }: ActiveBuild & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly name: string }) {
-  const actions = useBuildActions(capabilities, build);
+  return <ActionsMenu name={name} actions={useBuildActions(capabilities, build)} />;
+}
+
+/** The menu of work that waits or runs. */
+export function ActionsMenu({ name, actions }: { readonly name: string; readonly actions: readonly Action[] }) {
   return (
     <MoreMenu name={name}>
       {actions.map(({ name: action, Icon, pending, run }) => (

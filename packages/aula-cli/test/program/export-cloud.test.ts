@@ -148,6 +148,15 @@ test.each(["track", "picture"])(
         String.raw`^reading the saved files\n(drew \d+/${frames} frames\n)*drew ${frames}/${frames} frames\nwriting the MP4 file\n<out>/a.mp4: [\d.]+ s, voice aula/george\n$`,
       ),
     );
+    // A clip whose content is not of the format of its name.
+    const [clip] = (await fs.readdir(made.at("video"))).filter((name) => name.endsWith(".mp4"));
+    const list = `#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n${other}\n#EXT-X-ENDLIST\n`;
+    await fs.writeFile(made.at("video", clip ?? ""), list);
+    const refused = await made.exportCloud(options, {});
+    expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
+    expect(refused.stderr).toBe(
+      `error[api-error]: ffmpeg cannot read the clip ${made.at("video", clip ?? "")} as an MP4, WebM, WAV or MP3 file\nfix: save the clip again as MP4\n`,
+    );
   },
 );
 

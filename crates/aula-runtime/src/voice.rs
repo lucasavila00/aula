@@ -262,7 +262,7 @@ impl Voice {
 
     /// The speech of `sentence`: the kept one, or that of the model.
     fn kept_speech(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
-        let file = self.cache().speech(sentence)?;
+        let file = self.cache().speech(sentence);
         match self.kept(&file)? {
             Some(kept) => Ok(kept),
             None => self.keep(&file, &self.speech(sentence)?.speech),
@@ -271,7 +271,7 @@ impl Voice {
 
     /// The predicted time of `sentence`: the kept one, or that of the model.
     fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let file = self.cache().time(sentence)?;
+        let file = self.cache().time(sentence);
         if let Some(kept) = self.kept(&file)? {
             return Ok(kept);
         }
@@ -287,19 +287,8 @@ impl Voice {
 }
 
 /// The error of a model file that could not be had.
-fn no_model(failed: &Failed) -> Diagnostic {
-    let error = Diagnostic::error(failed.diagnostic().message).code("voice-download");
-    error.hint("check the network, and try again")
-}
-
-/// The error of the weight file of the voice of `language`, which could not be had.
-fn no_voice(failed: &Failed, language: NarrationLanguage) -> Diagnostic {
-    let Failed { url, status, reason } = failed;
-    let message = format!("cannot download the voice of {}: {url}: {reason}", language.tag());
-    Diagnostic::error(message).code("voice-download").hint(match status {
-        None => "run the command again; if it fails again, report it",
-        Some(_) => "check the network, and run the command again",
-    })
+fn no_file(failed: &Failed) -> Diagnostic {
+    failed.diagnostic().code("voice-download")
 }
 
 /// The voice of a run for a thread that is not that of an isolate.
@@ -381,7 +370,7 @@ impl Narrator {
 
     /// The narration script of `text`. The title and the chapters are read at the same time.
     pub fn script(&self, text: &VideoText) -> Result<Script, Diagnostic> {
-        self.wait(&self.g2p)?.map_err(|failed| no_model(&failed))?;
+        self.wait(&self.g2p)?.map_err(|failed| no_file(&failed))?;
         let (lexicon, voice) = (Lexicon::default(), &self.voice);
         let read = |part| {
             let lexicon = &lexicon;
@@ -393,8 +382,8 @@ impl Narrator {
 
     /// Waits for the model files of the speech.
     fn ready(&self) -> Result<(), Diagnostic> {
-        self.wait(&self.g2p)?.map_err(|failed| no_model(&failed))?;
-        self.wait(&self.weights)?.map_err(|failed| no_voice(&failed, self.voice.language))
+        self.wait(&self.g2p)?.map_err(|failed| no_file(&failed))?;
+        self.wait(&self.weights)?.map_err(|failed| no_file(&failed))
     }
 
     /// The speech of `sentence`. It is in the asset cache after the first call.
@@ -417,7 +406,7 @@ impl Narrator {
         let voice = &self.voice;
         let kept = |cue: &&Cue| {
             let sentences = cue.spoken_sentences()?;
-            let file = voice.cache().measured(&sentences, cue.sentence_pause)?;
+            let file = voice.cache().measured(&sentences, cue.sentence_pause);
             let kept = voice.kept::<MeasuredCue>(&file)?;
             Ok((cue.sentence_pause, sentences, file, kept))
         };
@@ -456,7 +445,7 @@ impl Narrator {
             return Ok(Vec::new());
         }
         let got = self.wait(&self.weights)?;
-        got.map_err(|failed| no_voice(&failed, self.voice.language).at(place.clone()))?;
+        got.map_err(|failed| no_file(&failed).at(place.clone()))?;
         let ends = AtomicUsize::new(0);
         let time_of = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?.into_iter();

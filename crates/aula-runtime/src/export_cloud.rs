@@ -8,11 +8,9 @@ use std::time::{Duration, Instant};
 
 use aula_check::export::{VideoFormat, mp4_file, result_line};
 use aula_check::saved::saved_video;
-use aula_check::types::{SnapshotCaptions, SnapshotLook};
+use aula_check::types::SnapshotLook;
 use aula_command::Command;
-use aula_contract::{
-    ChapterSound, ChapterTimes, PlayerVideo, SavedScene, ThemeCaptions, VIDEO_FILE, VideoTimes,
-};
+use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_site::paths::resolve;
 use aula_stage::mix::{Part, join};
@@ -165,11 +163,10 @@ fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
     let clips = clips.map(|one| {
         (folder.path(&one.path), one.image.as_ref().map(|picture| folder.path(picture)))
     });
-    let ThemeCaptions { on, size, colors } = times.captions;
     let look = SnapshotLook {
         narrator: voice.clone(),
         notice: times.notice.clone(),
-        captions: SnapshotCaptions { on, size, colors },
+        captions: times.captions,
         // It is in the sound.
         music: None,
     };

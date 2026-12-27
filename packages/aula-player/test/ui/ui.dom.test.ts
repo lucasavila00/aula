@@ -16,7 +16,7 @@ import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, shownVoice, setting, TURN_MS, type UiEvent } from "../../src/ui/state.ts";
-import { CATALOG, spokenBy, started, voices } from "../fixtures/catalog.ts";
+import { MIX, spokenBy, started, voices } from "../fixtures/voices.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
 const ENGLISH = uiStrings("en");
@@ -890,7 +890,7 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   expect([level.value, bass.value]).toEqual(["28", "-6"]);
   typeIn(bass, "-9");
   leave(bass);
-  const mix = { ...CATALOG.mix, ducksDb: { ...CATALOG.mix.ducksDb, bass: -9 } };
+  const mix = { ...MIX, ducksDb: { ...MIX.ducksDb, bass: -9 } };
   expect(fake.calls.at(-1)).toBe(`mix ${JSON.stringify(mix)}`);
   expect(row.getAttribute("data-choice")).toBe("viewer");
   const again = open(fakeEdge(store), null);

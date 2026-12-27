@@ -3,9 +3,8 @@
 //! packages/aula-engine.
 
 use aula_contract::{
-    BUILD_JSON, BuildJson, CONTRACT, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS,
-    PageMessage, PlayFile, PlayerMessage, SPEECH_FOLDER, START_ID, SnapshotVideo, Start, TEXTS,
-    VideoTimes,
+    BUILD_JSON, BuildJson, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, PageMessage,
+    PlayFile, PlayerMessage, SPEECH_FOLDER, START_ID, SnapshotVideo, Start, VideoTimes,
 };
 use aula_typescript::File;
 
@@ -19,16 +18,10 @@ fn main() {
     file.add::<PlayerMessage>();
     file.add::<PageMessage>();
     file.constant(
-        "CONTRACT",
-        "The number of the contract of a build. A host accepts only its own number.",
-        &CONTRACT,
-    );
-    file.constant(
         "BUILD_JSON",
         "The file of what `aula build-cloud` made, in its folder.",
         &BUILD_JSON,
     );
-    file.constant("TEXTS", "The folder of each `SnapshotVideo` of `aula build-cloud`.", &TEXTS);
     file.constant("PLAYS", "The folder of each `PlayFile` of `aula build-cloud`.", &PLAYS);
     file.constant("FILES", "The folder of the files of the videos of `aula build-cloud`.", &FILES);
     file.constant(

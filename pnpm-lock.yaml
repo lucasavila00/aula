@@ -437,9 +437,6 @@ importers:
 
   packages/web-tests:
     dependencies:
-      '@beff/diy':
-        specifier: ^0.0.39
-        version: 0.0.39
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine

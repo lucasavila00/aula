@@ -1,19 +1,23 @@
-//! Who can open a site: `docs/contracts/public-urls.md`.
+//! Who can open a site or an MP4 file: `docs/contracts/public-urls.md`.
 //!
 //! | What | Where it is |
 //! | --- | --- |
 //! | The cookie of the web app (`session.rs`) | The browser of a person: `/s/<site>/<path>` |
 //! | A card token | The path of the card of a chat, which has no cookie: `/card/<token>/s/<site>/<path>` |
+//! | A download token | The link that an agent gives to a person: `/download/<token>` |
 //!
-//! Each one is a key of a sign-in, and `Server::renew` says if it still works. It opens a site of an archived
-//! project only while the person can read that project. A card token opens one site. It is signed: a JSON payload and
-//! its HMAC-SHA256 with `TOKEN_SIGNING_SECRET`, each in base64url.
+//! The first two are keys of a sign-in, and `Server::renew` says if one still works. They open a site of an archived
+//! project only while the person can read that project. A card token opens one site. A download token opens one MP4 file,
+//! for `DOWNLOAD`. The two tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
+//! `TOKEN_SIGNING_SECRET`, each in base64url.
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{CARD_FILE, CardFilePath};
+use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
+use aula_cloud_store::exports::ExportId;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use chrono::{DateTime, TimeDelta, Utc};
 use hmac::{Hmac, Mac as _};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
@@ -23,11 +27,26 @@ use crate::levels::Reader;
 use crate::server::Server;
 use crate::sign_in::{Person, Renewed};
 
-/// What a card token opens.
+/// How long a download token works. It counts at the start of the request.
+pub const DOWNLOAD: TimeDelta = TimeDelta::minutes(15);
+
+/// What a token opens. A token of one kind never opens what the other one does.
 #[derive(Serialize, Deserialize)]
-struct Claims {
-    site: String,
-    sign_in: i64,
+enum Claims {
+    /// A site, for the card of a chat.
+    Card { site: String, sign_in: i64 },
+    /// The MP4 file with the id `file`, until the second `ends`.
+    Download { file: String, ends: i64 },
+}
+
+/// What a download token opens.
+pub enum Download {
+    /// The MP4 file with this id.
+    File(String),
+    /// Nothing any more.
+    Ended,
+    /// This server did not sign it.
+    Unknown,
 }
 
 /// What a person can do with a site.
@@ -42,17 +61,39 @@ pub enum Access {
 /// site has it.
 pub fn card_url(server: &Server, sign_in: i64, site: &str, path: &str) -> Result<String, Failure> {
     let site = site.to_owned();
-    let token = sign(server, &Claims { site: site.clone(), sign_in })?;
+    let token = sign(server, &Claims::Card { site: site.clone(), sign_in })?;
     let file = CARD_FILE.href(&CardFilePath { token, site, path: path.to_owned() });
     Ok(format!("{}{file}", server.settings.app_url.url))
 }
 
 /// The access of a card with `token` to `site`.
 pub async fn card(server: &Arc<Server>, token: &str, site: &str) -> Result<Access, Failure> {
-    match signed(server, token, site)? {
-        Some(sign_in) => access(server, server.renew(sign_in).await?, site, Person::in_chat).await,
-        None => Ok(Access::Denied),
+    match signed(server, token)? {
+        Some(Claims::Card { site: of, sign_in }) if of == site => {
+            access(server, server.renew(sign_in).await?, site, Person::in_chat).await
+        }
+        _ => Ok(Access::Denied),
     }
+}
+
+/// The URL of the MP4 file `id` for the chat of a person, with no sign-in. It works until `ends`.
+pub fn download_url(
+    server: &Server,
+    id: &ExportId,
+    ends: DateTime<Utc>,
+) -> Result<String, Failure> {
+    let claims = Claims::Download { file: id.as_str().to_owned(), ends: ends.timestamp() };
+    let link = DOWNLOAD_LINK.href(&DownloadLinkPath { token: sign(server, &claims)? });
+    Ok(format!("{}{link}", server.settings.app_url.url))
+}
+
+/// What the download token `token` opens now.
+pub fn download(server: &Server, token: &str) -> Result<Download, Failure> {
+    Ok(match signed(server, token)? {
+        Some(Claims::Download { ends, .. }) if ends <= Utc::now().timestamp() => Download::Ended,
+        Some(Claims::Download { file, .. }) => Download::File(file),
+        _ => Download::Unknown,
+    })
 }
 
 /// The access to `site` of the person of a key. `reader` says where the person watches. The project can be archived, and
@@ -90,15 +131,13 @@ fn sign(server: &Server, claims: &Claims) -> Result<String, Failure> {
     Ok(format!("{payload}.{signature}"))
 }
 
-/// The sign-in of `token`, when this server signed it for `site`.
-fn signed(server: &Server, token: &str, site: &str) -> Result<Option<i64>, Failure> {
+/// The claims of `token`, when this server signed it.
+fn signed(server: &Server, token: &str) -> Result<Option<Claims>, Failure> {
     let Some((payload, signature)) = token.split_once('.') else { return Ok(None) };
     let Ok(signature) = BASE64_URL_SAFE_NO_PAD.decode(signature) else { return Ok(None) };
     if mac(server, payload)?.verify_slice(&signature).is_err() {
         return Ok(None);
     }
-    // A token of another use of the secret can have other claims.
-    let claims = BASE64_URL_SAFE_NO_PAD.decode(payload).ok();
-    let claims = claims.and_then(|claims| serde_json::from_slice::<Claims>(&claims).ok());
-    Ok(claims.filter(|claims| claims.site == site).map(|claims| claims.sign_in))
+    let claims = BASE64_URL_SAFE_NO_PAD.decode(payload)?;
+    Ok(Some(serde_json::from_slice(&claims)?))
 }

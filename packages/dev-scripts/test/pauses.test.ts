@@ -87,9 +87,9 @@ test("the pauses that the viewer hears are the set pauses", { tags: ["program"],
     [2, 1],
   ]);
   expect(cues[0]?.pause).toBe(2);
-  const speak = await programSpeech(tested, "en", cues);
-  const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
-  const chapter = narratedChapter(tested, cues, speeches);
+  const speak = await programSpeech("en", cues);
+  const speeches = await Promise.all(cues.map((cue) => cueSpeech(cue, speak)));
+  const chapter = narratedChapter(cues, speeches);
   const samples = spokenSamples(chapter);
   const { sampleRate } = chapter.narration;
   const heard = silences(samples, sampleRate, 0.6);

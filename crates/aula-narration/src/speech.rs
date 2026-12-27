@@ -36,7 +36,7 @@ const HOP_SAMPLES: i64 = HOP as i64;
 const EDGE_FRAMES: i64 = 2;
 
 /// The speech of a sentence.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct SentenceSpeech {
     /// Its samples, with a short margin before and after its sound.
     pub samples: Vec<f32>,

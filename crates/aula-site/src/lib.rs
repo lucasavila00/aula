@@ -1,4 +1,4 @@
-//! The files of a site of `aula build`: every file of a site, its media type and
+//! The files of a site of `aula build`: every file of a site and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the paths
 //! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
@@ -42,7 +42,7 @@ pub use files::{
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
-pub use site_list::{NarrationCatalog, SiteList, narration_catalog};
+pub use site_list::SiteList;
 use ts_rs::TS;
 
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
@@ -106,25 +106,6 @@ fn host_origin(host: &str) -> &str {
 fn host_path(host: &str) -> &str {
     let rest = host.split_once("://").map_or(host, |(_, rest)| rest);
     rest.find('/').map_or("/", |at| &rest[at..])
-}
-
-/// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
-/// <reason>`, where `<file>` is the last part of the URL path.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DownloadFailure {
-    /// The message.
-    pub message: String,
-    /// What to do about it.
-    pub hint: String,
-}
-
-/// The text and hint of a failed download of `url` with the reason `reason`.
-pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
-    let file = url.rsplit('/').next().unwrap_or(url);
-    DownloadFailure {
-        message: format!("cannot download {file} from {url}: {reason}"),
-        hint: "run the command again; if it fails again, report it".to_owned(),
-    }
 }
 
 /// What a site is made with besides its videos: the ids of the

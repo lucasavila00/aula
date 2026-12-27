@@ -10,7 +10,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::stored::file as key;
-use aula_contract::{Start, StoredFile};
+use aula_contract::Start;
 use aula_site::{View, content_type};
 use axum::body::Body;
 use axum::extract::Request;
@@ -249,7 +249,8 @@ async fn stored(
             (picture, HeaderValue::from_static("image/png"))
         }
         VideoFile::Stored(file) => {
-            (ranged(bucket, headers, name, &file).await?, HeaderValue::from_str(&file.kind)?)
+            let answer = ranged(bucket, headers, &key(name), name, file.size).await?;
+            (answer, HeaderValue::from_str(&file.kind)?)
         }
     };
     put(&mut answer, [SAME_ORIGIN]);
@@ -266,12 +267,16 @@ pub fn put(answer: &mut Response, headers: impl IntoIterator<Item = (HeaderName,
     }
 }
 
-/// The answer of the object `key` of the bucket, or `None` when there is none.
+/// The answer of the object `key` of the bucket, or `None` when there is none. A key that a request chose can have a `..`:
+/// no object has such a key.
 pub async fn whole(
     bucket: &Bucket,
     request: &HeaderMap,
     key: &str,
 ) -> Result<Option<Response>, Failure> {
+    if key.split('/').any(|part| matches!(part, "" | "." | "..")) {
+        return Ok(None);
+    }
     let tag = match known(request, key)? {
         Tag::Known(answer) => return Ok(Some(answer)),
         Tag::New(tag) => tag,
@@ -282,23 +287,25 @@ pub async fn whole(
     Ok(Some(answer))
 }
 
-/// The answer of the file `name`, or of the part of it that the request asks for.
-async fn ranged(
+/// The answer of the object `key`, or of the part of it that the request asks for. It has `size` bytes, and `name` never names
+/// other bytes.
+pub async fn ranged(
     bucket: &Bucket,
     request: &HeaderMap,
+    key: &str,
     name: &str,
-    StoredFile { size, .. }: &StoredFile,
+    size: u64,
 ) -> Result<Response, Failure> {
     let tag = match known(request, name)? {
         Tag::Known(answer) => return Ok(answer),
         Tag::New(tag) => tag,
     };
     let object = async |range| {
-        let object = bucket.get(&key(name), range).await?;
+        let object = bucket.get(key, range).await?;
         object.ok_or_else(|| Failure::from(format!("the bucket has no file {name}")))
     };
     let asked = request.get(header::RANGE).and_then(|range| range.to_str().ok());
-    let mut answer = match range(asked, *size) {
+    let mut answer = match range(asked, size) {
         Range::Whole => body(object(None).await?),
         Range::Part { first, last } => {
             let mut answer = body(object(Some((first, last))).await?);
@@ -318,7 +325,7 @@ async fn ranged(
 }
 
 /// The bytes of `object` as an answer: a stream.
-fn body(Object { size, body }: Object) -> Response {
+pub fn body(Object { size, body }: Object) -> Response {
     let mut answer = Body::from_stream(ReaderStream::new(body.into_async_read())).into_response();
     put(&mut answer, [(header::CONTENT_LENGTH, HeaderValue::from(size))]);
     answer

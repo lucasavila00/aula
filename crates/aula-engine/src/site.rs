@@ -30,10 +30,6 @@ impl Guest for Component {
             .collect())
     }
 
-    fn catalog() -> String {
-        serde_json::to_string(&aula_site::narration_catalog()).expect("the catalog is JSON")
-    }
-
     fn default_voice(language: NarrationLanguage) -> String {
         catalog::default_voice(language.into()).to_string()
     }

@@ -9,7 +9,7 @@ import { showCrash } from "../src/crash.ts";
 import { playlistListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
-import { voices } from "./fixtures/catalog.ts";
+import { voices } from "./fixtures/voices.ts";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 
 import { VIDEO, type VideoTheme } from "../src/settings.ts";

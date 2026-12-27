@@ -11,6 +11,8 @@
 //! | --- | --- |
 //! | `build` | The videos of a commit with the folder of their files, or why there is none |
 //! | `player` | The files of the player of the program, and their list |
+//! | `program` | The program of a version of aula |
+//! | `export` | The MP4 file of a video, from its saved files |
 //!
 //! ```no_run
 //! use aula_cloud_build::{Commit, Event, Install, Work, build, player};
@@ -31,7 +33,7 @@
 //!
 //! ## The steps
 //!
-//! A report has the time of each step, by the name that the web app shows.
+//! The caller gets each step when it starts. The web app shows its name.
 //!
 //! | Step | What it does |
 //! | --- | --- |
@@ -76,7 +78,10 @@
 //! between two looks. So give the container of the server more memory than the builds that run at the same time can have:
 //! the system can stop the server when its container is full. There is no limit of the disk.
 //!
-//! `aula player` runs no code of a video, and it has no limit.
+//! `aula player` and `aula export-cloud` run no code of a video, and they have no limit.
+//!
+//! `aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders
+//! of the run.
 //!
 //! ## The processes
 //!
@@ -99,17 +104,15 @@ mod source;
 mod steps;
 mod work;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use aula_contract::{BuiltSite, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
+use aula_contract::{BuiltSite, Finding, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
 use reqwest::Client;
 use url::Url;
 
 pub use registry::{client, download};
-pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
+pub use steps::{Event, Failure, Report, Say, State, Step, text};
 pub use work::Work;
-
-use steps::Steps;
 
 /// npm's registry. It has the packages of a project, and the program of each version of aula.
 pub const REGISTRY: &str = "https://registry.npmjs.org/";
@@ -164,42 +167,88 @@ pub async fn build(
     install: &Install,
     commit: Commit<'_>,
     work: &Work,
-    happens: impl FnMut(Event<'_>) + Send,
+    mut happens: impl FnMut(Event<'_>) + Send,
 ) -> Report {
-    let mut steps = Steps::new(happens);
-    let result = site(install, commit, work, &mut steps).await;
-    steps.end(result)
+    let mut warnings = Vec::new();
+    let result = site(install, commit, work, &mut happens, &mut warnings).await;
+    Report { warnings, result }
 }
 
 async fn site(
     install: &Install,
     commit: Commit<'_>,
     work: &Work,
-    steps: &mut Steps<impl FnMut(Event<'_>) + Send>,
+    happens: &mut (impl FnMut(Event<'_>) + Send),
+    warnings: &mut Vec<Finding>,
 ) -> Result<Site, Failure> {
     let project = work.path().join(run::PROJECT);
     let speech = commit.speech.clone();
-    steps.start(Step::GitCheckout);
-    source::checkout(commit, work, &project, &mut |line| steps.say(line)).await?;
+    happens(Event::Started(Step::GitCheckout));
+    source::checkout(commit, work, &project, &mut |line| happens(Event::Line(line))).await?;
     let (app, from) = (install.app.clone(), project.clone());
     work.blocking(move || source::check(&app, &from)).await?;
-    steps.start(Step::NpmCi);
-    packages::install(install, work, &project, &mut |line| steps.say(line)).await?;
+    happens(Event::Started(Step::NpmCi));
+    packages::install(install, work, &project, &mut |line| happens(Event::Line(line))).await?;
     let from = project.clone();
     let version = work.blocking(move || source::version(&from)).await?;
-    steps.start(Step::AulaProgram);
-    let program = program::program(install, &version, work, &mut |line| steps.say(line)).await?;
-    steps.start(Step::Check);
+    happens(Event::Started(Step::AulaProgram));
+    let program =
+        program::program(install, &version, work, &mut |line| happens(Event::Line(line))).await?;
+    happens(Event::Started(Step::Check));
     let mut say = |line: &str| match line {
-        SPEAK_LINE => steps.start(Step::Speak),
-        SAVE_LINE => steps.start(Step::Save),
-        line => steps.say(line),
+        SPEAK_LINE => happens(Event::Started(Step::Speak)),
+        SAVE_LINE => happens(Event::Started(Step::Save)),
+        line => happens(Event::Line(line)),
     };
     let (out, mut read) =
         run::build(install, &program, work, &project, speech.as_ref(), &mut say).await?;
-    steps.warnings = read.take_warnings();
+    *warnings = read.take_warnings();
     let built = read.built(&version)?;
     Ok(Site { aula: version, built, out, program, work: work.clone() })
+}
+
+/// The options of an MP4 file.
+#[derive(Clone, Copy, Debug)]
+pub struct ExportOptions<'a> {
+    /// The id of the voice.
+    pub narrator: &'a str,
+    /// The lines of the picture.
+    pub height: i64,
+    /// The frames of a second.
+    pub fps: i64,
+    /// `track`, `picture` or `off`.
+    pub captions: &'a str,
+}
+
+/// The program of aula `version`, as a build gets it. `work` has the download.
+///
+/// # Errors
+///
+/// npm does not give the program.
+pub async fn program(
+    install: &Install,
+    version: &str,
+    work: &Work,
+    say: Say<'_>,
+) -> Result<PathBuf, Failure> {
+    program::program(install, version, work, say).await
+}
+
+/// Makes the MP4 file of a video in the work folder `work`: its path. `program` is of the version that built the video, and
+/// `folder` has the saved files of the video. `say` gets each line of the program. A drop kills the program and its ffmpeg.
+///
+/// # Errors
+///
+/// The program fails.
+pub async fn export(
+    install: &Install,
+    program: &Path,
+    work: &Work,
+    folder: &Path,
+    options: &ExportOptions<'_>,
+    say: Say<'_>,
+) -> Result<PathBuf, Failure> {
+    run::export(program, install, work, folder, options, say).await
 }
 
 /// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the

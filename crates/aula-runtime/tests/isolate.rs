@@ -39,6 +39,71 @@ fn a_text_does_not_become_code() {
     }
 }
 
+/// Each way to the time of now and to random numbers.
+#[test]
+fn the_code_has_no_clock_and_no_random_numbers() {
+    let no_numbers = "Error: a video has no random numbers: each build must give the same video. Write the numbers, or use \
+        m.randomColor(), m.RandomColorGenerator(7) or group.shuffle()";
+    let no_clock = "Error: a video has no clock: each build must give the same video. Write the date: \
+        new Date(\"2026-01-31\")";
+    for (code, expected) in [
+        ("Math.random()", no_numbers),
+        ("Date.now()", no_clock),
+        ("Date()", no_clock),
+        ("Date(2026, 0, 31)", no_clock),
+        ("new Date()", no_clock),
+        ("new Date(...[])", no_clock),
+        ("new (Object.getPrototypeOf(new Date(0)).constructor)()", no_clock),
+        ("new Date(0).constructor.now()", no_clock),
+        ("Reflect.construct(Date, [])", no_clock),
+        ("Reflect.construct(Date, [], Object)", no_clock),
+        ("Reflect.apply(Date, null, [])", no_clock),
+        ("new (class extends Date {})()", no_clock),
+        ("new (class extends Date { constructor() { super(); } })()", no_clock),
+        ("new (Date.bind(null))()", no_clock),
+        ("new Intl.DateTimeFormat().format()", no_clock),
+        ("Intl.DateTimeFormat('pt-BR').format(undefined)", no_clock),
+        ("[undefined].map(new Intl.DateTimeFormat().format)", no_clock),
+        ("new Intl.DateTimeFormat().formatToParts()", no_clock),
+        ("new Intl.DateTimeFormat().formatRange()", "TypeError: Invalid time value"),
+        ("new Intl.DateTimeFormat().formatRangeToParts()", "TypeError: Invalid time value"),
+        ("Temporal.Now.instant()", "ReferenceError: Temporal is not defined"),
+    ] {
+        let error = text(&format!("return {code}")).expect_err(code).to_string();
+        assert_eq!(error.lines().next(), Some(expected), "{code}");
+        assert!(error.contains("file:///main.js:1:"), "{code}: {error}");
+    }
+}
+
+/// A date that the code gives works.
+#[test]
+fn a_written_date_works() {
+    for (code, expected) in [
+        ("new Date('2026-01-31').toISOString()", "2026-01-31T00:00:00.000Z"),
+        ("new Date(2026, 0, 31).getDate()", "31"),
+        ("new Date(new Date(5)).getTime()", "5"),
+        ("new Date(undefined).getTime()", "NaN"),
+        ("Date.UTC(2026, 0, 31)", "1769817600000"),
+        ("Date.parse('2026-01-31')", "1769817600000"),
+        ("[Date.name, Date.length, typeof Date]", "Date,7,function"),
+        ("new Date(0) instanceof Date", "true"),
+        ("new Date(0).constructor === Date", "true"),
+        ("Object.prototype.toString.call(new Date(0))", "[object Date]"),
+        (
+            "new (class A extends Date { year() { return this.getFullYear(); } })(4e7).year()",
+            "1970",
+        ),
+        ("Reflect.construct(Date, [0]).getTime()", "0"),
+        ("new Date('2026-01-31T12:00Z').toLocaleDateString('pt-BR')", "31/01/2026"),
+        ("new Intl.DateTimeFormat('en-US').format(4e7)", "1/1/1970"),
+        ("[new Date(4e7)].map(new Intl.DateTimeFormat('en-US').format)", "1/1/1970"),
+        ("new Intl.DateTimeFormat('en-US').formatToParts(new Date(4e7))[4].value", "1970"),
+        ("new Intl.DateTimeFormat('en-US').formatRange(4e7, 1e9)", "1/1/1970 – 1/12/1970"),
+    ] {
+        assert_eq!(text(&format!("return {code}")).as_deref(), Ok(expected), "{code}");
+    }
+}
+
 #[test]
 fn a_printed_text_has_no_control_characters_and_a_limit() {
     let output =

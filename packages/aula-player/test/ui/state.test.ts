@@ -16,7 +16,7 @@ import {
   type UiEvent,
   type UiState,
 } from "../../src/ui/state.ts";
-import { CATALOG, spokenBy, started as start, voices } from "../fixtures/catalog.ts";
+import { MIX, spokenBy, started as start, voices } from "../fixtures/voices.ts";
 
 const KEEP: UiEffect[] = [{ kind: "keep", setting: "captions" }];
 const KEEP_NARRATOR: UiEffect = { kind: "keep", setting: "narrator" };
@@ -100,7 +100,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captionWords: false,
       speed: 1,
       volume: { level: 1, muted: false },
-      mix: CATALOG.mix,
+      mix: MIX,
       resolution: 1,
       mode: "light",
     },

@@ -94,8 +94,8 @@ test("export gives the video the voice of --narrator", { tags: ["program"], time
   const unknown = await made.export(made.url, "--narrator", "acme/nobody");
   expect([unknown.code, unknown.stderr]).toEqual([
     1,
-    `error[wrong-argument]: aula export cannot speak acme/nobody in a video with the language en
-fix: give --narrator one of these voices: aula/george, acme/maeve\n`,
+    `error[voice-not-on-server]: the video one-frame-streak has the voice acme/nobody, but the speech server does not have it
+fix: give one of these voices: aula/george, acme/maeve\n`,
   ]);
 });
 

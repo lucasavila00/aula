@@ -35,6 +35,15 @@ pub struct Answer {
 }
 
 impl Answer {
+    /// The answer of `server` to `request`.
+    pub async fn of(server: &Arc<Server>, request: Request<Body>) -> Self {
+        let answer = router(server).oneshot(request).await.unwrap();
+        let (parts, body) = answer.into_parts();
+        let body = to_bytes(body, usize::MAX).await.unwrap();
+        let body = String::from_utf8_lossy(&body).into_owned();
+        Self { status: parts.status, headers: parts.headers, body }
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).map(|value| value.to_str().unwrap())
     }
@@ -57,11 +66,7 @@ impl Install {
     }
 
     pub async fn answered(&self, request: Request<Body>) -> Answer {
-        let answer = router(&self.server).oneshot(request).await.unwrap();
-        let (parts, body) = answer.into_parts();
-        let body = to_bytes(body, usize::MAX).await.unwrap();
-        let body = String::from_utf8_lossy(&body).into_owned();
-        Answer { status: parts.status, headers: parts.headers, body }
+        Answer::of(&self.server, request).await
     }
 
     async fn read(&self, path: &str) -> Answer {
@@ -884,17 +889,6 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     let finance_again = Address::parse("finance").unwrap();
     install.server.rename_project(&renamed, "finance", &finance_again, &ana()).await.unwrap();
 
-    // A Retry of the version: the link plays the new build, as the page of a person does, and a person who watches the
-    // first build continues.
-    let new = finance.retries().await;
-    let retried = format!("/v/{link_id}/{new}/");
-    assert!(install.read(&link).await.body.contains(&format!("{retried}bonds/")));
-    assert!(install.read(&format!("/embed/{link_id}")).await.body.contains(&retried));
-    assert_eq!(install.read(&format!("{retried}bonds/")).await.status, StatusCode::OK);
-    assert_eq!(install.read(&page).await.status, StatusCode::OK);
-    let of_person = install.page(&link).await.1.to_string();
-    assert!(of_person.contains(&format!("/s/{new}/bonds/")), "{of_person}");
-
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
     let second =
@@ -1045,22 +1039,6 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 }
 
 impl Finance {
-    /// Gives the published version a second build that passed, with another site, as a Retry does: its hash.
-    async fn retries(&self) -> String {
-        let copy = r#"WITH old AS (SELECT * FROM builds JOIN jobs ON id = job WHERE "commit" = $1), new AS (
-                 INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
-                 SELECT id || '-retried', kind, project, asked_by, platform, state, now(), now() FROM old
-               )
-               INSERT INTO builds (job, branch, "commit", subject, n, site, result)
-               SELECT id || '-retried', branch, "commit", subject, 2, site, result FROM old"#;
-        let database = &self.install.server.store.database;
-        sqlx::query(copy).bind(&self.main).execute(database).await.unwrap();
-        let first = r#"UPDATE builds SET site = $1 WHERE "commit" = $2 AND n = 1"#;
-        let new = self.install.edits_site(&self.main, |site| site.videos[0].seconds += 1.0).await;
-        sqlx::query(first).bind(&self.site).bind(&self.main).execute(database).await.unwrap();
-        new
-    }
-
     /// Makes the listed project `address`, with the published version of `finance`.
     async fn copy(&self, address: &str) {
         let install = &self.install;
