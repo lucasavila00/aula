@@ -79,10 +79,10 @@ pub const OPTIONS: &[OptionRow] = &[
         about: "print the result as one JSON object",
     },
     OptionRow {
-        name: "--narrator-url",
+        name: "--speech-server",
         value: Some("<url>"),
         choices: &[],
-        about: "the URL of the speech server, which speaks each voice that is not of aula. With none, a video names only voices of aula",
+        about: "the URL of the speech server, which speaks each voice that is not of aula: a narration URL of aula-cloud, or a server of your own (default: only the voice of aula speaks)",
     },
     OptionRow {
         name: "--language",
@@ -106,7 +106,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--narrator",
         value: Some("<voice>"),
         choices: &[],
-        about: "narrate the exported video with this voice of aula, and not with the narrator of the video, for example aula/george. The source does not change (default: the narrator of the video)",
+        about: "narrate the exported video with this voice, and not with the narrator of the video, for example aula/george. The source does not change (default: the narrator of the video)",
     },
     OptionRow {
         name: "--captions",
@@ -240,10 +240,17 @@ pub const COMMANDS: &[CommandRow] = &[
             repeated: false,
             about: "the video file to write",
         }],
-        options: &["--video", "--narrator", "--captions", "--resolution", "--fps"],
+        options: &[
+            "--video",
+            "--narrator",
+            "--speech-server",
+            "--captions",
+            "--resolution",
+            "--fps",
+        ],
         required: &[],
         summary: "The video file to send to a person, never a check: narrated in this run.",
-        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks only the voice of aula of the language: a video with another narrator needs --narrator <voice>. It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
+        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
     },
     CommandRow {
         name: CommandName::ExportCloud,
@@ -263,10 +270,10 @@ pub const COMMANDS: &[CommandRow] = &[
     CommandRow {
         name: CommandName::Build,
         arguments: &[Argument { name: "<out>", repeated: false, about: "the output folder" }],
-        options: &["--base", "--copy-cdn", "--prebuilt"],
+        options: &["--base", "--copy-cdn", "--prebuilt", "--speech-server"],
         required: &[],
         summary: "A website of the videos, as plain files for any static host.",
-        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module.",
+        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. A voice that is not of aula needs --speech-server <url>, and the option is only for --prebuilt. The title is the title of the entry module.",
     },
     CommandRow {
         name: CommandName::BuildCloud,
@@ -275,7 +282,7 @@ pub const COMMANDS: &[CommandRow] = &[
             repeated: false,
             about: "a new or an empty folder, outside the project",
         }],
-        options: &["--narrator-url", "--language"],
+        options: &["--speech-server", "--language"],
         required: &["--language"],
         summary: "The files of the videos for an aula-cloud server, with their sound.",
         description: "What an aula-cloud server runs to build a project. It checks the videos, speaks each sentence that is not in the asset cache, and writes the files that play the videos into <out>. build.json in <out> has the result: the videos, or the errors of the check. The exit code is 0 in the two cases. It always runs in the sandbox (--isolation sandbox of the other commands). The check and the last step each have 15 minutes.",

@@ -38,6 +38,7 @@ use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{Scene, make_folder};
 use crate::host::Failure;
+use crate::speech_server::SpeechServer;
 
 /// The seconds of a scene of the texts of the slides that show one paragraph.
 const TEXT_SECONDS: f64 = 0.1;
@@ -52,10 +53,10 @@ pub(super) enum Speech<'a> {
 }
 
 /// The stored speech of a voice.
-struct Voice<'a> {
-    cache: &'a SpeechCache,
-    voice: &'a ServerVoice,
-    language: NarrationLanguage,
+pub(super) struct Voice<'a> {
+    pub cache: &'a SpeechCache,
+    pub voice: &'a ServerVoice,
+    pub language: NarrationLanguage,
 }
 
 impl Voice<'_> {
@@ -85,7 +86,7 @@ impl Voice<'_> {
     }
 
     /// The speech of each of `cues`.
-    fn speech(&self, cues: &[Cue]) -> Result<Vec<CueSpeech>, Diagnostic> {
+    pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<CueSpeech>, Diagnostic> {
         let sentence = |one: &SpokenSentence| stored::read(&self.file(one)?);
         let cue = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
@@ -526,23 +527,27 @@ impl Checking {
         videos.iter().map(video).collect()
     }
 
-    /// The saved files of `aula build`, in the folder `out`. With `prebuilt`, the final sound of each chapter is a file, and
-    /// the browser speaks nothing.
+    /// The saved files of `aula build --prebuilt`, in the folder `out`: the final sound of each chapter is a file, and the
+    /// browser speaks nothing.
+    pub(super) fn saved_prebuilt(
+        &self,
+        videos: &[Written],
+        server: Option<&SpeechServer>,
+        out: &Path,
+    ) -> Result<SavedVideos, Failed> {
+        let cache = self.speech_cache()?;
+        let voices = self.speak_videos(videos, server, &cache)?;
+        self.saved(videos, &Speech::Stored(&cache, &voices), out)
+    }
+
+    /// The saved files of `aula build`, in the folder `out`.
     pub(super) fn saved(
         &self,
         videos: &[Written],
-        prebuilt: bool,
+        speech: &Speech<'_>,
         out: &Path,
     ) -> Result<SavedVideos, Failed> {
-        let folder = Folder::new(&*self.files, out.to_owned())?;
-        let saved = if prebuilt {
-            let cache = self.speech_cache()?;
-            let voices = catalog::cloud_voices(self.project.declared.json.language, vec![]);
-            self.speak(videos, &voices, None, &cache)?;
-            self.save(videos, &Speech::Stored(&cache, &voices), folder)?
-        } else {
-            self.save(videos, &Speech::Browser, folder)?
-        };
+        let saved = self.save(videos, speech, Folder::new(&*self.files, out.to_owned())?)?;
         let files: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
         let files = files.into_iter().cloned().collect();
         let ids = videos.iter().map(|video| video.listed.id.clone());

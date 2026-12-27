@@ -32,6 +32,10 @@ async function hostedFiles(): Promise<Map<string, string>> {
   );
 }
 
+/** The path of a speech server that nobody else knows, and that of one that ended. */
+export const SECRET = "/speech/kept-between-two";
+export const EXPIRED = "/speech/ended-in-january";
+
 /** Starts a server of aula's CDN and of speech on a free port of this machine. */
 export async function startCloud(): Promise<Cloud> {
   const files = await hostedFiles();
@@ -43,10 +47,15 @@ export async function startCloud(): Promise<Cloud> {
     const { "user-agent": agent, "content-type": type } = request.headers;
     requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
     if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
-    if (url === "/voices") return void response.end(serverVoices());
-    if (url === "/speech") {
+    const at = url.replace(SECRET, "");
+    if (at === "/voices") return void response.end(serverVoices());
+    if (at === "/speech") {
       const [status, headers, text] = state.answers.shift() ?? [200, {}, speechWav(JSON.parse(body).text)];
       return void response.writeHead(status, headers).end(text);
+    }
+    if (url.startsWith(EXPIRED)) {
+      const text = `This narration URL expired on 3 January. Ask an admin of the install for a new one. (${url})`;
+      return void response.writeHead(410).end(text);
     }
     const sha256 = files.get(url);
     if (sha256 == null) return void response.writeHead(404).end();
@@ -77,7 +86,7 @@ export async function buildCloud(
   cloud: Cloud,
   { cwd, out, cache }: { cwd: string; out: string; cache?: string | null | undefined },
 ) {
-  const args = ["build-cloud", out, "--narrator-url", cloud.url, "--language", "en", "--cloud", cloud.url];
+  const args = ["build-cloud", out, "--speech-server", cloud.url, "--language", "en", "--cloud", cloud.url];
   const env = { ...NO_PROGRAMS, ...(cache == null ? {} : { AULA_CACHE: cache }) };
   const ran = await aula(args, { cwd, out, input: "", env });
   const text = ran.files.get("build.json");
