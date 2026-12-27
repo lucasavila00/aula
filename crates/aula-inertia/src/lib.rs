@@ -105,10 +105,8 @@
 //! | A body | Each type that serde reads from JSON |
 //! | The props | Each type that serde writes as JSON |
 //!
-//! - A path parameter `{name}` is one segment, which can have text before and after it: `@{commit}`, `{name}.git`. A rest
-//!   parameter `{...name}` is the rest of the path, and only at the end. The parameters are the fields of the type of the
-//!   path: `Inertia::page` checks it.
-//! - A pattern that ends with `/` matches only a path that ends with `/`.
+//! - A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path, and only at
+//!   the end. The parameters are the fields of the type of the path: `Inertia::page` checks it.
 //! - A page with no parameters or no query has the type `()` for it.
 //! - A body that has no fields is a struct with no fields.
 //! - A path with a value of the wrong type is another path. A query or a body with one gets 400, with the text of serde.

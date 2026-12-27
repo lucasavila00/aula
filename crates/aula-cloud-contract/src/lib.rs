@@ -190,8 +190,8 @@ pub struct PublishDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
-    /// The commit of `main` that the changes of the page are from, or `none`.
-    pub base: String,
+    /// The commit of `main` that the changes of the page are from. `null`: the project has no version.
+    pub base: Option<String>,
 }
 
 /// Closes the draft.
@@ -718,7 +718,7 @@ data! {
     /// A line of the log of a build.
     pub struct LogLine {
         /// Its time, in milliseconds since 1970-01-01 UTC.
-        pub at: f64,
+        pub at: i64,
         /// The step that ran: `npm ci`.
         pub step: String,
         /// Its text, which the code of a video can write: it is never HTML. Null: the step started.
@@ -740,7 +740,7 @@ data! {
         /// The number of the last line. The page sends it back as it got it.
         pub next: i64,
         /// The time of the end of the build, or of this answer while it runs. In milliseconds, as `at`.
-        pub until: f64,
+        pub until: i64,
     }
     /// A build row of the lists.
     pub struct BuildRow {

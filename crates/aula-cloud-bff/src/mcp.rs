@@ -1078,7 +1078,7 @@ fn step_line(steps: &[StepTime]) -> String {
     if steps.is_empty() {
         return String::new();
     }
-    let seconds = |ms: f64| format!("{:.0} s", ms / 1000.0);
+    let seconds = |ms| format!("{:.0} s", Duration::from_millis(ms).as_secs_f64());
     let each: Vec<_> =
         steps.iter().map(|one| format!("{} {}", one.step, seconds(one.ms))).collect();
     let total = seconds(steps.iter().map(|one| one.ms).sum());

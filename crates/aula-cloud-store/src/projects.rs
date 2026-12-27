@@ -252,6 +252,6 @@ impl Store {
 
     /// Each project, in the order of the main addresses. One can be archived: `Owner::of` says it.
     pub async fn projects(&self) -> Result<Vec<Project>> {
-        projects!("ORDER BY lower(main.address), main.address").fetch_all(&self.database).await
+        projects!("ORDER BY main.address").fetch_all(&self.database).await
     }
 }

@@ -40,8 +40,7 @@ async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<
     let (lines, next) = view.server.log(&build.id, after).await?;
     let until = build.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
     let steps = ORDER.map(ToOwned::to_owned).to_vec();
-    #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
-    let log = BuildLog { steps, lines, next, until: until as f64 };
+    let log = BuildLog { steps, lines, next, until };
     Ok(Json(log).into_response())
 }
 
@@ -83,8 +82,7 @@ async fn only_text(
 
 /// A line with its time: `2026-12-18T14:05:00.000Z checking 1/3 intro`.
 fn plain(LogLine { at, step, text, .. }: &LogLine) -> String {
-    #[expect(clippy::cast_possible_truncation, reason = "it was an i64")]
-    let at = DateTime::<Utc>::from_timestamp_millis(*at as i64).unwrap_or_default();
+    let at = DateTime::<Utc>::from_timestamp_millis(*at).unwrap_or_default();
     let at = at.to_rfc3339_opts(SecondsFormat::Millis, true);
     match text {
         Some(text) => format!("{at} {text}"),

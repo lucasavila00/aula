@@ -178,13 +178,10 @@ pub async fn publish(
     is_draft(&branch)?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
-    let base = match &*base {
-        "none" => None,
-        base => {
-            let base = CommitId::parse(base);
-            Some(base.ok_or_else(|| bad("Publish needs the whole commit id of the base"))?)
-        }
-    };
+    let base = base.map(|base| {
+        CommitId::parse(&base).ok_or_else(|| bad("Publish needs the whole commit id of the base"))
+    });
+    let base = base.transpose()?;
     match app.server.git.publish(&project.id, &branch, commit, base, &view.person).await? {
         Ok(()) => Ok(redirect(draft_href(&project.address, &branch))),
         Err(why) => {

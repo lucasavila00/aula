@@ -28,7 +28,7 @@ pub struct StepTime {
     /// The name of the step: `npm ci`.
     pub step: String,
     /// Its time in milliseconds.
-    pub ms: f64,
+    pub ms: u64,
 }
 
 /// How a build ended.
