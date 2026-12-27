@@ -24,17 +24,18 @@ pub const STEPS: &str = r#"
         const build = { site: false, snapshot: false, prebuilt: false };
         const made = await host.checks.project(build, async ({ step }) => of(project[step]), () => {});
         if (made.value._tag === 'Left') throw new Error(JSON.stringify(made.value.left));
-        const [{ rule, message }] = made.value.right.findings;
+        const [{ finding: { rule, message } }] = made.value.right.findings;
         if (rule === 'thrown') throw new Error(message);
         return { value: JSON.parse(message).value, printed: made.printed };
     };
     const serves = (task) => async ({ video }) => {
         const { value, last } = await task(JSON.parse(video));
-        const error = { severity: 'error', code: 'step', message: JSON.stringify({ value }) };
+        const error = { severity: 'error', code: 'step', message: JSON.stringify({ value }), stack: [], related: [] };
         return { value: { _tag: 'Left', left: [error] }, last: last ?? false };
     };
     const opened = (host) => {
-        if (host.project.open(host.env.cwd, 'mix')._tag === 'Left') throw new Error('no project');
+        const project = host.project.open(host.env.cwd, 'mix');
+        if (project._tag === 'Left') throw new Error(JSON.stringify(project.left));
         return host;
     };
 "#;

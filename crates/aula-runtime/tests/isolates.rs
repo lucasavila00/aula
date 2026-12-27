@@ -39,6 +39,7 @@ fn folders(roots: &[&Path]) -> Folders {
 fn run(name: &str, serve: &str, run: &str) -> Result<(i32, Output), RunError> {
     let main = format!(
         "{STEPS}
+         export const provided = {{}};
          export async function serve(host) {{ {serve} }}
          export async function run(command, host) {{
              const go = goes(opened(host));
@@ -100,6 +101,7 @@ fn an_isolate_that_does_not_start_is_an_error_of_the_call() {
     assert_eq!(output("start", "return 1", error), "serve of main.js gave no function");
     let none = format!(
         "{STEPS}
+        export const provided = {{}};
         export const run = (_, host) => goes(opened(host))(1).catch((error) => {{ host.stdout(error.message); return 0; }});"
     );
     let (_, none) = ran("start", &none, &[]).expect("the run ends");
@@ -133,6 +135,7 @@ fn an_isolate_has_no_more_than_the_run() {
     fs::write(folder.join("a.txt"), "in").expect("a file");
     let main = format!(
         "{STEPS}
+         export const provided = {{}};
          const text = (error) => `${{error.code ?? ''}} ${{error.cause?.message ?? error.message}}`.trim();
          const tried = async (f) => {{ try {{ return String(await f()); }} catch (error) {{ return text(error); }} }};
          export const serve = (host) => serves(async () => ({{ value: [
@@ -172,6 +175,7 @@ fn an_isolate_has_no_more_than_the_run() {
 fn the_voice_has_the_threads_that_the_memory_holds() {
     let main = format!(
         "{STEPS}
+        export const provided = {{}};
         export const serve = (host) => serves(() => ({{ value: host.voice.atOnce }}));
         export async function run(command, host) {{
             const {{ value }} = await goes(opened(host))(null);
@@ -200,6 +204,7 @@ const STEP: Duration = Duration::from_millis(500);
 fn one_step(task: &str) -> BTreeMap<String, Module> {
     let main = format!(
         "{STEPS}
+         export const provided = {{}};
          export const serve = (host) => serves({task});
          export async function run(command, host) {{
              const {{ value }} = await goes(opened(host))(null);
@@ -275,6 +280,7 @@ fn a_step_that_waits_for_a_job_is_not_a_loop() {
 fn with_little_free_memory_one_isolate_does_all_the_calls() {
     let main = format!(
         "{STEPS}
+        export const provided = {{}};
         let calls = 0;
         export const serve = () => serves(async () => {{
             await new Promise((done) => setTimeout(done, 5));
