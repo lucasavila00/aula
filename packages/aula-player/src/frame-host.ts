@@ -3,14 +3,14 @@
 // The handler of the events of the player (ADR 43) sends a message when a file did not load. That page
 // decides what to do. The player waits for no answer, and shows its error.
 //
-// In a card that takes a comment, the lite player has `card`: it says where a person pressed the comment button, and
-// where the video paused.
+// In a card where a person can write, the lite player has `card`: it shows the write button, and it says where a person
+// pressed it and where the video paused.
 //
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
-// app, it shows the comment button when the web app takes a comment, it says where a person pressed it, and it moves to a
-// paragraph when the web app asks for it.
+// app, it shows the write button when a person can write on the video, it says where a person pressed it, and it moves to
+// a paragraph when the web app asks for it.
 
-import { type PageMode, type PlayerMessage, readPageMessage, type Paragraph } from "aula-engine/contract";
+import { type PageMode, type PlayerMessage, readPageMessage, type Paragraph, type Writing } from "aula-engine/contract";
 
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -33,20 +33,23 @@ export const frameHost =
 
 /** The card of aula-cloud around the lite player. */
 export interface Card {
-  /** Tells the card that a person pressed the comment button in the paragraph `at`. */
-  readonly commented: (at: Paragraph) => void;
+  /** What the person writes. */
+  readonly takes: Writing;
+  /** Tells the card that a person pressed the write button in the paragraph `at`. */
+  readonly pressed: (at: Paragraph) => void;
   /** Tells the card that the video paused there. */
   paused(at: Paragraph): void;
   /** Tells the card the voice of the viewer (`shownVoice` of ui/state.ts). */
   narrated(narrator: string): void;
 }
 
-/** The card in the window `parent`. Its origin is opaque or of the chat app, and the player cannot know it: the
+/** The card in the window `parent`, where a person writes `takes`. Its origin is opaque or of the chat app, and the player cannot know it: the
  * target is `*`, and a message has no secret. */
-export function cardOf(parent: Pick<Window, "postMessage">): Card {
+export function cardOf(parent: Pick<Window, "postMessage">, takes: Writing): Card {
   const send = (message: PlayerMessage): void => parent.postMessage(message, "*");
   return {
-    commented: (at) => send({ type: "aula-comment", at }),
+    takes,
+    pressed: (at) => send({ type: "aula-write", at }),
     paused: (at) => send({ type: "aula-paused", at }),
     narrated: (narrator) => send({ type: "aula-narrator", narrator }),
   };
@@ -56,10 +59,10 @@ export function cardOf(parent: Pick<Window, "postMessage">): Card {
 export interface WebApp {
   /** The mode of the web app: light or dark. */
   readonly mode: PageModeSource;
-  /** Tells the web app that a person pressed the comment button in the paragraph `at`. */
-  readonly commented: (at: Paragraph) => void;
-  /** Calls `take` when the web app takes a comment on the video. */
-  onTakesComment(take: () => void): void;
+  /** Tells the web app that a person pressed the write button in the paragraph `at`. */
+  readonly pressed: (at: Paragraph) => void;
+  /** Calls `take` when a person can write on the video, with what they write. */
+  onTakes(take: (what: Writing) => void): void;
   /** Tells the web app the voice of the viewer (`shownVoice` of ui/state.ts). */
   narrated(narrator: string): void;
   /** Calls `go` with each paragraph that the web app moves to. */
@@ -72,8 +75,8 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
   let mode: PageMode = page.document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light";
   let show: ((mode: PageMode) => void) | null | undefined = null;
   let go: ((at: Paragraph) => void) | null | undefined = null;
-  let takesComment = false;
-  let take: (() => void) | null | undefined = null;
+  let takes: Writing | null | undefined = null;
+  let take: ((what: Writing) => void) | null | undefined = null;
   page.addEventListener("message", (event) => {
     if (event.source !== page.parent || event.origin !== origin) return;
     const message = readPageMessage(event.data);
@@ -82,9 +85,9 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
       show?.(mode);
     }
     if (message?.type === "aula-go") go?.(message.at);
-    if (message?.type === "aula-takes-comment") {
-      takesComment = true;
-      take?.();
+    if (message?.type === "aula-takes") {
+      takes = message.what;
+      take?.(takes);
     }
   });
   const send = (message: PlayerMessage): void => page.parent.postMessage(message, origin);
@@ -96,10 +99,10 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
         shown(mode);
       },
     },
-    commented: (at) => send({ type: "aula-comment", at }),
-    onTakesComment: (taken) => {
+    pressed: (at) => send({ type: "aula-write", at }),
+    onTakes: (taken) => {
       take = taken;
-      if (takesComment) taken();
+      if (takes != null) taken(takes);
     },
     narrated: (narrator) => send({ type: "aula-narrator", narrator }),
     onGo: (move) => {

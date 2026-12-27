@@ -1,18 +1,5 @@
 //! The texts of a `say`: the written one, and the one that the narrator speaks.
 
-use serde::Deserialize;
-use ts_rs::TS;
-
-/// A part of a `say`: plain text, or one written word with a reading (`pronounce`).
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct SayPart {
-    /// The text as the author wrote it.
-    pub text: String,
-    /// The words of its reading.
-    #[ts(optional = nullable)]
-    pub say: Option<String>,
-}
-
 /// One part of the spoken text of a `say`: plain text, or one written word with its reading (`pronounce`, or a
 /// word of the project lexicon).
 #[derive(Clone, Debug, PartialEq, Eq)]

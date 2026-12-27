@@ -27,7 +27,7 @@ pub fn run(
     let env = environment()?;
     // The code reaches this new folder, and not the other temporary files of the person. The drop removes it.
     let temp = tempfile::Builder::new().prefix("aula-").tempdir()?;
-    let cache = real(&asset_cache(&env))?;
+    let cache = real(&asset_cache(&env.home, &env.variables))?;
     if command.name == CommandName::BuildCloud
         && let Some(out) = command.positional.first_mut()
     {

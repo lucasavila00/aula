@@ -12,7 +12,7 @@ use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
-use serde::de::value::{Error as WrongState, StrDeserializer};
+use serde::de::value::{self, StrDeserializer};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
 use sqlx::{Decode, PgExecutor, Postgres, Result, Type};
@@ -141,7 +141,7 @@ impl Type<Postgres> for StateColumn {
 impl<'r> Decode<'r, Postgres> for StateColumn {
     fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
         let text = <&str as Decode<Postgres>>::decode(value)?.into_deserializer();
-        Ok(Self(BuildState::deserialize::<StrDeserializer<WrongState>>(text)?))
+        Ok(Self(BuildState::deserialize::<StrDeserializer<value::Error>>(text)?))
     }
 }
 

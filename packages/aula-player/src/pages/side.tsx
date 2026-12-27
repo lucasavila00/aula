@@ -21,7 +21,7 @@ import { shallow } from "@tanstack/store";
 import { Fragment, type ReactElement, type Ref, type RefCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { type Video, type ViewName, VIEWS } from "aula-engine";
+import { type SiteListVideo, type ViewName, VIEWS } from "aula-engine";
 import { shownAt } from "../library.ts";
 import { chapterLabel, viewOf } from "../views.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
@@ -34,7 +34,7 @@ import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
 import { useReveal } from "./dom-effects.ts";
-import { UpLink } from "./up-link.tsx";
+import { RouterUpLink } from "./up-link.tsx";
 
 /** The view of the URL and its video: the route that matches last has them (router.tsx). */
 function shownView(leaf: { params: object; loaderData?: ViewName | undefined | null } | undefined | null): {
@@ -69,7 +69,15 @@ function showInArticle(shell: Pick<Shell, "ui">, document: Document, article: No
 /** The view switch of `video` (#1260): a link for each view, then a button for the Markdown of
  * its article (#1263: made in the browser), which has no page of its own. The arrow keys move the focus.
  * The path of the URL has the open view, and the UI state has the Markdown. */
-function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings" | "ui">; video: Video; view: ViewName }) {
+function ViewSwitch({
+  shell,
+  video,
+  view,
+}: {
+  shell: Pick<Shell, "strings" | "ui">;
+  video: SiteListVideo;
+  view: ViewName;
+}) {
   const navigate = useNavigate();
   const asMarkdown = useSelector(shell.ui.state, ({ article }) => article?.video === video.id && article.markdown);
   const markdown = view === "article" && asMarkdown;
@@ -533,11 +541,11 @@ function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | und
   const shown = listing == null ? null : shownAt(listing, id);
   if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
   return listing.root === "library" ? (
-    <UpLink to="/$video/" params={{ video: shown.playlist.id }}>
+    <RouterUpLink to="/$video/" params={{ video: shown.playlist.id }}>
       {shown.playlist.title}
-    </UpLink>
+    </RouterUpLink>
   ) : (
-    <UpLink to="/">{shown.playlist.title}</UpLink>
+    <RouterUpLink to="/">{shown.playlist.title}</RouterUpLink>
   );
 }
 

@@ -1395,20 +1395,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
     // A change of the narrator does not load the player again.
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
-    // The time of a comment is that of the voice, and a click on it moves the player to that time (ADR 57).
+    // The time of an issue is that of the voice, and a click on it moves the player to that time (ADR 57).
     const data: { props: Pick<VideoProps, "paragraphs" | "video"> } = JSON.parse(
       (await page.locator('script[data-page="app"]').textContent()) ?? "null",
     );
     const { paragraphs, video } = data.props;
     const last = paragraphs.at(-1);
     if (last == null || paragraphs.length < 2) throw new Error("the video has no second paragraph");
-    await local.run(`INSERT INTO comments (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
+    await local.run(`INSERT INTO issues (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    const comments = page.getByRole("region", { name: "Comments", exact: true });
-    await expect(comments).toContainText("On the published video · the draft keeps this part");
-    const go = comments.getByRole("button", { name: /^Go to / });
+    const issues = page.getByRole("region", { name: "Issues", exact: true });
+    await expect(issues).toContainText("On the published video · the draft keeps this part");
+    const go = issues.getByRole("button", { name: /^Go to / });
     for (const voice of [VOICE, GEORGE]) {
       await openVoices(full);
       await pick(voice.id);
@@ -1427,7 +1427,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openVoices(full);
     await pick("");
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
-    await local.run("DELETE FROM comments WHERE id = 'voices'");
+    await local.run("DELETE FROM issues WHERE id = 'voices'");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
@@ -2622,12 +2622,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await player.locator("html").evaluate((html) => {
       html.dataset["mark"] = "the first load";
     });
-    // The comment button has the paragraph of the position.
-    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
-    const dialog = page.getByRole("dialog", { name: "New comment" });
+    // The button **New issue** has the paragraph of the position.
+    await press(player.getByRole("button", { name: "New issue", exact: true }), player);
+    const dialog = page.getByRole("dialog", { name: "New issue" });
     await expect(dialog).toContainText("“So the gap between them is the equity.”");
     // The dialog shows some milliseconds before it takes the focus: a key goes to the player until then.
-    await expect(dialog.getByRole("textbox", { name: "Comment" })).toBeFocused();
+    await expect(dialog.getByRole("textbox", { name: "What must change?" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     // The person seeks, plays and pauses, and changes a setting: the player and the URL stay.
@@ -2690,10 +2690,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toHaveText("Project onboarding");
   });
 
-  await step("a person comments on a paragraph from the player, goes to it, and closes the comment", async () => {
+  await step("a person writes an issue on a paragraph from the player, goes to it, and closes the issue", async () => {
     await page.goto(published("two-columns"));
-    const comments = page.getByRole("region", { name: "Comments", exact: true });
-    await expect(comments).toContainText("No open comment");
+    const issues = page.getByRole("region", { name: "Issues", exact: true });
+    await expect(issues).toContainText("No open issue");
     const frame = await page.locator("iframe").getAttribute("src");
     /** The size of the player. Its place is another matter: a reload keeps the scroll position of the page. */
     const sizeOf = async (): Promise<readonly (number | null | undefined)[]> => {
@@ -2707,8 +2707,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "playing");
     // The video stops, and the dialog has the paragraph of its position.
-    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
-    const written = page.getByRole("dialog", { name: "New comment" });
+    await press(player.getByRole("button", { name: "New issue", exact: true }), player);
+    const written = page.getByRole("dialog", { name: "New issue" });
     await expect(controls).toHaveAttribute("data-playback", "paused");
     await expect(written).toContainText("“A bank owns loans. On the other side, it owes deposits.”");
     await expect(written.getByRole("button", { name: "The sentence before" })).toBeDisabled();
@@ -2718,70 +2718,70 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await written.getByRole("button", { name: "The next sentence" }).click();
     await expect(written).toContainText("“So the gap between them is the equity.”");
     await expect(controls.locator(".time")).not.toHaveText(first);
-    const text = written.getByRole("textbox", { name: "Comment" });
+    const text = written.getByRole("textbox", { name: "What must change?" });
     await text.fill(" ");
     await written.getByRole("button", { name: "Save" }).click();
-    await expect(written).toContainText("Write the comment.");
+    await expect(written).toContainText("Write what must change.");
     await text.fill("Say what equity is.");
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
-    expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
-    // The list has the text of the comment, and not the paragraph.
-    await expect(comments).toContainText("Say what equity is.");
-    await expect(comments).not.toContainText("So the gap between them is the equity.");
-    // The paragraph of the list moves the video: the comment button then has it.
+    expect((await tool(bearer, "issues", { address: "finance" })).text).toContain("Say what equity is.");
+    // The list has the text of the issue, and not the paragraph.
+    await expect(issues).toContainText("Say what equity is.");
+    await expect(issues).not.toContainText("So the gap between them is the equity.");
+    // The paragraph of the list moves the video: the button **New issue** then has it.
     const second = await controls.locator(".time").innerText();
-    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    await press(player.getByRole("button", { name: "New issue", exact: true }), player);
     await written.getByRole("button", { name: "The sentence before" }).click();
     await expect(controls.locator(".time")).not.toHaveText(second);
     await page.keyboard.press("Escape");
     await expect(written).toHaveCount(0);
     const before = await controls.locator(".time").innerText();
-    await comments.getByRole("button", { name: /^Go to / }).click();
+    await issues.getByRole("button", { name: /^Go to / }).click();
     await expect(controls.locator(".time")).not.toHaveText(before);
     await expect(controls).toHaveAttribute("data-playback", "paused");
-    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    await press(player.getByRole("button", { name: "New issue", exact: true }), player);
     await expect(written).toContainText("“So the gap between them is the equity.”");
     await expect(text).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(written).toHaveCount(0);
-    await comments.getByRole("button", { name: "Close", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Close this comment" });
+    await issues.getByRole("button", { name: "Close", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Close this issue" });
     const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
-    const close = dialog.getByRole("button", { name: "Close comment" });
+    const close = dialog.getByRole("button", { name: "Close issue" });
     await why.fill(" ");
     await close.click();
-    await expect(dialog).toContainText("Write why you close the comment.");
+    await expect(dialog).toContainText("Write why you close the issue.");
     await why.fill("The next chapter says it.");
     await close.click();
     await expect(dialog).toHaveCount(0);
-    await expect(comments).toContainText("No open comment");
-    // The button shows the closed comment with its answer.
-    await comments.getByRole("button", { name: "Show 1 closed", exact: true }).click();
-    await expect(comments).toContainText("Say what equity is.");
-    await expect(comments).toContainText("The next chapter says it.");
-    await expect(comments.getByRole("button", { name: /^Go to / })).toHaveCount(1);
-    await expect(comments.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
-    await comments.getByRole("button", { name: "Hide closed", exact: true }).click();
-    await expect(comments).not.toContainText("Say what equity is.");
+    await expect(issues).toContainText("No open issue");
+    // The button shows the closed issue with its answer.
+    await issues.getByRole("button", { name: "Show 1 closed", exact: true }).click();
+    await expect(issues).toContainText("Say what equity is.");
+    await expect(issues).toContainText("The next chapter says it.");
+    await expect(issues.getByRole("button", { name: /^Go to / })).toHaveCount(1);
+    await expect(issues.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+    await issues.getByRole("button", { name: "Hide closed", exact: true }).click();
+    await expect(issues).not.toContainText("Say what equity is.");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
 
-    // More comments than the window can show: the player keeps its size, and the page scrolls to the last one.
-    await local.run(`INSERT INTO comments (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
+    // More issues than the window can show: the player keeps its size, and the page scrolls to the last one.
+    await local.run(`INSERT INTO issues (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20)
-       SELECT 'many-' || i, project, video, chapter, number, paragraph, "commit", 'Comment ' || i, created_by, platform, created_at
-       FROM comments, k WHERE text = 'Say what equity is.'`);
+       SELECT 'many-' || i, project, video, chapter, number, paragraph, "commit", 'Issue ' || i, created_by, platform, created_at
+       FROM issues, k WHERE text = 'Say what equity is.'`);
     await page.reload();
     // They are on one paragraph, so the list has it one time.
-    const rows = comments.getByRole("button", { name: "Close", exact: true });
-    const go = comments.getByRole("button", { name: /^Go to / });
+    const rows = issues.getByRole("button", { name: "Close", exact: true });
+    const go = issues.getByRole("button", { name: /^Go to / });
     await expect(go).toHaveCount(1);
     await expect(rows).toHaveCount(20);
     expect(await sizeOf()).toEqual(size);
     await expect(rows.last()).not.toBeInViewport();
     expect(
-      await comments
+      await issues
         .getByRole("list")
         .first()
         .evaluate((list) => list.scrollHeight === list.clientHeight),
@@ -2793,15 +2793,41 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const place = await page.evaluate(() => window.scrollY);
     await go.click();
     await expect.poll(async () => (await page.locator("iframe").boundingBox())?.y).toBe(0);
-    const back = comments.getByRole("button", { name: "Back to the comment", exact: true });
+    const back = issues.getByRole("button", { name: "Back to the issue", exact: true });
     await expect(back).toBeFocused();
     await expect(back).toBeInViewport();
     await back.click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
     await expect(go).toBeFocused();
     await expect(back).toHaveCount(0);
-    await local.run("DELETE FROM comments WHERE id LIKE 'many-%'");
+    await local.run("DELETE FROM issues WHERE id LIKE 'many-%'");
   });
+
+  await step(
+    "the tab Issues has the open and the closed issues, and a row opens the video at its sentence",
+    async () => {
+      await page.goto(`${APP}/projects/finance`);
+      await page.getByRole("tab", { name: "Issues, 0 open" }).click();
+      await expect(page.getByText("No open issue", { exact: true })).toBeVisible();
+      await page.getByRole("tab", { name: "Closed 1" }).click();
+      const issues = page.getByRole("region", { name: "Issues", exact: true });
+      await expect(issues).toContainText("Say what equity is.");
+      await expect(issues).toContainText("The next chapter says it.");
+      await expect(page).toHaveURL(`${APP}/projects/finance/issues`);
+      await local.run("UPDATE issues SET closed_at = NULL, closed_by = NULL, closed_text = NULL");
+      await page.getByRole("tab", { name: "Open 0" }).click();
+      await expect(page.getByRole("tab", { name: "Issues, 1 open" })).toBeVisible();
+      await issues.getByRole("link", { name: /^Two Columns/ }).click();
+      await expect(page).toHaveURL(published("two-columns"));
+      const player = page.frameLocator("iframe");
+      await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
+      await press(player.getByRole("button", { name: "New issue", exact: true }), player);
+      await expect(page.getByRole("dialog", { name: "New issue" })).toContainText(
+        "“So the gap between them is the equity.”",
+      );
+      await local.run("DELETE FROM issues");
+    },
+  );
 
   await step("the home page creates a project, and lists the published videos of each project", async () => {
     await page.goto(`${APP}/`);
@@ -3019,6 +3045,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const linked = join(temp.path, `${id}.mp4`);
     await writeFile(linked, Buffer.from(await film.arrayBuffer()));
     expect(streamsOf(linked)).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
+    // An equal request gives the same file.
+    const again = await tool(bearer, "export", small);
+    expect(again.text).toContain(`: the file ${id} `);
+    expect(again.text).toMatch(/^ready, /);
     const downloads = page.waitForEvent("download");
     await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
     const download = await downloads;
@@ -3681,7 +3711,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     await expect(stranger.page.locator(`a[href*="/projects/"]`)).toHaveCount(0);
     await expect(
-      stranger.page.frameLocator("iframe").getByRole("button", { name: "Comment", exact: true }),
+      stranger.page.frameLocator("iframe").getByRole("button", { name: "New issue", exact: true }),
     ).toHaveCount(0);
     expect(await stranger.page.content()).not.toContain("@example.com");
     expect(await context.cookies()).toEqual([]);
@@ -3698,7 +3728,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await stranger.page.goto(elsewhere.url);
     await plays(stranger.page);
     const embedded = stranger.page.frameLocator("iframe");
-    await expect(embedded.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
+    await expect(embedded.getByRole("button", { name: "New issue", exact: true })).toHaveCount(0);
     expect(await embedded.locator("html").evaluate(() => window.origin)).toBe("null");
     await embedded.locator("main .fullscreen").click();
     await expect.poll(() => embedded.locator("html").evaluate(() => document.fullscreenElement != null)).toBe(true);

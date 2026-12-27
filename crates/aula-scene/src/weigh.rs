@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
 use aula_mobject::limits::{Breach, grouped};
-use aula_stage::Place;
+use aula_stage::Location;
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 
 use crate::binary::layer_bytes;
@@ -59,7 +59,7 @@ pub struct Weight {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineWeight {
     /// The line of the call that first showed the objects.
-    pub place: Place,
+    pub place: Location,
     /// Their bytes after gzip.
     pub bytes: usize,
     /// What takes the most of these bytes.
@@ -70,7 +70,7 @@ pub struct LineWeight {
 
 impl Weight {
     /// The error of a scene over [`SCENE_BYTES`], at its largest line.
-    pub fn over(&self) -> Option<(Option<Place>, Breach)> {
+    pub fn over(&self) -> Option<(Option<Location>, Breach)> {
         if self.bytes <= SCENE_BYTES {
             return None;
         }
@@ -117,7 +117,7 @@ struct Line {
 }
 
 impl Line {
-    fn weight(self, place: Place) -> LineWeight {
+    fn weight(self, place: Location) -> LineWeight {
         let [again, once, moves] = [&self.again, &self.once, &self.moves]
             .map(|b| if b.is_empty() { 0 } else { gzip(b).len() });
         let (cause, fix) = if again >= once && again >= moves {

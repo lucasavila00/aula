@@ -26,6 +26,6 @@ import type { Diagnostic, Location } from \"./interfaces/aula-engine-types.js\";
 import type { DrawnTimeline, Pace } from \"./interfaces/aula-engine-engine.js\";
 
 /** The timeline of a drawn chapter as JSON, which has no typed array. */
-export type TimelineJson = Omit<DrawnTimeline, \"moves\"> & { moves: ReadonlyArray<number> };\n";
+type TimelineJson = Omit<DrawnTimeline, \"moves\"> & { moves: ReadonlyArray<number> };\n";
     print!("{}", file.text("aula-check", imports));
 }

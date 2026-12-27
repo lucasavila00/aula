@@ -6,10 +6,10 @@ import { type Diagnostic, diagnosticsOf, type Either, memoryStorage, type SceneF
 import { type DrawingInput, drawingScene } from "aula-project";
 
 import { bagOf, projectHost } from "./bag.ts";
-import type { Host } from "./host.ts";
+import type { IsolateHost } from "./host.ts";
 
 /** The scene of the code of `input`, or its problems. */
-export async function drawing(input: DrawingInput, host: Host): Promise<Either<Diagnostic[], SceneFile>> {
+export async function drawing(input: DrawingInput, host: IsolateHost): Promise<Either<Diagnostic[], SceneFile>> {
   await using runStorage = memoryStorage();
   const capabilities = bagOf(host, runStorage);
   await using _aulaRun = await videoRun(capabilities);

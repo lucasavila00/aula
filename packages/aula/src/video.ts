@@ -41,7 +41,7 @@ import { checkThemePart, theme as defaultTheme, mergeTheme, type Theme, type The
 ownModule(new Error("video.ts"));
 
 /** The fields of `AulaVideo`: one project. */
-export interface AulaVideoFields {
+interface AulaVideoFields {
   /** The id of the video: lowercase letters and digits, in words joined by one `-`. It is the name of
    * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
    * makes or changes an id. */
@@ -97,13 +97,13 @@ export interface FontFile {
 }
 
 /** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
-export type Music = false | { readonly seed: string };
+type Music = false | { readonly seed: string };
 
 /** The music of a resolved video: `false` (none), or its seed and the track of its theme. */
-export type ResolvedMusic = false | { readonly seed: string; readonly track: Track };
+type ResolvedMusic = false | { readonly seed: string; readonly track: Track };
 
 /** The fields of `AulaVideo` with a seed of type `S`: an empty seed is a type error. */
-export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music"> & {
+type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music"> & {
   music: false | { readonly seed: S extends "" ? never : S };
 };
 
@@ -211,7 +211,7 @@ export function isAulaVideo(v: unknown): v is AulaVideo {
 }
 
 /** The fields of `AulaPlaylist`: videos, in order, with one house style. */
-export interface AulaPlaylistFields {
+interface AulaPlaylistFields {
   /** The id of the playlist: lowercase letters and digits, in words joined by one `-`. In a
    * library it is the URL of its page (`/<id>/`): the ids of the playlists and of the videos of a
    * project are one namespace. */
@@ -238,7 +238,7 @@ export interface AulaPlaylist extends Readonly<AulaPlaylistFields> {
 }
 
 /** The fields of `AulaLibrary`: the playlists of a site, in order. */
-export interface AulaLibraryFields {
+interface AulaLibraryFields {
   /** The id of the library: lowercase letters and digits, in words joined by one `-`. */
   id: string;
   /** The title of the site: a plain string, for people. */
@@ -380,6 +380,8 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   readonly warningsAreErrors: boolean;
   /** The id of its playlist. A single video is its own playlist: its id. */
   readonly playlist: string;
+  /** Whether its playlist or its library gives it a part of its theme. */
+  readonly entryTheme: boolean;
 }
 
 /** One video of a run with its chapters loaded (`resolveChapters`): the chapter runs take it. */
@@ -563,6 +565,7 @@ function resolved(video: AulaVideo, playlist: string, parts: readonly ThemePart[
     language: inputs.language,
     warningsAreErrors: inputs.warningsAreErrors,
     playlist,
+    entryTheme: parts.length > 0,
   };
 }
 

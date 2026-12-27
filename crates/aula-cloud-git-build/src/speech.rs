@@ -19,7 +19,7 @@ use aula_contract::{ServerVoice, SpeechRequest};
 use aula_diagnostic::causes;
 use aula_site::catalog::server_voices;
 use axum::body::Body;
-use axum::extract::{Path as Of, State};
+use axum::extract::{self, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
@@ -269,7 +269,10 @@ pub fn router() -> Router<Arc<GitBuild>> {
         .route("/narrator/{secret}/speech", post(speech))
 }
 
-async fn voices(State(server): State<Arc<GitBuild>>, Of(secret): Of<String>) -> Response {
+async fn voices(
+    State(server): State<Arc<GitBuild>>,
+    extract::Path(secret): extract::Path<String>,
+) -> Response {
     if !locked(&server.speech.builds).contains_key(&secret) {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -278,7 +281,7 @@ async fn voices(State(server): State<Arc<GitBuild>>, Of(secret): Of<String>) -> 
 
 async fn speech(
     State(server): State<Arc<GitBuild>>,
-    Of(secret): Of<String>,
+    extract::Path(secret): extract::Path<String>,
     Json(request): Json<SpeechRequest>,
 ) -> Response {
     let Some(id) = locked(&server.speech.builds).get(&secret).cloned() else {

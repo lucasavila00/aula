@@ -20,7 +20,7 @@ function fit(frame: HTMLIFrameElement): void {
   }).observe(root);
 }
 
-export function Overview({
+export function StorySteps({
   title,
   steps,
   mode,

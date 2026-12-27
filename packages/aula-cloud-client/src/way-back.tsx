@@ -1,4 +1,4 @@
-// The way from a comment below a video to its paragraph in the video, and back.
+// The way from an issue below a video to its paragraph in the video, and back.
 import { Button } from "@cloudflare/kumo";
 import { type MouseEvent, useState } from "react";
 
@@ -9,7 +9,7 @@ import { goTo, playerFrame } from "./player-messages.ts";
 /** Puts the focus on an element that the page just made. */
 const focusNow = (element: HTMLElement | null | undefined): void => element?.focus({ preventScroll: true });
 
-/** The way from a comment to its paragraph in the video, and back. When the top of the video is not in the window,
+/** The way from an issue to its paragraph in the video, and back. When the top of the video is not in the window,
  * `go` moves the page there too. `button` then goes back to the same place in the list: it is in the first line
  * below the video. */
 export function useWayBack() {
@@ -35,20 +35,20 @@ export function useWayBack() {
     button:
       left == null ? null : (
         <Button ref={focusNow} variant="secondary" size="sm" onClick={back}>
-          Back to the comment
+          Back to the issue
         </Button>
       ),
   };
 }
 
-/** The video above a list of comments. */
+/** The video above a list of issues. */
 export interface BelowVideo extends Pick<VideoProps, "paragraphs" | "link"> {
   /** The voice of the times. Null: the page does not know them. */
   readonly narrator: string | null | undefined;
   readonly way: ReturnType<typeof useWayBack>;
 }
 
-/** The button of a comment that moves the video to the paragraph at `place`. None when the video does not have it. */
+/** The button of an issue that moves the video to the paragraph at `place`. None when the video does not have it. */
 export function GoTo({
   place,
   video: { paragraphs, narrator, way },

@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
-import { Link } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 import { useState } from "react";
 
 import type { TabVideo, TabVideos } from "./generated/contract.ts";
@@ -23,7 +23,7 @@ export function CodeId({ children }: { readonly children: string }) {
 function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudInertiaCapability>; video: TabVideo }) {
   const length = clockOf(video.seconds);
   return (
-    <Link
+    <InertiaLink
       capabilities={capabilities}
       href={video.link}
       aria-label={`Watch ${video.title}`}
@@ -38,7 +38,7 @@ function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudIn
           {length}
         </span>
       )}
-    </Link>
+    </InertiaLink>
   );
 }
 
@@ -60,9 +60,9 @@ function VideoItem({
       <Thumbnail capabilities={capabilities} video={video} />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-2">
-          <Link capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
+          <InertiaLink capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
             {video.title}
-          </Link>
+          </InertiaLink>
           {codeMode && <CodeId>{video.id}</CodeId>}
         </div>
         <Collapsible.Root open={open} onOpenChange={setOpen}>
@@ -73,7 +73,7 @@ function VideoItem({
             <ol aria-label={`Chapters of ${video.title}`} className="mt-1 flex max-w-[560px] flex-col">
               {video.chapters.map((chapter, at) => (
                 <li key={chapter.id} className="border-t border-kumo-hairline">
-                  <Link
+                  <InertiaLink
                     capabilities={capabilities}
                     href={chapter.link}
                     className="flex min-h-11 items-center gap-3 text-kumo-default"
@@ -86,7 +86,7 @@ function VideoItem({
                       </span>
                     )}
                     <span className="text-kumo-subtle tabular-nums">{clockOf(chapter.start)}</span>
-                  </Link>
+                  </InertiaLink>
                 </li>
               ))}
             </ol>

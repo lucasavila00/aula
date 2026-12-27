@@ -35,7 +35,7 @@ calls! {
     MakeRepository: "/make-repository" => (),
     Log: "/log" => Vec<Commit>,
     OneCommit: "/commit" => Option<Commit>,
-    Base: "/base" => Option<CommitId>,
+    BaseOf: "/base" => Option<CommitId>,
     SquashedBy: "/squashed" => Vec<Squashed>,
     VersionCommits: "/version-commits" => Vec<Squashed>,
     BranchOf: "/branch-of" => Option<String>,
@@ -74,7 +74,7 @@ pub struct OneCommit {
 
 /// The commit of `main` of the newest version in the history of `commit`.
 #[derive(Serialize, Deserialize, TS)]
-pub struct Base {
+pub struct BaseOf {
     /// The repository.
     pub repository: RepositoryId,
     /// The commit.

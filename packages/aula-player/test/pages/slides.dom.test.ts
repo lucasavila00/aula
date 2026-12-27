@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import { playlistListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
+import { type LoadedText, openPage, showSync, type TestPage } from "../fixtures/page.ts";
 
 // The slides page (#1262) in the dom tests: the canvas gives no picture here (no
 // `transferControlToOffscreen`), so the fake slides service records what the page asked to
@@ -26,7 +26,7 @@ const COURSE = playlistListing("Course", [video("intro", "Intro"), video("rates"
  * no sleep decides when its build ends). */
 async function loaded(id: string, held: number[], text: LoadedText): Promise<TestPage> {
   const page = await openPage("intro/slides/", { intro: text }, undefined, held, "en");
-  shown(() => {
+  showSync(() => {
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
@@ -37,7 +37,7 @@ async function loaded(id: string, held: number[], text: LoadedText): Promise<Tes
   });
   await settled("c0");
   if (id !== "c0") {
-    shown(() => {
+    showSync(() => {
       section().querySelector<HTMLButtonElement>(`.slide-dot[data-slide="${id}"]`)?.click();
     });
   }
@@ -53,7 +53,7 @@ async function settled(id: string): Promise<void> {
 
 /** Dispatches a keydown of `pressed` on the document of the page. */
 const pressKey = (pressed: string): void => {
-  shown(() => {
+  showSync(() => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true }));
   });
 };
@@ -63,7 +63,7 @@ const pressKey = (pressed: string): void => {
  * false when a handler prevented the default. */
 const pressOn = (element: HTMLElement, pressed: string): boolean => {
   let result = true;
-  shown(() => {
+  showSync(() => {
     result = element.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true, cancelable: true }));
   });
   return result;
@@ -106,7 +106,7 @@ test("after a click on Next, a progress dot, Previous and a row of the Chapters 
   // Click Next (›): the focus lands on the button, and Right and Left step from there.
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
   if (next == null) throw new Error("the Next button is not there");
-  shown(() => {
+  showSync(() => {
     next.click();
   });
   await settled("c1");
@@ -120,7 +120,7 @@ test("after a click on Next, a progress dot, Previous and a row of the Chapters 
     (one) => one.getAttribute("data-slide") === "c2p1",
   );
   if (dot == null) throw new Error("the c2p1 dot is not there");
-  shown(() => {
+  showSync(() => {
     dot.click();
   });
   await settled("c2p1");
@@ -132,7 +132,7 @@ test("after a click on Next, a progress dot, Previous and a row of the Chapters 
   // Click Previous: Right and Left step from the button.
   const previous = section().querySelector<HTMLButtonElement>(".previous-slide");
   if (previous == null) throw new Error("the Previous button is not there");
-  shown(() => {
+  showSync(() => {
     previous.click();
   });
   await settled("c2");
@@ -144,7 +144,7 @@ test("after a click on Next, a progress dot, Previous and a row of the Chapters 
   // Click a row of the Chapters list: Right and Left step from the row.
   const chapterRow = [...document.querySelectorAll<HTMLButtonElement>(".slide-chapters .chapters button")][1];
   if (chapterRow == null) throw new Error("the row of chapter 1 is not there");
-  shown(() => {
+  showSync(() => {
     chapterRow.click();
   });
   await settled("c1");
@@ -229,7 +229,7 @@ test("on the last slide of a video that is not the last (#1348): Next is disable
   const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   expect(hrefs.some((href) => href?.includes("rates/slides"))).toBe(false);
   // A click on the disabled button opens nothing: the slide and the URL stay.
-  shown(() => {
+  showSync(() => {
     next?.click();
   });
   expect(section().getAttribute("data-settled")).toBe("c2p1");
@@ -267,7 +267,7 @@ const currentDot = (): string | null | undefined =>
 
 /** Clicks Next, in the same flush the viewer would see. */
 const clickNext = (): void => {
-  shown(() => {
+  showSync(() => {
     section().querySelector<HTMLButtonElement>(".next-slide")?.click();
   });
 };

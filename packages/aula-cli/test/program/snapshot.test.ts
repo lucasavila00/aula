@@ -120,6 +120,73 @@ test(
   },
 );
 
+/** A picture with a part of the width `size`. */
+const svg = (size: number): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h${size}v9H0z"/></svg>`;
+
+/** A chapter that shows the picture `<id>.svg`. */
+const pictureChapter = (id: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import picture from "./${id}.svg";
+export default AulaChapter({
+  id: "${id}",
+  heading: say\`One\`,
+  metaphor: "a picture",
+  ambientMotion: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`Vello draws a picture.\`,
+    show\`a picture fades in\`\`25%\`((s) => s.play(m.FadeIn(m.Image(picture)))),
+  ],
+});
+`;
+
+test(
+  "a picture is in the fingerprint of each chapter that shows it, also with a kit and the theme of a playlist",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using made = await writtenProject({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "look.svg": svg(1),
+      "index.ts": `import { AulaPlaylist, m } from "@beff/aula";
+import look from "./look.svg";
+import video from "./video.ts";
+const card: m.Card = (s, heading) => {
+  s.addFixedInFrameMobjects(m.Image(look, { height: 0.3 }).toCorner(m.DR, { buff: 0.3 }));
+  m.card(s, heading);
+};
+export default AulaPlaylist({ id: "all", title: "All", theme: { picture: { card } }, videos: [video] });
+`,
+      "kit.ts": `import { AulaVideo, say } from "@beff/aula";
+export const videoOf = (parts: Pick<Parameters<typeof AulaVideo>[0], "chapters" | "thumbnail">) =>
+  AulaVideo({ ...parts, id: "one", linkId: "A".repeat(22), music: false, title: say\`One\` });
+`,
+      "video.ts": `import { videoOf } from "./kit.ts";
+export default videoOf({
+  thumbnail: () => import("./thumbnail.ts"),
+  chapters: [() => import("./a.ts"), () => import("./b.ts")],
+});
+`,
+      "a.ts": pictureChapter("a"),
+      "a.svg": svg(2),
+      "b.ts": pictureChapter("b"),
+      "b.svg": svg(3),
+    });
+    await using cloud = await startCloud();
+    const pictures = async (): Promise<string[]> => {
+      const { text } = onlyVideo(await buildCloud(cloud, { cwd: made.cwd, out: made.out }));
+      return text.chapters.map((one) => one.picture);
+    };
+    const [a, b] = await pictures();
+    await made.write({ "b.svg": svg(4) });
+    const [sameA, newB] = await pictures();
+    expect([sameA === a, newB === b]).toEqual([true, false]);
+    await made.write({ "look.svg": svg(5) });
+    const [newA, newestB] = await pictures();
+    expect([newA === a, newestB === newB]).toEqual([false, false]);
+  },
+);
+
 test("the times of the sentences stay in the asset cache", { tags: ["program"], timeout: 30_000 }, async () => {
   await using one = await writtenProject({
     "aula.json": aulaJson({}),

@@ -1,59 +1,22 @@
-// The comments of a draft, in one list: what people wrote on the draft, and the comments on the published video that
-// the draft closes or whose paragraph it changes or removes. The page of the draft has it in a tab. The page of a video
-// of the draft has it below the video, with all the open comments on that published video. The server calls a comment on a draft, with its answers, a thread. The open comments
-// on a published video itself are in comments.tsx.
+// The comments on a draft, with their answers, in one list. The page of the draft has it in a tab, and the page of a video
+// of the draft has it below the video. The server calls such a comment, with its answers, a thread. What a person writes
+// on a published video is an issue: issues.tsx.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, Empty, LayerCard } from "@cloudflare/kumo";
 import { ArrowBendUpLeftIcon, ArrowCounterClockwiseIcon, CheckIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { Watch } from "./changes.tsx";
-import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
-import { useClosing } from "./comments.tsx";
-import type { BranchProps, DraftComment, Message, Thread, ThreadChange, VideoProps } from "./generated/contract.ts";
+import { ClosedButton, ListHead } from "./closed-issues.tsx";
+import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { CommitRef } from "./git-parts.tsx";
 import { BELOW, ITEM, MessageAction, MessageText } from "./message.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
-import { plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
-import { commentPrompt, threadPrompt } from "./prompts.ts";
+import { threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
-import { type BelowVideo, GoTo } from "./way-back.tsx";
-
-/** What the publish of a draft does to the comments on the published video, in one line below the title of the draft.
- * It goes to the tab **Comments**. */
-export function DraftCommentsLine({
-  comments,
-  onComments,
-}: {
-  readonly comments: readonly DraftComment[];
-  /** Shows the tab. */
-  readonly onComments: () => void;
-}) {
-  const closes = comments.filter((one) => one.closes).length;
-  const others = comments.length - closes;
-  const other = closes === 0 ? "" : "other ";
-  const parts = [
-    ...(closes === 0 ? [] : [`Publishing closes ${plural(closes, "comment", "comments")}.`]),
-    ...(others === 0
-      ? []
-      : [plural(others, `${other}comment is on a part that changes.`, `${other}comments are on parts that change.`)]),
-  ];
-  if (parts.length === 0) return null;
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      className="mt-1 h-auto min-h-6.5 w-auto self-start text-left pointer-coarse:min-h-10"
-      onClick={onComments}
-    >
-      {parts.join(" ")}
-    </Button>
-  );
-}
 
 /** What a person writes in a thread. */
 type Writing = "answer" | ThreadChange;
@@ -130,223 +93,106 @@ function Did({
   );
 }
 
-/** What the draft does to a comment on the published video, or to its paragraph. */
-function doesTo({ closes, says }: DraftComment, { closed, archived }: { closed: boolean; archived: boolean }): string {
-  if (closed) return "closed by this version";
-  // Nobody publishes a draft of an archived project.
-  if (closes) return archived ? "fixed by this draft" : "closes when you publish";
-  if (says == null) return "an older version said this part";
-  if (says.kind === "same") return "the draft keeps this part";
-  return says.kind === "changed" ? "the draft changes this part" : "the draft removes this part";
-}
-
-/** What a comment on the published video is about: what the draft does to it, its paragraph, and what the draft says
- * in the place of the paragraph. */
-function OnPublished({
-  does,
-  comment: { title, paragraph, says },
-  video,
-  play,
-}: {
-  /** What the draft does to the comment. */
-  readonly does: string;
-  readonly comment: DraftComment;
-  readonly video: BelowVideo | null | undefined;
-  /** What plays the draft from the paragraph. */
-  readonly play: ReactNode | null | undefined;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="m-0">
-        On the published video{video == null ? ` “${title}”` : ""} · {does}
-      </p>
-      <div className={`flex flex-col items-start gap-1 ${BELOW}`}>
-        {says?.kind === "changed" ? (
-          <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
-            <dt>Before</dt>
-            <dd className="m-0">“{paragraph}”</dd>
-            <dt>After</dt>
-            <dd className="m-0 text-kumo-default">“{says.text}”</dd>
-          </dl>
-        ) : (
-          <p className="m-0">“{paragraph}”</p>
-        )}
-        {says?.kind === "gone" && <p className="m-0 text-kumo-default">The draft does not say this any more.</p>}
-        {play}
-      </div>
-    </div>
-  );
-}
-
-/** A comment of the list: its text and who wrote it, what is below it, and its actions. */
-interface Row {
-  readonly id: string;
-  readonly open: boolean;
-  /** The first message of a thread, or the comment on the published video. */
-  readonly said: Pick<Message, "text" | "person" | "platform" | "time">;
-  readonly mark?: string | null | undefined;
-  readonly below?: ReactNode | null | undefined;
-  readonly actions?: ReactNode | null | undefined;
-}
-
-/** The comments of a draft: the open ones on the draft, which stop its publish, then those on the published video.
- * A button shows the closed ones, after the others. */
+/** The comments on a draft: the open ones, which stop its publish. A button shows the closed ones, after the others. */
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { address, branch, state, threads, comments, takesComment },
-  archived,
-  closed,
-  video,
+  draft: { address, branch, threads, takesComment },
+  belowVideo,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads" | "comments" | "takesComment">;
-  /** The project is archived: nobody closes a comment. */
-  readonly archived: boolean;
-  /** On the page of a video of the draft: the closed comments on the published video. */
-  readonly closed?: VideoProps["closed"] | null | undefined;
+  readonly draft: Pick<BranchProps, "address" | "branch" | "threads" | "takesComment">;
   /** On the page of a video of the draft: the speech balloon of the video writes a comment. */
-  readonly video?: BelowVideo | null | undefined;
+  readonly belowVideo: boolean;
 }) {
   const [starting, setStarting] = useState(false);
+  const [showsClosed, setShowsClosed] = useState(false);
   const start = useRef<HTMLButtonElement>(null);
-  const closedHere =
-    threads.filter((thread) => !thread.open).length +
-    (state === "published" ? comments.filter(({ closes }) => closes).length : 0);
-  const list = useClosedList(capabilities, { address, link: video?.link }, closed, closedHere);
-  const { ask, dialog } = useWriting(capabilities, { address, branch }, () => list.focus() ?? start.current);
-  const closing = useClosing(capabilities, address, list.hide);
-  const onDraft = threads.toReversed().map((thread): Row | null | undefined => {
+  const closedButton = useRef<HTMLButtonElement>(null);
+  const { ask, dialog } = useWriting(capabilities, { address, branch }, () => closedButton.current ?? start.current);
+  const [open, closed] = [threads.filter((thread) => thread.open), threads.filter((thread) => !thread.open)];
+  const shown = [...open.toReversed(), ...(showsClosed ? closed.toReversed() : [])];
+  const row = (thread: Thread) => {
     const [first, ...answers] = thread.messages;
     if (first == null) return null;
-    return {
-      id: thread.id,
-      open: thread.open,
-      said: first,
-      mark: thread.archived ? "Archived" : thread.open ? null : "Closed",
-      below:
-        answers.length === 0 ? null : (
-          <ol className={`mt-2 mb-0 flex list-none flex-col gap-3 p-0 text-[14px] ${BELOW}`}>
-            {answers.map((message, at) => (
-              <li key={at}>
-                <MessageText
-                  text={message.text}
-                  said={message}
-                  did={
-                    message.did == null ? null : (
-                      <Did capabilities={capabilities} codeMode={codeMode} address={address} message={message} />
-                    )
-                  }
+    const mark = thread.archived ? "Archived" : thread.open ? null : "Closed";
+    return (
+      <li key={thread.id} className={`px-4 py-3 ${ITEM}`}>
+        <MessageText
+          text={first.text}
+          said={first}
+          id={codeMode ? thread.id : null}
+          mark={mark == null ? null : <Badge variant="secondary">{mark}</Badge>}
+          below={
+            answers.length === 0 ? null : (
+              <ol className={`mt-2 mb-0 flex list-none flex-col gap-3 p-0 text-[14px] ${BELOW}`}>
+                {answers.map((message, at) => (
+                  <li key={at}>
+                    <MessageText
+                      text={message.text}
+                      said={message}
+                      did={
+                        message.did == null ? null : (
+                          <Did capabilities={capabilities} codeMode={codeMode} address={address} message={message} />
+                        )
+                      }
+                    />
+                  </li>
+                ))}
+              </ol>
+            )
+          }
+          actions={
+            !takesComment || thread.archived ? null : thread.open ? (
+              <>
+                <MessageAction
+                  icon={ArrowBendUpLeftIcon}
+                  name="Answer"
+                  onClick={(event) => ask("answer", thread, event)}
                 />
-              </li>
-            ))}
-          </ol>
-        ),
-      actions:
-        !takesComment || thread.archived ? null : thread.open ? (
-          <>
-            <MessageAction icon={ArrowBendUpLeftIcon} name="Answer" onClick={(event) => ask("answer", thread, event)} />
-            <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
-            <MessageAction icon={CheckIcon} name="Close" onClick={(event) => ask("close", thread, event)} />
-          </>
-        ) : (
-          <MessageAction
-            icon={ArrowCounterClockwiseIcon}
-            name="Open again"
-            onClick={(event) => ask("open", thread, event)}
-          />
-        ),
-    };
-  });
-  const onPublished = comments.map((comment): Row => {
-    const done = comment.closes && state === "published";
-    const { says } = comment;
-    const at = says == null || says.kind === "gone" ? null : says;
-    const play =
-      at == null ? null : video == null ? (
-        <Watch capabilities={capabilities} link={at.link} />
-      ) : (
-        <GoTo place={at} video={video} />
-      );
-    return {
-      id: comment.id,
-      open: !done,
-      said: comment,
-      mark: done ? "Closed" : null,
-      below: (
-        <OnPublished does={doesTo(comment, { closed: done, archived })} comment={comment} video={video} play={play} />
-      ),
-      actions:
-        archived || done ? null : (
-          <>
-            {takesComment && (video != null || !comment.closes) && (
-              <AskAgent
-                capabilities={capabilities}
-                prompt={commentPrompt({ address, branch }, comment, says?.kind === "same" ? "in the video" : "gone")}
-              />
-            )}
-            {video != null && (
+                <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
+                <MessageAction icon={CheckIcon} name="Close" onClick={(event) => ask("close", thread, event)} />
+              </>
+            ) : (
               <MessageAction
-                icon={CheckIcon}
-                name="Close"
-                onClick={() => {
-                  video.way.forget();
-                  closing.close(comment);
-                }}
+                icon={ArrowCounterClockwiseIcon}
+                name="Open again"
+                onClick={(event) => ask("open", thread, event)}
               />
-            )}
-          </>
-        ),
-    };
-  });
-  const all = [...onDraft.filter((row) => row != null), ...onPublished];
-  const open = all.filter((row) => row.open);
-  const rows = list.shown ? [...open, ...all.filter((row) => !row.open)] : open;
-  const how = video != null ? "press the speech balloon in the controls of the video" : "press New comment";
+            )
+          }
+        />
+      </li>
+    );
+  };
+  const how = belowVideo ? "press the speech balloon in the controls of the video" : "press New comment";
   return (
     <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-4">
-      <CommentsHead count={video == null ? null : open.length} closed={list.button}>
-        {takesComment && video == null && (
+      <ListHead
+        name="Comments"
+        count={belowVideo ? open.length : null}
+        closed={
+          <ClosedButton
+            ref={closedButton}
+            count={closed.length}
+            shown={showsClosed}
+            onClick={() => setShowsClosed(!showsClosed)}
+          />
+        }
+      >
+        {takesComment && !belowVideo && (
           <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
             New comment
           </Button>
         )}
-        {video?.way.button}
-      </CommentsHead>
-      {rows.length + list.items.length === 0 ? (
+      </ListHead>
+      {shown.length === 0 ? (
         <Empty title="No open comment" {...(takesComment ? { description: `To write one, ${how}.` } : {})} />
       ) : (
-        <LayerCard render={<ul />}>
-          {rows.map(({ id, said, mark, below: under, actions }) => (
-            <li key={id} className={`px-4 py-3 ${ITEM}`}>
-              <MessageText
-                text={said.text}
-                said={said}
-                id={codeMode ? id : null}
-                mark={mark == null ? null : <Badge variant="secondary">{mark}</Badge>}
-                below={under}
-                actions={actions}
-              />
-            </li>
-          ))}
-          {list.items.map((comment) => (
-            <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
-              <ClosedRow
-                capabilities={capabilities}
-                codeMode={codeMode}
-                address={address}
-                comment={comment}
-                on="On the published video"
-                video={video}
-              />
-            </li>
-          ))}
-        </LayerCard>
+        <LayerCard render={<ul />}>{shown.map(row)}</LayerCard>
       )}
-      {list.controls}
       {dialog}
-      {closing.dialog}
       <NewThreadDialog
         capabilities={capabilities}
         address={address}

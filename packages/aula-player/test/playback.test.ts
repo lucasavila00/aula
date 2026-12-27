@@ -6,7 +6,7 @@ import {
   type Facts,
   IDLE,
   next,
-  position,
+  positionOf,
   type State,
   shown,
   showsThumbnail,
@@ -239,7 +239,7 @@ describe("every state with every event", () => {
             ["no clock: held", known.clock || event.type === "shift" || !wants(after) || after.kind === "held"],
             ["the indicator only in a wait", show.loading === (after.kind === "waiting")],
             ["the clock runs only while it plays", show.running === (after.kind === "playing")],
-            ["a position", Number.isFinite(position(after, known.played + 1))],
+            ["a position", Number.isFinite(positionOf(after, known.played + 1))],
           ];
           for (const [rule, kept] of rules) if (!kept) broken.push(`${name}: ${rule}`);
         }

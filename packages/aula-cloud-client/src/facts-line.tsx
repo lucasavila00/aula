@@ -1,4 +1,4 @@
-// The grey line of facts under a title and in a comment.
+// The grey line of facts under a title and of an issue or a comment.
 import type { ReactNode } from "react";
 
 /** A grey line: its facts, with a dot between two of them. A dot is before its fact. At the start of a line, it is out of

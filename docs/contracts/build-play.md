@@ -95,7 +95,7 @@ The host refuses a build with one of these:
 
 **The same MP4 file.** Two builds of one version of aula give the same MP4 file for the narrator of the theme when `head` and the `fingerprint` of each chapter are the same in their text files.
 
-**The number of a paragraph.** A paragraph of a chapter is the `say` items after one `paragraph` item of its text file, with one space between their texts. A paragraph with no text does not count. The starts, the messages and the comments have these numbers, so the count never changes.
+**The number of a paragraph.** A paragraph of a chapter is the `say` items after one `paragraph` item of its text file, with one space between their texts. A paragraph with no text does not count. The starts, the messages and the issues have these numbers, so the count never changes.
 
 ### The program
 
@@ -134,7 +134,7 @@ The program ends a run that goes over a limit, with an exit code that is not `0`
 
 ### The asset cache
 
-`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech and the times of the words. The host keeps it between the builds, and reads and changes nothing in it. Several builds can use it at the same time. When it is lost, the next build makes its files again.
+`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech and the times of the words. The host keeps it between the builds, and reads nothing in it. It can remove a file that nobody used in the last 2 days: aula-cloud [removes old speech and times](stored-data.md#the-size-of-the-asset-cache). Several builds can use it at the same time. When it is lost, the next build makes its files again.
 
 ### The player of a version
 
@@ -229,7 +229,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 | `app` | The app origin |
 | `files` | `<files>` |
 | `player` | `player` of the [`PlayFile`](#the-files-of-a-build) of the video |
-| `comment` | `true`: the page takes a comment. Only the lite player reads it. |
+| `takes` | What a person can write on the video: `issue` or `comment`. Only the lite player reads it. |
 | `fills` | `true`: the player fills its frame. Only the lite player reads it. |
 
 The full player reads the view (the video, its article or its slides) from the URL of its page.
@@ -257,15 +257,15 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | Message | From | To | It says |
 | --- | --- | --- | --- |
 | `aula-file-missing` | Each player | Its page | A file did not load. The player shows its error by itself. |
-| `aula-comment` | Each player | Its page | A person pressed the comment button at this paragraph. The player stopped and left full screen. |
+| `aula-write` | Each player | Its page | A person pressed the write button at this paragraph. The player stopped and left full screen. |
 | `aula-narrator` | Each player | Its page | The player has this voice now. |
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
-| `aula-takes-comment` | The web app | The full player | The page takes a comment on the video. The web app sends it when the frame loads. |
+| `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads. |
 
-- **The comment button** shows only when the video has a paragraph and the page takes a comment: the message `aula-takes-comment` for the full player, and `comment` of [the start](#the-start-of-the-player) for the lite player.
-- With no `comment`, the lite player sends only `aula-file-missing`. It sends nothing when its entry script is the missing file.
+- **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
+- With no `takes`, the lite player sends only `aula-file-missing`. It sends nothing when its entry script is the missing file.
 - **A message has the paragraph and no time** ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). The page knows the times from `starts` and the last `aula-narrator`.
 
 | Sender | The target origin | What the receiver checks |

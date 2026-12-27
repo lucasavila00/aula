@@ -8,7 +8,7 @@ use aula_inertia::{
 };
 use axum::Router;
 use axum::body::to_bytes;
-use axum::extract::{Request as Asked, State};
+use axum::extract::{self, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
@@ -248,13 +248,13 @@ impl Lets<who::Anyone> for Server {
     }
 }
 
-async fn file(_: Server, (): (), request: Asked, path: File) -> String {
+async fn file(_: Server, (): (), request: extract::Request, path: File) -> String {
     let (parts, body) = request.into_parts();
     let body = to_bytes(body, FILE.most()).await.unwrap();
     format!("{} {}: {}", parts.method, path.name, String::from_utf8_lossy(&body))
 }
 
-async fn remote(_: Server, name: String, request: Asked, path: Remote) -> String {
+async fn remote(_: Server, name: String, request: extract::Request, path: Remote) -> String {
     format!("{} asks {} for {}", name, request.uri(), path.project)
 }
 
@@ -311,7 +311,7 @@ async fn leave(_: Server, _: String, _: Request, _: Leave) -> Result<Reply, Repl
 
 async fn answer(
     State((server, inertia)): State<(Server, Arc<Inertia<Server>>)>,
-    request: Asked,
+    request: extract::Request,
 ) -> Response {
     let found = inertia.fetch(&server, request).await.unwrap();
     found.unwrap_or_else(|| (StatusCode::NOT_FOUND, "not found").into_response())

@@ -132,18 +132,18 @@ pub enum Action {
         /// The bytes of the file.
         size: i64,
     },
-    /// A new comment on a video.
-    CommentCreated(OnVideo),
-    /// A comment that a person closed.
-    CommentClosed {
-        /// The comment.
+    /// A new issue on a video.
+    IssueCreated(OnVideo),
+    /// An issue that a person closed.
+    IssueClosed {
+        /// The issue.
         #[serde(flatten)]
         on: OnVideo,
         /// Why the person closed it.
         closed_text: String,
     },
-    /// A comment that its agent took back.
-    CommentArchived(OnVideo),
+    /// An issue that its agent took back.
+    IssueArchived(OnVideo),
     /// A new thread on a draft.
     ThreadStarted(OnDraft),
     /// The end of a thread.
@@ -172,7 +172,7 @@ pub struct Draft {
     pub draft_name: String,
 }
 
-/// The comment of an action, and its video. Its fields are fields of the variant, with the same rule.
+/// The issue of an action, and its video. Its fields are fields of the variant, with the same rule.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OnVideo {
@@ -184,8 +184,8 @@ pub struct OnVideo {
     pub video: String,
     /// The title of the video.
     pub video_title: String,
-    /// The id of the comment.
-    pub comment: String,
+    /// The id of the issue.
+    pub issue: String,
 }
 
 /// The MP4 file of an action. Its fields are fields of the variant, with the same rule.

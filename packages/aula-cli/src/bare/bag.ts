@@ -4,7 +4,7 @@ import { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   type HighlightCapability,
-  type Host as ProjectHost,
+  type Host,
   type RunStorage,
   type RunStorageCapability,
   stackFrames,
@@ -12,14 +12,14 @@ import {
   texClientOf,
 } from "aula-engine";
 
-import type { Host, ProjectCapability } from "./host.ts";
+import type { IsolateHost, ProjectCapability } from "./host.ts";
 import { mathjax } from "./mathjax.ts";
 
 /** What the code of aula uses in an isolate. */
 type Own = AssetsCapability | HighlightCapability | ProjectCapability | RunStorageCapability | TexCapability;
 
 /** The bag of an isolate on `host`. The native code gets the hosted files of aula, so the bag has none. */
-export function bagOf(host: Host, runStorage: RunStorage): Capabilities<Own> {
+export function bagOf(host: IsolateHost, runStorage: RunStorage): Capabilities<Own> {
   const capabilities: Capabilities<Own> = Capabilities.create<Own>({
     runStorage,
     assets: {
@@ -34,7 +34,7 @@ export function bagOf(host: Host, runStorage: RunStorage): Capabilities<Own> {
 }
 
 /** The host of the open project: what names its files in the messages, and reads its pictures. */
-export function projectHost(capabilities: Capabilities<ProjectCapability | RunStorageCapability>): ProjectHost {
+export function projectHost(capabilities: Capabilities<ProjectCapability | RunStorageCapability>): Host {
   return {
     frames: (made) =>
       stackFrames(capabilities, made).map((frame) => {

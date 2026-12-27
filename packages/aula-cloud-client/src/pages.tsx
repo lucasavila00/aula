@@ -8,7 +8,7 @@
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
-// `Link` of aula-inertia, `navigate` (the `onNavigate` of the top bar, the `onPlay` of the
+// `InertiaLink` of aula-inertia, `navigate` (the `onNavigate` of the top bar, the `onPlay` of the
 // playlist, a click on a table row), and the actions of `cloudApp` (`useAction`, or
 // `capabilities.inertia.post`). Only a move out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
@@ -30,8 +30,8 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
 import { CaretDownIcon, DownloadSimpleIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { Link as LinkOf } from "aula-inertia";
-import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
+import type { PageLink } from "aula-inertia";
+import { InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
@@ -44,19 +44,20 @@ import type {
   BranchProps,
   BranchesProps,
   BuildsProps,
-  CodeChanges as CodeChangesData,
+  CodeChanges,
   CodeProps,
   CommitProps,
   CommitsProps,
   DownloadsProps,
   ErrorProps,
   HistoryProps,
+  IssuesProps,
   Level,
   NarrationUrlsProps,
   PeopleProps,
   PersonRow,
   PlaylistProps,
-  ProjectHead as ProjectHeadData,
+  ProjectHead,
   TabVideos,
   BuildProps,
   Base,
@@ -73,7 +74,7 @@ import type {
   WatchProps,
   WelcomeProps,
   ListedHomeProps,
-  PageHead as PageHeadData,
+  PageHead,
   ListedPlaylistProps,
   ListedProjectProps,
   VideosProps,
@@ -91,7 +92,7 @@ import {
 } from "./page-texts.ts";
 import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
-import { DoneBy, Person } from "./done-by.tsx";
+import { DoneByLine, Person } from "./done-by.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
@@ -106,9 +107,11 @@ import type {
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { DeletedVideoComments, VideoComments } from "./comments.tsx";
+import { VideoIssues } from "./issues.tsx";
 import { useWayBack } from "./way-back.tsx";
-import { DraftComments, DraftCommentsLine } from "./draft-comments.tsx";
+import { DraftComments } from "./draft-comments.tsx";
+import { DraftIssues, DraftIssuesLine, DraftVideoIssues } from "./draft-issues.tsx";
+import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { follow } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
@@ -117,28 +120,36 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { BranchRef, BuildState, CommitRef, stateText, WarningCount } from "./git-parts.tsx";
+import { BranchRef, BuildStateLabel, CommitRef, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitBuilds } from "./commit-builds.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { RetryButton } from "./retry-button.tsx";
-import { RowsPart } from "./part.tsx";
+import { RowsPart, WHOLE_ROW } from "./part.tsx";
+import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { NarrationUrlsList } from "./narration-urls.tsx";
 import { buildPrompt, NEW_NARRATION_URL } from "./prompts.ts";
 import { clockOf } from "./clock.ts";
-import { NewCommentDialog } from "./new-comment-dialog.tsx";
+import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
-import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakesComment } from "./player-messages.ts";
-import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel, videoOfList } from "./project.tsx";
+import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
+import {
+  PLAYLIST_STRINGS,
+  PlaylistRows,
+  ProjectBox,
+  ProjectCountsLine,
+  ProjectPanel,
+  videoOfList,
+} from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows } from "./listed.tsx";
-import { PageHead } from "./page-head.tsx";
-import { Share } from "./share.tsx";
+import { DocumentHead } from "./document-head.tsx";
+import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { CodeId, VideoList } from "./videos.tsx";
 
@@ -154,9 +165,6 @@ const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
-/** The main link of a row: a click on the row opens it. The other links of the row are above it (`relative`). */
-const WHOLE_ROW =
-  "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-kumo-brand";
 /** The box of the steps to connect an agent. */
 const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
@@ -206,7 +214,7 @@ const showArchived = (capabilities: Capabilities<CloudInertiaCapability>, shown:
 type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
-  readonly link?: LinkOf<CloudDecl> | null | undefined;
+  readonly link?: PageLink<CloudDecl> | null | undefined;
   /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
 };
@@ -301,7 +309,7 @@ function HomeTabs({
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type ProjectTab = "videos" | "code" | "branches" | "builds" | "history" | "downloads" | "settings";
+type ProjectTab = "videos" | "code" | "branches" | "issues" | "builds" | "history" | "downloads" | "settings";
 
 /** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
@@ -312,13 +320,13 @@ function Shell({
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
-  readonly head: PageHeadData;
+  readonly head: PageHead;
   readonly children: ReactNode;
 }) {
   const { url } = usePage();
   return (
     <div className="min-h-dvh bg-page-canvas">
-      <PageHead head={head} />
+      <DocumentHead head={head} />
       <TopBar
         capabilities={capabilities}
         data={bar}
@@ -333,20 +341,20 @@ function Shell({
   );
 }
 
-/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History, Downloads,
+/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, Issues, History, Downloads,
  * then Code and Builds with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
   head,
-  project: { address, name, visibility, archived, share, counts, openDrafts },
+  project: { address, name, visibility, archived, share, counts, openDrafts, openIssues },
   tab,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
-  readonly head: PageHeadData;
-  readonly project: ProjectHeadData;
+  readonly head: PageHead;
+  readonly project: ProjectHead;
   readonly tab: ProjectTab;
   readonly children: ReactNode;
 }) {
@@ -358,6 +366,12 @@ function ProjectShell({
       link: { to: "/projects/{address}/drafts", params },
       label: "Drafts",
       counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
+    },
+    {
+      id: "issues",
+      link: { to: "/projects/{address}/issues", params },
+      label: "Issues",
+      counter: { count: openIssues, name: `Issues, ${String(openIssues)} open` },
     },
     { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
     { id: "downloads", link: { to: "/projects/{address}/downloads", params }, label: "Downloads" },
@@ -386,9 +400,9 @@ function ProjectShell({
           </>
         }
         title={name}
-        below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} archived={archived} />}
+        below={<ProjectCountsLine codeMode={bar.codeMode} address={address} counts={counts} archived={archived} />}
       >
-        {share == null ? null : <Share title={name} share={share} large />}
+        {share == null ? null : <ShareButton title={name} share={share} large />}
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -404,15 +418,15 @@ function VideoFrame({
   title,
   src,
   full,
-  takesComment,
+  takes,
   heard,
 }: {
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
   src: string;
   full?: boolean | null | undefined;
-  /** The player shows the comment button. */
-  takesComment?: boolean | null | undefined;
+  /** What a person can write: the player shows its write button. */
+  takes?: VideoProps["takes"] | null | undefined;
   /** What the page does with the messages of the player. */
   heard?: PlayerHeard | null | undefined;
 }) {
@@ -426,7 +440,7 @@ function VideoFrame({
       src={src}
       onLoad={({ currentTarget: frame }) => {
         sendMode(frame, mode());
-        if (takesComment === true) sendTakesComment(frame);
+        if (takes != null) sendTakes(frame, takes);
       }}
       allow="autoplay *; fullscreen *; screen-wake-lock *"
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
@@ -563,8 +577,6 @@ export function Project({
   connector,
   kind,
   playlists,
-  comments,
-  closed,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { address, name } = project;
   return (
@@ -589,14 +601,6 @@ export function Project({
           />
         </LayerCard>
       )}
-      <DeletedVideoComments
-        capabilities={capabilities}
-        codeMode={bar.codeMode}
-        address={address}
-        archived={bar.archived}
-        comments={comments}
-        closed={closed}
-      />
     </ProjectShell>
   );
 }
@@ -654,7 +658,7 @@ export function Branches({
                           </InertiaLink>
                           <DraftBadge state={draft.state} />
                           {draft.state === "open" && draft.check?.state !== "passed" && (
-                            <BuildState
+                            <BuildStateLabel
                               capabilities={capabilities}
                               address={address}
                               build={draft.check}
@@ -696,6 +700,28 @@ export function Branches({
         </LayerCard>
       )}
       {branches.some((branch) => branch.check != null && isActive(branch.check)) && <ReloadWhileBuilding />}
+    </ProjectShell>
+  );
+}
+
+/** The Issues tab: the issues of all the videos of the project, the open or the closed ones, the newest first. */
+export function Issues({
+  capabilities,
+  bar,
+  head,
+  project,
+  ...list
+}: IssuesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="issues">
+      <ProjectIssues
+        capabilities={capabilities}
+        codeMode={bar.codeMode}
+        address={project.address}
+        archived={bar.archived}
+        open={project.openIssues}
+        {...list}
+      />
     </ProjectShell>
   );
 }
@@ -767,34 +793,6 @@ function NewerCommit({
   );
 }
 
-/** The name of a draft, as the link of its page. */
-function DraftLink({
-  capabilities,
-  address,
-  branch,
-  name,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly address: string;
-  readonly branch: string;
-  readonly name: string;
-}) {
-  return (
-    <Link
-      variant="plain"
-      render={
-        <InertiaLink
-          capabilities={capabilities}
-          to="/projects/{address}/drafts/{...branch}"
-          params={{ address, branch }}
-        />
-      }
-    >
-      {name}
-    </Link>
-  );
-}
-
 /** The banner of a draft or of a version whose commit has no build, with Retry when the commit can get one. */
 function NoBuildBanner({
   capabilities,
@@ -842,7 +840,7 @@ const gitFacts = (
 ) => [
   {
     id: "state",
-    fact: <BuildState capabilities={capabilities} address={address} build={build} place={build?.place} link />,
+    fact: <BuildStateLabel capabilities={capabilities} address={address} build={build} place={build?.place} link />,
   },
   { id: "commit", fact: <CommitRef capabilities={capabilities} address={address} commit={commit} /> },
   { id: "branch", fact: <BranchRef capabilities={capabilities} address={address} branch={branch} /> },
@@ -851,18 +849,19 @@ const gitFacts = (
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). Only a draft has comments. */
-type PageView = "changes" | "videos" | "comments" | "commits" | "builds";
+/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). Only a draft has comments and
+ * issues. */
+type PageView = "changes" | "videos" | "comments" | "issues" | "commits" | "builds";
 
 /** The tabs of a draft page and of a version page. The page has the data of all of them. */
 const viewTabs = (
   codeMode: boolean,
   commitCount: number,
-  comments: readonly TabItem<PageView>[],
+  ofDraft: readonly TabItem<PageView>[],
 ): readonly TabItem<PageView>[] => [
   { id: "changes", label: "Changes" },
   { id: "videos", label: "Videos" },
-  ...comments,
+  ...ofDraft,
   ...(codeMode
     ? ([
         {
@@ -918,7 +917,7 @@ function CommitsView({
 }
 
 /** The changes of the code of a draft or of a version, from its base. */
-function CodeChanges({
+function ChangedCode({
   capabilities,
   address,
   base,
@@ -927,7 +926,7 @@ function CodeChanges({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
   readonly base: Base;
-  readonly changes: CodeChangesData | null | undefined;
+  readonly changes: CodeChanges | null | undefined;
 }) {
   return (
     <section aria-label="Code changes" className="flex flex-col gap-2">
@@ -1097,7 +1096,7 @@ function DraftActions({
 
 /** The page of a draft, in the order of a review: its name with its actions, why
  * an action was refused, its errors in code mode, its tabs (Changes from its base, the first one,
- * the Videos of its newest passed build, and its Comments), and in code mode the commits that Publish squashes.
+ * the Videos of its newest passed build, its Comments, and the Issues that it closes), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
   capabilities,
@@ -1125,7 +1124,7 @@ export function Branch({
   notPublishable,
   newLinks,
   refused,
-  comments,
+  issues,
   threads,
   takesComment,
   info,
@@ -1142,6 +1141,11 @@ export function Branch({
         openComments === 0
           ? null
           : { count: openComments, name: plural(openComments, "open comment", "open comments") },
+    },
+    {
+      id: "issues",
+      label: "Issues",
+      counter: issues.length === 0 ? null : { count: issues.length, name: plural(issues.length, "issue", "issues") },
     },
   ]);
   const when = (
@@ -1161,7 +1165,7 @@ export function Branch({
             Draft{" "}
             <DraftBadge state={state}>
               {closed != null ? (
-                <DoneBy what="Closed" by={closed} />
+                <DoneByLine what="Closed" by={closed} />
               ) : version == null ? null : (
                 <>
                   Published as{" "}
@@ -1205,7 +1209,7 @@ export function Branch({
                 {notPublishable != null && (
                   <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
                 )}
-                <DraftCommentsLine comments={comments} onComments={() => show("comments")} />
+                <DraftIssuesLine issues={issues} onIssues={() => show("issues")} />
               </>
             )}
           </>
@@ -1252,7 +1256,14 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ address, branch, state, threads, comments, takesComment }}
+              draft={{ address, branch, threads, takesComment }}
+              belowVideo={false}
+            />
+          ) : view === "issues" ? (
+            <DraftIssues
+              capabilities={capabilities}
+              codeMode={bar.codeMode}
+              draft={{ address, branch, state, issues }}
               archived={bar.archived}
             />
           ) : view === "videos" ? (
@@ -1277,7 +1288,7 @@ export function Branch({
                 base={base}
               />
               {bar.codeMode && (
-                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
+                <ChangedCode capabilities={capabilities} address={address} base={base} changes={codeChanges} />
               )}
             </>
           )}
@@ -1445,7 +1456,7 @@ export function Commit({
             {
               id: "state",
               fact: (
-                <BuildState
+                <BuildStateLabel
                   capabilities={capabilities}
                   address={address}
                   build={build}
@@ -1668,7 +1679,7 @@ function PersonItem({
         </div>
         {levelSet != null && (
           <div className="mt-1 max-w-80 text-kumo-subtle upto640:w-44">
-            <DoneBy what="Set" by={levelSet} />
+            <DoneByLine what="Set" by={levelSet} />
           </div>
         )}
       </Table.Cell>
@@ -1856,7 +1867,7 @@ function Attempts({
             }
           >
             <span className="flex w-full items-center gap-2">
-              <BuildState
+              <BuildStateLabel
                 capabilities={capabilities}
                 address={attempt.address}
                 build={attempt}
@@ -2025,7 +2036,7 @@ export function Build({
       <ItemHead
         title={
           <span className="flex items-center gap-2.5">
-            <BuildState
+            <BuildStateLabel
               capabilities={capabilities}
               address={address}
               build={build}
@@ -2091,7 +2102,7 @@ export function Build({
                   <span className="font-medium text-kumo-default">
                     {stateText(state, codeMode ? build.place : null)}
                   </span>
-                  {build.warningCount > 0 && <WarningCount count={build.warningCount} />}
+                  {build.warningCount > 0 && <WarningBadge count={build.warningCount} />}
                 </span>
               ),
             },
@@ -2189,7 +2200,7 @@ export function Playlist({
         stacked
         videos={videos.map((video) => videoOfList(video, false))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
-        actions={share != null && <Share title={title} share={share} large />}
+        actions={share != null && <ShareButton title={title} share={share} large />}
         onPlay={(video) => navigate(capabilities, { href: video.href })}
       />
     </Shell>
@@ -2210,7 +2221,7 @@ export function ListedProject({
   };
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title={name} below={<ProjectCounts codeMode={false} address={address} counts={counts} />} />
+      <PageHeader title={name} below={<ProjectCountsLine codeMode={false} address={address} counts={counts} />} />
       {playlists.length === 0 ? (
         <Empty title="No video yet" description="Each published video of this project shows here." />
       ) : (
@@ -2244,7 +2255,7 @@ export function ListedPlaylist({
 }
 
 /** The page of a video link: the app's top bar with the playlist of the video, then the player of the one
- * video in a frame, then its comments. The bar and the frame fill the window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
+ * video in a frame, then its issues and, on a draft, first its comments. The bar and the frame fill the window less 4 rem, so the heading of the first list is in view. Each video gets a new frame. The address
  * bar keeps the app's URL. */
 export function Video({
   capabilities,
@@ -2252,12 +2263,12 @@ export function Video({
   head,
   frame,
   playlist,
-  comments,
-  draftComments,
+  issues,
+  draftIssues,
   closed,
   link,
   threads,
-  takesComment,
+  takes,
   share,
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -2266,7 +2277,7 @@ export function Video({
   const [writing, setWriting] = useState(false);
   /** The index of the paragraph of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
-  /** The text box of a new comment. */
+  /** The text box of a new issue or of a new comment. */
   const field = useField();
   const way = useWayBack();
   const state = bar.draft?.state;
@@ -2280,7 +2291,7 @@ export function Video({
   });
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
-      <PageHead head={head} />
+      <DocumentHead head={head} />
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
         <TopBar
           capabilities={capabilities}
@@ -2302,7 +2313,7 @@ export function Video({
             href={downloads}
             onClick={(event) => follow(capabilities, event, downloads)}
           />
-          {share != null && <Share title={title} share={share} />}
+          {share != null && <ShareButton title={title} share={share} />}
         </TopBar>
         <main className="grid min-h-0 flex-1">
           <VideoFrame
@@ -2311,10 +2322,10 @@ export function Video({
             title={title}
             src={frame}
             full
-            takesComment={takesComment}
+            takes={takes}
             heard={{
-              onComment: ({ chapterNumber, number }) => {
-                if (!takesComment) return;
+              onWrite: ({ chapterNumber, number }) => {
+                if (takes == null) return;
                 // The frame can send a false paragraph.
                 const index = paragraphs.findIndex(
                   (one) => one.chapterNumber === chapterNumber && one.number === number,
@@ -2332,28 +2343,36 @@ export function Video({
       </div>
       <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
         {draft == null || state == null ? (
-          <VideoComments
+          <VideoIssues
             capabilities={capabilities}
             codeMode={bar.codeMode}
             address={address}
             archived={bar.archived}
-            comments={comments}
+            issues={issues}
             closed={closed}
             video={{ link, paragraphs, narrator, way }}
           />
         ) : (
-          <DraftComments
-            capabilities={capabilities}
-            codeMode={bar.codeMode}
-            draft={{ address, branch: draft, state, threads, comments: draftComments, takesComment }}
-            archived={bar.archived}
-            closed={closed}
-            video={{ link, paragraphs, narrator, way }}
-          />
+          <div className="flex flex-col gap-8">
+            <DraftComments
+              capabilities={capabilities}
+              codeMode={bar.codeMode}
+              draft={{ address, branch: draft, threads, takesComment: takes != null }}
+              belowVideo
+            />
+            <DraftVideoIssues
+              capabilities={capabilities}
+              codeMode={bar.codeMode}
+              draft={{ address, branch: draft, state, issues: draftIssues }}
+              archived={bar.archived}
+              closed={closed}
+              video={{ link, paragraphs, narrator, way }}
+            />
+          </div>
         )}
       </div>
       {draft == null ? (
-        <NewCommentDialog
+        <NewIssueDialog
           capabilities={capabilities}
           video={video}
           narrator={narrator}
@@ -2580,7 +2599,7 @@ export function Version({
                 base={base}
               />
               {bar.codeMode && base.kind === "version" && (
-                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
+                <ChangedCode capabilities={capabilities} address={address} base={base} changes={codeChanges} />
               )}
             </>
           )}
@@ -2679,7 +2698,7 @@ export function Watch({
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
-        <PageHead head={head} />
+        <DocumentHead head={head} />
         <TopBar
           capabilities={capabilities}
           full
@@ -2768,6 +2787,7 @@ export const pages = {
   Activity,
   People,
   NarrationUrls,
+  Issues,
   Build,
   History,
   Downloads,

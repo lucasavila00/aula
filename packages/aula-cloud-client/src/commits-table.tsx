@@ -1,13 +1,13 @@
 // The rows of the commits. A row has the subject, who and when, the state of the build and the hash.
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Table } from "@cloudflare/kumo";
-import { Link as InertiaLink, navigate } from "aula-inertia/react";
+import { InertiaLink, navigate } from "aula-inertia/react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
 import { Person } from "./done-by.tsx";
 import type { CommitRow } from "./generated/contract.ts";
-import { BuildState, CommitRef } from "./git-parts.tsx";
+import { BuildStateLabel, CommitRef } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 
 export function CommitsTable({
@@ -62,7 +62,7 @@ export function CommitsTable({
                 {codeMode && (
                   <Table.Cell>
                     <div className="flex items-center justify-end gap-4">
-                      <BuildState
+                      <BuildStateLabel
                         capabilities={capabilities}
                         address={address}
                         build={check}

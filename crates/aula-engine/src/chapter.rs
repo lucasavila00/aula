@@ -8,16 +8,16 @@ use aula_mobject::geometry::js_number;
 use aula_mobject::rate::Rate;
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Options, Play, Trace};
-use serde_json::{Value as Json, json};
+use serde_json::{Value, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note, SayPart};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CameraEffect, CameraEffectChange, ClipFile, GuestChapter, LineWeight,
-    MobjectBorrow, Narration, SceneFile, ScenePicture, SceneWeight, StageFacts, TimedMove,
-    TimedParagraph,
+    AnimationHandleBorrow, CameraEffect, CameraEffectChange, ChapterHandle, ClipFile,
+    GuestChapterHandle, LineWeight, MobjectHandle, MobjectHandleBorrow, Narration, SceneFile,
+    ScenePicture, SceneWeight, StageFacts, TimedMove, TimedParagraph,
 };
 use crate::convert::{diagnostic, engine_kind, place, say_part, wit_stage, wit_text};
-use crate::mobject::{Handle, of, wrap};
+use crate::mobject::{of, wrap};
 use crate::{color, num, run, take_all};
 
 /// One chapter being built.
@@ -54,7 +54,7 @@ impl aula_stage::FrameSink for Sinks {
 
 /// The trace as JSON: one list of leaves per frame.
 fn trace_json(trace: &Trace) -> String {
-    let frames: Vec<Vec<Json>> = trace
+    let frames: Vec<Vec<Value>> = trace
         .frames
         .iter()
         .map(|leaves| {
@@ -133,12 +133,9 @@ pub(crate) fn seconds(
     Ok(x)
 }
 
-impl GuestChapter for ChapterRes {
-    fn text_pass(
-        chapter: u32,
-        count: u32,
-    ) -> crate::bindings::exports::aula::engine::engine::Chapter {
-        crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+impl GuestChapterHandle for ChapterRes {
+    fn text_pass(chapter: u32, count: u32) -> ChapterHandle {
+        ChapterHandle::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
@@ -149,8 +146,8 @@ impl GuestChapter for ChapterRes {
         chapter: u32,
         count: u32,
         background: crate::bindings::aula::engine::types::Color,
-    ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+    ) -> Result<ChapterHandle, Diagnostic> {
+        Ok(ChapterHandle::new(ChapterRes {
             inner: RefCell::new(Chapter::order_pass(
                 chapter as usize,
                 count as usize,
@@ -168,7 +165,7 @@ impl GuestChapter for ChapterRes {
         count: u32,
         lint: bool,
         oracle: bool,
-    ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
+    ) -> Result<ChapterHandle, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =
             Rc::new(RefCell::new(if oracle { Recording::oracle() } else { Recording::default() }));
@@ -182,18 +179,18 @@ impl GuestChapter for ChapterRes {
             options,
             Some(sink),
         );
-        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+        Ok(ChapterHandle::new(ChapterRes {
             inner: RefCell::new(chapter),
             recording,
             trace: Rc::default(),
         }))
     }
 
-    fn scene() -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
+    fn scene() -> Result<ChapterHandle, Diagnostic> {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let trace = Rc::new(RefCell::new(Trace::default()));
         let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
-        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+        Ok(ChapterHandle::new(ChapterRes {
             inner: RefCell::new(Chapter::scene(Some(sink))),
             recording,
             trace,
@@ -253,7 +250,7 @@ impl GuestChapter for ChapterRes {
     fn play(
         &self,
         at: Location,
-        anims: Vec<AnimationBorrow<'_>>,
+        anims: Vec<AnimationHandleBorrow<'_>>,
         run_time: Option<f64>,
     ) -> Result<(), Diagnostic> {
         // The engine checks `run_time`, at the line of the call.
@@ -261,7 +258,7 @@ impl GuestChapter for ChapterRes {
         self.step("play", |s| s.play(&place(&at), Play { anims, run_time }))
     }
 
-    fn add(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
+    fn add(&self, m: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         let m = of(&m);
         self.step("add", |s| {
             s.add(&m);
@@ -269,7 +266,7 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn remove(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
+    fn remove(&self, m: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         let m = of(&m);
         self.step("remove", |s| {
             s.remove(&m);
@@ -277,7 +274,7 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn bring_to_back(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+    fn bring_to_back(&self, ms: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<_> = ms.iter().map(of).collect();
         self.step("bringToBack", |s| {
             s.bring_to_back(&ms);
@@ -290,13 +287,13 @@ impl GuestChapter for ChapterRes {
         self.step("wait", |s| s.hold(&place(&at), duration))
     }
 
-    fn fade_all(&self, at: Location, keep: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+    fn fade_all(&self, at: Location, keep: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
         let keep: Vec<Mob> = keep.iter().map(of).collect();
         let keep: Vec<&Mob> = keep.iter().collect();
         self.step("fadeAll", |s| s.clear(&place(&at), &keep))
     }
 
-    fn mobjects(&self) -> Result<Vec<Handle>, Diagnostic> {
+    fn mobjects(&self) -> Result<Vec<MobjectHandle>, Diagnostic> {
         Ok(self.inner("mobjects")?.mobjects().into_iter().map(wrap).collect())
     }
 
@@ -305,19 +302,23 @@ impl GuestChapter for ChapterRes {
         Ok(())
     }
 
-    fn add_foreground(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+    fn add_foreground(&self, ms: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<Mob> = ms.iter().map(of).collect();
         self.inner("addForegroundMobjects")?.add_foreground(&ms);
         Ok(())
     }
 
-    fn remove_foreground(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+    fn remove_foreground(&self, ms: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<Mob> = ms.iter().map(of).collect();
         self.inner("removeForegroundMobjects")?.remove_foreground(&ms);
         Ok(())
     }
 
-    fn replace(&self, old: MobjectBorrow<'_>, new: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
+    fn replace(
+        &self,
+        old: MobjectHandleBorrow<'_>,
+        new: MobjectHandleBorrow<'_>,
+    ) -> Result<(), Diagnostic> {
         if self.inner("replace")?.replace(&of(&old), &of(&new)) {
             Ok(())
         } else {
@@ -343,14 +344,14 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn add_fixed_in_frame(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+    fn add_fixed_in_frame(&self, ms: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<Mob> = ms.iter().map(of).collect();
         self.inner("addFixedInFrameMobjects")?
             .add_fixed_in_frame(&ms)
             .map_err(crate::convert::breach)
     }
 
-    fn camera_frame(&self) -> Result<Handle, Diagnostic> {
+    fn camera_frame(&self) -> Result<MobjectHandle, Diagnostic> {
         Ok(wrap(self.inner("camera")?.camera_frame()))
     }
 
@@ -365,11 +366,11 @@ impl GuestChapter for ChapterRes {
         Ok(())
     }
 
-    fn zoomed_frame(&self) -> Result<Handle, Diagnostic> {
+    fn zoomed_frame(&self) -> Result<MobjectHandle, Diagnostic> {
         Ok(wrap(self.inner("zoomedCamera")?.zoomed().frame.clone()))
     }
 
-    fn zoomed_display(&self) -> Result<Handle, Diagnostic> {
+    fn zoomed_display(&self) -> Result<MobjectHandle, Diagnostic> {
         Ok(wrap(self.inner("zoomedDisplay")?.zoomed().display.clone()))
     }
 

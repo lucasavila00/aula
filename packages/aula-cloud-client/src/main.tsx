@@ -90,7 +90,7 @@ router.on("navigate", ({ detail: { page } }) => {
 });
 
 void createInertiaApp({
-  // The home page of a stranger and the consent page have no head (page-head.tsx): they have the title of the app.
+  // The home page of a stranger and the consent page have no head (document-head.tsx): they have the title of the app.
   title: (title) => (title === "" ? "aula-cloud" : title),
   resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {

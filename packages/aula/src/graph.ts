@@ -2,8 +2,8 @@
 // The engine computes the layouts (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
 import { engine } from "./run-engine.ts";
-import { type ShapeStyle, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
-import type { Color, GraphLayout, Point, RawMobject } from "aula-engine";
+import { type StyleOptions, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
+import type { Color, GraphLayout, Point, MobjectHandle } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
 
 /** A vertex name. */
@@ -12,12 +12,12 @@ export type Vertex = string | number;
 export type Edge = readonly [Vertex, Vertex];
 
 /** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`). */
-export type VertexConfig = ShapeStyle & {
+export type VertexConfig = StyleOptions & {
   radius?: number | null | undefined;
   label?: Mobject | null | undefined;
 };
 /** The style of an edge, with `tipConfig` for DiGraph (the options of `addTip`). */
-export type EdgeConfig = ShapeStyle & {
+export type EdgeConfig = StyleOptions & {
   buff?: number | null | undefined;
   pathArc?: number | null | undefined;
   tipConfig?: { tipLength?: number | null | undefined; tipWidth?: number | null | undefined } | null | undefined;
@@ -188,7 +188,7 @@ export class GraphMobject extends Mobject {
   /** Sets up a new graph: the defaults, the vertices, the layout and the edges (Manim
    * `GenericGraph.__init__`). */
   constructor(
-    handle: RawMobject,
+    handle: MobjectHandle,
     vertices: readonly Vertex[],
     edges: readonly Edge[],
     o: GraphOptions,

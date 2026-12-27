@@ -11,6 +11,7 @@ license.workspace = true
 aula-cdn.workspace = true
 aula-command.workspace = true
 aula-daemon-contract.workspace = true
+aula-results.workspace = true
 aula-runtime.workspace = true
 nix = { version = "0.32", default-features = false, features = ["socket"] }
 rustix = { version = "1", features = ["fs", "process"] }

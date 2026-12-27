@@ -15,6 +15,7 @@ import { createStore, type Store } from "@tanstack/store";
 import { type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
 import type { NarrationLanguage } from "@beff/aula";
+import type { Writing } from "aula-engine/contract";
 import { readyEnd, type Span } from "./ready.ts";
 import type { LoadedChapter, PlayedCaption, PlayedClip, TimelineChapter, VideoState } from "./saved/state.ts";
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
@@ -41,7 +42,7 @@ import {
   type ItemId,
   level,
   setting,
-  start as startState,
+  startState,
   type UiEvent,
 } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
@@ -174,8 +175,9 @@ export class Page implements View {
   readonly busy: HTMLElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
-  /** The comment button: it shows only on aula-cloud (`takesComment`), for a video with a paragraph. */
-  readonly comment: HTMLButtonElement;
+  /** The write button, **New issue** or **Comment**: it shows only on aula-cloud (`takes`), for a video with a
+   * paragraph. */
+  readonly writeButton: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
    * and sets their size. */
@@ -283,8 +285,8 @@ export class Page implements View {
   onSettled: () => void = () => undefined;
   /** Called when the page shows an error of a clip (`fail`). */
   onFail: () => void = () => undefined;
-  /** Called on a click of the comment button. Null: the page has no such button. */
-  private onComment: (() => void) | null | undefined = null;
+  /** Called on a click of the write button. Null: the page has no such button. */
+  private onWrite: (() => void) | null | undefined = null;
   /** Called with the name of the video that the viewer clicks in the list. The app chooses it
    * (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
@@ -426,7 +428,7 @@ export class Page implements View {
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
-    this.comment = find(this.box, ".comment", HTMLButtonElement);
+    this.writeButton = find(this.box, ".write", HTMLButtonElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
@@ -862,18 +864,21 @@ export class Page implements View {
     if (same) return;
     this.shownParagraphs = paragraphs;
     this.publish({ paragraphs, markdown });
-    this.paintComment();
+    this.paintWrite();
   }
 
-  /** Shows the comment button. `commented` is called on each click of it. */
-  takesComment(commented: () => void): void {
-    this.onComment = commented;
-    this.paintComment();
+  /** Shows the write button of `what`. `pressed` is called on each click of it. */
+  takes(what: Writing, pressed: () => void): void {
+    const name = this.strings.controls[what];
+    this.writeButton.ariaLabel = name;
+    this.writeButton.title = name;
+    this.onWrite = pressed;
+    this.paintWrite();
   }
 
-  private paintComment(): void {
+  private paintWrite(): void {
     const none = this.shownParagraphs.every((chapter) => chapter.length === 0);
-    this.writes.hidden(this.comment, this.onComment == null || none);
+    this.writes.hidden(this.writeButton, this.onWrite == null || none);
   }
 
   /** Marks the caption block `at` (the block that the captions show) as the current one, and its
@@ -1151,8 +1156,8 @@ export class Page implements View {
     this.playButton.addEventListener("click", () => {
       player.toggle();
     });
-    this.comment.addEventListener("click", () => {
-      this.onComment?.();
+    this.writeButton.addEventListener("click", () => {
+      this.onWrite?.();
     });
     // The bar follows the viewer's drag or key, before the player seeks.
     this.seekBar.addEventListener("input", () => {

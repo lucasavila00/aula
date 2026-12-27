@@ -172,7 +172,7 @@ mod tests {
     use super::*;
     use aula_stage::narration::{Cue, Narration};
     use aula_stage::timeline::Clip;
-    use aula_stage::{Clock, Embed, EmbedKind, Move, ParagraphText, Place};
+    use aula_stage::{Clock, Embed, EmbedKind, Location, Move, ParagraphText};
 
     /// A cue from frame `start` to frame `end` (one sample a frame).
     fn cue(start: i64, end: i64) -> Cue {
@@ -189,7 +189,7 @@ mod tests {
 
     fn show(line: u32, note: &str) -> Move {
         Move {
-            place: Place::new("chapter.js", line, 3),
+            place: Location::new("chapter.js", line, 3),
             note: note.into(),
             timing: String::new(),
             done: true,
@@ -199,7 +199,7 @@ mod tests {
 
     fn paragraph(line: u32, moves: Vec<Move>) -> ParagraphText {
         ParagraphText {
-            place: Some(Place::new("chapter.js", line, 3)),
+            place: Some(Location::new("chapter.js", line, 3)),
             moves,
             ..ParagraphText::default()
         }
@@ -277,7 +277,7 @@ mod tests {
     fn a_clip_at_the_last_frame_has_its_still_on_the_last_frame() {
         let mut p = paragraph(4, vec![]);
         p.embeds = vec![Embed {
-            place: Place::new("chapter.js", 7, 3),
+            place: Location::new("chapter.js", 7, 3),
             note: "the demo plays".into(),
             path: "clips/demo.mp4".into(),
             image: None,

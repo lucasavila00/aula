@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { bugReport } from "../src/report.ts";
+import { playerBugReport } from "../src/report.ts";
 
 test("the report of a crash with a cause has the build, the page, the voice, the browser and each error", () => {
-  const report = bugReport({
+  const report = playerBugReport({
     tag: "aula v0.15.2 · aula-voice v1.0.0",
     commit: "1fb234c0d1",
     url: "https://example.test/aula/bank/?chapterNumber=2",
@@ -48,7 +48,7 @@ test("the report of a crash with a cause has the build, the page, the voice, the
 });
 
 test("a report with one error has no list of later errors", () => {
-  const report = bugReport({
+  const report = playerBugReport({
     tag: "aula v0.15.2 · aula-voice v1.0.0",
     commit: "abc",
     url: "http://localhost:8765/",

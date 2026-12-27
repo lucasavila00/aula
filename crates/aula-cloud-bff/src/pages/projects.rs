@@ -6,15 +6,14 @@ use aula_cloud_contract::{
 };
 use aula_cloud_store::projects::Project;
 use aula_contract::BuildRoot;
-use aula_inertia::{Reply, Request, failure, page_here};
-use axum::http::{HeaderMap, StatusCode};
+use aula_inertia::{Reply, Request, page_here};
+use axum::http::HeaderMap;
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, View, head, project_href};
+use super::view::{Passed, View, page_head, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
-use crate::comments::{ClosedOf, ClosedPage};
 use crate::media::UNLISTED;
 use crate::server::Server;
 
@@ -50,7 +49,7 @@ pub async fn videos(
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app_url.url.clone());
-    Ok(VideosProps { bar, head: head(&[]), app, connector: view.connector(), projects })
+    Ok(VideosProps { bar, head: page_head(&[]), app, connector: view.connector(), projects })
 }
 
 pub async fn project(
@@ -65,32 +64,23 @@ pub async fn project(
             let page = project_page(&app.server, &project).await?;
             Err(page_here(&request, &page, HeaderMap::new()))
         }
-        Visitor::Person(view) => videos_page(&view, &path, None).await,
+        Visitor::Person(view) => videos_page(&view, &path).await,
     }
 }
 
-/// The page of a project, with the page `shown` of the closed comments of its deleted videos.
-pub async fn videos_page(
-    view: &View,
-    path: &ProjectPath,
-    shown: Option<ClosedPage<'_>>,
-) -> Result<ProjectProps, Reply> {
+/// The page of a project.
+async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Reply> {
     let server = &view.server;
     let project = view.project(&path.address).await?;
     let published = server.published(&project.id).await?;
-    let site = published.as_ref().map(|published| &published.site);
     let Published { kind, playlists } = playlists_of(server, &project, published.as_ref()).await?;
-    let closed = server.closed_comments(&project, ClosedOf::DeletedVideos(site), shown).await?;
-    let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
-        head: head(&[&project.name]),
+        head: page_head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
         kind,
         playlists,
-        comments: server.comments_of_deleted_videos(&project.id, site).await?,
-        closed,
     })
 }
 
@@ -106,7 +96,7 @@ pub async fn settings(
     let project = view.unarchived(&path.address).await?;
     Ok(ProjectSettingsProps {
         bar: view.bar_of_project(&project),
-        head: head(&["Settings", &project.name]),
+        head: page_head(&["Settings", &project.name]),
         project: view.head_of(&project).await?,
         app: app.server.settings.app_url.url.clone(),
     })
@@ -132,6 +122,7 @@ pub async fn head_of(
         share: share_of_page(server, project, &project_href(&project.address)),
         counts: ProjectCounts { playlists, videos },
         open_drafts: server.open_drafts(&project.id).await?,
+        open_issues: server.open_issue_count(&project.id).await?,
     })
 }
 
@@ -145,13 +136,13 @@ async fn playlists_of(
         return Ok(Published { kind: BuildRoot::Playlist, playlists: Vec::new() });
     };
     let site = &published.site;
-    let lost = server.lost_comments(&project.id, site).await?;
+    let lost = server.lost_issues(&project.id, site).await?;
     let has_pages = !playlists(&site.site).is_empty();
     let mut shown = Vec::new();
     for (playlist, videos) in site.playlists() {
         let videos = server.published_videos(published, videos).into_iter();
         let videos = videos.map(|video| PublishedVideo {
-            lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
+            lost_issues: lost.get(&video.video).copied().unwrap_or_default(),
             video,
         });
         shown.push(Playlist {

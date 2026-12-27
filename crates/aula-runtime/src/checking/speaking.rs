@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 use std::collections::HashSet;
+use std::io::ErrorKind;
 use std::panic::resume_unwind;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -22,7 +23,7 @@ use tokio::time::sleep;
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
-use crate::host::{Failure, look, write_first};
+use crate::host::{Failure, write_first};
 use crate::run::State;
 use crate::runner::{in_order, joined};
 use crate::speech_server::{Answer, SpeechServer, Turn};
@@ -35,11 +36,15 @@ pub(super) struct SpeechCache {
 }
 
 impl SpeechCache {
+    /// Whether the speech `hash` is there. The command reads it only later, so this is a use of the file: the job that cleans
+    /// the asset cache keeps it until then.
     fn has(&self, hash: &str) -> Result<bool, Failure> {
         let path = self.folder.join(hash);
-        let found = look(&*self.files, &path, true);
-        let failed = |error| Failure::of_file(&error, &format!("read {}", path.display()));
-        found.map(|found| found.is_some()).map_err(failed)
+        match self.files.mark_used(&path) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(Failure::of_file(&error, &format!("read {}", path.display()))),
+        }
     }
 }
 
@@ -234,4 +239,33 @@ impl Asked {
 
 pub(super) fn narrated_line(done: usize, count: usize) -> String {
     format!("narrated {done}/{count} sentences")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::{self, File, FileTimes};
+    use std::time::{Duration, SystemTime};
+
+    use aula_results::{clean, storage};
+
+    use super::*;
+    use crate::Disk;
+
+    #[test]
+    fn an_old_sentence_that_a_command_found_stays_until_the_command_reads_it() {
+        let asset_cache = tempfile::tempdir().unwrap();
+        let folder = asset_cache.path().join(SPEECH_FOLDER);
+        fs::create_dir(&folder).unwrap();
+        let old = SystemTime::now() - Duration::from_secs(100 * 24 * 60 * 60);
+        for name in ["found", "other"] {
+            let file = File::create(folder.join(name)).unwrap();
+            file.set_times(FileTimes::new().set_accessed(old).set_modified(old)).unwrap();
+        }
+        let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
+        assert!(cache.has("found").unwrap());
+        assert!(!cache.has("none").unwrap());
+        clean(&storage(asset_cache.path()), SystemTime::now(), &aula_results::Disk).unwrap();
+        assert!(cache.folder.join("found").exists());
+        assert!(!cache.folder.join("other").exists());
+    }
 }

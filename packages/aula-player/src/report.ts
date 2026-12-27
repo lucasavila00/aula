@@ -4,10 +4,10 @@
 // and of the browser.
 
 import type { Crash } from "aula-ui/crash";
-import { bugReport as report } from "aula-ui/report";
+import { bugReport } from "aula-ui/report";
 
 /** What the report says. */
-export interface ReportFacts {
+export interface PlayerReportFacts {
   /** The build tag of the page: the aula version and the aula-voice release. */
   tag: string;
   /** The git commit of the build. */
@@ -25,8 +25,8 @@ export interface ReportFacts {
 }
 
 /** The bug report of `facts`, in Markdown. */
-export function bugReport(facts: ReportFacts): string {
-  return report({
+export function playerBugReport(facts: PlayerReportFacts): string {
+  return bugReport({
     facts: [
       ["aula", `${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit}`],
       ["page", facts.url],

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT video, \"commit\" FROM issues WHERE id = $1 AND project = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "video",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issues",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "commit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issues",
+            "name": "commit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "54238b29e3e67ab425d1a394136f9ed8bf12c20f8a990f7b36a292851e4b464a"
+}

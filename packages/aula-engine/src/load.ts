@@ -69,7 +69,7 @@ export interface EngineClient {
 }
 
 /** The capabilities that load the engine: its own files. */
-export type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not

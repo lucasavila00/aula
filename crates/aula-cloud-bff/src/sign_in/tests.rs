@@ -13,7 +13,7 @@ use url::Url;
 
 use super::*;
 use crate::grants::card_url;
-use crate::oauth::sign_ins::{
+use crate::oauth::authorize::tests::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
 };

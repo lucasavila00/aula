@@ -28,12 +28,12 @@ use aula_check::steps::{
 use aula_check::targets::{RunPlan, VideoRun, run_targets, run_videos};
 use aula_check::text::timeline_text;
 use aula_check::types::{
-    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotMusic, VideoOutcome,
+    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotChapter, SnapshotMusic, VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{BuildStep, Command, CommandName};
 use aula_contract::{BuildRoot, Finding, SnapshotVideo};
-use aula_diagnostic::{Diagnostic, Severity, report};
+use aula_diagnostic::{Diagnostic, Location, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, VideoText};
 use aula_site::catalog;
@@ -51,6 +51,7 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
+use crate::load::{FullGraph, Hash, Modules};
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
@@ -65,6 +66,8 @@ pub struct Checking {
     steps: u32,
     pool: Arc<Pool>,
     project: Arc<Project>,
+    /// All the files of the project, for a command whose results other commands can use.
+    graph: Option<FullGraph>,
     files: Arc<dyn Files>,
     version: Arc<str>,
     narrator: Narrator,
@@ -117,7 +120,13 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
 }
 
 /// The scene of a thumbnail, or its findings.
-type Thumbnail = Result<Scene, Vec<Diagnostic>>;
+type Thumbnail = Result<ThumbnailScene, Vec<Diagnostic>>;
+
+/// The scene of a thumbnail, and its module.
+struct ThumbnailScene {
+    scene: Scene,
+    module: Option<String>,
+}
 
 /// A video whose text is read.
 struct Written {
@@ -242,6 +251,7 @@ impl Checking {
             cloud: cloud_of(state, &project),
             page: state.modules.next_to_entry("../web/site").into(),
             project,
+            graph: None,
             printed: Mutex::default(),
         })
     }
@@ -329,8 +339,10 @@ impl Checking {
     /// Draws the thumbnail of the video `id`, and says whether it stopped the engine.
     async fn thumbnail_of(&self, id: &str) -> Result<(Thumbnail, bool), Failed> {
         let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
-        let (ThumbnailDrawn { diagnostics, pictures }, bytes, last) = self.step(&step).await?;
-        Ok((Scene::of(bytes, pictures).ok_or(diagnostics), last))
+        let (ThumbnailDrawn { diagnostics, pictures, module }, bytes, last) =
+            self.step(&step).await?;
+        let scene = Scene::of(bytes, pictures).map(|scene| ThumbnailScene { scene, module });
+        Ok((scene.ok_or(diagnostics), last))
     }
 
     /// Draws the thumbnails of the videos `ids`, and says whether one of them stopped the engine: the next ones then have no
@@ -526,6 +538,38 @@ impl Checking {
         Ok(playlist)
     }
 
+    /// The hashes of the files that each chapter of the video `listed` shows. `said` has their paths, and `thumbnail` is the
+    /// module of the thumbnail.
+    fn shown(
+        &self,
+        project: &ListedProject,
+        listed: &ListedVideo,
+        loaded: &LoadedVideo,
+        thumbnail: Option<&String>,
+        said: &aula_check::types::SnapshotVideo,
+    ) -> Result<Vec<Vec<Hash>>, Failed> {
+        let chapters = loaded.chapters.iter().map(|place| &place.file);
+        let parts = chapters.clone().chain(thumbnail).cloned().collect();
+        let videos = project.videos.iter().map(|video| video.module.clone()).collect();
+        let of = |(module, chapter): (&String, &SnapshotChapter)| {
+            let modules = Modules {
+                chapter: module,
+                video: &listed.module,
+                theme: &self.project.declared.theme_path,
+                parts: &parts,
+                videos: listed.entry_theme.then_some(&videos),
+            };
+            let files = self.graph.as_ref().map(|graph| graph.of_step(&modules));
+            let hash = |path: &String| {
+                let hash = files.as_ref().and_then(|files| files.get(path)?.hash);
+                let name = self.project.name(path).unwrap_or_else(|| path.clone());
+                hash.ok_or_else(|| self.project.named(not_imported(&name, module)).into())
+            };
+            chapter.shown.iter().map(hash).collect()
+        };
+        chapters.zip(&said.chapters).map(of).collect()
+    }
+
     /// Loads the videos of `selected` and checks them at the same time.
     async fn project(&self, scope: &Scope<'_>, json: bool) -> Result<ProjectChecked, Failed> {
         let Scope { given, only, build } = scope;
@@ -565,7 +609,7 @@ impl Checking {
             vec![vec![]; loaded.len()]
         };
         let count = selected.ids.len();
-        let one = async |id: &String, loaded: Loaded, parts, thumbnail: Option<Scene>| {
+        let one = async |id: &String, loaded: Loaded, parts, thumbnail: Option<ThumbnailScene>| {
             let loaded = match loaded {
                 Ok(loaded) => loaded,
                 Err(problems) => return (Err(problems), Vec::new()),
@@ -580,23 +624,29 @@ impl Checking {
                     _ => DrawKeeps::Timeline,
                 };
                 let kept = build.map(|_| loaded.clone());
+                let listed = selected.videos().find(|video| video.id == *id).cloned();
                 let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
                 let ((model, snapshot), text, cues) =
                     made_of(&steps, &self.narrator, video).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
-                let said = snapshot.zip(thumbnail.as_ref());
-                let said = said.map(|((video, mut bytes), thumbnail)| {
-                    bytes.thumbnail.clone_from(&thumbnail.bytes);
-                    snapshot_video(&video, &bytes)
-                });
-                let listed = selected.videos().find(|video| video.id == *id).cloned();
                 let written = listed.zip(kept).zip(thumbnail);
+                let said = snapshot.zip(written.as_ref());
+                let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
+                    bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
+                    let module = thumbnail.module.as_ref();
+                    let files = self.shown(&selected.project, listed, loaded, module, &video)?;
+                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
+                        chapter.files = files;
+                    }
+                    Ok::<_, Failed>(snapshot_video(&video, &bytes))
+                });
+                let said = said.transpose()?;
                 let written = written.map(|((listed, loaded), thumbnail)| Written {
                     listed,
                     loaded,
                     text,
                     cues: Arc::new(cues),
-                    thumbnail,
+                    thumbnail: thumbnail.scene,
                 });
                 Ok((model, said, written))
             });
@@ -658,7 +708,7 @@ impl Checking {
 
     /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder.
     async fn of_command(
-        self,
+        mut self,
         cwd: &str,
         command: &Command,
         cloud: Option<Out>,
@@ -667,6 +717,8 @@ impl Checking {
         if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, fix) {
             return (Err(problem.into()), vec![]);
         }
+        self.graph =
+            needs_all(command).then(|| FullGraph::new(Arc::clone(&self.project.loader.graph)));
         if let Some(out) = cloud {
             let made = guarded(self.build_cloud(command, out)).await;
             return (made, self.take_printed());
@@ -686,6 +738,25 @@ impl Checking {
         });
         (made.await, self.take_printed())
     }
+}
+
+/// Whether `command` reads all the files of the project before its first step. The others read only what they need.
+fn needs_all(command: &Command) -> bool {
+    match command.name {
+        CommandName::Build | CommandName::BuildCloud | CommandName::Export => true,
+        CommandName::Check => command.positional.is_empty() && command.video.is_none(),
+        _ => false,
+    }
+}
+
+/// The error of the file `name`, which a chapter shows and does not import. `module` is that of the chapter.
+fn not_imported(name: &str, module: &str) -> Diagnostic {
+    Diagnostic::error(format!(
+        "the chapter shows {name}, and no import of the chapter, its video or its theme reaches this file"
+    ))
+    .code("asset-not-imported")
+    .at_opt(Some(Location::new(module, 1, 0)))
+    .hint("import the file in the module that shows it")
 }
 
 /// Shows a line of the progress of the command that works for `first`, or with `working` one that says only that the command

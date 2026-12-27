@@ -10,7 +10,7 @@ comes from a Beff parser. There is no code generation.
 | Entry                        | Contents                                                                    |
 | ---------------------------- | --------------------------------------------------------------------------- |
 | `.` (`src/index.ts`)         | `defineApp`, `href`, the types. No React.                                   |
-| `./react` (`src/react.tsx`)  | `InertiaCapability`, `inertia`, `Link`, `useAction`, `navigate`, `resolve`. |
+| `./react` (`src/react.tsx`)  | `InertiaCapability`, `inertia`, `InertiaLink`, `useAction`, `navigate`, `resolve`. |
 
 ## Work on it
 
@@ -18,7 +18,7 @@ comes from a Beff parser. There is no code generation.
   the types of `@inertiajs/core`. It imports no shell and no app. It binds no engine.
 - A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path,
   and only at the end. An action path has only fixed segments.
-- `Link` and `navigate` take a typed link (`to`, `params`, `search`), or the `href` that a server gave as text. They follow
+- `InertiaLink` and `navigate` take a typed link (`to`, `params`, `search`), or the `href` that a server gave as text. They follow
   that text as it is.
 - `inertia().post` ends when the visit ends: Inertia's `router.post` returns nothing, so the
   promise ends in `onFinish`.

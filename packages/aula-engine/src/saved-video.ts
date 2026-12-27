@@ -8,7 +8,7 @@ import type { BedMix } from "./generated/site.ts";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** The exports that a core module needs to take bytes and to tell its error. */
-export interface Staged {
+interface Staged {
   memory: { buffer: ArrayBuffer };
   stage(length: number): number;
   error_ptr(): number;

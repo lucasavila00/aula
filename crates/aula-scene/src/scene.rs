@@ -57,7 +57,7 @@ use std::rc::Rc;
 
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
-use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
+use aula_mobject::declare::{DeclaredKind, DeclaredSegment};
 use aula_mobject::rate::Rate;
 use aula_mobject::{FRAME_HEIGHT, ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_stage::chapter::FPS;
@@ -699,7 +699,7 @@ impl Recording {
     pub(crate) fn segment_of(&mut self, seg: &DeclaredSegment) -> (Kind, Look) {
         let timing = Timing { clock: seg.clock, a: seg.a, b: seg.b, rate: self.rate_id(&seg.rate) };
         let (kind, mut look) = match &seg.kind {
-            Declared::Morph { start, end, from, to, arc } => {
+            DeclaredKind::Morph { start, end, from, to, arc } => {
                 let (mut a, mut b) = (Vec::new(), Vec::new());
                 bez_paths(&start.subpaths, &mut self.pool, &mut a);
                 bez_paths(&end.subpaths, &mut self.pool, &mut b);
@@ -745,7 +745,7 @@ impl Recording {
                 self.give_paths(b);
                 (kind, look_of_style(a, from))
             }
-            Declared::Rotate { path, style, about, angle } => {
+            DeclaredKind::Rotate { path, style, about, angle } => {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 let placed = self.outlines.add(&a);
@@ -760,7 +760,7 @@ impl Recording {
                 };
                 (kind, look_of_style(a, style))
             }
-            Declared::Partial { path, style, window } => {
+            DeclaredKind::Partial { path, style, window } => {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 let kind = Kind::Partial {
@@ -771,7 +771,7 @@ impl Recording {
                 };
                 (kind, look_of_style(a, style))
             }
-            Declared::BorderFill { path, border, fill } => {
+            DeclaredKind::BorderFill { path, border, fill } => {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 let kind = Kind::BorderFill {
@@ -781,7 +781,7 @@ impl Recording {
                 };
                 (kind, look_of_style(a, border))
             }
-            Declared::Along { path, style, route, centre } => {
+            DeclaredKind::Along { path, style, route, centre } => {
                 let (mut a, mut r) = (Vec::new(), Vec::new());
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 bez_paths(&route.subpaths, &mut self.pool, &mut r);

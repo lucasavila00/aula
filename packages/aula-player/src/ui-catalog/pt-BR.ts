@@ -17,6 +17,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     volume: "Volume",
     captions: "Legendas",
     comment: "Comentar",
+    issue: "Nova issue",
     settings: "Configurações",
     fullscreen: "Tela cheia",
     player: "Player",

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tempfile::TempDir;
 use tokio::task::spawn_blocking;
 
-use crate::Failure;
+use crate::BuildFailure;
 
 /// The work folder of a build. The build has it, and also each file step and each program that runs: the last one
 /// removes the folder. So the caller can drop the build at any moment, and does not wait for a file step.
@@ -40,10 +40,13 @@ impl Work {
     /// # Errors
     ///
     /// The failure of the step.
-    pub fn blocking<T, F>(&self, step: F) -> impl Future<Output = Result<T, Failure>> + use<T, F>
+    pub fn blocking<T, F>(
+        &self,
+        step: F,
+    ) -> impl Future<Output = Result<T, BuildFailure>> + use<T, F>
     where
         T: Send + 'static,
-        F: FnOnce() -> Result<T, Failure> + Send + 'static,
+        F: FnOnce() -> Result<T, BuildFailure> + Send + 'static,
     {
         let folder = self.folder.clone();
         let step = spawn_blocking(move || {
@@ -51,6 +54,6 @@ impl Work {
             drop(folder);
             made
         });
-        async { step.await.map_err(Failure::stopped)? }
+        async { step.await.map_err(BuildFailure::stopped)? }
     }
 }

@@ -39,7 +39,7 @@ import { problemOf, type SavedTimeline, savedTimeline, SavedVideo, stage } from 
 export const { OP } = engineConstants;
 
 /** One picture of a scene: its size in pixels. */
-export interface PictureInfo {
+interface PictureInfo {
   width: number;
   height: number;
 }

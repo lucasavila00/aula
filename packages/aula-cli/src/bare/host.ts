@@ -26,7 +26,7 @@ interface Project {
 }
 export type ProjectCapability = Capability<"project", Project>;
 
-export interface Host {
+export interface IsolateHost {
   readonly project: Project;
   /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
   readonly highlight: Highlight;

@@ -63,6 +63,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
 | `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
+| `P/issues`                                                                | The issues of the videos: the open ones, or the closed ones               |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/commit/<commit>/videos/<video>`                                        | A video of the latest passed build of a commit                            |
@@ -109,7 +110,7 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 
 | Link | A person who is signed in | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
 | --- | --- | --- | --- | --- |
-| `/v/<link id>` | The page of the app: the player, the comments, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
+| `/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
 | `/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
 | `P`, `P/playlists/<playlist>` | The page of the app | The sign-in | The sign-in | The published videos |
 | Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |
@@ -120,7 +121,7 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 
 ### The player in a page of another site
 
-`<app>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no comment button. The page is of the version that is published when it loads. **Share** gives the code:
+`<app>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no write button. The page is of the version that is published when it loads. **Share** gives the code:
 
 ```html
 <iframe src="https://videos.example.com/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>

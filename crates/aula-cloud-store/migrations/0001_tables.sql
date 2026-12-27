@@ -145,7 +145,7 @@ CREATE TABLE builds (
 CREATE INDEX builds_commit ON builds ("commit", n);
 CREATE INDEX builds_site ON builds (site);
 
--- One row for each MP4 file that a person asked for. The row of its job has who asked, its project, its state and its times.
+-- One row for each MP4 file that the server makes. Equal requests have one row while it waits, runs or has its file. The row of its job has who asked, its project, its state and its times.
 CREATE TABLE exports (
   -- A UUID. The file is the object `exports/<id>.mp4`.
   id TEXT PRIMARY KEY,
@@ -159,6 +159,8 @@ CREATE TABLE exports (
   height BIGINT NOT NULL CHECK (height IN (720, 1080)),
   fps BIGINT NOT NULL CHECK (fps IN (30, 60)),
   captions TEXT NOT NULL CHECK (captions IN ('track', 'picture', 'off')),
+  -- The hash of the project and of all that decides the bytes of the file. NULL: a newer row took its place.
+  content TEXT UNIQUE,
   asked_at TIMESTAMPTZ NOT NULL,
   -- The bytes of the file, and the end of its time. NULL: the job did not make the file.
   size BIGINT,
@@ -209,8 +211,8 @@ CREATE TABLE versions (
   FOREIGN KEY (project, draft) REFERENCES drafts (project, branch)
 );
 
--- The comments on the videos. An open comment has closed_at NULL.
-CREATE TABLE comments (
+-- The issues on the videos. An open issue has closed_at NULL.
+CREATE TABLE issues (
   -- A UUID.
   id TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects (id),
@@ -231,25 +233,25 @@ CREATE TABLE comments (
   closed_text TEXT,
   closed_in TEXT,
   closed_at TIMESTAMPTZ,
-  -- NULL for a comment that is not archived. No list shows an archived comment.
+  -- NULL for an issue that is not archived. No list shows an archived issue.
   archived_at TIMESTAMPTZ,
-  -- For the reference of `fixes`: a draft fixes only comments of its project.
+  -- For the reference of `fixes`: a draft fixes only issues of its project.
   UNIQUE (id, project),
   FOREIGN KEY (project, closed_in) REFERENCES versions (project, "commit"),
-  -- A closed comment has a person or a version, and a person gives a text.
+  -- A closed issue has a person or a version, and a person gives a text.
   CHECK (num_nonnulls(closed_by, closed_in) = num_nonnulls(closed_at)),
   CHECK ((closed_by IS NULL) = (closed_text IS NULL))
 );
-CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL AND archived_at IS NULL;
+CREATE INDEX issues_open ON issues (project) WHERE closed_at IS NULL AND archived_at IS NULL;
 
--- The comments that each draft fixes: its publish closes them.
+-- The issues that each draft fixes: its publish closes them.
 CREATE TABLE fixes (
   project TEXT NOT NULL,
   branch TEXT NOT NULL,
-  comment TEXT NOT NULL,
-  PRIMARY KEY (project, branch, comment),
+  issue TEXT NOT NULL,
+  PRIMARY KEY (project, branch, issue),
   FOREIGN KEY (project, branch) REFERENCES drafts (project, branch),
-  FOREIGN KEY (comment, project) REFERENCES comments (id, project)
+  FOREIGN KEY (issue, project) REFERENCES issues (id, project)
 );
 
 -- The threads of the drafts. An open thread stops the publish of its draft.

@@ -22,11 +22,12 @@ import {
   wrong,
   wrap,
 } from "./engine.ts";
-import type { Color, Point as EnginePoint, RawMobject } from "aula-engine";
+import type * as aulaEngine from "aula-engine";
+import type { Color, MobjectHandle } from "aula-engine";
 import { type ParsableManimColor, type Rgba, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
 
 /** A point: `[x, y]`. `m.Point(location)` is also Manim's one-point cloud. */
-export type Point = EnginePoint;
+export type Point = aulaEngine.Point;
 
 /** Frame units of one pixel of the frame. */
 const PIXEL = FRAME_WIDTH / PIXEL_WIDTH;
@@ -323,7 +324,7 @@ export interface PMobjectOptions {
   color?: ParsableManimColor | null | undefined;
 }
 
-function makeCloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
+function makeCloud<T extends PMobjectMobject>(make: (h: MobjectHandle) => T, opts: PMobjectOptions, width: number): T {
   const c = make(engine().vGroup([]));
   c.color = opts.color == null ? ink() : rgbaToColor(colorToRgba(opts.color));
   return c.setStrokeWidth(opts.strokeWidth ?? width, false);

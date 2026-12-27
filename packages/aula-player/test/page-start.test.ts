@@ -29,7 +29,7 @@ const pageWith = (text: string | null | undefined) => ({
 });
 
 test("the page of a host has its start in the element aula-start, and a page of a static site has none", () => {
-  const lite = { ...START, comment: true, fills: true };
+  const lite = { ...START, takes: "issue", fills: true };
   expect(hostStart(pageWith(JSON.stringify(lite)))).toEqual(lite);
   expect(hostStart(pageWith(null))).toBeNull();
 });

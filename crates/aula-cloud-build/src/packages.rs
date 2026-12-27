@@ -17,7 +17,7 @@ use url::Url;
 use crate::registry;
 use crate::source::json;
 use crate::steps::within;
-use crate::{Failure, Install, REGISTRY, Say, Step, Work};
+use crate::{BuildFailure, Install, REGISTRY, Say, Step, Work};
 
 /// The most time of the install.
 const TIME: Duration = Duration::from_secs(90);
@@ -82,11 +82,11 @@ pub async fn install(
     work: &Work,
     project: &Path,
     say: Say<'_>,
-) -> Result<(), Failure> {
+) -> Result<(), BuildFailure> {
     let archives = work.path().join("packages");
     let (registry, from, folder) = (install.registry.clone(), project.to_owned(), archives.clone());
     let tarballs = work.blocking(move || {
-        let tarballs = tarballs(&registry, &from).map_err(Failure::failed)?;
+        let tarballs = tarballs(&registry, &from).map_err(BuildFailure::failed)?;
         // The commit can have the folder, or a link in its place.
         let modules = from.join("node_modules");
         if modules.symlink_metadata().is_ok() {
@@ -183,13 +183,13 @@ async fn one(
     tarball: Tarball,
     archive: PathBuf,
     project: &Path,
-) -> Result<String, Failure> {
+) -> Result<String, BuildFailure> {
     let Tarball { folder, url, integrity } = tarball;
     registry::tarball(install, &url, integrity, &folder, &archive).await?;
     let to = project.join(&folder);
     let unpacked = work.blocking(move || {
         let unpacked = unpack(&archive, &to).and_then(|()| fs::remove_file(&archive));
-        unpacked.map_err(|error| Failure::failed(format!("{folder}: {error}")))?;
+        unpacked.map_err(|error| BuildFailure::failed(format!("{folder}: {error}")))?;
         Ok(folder)
     });
     unpacked.await

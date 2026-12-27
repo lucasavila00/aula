@@ -5,7 +5,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::view::{View, head};
+use super::view::{View, page_head};
 use crate::levels::Allowed;
 
 pub async fn narration_urls(
@@ -26,5 +26,5 @@ pub async fn narration_urls_page(
 ) -> Result<NarrationUrlsProps, Reply> {
     let urls = view.server.narration_urls(allowed, cursor).await?;
     let urls = urls.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    Ok(NarrationUrlsProps { bar: view.bar_of_home(), head: head(&["Narration URLs"]), urls })
+    Ok(NarrationUrlsProps { bar: view.bar_of_home(), head: page_head(&["Narration URLs"]), urls })
 }

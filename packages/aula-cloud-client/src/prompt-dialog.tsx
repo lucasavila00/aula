@@ -1,4 +1,4 @@
-// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of a comment, and of a thread of a
+// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of an issue, and of a thread of a
 // draft.
 import type { Capabilities } from "@beff/diy";
 import { Button, LayerDialog, Text } from "@cloudflare/kumo";
@@ -55,7 +55,7 @@ export function PromptDialog({
 /** The look of **Ask agent** at each place with text. */
 const PLACES = { page: "primary", card: "ghost" } as const;
 
-/** The action **Ask agent** of a comment, of a thread or of a build, with the dialog of its prompt. */
+/** The action **Ask agent** of an issue, of a thread or of a build, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,

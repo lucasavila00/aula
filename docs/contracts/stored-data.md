@@ -29,10 +29,22 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. | Yes. The builds make it again. |
+| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. The server [removes the old ones](#the-size-of-the-asset-cache). | Yes. The builds make it again. |
 | `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build and of each export. | When the server is stopped. |
+
+### The size of the asset cache
+
+The git + build server cleans these folders of `cache/` every 10 minutes. First it removes each file that nobody used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. The next build makes a file again when it needs it.
+
+| Folder | A file goes after | The largest size |
+| --- | --- | --- |
+| `aula-speech/` | 90 days | 10 GB |
+| `aula-times/` | 30 days | 500 MB |
+| `aula-measured/` | 30 days | 500 MB |
+
+A file with a use in the last 2 days always stays, also when its folder is too large. The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
 ## The database
 
@@ -44,7 +56,7 @@ From aula v1, a text that a column has never changes: for example the values of 
 
 ### `people`
 
-One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, comments and activity.
+One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, issues, comments and activity.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -181,7 +193,7 @@ The number `n` is unique for each project and commit: the build id has the three
 
 ### `exports`
 
-One row for each request for the MP4 file of a video. Each request has its own file, also when two requests are equal. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
+One row for each MP4 file of a video that a person asked for. An equal request gets the same row while its job waits or runs, and while the file is there. After a failure, a stop or the end of the file, an equal request makes a new row. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -193,7 +205,8 @@ One row for each request for the MP4 file of a video. Each request has its own f
 | `height` | `BIGINT` | No | 720 or 1080. |
 | `fps` | `BIGINT` | No | 30 or 60. |
 | `captions` | `TEXT` | No | `track`, `picture` or `off`. |
-| `asked_at` | `TIMESTAMPTZ` | No | The time of the request. |
+| `content` | `TEXT`, unique | Yes | The SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. It is null when a newer row took its place. |
+| `asked_at` | `TIMESTAMPTZ` | No | The time of the first request. |
 | `size` | `BIGINT` | Yes | The bytes of the file. It is null before the file is there. |
 | `expires_at` | `TIMESTAMPTZ` | Yes | The end of the 7 days of the file. It is null when `size` is null. |
 
@@ -248,9 +261,9 @@ The site of a version is that of the build of its commit that passed. The page o
 
 From aula v1, `drafts` and `versions` get only new columns that can be absent.
 
-### `comments`
+### `issues`
 
-One row for each comment on a video. A row is never deleted.
+One row for each issue on a published video. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -264,32 +277,32 @@ One row for each comment on a video. A row is never deleted.
 | `text` | `TEXT` | No | What the person wrote. It is not empty, and has 10,000 characters or less. |
 | `created_by` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
-| `created_at` | `TIMESTAMPTZ` | No | The time of the comment. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the issue. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person who closed it. It is null when a publish closed it. |
-| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment, with the same rule as `text`. It is null when a publish closed it, because the draft is then the answer. |
+| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the issue, with the same rule as `text`. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT`, foreign key of `versions` with `project` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
-| `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the comment is open. |
-| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the comment. It is null for each other comment. |
+| `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the issue is open. |
+| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the issue that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the issue. It is null for each other issue. |
 
-Index `comments_open` on `project`, for the rows where `closed_at` and `archived_at` are null.
+Index `issues_open` on `project`, for the rows where `closed_at` and `archived_at` are null.
 
-The database does not have the place where a comment shows. aula-cloud finds it each time, in the text file of the video in the version that it shows:
+The database does not have the place where an issue shows. aula-cloud finds it each time, in the text file of the video in the version that it shows:
 
 1. It looks for a paragraph with the same text in the chapter `chapter`, then in the other chapters of the video.
 2. If more than one paragraph has the text, it takes the one with the closest number. If two are as close, it takes the first.
-3. If no paragraph has the text, the comment stays open. It is first in the list below the video, with its old paragraph, and the video gets a warning on the page of the project.
+3. If no paragraph has the text, the issue stays open. It is first in the list below the video, with its old paragraph, and the video gets a warning on the page of the project. The tab Issues says that the sentence is gone.
 
 ### `fixes`
 
-One row for each comment in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open comments of its list, in the transaction that writes the build of `main`. Two drafts can have the same comment.
+One row for each issue in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open issues of its list, in the transaction that writes the build of `main`. Two drafts can have the same issue.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `project` | `TEXT` | No | `<project>` |
 | `branch` | `TEXT`, foreign key of `drafts` with `project` | No | `<draft>` |
-| `comment` | `TEXT`, foreign key of `comments` with `project` | No | The id of the comment: one of the project. |
+| `issue` | `TEXT`, foreign key of `issues` with `project` | No | The id of the issue: one of the project. |
 
-The primary key is (`project`, `branch`, `comment`).
+The primary key is (`project`, `branch`, `issue`).
 
 ### `draft_threads`
 

@@ -83,7 +83,7 @@ export type PageEntry = EntryParts &
       }
     | {
         page: "lite";
-        /** The card around the page, when it takes a comment. */
+        /** The card around the page, when a person can write in it. */
         card: Card | null | undefined;
       }
   );

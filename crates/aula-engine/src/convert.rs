@@ -14,7 +14,7 @@ use crate::bindings::aula::engine::types::{
 use crate::bindings::exports::aula::engine::engine as w;
 use crate::bindings::exports::aula::engine::engine::{
     ArrowFact, CameraFact, Narration, NarrationCue, NarrationSentence, NarrationWord, PictureFact,
-    Rect as BoxRecord, RegionFact, StageFacts, TextFact,
+    Rect, RegionFact, StageFacts, TextFact,
 };
 
 /// An error with `message`, `hint` and a stable `code`.
@@ -148,12 +148,12 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
 }
 
 /// The WIT form of a box.
-pub(crate) fn wit_box(b: &aula_stage::Bounds) -> BoxRecord {
-    BoxRecord { low: (b.low[0], b.low[1]), high: (b.high[0], b.high[1]) }
+pub(crate) fn wit_box(b: &aula_stage::Bounds) -> Rect {
+    Rect { low: (b.low[0], b.low[1]), high: (b.high[0], b.high[1]) }
 }
 
 /// The engine form of a WIT box.
-pub(crate) fn bounds(b: &BoxRecord) -> aula_stage::Bounds {
+pub(crate) fn bounds(b: &Rect) -> aula_stage::Bounds {
     aula_stage::Bounds { low: [b.low.0, b.low.1], high: [b.high.0, b.high.1] }
 }
 
@@ -603,11 +603,11 @@ impl From<crate::bindings::aula::engine::types::NarrationLanguage>
     for aula_contract::NarrationLanguage
 {
     fn from(language: crate::bindings::aula::engine::types::NarrationLanguage) -> Self {
-        use crate::bindings::aula::engine::types::NarrationLanguage as Wit;
+        use crate::bindings::aula::engine::types;
         match language {
-            Wit::En => Self::En,
-            Wit::PtBr => Self::PtBr,
-            Wit::Es => Self::Es,
+            types::NarrationLanguage::En => Self::En,
+            types::NarrationLanguage::PtBr => Self::PtBr,
+            types::NarrationLanguage::Es => Self::Es,
         }
     }
 }
@@ -616,11 +616,10 @@ impl From<aula_contract::NarrationLanguage>
     for crate::bindings::aula::engine::types::NarrationLanguage
 {
     fn from(language: aula_contract::NarrationLanguage) -> Self {
-        use aula_contract::NarrationLanguage as Site;
         match language {
-            Site::En => Self::En,
-            Site::PtBr => Self::PtBr,
-            Site::Es => Self::Es,
+            aula_contract::NarrationLanguage::En => Self::En,
+            aula_contract::NarrationLanguage::PtBr => Self::PtBr,
+            aula_contract::NarrationLanguage::Es => Self::Es,
         }
     }
 }

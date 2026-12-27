@@ -20,7 +20,7 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, View, drafts_href, head, missing, project_href};
+use super::view::{Passed, View, drafts_href, missing, page_head, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::server::Server;
@@ -76,7 +76,7 @@ async fn page(
         None => view.server.published_videos(&shown, videos),
     };
     Ok(PlaylistProps {
-        head: head(&[&playlist.title, &project.name]),
+        head: page_head(&[&playlist.title, &project.name]),
         bar: bar_of(view, &project, &shown.build, commit).await?,
         title: playlist.title.clone(),
         description: playlist.description.clone(),

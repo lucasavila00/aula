@@ -1,4 +1,4 @@
-// The React helpers: Link, useAction and resolve, with a fake inertia capability that records
+// The React helpers: InertiaLink, useAction and resolve, with a fake inertia capability that records
 // its calls.
 import type { Capabilities } from "@beff/diy";
 import { createElement, type ReactNode } from "react";
@@ -7,7 +7,15 @@ import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
 import type { BodyOf } from "../src/index.ts";
-import { type Inertia, type InertiaCapability, inertia, Link, resolve, type Router, useAction } from "../src/react.tsx";
+import {
+  type Inertia,
+  type InertiaCapability,
+  inertia,
+  InertiaLink,
+  resolve,
+  type InertiaRouter,
+  useAction,
+} from "../src/react.tsx";
 
 import { app } from "./app.ts";
 
@@ -45,7 +53,7 @@ function fakeBag(): {
   };
 }
 
-test("Link has the href of the link, and a plain click is one visit", () => {
+test("InertiaLink has the href of the link, and a plain click is one visit", () => {
   const fake = fakeBag();
   const box = document.createElement("div");
   document.body.append(box);
@@ -53,7 +61,7 @@ test("Link has the href of the link, and a plain click is one visit", () => {
   flushSync(() => {
     root.render(
       createElement(
-        Link<AppDecl>,
+        InertiaLink<AppDecl>,
         {
           capabilities: fake.capabilities,
           to: "/projects/{project}/drafts/{...branch}",
@@ -75,14 +83,14 @@ test("Link has the href of the link, and a plain click is one visit", () => {
   box.remove();
 });
 
-test("Link follows a link of the server as it is", () => {
+test("InertiaLink follows a link of the server as it is", () => {
   const fake = fakeBag();
   const box = document.createElement("div");
   document.body.append(box);
   const root = createRoot(box);
   const link = "/projects/maths/jobs/@abc/a%20b/3?at=%40one";
   flushSync(() => {
-    root.render(createElement(Link<AppDecl>, { capabilities: fake.capabilities, href: link }, "Job"));
+    root.render(createElement(InertiaLink<AppDecl>, { capabilities: fake.capabilities, href: link }, "Job"));
   });
   const anchor = box.querySelector("a");
   expect(anchor?.getAttribute("href")).toBe(link);
@@ -142,7 +150,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
 test("useAction over Inertia's router stays pending until the visit finishes", async () => {
   // Inertia's `router.post` returns at once: the visit ends later, in `onFinish`.
   const posts: { url: string | null | undefined; data: unknown; preserveScroll: unknown; finish: () => void }[] = [];
-  const router: Router = {
+  const router: InertiaRouter = {
     visit: () => {},
     post: (url, data, options) => {
       posts.push({

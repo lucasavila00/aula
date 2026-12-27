@@ -58,12 +58,12 @@ pub struct Report {
     /// The warnings of the check. A build that failed after its check has them too.
     pub warnings: Vec<Finding>,
     /// What it made, or why it made nothing.
-    pub result: Result<Site, Failure>,
+    pub result: Result<Site, BuildFailure>,
 }
 
 /// Why there is no site.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Failure {
+pub struct BuildFailure {
     /// Who can fix it.
     pub state: State,
     /// The errors of the check, or one error with the text of the step that failed.
@@ -81,7 +81,7 @@ pub enum State {
     Stopped,
 }
 
-impl Failure {
+impl BuildFailure {
     /// A failure of the project.
     pub fn failed(errors: impl Into<String>) -> Self {
         Self::check(vec![Finding::text(errors)])
@@ -109,7 +109,7 @@ impl Failure {
 }
 
 /// The text of each error, on lines of its own.
-impl fmt::Display for Failure {
+impl fmt::Display for BuildFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&text(&self.errors))
     }
@@ -122,7 +122,7 @@ pub fn text(errors: &[Finding]) -> String {
 }
 
 /// An error of the system is not one of the project.
-impl From<io::Error> for Failure {
+impl From<io::Error> for BuildFailure {
     fn from(error: io::Error) -> Self {
         Self::stopped(error)
     }
@@ -132,8 +132,8 @@ impl From<io::Error> for Failure {
 pub(crate) async fn within<T>(
     step: Step,
     most: Duration,
-    work: impl Future<Output = Result<T, Failure>>,
-) -> Result<T, Failure> {
-    let late = |_| Failure::stopped(format!("{} took more than {most:?}", step.name()));
+    work: impl Future<Output = Result<T, BuildFailure>>,
+) -> Result<T, BuildFailure> {
+    let late = |_| BuildFailure::stopped(format!("{} took more than {most:?}", step.name()));
     tokio::time::timeout(most, work).await.map_err(late)?
 }

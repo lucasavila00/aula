@@ -5,7 +5,7 @@
 //! | `/v/<link id>` | The published video | A person, and a stranger when the project is public (`strangers.rs`) |
 //! | `/projects/<address>/commit/<commit>/videos/<video>` | The video of the build of a commit | A person |
 //!
-//! A person gets the page of the app, with the comments. A stranger gets a page with its own data type, which has only
+//! A person gets the page of the app, with the issues. A stranger gets a page with its own data type, which has only
 //! what anyone can see.
 //!
 //! `?at=<chapter id>.<number>` is the paragraph where the video starts, and `?at=<chapter id>` is the start of the
@@ -24,11 +24,11 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::changes::base_of;
 use super::playlist::{bar_of, playlist_of, shown_build};
-use super::view::{Passed, View, bar_of_stranger, head, missing};
+use super::view::{Passed, View, bar_of_stranger, missing, page_head};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
-use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::embed::code;
+use crate::issues::{ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::levels::Reader;
 use crate::server::Server;
 use crate::strangers::Opened;
@@ -189,7 +189,7 @@ async fn page_of_stranger(
     })
 }
 
-/// The page of a person, with the page `shown` of its closed comments.
+/// The page of a person, with the page `shown` of its closed issues.
 pub async fn video_page(
     view: &View,
     asked: &VideoAt,
@@ -211,13 +211,13 @@ pub async fn video_page(
         Some(_) => server.store.draft(&project.id, &build.branch).await?,
         None => None,
     };
-    let takes_comment = takes(project, row.as_ref()).writes();
+    let takes = takes(project, row.as_ref()).writing();
     let draft = row.as_ref().map(|draft| draft.branch.clone());
     let threads = match &draft {
         Some(branch) => server.threads(&project.id, branch).await?,
         None => Vec::new(),
     };
-    let (comments, draft_comments) = match (&draft, commit) {
+    let (issues, draft_issues) = match (&draft, commit) {
         (Some(branch), Some(commit)) => {
             let versions = server.store.versions(&project.id).await?;
             let base = base_of(server, project, &versions, commit).await?;
@@ -226,15 +226,15 @@ pub async fn video_page(
             let before = &server.before(project, &base, published).await?;
             let of =
                 DraftSaid { branch, commit, version: version.as_ref(), site: Some(&site), before };
-            (Vec::new(), server.draft_comments(project, &of, Some(video)).await?)
+            (Vec::new(), server.draft_issues(project, &of, Some(video)).await?)
         }
-        _ => (server.comments_of_video(&project.id, &said).await?, Vec::new()),
+        _ => (server.issues_of_video(&project.id, &said).await?, Vec::new()),
     };
-    let closed = server.closed_comments(project, ClosedOf::Video(&said), shown).await?;
+    let closed = server.closed_issues(project, &said, shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let shared = commit.is_none() && project.archived.is_none();
     Ok(VideoProps {
-        head: head(&[&known.title, &project.name]),
+        head: page_head(&[&known.title, &project.name]),
         address: address.to_string(),
         commit: build.commit.clone(),
         video: video.clone(),
@@ -243,12 +243,12 @@ pub async fn video_page(
         playlist: playlist.map(|(playlist, _)| playlist),
         share: shared.then(|| share_of(server, project, known)),
         paragraphs: paragraphs_of(&said),
-        comments,
-        draft_comments,
+        issues,
+        draft_issues,
         closed,
         link: href.clone(),
         threads,
-        takes_comment,
+        takes,
         draft,
         bar,
     })

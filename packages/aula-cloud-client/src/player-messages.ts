@@ -1,7 +1,7 @@
 // The messages between the web app and the player in the frame of a video page
-// (docs/contracts/build-play.md). The web app sends its mode, light or dark, if it takes a comment, and the
+// (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, and the
 // paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do three things: ask the
-// server if it has a new version of the web app, open the dialog of a comment on a paragraph that the page
+// server if it has a new version of the web app, open the dialog of an issue or of a comment on a paragraph that the page
 // knows, and choose the voice whose times the page shows.
 
 import {
@@ -10,6 +10,7 @@ import {
   type PlayerMessage,
   readPlayerMessage,
   type Paragraph,
+  type Writing,
 } from "aula-engine/contract";
 
 import type { AskVersion } from "./new-version.ts";
@@ -28,8 +29,8 @@ const send = (frame: HTMLIFrameElement, message: PageMessage): void =>
 /** Tells the player in `frame` the mode of the page. */
 export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void => send(frame, { type: "aula-mode", mode });
 
-/** Tells the player in `frame` that the page takes a comment on its video. */
-export const sendTakesComment = (frame: HTMLIFrameElement): void => send(frame, { type: "aula-takes-comment" });
+/** Tells the player in `frame` what a person can write on its video. */
+export const sendTakes = (frame: HTMLIFrameElement, what: Writing): void => send(frame, { type: "aula-takes", what });
 
 /** Moves the player of `document` to the paragraph `at`. */
 export function goTo(document: Document, at: Paragraph): void {
@@ -60,8 +61,8 @@ export function playerMessage(
 
 /** What the page does with the messages of its player. */
 export interface PlayerHeard {
-  /** A person pressed the comment button in the paragraph `at`. */
-  readonly onComment: (at: Paragraph) => void;
+  /** A person pressed the write button in the paragraph `at`. */
+  readonly onWrite: (at: Paragraph) => void;
   /** The player has this voice now. */
   readonly onNarrator: (narrator: string) => void;
 }
@@ -72,7 +73,7 @@ export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => voi
   const window = frame.ownerDocument.defaultView;
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
-    if (message?.type === "aula-comment") page.onComment(message.at);
+    if (message?.type === "aula-write") page.onWrite(message.at);
     if (message?.type === "aula-narrator") page.onNarrator(message.narrator);
   };
   window?.addEventListener("message", heard);

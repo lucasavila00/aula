@@ -184,8 +184,8 @@ code is faster: it uses the wide instructions of the CPU and one thread for each
 A command first gets the model files that it needs, as each other hosted file.
 
 The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-not: `aula-speech/`, `aula-measured/` and `aula-times/`. [The cores and the memory](#the-cores-and-the-memory) decide how many
-sentences run at the same time.
+not: `aula-speech/`, `aula-measured/` and `aula-times/`. `aula-results` cleans these folders.
+[The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
 
 All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for

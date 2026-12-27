@@ -1,4 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
+import * as timers from "node:timers/promises";
 
 import { expect } from "@playwright/test";
 
@@ -72,7 +72,10 @@ test("a video plays when the HTTP cache has the second part of a sound and not t
     () => "http://localhost",
     () => true,
     // The player asks for the second part while the answer of the first waits.
-    { head: 0, rest: ({ file, first }) => (file === sound && first === 0 ? delay(500) : Promise.resolve()) },
+    {
+      head: 0,
+      rest: ({ file, first }) => (file === sound && first === 0 ? timers.setTimeout(500) : Promise.resolve()),
+    },
   );
   await page.goto(`${media.url}aula-npm/player.json`);
   const size = await page.evaluate(

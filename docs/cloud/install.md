@@ -353,6 +353,10 @@ The two volumes are of the git + build server. It runs as the user 1000. A Docke
 
 Only one git + build server can use the volumes. A second one on the same `data` does not start.
 
+### The size of the volume `builds`
+
+The server removes the speech and the times that no build used for a long time. They take 11 GB at most ([the numbers](../contracts/stored-data.md#the-size-of-the-asset-cache)). It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+
 ### The cost of a lost volume
 
 aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-two-access-levels.md#a-narration-url), and keeps its sound in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again.

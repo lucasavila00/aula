@@ -89,7 +89,7 @@ impl Animation for BorderThenFill {
                 };
                 let token = match clock {
                     Some(clock) if crate::declare::drawable(&m, &path) => {
-                        let kind = crate::declare::Kind::BorderFill {
+                        let kind = crate::declare::DeclaredKind::BorderFill {
                             path: path.clone(),
                             border: self.border(&style),
                             fill: style,
@@ -324,7 +324,7 @@ impl Animation for PassingFlash {
                 let path = m.node().path.clone();
                 let token = match clock {
                     Some(clock) if crate::declare::drawable(&m, &path) => {
-                        let kind = crate::declare::Kind::Partial {
+                        let kind = crate::declare::DeclaredKind::Partial {
                             path: path.clone(),
                             style: m.style(),
                             window,

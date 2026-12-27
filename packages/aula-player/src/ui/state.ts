@@ -437,7 +437,7 @@ export interface Step {
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
  * its default, the menu closed, and no voice to pick. */
-export function start(language: NarrationLanguage, page: PlayerPage, hostMode: boolean, speaks: boolean): UiState {
+export function startState(language: NarrationLanguage, page: PlayerPage, hostMode: boolean, speaks: boolean): UiState {
   return {
     menu: { open: false },
     settings: {

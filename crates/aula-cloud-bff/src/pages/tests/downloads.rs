@@ -15,17 +15,25 @@ fn text(answer: &Value) -> &str {
     answer["content"][0]["text"].as_str().unwrap()
 }
 
+/// The id of the file in an answer of the tool.
+fn id_of(answer: &Value) -> String {
+    let (_, id) = text(answer).split_once("the file ").unwrap();
+    id.split(' ').next().unwrap().to_owned()
+}
+
 impl Install {
     /// The agent of Ana asks for a file of the published video: its id.
     async fn asks(&self) -> String {
-        let asked = self.tool("export", json!({ "address": "finance", "video": "bonds" })).await;
-        assert_ne!(asked["isError"], true, "{asked}");
-        self.newest_file().await
+        self.asks_for(json!({})).await
     }
 
-    async fn newest_file(&self) -> String {
-        let id = "SELECT id FROM exports ORDER BY asked_at DESC LIMIT 1";
-        sqlx::query_scalar(id).fetch_one(&self.server.store.database).await.unwrap()
+    /// The agent of Ana asks for a file of the video Bonds with `options`: its id.
+    async fn asks_for(&self, options: Value) -> String {
+        let mut input = json!({ "address": "finance", "video": "bonds" });
+        input.as_object_mut().unwrap().extend(options.as_object().unwrap().clone());
+        let asked = self.tool("export", input).await;
+        assert_ne!(asked["isError"], true, "{asked}");
+        id_of(&asked)
     }
 
     /// Ends the work on each file as the queue does, and gives the file `id` its bytes.
@@ -152,7 +160,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     };
     install.sql("UPDATE exports SET expires_at = now() - interval '1 second'").await;
     expired().await;
+    // An equal request then makes a new file.
     let other = install.asks().await;
+    assert_ne!(other, id);
     install.sql("UPDATE jobs SET state = 'passed', ended_at = now() WHERE kind = 'export'; UPDATE exports SET size = 1, expires_at = '2255-01-01'").await;
     assert_eq!(install.files(&format!("?file={other}")).await[0]["state"]["kind"], "expired");
 }
@@ -240,7 +250,7 @@ async fn a_request_that_is_wrong_makes_no_file() {
         input
     };
     let gives_one =
-        "export refused: give video for a new file, or id for the state of a file, one of the two";
+        "export refused: give video for a file, or id for the state of a file, one of the two";
     let refused = [
         (with(json!({ "height": 1440 })), NO_4K.to_owned()),
         (with(json!({ "height": 2160 })), NO_4K.to_owned()),
@@ -286,7 +296,7 @@ async fn a_request_that_is_wrong_makes_no_file() {
     let asked = install.tool("export", with(options)).await;
     let of = "(\"Bonds\", second, Dora, 720p, 30 fps, captions in the picture)";
     assert!(text(&asked).contains(of), "{asked}");
-    let first = install.newest_file().await;
+    let first = id_of(&asked);
     let second = install.asks().await;
     let ids = |files: Vec<Value>| -> Vec<_> {
         files.iter().map(|file| file["id"].as_str().unwrap().to_owned()).collect()
@@ -303,12 +313,78 @@ async fn a_request_that_is_wrong_makes_no_file() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn equal_requests_have_one_file() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    let jobs = async || -> i64 {
+        let count = "SELECT COUNT(*) FROM jobs WHERE kind = 'export'";
+        sqlx::query_scalar(count).fetch_one(&install.server.store.database).await.unwrap()
+    };
+    // The draft has the same video as the published version.
+    let play = install.plays_with("bonds", &json!({}), &json!({})).await;
+    for commit in [&finance.main, &finance.draft] {
+        let edit = |site: &mut SiteFile| site.videos[0].play.clone_from(&play);
+        install.edits_site(commit, edit).await;
+    }
+    let of_draft = || json!({ "commit": finance.draft });
+
+    // At the same time, then while the work waits, runs, and when the file is there.
+    let (id, other) = tokio::join!(install.asks(), install.asks_for(of_draft()));
+    assert_eq!(id, other);
+    assert_eq!(install.asks().await, id);
+    install
+        .sql("UPDATE jobs SET state = 'running', started_at = now() WHERE kind = 'export'")
+        .await;
+    assert_eq!(install.asks().await, id);
+    install.makes_file(&id).await;
+    assert_eq!(install.asks_for(of_draft()).await, id);
+    assert_eq!(jobs().await, 1);
+    // The activity shows the five requests as one row, because they are the same action.
+    let asked = install.newest_action().await;
+    let text = asked["text"].as_str().unwrap();
+    assert!(text.starts_with("asked for the MP4 file of the video Bonds"), "{text}");
+    assert_eq!(asked["times"], 5);
+
+    // Each option, another video and another version of aula make another file.
+    let mut ids = vec![id.clone()];
+    for other in [
+        json!({ "narrator": "dora" }),
+        json!({ "height": 720 }),
+        json!({ "fps": 30 }),
+        json!({ "captions": "off" }),
+        json!({ "video": "loans" }),
+    ] {
+        ids.push(install.asks_for(other).await);
+    }
+    let play = install.plays_with("bonds", &json!({ "nova": {} }), &json!({})).await;
+    let edit = |site: &mut SiteFile| site.videos[0].play.clone_from(&play);
+    install.edits_site(&finance.draft, edit).await;
+    ids.push(install.asks_for(of_draft()).await);
+    install.edits_site(&finance.draft, |site| site.aula = "1.8.0".to_owned()).await;
+    ids.push(install.asks_for(of_draft()).await);
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 8);
+    assert_eq!(jobs().await, 8);
+
+    // A file that is stopped does not answer an equal request.
+    let small = install.asks_for(json!({ "height": 720 })).await;
+    let body = json!({ "address": "finance", "file": small, "back": DOWNLOADS });
+    assert_eq!(install.act("download/stop", body).await.0, SEE);
+    let again = install.asks_for(json!({ "height": 720 })).await;
+    assert_ne!(again, small);
+    assert_eq!(install.asks_for(json!({ "height": 720 })).await, again);
+    assert_eq!(jobs().await, 9);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_files_are_jobs_of_the_queue() {
     let finance = Finance::new().await;
     let install = &finance.install;
     install.agent().await;
     let first = install.asks().await;
-    let second = install.asks().await;
+    let second = install.asks_for(json!({ "fps": 30 })).await;
     let body = |file: &str| json!({ "address": "finance", "file": file, "back": DOWNLOADS });
     let states = async || -> Vec<Value> {
         install.files("").await.iter().map(|file| file["state"].clone()).collect()

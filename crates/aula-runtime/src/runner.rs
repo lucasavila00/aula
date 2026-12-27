@@ -242,9 +242,15 @@ mod tests {
                         failed.recv_timeout(MOST).expect("the chapter 3 fails");
                         Err(Failed::Isolate("the chapter 1".to_owned()))
                     }
-                    2 => Ok(log.add("the chapter 2 ends")),
+                    2 => {
+                        log.add("the chapter 2 ends");
+                        Ok(())
+                    }
                     3 => Err(Failed::Isolate("the chapter 3".to_owned())),
-                    _ => Ok(log.add("the chapter 4 starts")),
+                    _ => {
+                        log.add("the chapter 4 starts");
+                        Ok(())
+                    }
                 });
                 let made = made.await;
                 if chapter == 3 {

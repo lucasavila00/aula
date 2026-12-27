@@ -11,9 +11,9 @@ use std::path::Path;
 use std::process::Command;
 use std::slice;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use aula_cloud_git_build::{GitBuild, checks, queue};
+use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log, NoBuild};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
@@ -1203,12 +1203,12 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(open["draft"], json!({ "name": "One", "state": "open" }));
     assert_eq!(open["page"], format!("{app}{DRAFT}"));
 
-    // The player of an open draft and of a published video has the comment button, not that of a published draft.
-    let comment = async |link: &str| {
+    // The player of an open draft and of a published video has the write button, not that of a published draft.
+    let takes = async |link: &str| {
         let watched = crate::card::watch(server, &chat, link).await.unwrap().ok().unwrap();
-        watched.data["start"]["comment"].clone()
+        watched.data["start"]["takes"].clone()
     };
-    assert_eq!(comment(&link).await, json!(true));
+    assert_eq!(takes(&link).await, json!("comment"));
 
     // Publish starts no build: the commit of main has the site of the draft.
     assert!(install.get(&format!("{app}{LINK}"), &[SESSION]).await.0 == StatusCode::NOT_FOUND);
@@ -1233,8 +1233,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, page) = install.act("draft/publish", draft).await;
     let why = "Publish refused: the draft is published as version 1";
     assert_eq!(page["props"]["refused"], why);
-    assert_eq!(comment(&link).await, json!(false));
-    assert_eq!(comment(&published).await, json!(true));
+    assert_eq!(takes(&link).await, json!(null));
+    assert_eq!(takes(&published).await, json!("issue"));
 
     // A crash after git moved main: the next start gives main its version and its build.
     install.sql("DELETE FROM versions; DELETE FROM jobs USING builds WHERE job = id AND branch = 'main'").await;
@@ -1540,6 +1540,23 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     support::until(support::SOON, "the repair", async || row(&install).await == repaired).await;
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
     assert!(!rounds.is_finished());
+    rounds.abort();
+}
+
+/// The clock of the job is one year later than that of the files.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_cleans_the_results_in_the_asset_cache() {
+    let install = Install::new(1).await;
+    let [speech, cdn] =
+        ["aula-speech/a", "cdn/a"].map(|file| install.git_build.install.cache.join(file));
+    for file in [&speech, &cdn] {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "a").unwrap();
+    }
+    let year = || SystemTime::now() + Duration::from_secs(365 * 24 * 60 * 60);
+    let rounds = cleaning::start(&install.git_build, Duration::from_millis(20), year);
+    support::until(support::SOON, "the cleaning", async || !speech.exists()).await;
+    assert!(cdn.exists());
     rounds.abort();
 }
 

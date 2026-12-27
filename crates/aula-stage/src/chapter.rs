@@ -82,7 +82,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, Location};
 
 use aula_mobject::anim::{fade_in, fade_out, shared_curve};
 use aula_mobject::camera_effect::{CameraEffect, Change};
@@ -98,8 +98,7 @@ use crate::facts::StageFacts;
 use crate::narration::{Cue, Narration, sample_at, wait_sample};
 use crate::pace::Pace;
 use crate::text::{
-    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
-    has_inline_form,
+    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form,
 };
 
 /// The least seconds of one part of a move: below it, the narration waits.
@@ -144,7 +143,7 @@ impl Length {
 }
 
 /// The length of the timing of a `show` at `place`, or the error at it.
-fn length(timing: Option<&str>, place: &Place) -> Result<Length, Diagnostic> {
+fn length(timing: Option<&str>, place: &Location) -> Result<Length, Diagnostic> {
     let Some(text) = timing else {
         return Err(Diagnostic::error("show: the move has no timing")
             .code("show-no-timing")
@@ -201,7 +200,7 @@ pub trait FrameSink {
     /// sink reads where its view is on each step.
     fn zoomed(&mut self, _zoomed: &Zoomed) {}
     /// The chapter line of the call that draws the next frames.
-    fn call(&mut self, _place: &Place) {}
+    fn call(&mut self, _place: &Location) {}
     /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
     /// the recording), once: the chapter stops with its error at the call that drew them.
     fn over(&mut self) -> Option<Breach> {
@@ -217,8 +216,8 @@ pub trait FrameSink {
     /// ([`aula_mobject::declare`]). A root clock starts at the next frame.
     fn declare(
         &mut self,
-        _clocks: Vec<aula_mobject::declare::Clock>,
-        _segments: Vec<aula_mobject::declare::Segment>,
+        _clocks: Vec<aula_mobject::declare::DeclaredClock>,
+        _segments: Vec<aula_mobject::declare::DeclaredSegment>,
     ) {
     }
     /// The play whose animations declared, or whose steps were given ([`FrameSink::steps`]), ends:
@@ -306,7 +305,7 @@ enum Pass {
 
 /// The move that runs now, on its tape (see the module documentation).
 struct Moving {
-    place: Place,
+    place: Location,
     /// The length of the move in frames (0 in the order pass).
     frames: i64,
     /// The output frame where the move starts.
@@ -433,14 +432,14 @@ pub(crate) struct Wait {
     pub(crate) at: i64,
     pub(crate) frames: i64,
     pub(crate) clip: bool,
-    pub(crate) place: Option<Place>,
+    pub(crate) place: Option<Location>,
 }
 
 /// One move on the narrator's clock (the render pass).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimedMove {
     /// The chapter line of its `show`.
-    pub place: Place,
+    pub place: Location,
     /// Its length in seconds.
     pub seconds: f64,
     /// The sum of the Manim lengths of its parts, in seconds.
@@ -483,9 +482,9 @@ pub struct Chapter {
     /// The objects in screen space ([`Chapter::add_fixed_in_frame`]).
     pub(crate) fixed_in_frame: Vec<Mob>,
     /// The chapter line of the current call (the item, the `play` or the hold).
-    pub(crate) place: Place,
+    pub(crate) place: Location,
     /// The chapter line that first showed each object, by mobject id (the order pass).
-    pub(crate) first_shown: HashMap<usize, Place>,
+    pub(crate) first_shown: HashMap<usize, Location>,
     /// For each loop, by mobject id, the group of its objects at the start of a round, for the
     /// facts of the stage.
     pub(crate) loops: HashMap<usize, Mob>,
@@ -515,7 +514,7 @@ pub struct Chapter {
     /// `say`, or to the end of the speech of its paragraph (the render pass).
     say_frames: i64,
     /// The last move: the narration waits for it.
-    last_move: Option<Place>,
+    last_move: Option<Location>,
     /// The lead of the current paragraph, in frames: its moves start this far before the first
     /// word of their `say` (the render pass).
     lead: i64,
@@ -529,7 +528,7 @@ pub struct Chapter {
     /// waits for.
     pub(crate) waits: Vec<Wait>,
     /// The chapter line of each move, in order (the render pass).
-    pub(crate) start_places: Vec<Place>,
+    pub(crate) start_places: Vec<Location>,
     /// The pace of the chapter, after [`Chapter::finish`] (the render pass).
     pace: Option<Pace>,
     /// The clips that played, in order.
@@ -575,7 +574,7 @@ impl Chapter {
             within: 0.0,
             lint: true,
             fixed_in_frame: vec![],
-            place: Place::default(),
+            place: Location::default(),
             first_shown: HashMap::new(),
             loops: HashMap::new(),
             facts: StageFacts::default(),
@@ -699,7 +698,7 @@ impl Chapter {
     }
 
     /// Records the chapter line of the current call: the facts of the stage and the sink name it.
-    fn here(&mut self, place: &Place) -> Place {
+    fn here(&mut self, place: &Location) -> Location {
         if let Some(sink) = self.sink.as_mut() {
             sink.call(place);
         }
@@ -712,11 +711,11 @@ impl Chapter {
         &self.problems
     }
 
-    fn problem(&mut self, code: &str, message: String, place: &Place, hint: &str) {
+    fn problem(&mut self, code: &str, message: String, place: &Location, hint: &str) {
         self.problems.push(Diagnostic::error(message).code(code).at(place.clone()).hint(hint));
     }
 
-    fn current(&mut self, call: &str, place: &Place) -> Result<&mut ParagraphText, Diagnostic> {
+    fn current(&mut self, call: &str, place: &Location) -> Result<&mut ParagraphText, Diagnostic> {
         if self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(format!("{call}: called before the first paragraph()"))
                 .code("before-first-paragraph")
@@ -731,7 +730,7 @@ impl Chapter {
     /// The chapter header: its heading (spoken first) and its metaphor. The runner calls it
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
     /// draws it after this header, with [`Chapter::heading_cue`].
-    pub fn header(&mut self, place: &Place, header: Header) {
+    pub fn header(&mut self, place: &Location, header: Header) {
         let heading = vec![SayPart::plain(header.heading)];
         self.header_parts(place, heading, header.metaphor, Some(header.ambient_motion));
     }
@@ -741,7 +740,7 @@ impl Chapter {
     /// know, is a problem, and the chapter has no ambient motion.
     pub fn header_parts(
         &mut self,
-        place: &Place,
+        place: &Location,
         heading: Vec<SayPart>,
         metaphor: &str,
         ambient_motion: Option<&str>,
@@ -785,7 +784,7 @@ impl Chapter {
     /// starts on the first word of its `say`.
     pub fn paragraph(
         &mut self,
-        place: &Place,
+        place: &Location,
         notes: Vec<(String, Vec<String>)>,
     ) -> Result<(), Diagnostic> {
         self.paragraph_with_lead(place, notes, 0.0, None)
@@ -797,7 +796,7 @@ impl Chapter {
     /// the move before it or before the frame that the chapter reached. See the module documentation.
     pub fn paragraph_with_lead(
         &mut self,
-        place: &Place,
+        place: &Location,
         notes: Vec<(String, Vec<String>)>,
         lead: f64,
         pause: Option<f64>,
@@ -847,12 +846,12 @@ impl Chapter {
 
     /// The next words of the narration, on one line. The move after it starts on its
     /// first word.
-    pub fn say(&mut self, place: &Place, text: &str) -> Result<(), Diagnostic> {
+    pub fn say(&mut self, place: &Location, text: &str) -> Result<(), Diagnostic> {
         self.say_parts(place, vec![SayPart::plain(text)])
     }
 
     /// A `say` with `pronounce` words: the written text is each part as written. The narrator reads the parts.
-    pub fn say_parts(&mut self, place: &Place, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
+    pub fn say_parts(&mut self, place: &Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
         let written = crate::text::written(&parts);
@@ -933,7 +932,7 @@ impl Chapter {
 
     fn note(
         &mut self,
-        place: Place,
+        place: Location,
         note: &str,
         timing: &str,
         done: bool,
@@ -978,7 +977,7 @@ impl Chapter {
     /// header: a problem is an error at this item, and the chapter goes on.
     pub fn embed(
         &mut self,
-        place: &Place,
+        place: &Location,
         note: &str,
         path: &str,
         image: Option<&str>,
@@ -1065,7 +1064,7 @@ impl Chapter {
     /// `aula check` counts it.
     pub fn open(
         &mut self,
-        place: &Place,
+        place: &Location,
         note: &str,
         timing: Option<&str>,
     ) -> Result<(), Diagnostic> {
@@ -1080,7 +1079,7 @@ impl Chapter {
     /// error); the calls of its move function follow (none for a hold).
     pub fn show(
         &mut self,
-        place: &Place,
+        place: &Location,
         note: &str,
         timing: Option<&str>,
     ) -> Result<(), Diagnostic> {
@@ -1093,7 +1092,7 @@ impl Chapter {
 
     /// Starts the move at `place`, of length `length`: its parts go on a tape until the move
     /// ends ([`Chapter::end_move`]).
-    fn start_move(&mut self, place: Place, length: Length) -> Result<(), Diagnostic> {
+    fn start_move(&mut self, place: Location, length: Length) -> Result<(), Diagnostic> {
         self.moves += 1;
         if self.pass == Pass::Text {
             return Ok(());
@@ -1328,7 +1327,7 @@ impl Chapter {
     /// Holds the picture (Manim `wait`) for `seconds`, 1 by default. In a move it is one part
     /// of the move, of `seconds` Manim seconds (above 0). Outside a move (the card), it holds
     /// for `seconds` (0 or more, rounded to whole frames).
-    pub fn hold(&mut self, place: &Place, seconds: Option<f64>) -> Result<(), Diagnostic> {
+    pub fn hold(&mut self, place: &Location, seconds: Option<f64>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let moving = self.moving.is_some();
         if seconds.is_some_and(|x| !x.is_finite() || x < 0.0 || (moving && x == 0.0)) {
@@ -1431,7 +1430,7 @@ impl Chapter {
     /// of the move, of its Manim length: the longest animation lasts the part, and the others
     /// keep their length in proportion. Outside a move (the card), each animation has its run
     /// time (whole frames, at least one). The order pass then records what it showed.
-    pub fn play(&mut self, place: &Place, play: impl Into<Play>) -> Result<(), Diagnostic> {
+    pub fn play(&mut self, place: &Location, play: impl Into<Play>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let play = play.into();
         if play.run_time.is_some_and(|x| !x.is_finite() || x <= 0.0) {
@@ -1490,7 +1489,7 @@ impl Chapter {
     /// The error of a loop that an animation gave another shape, of a camera frame that has not the
     /// shape of the screen, or of the first limit of the sink that the frames drawn so far went over,
     /// at `place`: the call that drew them.
-    fn within_limits(&mut self, place: &Place) -> Result<(), Diagnostic> {
+    fn within_limits(&mut self, place: &Location) -> Result<(), Diagnostic> {
         let looping = aula_mobject::looping::take_breach().err();
         let camera = self.camera_breach.take();
         let camera = camera.or_else(|| self.stage.check_camera_frame().err());
@@ -1674,7 +1673,7 @@ impl Chapter {
     /// New canvas now: fades every object in world space, and ends the light and the
     /// focus of the camera, in one part of the move (0.5 s
     /// outside a move).
-    pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
+    pub fn clear(&mut self, place: &Location, keep: &[&Mob]) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.shared = None;
         let part = self.next_part(PART_SECONDS, false);
