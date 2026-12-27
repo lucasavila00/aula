@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use aula_cloud_build::text;
 use aula_cloud_store::log::{Log, QUEUE};
-use aula_cloud_store::stored::{BuildResult, End, StepTime};
+use aula_cloud_store::stored::{BuildResult, StepTime};
 use aula_contract::Finding;
 
 /// Measures the steps of a build, and writes its log.
@@ -55,15 +55,20 @@ impl Steps {
         self.times.extend(times);
     }
 
-    /// The build ends with `end`: its result, and its log with the errors.
-    pub fn end(mut self, end: End, warnings: Vec<Finding>) -> (BuildResult, Log) {
+    /// The build ends: its result, and its log with the errors. `failed`: the video or the project is wrong.
+    pub fn end(
+        mut self,
+        failed: bool,
+        errors: Vec<Finding>,
+        warnings: Vec<Finding>,
+    ) -> (BuildResult, Log) {
         self.close();
         if !self.printed {
-            if matches!(end, End::Failed { .. }) {
+            if failed {
                 self.log.failed();
             }
-            self.log.errors(&text(end.errors()));
+            self.log.errors(&text(&errors));
         }
-        (BuildResult { end, warnings, steps: self.times }, self.log)
+        (BuildResult { errors, warnings, steps: self.times }, self.log)
     }
 }

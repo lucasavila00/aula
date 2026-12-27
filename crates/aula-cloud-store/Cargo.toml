@@ -20,6 +20,7 @@ getrandom = "0.4"
 jsonc-parser = { version = "0.34", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+sha2.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
 tokio = { version = "1", features = ["time"] }
 url = { version = "2", features = ["serde"] }

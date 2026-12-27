@@ -14,6 +14,7 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Limits};
+use aula_cloud_store::stored::{PLAYS, RESULTS, SITES, SiteFile, TEXTS};
 use aula_contract::NarrationLanguage;
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
@@ -21,6 +22,7 @@ use axum::extract;
 use axum::http::{Request, Response, StatusCode, header};
 use axum::middleware::map_request;
 use chrono::{DateTime, Utc};
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
@@ -210,15 +212,20 @@ impl Install {
 
     /// The path of the page of the published video `video` of the project at `address`.
     pub async fn video(&self, address: &str, video: &str) -> String {
-        let row = "SELECT link_id FROM link_ids JOIN site_videos USING (link_id, project)
-                     JOIN project_addresses USING (project) WHERE address = $1 AND video = $2 LIMIT 1";
-        let link_id: String = sqlx::query_scalar(row)
+        let sites = r#"SELECT site FROM builds JOIN versions USING (project, "commit")
+                         JOIN project_addresses USING (project) WHERE address = $1 ORDER BY number DESC"#;
+        let sites: Vec<String> = sqlx::query_scalar(sites)
             .bind(address)
-            .bind(video)
-            .fetch_one(&self.server.store.database)
+            .fetch_all(&self.server.store.database)
             .await
             .unwrap();
-        format!("/v/{link_id}")
+        for site in sites {
+            let site = self.server.site(&site).await.unwrap().unwrap();
+            if let Some(video) = site.video(video) {
+                return format!("/v/{}", video.link_id);
+            }
+        }
+        panic!("no version of {address} has the video {video}")
     }
 
     /// Makes the folder of work a repository that pushes to the project at `address`.
@@ -250,8 +257,8 @@ impl Install {
         let published = self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
         let main = published.commit.to_string();
         sqlx::query(
-            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)
-               SELECT $1, $2, $3, $4, $5, $6, id, now() FROM people WHERE email = $7"#,
+            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
+               SELECT $1, $2, $3, $4, $5, $6, id, now(), 'The first version.' FROM people WHERE email = $7"#,
         )
         .bind(project.key())
         .bind(i64::try_from(published.version).unwrap())
@@ -276,9 +283,39 @@ impl Install {
         self.git(&["rev-parse", "HEAD"])
     }
 
+    /// Writes `file` in the folder `folder` of the bucket, and gives its hash.
+    async fn keeps(&self, folder: &str, file: &impl Serialize) -> String {
+        self.server.store.bucket.keep(folder, serde_json::to_vec(file).unwrap()).await.unwrap()
+    }
+
+    /// The hash of the site of the newest build of `commit`.
+    pub async fn site_of(&self, commit: &str) -> String {
+        let site = r#"SELECT site FROM builds WHERE "commit" = $1 ORDER BY n DESC LIMIT 1"#;
+        let site = sqlx::query_scalar(site).bind(commit);
+        site.fetch_one(&self.server.store.database).await.unwrap()
+    }
+
+    /// Changes the site of the newest build of `commit` with `edit`, and gives the hash of the new site.
+    pub async fn edits_site(&self, commit: &str, edit: impl FnOnce(&mut SiteFile)) -> String {
+        let old = self.site_of(commit).await;
+        let mut site = self.server.site(&old).await.unwrap().unwrap();
+        edit(&mut site);
+        let new = self.keeps(SITES, &site).await;
+        let row = r#"UPDATE builds SET site = $1 WHERE site = $2 AND "commit" = $3"#;
+        let row = sqlx::query(row).bind(&new).bind(old).bind(commit);
+        row.execute(&self.server.store.database).await.unwrap();
+        new
+    }
+
+    /// The play file of a video with the times `starts` and the files `files`: the name, the size and the type of each.
+    pub async fn plays_with(&self, video: &str, starts: &Value, files: &Value) -> String {
+        let play =
+            json!({ "starts": starts, "player": { "of the player": video }, "files": files });
+        self.keeps(PLAYS, &play).await
+    }
+
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
     pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
-        let site = &commit[..8];
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
         let of_git = CommitId::parse(commit).unwrap();
@@ -287,7 +324,6 @@ impl Install {
         let of_git = self.server.git.call(of_git).await.unwrap();
         let subject = of_git
             .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
-        let count = chapters.as_array().unwrap().len();
         // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
         let starts = |speed: f64| {
             let lengths = chapters.as_array().unwrap().iter().map(|one| one["seconds"].as_f64());
@@ -305,38 +341,30 @@ impl Install {
         };
         let starts = json!({ "nova": starts(1.0), "dora": starts(0.5) });
         let result = json!({
-            "state": "passed", "site": site,
+            "errors": [],
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12 }],
         });
-        let playlists = json!({ "root": "playlist", "playlists": [
-            { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
-            { "id": "empty", "title": "Empty", "description": null, "videos": [] },
-        ] });
-        let row = "INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)";
-        sqlx::query(row)
-            .bind(site)
-            .bind(project.key())
-            .bind(playlists)
-            .execute(&self.server.store.database)
-            .await
-            .unwrap();
-        sqlx::query(
-            r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, picture, narrator,
-                 voices, aula, player, files, snapshot, starts, link_id)
-               VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, $5, 'nova', '{nova,dora}', '1.9.0',
-                 '{ "of the player": "bonds" }', '{}', $6, $7, 'Ym9uZHMtYm9uZHMtYm9uZA')"#,
-        )
-        .bind(site)
-        .bind(project.key())
-        .bind(i64::try_from(count).unwrap())
-        .bind(starts["nova"]["end"].as_f64())
-        .bind(PICTURE)
-        .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters }))
-        .bind(&starts)
-        .execute(&self.server.store.database)
-        .await
-        .unwrap();
+        let of_site = chapters.as_array().unwrap().iter().enumerate().map(|(at, chapter)| {
+            let start = &starts["nova"]["chapters"][at];
+            json!({ "id": chapter["id"], "heading": chapter["heading"], "start": start })
+        });
+        let of_site: Vec<_> = of_site.collect();
+        let text = json!({ "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters });
+        let site = json!({
+            "project": project.key(), "aula": "1.9.0", "root": "playlist", "playlists": [
+                { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
+                { "id": "empty", "title": "Empty", "description": null, "videos": [] },
+            ],
+            "videos": [{
+                "id": "bonds", "linkId": "Ym9uZHMtYm9uZHMtYm9uZA", "title": "Bonds",
+                "seconds": starts["nova"]["end"], "narrator": "nova", "voices": ["nova", "dora"],
+                "picture": PICTURE, "chapters": of_site, "text": self.keeps(TEXTS, &text).await,
+                "play": self.plays_with("bonds", &starts, &json!({})).await,
+            }],
+        });
+        let site: SiteFile = serde_json::from_value(site).unwrap();
+        let of_build = self.keeps(SITES, &site).await;
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
                VALUES ($1, $2, $3, $4, $8, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
@@ -345,9 +373,9 @@ impl Install {
         .bind(project.key())
         .bind(branch)
         .bind(commit)
-        .bind(site)
+        .bind(of_build)
         .bind(at)
-        .bind(&result)
+        .bind(self.keeps(RESULTS, &result).await)
         .bind(subject)
         .execute(&self.server.store.database)
         .await
@@ -355,7 +383,7 @@ impl Install {
         if branch == "main" {
             // As a publish does.
             let mut database = self.server.store.database.acquire().await.unwrap();
-            take_link_ids(&mut database, &project, site).await.unwrap().unwrap();
+            take_link_ids(&mut database, &project, &site).await.unwrap().unwrap();
         }
     }
 
@@ -514,7 +542,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let video = json!({
         "video": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7.0,
         "link": format!("http://app.test{video_link}"),
-        "still": format!("/stills/finance/{PICTURE}"), "lostComments": 0,
+        "still": format!("/s/{}/bonds/{PICTURE}", install.site_of(&main).await), "lostComments": 0,
     });
     let playlists = json!([
         { "title": "Money", "link": "/projects/finance/playlists/money", "videos": [video] },
@@ -632,7 +660,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page(&video_link).await;
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
-    assert_eq!(frame, format!("http://app.test/s/{}/bonds/", &main[..8]));
+    assert_eq!(frame, format!("http://app.test/s/{}/bonds/", install.site_of(&main).await));
     let one =
         install.page(&format!("/projects/finance/commit/{second}/videos/bonds")).await.1["frame"]
             .take();
@@ -709,9 +737,9 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The pictures.
     assert_eq!(install.stores("png").await, PICTURE);
-    let still = format!("/stills/finance/{PICTURE}");
+    let still = format!("/s/{}/bonds/{PICTURE}", install.site_of(&main).await);
     assert_eq!(install.get(&still).await, (StatusCode::OK, b"png".to_vec()));
-    assert_eq!(install.get("/stills/finance/none").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(install.get("/s/none/bonds/none").await.0, StatusCode::NOT_FOUND);
 
     // With no session, the browser signs in and comes back.
     let answer = install.send("/projects/finance?a=b", &[]).await;
@@ -768,9 +796,9 @@ async fn a_project_with_a_version_and_a_draft() {
     // A retry of `second` that failed: it is newer than the build of `third`.
     install
         .sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, ended_at)
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, ended_at, result)
                SELECT replace(id, '/1', '/2'), project, branch, "commit", subject, 2, 'failed', 'ana', 'web',
-                      '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
+                      '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z', result
                FROM builds WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
         )
         .await;
@@ -2162,9 +2190,9 @@ async fn the_builds_are_in_pages() {
     install.passed("ana/bonds", &first, "2026-12-01T10:00:00.000Z", chapters).await;
     // Two builds have each time.
     let add = async |from: i64, to: i64| {
-        let rows = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at)
+        let rows = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
              SELECT 'copy-' || lpad(i::TEXT, 3, '0'), project, branch, 'copy-' || i, i::TEXT, 1, 'passed', site, pushed_by,
-               platform, created_at + (i / 2) * interval '1 minute', ended_at
+               platform, created_at + (i / 2) * interval '1 minute', ended_at, result
              FROM builds, generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3"#;
         let rows = sqlx::query(rows).bind(from).bind(to).bind(&first);
         rows.execute(&install.server.store.database).await.unwrap();

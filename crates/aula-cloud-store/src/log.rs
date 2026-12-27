@@ -25,6 +25,9 @@ pub const NARRATION: &str = "narration";
 /// The step before the build has a place to run.
 pub const QUEUE: &str = "queue";
 
+/// The folder of the logs in the bucket.
+pub const LOGS: &str = "logs";
+
 /// The most bytes of a log.
 const MOST: usize = 1_000_000;
 /// The most bytes of a log that a line of a step can fill. The rest is for the start of each step, and for the errors at
@@ -187,11 +190,6 @@ pub async fn write(change: &mut PgConnection, id: &BuildId, lines: Vec<Line>) ->
     Ok(())
 }
 
-/// The key of the log `hash` in the bucket.
-pub fn key(hash: &str) -> String {
-    format!("logs/{hash}")
-}
-
 /// The lines of the build `id` after the line `after` that are in the table `build_log`.
 pub async fn rows(
     database: impl PgExecutor<'_>,
@@ -215,7 +213,7 @@ pub async fn read(store: &Store, id: &BuildId, after: i64) -> Result<Vec<Line>, 
     let Some(hash) = hash.fetch_optional(&store.database).await?.flatten() else {
         return Ok(rows);
     };
-    let text = store.bucket.text(&key(&hash)).await?;
+    let text = store.bucket.text(&format!("{LOGS}/{hash}")).await?;
     let mut lines = text.lines().map(serde_json::from_str).collect::<Result<Vec<Line>, _>>()?;
     lines.retain(|line| line.n > after);
     Ok(lines)

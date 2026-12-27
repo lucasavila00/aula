@@ -1,59 +1,40 @@
-//! What the pages and the players read of a site. The git + build server writes the sites.
+//! What the pages and the players read of a build: its files in the bucket (`aula_cloud_store::stored`). The git + build
+//! server writes them.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use aula_cloud_store::bucket::Object;
 use aula_cloud_store::projects::ProjectId;
-use aula_cloud_store::records::published;
-use aula_cloud_store::sites::StoredFile;
-use aula_contract::{BuildPlaylist, BuildSite};
+use aula_cloud_store::records::{Build, current};
+use aula_cloud_store::stored::{
+    BuildResult, PLAYS, PlayFile, RESULTS, SITES, SiteFile, SiteVideo, StoredFile, TEXTS,
+};
+use aula_contract::{SnapshotVideo, Starts};
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
-use sqlx::types::Json;
 
+use crate::answer::Failure;
 use crate::server::Server;
 
-/// What the pages read of a site: its rows in `sites` and `site_videos`.
-pub struct Site {
-    /// `site` of the metadata file.
-    pub site: BuildSite,
-    /// Its videos, in order. It has one or more.
-    pub videos: Vec<SiteVideo>,
-}
+/// How many files a page reads at the same time.
+const AT_ONCE: usize = 16;
 
-/// A row of `site_videos`, with no `player` and no `files`.
-#[derive(Clone)]
-pub struct SiteVideo {
-    pub id: String,
-    /// The end of its link when it is published (`pages/video.rs`).
-    pub link_id: String,
-    pub title: String,
-    pub description: Option<String>,
-    pub chapters: i64,
-    /// Its length with its first narrator.
-    pub seconds: f64,
-    /// The name of its picture in the bucket.
-    pub picture: String,
-    /// Its first narrator.
+/// What a video of a build says, and when: its text file and its play file.
+pub struct Said {
+    pub video: SnapshotVideo,
+    /// Its first narrator: where no player is on the page, each time is of this voice (ADR 57).
     pub narrator: String,
-    /// The ids of its prebuilt voices.
-    pub voices: Vec<String>,
-    /// The version of aula that made it, and so of its player.
-    pub aula: String,
+    /// When its parts start, by the id of each prebuilt voice.
+    pub voices: BTreeMap<String, Starts>,
 }
 
-impl Site {
-    /// The video `id`.
-    pub fn video(&self, id: &str) -> Option<&SiteVideo> {
-        self.videos.iter().find(|video| video.id == id)
-    }
-
-    /// The videos of `playlist`, in order.
-    pub fn videos_of(&self, playlist: &BuildPlaylist) -> Vec<&SiteVideo> {
-        playlist.videos.iter().filter_map(|id| self.video(id)).collect()
-    }
-
-    /// Each playlist that has a video, with its videos, in order.
-    pub fn playlists(&self) -> impl Iterator<Item = (&BuildPlaylist, Vec<&SiteVideo>)> {
-        let playlists =
-            self.site.playlists.iter().map(|playlist| (playlist, self.videos_of(playlist)));
-        playlists.filter(|(_, videos)| !videos.is_empty())
+impl Said {
+    /// The times of its first narrator.
+    pub fn starts(&self) -> &Starts {
+        // `speech::check` refuses a video whose first narrator is not a prebuilt voice.
+        &self.voices[&self.narrator]
     }
 }
 
@@ -65,78 +46,117 @@ pub struct Played {
     pub player: Value,
 }
 
+/// A file of a video.
+pub enum VideoFile {
+    /// Its picture, a PNG file.
+    Picture,
+    /// Another file.
+    Stored(StoredFile),
+}
+
 impl Server {
-    /// The site `id`: its playlists and its videos.
-    pub async fn site(&self, id: &str) -> sqlx::Result<Option<Site>> {
-        let playlists = sqlx::query_scalar!(
-            r#"SELECT playlists AS "playlists: Json<BuildSite>" FROM sites WHERE site = $1"#,
-            id,
-        );
-        let Some(Json(site)) = playlists.fetch_optional(&self.store.database).await? else {
-            return Ok(None);
-        };
-        let videos = sqlx::query_as!(
-            SiteVideo,
-            "SELECT video AS id, link_id, title, description, chapters, seconds, picture, narrator, voices, aula
-             FROM site_videos WHERE site = $1 ORDER BY place",
-            id,
-        );
-        Ok(Some(Site { site, videos: videos.fetch_all(&self.store.database).await? }))
-    }
-
-    /// The file `name` of the video `video` of the site `site`.
-    pub async fn video_file(
+    /// The JSON file `hash` of the folder `folder`, or `None` when there is no such file. A request can have any text as
+    /// `hash`.
+    async fn file<T: DeserializeOwned>(
         &self,
-        site: &str,
-        video: &str,
-        name: &str,
-    ) -> sqlx::Result<Option<StoredFile>> {
-        let file = sqlx::query_scalar!(
-            r#"SELECT files -> $3 AS "file!: Json<StoredFile>" FROM site_videos
-               WHERE site = $1 AND video = $2 AND files ? $3"#,
-            site,
-            video,
-            name,
-        );
-        Ok(file.fetch_optional(&self.store.database).await?.map(|Json(file)| file))
+        folder: &str,
+        hash: &str,
+    ) -> Result<Option<T>, Failure> {
+        if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        let key = format!("{folder}/{hash}");
+        let file = match self.memory.get(&key) {
+            Some(file) => file,
+            None => {
+                let object = self.store.bucket.get(&key, None).await?;
+                let Some(Object { body, .. }) = object else { return Ok(None) };
+                let file = String::from_utf8(body.collect().await?.to_vec())?;
+                let file: Arc<str> = file.into();
+                self.memory.keep(key, file.clone());
+                file
+            }
+        };
+        Ok(Some(serde_json::from_str(&file)?))
     }
 
-    /// Whether a video of the project has the picture `name`.
-    pub async fn has_picture(&self, project: &ProjectId, name: &str) -> sqlx::Result<bool> {
-        sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM site_videos WHERE project = $1 AND picture = $2) AS "has!""#,
-            project.key(),
-            name,
-        )
-        .fetch_one(&self.store.database)
-        .await
+    /// The JSON file `hash` of the folder `folder`, which a row or another file names.
+    async fn named<T: DeserializeOwned>(&self, folder: &str, hash: &str) -> Result<T, Failure> {
+        let file = self.file(folder, hash).await?;
+        Ok(file.ok_or_else(|| format!("the bucket has no {folder}/{hash}"))?)
     }
 
-    /// Whether a video of the published version of the project has the picture `name`.
-    pub async fn published_has_picture(
+    /// The site file `hash`, or `None` when there is no such file. A request can have any text as `hash`.
+    pub async fn site(&self, hash: &str) -> Result<Option<SiteFile>, Failure> {
+        self.file(SITES, hash).await
+    }
+
+    /// The site of the current build of a commit. `None`: no build of it passed.
+    pub async fn site_of(
         &self,
         project: &ProjectId,
-        name: &str,
-    ) -> sqlx::Result<bool> {
-        let build = published(&self.store.database, project).await?;
-        let Some(site) = build.and_then(|build| build.site) else { return Ok(false) };
-        sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM site_videos WHERE site = $1 AND picture = $2) AS "has!""#,
-            site,
-            name,
-        )
-        .fetch_one(&self.store.database)
-        .await
+        commit: &str,
+    ) -> Result<Option<SiteFile>, Failure> {
+        let builds = self.store.builds_of(project, commit).await?;
+        Ok(match current(&builds).and_then(|build| build.site.as_deref()) {
+            Some(site) => Some(self.named(SITES, site).await?),
+            None => None,
+        })
     }
 
-    /// What the page of the video `video` of the site `site` plays.
-    pub async fn played(&self, site: &str, video: &str) -> sqlx::Result<Option<Played>> {
-        let played = sqlx::query_as!(
-            Played,
-            "SELECT aula, player FROM site_videos WHERE site = $1 AND video = $2",
-            site,
-            video,
-        );
-        played.fetch_optional(&self.store.database).await
+    /// The result of a build. `None`: it did not end.
+    pub async fn result(&self, build: &Build) -> Result<Option<BuildResult>, Failure> {
+        Ok(match &build.result {
+            Some(result) => Some(self.named(RESULTS, result).await?),
+            None => None,
+        })
+    }
+
+    /// The play file of `video`.
+    pub async fn play(&self, video: &SiteVideo) -> Result<PlayFile, Failure> {
+        self.named(PLAYS, &video.play).await
+    }
+
+    /// What `video` says, and when.
+    pub async fn said(&self, video: &SiteVideo) -> Result<Said, Failure> {
+        let PlayFile { starts, .. } = self.play(video).await?;
+        let narrator = video.narrator.clone();
+        Ok(Said { video: self.named(TEXTS, &video.text).await?, narrator, voices: starts })
+    }
+
+    /// What each of `videos` says, and when, by the id of the video.
+    pub async fn said_of(&self, videos: &[&SiteVideo]) -> Result<BTreeMap<String, Said>, Failure> {
+        let said = videos.iter().map(async |video| Ok((video.id.clone(), self.said(video).await?)));
+        let said: Vec<_> = said.collect();
+        stream::iter(said).buffer_unordered(AT_ONCE).try_collect().await
+    }
+
+    /// The text file of each of `videos`, by the id of the video.
+    pub async fn texts_of(
+        &self,
+        videos: &[&SiteVideo],
+    ) -> Result<BTreeMap<String, SnapshotVideo>, Failure> {
+        let texts = videos
+            .iter()
+            .map(async |video| Ok((video.id.clone(), self.named(TEXTS, &video.text).await?)));
+        let texts: Vec<_> = texts.collect();
+        stream::iter(texts).buffer_unordered(AT_ONCE).try_collect().await
+    }
+
+    /// The file `name` of `video`. The site file names the picture, and the play file the other files.
+    pub async fn file_of(
+        &self,
+        video: &SiteVideo,
+        name: &str,
+    ) -> Result<Option<VideoFile>, Failure> {
+        if name == video.picture {
+            return Ok(Some(VideoFile::Picture));
+        }
+        Ok(self.play(video).await?.files.remove(name).map(VideoFile::Stored))
+    }
+
+    /// What the page of `video` of `site` plays.
+    pub async fn played(&self, site: &SiteFile, video: &SiteVideo) -> Result<Played, Failure> {
+        Ok(Played { aula: site.aula.clone(), player: self.play(video).await?.player })
     }
 }

@@ -17,6 +17,7 @@ use tokio::sync::watch;
 use crate::answer::{Failure, text};
 use crate::git_build::GitBuild;
 use crate::issuer::Discovery;
+use crate::memory::Memory;
 use crate::pages::WebApp;
 use crate::routes::Routes;
 use crate::settings::Settings;
@@ -25,8 +26,10 @@ use crate::web_app;
 /// What a route needs of the install.
 pub struct Server {
     pub settings: Settings,
-    /// The database and the files that the viewers load.
+    /// The database and the bucket.
     pub store: Store,
+    /// The JSON files of the builds that it read.
+    pub memory: Memory,
     /// The git + build server.
     pub git: GitBuild,
     /// The network.
@@ -56,6 +59,7 @@ impl Server {
         Ok(Arc::new(Self {
             settings,
             store,
+            memory: Memory::default(),
             git,
             http: client().redirect(Policy::none()).build()?,
             cdn: client().build()?,

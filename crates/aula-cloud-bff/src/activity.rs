@@ -210,8 +210,8 @@ impl Server {
             Target::Video(video) => video,
         };
         // A later version can remove the video.
-        let site = self.published_site(&project.id).await?;
-        let video = site.as_ref().and_then(|site| site.video(video));
+        let published = self.published(&project.id).await?;
+        let video = published.as_ref().and_then(|published| published.site.video(video));
         Ok(video.map(|video| self.watch_link(&video.link_id)))
     }
 }

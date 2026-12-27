@@ -3,6 +3,7 @@
 
 use std::num::NonZeroU32;
 
+use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::CommitId;
 use aula_contract::Finding;
 use chrono::TimeDelta;
@@ -10,11 +11,12 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use crate::activity::{Action, Actor, Draft, record};
+use crate::bucket::Bucket;
 use crate::log::{self, Log, QUEUE};
 use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::records::BuildId;
-use crate::stored::{BuildResult, End, StepTime};
+use crate::stored::{BuildResult, StepTime};
 use crate::{Failure, Store};
 
 /// What starts a build. The activity says it.
@@ -66,12 +68,12 @@ pub async fn start(
 ) -> Result<bool, Failure> {
     let id = order.id();
     let mut change = store.database.begin().await?;
-    let Some(queued) = insert(&mut change, order, subject, by, cause, most).await? else {
+    let Some(queued) = insert(&store.bucket, &mut change, order, subject, by, cause, most).await? else {
         return Ok(false);
     };
     change.commit().await?;
     if let Queued::Refused(refused) = queued {
-        tell_end(&id, &refused);
+        tell_end(&id, BuildState::Refused, &refused);
     }
     Ok(true)
 }
@@ -80,6 +82,7 @@ pub async fn start(
 /// hourly limit `most` of the person, it ends as refused. `None`: the build has no row. `subject` is the first
 /// line of the message of the commit.
 pub async fn insert(
+    bucket: &Bucket,
     change: &mut PgConnection,
     order: Order,
     subject: &str,
@@ -98,11 +101,15 @@ pub async fn insert(
     let refused = refused.map(|error| {
         log.errors(&error.to_string());
         let steps = vec![StepTime { step: QUEUE.to_owned(), ms: 0 }];
-        BuildResult { end: End::Refused { errors: vec![error] }, warnings: Vec::new(), steps }
+        BuildResult { errors: vec![error], warnings: Vec::new(), steps }
     });
+    let result = match &refused {
+        Some(refused) => Some(refused.keep(bucket).await?),
+        None => None,
+    };
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, result, pushed_by, platform, subject, created_at, queued_at, ended_at)
-           SELECT $1, $2, $3, $4, $5, $6, $7, $8::TEXT::JSON, $9, $10, $11, now(),
+           SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(),
              CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END
            WHERE $5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
                WHERE project = $2 AND "commit" = $4)
@@ -116,7 +123,7 @@ pub async fn insert(
         order.n,
         state,
         error,
-        refused.as_ref().map(serde_json::to_string).transpose()?,
+        result,
         by.person.key(),
         platform,
         subject,
@@ -173,24 +180,14 @@ async fn over_limit(
     ))))
 }
 
-/// Tells the log of the server that the row of the build `id` ended.
-pub fn tell_end(id: &BuildId, result: &BuildResult) {
+/// Tells the log of the server that the row of the build `id` ended with `state`.
+pub fn tell_end(id: &BuildId, state: BuildState, result: &BuildResult) {
     let log = json!({
         "message": "aula-cloud build ended",
         "build": id.key(),
-        "result": state_of(&result.end),
-        "errors": result.end.errors(),
+        "result": state,
+        "errors": result.errors,
         "steps": result.steps,
     });
     println!("{log}");
-}
-
-/// The column `state` of a build with this end.
-pub fn state_of(end: &End) -> &'static str {
-    match end {
-        End::Passed { .. } => "passed",
-        End::Failed { .. } => "failed",
-        End::Refused { .. } => "refused",
-        End::Stopped { .. } => "stopped",
-    }
 }

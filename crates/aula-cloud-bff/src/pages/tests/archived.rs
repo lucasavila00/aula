@@ -109,9 +109,6 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
                 let ghost = install.sees(person, &path.replace("finance", "missing")).await;
                 assert_eq!(answer.body.replace("finance", "missing"), ghost.body, "{path}");
                 assert_eq!(answer.headers, ghost.headers, "{path}");
-            } else if path.starts_with("/stills/") {
-                let none = install.sees(person, "/stills/finance/none").await;
-                assert_eq!((answer.body, answer.headers), (none.body, none.headers), "{path}");
             }
         }
         let (status, page) = install.act_of(person, "commits/show", commits.clone()).await;
@@ -177,7 +174,7 @@ async fn the_queue_has_no_name_of_an_archived_project() {
     install.sign_in("bruno").await;
     install.archive().await;
     install
-        .sql("UPDATE builds SET state = 'queued', site = NULL, queued_at = created_at, ended_at = NULL WHERE branch = 'main'")
+        .sql("UPDATE builds SET state = 'queued', site = NULL, result = NULL, queued_at = created_at, ended_at = NULL WHERE branch = 'main'")
         .await;
     let (_, mut props) = install.page_of("bruno", "/builds").await;
     let row = props["queue"]["builds"][0].take();
