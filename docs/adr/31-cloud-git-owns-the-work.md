@@ -21,4 +21,5 @@
 Postgres has a copy of the facts that the lists need. [The contract of the stored data](../contracts/stored-data.md#drafts) says which columns are a copy.
 
 - The pages read the drafts and the versions only from the copy.
-- Only `copy_from_git` of the git + build server writes the copy, always from git. When the two are different, git is right, and the next copy corrects the rows.
+- Only `copy_from_git` of the git + build server writes the copy, always from git. When the two are different, git is right.
+- The server compares git with the copy at its start and then each minute, and copies what is different ([ADR 46](46-cloud-server.md#the-check-of-each-minute)).

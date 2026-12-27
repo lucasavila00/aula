@@ -153,7 +153,8 @@ async fn a_server_to_stop() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let settings = git_settings(&folder, &fakes, 4, "052", port, database, &bucket);
     let server = GitBuild::open(settings).await.unwrap();
-    serve(&server, listener).await.unwrap();
+    let checked = server.follow_git(None).await.unwrap();
+    serve(&server, checked, listener).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

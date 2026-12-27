@@ -30,8 +30,9 @@ async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-git-build <settings file>")?;
     let settings = Settings::read(&PathBuf::from(path), |name| env::var(name).ok())?;
     let server = GitBuild::open(settings).await?;
-    server.follow_git().await?;
+    // Before a push can come.
+    let checked = server.follow_git(None).await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud-git-build is ready on the port {PORT}");
-    serve(&server, listener).await
+    serve(&server, checked, listener).await
 }
