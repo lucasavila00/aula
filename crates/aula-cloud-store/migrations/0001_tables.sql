@@ -103,10 +103,7 @@ CREATE TABLE builds (
   -- The JSON of a `BuildResult` of ../src/stored.rs, written with the end of the build. JSON and not JSONB: the server
   -- only reads it as a whole.
   result JSON,
-  -- The lock of a running build: a random token of the task that took it, and the time when it expires.
-  lock_token TEXT,
-  lock_until TIMESTAMPTZ,
-  -- How many builds before this one, for the same request, lost their lock.
+  -- How many builds before this one, for the same request, lost their task.
   stalled BIGINT NOT NULL DEFAULT 0,
   -- Whether the queue made the build, after one that a stop of the server ended. It does not count for the limit of
   -- an hour.
@@ -116,7 +113,6 @@ CREATE TABLE builds (
   -- The person who stopped the build. NULL: no person did.
   stopped_by TEXT REFERENCES people (id),
   CHECK ((state = 'passed') = (site IS NOT NULL)),
-  CHECK ((lock_token IS NULL) = (lock_until IS NULL)),
   -- At the commit: the end of a build writes its row before the row of its site.
   FOREIGN KEY (site, project) REFERENCES sites (site, project) DEFERRABLE INITIALLY DEFERRED
 );

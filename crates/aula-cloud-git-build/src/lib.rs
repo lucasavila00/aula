@@ -172,7 +172,7 @@ pub async fn serve(server: &Arc<GitBuild>, listener: TcpListener) -> Result<(), 
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let app = router(server)?;
-    let queue = queue::start(server);
+    let queue = queue::start(server).await;
     let stopped = server.clone();
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {

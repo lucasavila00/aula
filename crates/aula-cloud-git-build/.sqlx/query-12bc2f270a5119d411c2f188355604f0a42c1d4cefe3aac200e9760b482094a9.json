@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT project AS \"project: ProjectId\", \"commit\", n, stalled,\n             EXISTS (SELECT 1 FROM projects WHERE projects.id = project AND archived_at IS NULL)\n               AS \"open!\"\n           FROM builds WHERE id = $1 AND lock_token = $2 AND state = 'running'\n             AND (NOT $3 OR lock_until <= now())\n           FOR UPDATE",
+  "query": "SELECT project AS \"project: ProjectId\", \"commit\", n, stalled,\n             EXISTS (SELECT 1 FROM projects WHERE projects.id = project AND archived_at IS NULL)\n               AS \"open!\"\n           FROM builds WHERE id = $1 AND state = 'running'\n           FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -56,9 +56,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
-        "Bool"
+        "Text"
       ]
     },
     "nullable": [
@@ -69,5 +67,5 @@
       null
     ]
   },
-  "hash": "3cc9f5cfecaeb8e7ddc2aa340ded7760bc9cc5c9f4d9dd4d0085fa64ff6fe0bc"
+  "hash": "12bc2f270a5119d411c2f188355604f0a42c1d4cefe3aac200e9760b482094a9"
 }
