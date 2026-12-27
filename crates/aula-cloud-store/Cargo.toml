@@ -15,7 +15,7 @@ aula-diagnostic.workspace = true
 aula-site.workspace = true
 aws-sdk-s3 = { version = "1.167", default-features = false, features = ["default-https-client", "rt-tokio"] }
 base64 = "0.23"
-chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc", "serde"] }
 getrandom = "0.4"
 jsonc-parser = { version = "0.34", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

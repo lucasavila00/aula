@@ -126,6 +126,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `error` | `TEXT` | Yes | The first line of the first error of a build that did not pass. |
 | `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
 | `result` | `JSON` | Yes | [The result](#the-result-of-a-build) of an ended build. It is null while the build did not end. |
+| `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-build) in the bucket. It is null while the lines are in [`build_log`](#build_log), and for a build with no log. |
 | `pushed_by` | `TEXT`, foreign key of `people` | No | The person who pushed, retried or published. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
@@ -150,7 +151,7 @@ The number `n` is unique for each project and commit.
 
 ### `build_log`
 
-One row for each line of the log of a build: what each step said. A published version has none: it has the build of its draft. A row never changes.
+One row for each line of [the log of a build](#the-log-of-a-build) that is not in the bucket yet. A row never changes. About one second after the end of the build, the server puts the log in the bucket and deletes its rows.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -162,10 +163,6 @@ One row for each line of the log of a build: what each step said. A published ve
 | `error` | `BOOLEAN` | No | `true`: the server wrote the line, because the step did not print the error that ended the build. |
 
 The primary key is (`build`, `n`).
-
-- The server writes the new lines each second while the build runs, and the last ones with the end of the build. After a stop of the server, the log has the lines from before the stop. Those of the last second can be missing.
-- The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
-- The log has 1 MB or less. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
 ### `sites`
 
@@ -392,6 +389,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | Key | What it is | When a build writes it |
 | --- | --- | --- |
 | `files/<hash>` | A file of a video, or its picture. Builds that make the same file share the object. | Before the rows of the site |
+| `logs/<hash>` | [The log of a build](#the-log-of-a-build). | After the end of the build |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The first build of that version |
 | `npm/<aula version>.json` | The record of that player: a JSON object with two fields, `full` and `lite`, the `<path>` of the page of each player. If it exists, the complete player is there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
@@ -399,6 +397,29 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 The files of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 
 A stop of the server before the rows leaves only objects that no row names.
+
+## The log of a build
+
+The log has what each step of a build said. A published version has none: it has the build of its draft.
+
+| When | Where the log is |
+| --- | --- |
+| The build waits or runs | The rows of `build_log`. The server writes the new lines each second, because the page of the build shows them while it runs. The transaction that ends the build writes the last ones. |
+| The build ended | The object `logs/<hash>`. `<hash>` is the SHA-256 of its bytes, and the column `log` of `builds` has it. |
+
+- **Only the queue of the git + build server moves a log.** Each second, it looks for the builds that ended and have rows. It writes the object. Then one transaction writes `log` and deletes the rows.
+- After an error, or a stop of the server in the middle, the rows are still there. The queue then writes the same object again.
+- To read a log, read the rows first and then `log`. When `log` has a hash, read the object, and not the rows.
+
+The object has one JSON object for each line, with a line feed after it. Its fields are the columns of [`build_log`](#build_log) without `build`. `at` is a number: the milliseconds since 1970.
+
+```json
+{"n":12,"at":1797955200000,"step":"npm ci","text":"added 3 packages","error":false}
+```
+
+- After a stop of the server, the log has the lines from before the stop. Those of the last second can be missing.
+- The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
+- The log has 1 MB or less in `build_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
 ## The result of a build
 
@@ -414,7 +435,7 @@ Each build that makes a site gives it a new id. A publish of the same tree has t
 
 ### The stored JSON
 
-From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds`, for `snapshot` and `starts` of `site_videos`, and for `npm/<aula version>.json` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `SnapshotVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
+From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds`, for `snapshot` and `starts` of `site_videos`, for `npm/<aula version>.json` and the lines of `logs/<hash>` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `SnapshotVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
 ### The errors of a build
 

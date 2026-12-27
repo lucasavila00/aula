@@ -7,6 +7,7 @@ use std::process::{Child, Command};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use aula_cloud_contract::LogLevel;
 use aula_cloud_git_build::queue::start;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::activity::Actor;
@@ -206,6 +207,15 @@ async fn a_killed_server_loses_no_build() {
     let order: Vec<String> =
         sqlx::query_scalar(order).fetch_all(&install.server.store.database).await.unwrap();
     assert_eq!(order, [first.clone(), second, third]);
+    // The log of the first build has the lines from before the end of its server, then why it ended.
+    install.kept_logs().await;
+    let lines = install.server.log(&install.build(&first, 1).await, 0).await.unwrap().0;
+    let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
+    let start = ["the build has a place to run", &format!("commit {first} One")];
+    assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
+    let last = lines.last().unwrap();
+    assert_eq!(last.level, Some(LogLevel::Error));
+    assert!(last.text.as_deref().unwrap().contains("the server stopped"));
 
     // The person has the fourth build of the hour: the one that the queue made does not count, and has no activity.
     install.stop_queue().await;
@@ -497,6 +507,8 @@ async fn a_person_stops_and_restarts_a_build() {
     stop(&install.server, &failed, by).await.unwrap();
     let why = restart(&install.server, &project, &failed, by).await.unwrap().unwrap_err();
     assert_eq!(why, "this build ended: load its page again");
+    install.kept_logs().await;
+    assert!(install.log(&two.id).await.ends_with("a person stopped the build"));
     let expected = [
         row(&slow, 1, "stopped"),
         row(&waits, 1, "stopped"),
