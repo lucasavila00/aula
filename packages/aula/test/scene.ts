@@ -78,7 +78,7 @@ export interface LightAt {
 
 function lightAt(frame: FrameCommands): LightAt {
   const { words, floats } = frame;
-  const names = new Map(Object.entries(OP).map(([name, op]) => [op, name]));
+  const names = new Map<number, string>(Object.entries(OP).map(([name, op]) => [op, name]));
   const size = new Map(Object.entries(OP_WORDS));
   const out: LightAt = { ops: [], strength: 0, areas: [] };
   let i = frame.commands;
