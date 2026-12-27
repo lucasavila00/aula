@@ -1,7 +1,7 @@
 //! Conversions between the engine's Rust types and the WIT records.
 
 use aula_diagnostic as d;
-use aula_mobject::camera_light::Change;
+use aula_mobject::camera_effect::{CameraEffect, Change};
 use aula_narration::captions::{Block, CaptionedVideo};
 use aula_stage::narration as n;
 use aula_stage::text as t;
@@ -50,14 +50,28 @@ pub(crate) fn at_least_0(label: &str, param: &str, x: f64) -> Result<f64, Diagno
     Err(crate::wrong(label, param, "a number of 0 or more", format!("the number {x}")))
 }
 
-/// The change of the light with checked numbers.
-pub(crate) fn camera_light_change(change: &w::CameraLightChange<'_>) -> Result<Change, Diagnostic> {
-    let label = "s.camera.light.set";
+/// The engine's form of an effect of the camera.
+pub(crate) fn camera_effect(effect: w::CameraEffect) -> CameraEffect {
+    match effect {
+        w::CameraEffect::Light => CameraEffect::Light,
+        w::CameraEffect::Focus => CameraEffect::Focus,
+    }
+}
+
+/// The change of `effect` with checked numbers.
+pub(crate) fn camera_effect_change(
+    effect: CameraEffect,
+    change: &w::CameraEffectChange<'_>,
+) -> Result<Change, Diagnostic> {
+    let (label, strength) = match effect {
+        CameraEffect::Light => ("s.camera.light.set", "strength"),
+        CameraEffect::Focus => ("s.camera.focus.set", "blur"),
+    };
     if let Some(x) = change.strength
         && !(0.0..=1.0).contains(&x)
     {
         let given = format!("the number {}", aula_mobject::geometry::js_number(x));
-        return Err(crate::wrong(label, "strength", "a number from 0 to 1", given));
+        return Err(crate::wrong(label, strength, "a number from 0 to 1", given));
     }
     Ok(Change {
         area: change.area.as_ref().map(crate::mobject::of),

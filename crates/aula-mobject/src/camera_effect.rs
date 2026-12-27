@@ -1,14 +1,15 @@
-//! The light of the camera (`s.camera.light`): the picture outside a soft shape, its area, goes toward
-//! the colour of the background.
+//! The light and the focus of the camera (`s.camera.light`, `s.camera.focus`): each changes the
+//! picture outside a soft shape, its area. The light gives it the colour of the background, and the
+//! focus blurs it.
 //!
-//! The light has one leaf ([`Kind::CameraLight`]) for each area that is on: with a new area, the old
-//! leaf goes out while the new one comes in. A leaf draws nothing itself: `aula-scene` records it as
-//! any shape, and the sampler gives it to the painters. The numbers of a leaf are in its style, so the
-//! animations of a shape are those of the light:
+//! The two are the same thing for the stage. An effect has one leaf ([`Kind::CameraEffect`]) for each
+//! area that is on: with a new area, the old leaf goes out while the new one comes in. A leaf draws
+//! nothing itself: `aula-scene` records it as any shape, and the sampler gives it to the painters.
+//! The numbers of a leaf are in its style, so the animations of a shape are those of an effect:
 //!
 //! | In the style | What it is |
 //! | --- | --- |
-//! | the opacity of the fill | how strong the light is, 0 to 1 |
+//! | the opacity of the fill | how strong the effect is, 0 to 1 |
 //! | the width of the stroke | the soft edge |
 //!
 //! The path of a leaf is that of its area, on each step ([`Stage::update`]): the author animates the
@@ -22,25 +23,39 @@ use crate::outline::{following, united};
 use crate::path::Path;
 use crate::rate::{Named, Rate};
 
+/// An effect of the camera.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CameraEffect {
+    /// The part outside the area goes toward the colour of the background.
+    Light,
+    /// The part outside the area is blurred.
+    Focus,
+}
+
+impl CameraEffect {
+    /// Each effect.
+    const ALL: [CameraEffect; 2] = [CameraEffect::Light, CameraEffect::Focus];
+}
+
 /// The width of the soft edge at the start of a chapter, in units.
 const SOFT_EDGE: f64 = 0.17;
 /// The distance from the parts to their outline in [`auto`], in units.
 const BUFF: f64 = 0.1;
-/// A light that is weaker than this is off.
+/// An effect that is weaker than this is off.
 const OFF: f64 = 1e-6;
 
-/// What a chapter changes of the light: what it does not name stays.
+/// What a chapter changes of an effect: what it does not name stays.
 #[derive(Clone, Debug, Default)]
 pub struct Change {
     /// The new area.
     pub area: Option<Mob>,
     /// The width of the soft edge, in units.
     pub soft_edge: Option<f64>,
-    /// How strong the light is, 0 to 1.
+    /// How strong the effect is, 0 to 1 (`strength` of the light, `blur` of the focus).
     pub strength: Option<f64>,
 }
 
-/// The values of the light for its next area.
+/// The values of an effect for its next area.
 #[derive(Clone, Copy, Debug)]
 struct Values {
     soft_edge: f64,
@@ -88,37 +103,57 @@ impl Cast {
     }
 }
 
-/// The light of the camera on the stage ([`Stage::camera_light`]).
+/// One effect on the stage.
 #[derive(Debug)]
-pub struct CameraLight {
+struct State {
     values: Values,
     casts: Vec<Cast>,
+}
+
+/// The effects of the camera on the stage ([`Stage::camera_effects`]).
+#[derive(Debug)]
+pub struct CameraEffects {
+    light: State,
+    focus: State,
     /// All the leaves, for the frame sink.
     leaves: Mob,
 }
 
-impl CameraLight {
-    fn new() -> CameraLight {
-        CameraLight { values: START, casts: vec![], leaves: Mob::group([]) }
+impl CameraEffects {
+    fn new() -> CameraEffects {
+        let state = || State { values: START, casts: vec![] };
+        CameraEffects { light: state(), focus: state(), leaves: Mob::group([]) }
+    }
+
+    fn state(&mut self, effect: CameraEffect) -> &mut State {
+        match effect {
+            CameraEffect::Light => &mut self.light,
+            CameraEffect::Focus => &mut self.focus,
+        }
+    }
+
+    fn casts(&self) -> impl Iterator<Item = &Cast> {
+        self.light.casts.iter().chain(&self.focus.casts)
     }
 
     /// Adds the leaf of `area`, with `values` and no strength.
-    fn cast(&mut self, area: &Mob, values: Values) -> Mob {
-        let leaf = Mob::new(Kind::CameraLight, Path::default(), Style::default());
+    fn cast(&mut self, effect: CameraEffect, area: &Mob, values: Values) -> Mob {
+        let leaf = Mob::new(Kind::CameraEffect(effect), Path::default(), Style::default());
         Values { strength: 0.0, ..values }.give(&leaf);
         self.leaves.add(&leaf);
         let cast = Cast { leaf: leaf.clone(), area: area.clone() };
         cast.follow();
-        self.casts.push(cast);
+        self.state(effect).casts.push(cast);
         leaf
     }
 
-    /// Removes the leaves that are off.
-    fn sweep(&mut self) {
-        self.casts.retain(|cast| {
+    /// Removes the leaves of `effect` that are off.
+    fn sweep(&mut self, effect: CameraEffect) {
+        let leaves = self.leaves.clone();
+        self.state(effect).casts.retain(|cast| {
             let on = cast.leaf.style().fill_opacity > OFF;
             if !on {
-                self.leaves.remove(&cast.leaf);
+                leaves.remove(&cast.leaf);
             }
             on
         });
@@ -126,49 +161,52 @@ impl CameraLight {
 }
 
 impl Mob {
-    /// True for a leaf of the light of the camera; false for a copy of it.
-    pub fn is_camera_light(&self) -> bool {
-        matches!(self.node().kind, Kind::CameraLight)
+    /// The effect that the leaf is of ([`Kind::CameraEffect`]); none for a copy of it.
+    pub fn camera_effect(&self) -> Option<CameraEffect> {
+        match self.node().kind {
+            Kind::CameraEffect(effect) => Some(effect),
+            _ => None,
+        }
     }
 }
 
 impl Stage {
-    /// The leaves of the light of the camera, as one group; none when the chapter has no light. They are not
-    /// in the list of the stage.
-    pub fn camera_light(&self) -> Option<&Mob> {
-        self.light.as_ref().map(|light| &light.leaves)
+    /// The leaves of the effects of the camera, as one group; none when the chapter has no effect. They
+    /// are not in the list of the stage.
+    pub fn camera_effects(&self) -> Option<&Mob> {
+        self.effects.as_ref().map(|effects| &effects.leaves)
     }
 
-    fn light(&mut self) -> &mut CameraLight {
-        self.light.get_or_insert_with(CameraLight::new)
+    fn effects(&mut self) -> &mut CameraEffects {
+        self.effects.get_or_insert_with(CameraEffects::new)
     }
 
-    /// The areas that are on.
-    fn casts(&self) -> impl Iterator<Item = &Cast> {
-        self.light.iter().flat_map(|light| &light.casts)
-    }
-
-    /// Changes the light now.
-    pub fn set_camera_light(&mut self, change: Change) {
-        let mut change = ChangeLight::new(Goal::Values(change));
+    /// Changes `effect` now.
+    pub fn set_camera_effect(&mut self, effect: CameraEffect, change: Change) {
+        let mut change = ChangeEffect::new(effect, Goal::Values(change));
         change.begin(self);
         change.finish(self);
     }
 
-    /// Ends the light of the camera now: it is as at the start of the chapter.
-    pub fn end_camera_light(&mut self) {
-        self.light = None;
+    /// Ends the effects of the camera now: they are as at the start of the chapter.
+    pub fn end_camera_effects(&mut self) {
+        self.effects = None;
     }
 
-    /// The animation that ends the light of the camera, when it is on.
-    pub fn fade_camera_light(&self) -> Option<Anim> {
-        self.casts().next().map(|_| restore())
+    /// The animations that end the effects of the camera that are on.
+    pub fn fade_camera_effects(&mut self) -> Vec<Anim> {
+        let Some(effects) = &mut self.effects else { return vec![] };
+        let mut on = CameraEffect::ALL.to_vec();
+        on.retain(|effect| !effects.state(*effect).casts.is_empty());
+        on.into_iter().map(restore).collect()
     }
 
     /// True when at least half of the box from `low` to `high` is in an area of the light, or the light is off.
     pub fn is_lit(&self, low: P, high: P) -> bool {
-        let areas: Vec<Vec<P>> = self
-            .casts()
+        let Some(effects) = &self.effects else { return true };
+        let casts = &effects.light.casts;
+        let areas: Vec<Vec<P>> = casts
+            .iter()
             .flat_map(|cast| cast.leaf.node().path.subpaths.iter().map(chords).collect::<Vec<_>>())
             .collect();
         let at = |k: usize, count: usize, axis: usize| {
@@ -178,24 +216,26 @@ impl Stage {
         let points =
             (0..columns * rows).map(|k| [at(k % columns, columns, 0), at(k / columns, rows, 1)]);
         let lit = points.filter(|&p| areas.iter().map(|area| turns(area, p)).sum::<i32>() != 0);
-        self.casts().next().is_none() || 2 * lit.count() >= columns * rows
+        casts.is_empty() || 2 * lit.count() >= columns * rows
     }
 
-    /// True when `m` is an area of the light that is on, or a member of one.
+    /// True when `m` is an area of an effect that is on, or a member of one.
     pub(crate) fn is_area(&self, m: &Mob) -> bool {
-        self.casts().any(|cast| cast.area.family().contains(m))
+        let mut casts = self.effects.iter().flat_map(CameraEffects::casts);
+        casts.any(|cast| cast.area.family().contains(m))
     }
 
-    /// True when an animation of `anims` changes an area of the light that is on: its leaf then needs each
+    /// True when an animation of `anims` changes an area of an effect that is on: its leaf then needs each
     /// step of the play.
     pub fn moves_an_area(&self, anims: &[Anim]) -> bool {
         let mut objects = anims.iter().flat_map(|a| a.0.objects()).flat_map(|m| m.family());
-        self.light.is_some() && objects.any(|m| self.is_area(&m))
+        self.effects.is_some() && objects.any(|m| self.is_area(&m))
     }
 
     /// The leaves whose area has one of `objects`, by their serial numbers.
-    pub fn light_of(&self, objects: &[usize]) -> Vec<usize> {
-        self.casts()
+    pub fn effects_of(&self, objects: &[usize]) -> Vec<usize> {
+        let casts = self.effects.iter().flat_map(CameraEffects::casts);
+        casts
             .filter(|cast| cast.area.family().iter().any(|m| objects.contains(&m.id())))
             .map(|cast| cast.leaf.id())
             .collect()
@@ -203,7 +243,7 @@ impl Stage {
 
     /// Runs the updaters of the areas that are not on the stage, and gives each leaf the path of its area.
     pub(crate) fn follow_areas(&self) {
-        for cast in self.casts() {
+        for cast in self.effects.iter().flat_map(CameraEffects::casts) {
             if !self.shows(&cast.area) {
                 cast.area.update_of(true);
             }
@@ -225,24 +265,25 @@ fn turns(line: &[P], p: P) -> i32 {
         .sum()
 }
 
-/// What an animation of the light goes to.
+/// What an animation of an effect goes to.
 enum Goal {
     Values(Change),
-    /// The light as at the start of the chapter: off.
+    /// The effect as at the start of the chapter: off.
     Start,
 }
 
-/// The animation of the light.
-struct ChangeLight {
+/// The animation of an effect.
+struct ChangeEffect {
+    effect: CameraEffect,
     goal: Goal,
     rate: Rate,
     /// The animations of the leaves, from `begin` on.
     leaves: Option<Anim>,
 }
 
-impl ChangeLight {
-    fn new(goal: Goal) -> ChangeLight {
-        ChangeLight { goal, rate: Rate::Named(Named::Smooth), leaves: None }
+impl ChangeEffect {
+    fn new(effect: CameraEffect, goal: Goal) -> ChangeEffect {
+        ChangeEffect { effect, goal, rate: Rate::Named(Named::Smooth), leaves: None }
     }
 
     /// The values after the animation, from the values `before` it.
@@ -254,7 +295,7 @@ impl ChangeLight {
     }
 }
 
-impl Animation for ChangeLight {
+impl Animation for ChangeEffect {
     fn begin(&mut self, stage: &mut Stage) {
         let area = match &self.goal {
             Goal::Values(change) => change.area.clone(),
@@ -263,19 +304,20 @@ impl Animation for ChangeLight {
         if let Some(area) = area.as_ref().filter(|area| !stage.shows(area)) {
             area.update_of(true);
         }
-        let light = stage.light();
-        let values = self.values(light.values);
+        let effects = stage.effects();
+        let state = effects.state(self.effect);
+        let values = self.values(state.values);
         let same = |cast: &Cast| area.as_ref().is_none_or(|area| cast.area == *area);
         let mut anims: Vec<Anim> = Vec::new();
-        for cast in &light.casts {
+        for cast in &state.casts {
             let goes = matches!(self.goal, Goal::Start) || !same(cast);
             anims.push(animate(&cast.leaf, |leaf| match goes {
                 true => leaf.node_mut().style.fill_opacity = 0.0,
                 false => values.give(leaf),
             }));
         }
-        if let Some(area) = area.as_ref().filter(|_| !light.casts.iter().any(same)) {
-            let leaf = light.cast(area, values);
+        if let Some(area) = area.as_ref().filter(|_| !state.casts.iter().any(same)) {
+            let leaf = effects.cast(self.effect, area, values);
             anims.push(animate(&leaf, |leaf| values.give(leaf)));
         }
         let mut leaves = group(anims.into_iter().map(|a| a.rate(self.rate.clone())).collect());
@@ -293,11 +335,12 @@ impl Animation for ChangeLight {
         if let Some(leaves) = &mut self.leaves {
             leaves.0.finish(stage);
         }
-        let light = stage.light();
-        light.sweep();
-        // A rate that comes back (`there_and_back`) leaves the light as it was.
+        let effects = stage.effects();
+        effects.sweep(self.effect);
+        // A rate that comes back (`there_and_back`) leaves the effect as it was.
         if self.rate.at(1.0) > 0.5 {
-            light.values = self.values(light.values);
+            let state = effects.state(self.effect);
+            state.values = self.values(state.values);
         }
     }
 
@@ -324,20 +367,20 @@ impl Animation for ChangeLight {
     }
 }
 
-/// `change` as an animation (`s.camera.light.animate.set`).
-pub fn change(change: Change) -> Anim {
-    Anim::new(Box::new(ChangeLight::new(Goal::Values(change))))
+/// `change` of `effect`, as an animation (`s.camera.light.animate.set`).
+pub fn change(effect: CameraEffect, change: Change) -> Anim {
+    Anim::new(Box::new(ChangeEffect::new(effect, Goal::Values(change))))
 }
 
-/// The light goes to the outline of `objects`, which follows them (`s.camera.autoLight`). None when
+/// The effect goes to the outline of `objects`, which follows them (`s.camera.autoLight`). None when
 /// they have no size.
-pub fn auto(objects: &[Mob]) -> Option<Anim> {
+pub fn auto(effect: CameraEffect, objects: &[Mob]) -> Option<Anim> {
     let area = Some(following(objects, BUFF)?);
-    Some(change(Change { area, ..Change::default() }))
+    Some(change(effect, Change { area, ..Change::default() }))
 }
 
-/// The light goes off, and its values go back to those of the start of the chapter
+/// The effect goes off, and its values go back to those of the start of the chapter
 /// (`m.Restore(s.camera.light)`).
-pub fn restore() -> Anim {
-    Anim::new(Box::new(ChangeLight::new(Goal::Start)))
+pub fn restore(effect: CameraEffect) -> Anim {
+    Anim::new(Box::new(ChangeEffect::new(effect, Goal::Start)))
 }

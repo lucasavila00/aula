@@ -161,7 +161,7 @@ impl Recording {
                 Content::Shape(_) => {}
                 Content::Picture(p) => p.picture = pictures[p.picture as usize],
                 Content::Loop(l) => l.clock += clock + 1,
-                Content::Area(_) => unreachable!("a loop has no light"),
+                Content::Area(_) => unreachable!("a loop has no light and no focus"),
             }
             for segment in layer.content.segments_mut() {
                 renumber(&mut segment.kind, &outlines, clock + 1, &rate);

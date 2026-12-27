@@ -23,7 +23,7 @@
 
 import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
 
-import { type Box, CANVAS, light, litOf, type SoftArea, softMask } from "./light.ts";
+import { type Box, CANVAS, effectsOf, focus, lay, light, type SoftArea, softMask } from "./effects.ts";
 
 /** The part of a Path2D that the painter uses. */
 export interface PathLike {
@@ -387,32 +387,35 @@ function wordsOf(op: number | null | undefined): number {
   if (op === OP.STROKE) return OP_WORDS.STROKE;
   if (op === OP.PICTURE) return OP_WORDS.PICTURE;
   if (op === OP.AREA) return OP_WORDS.AREA;
+  if (op === OP.FOCUS) return OP_WORDS.FOCUS;
   if (op === OP.LIGHT) return OP_WORDS.LIGHT;
   if (op === OP.CLIP) return OP_WORDS.CLIP;
   if (op === OP.UNCLIP) return OP_WORDS.UNCLIP;
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
-/** The commands of a frame with a light: `world` is before the light, and `screen` is after it. */
+/** The commands of a frame with an effect: `world` is before the effects, `effects` are the effects, and `screen` is
+ * after them. */
 export interface FrameParts {
   world: FrameCommands;
-  light: FrameCommands;
+  effects: FrameCommands;
   screen: FrameCommands;
 }
 
-/** The parts of `frame`, or null when it has no light. */
+/** The parts of `frame`, or null when it has no effect. */
 export function partsOf(frame: FrameCommands): FrameParts | null | undefined {
   const end = frame.commands + frame.length;
   let first = end;
   let last = end;
   for (let i = frame.commands; i < end; i += wordsOf(frame.words[i])) {
     const op = frame.words[i];
-    if (op === OP.AREA && first === end) first = i;
-    if (op === OP.LIGHT) last = i + OP_WORDS.LIGHT;
+    const effect = op === OP.AREA || op === OP.FOCUS || op === OP.LIGHT;
+    if (effect && first === end) first = i;
+    if (effect) last = i + wordsOf(op);
   }
   if (first === end) return null;
   const part = (from: number, to: number): FrameCommands => ({ ...frame, commands: from, length: to - from });
-  return { world: part(frame.commands, first), light: part(first, last), screen: part(last, end) };
+  return { world: part(frame.commands, first), effects: part(first, last), screen: part(last, end) };
 }
 
 /** The box around the points that it gets, each with the transform `a` to `f`. */
@@ -512,7 +515,7 @@ function keptPath<P extends PathLike, I>(
   return path;
 }
 
-/** The areas of the light whose first area is the command at word `first` of `frame`. */
+/** The areas of the effect whose first area is the command at word `first` of `frame`. */
 function areasFrom<P extends PathLike, I>(
   frame: FrameCommands,
   first: number,
@@ -546,7 +549,7 @@ function areasFrom<P extends PathLike, I>(
   return areas;
 }
 
-/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. A light changes all that is on the canvas. */
+/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. An effect changes all that is on the canvas. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
   frame: FrameCommands,
@@ -620,13 +623,23 @@ export function paint<P extends PathLike, I>(
       }
       i += OP_WORDS.PICTURE;
     } else if (op === OP.AREA) {
-      // The areas of a light are just before it.
-      const areas = areasFrom(frame, i, scene, fit, tools);
-      i += areas.length * OP_WORDS.AREA;
-      const lit = litOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
-      const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
-      light(lit, context, softMask(lit, areas), over, floats[i + 4] ?? 0);
-      i += OP_WORDS.LIGHT;
+      const effects = effectsOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
+      let blurred = false;
+      while (words[i] === OP.AREA) {
+        const areas = areasFrom(frame, i, scene, fit, tools);
+        i += areas.length * OP_WORDS.AREA;
+        const mask = softMask(effects, areas);
+        if (words[i] === OP.FOCUS) {
+          focus(effects, context.canvas, mask, scale * (floats[i + 1] ?? 0));
+          blurred = true;
+          i += OP_WORDS.FOCUS;
+        } else {
+          const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
+          light(effects, context, mask, over, floats[i + 4] ?? 0, blurred);
+          i += OP_WORDS.LIGHT;
+        }
+      }
+      if (blurred) lay(effects, context);
     } else if (op === OP.CLIP) {
       const at = words[i + 2] ?? 0;
       context.save();

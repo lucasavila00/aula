@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
-use crate::camera_light::CameraLight;
+use crate::camera_effect::CameraEffects;
 use crate::color::Color;
 use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
 use crate::geometry::{P, Vec2Ext, js_min};
@@ -55,8 +55,8 @@ pub struct Stage {
     pub outbox: Outbox,
     /// The camera frame, from its first use ([`Stage::camera_frame`]).
     pub(crate) camera_frame: Option<Mob>,
-    /// The light of the camera, from its first use ([`crate::camera_light`]).
-    pub(crate) light: Option<CameraLight>,
+    /// The light and the focus of the camera, from their first use ([`crate::camera_effect`]).
+    pub(crate) effects: Option<CameraEffects>,
     /// The zoomed camera, from its first use ([`Stage::zoomed`]).
     pub(crate) zoomed: Option<crate::zoomed::Zoomed>,
 }
@@ -239,7 +239,7 @@ impl Stage {
     }
 
     /// Runs the updaters of every object on stage (Manim `update_mobjects`), then those of the camera
-    /// frame: it can follow an object that an updater moves. Then the light follows its
+    /// frame: it can follow an object that an updater moves. Then the light and the focus follow their
     /// areas.
     pub fn update(&self) {
         if crate::mobject::updaters_alive() > 0 {
@@ -262,9 +262,9 @@ impl Stage {
     }
 
     /// True when `m` is on stage, alone or inside another object. Also for an object that an animation
-    /// must not add: the camera frame, and a leaf or an area of the light.
+    /// must not add: the camera frame, and a leaf or an area of the light or of the focus.
     pub fn contains(&self, m: &Mob) -> bool {
-        m.is_camera_frame() || m.is_camera_light() || self.shows(m) || self.is_area(m)
+        m.is_camera_frame() || m.camera_effect().is_some() || self.shows(m) || self.is_area(m)
     }
 
     /// True when `m` is on stage, alone or inside another object.

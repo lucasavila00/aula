@@ -55,6 +55,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
 use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_mobject::rate::Rate;
@@ -300,6 +301,17 @@ pub struct LoopLayer {
     pub segments: Vec<Segment>,
 }
 
+/// An area of the light or of the focus of the camera ([`aula_mobject::camera_effect`]): the sampler
+/// gives all the areas of a time to the painter as one effect. The outline is the area. The opacity of
+/// the fill is how strong the effect is, 0 to 1, and the width of the stroke is that of the soft edge.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AreaLayer {
+    /// The effect.
+    pub effect: CameraEffect,
+    /// The segments of the area, in time order.
+    pub segments: Vec<Segment>,
+}
+
 /// What a layer draws.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Content {
@@ -309,10 +321,8 @@ pub enum Content {
     Picture(PictureLayer),
     /// The place of a loop.
     Loop(LoopLayer),
-    /// The segments of an area of the light of the camera ([`aula_mobject::camera_light`]), in time order: the
-    /// sampler gives all the areas of a time to the painter as one light. The outline is the area. The opacity of
-    /// the fill is how strong the light is, 0 to 1, and the width of the stroke is that of the soft edge.
-    Area(Vec<Segment>),
+    /// An area of an effect of the camera.
+    Area(AreaLayer),
 }
 
 impl Content {
@@ -322,7 +332,7 @@ impl Content {
             Content::Shape(shape) => &shape.segments,
             Content::Picture(picture) => &picture.segments,
             Content::Loop(l) => &l.segments,
-            Content::Area(segments) => segments,
+            Content::Area(area) => &area.segments,
         }
     }
 
@@ -332,7 +342,7 @@ impl Content {
             Content::Shape(shape) => &mut shape.segments,
             Content::Picture(picture) => &mut picture.segments,
             Content::Loop(l) => &mut l.segments,
-            Content::Area(segments) => segments,
+            Content::Area(area) => &mut area.segments,
         }
     }
 }
@@ -851,8 +861,8 @@ impl Recording {
             })
             .collect();
         let [cap, join] = span.ends;
-        if span.light {
-            return Content::Area(segments);
+        if let Some(effect) = span.effect {
+            return Content::Area(AreaLayer { effect, segments });
         }
         match (&span.image, span.run) {
             (Some(file), _) => {
