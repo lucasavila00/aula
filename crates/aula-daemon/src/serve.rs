@@ -1,18 +1,19 @@
 //! The connections of the daemon, and its end. Each connection has a thread, and reads and writes block.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
 use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, read};
-use aula_runtime::{Kept, RunStop};
+use aula_results::{Disk, EVERY, clean, storage};
+use aula_runtime::{Kept, RunStop, asset_cache};
 
 use crate::commands::{Commands, Writer, answer};
 use crate::log::Log;
@@ -38,6 +39,8 @@ pub struct Daemon {
     pub idle: Duration,
     /// Gives the free memory of the process back to the system. The daemon calls it when no command runs.
     pub give_back: fn(),
+    /// The clock.
+    pub now: fn() -> SystemTime,
 }
 
 /// Which file is at a path: the number of its disk and its own number.
@@ -58,6 +61,8 @@ struct Shared {
     /// `state` changed.
     changed: Condvar,
     log: Log,
+    /// The asset caches of the commands. Each one has a thread that cleans it.
+    cleaned: Mutex<HashSet<PathBuf>>,
 }
 
 struct State {
@@ -127,6 +132,7 @@ impl Daemon {
             }),
             changed: Condvar::new(),
             log: Log::new(log),
+            cleaned: Mutex::default(),
         });
         let (pid, build_id) = (process::id(), &shared.daemon.build_id);
         let program = &shared.daemon.commands.program;
@@ -243,8 +249,29 @@ fn accept(shared: &Arc<Shared>, listener: &UnixListener) {
     }
 }
 
+/// Cleans the results in the asset cache `cache` now and then every 10 minutes, on a thread of its own, from the first command
+/// that uses it until the end of the process.
+fn keep_clean(shared: &Arc<Shared>, cache: PathBuf) {
+    if !shared.cleaned.lock().unwrap_or_else(PoisonError::into_inner).insert(cache.clone()) {
+        return;
+    }
+    let of_job = Arc::clone(shared);
+    let started = thread::Builder::new().spawn(move || {
+        let storage = storage(&cache);
+        loop {
+            if let Err(error) = clean(&storage, (of_job.daemon.now)(), &Disk) {
+                of_job.log.line(&format!("the cleaning of the asset cache: {error}"));
+            }
+            thread::sleep(EVERY);
+        }
+    });
+    if let Err(error) = started {
+        shared.log.line(&format!("the asset cache is not cleaned: {error}"));
+    }
+}
+
 /// Does the request of one client. A connection that breaks needs no answer.
-fn connection(shared: &Shared, mut client: Client) {
+fn connection(shared: &Arc<Shared>, mut client: Client) {
     let done = match read::<Request>(&mut client.reader) {
         Ok(Some(Request::Run(run))) => command(shared, client, *run),
         Ok(Some(Request::Status)) => answer(&client.writer, &Answer::Status(shared.status())),
@@ -264,7 +291,7 @@ fn connection(shared: &Shared, mut client: Client) {
 
 /// Runs the command `run` of `client`. A daemon that ends closes the connection with no answer, and the client connects
 /// again.
-fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
+fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
     let Client { reader, writer, close, same_system } = client;
     if !same_system {
         shared.log.line("refused: a client that does not see the files of the daemon");
@@ -290,6 +317,7 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
+    keep_clean(shared, asset_cache(&run.home, &run.variables));
     let start = Instant::now();
     shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
     let watched = stop.clone();

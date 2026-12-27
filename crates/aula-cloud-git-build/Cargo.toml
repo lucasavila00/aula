@@ -15,6 +15,7 @@ aula-cloud-store.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-git-server.workspace = true
+aula-results.workspace = true
 aula-site.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }

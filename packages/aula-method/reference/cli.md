@@ -216,7 +216,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/speech/<se
 
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
-- The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again.
+- The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
 - An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
 
 ## player
@@ -251,6 +251,15 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 ## Files
 
 - The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. Its folder `cdn/` has the files that aula downloads. The first command that times or narrates downloads the narrator (about 20 MB).
+- aula removes old results from the asset cache. The background process does it when it starts, and then every 10 minutes. It removes the files that no command used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. A file with a use in the last 2 days always stays, and aula makes a file again when a command needs it.
+
+  | Folder | What it has | A file goes after | The largest size |
+  | --- | --- | --- | --- |
+  | `aula-speech/` | The speech of each sentence | 90 days | 10 GB |
+  | `aula-times/` | The predicted time of each sentence | 30 days | 500 MB |
+  | `aula-measured/` | The measured times of the speech | 30 days | 500 MB |
+
+- The files of `cdn/` stay. To remove them, delete the folder: the next command downloads what it needs.
 - A download that fails stops the command. Run the command again.
 - In CI, cache the asset folder between runs:
 

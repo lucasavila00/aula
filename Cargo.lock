@@ -354,6 +354,7 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
+ "aula-results",
  "aula-site",
  "axum",
  "chrono",
@@ -432,6 +433,7 @@ dependencies = [
  "aula-command",
  "aula-daemon-contract",
  "aula-mobject",
+ "aula-results",
  "aula-runtime",
  "aula-scene",
  "nix",
@@ -579,6 +581,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-results"
+version = "0.1.0"
+dependencies = [
+ "aula-contract",
+]
+
+[[package]]
 name = "aula-runtime"
 version = "0.1.0"
 dependencies = [
@@ -591,6 +600,7 @@ dependencies = [
  "aula-media",
  "aula-narration",
  "aula-render",
+ "aula-results",
  "aula-scene",
  "aula-script",
  "aula-site",

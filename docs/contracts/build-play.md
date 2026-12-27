@@ -134,7 +134,7 @@ The program ends a run that goes over a limit, with an exit code that is not `0`
 
 ### The asset cache
 
-`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech and the times of the words. The host keeps it between the builds, and reads and changes nothing in it. Several builds can use it at the same time. When it is lost, the next build makes its files again.
+`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech and the times of the words. The host keeps it between the builds, and reads nothing in it. It can remove a file that nobody used in the last 2 days: aula-cloud [removes old speech and times](stored-data.md#the-size-of-the-asset-cache). Several builds can use it at the same time. When it is lost, the next build makes its files again.
 
 ### The player of a version
 

@@ -2,9 +2,10 @@
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
-use std::io::{self, Read, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
@@ -31,6 +32,9 @@ pub trait Files: Send + Sync {
     fn remove_file(&self, path: &Path) -> io::Result<()>;
     /// Removes the folder `path` and all that is in it.
     fn remove_folder(&self, path: &Path) -> io::Result<()>;
+    /// Sets the modified time of the file `path` to now when it is older than one day, so that the job that cleans the asset
+    /// cache keeps the file. It stays as it is when this process cannot change the file: that is no error.
+    fn mark_used(&self, path: &Path) -> io::Result<()>;
     /// Moves `from` to `to`.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// Gives the file `from` the name `to` too. An error when something is at `to`.
@@ -57,6 +61,27 @@ impl Kind {
             (false, true) => Self::Folder,
             (false, false) => Self::File,
         }
+    }
+}
+
+/// A modified time of the last day says enough: the job that cleans the asset cache keeps a file for 2 days after its last
+/// use. A look at a time costs less than a new time.
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Sets the modified time of `file` to now when it is older than one day and this process can change the file.
+fn mark(file: &std::fs::File) -> io::Result<()> {
+    let now = SystemTime::now();
+    if now.duration_since(file.metadata()?.modified()?).is_ok_and(|age| age < DAY) {
+        return Ok(());
+    }
+    match file.set_modified(now) {
+        Err(error)
+            if [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem]
+                .contains(&error.kind()) =>
+        {
+            Ok(())
+        }
+        done => done,
     }
 }
 
@@ -110,6 +135,9 @@ impl Files for Disk {
     }
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
         std::fs::remove_dir_all(path)
+    }
+    fn mark_used(&self, path: &Path) -> io::Result<()> {
+        mark(&std::fs::File::open(path)?)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         std::fs::rename(from, to)
@@ -245,6 +273,10 @@ impl Files for Folders {
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
         let (folder, path) = self.change_in(path)?;
         folder.remove_dir_all(path)
+    }
+    fn mark_used(&self, path: &Path) -> io::Result<()> {
+        let (folder, path) = self.change_in(path)?;
+        mark(&folder.open(path)?.into_std())
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         let (from_folder, from) = self.change_in(from)?;
