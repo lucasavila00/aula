@@ -9,6 +9,8 @@ use aula_runtime::Module;
 /// and the value is the message of an error of the chapter, as JSON. `first` replaces steps of the first isolate.
 const STEPS: &str = r#"
     export const provided = {};
+    // The names are gone when a function of the program runs.
+    const { setTimeout, TextDecoder } = globalThis;
     const place = { file: 'index.ts', line: 1, col: 1 };
     const right = (right) => ({ value: { _tag: 'Right', right }, last: false });
     const left = (message, last) => ({

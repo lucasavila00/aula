@@ -29,8 +29,8 @@ export default AulaChapter({
 });
 ```
 
-- `timeline` makes the objects and returns the items. aula calls it again for each pass. Each call must return the same items: use no `Date` or `Math.random`.
-- The time zone of the code is UTC, and its language is `en-US`, on each computer.
+- `timeline` makes the objects and returns the items. aula calls it again for each pass. Each call must return the same items.
+- [The runtime of a video](./runtime.md) gives what the code can use.
 - Make every object in `timeline`, not at the module top: the engine frees the objects of a pass when it ends.
 - An object that a move makes and a later move uses: `let x: T;` before `return [`.
 - aula draws the card of the chapter (`m.card`): the title, while the narrator says it. The card fades out before the first word of the first paragraph, and the stage is then empty.

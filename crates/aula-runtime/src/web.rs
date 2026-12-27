@@ -1,5 +1,5 @@
-//! The functions of the web that the code uses. Each is as the web has it, or it is an
-//! error: a part that no code uses is not here.
+//! The functions of the web that the code of aula uses. Each is as the web has it, or it is an
+//! error: a part that no code uses is not here. The code of a project has only `console`.
 
 use std::time::{Duration, Instant};
 
@@ -16,16 +16,38 @@ type Return<'s> = v8::ReturnValue<'s>;
 /// The largest array that V8 keeps in its heap (`v8::TYPED_ARRAY_MAX_SIZE_IN_HEAP`).
 pub const IN_HEAP: usize = 64;
 
+/// The names that the code of aula takes when it starts (`packages/aula-cli/scripts/build-bare.ts`).
+const OF_AULA: [&str; 7] = [
+    "WebAssembly",
+    "setTimeout",
+    "clearTimeout",
+    "queueMicrotask",
+    "TextEncoder",
+    "TextDecoder",
+    "URL",
+];
+
+/// The names of V8 that no code gets. The first two share memory between isolates. The others are newer than ES2024, the
+/// language of a video.
+const OF_NOBODY: [&str; 8] = [
+    "Atomics",
+    "SharedArrayBuffer",
+    "AsyncDisposableStack",
+    "DisposableStack",
+    "Float16Array",
+    "Iterator",
+    "SuppressedError",
+    "Temporal",
+];
+
 /// Puts the functions on the global object of the context of `scope`.
 pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     v8::scope!(let scope, scope);
     let context = scope.get_current_context();
     let global = context.global(scope);
-    // A module is the only code: no text becomes code, and no memory is shared between isolates.
+    // A module is the only code: no text becomes code.
     context.set_allow_generation_from_strings(false);
-    for name in ["Atomics", "SharedArrayBuffer"] {
-        global.delete(scope, string(scope, name).into());
-    }
+    remove(scope, global, &OF_NOBODY);
 
     let console = v8::Object::new(scope);
     for name in ["debug", "info", "log"] {
@@ -50,11 +72,18 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     method(scope, url, "toJSON", href);
 }
 
-/// Removes what only the start of the program uses: its code took `WebAssembly` for the engine. The code of a project has
-/// no other WebAssembly.
+/// Removes the names of aula from the global object, before any code of a project runs. The code of aula keeps their
+/// values.
 pub fn end_start(scope: &v8::PinScope<'_, '_>) {
     let global = scope.get_current_context().global(scope);
-    global.delete(scope, string(scope, "WebAssembly").into());
+    remove(scope, global, &OF_AULA);
+}
+
+/// Removes `names` from `global`.
+fn remove(scope: &v8::PinScope<'_, '_>, global: v8::Local<'_, v8::Object>, names: &[&str]) {
+    for name in names {
+        global.delete(scope, string(scope, name).into());
+    }
 }
 
 /// Gives `on` the property `name`, which a loop over it does not see.
