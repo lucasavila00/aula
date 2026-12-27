@@ -33,6 +33,7 @@ use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
+use crate::order::{Layer, Order};
 use crate::run::State;
 use crate::runner::in_order;
 use crate::speech_server::SpeechServer;
@@ -69,6 +70,33 @@ pub(super) fn mixed(
 /// The drawn chapters.
 type Drawn = Vec<(SceneTimeline, Scene)>;
 
+/// The drawing of each of `chapters` (its index, its cues and their times), or the problems that stopped it. `drew` gets the
+/// place of each one in `chapters`, and whether it has its picture.
+pub(super) async fn drawn<'a>(
+    steps: &Steps,
+    chapters: impl IntoIterator<Item = (usize, &'a [Cue], Vec<CueTime>)>,
+    drew: impl Fn(usize, bool),
+) -> Result<Result<Drawn, Vec<Diagnostic>>, Failed> {
+    let drawing = |(chapter, cues, times): (usize, &[Cue], _)| {
+        Ok((chapter as u32, ChapterDrawing::new(cues, times, DrawKeeps::Scene)?))
+    };
+    let drawings = chapters.into_iter().map(drawing).collect::<Result<_, Diagnostic>>()?;
+    let (mut drawn, mut problems, mut failed) = (Vec::new(), Vec::new(), false);
+    for (at, (value, bytes)) in steps.draw(drawings).await?.into_iter().enumerate() {
+        let SceneDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
+        let chapter = timeline.zip(Scene::of(bytes, pictures));
+        drew(at, chapter.is_some());
+        match chapter {
+            Some(chapter) => drawn.push(chapter),
+            None => {
+                failed = true;
+                problems.extend(diagnostics);
+            }
+        }
+    }
+    Ok(if failed { Err(problems) } else { Ok(drawn) })
+}
+
 impl Checking {
     /// The command of the ffmpeg of the run, with no argument.
     async fn ffmpeg(&self) -> Result<process::Command, Failed> {
@@ -91,7 +119,7 @@ impl Checking {
         let video =
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
         let warnings_are_errors = video.warnings_are_errors;
-        let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
+        let steps = Steps::new(&self.pool, id, Order::first(Layer::Check), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), _, cues) = made?;
@@ -166,37 +194,6 @@ impl Checking {
         Ok(speech.collect::<Result<_, _>>()?)
     }
 
-    /// The drawing of each chapter of the video `id` on the times of its cues, or the problems that stopped it. `drew` gets
-    /// the index of each chapter, and whether it has its picture.
-    pub(super) async fn drawn(
-        &self,
-        id: &str,
-        chapters: impl Iterator<Item = (Vec<Cue>, Vec<CueTime>)>,
-        drew: impl Fn(usize, bool),
-    ) -> Result<Result<Drawn, Vec<Diagnostic>>, Failed> {
-        let drawing = |(chapter, (cues, times)): (u32, (Vec<Cue>, _))| {
-            Ok((chapter, ChapterDrawing::new(&cues, times, DrawKeeps::Scene)?))
-        };
-        let drawings = (0..).zip(chapters).map(drawing).collect::<Result<_, Diagnostic>>()?;
-        let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
-        let made = steps.draw(drawings).await;
-        self.print(steps.printed());
-        let (mut drawn, mut problems, mut failed) = (Vec::new(), Vec::new(), false);
-        for (at, (value, bytes)) in made?.into_iter().enumerate() {
-            let SceneDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
-            let chapter = timeline.zip(Scene::of(bytes, pictures));
-            drew(at, chapter.is_some());
-            match chapter {
-                Some(chapter) => drawn.push(chapter),
-                None => {
-                    failed = true;
-                    problems.extend(diagnostics);
-                }
-            }
-        }
-        Ok(if failed { Err(problems) } else { Ok(drawn) })
-    }
-
     /// The bytes of each of `files`, which come to the asset cache first.
     pub(super) async fn hosted(&self, files: Vec<HostedFile>) -> Result<Vec<Vec<u8>>, Failed> {
         let begun = self.first.ask(move |scope| {
@@ -268,8 +265,12 @@ impl Checking {
         let timed = |own: &Arc<Vec<CueSpeech>>| own.iter().map(time).collect();
         let drew =
             |at: usize, ok| self.told(drawn_line(at + 1, names.len(), &names[at], ok), false);
-        let drawn = self.drawn(id, cues.into_iter().zip(narrated.iter().map(timed)), drew).await?;
-        let chapters = match drawn {
+        let steps = Steps::new(&self.pool, id, Order::first(Layer::Draw), None);
+        let drawings = cues.iter().zip(narrated.iter().map(timed)).enumerate();
+        let drawings = drawings.map(|(at, (cues, times))| (at, &**cues, times));
+        let drawn = drawn(&steps, drawings, drew).await;
+        self.print(steps.printed());
+        let chapters = match drawn? {
             Ok(chapters) => chapters,
             Err(problems) => {
                 return Ok(CheckEnd { lines: report::error_lines(&problems), ok: false });
@@ -284,7 +285,8 @@ impl Checking {
             chapters.iter().zip(&narrated).enumerate().map(|(index, ((timeline, _), own))| {
                 let (bed, own) = (bed.clone(), Arc::clone(own));
                 let chapter = timeline.chapter.clone();
-                self.runner.run(mix_memory(chapter.samples as u32), move || {
+                let order = Order { chapter: index, ..Order::first(Layer::Mix) };
+                self.runner.run(order, mix_memory(chapter.samples as u32), move || {
                     mixed(bed.as_deref(), &chapter, &own, (index, count)).map_err(no_music)
                 })
             });
