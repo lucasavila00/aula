@@ -152,6 +152,7 @@ impl GitBuild {
             app: settings.app_url.root.clone(),
             cache,
             language: settings.video_language,
+            max_memory: settings.limits.max_memory_gigabytes,
             speech_requests_at_once: settings.limits.speech_requests_at_once,
         };
         let sounds = settings.builds_folder.join("sounds");

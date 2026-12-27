@@ -24,6 +24,7 @@ aula-stage.workspace = true
 aula-voice-g2p.workspace = true
 aula-voice-tts.workspace = true
 cap-std = "4"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
 oxc = { version = "=0.164.0", features = ["ast_visit", "codegen", "semantic", "transformer"] }
 oxc_resolver = "=11.25.1"
@@ -33,7 +34,7 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256
 # (.github/actions/v8): change the two together.
@@ -41,7 +42,10 @@ v8 = "=158.1.0"
 webpki-roots = "1"
 
 [dev-dependencies]
+aula-mobject.workspace = true
 aula-results.workspace = true
+mimalloc = { version = "0.1", default-features = false, features = ["no_thp", "override"] }
+nix = { version = "0.32", default-features = false, features = ["fs", "resource"] }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 tempfile = "3"
 

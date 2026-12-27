@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 use aula_command::{BuildStep, CommandName};
 use aula_daemon_contract::{Answer, Run, Stream};
-use aula_runtime::{Disk, Env, Files, FreeMemory, Host, MayFetch};
+use aula_runtime::{Disk, Env, Files, Host, MayFetch};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
 use crate::commands::{Commands, Writer, answer};
 use crate::permissions::refused;
-use crate::{Permissions, SANDBOX, machine};
+use crate::{Permissions, machine};
 
 /// The host of one command.
 pub struct Remote {
@@ -34,7 +34,7 @@ pub struct Remote {
 pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, u64)> {
     let permissions = run.sandbox.then(|| {
         let origin = run.cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
-        Permissions { origins: vec![origin], memory: SANDBOX.memory }
+        Permissions { origins: vec![origin] }
     });
     // The sandbox of the client gives its real path.
     let out =
@@ -44,7 +44,6 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         cwd: run.cwd,
         home: run.home,
         temp: run.temp,
-        cores: machine::cores()?,
         terminal: run.terminal,
         variables: run.variables,
         cloud: run.cloud,
@@ -56,9 +55,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
             (Arc::clone(&disk) as _, disk)
         }
     };
-    let computer = machine::most_memory();
-    let memory =
-        permissions.as_ref().map_or(computer, |permissions| permissions.memory.min(computer));
+    let memory = machine::most_memory();
     let remote = Remote {
         env,
         umask: run.umask,
@@ -83,12 +80,6 @@ impl Remote {
 impl Host for Remote {
     fn env(&self) -> Env {
         self.env.clone()
-    }
-    fn free_memory(&self) -> FreeMemory {
-        match &self.permissions {
-            Some(permissions) => permissions.free_memory(),
-            None => Arc::new(machine::free_memory),
-        }
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         self.write(Stream::Stdout, text);

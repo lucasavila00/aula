@@ -676,6 +676,7 @@ export const TOKEN_SIGNING_SECRET = "the signing secret of the tests!";
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;
+  readonly maxMemoryGigabytes: number;
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
   readonly speechRequestsAtOnce: number;
@@ -688,6 +689,7 @@ interface InstallLimits {
 export const LOW_LIMITS: InstallLimits = {
   buildsPerPersonPerHour: 1,
   buildsAtOnce: 1,
+  maxMemoryGigabytes: 2,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
   speechRequestsAtOnce: 1,

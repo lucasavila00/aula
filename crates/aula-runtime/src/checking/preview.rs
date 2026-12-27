@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use aula_check::preview::preview_end;
 use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
@@ -15,8 +16,10 @@ use aula_stage::ChapterText;
 
 use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
-use crate::draw::{Pictures, Scene, make_folder, pictures, write};
-use crate::host::{Failure, remove};
+use crate::draw::{PICTURES_MEMORY, Pictures, Scene, make_folder, pictures, write};
+use crate::host::remove;
+use crate::order::{Layer, Order};
+use crate::runner::in_order;
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
@@ -26,12 +29,16 @@ fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
 
 impl Checking {
     /// Writes the thumbnail of the video `id` into `<out>/thumbnail.png`: its path, or its problems.
-    fn thumbnail(&self, id: &str, out: &str) -> Result<Result<String, Vec<Diagnostic>>, Failed> {
-        let thumbnail = match self.thumbnail_of(id)?.0 {
+    async fn thumbnail(
+        &self,
+        id: &str,
+        out: &str,
+    ) -> Result<Result<String, Vec<Diagnostic>>, Failed> {
+        let thumbnail = match self.thumbnail_of(id).await?.0 {
             Ok(thumbnail) => thumbnail,
             Err(problems) => return Ok(Err(problems)),
         };
-        self.may_change()?;
+        self.may_change().await?;
         let files = &*self.files;
         make_folder(files, Path::new(out))?;
         let picture = thumbnail.scene.first_frame()?;
@@ -41,8 +48,8 @@ impl Checking {
     /// `aula preview`: checks the chapters (all, or the given ones) and draws them on the predicted times of their narration
     /// into `<out>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that paragraph): one still for each move, a motion
     /// still each half second, and the contact sheets. An error of a chapter stops it before it draws.
-    pub(super) fn preview(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
-        let selected = self.select(command.name, command.video.as_deref(), true)?;
+    pub(super) async fn preview(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
+        let selected = self.select(command.name, command.video.as_deref(), true).await?;
         let listed = selected.videos().next();
         let listed = listed.ok_or_else(|| Failed::Isolate("no video".to_owned()))?;
         let (out, given) =
@@ -50,12 +57,12 @@ impl Checking {
         let (id, out) = (&listed.id, resolve(cwd, out));
         let (plan, with_thumbnail) = preview_targets(listed.chapters, given)?;
         if plan.targets.is_empty() {
-            return Ok(match self.thumbnail(id, &out)? {
+            return Ok(match self.thumbnail(id, &out).await? {
                 Ok(file) => CheckEnd { lines: vec![file], ok: true },
                 Err(problems) => stopped(problems),
             });
         }
-        let loaded = self.load_one(&selected, plan.chapters.clone())?;
+        let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let count = loaded.last_chapter();
         let chapters = plan.chapters.unwrap_or_else(|| (0..=count).collect());
         let check = ChaptersToCheck {
@@ -66,8 +73,8 @@ impl Checking {
             keeps: DrawKeeps::Pictures,
             failed: loaded.findings.iter().any(is_error),
         };
-        let steps = Steps::new(self.pool.clone(), id.clone(), None);
-        let made = checked(&steps, &self.narrator.another(), check);
+        let steps = Steps::new(&self.pool, id, Order::first(Layer::Check), None);
+        let made = checked(&steps, &self.narrator, check).await;
         self.print(steps.printed());
         let Checked { chapters: passes, drawn, .. } = made?;
         let mut timing = HashMap::new();
@@ -75,8 +82,8 @@ impl Checking {
         for (chapter, (value, bytes)) in chapters.into_iter().zip(drawn) {
             let PreviewDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
             timing.insert(chapter, diagnostics);
-            if let Some(drawn) = timeline.zip(Scene::of(bytes, pictures)) {
-                scenes.insert(chapter, drawn);
+            if let Some((timeline, scene)) = timeline.zip(Scene::of(bytes, pictures)) {
+                scenes.insert(chapter, (timeline, Arc::new(scene)));
             }
         }
         let unspoken: Vec<_> =
@@ -96,7 +103,7 @@ impl Checking {
         if passes.timed {
             let jobs =
                 preview_jobs(&plan.targets, &loaded.names, |chapter| texts.get(&chapter).cloned())?;
-            self.may_change()?;
+            self.may_change().await?;
             let mut pages = Vec::new();
             for job in &jobs {
                 let folder = resolve(&out, &job.folder);
@@ -110,16 +117,19 @@ impl Checking {
             }
             let guides = !command.no_guides;
             // One job for each contact sheet, so that each thread that draws has work.
-            let draws = pages.into_iter().map(|(scene, out, page)| {
-                move || {
-                    let job = Pictures { scene, out: &out, page, guides };
-                    let file_of = |name: &str| self.project.file(name);
-                    Ok(pictures(&*self.files, job, file_of, || self.goes_on())?)
-                }
+            let draws = pages.into_iter().enumerate().map(|(at, (scene, out, page))| {
+                let order = Order { chapter: at, ..Order::first(Layer::Draw) };
+                let (scene, files) = (Arc::clone(scene), Arc::clone(&self.files));
+                let (project, stop) = (Arc::clone(&self.project), Arc::clone(&self.stop));
+                self.runner.run(order, PICTURES_MEMORY, move || {
+                    let job = Pictures { scene: &scene, out: &out, page, guides };
+                    let file_of = |name: &str| project.file(name);
+                    Ok(pictures(&*files, job, file_of, || stop.check())?)
+                })
             });
-            self.at_once(draws.collect())?;
+            in_order(draws).await?;
             if with_thumbnail {
-                match self.thumbnail(id, &out)? {
+                match self.thumbnail(id, &out).await? {
                     Ok(file) => written.push(file),
                     Err(problems) => return Ok(stopped(problems)),
                 }
@@ -127,10 +137,5 @@ impl Checking {
         }
         preview_end(id, loaded.findings, passes, timing, written)
             .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
-    }
-
-    /// An error when the run ended.
-    fn goes_on(&self) -> Result<(), Failure> {
-        if self.own.ended() { Err("the run ended".to_owned().into()) } else { Ok(()) }
     }
 }

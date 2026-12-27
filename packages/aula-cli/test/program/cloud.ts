@@ -17,6 +17,12 @@ export interface Cloud extends TestServer {
   mode: Mode;
   /** Its next answers to a request for speech, before it speaks: the status, the headers and the text. */
   answers: [number, http.OutgoingHttpHeaders, string][];
+  /** How many requests for speech it has before it gives the first answer of `answers`. */
+  together: number;
+  /** It answers a request for speech only after this promise. */
+  speaks: Promise<void>;
+  /** The number of the requests for speech that `taken` did not give yet. */
+  spoken(): number;
   /** The requests that it got, sorted: the order of parallel downloads is not fixed. */
   taken(): string[];
 }
@@ -40,6 +46,8 @@ export const EXPIRED = "/speech/ended-in-january";
 export async function startCloud(): Promise<Cloud> {
   const files = await hostedFiles();
   let requests: string[] = [];
+  let spoken = 0;
+  const all = Promise.withResolvers<void>();
   const answer = async (request: http.IncomingMessage, response: http.ServerResponse): Promise<void> => {
     // A request to a proxy has the whole URL.
     const url = (request.url ?? "").replace(/^http:\/\/[^/]+/, "");
@@ -50,7 +58,12 @@ export async function startCloud(): Promise<Cloud> {
     const at = url.replace(SECRET, "");
     if (at === "/voices") return void response.end(serverVoices());
     if (at === "/speech") {
-      const [status, headers, text] = state.answers.shift() ?? [200, {}, speechWav(JSON.parse(body).text)];
+      await state.speaks;
+      spoken += 1;
+      if (spoken >= state.together) all.resolve();
+      const special = state.answers.shift();
+      if (special != null) await all.promise;
+      const [status, headers, text] = special ?? [200, {}, speechWav(JSON.parse(body).text)];
       return void response.writeHead(status, headers).end(text);
     }
     if (url.startsWith(EXPIRED)) {
@@ -68,6 +81,9 @@ export async function startCloud(): Promise<Cloud> {
     ...server,
     mode: "good",
     answers: [],
+    together: 0,
+    speaks: Promise.resolve(),
+    spoken: () => requests.filter((request) => request.includes("/speech application/json")).length,
     taken: () => {
       const taken = requests.toSorted();
       requests = [];

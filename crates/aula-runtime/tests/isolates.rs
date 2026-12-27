@@ -8,16 +8,16 @@ mod project;
 mod steps;
 mod support;
 
+use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use std::{fs, thread};
 
 use aula_command::{Command, CommandName};
-use aula_runtime::{Kept, Program, RunError};
+use aula_runtime::{Program, RunError};
 use opened::host_in;
 use steps::modules;
-use support::{Output, program};
+use support::{Output, kept as kept_of, program};
 
 /// Checks the project `name`, whose code is `main` after that of the steps.
 fn ran(name: &str, main: &str) -> Result<(i32, Output), RunError> {
@@ -136,7 +136,7 @@ fn an_isolate_has_only_the_functions_of_the_project() {
 #[test]
 fn a_step_with_no_end_ends_its_run() {
     const STEP: Duration = Duration::from_millis(500);
-    let kept = Arc::new(Kept::new(1));
+    let kept = kept_of(1, 16 << 30);
     let ran = |main: &str| {
         let modules = modules(main);
         let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
@@ -151,8 +151,7 @@ fn a_step_with_no_end_ends_its_run() {
     assert_eq!(ran(ends), Ok(vec![7.into()]));
 }
 
-/// The memory is free when the run gives its steps, and it is not when the threads start their isolates: one isolate does
-/// all the steps.
+/// The memory holds one isolate: it does all the steps.
 #[test]
 fn with_little_free_memory_one_isolate_does_all_the_steps() {
     let modules = modules(
@@ -162,10 +161,9 @@ fn with_little_free_memory_one_isolate_does_all_the_steps() {
             return { value: ++count };
         });",
     );
-    let (mut host, output) = host_in("memory", &[]);
-    let run = thread::current().id();
-    host.free = Arc::new(move || if thread::current().id() == run { 5 << 32 } else { 0 });
-    assert_eq!(program(&modules).run(&Command::new(CommandName::Check), host), Ok(1));
+    let (host, output) = host_in("memory", &[]);
+    let program = Program { kept: kept_of(4, 1 << 30), ..program(&modules) };
+    assert_eq!(program.run(&Command::new(CommandName::Check), host), Ok(1));
     let mut counts = values(&output.stdout.take());
     counts.sort_by_key(serde_json::Value::as_u64);
     assert_eq!(counts, [1, 2, 3, 4]);

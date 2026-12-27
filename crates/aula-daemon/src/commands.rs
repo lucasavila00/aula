@@ -12,7 +12,7 @@ use std::{process, thread};
 use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
 use aula_runtime::{Files, Kept, Module, Program, RunError, RunStop};
 
-use crate::{Config, machine, remote};
+use crate::{machine, remote};
 
 /// The commands of the program.
 pub struct Commands {
@@ -54,7 +54,8 @@ impl Commands {
         let Some(Request::Run(run)) = read(&mut from)? else {
             return Err(io::Error::new(ErrorKind::InvalidData, "no command came"));
         };
-        let kept = Arc::new(Kept::new(machine::cores()?));
+        let max_memory = run.max_memory;
+        let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(move || max_memory)));
         let (client, stop) = (Arc::new(Mutex::new(to)), RunStop::default());
         self.run(&kept, *run, (from, client), &stop, || process::exit(1), None)?;
         Ok(())
@@ -105,8 +106,7 @@ impl Commands {
         stop: &RunStop,
     ) -> Result<i32, RunError> {
         let command = run.command.clone();
-        let config = Config::read(&Config::path(&run.home, &run.variables));
-        let speech_requests_at_once = config.map_err(RunError::Code)?.speech_requests_at_once();
+        let speech_requests_at_once = run.speech_requests_at_once;
         let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
         let Self { modules, entry, version, step, .. } = self;

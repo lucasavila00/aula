@@ -16,6 +16,7 @@ module of the program exports three things:
 
 ```rust
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,8 +29,11 @@ let program = aula_runtime::Program {
     version: "1.0.0",
     memory: 16 << 30,
     step: Duration::from_secs(10),
-    speech_requests_at_once: 8.try_into()?,
-    kept: Arc::new(aula_runtime::Kept::new(8)),
+    speech_requests_at_once: NonZeroU32::new(8).unwrap(),
+    kept: Arc::new(aula_runtime::Kept::new(
+        8,
+        Box::new(|| aula_runtime::MemoryNow { all: 16 << 30, free: 8 << 30, own: 1 << 30 }),
+    )),
     stop: aula_runtime::RunStop::default(),
 };
 let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
@@ -141,10 +145,8 @@ A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostic
 `bytes` has the files of the value. After an error, and
 after a step that gives `last: true`, the next step of a chapter gets a new isolate.
 
-Each other isolate has its own thread, loads the same module as the run, and does one step at a time. The number of
-isolates follows `Env::cores` and `Host::free_memory`, as that of the threads of the native code. Each isolate after the first one
-starts only when 1 GB and the memory of an isolate (384 MB) are free at that moment: other runs and programs use the same
-memory. Its output goes to the run with the
+Each other isolate has its own thread, loads the same module as the run, and does one step at a time. It starts when
+[the cores and the memory](#the-cores-and-the-memory) let it. Its output goes to the run with the
 result of the step. The end of the run ends each isolate.
 
 #### The version of aula
@@ -169,8 +171,7 @@ A run asks for each file one time. The end of the run ends the downloads.
 The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
 here, on threads.
 
-The number of threads follows `Env::cores` and `Host::free_memory`: a
-thread for each 256 MB, after 1 GB that stays free. When the run ends, a thread stops
+[The cores and the memory](#the-cores-and-the-memory) decide how many draw at the same time. When the run ends, a thread stops
 at its next picture, and the pictures that wait do not start.
 
 #### The voice
@@ -182,8 +183,10 @@ code is faster: it uses the wide instructions of the CPU and one thread for each
 A command first gets the model files that it needs, as each other hosted file.
 
 The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-not: `aula-speech/`, `aula-measured/` and `aula-times/`. `aula-results` cleans these folders. The number of
-sentences that run at the same time is that of the threads that draw.
+not: `aula-speech/`, `aula-measured/` and `aula-times/`. `aula-results` cleans these folders.
+Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
+(`src/results.rs`). So the asset cache must be on a file system with locks.
+[The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
 
 All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
@@ -249,12 +252,59 @@ that has a defect. They do not stop code that attacks the runtime:
 So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
 `watch` of [`aula-daemon`](../aula-daemon).
 
+### The cores and the memory
+
+One gate (`src/gate.rs`) starts each piece of work of all the runs with the same `Kept`: a step in an isolate, a
+sentence, a contact sheet, the sound of a chapter, or the video of a chapter with its `ffmpeg`. Each kind of work has
+an estimate of its memory, next to its code.
+
+```text
+mine = the larger of   the memory of the process and its children   and   360 MB + the estimates of what runs
+work starts when   mine + its estimate + 1 GB  <=  the free memory + the memory of the process and its children
+```
+
+| Rule | Why |
+| --- | --- |
+| At most one piece runs for each core that `Kept::new` got. | |
+| The next piece is that of the run with the fewest pieces. In a run, it is the first one of [the order of the work](#the-order-of-the-work). | |
+| A run with no work that runs waits for no core, and can use the 1 GB. | `aula check <chapter>` does not wait for the end of a render. |
+| When nothing runs, the next piece always starts. | A computer with little memory does the work too, one piece at a time. |
+| A small piece starts in place of a large one that does not fit. No piece that becomes ready later goes before the large one, but the first of a run that has none. When the run of the large one has no work that runs, no piece at all goes before it. | The large piece always starts. |
+| An isolate has its estimate as long as it lives, and a step in it adds nothing. An isolate with no step ends when other work needs its memory. | |
+| Work that never fits is the error `not-enough-memory`, before it starts. | |
+
+#### The order of the work
+
+A command is one future (`src/runner.rs`). A piece of native work is one call of `Runner::run`, and what the piece takes is an
+`await` before that call. A piece that waits for other work, for a download or for the speech server has no place.
+
+`aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
+the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
+writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`src/order.rs`):
+
+1. The checks.
+2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
+   pictures wait in memory.
+3. The order of the videos, the voices, the chapters and the sentences.
+
+The order changes no file and no text: `src/orders.rs` builds a project in 50 other orders.
+
+| Event | What happens |
+| --- | --- |
+| An error of a piece | No piece after it starts. The pieces before it end. The command shows the first error in the order of the project, so it is the same in each run. |
+| An error of a sentence of the speech server | The requests that run end, and their speech is saved. |
+| The end of the run: a stop, a limit, wrong types | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
+| A panic in a piece | It is the error of that piece. |
+
+`src/peaks.rs` measures the largest memory of each kind of work in a new process. It fails when an estimate is under it, or
+over 1.5 times it.
+
 ### Several runs in one process
 
 | Part of `Program` | What it does |
 | --- | --- |
 | `kept` | The process keeps the compiled WebAssembly modules and the weights of the voices in it. The next run does not make them again. It also keeps one `tsc` open for each project, until the process calls `Kept::end_unused`. Each run has new isolates, so no value of its code is there in the next run. |
-| `kept`, for runs at the same time | The runs share the cores: together, they do no more steps in other isolates and no more pieces of native work at the same time than `Kept::new` got cores. The next free place goes to the run that has the fewest places. |
+| `kept`, for runs at the same time | The runs share [the cores and the memory](#the-cores-and-the-memory). |
 | `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the native work. |
 
 ### Systems
@@ -265,7 +315,7 @@ systems can differ by the rounding of a colour.
 
 ### Work on this crate
 
-`pnpm test rust` runs the tests. It needs `pnpm install`. The test of the voice is
+`pnpm test rust` runs the tests. It needs `pnpm install` and `pnpm build:aula`. The test of the voice is
 `packages/tts-tests/test/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 prebuilt library of V8 (40 MB) on the first build.
 

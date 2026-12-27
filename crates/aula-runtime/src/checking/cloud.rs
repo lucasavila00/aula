@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_check::types::CheckEnd;
-use aula_command::{BuildStep, Command};
+use aula_command::Command;
 use aula_contract::{
     BUILD_JSON, BuildEnd, BuildJson, BuildSite, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
     PlayFile, SiteChapter, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name, file_type,
@@ -17,10 +17,9 @@ use aula_site::out::site_out;
 use serde::Serialize;
 
 use super::building::first_paragraph;
-use super::saving::{Folder, SavedVideo, Speech};
-use super::{
-    BuildCheck, Checking, ProjectChecked, Scope, Written, ended, findings_of, problems, say,
-};
+use super::running::Ran;
+use super::saving::{Folder, SavedVideo};
+use super::{Checking, ProjectChecked, Written, findings_of, say};
 use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
@@ -138,13 +137,6 @@ pub(super) fn refused(
 }
 
 impl Checking {
-    /// The next step starts.
-    fn begins(&self, step: BuildStep) -> Result<(), Failed> {
-        let begun = self.first.ask(move |scope| State::of(scope).host.begins(step));
-        let failed = |error| Failure::of_file(&error, "start a step of the build");
-        Ok(begun.ok_or_else(ended)?.map_err(failed)?)
-    }
-
     /// Refuses a project whose language is not `expected`, that of the install.
     fn right_language(&self, expected: &str) -> Result<(), Diagnostic> {
         let language = self.project.declared.json.language.tag();
@@ -157,18 +149,17 @@ impl Checking {
         Err(Diagnostic::error(message).code("wrong-language"))
     }
 
-    /// The end of a build whose sentences are not all spoken: `failed` has the reason. A sentence that is spoken stays in the
+    /// The end of a build whose sentences are not all spoken: `found` has the reason. A sentence that is spoken stays in the
     /// asset cache.
-    fn unspoken(
+    async fn unspoken(
         &self,
         out: &Out,
         warnings: Vec<Finding>,
-        failed: Failed,
+        found: Vec<Diagnostic>,
     ) -> Result<CheckEnd, Failed> {
-        let found = problems(failed);
         let text = report::text(&found);
         let said = self.first.ask(move |scope| say(State::of(scope), vec![], &text, true));
-        said.ok_or_else(ended)??;
+        said.await?;
         let broken = found.iter().any(|one| one.code.as_deref() == Some(BROKEN));
         let (errors, _) = split(findings_of(None, None, &found));
         let end = if broken { BuildEnd::Stopped { errors } } else { BuildEnd::Failed { errors } };
@@ -177,44 +168,42 @@ impl Checking {
     }
 
     /// `aula build-cloud <out>`. The errors of the check and of the speech are a result, and the command then did its work.
-    pub(super) fn build_cloud(&self, command: &Command, out: Out) -> Result<CheckEnd, Failed> {
-        let scope = Scope { given: &[], only: None, build: Some(BuildCheck::Cloud) };
-        let checked = self
-            .right_language(command.language.as_deref().unwrap_or_default())
-            .map_err(Failed::from);
-        let checked = match checked.and_then(|()| self.project(&scope, false)) {
-            Err(Failed::Problems(problems)) => {
-                self.may_change()?;
+    pub(super) async fn build_cloud(
+        &self,
+        command: &Command,
+        out: Out,
+    ) -> Result<CheckEnd, Failed> {
+        let folder = || {
+            for folder in [TEXTS, PLAYS] {
+                make_folder(&*out.files, &out.path.join(folder))?;
+            }
+            Ok(Folder::new(Arc::clone(&out.files), out.path.join(FILES))?)
+        };
+        let ran = match self.right_language(command.language.as_deref().unwrap_or_default()) {
+            Ok(()) => self.run(command, Some(&folder)).await?,
+            Err(problem) => Ran::Refused(vec![problem]),
+        };
+        let (ProjectChecked { findings, project, videos, texts, .. }, saved) = match ran {
+            Ran::Refused(problems) => {
+                self.may_change().await?;
                 let printed = self.take_printed();
                 let refused = self
                     .first
                     .ask(move |scope| refused(State::of(scope), printed, &out, &problems));
-                return Ok(refused.ok_or_else(ended)??);
+                return Ok(refused.await?);
             }
-            checked => checked?,
+            Ran::Checked(checked) => {
+                self.may_change().await?;
+                let (errors, warnings) = split(checked.findings);
+                out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
+                return Ok(CheckEnd { lines: vec![], ok: true });
+            }
+            Ran::Unspoken(checked, problems) => {
+                return self.unspoken(&out, split(checked.findings).1, problems).await;
+            }
+            Ran::Saved(checked, saved) => (checked, saved),
         };
-        let ProjectChecked { end, findings, project, videos, texts } = checked;
-        self.say(&end.lines)?;
-        self.may_change()?;
-        let (errors, warnings) = split(findings);
-        if !end.ok {
-            out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
-            return Ok(CheckEnd { lines: vec![], ok: true });
-        }
-
-        self.begins(BuildStep::Speak)?;
-        let (server, cache) = (self.speech_server(command)?, self.speech_cache()?);
-        let voices = match self.speak_videos(&videos, server.as_ref(), &cache) {
-            Err(failed @ Failed::Problems(_)) => return self.unspoken(&out, warnings, failed),
-            voices => voices?,
-        };
-
-        self.begins(BuildStep::Save)?;
-        for folder in [TEXTS, PLAYS] {
-            make_folder(&*out.files, &out.path.join(folder))?;
-        }
-        let folder = Folder::new(&*out.files, out.path.join(FILES))?;
-        let saved = self.save(&videos, &Speech::Stored(&cache, &voices), folder)?;
+        let (_, warnings) = split(findings);
         let listed = videos.iter().zip(texts).zip(saved);
         let listed = listed.map(|((video, text), saved)| out.video(video, text, saved));
         let listed = listed.collect::<Result<Vec<_>, _>>()?;

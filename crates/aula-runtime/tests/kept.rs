@@ -25,7 +25,7 @@ use aula_runtime::{Disk, Kept, Module, Program, RunError, RunStop};
 use empty::{command, no_files};
 use seen::Seen;
 use steps::modules;
-use support::{TestHost, host, new_kept, program};
+use support::{TestHost, host, kept as kept_of, new_kept, program};
 
 /// The first run compiles the module, and the next one finds it. A run with another `Kept` does not.
 #[test]
@@ -154,7 +154,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
         main("'a', 'b', 'c', 'd'", "return { value: 'ended' };"),
     );
     let check = Command::new(CommandName::Check);
-    let kept = Arc::new(Kept::new(2));
+    let kept = kept_of(2, 16 << 30);
     let stop = RunStop::default();
     let (starts, started) = channel();
     thread::scope(|scope| {

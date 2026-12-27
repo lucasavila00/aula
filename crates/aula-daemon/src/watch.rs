@@ -24,9 +24,13 @@ pub struct Limits {
     pub look: Duration,
 }
 
-/// Those of `--isolation sandbox`.
-pub const SANDBOX: Limits =
-    Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60), look: Duration::from_secs(5) };
+impl Limits {
+    /// Those of `--isolation sandbox` and of `aula export-cloud`, with the most memory `memory`. An export has no most time.
+    #[must_use]
+    pub fn new(memory: u64) -> Self {
+        Self { memory, time: Duration::from_secs(15 * 60), look: Duration::from_secs(5) }
+    }
+}
 
 /// Waits for the end of `child`, which started now. It kills the child when it goes over one of `limits`: the error for the
 /// person. A message of `clock` starts the clock again, with the most time from then on: `None` is no limit. After `clock` is
@@ -52,8 +56,13 @@ pub fn watch(
     over
 }
 
-/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `clock` is closed.
-fn until_over(
+/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `clock` is closed. `clock` is
+/// that of `watch`.
+///
+/// # Errors
+///
+/// The system does not give the memory of the process.
+pub fn until_over(
     process: u32,
     limits: Limits,
     clock: &Receiver<Option<Duration>>,
@@ -77,14 +86,16 @@ fn until_over(
             return Ok(Some(format!("error: the run took more than its {minutes} minutes")));
         }
         if resident(&mut system, process)? > limits.memory {
-            let megabytes = limits.memory >> 20;
-            return Ok(Some(format!("error: the run used more than its {megabytes} MB of memory")));
+            let gigabytes = (limits.memory as f64 / f64::from(1 << 30) * 1000.0).round() / 1000.0;
+            return Ok(Some(format!(
+                "error: the run used more than its {gigabytes} GB of memory. The setting limits.maxMemoryGigabytes has this limit"
+            )));
         }
     }
 }
 
 /// The resident memory of the process `parent` and of its children together, in bytes.
-fn resident(system: &mut System, parent: u32) -> io::Result<u64> {
+pub fn resident(system: &mut System, parent: u32) -> io::Result<u64> {
     let mut run = children(parent)?;
     run.push(parent);
     let run: Vec<Pid> = run.into_iter().map(Pid::from_u32).collect();

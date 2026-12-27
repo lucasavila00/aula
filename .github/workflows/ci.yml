@@ -180,6 +180,9 @@ jobs:
           files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
+      # The JavaScript of the release, for the test of the start orders (crates/aula-runtime/src/orders.rs).
+      - run: pnpm build:bare
+        timeout-minutes: 2
       - run: |
           pnpm test rust --no-run
           echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
