@@ -869,7 +869,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     expect(refOf(work, "refs/heads/copy")).toBe("");
     expect(
-      await local.rows(`SELECT id, n FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${base}'`),
+      await local.rows(
+        `SELECT id, n FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${base}'`,
+      ),
     ).toEqual([{ id: `${financeId}@${base}/1`, n: 1 }]);
   });
 
@@ -1644,7 +1646,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
     // The squash commit has a build copied from the draft's current build: same site, and no new build runs.
     const sourceBuild = (
-      await local.rows(`SELECT id, site FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`)
+      await local.rows(
+        `SELECT id, site FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`,
+      )
     )[0];
     expect(sourceBuild?.["id"]).toBe(`${onboardingId}@${firstWeek}/1`);
     const copied = await local.rows(
