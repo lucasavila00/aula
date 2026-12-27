@@ -445,11 +445,11 @@ fn overlay_args(clips: &[Placed<'_>], options: &ExportOptions<'_>) -> Vec<String
 
 #[cfg(test)]
 mod tests {
+    use aula_contract::ThemeCaptions;
     use aula_narration::captions::Block;
     use aula_stage::timeline::{Time, Video, VideoChapter};
 
     use super::*;
-    use crate::types::SnapshotCaptions;
 
     #[test]
     fn the_lines_of_an_export() {
@@ -567,7 +567,7 @@ mod tests {
         let look = SnapshotLook {
             narrator: "aula/george".into(),
             notice: Some("CC BY".into()),
-            captions: SnapshotCaptions { on, size, colors },
+            captions: ThemeCaptions { on, size, colors },
             music: None,
         };
         let options = ExportOptions {

@@ -7,6 +7,7 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
+use aula_contract::file_name;
 use aula_diagnostic::causes;
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::retry::RetryConfig;
@@ -55,12 +56,7 @@ pub struct Object {
     pub body: ByteStream,
 }
 
-/// The name of a file with the bytes `bytes`: their SHA-256, in hexadecimal.
-pub fn hash(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
-
-/// As `hash`, for the bytes of `file`. It blocks its thread.
+/// As [`file_name`], for the bytes of `file`. It blocks its thread.
 pub fn hash_of(mut file: File) -> io::Result<String> {
     let mut digest = Sha256::new();
     io::copy(&mut file, &mut digest)?;
@@ -122,7 +118,7 @@ impl Bucket {
 
     /// Writes `bytes` as the object `<folder>/<hash>`, and gives the hash.
     pub async fn keep(&self, folder: &str, bytes: Vec<u8>) -> Result<String, Failure> {
-        let hash = hash(&bytes);
+        let hash = file_name(&bytes);
         self.put(&format!("{folder}/{hash}"), bytes.into()).await?;
         Ok(hash)
     }

@@ -235,15 +235,9 @@ fn head_fingerprint(v: &SnapshotVideo, bytes: &SnapshotBytes) -> String {
     format!("{:x}", hash.finalize())
 }
 
-/// One item of a snapshot. It has no source line, no finding and no note. A snapshot is only of a check with no
-/// error, so each chapter is drawn: it has its length, and each of its items has its time.
+/// One item of a snapshot. It has no source line, no time, no finding and no note.
 fn snapshot_item(item: &CheckedItem) -> aula_contract::SnapshotItem {
-    aula_contract::SnapshotItem {
-        kind: item.kind,
-        seconds: item.seconds.expect("the item of a drawn chapter has a time"),
-        text: item.text.clone(),
-        timing: item.timing.clone().filter(|timing| !timing.is_empty()),
-    }
+    aula_contract::SnapshotItem { kind: item.kind, text: item.text.clone() }
 }
 
 /// One chapter of a snapshot. Its id is the `name` of the checked chapter.
@@ -257,7 +251,6 @@ fn snapshot_chapter(
         heading: c.heading.clone(),
         fingerprint: chapter_fingerprint(chapter, bytes),
         picture: chapter_picture(&bytes.scene, &bytes.files),
-        seconds: c.seconds.expect("a drawn chapter has a length"),
         items: c.items.iter().map(snapshot_item).collect(),
     }
 }
