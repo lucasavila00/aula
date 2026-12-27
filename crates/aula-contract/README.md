@@ -21,7 +21,7 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | `LiteStart` | The host | The lite player |
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |
-| `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+| `PlayerList` | `aula player` | The host |
 | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 
 ## Change a record

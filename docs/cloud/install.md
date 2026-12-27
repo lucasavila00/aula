@@ -37,7 +37,7 @@ The servers must reach these addresses:
 | The issuer | The frontend server | The sign-in. |
 | The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
 | The speech server | The git + build server | The audio of the videos. |
-| `registry.npmjs.org` | The git + build server | The packages of a project, and the program and the player of each version of aula. |
+| `registry.npmjs.org` | The git + build server | The packages of a project, and the program of each version of aula. |
 | aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The frontend server | The voice files and the music. |
 
 ## Install it

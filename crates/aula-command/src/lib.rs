@@ -39,6 +39,8 @@ pub enum CommandName {
     Mix,
     /// `aula build`.
     Build,
+    /// `aula player`.
+    Player,
 }
 
 impl CommandName {
@@ -55,6 +57,7 @@ impl CommandName {
             Self::Narrate => "narrate",
             Self::Mix => "mix",
             Self::Build => "build",
+            Self::Player => "player",
         }
     }
 }

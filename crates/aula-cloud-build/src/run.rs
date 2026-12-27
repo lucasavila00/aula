@@ -1,7 +1,7 @@
 //! Runs the aula program on a server, and reads what it wrote.
 
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
+use std::ffi::OsString;
 use std::fmt::Display;
 use std::fs::{self, File};
 use std::future::pending;
@@ -9,7 +9,7 @@ use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{MIX_FILE, MissingSpeech, SiteMix};
+use aula_contract::{MIX_FILE, MissingSpeech, PLAYER_LIST, PlayerList, SiteMix};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
 use url::Url;
@@ -55,10 +55,10 @@ pub async fn build(
     });
     ready.await?;
     let args = ["build", SITE, "--for-server", METADATA];
-    let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
+    let args = args.into_iter().chain(SANDBOX).map(OsString::from).chain(cloud(install));
     let name = Step::AulaBuild.name();
     let run = Run { name, program, folder: project, temp: &temp, cache: &cache };
-    run.aula(install, &[work], args, pending(), say).await?;
+    run.aula(&[work], args, pending(), say).await?;
     let from = project.to_owned();
     let metadata = work.blocking(move || {
         let text = text(&from, METADATA).map_err(Read::none)?;
@@ -93,9 +93,10 @@ pub async fn narrate(
         "--narrator-url".as_ref(),
         speech.as_str().as_ref(),
     ];
+    let args = args.map(OsString::from).into_iter().chain(cloud(install));
     let name = "aula narrate";
     let run = Run { name, program, folder: &out, temp: &out, cache: &cache };
-    run.aula(install, &[work, folder], args, stop, say).await?;
+    run.aula(&[work, folder], args, stop, say).await?;
     let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
     let made = folder.blocking(move || {
         for hash in names {
@@ -106,6 +107,27 @@ pub async fn narrate(
         Ok(())
     });
     made.await
+}
+
+/// Runs `aula player`: it writes the player of the program of the site in the empty folder `folder`. It gives the list of the
+/// files.
+pub async fn player(
+    Site { program, work, .. }: &Site,
+    folder: &Work,
+    say: Say<'_>,
+) -> Result<PlayerList, Failure> {
+    let (temp, cache) = (work.path().join("temp"), cache(work));
+    let out = folder.path().to_owned();
+    let run = Run { name: "aula player", program, folder: &temp, temp: &temp, cache: &cache };
+    let args = ["player".into(), out.clone().into_os_string()];
+    run.aula(&[work, folder], args, pending(), say).await?;
+    folder
+        .blocking(move || {
+            let wrong = |error: &dyn Display| Failure::failed(format!("{PLAYER_LIST}: {error}"));
+            let list = fs::read(out.join(PLAYER_LIST)).map_err(|error| wrong(&error))?;
+            serde_json::from_slice(&list).map_err(|error| wrong(&error))
+        })
+        .await
 }
 
 /// Runs `aula mix` for `site`, with the speech that `speech` gives by its name.
@@ -133,11 +155,11 @@ pub async fn mix(
     });
     ready.await?;
     let args = ["mix", &speech_folder, &out_folder];
-    let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
+    let args = args.into_iter().chain(SANDBOX).map(OsString::from).chain(cloud(install));
     let name = Step::AulaMix.name();
     let temp = work.path().join("temp");
     let run = Run { name, program, folder: &project, temp: &temp, cache: &cache };
-    run.aula(install, &[work], args, pending(), say).await?;
+    run.aula(&[work], args, pending(), say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
     work.blocking(move || mixed(out, voices).map_err(Failure::failed)).await
@@ -160,6 +182,11 @@ fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed
         videos.insert(video, mix);
     }
     Ok(Mixed { folder, videos })
+}
+
+/// The option with the server of the hosted files: the web app.
+fn cloud(install: &Install) -> [OsString; 2] {
+    ["--cloud".into(), install.app.origin().ascii_serialization().into()]
 }
 
 /// The asset cache of a build.
@@ -189,13 +216,12 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>`, which works in `works`, with the hosted files of the web app. When `stop` ends, the program gets
+    /// Runs `aula <args>`, which works in `works`. When `stop` ends, the program gets
     /// `SIGTERM`. `say` gets each line that it prints. The failure has the end of its stderr.
-    async fn aula<'b>(
+    async fn aula(
         &self,
-        install: &Install,
         works: &[&Work],
-        args: impl IntoIterator<Item = &'b OsStr>,
+        args: impl IntoIterator<Item = OsString>,
         stop: impl Future<Output = ()>,
         say: Say<'_>,
     ) -> Result<(), Failure> {
@@ -205,7 +231,6 @@ impl Run<'_> {
         let mut command = Command::new(self.program);
         command
             .args(args)
-            .args(["--cloud", &install.app.origin().ascii_serialization()])
             .current_dir(self.folder)
             .env_clear()
             .env("HOME", self.temp)

@@ -142,6 +142,36 @@ pub fn read(files: &dyn Files, path: &str) -> Result<Vec<u8>, Failure> {
     files.read(Path::new(path)).map_err(|error| Failure::of_file(&error, &format!("read {path}")))
 }
 
+/// The files in the folder `root`, from it, in their order. A name that starts with a dot, `node_modules` and a folder that
+/// `other` says is of another project are not in the list.
+pub fn files_of(
+    files: &dyn Files,
+    root: &Path,
+    other: impl Fn(&Path) -> bool,
+) -> Result<Vec<String>, Failure> {
+    let mut found = Vec::new();
+    let mut folders = vec![String::new()];
+    while let Some(inside) = folders.pop() {
+        let at = root.join(&inside);
+        let entries = files
+            .list(&at)
+            .map_err(|error| Failure::of_file(&error, &format!("list {}", at.display())))?;
+        for (name, kind) in entries {
+            if name.starts_with('.') || name == "node_modules" {
+                continue;
+            }
+            let path = if inside.is_empty() { name } else { format!("{inside}/{name}") };
+            if kind != Kind::Folder {
+                found.push(path);
+            } else if !other(&root.join(&path)) {
+                folders.push(path);
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
 pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     let failed = |error: io::Error| Failure::of_file(&error, &format!("write {}", path.display()));

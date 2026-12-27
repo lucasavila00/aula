@@ -202,7 +202,11 @@ Open the picture with your image tool.
 - It copies the clips and the pictures of the `embed` items into `aula-mix/`.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--for-server <file>`, the command makes the site for a server: the site has no HTML pages, and the command writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. The host makes the speech, the final sound and the other files of the videos.
+With `--for-server <file>`, the command makes the site for a server: the site has no HTML pages and no player, and the command writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. The host makes the speech, the final sound and the other files of the videos.
+
+## player
+
+`aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build --for-server`. A site of a plain `aula build` has the player already. The command needs no project.
 
 ## narrate
 

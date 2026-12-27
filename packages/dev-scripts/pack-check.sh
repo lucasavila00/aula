@@ -10,11 +10,10 @@
 #   its `aula` command runs the program of this commit;
 # - @beff/aula has only its types and its texts, and @beff/aula-method has no JavaScript: the code is in
 #   the program;
-# - the license files and fields: the player of @beff/aula-cli has the texts of
-#   Skia PathOps and the Rust crates of its wasm, and its
-#   third-party licenses; each tarball has LICENSE, and each manifest has keywords;
+# - the license fields: each tarball has LICENSE, and each manifest has keywords (pack-program.sh checks the licenses of
+#   the program);
 # - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
-#   in an empty folder without the workspace; the player of the built site is the player of the package with the files of the voices; and `aula --help` in a new folder;
+#   in an empty folder without the workspace; the player of the built site is that of this commit; and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, `tsc` passes on a chapter,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball are those of the source, and their comments have no issue
@@ -72,16 +71,10 @@ node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz
 # What a project imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
 if tar -tzf "$out/aula.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/.*\.d\.ts)'; then exit 1; fi
 if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
-# @beff/aula-cli ships the engine in the player, so it has the license files of the engine: Skia PathOps and its Rust crates. The name of each file has the hash of the file.
+# The command starts the program, which has all the other files of the CLI.
+if tar -tzf "$out/aula-cli.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/proxy\.js)'; then exit 1; fi
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
-player=package/dist/web/site/aula-npm
-for file in skia-pathops-NOTICE rust-crates-LICENSES; do
-  tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses/$file-[0-9a-f]{8}\.txt" > /dev/null
-done
 for package in $packages; do [ "$(license "$package")" = "MIT" ]; done
-tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses-[0-9a-f]{8}\.md" > /dev/null
-# The names of the player's files.
-tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/.player.json' > /dev/null
 # Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
 for package in $packages; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/LICENSE' > /dev/null
@@ -106,28 +99,10 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   [ "$(npx aula --commit)" = "$(git -C "$root" rev-parse HEAD)" ]
   npx aula check
   npx aula timeline
-  # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds. A site of a plain `aula build`
-  # has the files of the package, and the files that only a page whose browser speaks loads (`live` of .player.json), each with
-  # the bytes of the build of this commit. It has each file of the times and the scenes that its page names, and no code
-  # of the video.
+  # The site has the player of the build of this commit. It has each file of the times and the scenes that its page names,
+  # and no code of the video.
   npx aula build ../../site
-  PLAYER="$root/packages/aula-cli/web/site" node -e '
-    const { existsSync, readdirSync, readFileSync } = require("fs");
-    const package = "../../node_modules/@beff/aula-cli";
-    const { files } = JSON.parse(readFileSync(`${package}/package.json`, "utf8")).aulaPlayer;
-    const { live } = JSON.parse(readFileSync(`${package}/dist/web/site/.player.json`, "utf8"));
-    const expected = new Map(Object.entries(files).map(([path, { file }]) => [`aula-npm/${path}`, `${package}/${file}`]));
-    for (const file of live) {
-      if (expected.has(file)) throw new Error(`the package has a file that only a page whose browser speaks loads: ${file}`);
-      expected.set(file, `${process.env.PLAYER}/${file}`);
-    }
-    const built = readdirSync("../../site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
-    const other = built.map((e) => `${e.parentPath}/${e.name}`.slice("../../site/".length)).filter((n) => !expected.has(n));
-    for (const [name, file] of expected)
-      if (!existsSync(`../../site/${name}`) || !readFileSync(`../../site/${name}`).equals(readFileSync(file))) other.push(name);
-    if (other.length > 0)
-      throw new Error(`the player of the program is not the player of the package with these files: ${other.join(", ")}`);
-  '
+  diff -r "$root/packages/aula-cli/web/site/aula-npm" ../../site/aula-npm
   node -e '
     const assert = require("assert");
     const { readdirSync, readFileSync } = require("fs");

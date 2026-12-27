@@ -42,7 +42,7 @@ It starts two other programs:
 | Command | Where it runs |
 | --- | --- |
 | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-| `install` and `narrate` | In the process of the command |
+| `install`, `narrate` and `player` | In the process of the command |
 | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the

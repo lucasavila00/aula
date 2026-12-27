@@ -21,13 +21,12 @@ use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived}
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Limits, Origin};
 use aula_cloud_store::stored::BuildResult;
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, PlayerList};
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-use ssri::Integrity;
 use tokio::net::TcpListener;
 use tokio::sync::{Semaphore, SemaphorePermit};
 use tokio::task::JoinHandle;
@@ -57,38 +56,6 @@ const SESSION: (&str, &str) = ("cookie", "aula-session=ana");
 const VOICE: &str = "phonon/zoey";
 /// The link of the video of the project, when it is published.
 const LINK: &str = "/v/b25lLW9uZS1vbmUtb25lLQ";
-
-/// The two players of the package of aula.
-const LITE: &[u8] = b"<head><p>the lite player</p>";
-const FULL: &[u8] = b"<head><p>the full player</p>";
-
-/// Makes the package `version` of aula the one package of the project, and gives it to the registry.
-fn lock_aula(fakes: &mut support::Server, version: &str) {
-    let program = json!({ "version": version }).to_string();
-    let archive = support::tarball(&[
-        ("package/package.json", program.as_bytes()),
-        ("package/dist/lite.html", LITE),
-        ("package/dist/full.html", FULL),
-    ]);
-    fakes.lock("@beff/aula-cli", &archive, |_| ());
-    let sha256 = |page: &[u8]| format!("{:x}", Sha256::digest(page));
-    let about = json!({
-        "dist": {
-            "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz",
-            "integrity": Integrity::from(&archive).to_string(),
-        },
-        "aulaPlayer": {
-            "full": "full.html",
-            "lite": "lite.html",
-            "files": {
-                "full.html": { "file": "dist/full.html", "sha256": sha256(FULL) },
-                "lite.html": { "file": "dist/lite.html", "sha256": sha256(LITE) },
-            },
-        },
-    });
-    let path = format!("/registry/@beff/aula-cli/{version}");
-    fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
-}
 
 /// The installs that run at the same time. Each one makes real builds, and with more of them each build is too slow for
 /// `BUILT`.
@@ -172,7 +139,6 @@ impl Install {
         let place = PLACES.acquire().await.unwrap();
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
-        lock_aula(&mut fakes, &support::version());
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         let (server, git_build, listen) =
             Self::serve(&fakes, &databases, &bucket, hourly, "052", 0).await;
@@ -498,12 +464,25 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let cookie = [SESSION];
-    // The page of the player of npm, with the data of the page of the video. The frame gets the paragraph where it starts.
+    // The page of the player of the program, with the data of the page of the video. The frame gets the paragraph where it starts.
     let (status, _, body) =
         install.get(&format!("{page}?chapterNumber=1&paragraph=1"), &cookie).await;
     let body = String::from_utf8(body).unwrap();
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert!(body.ends_with("<p>the full player</p>"), "{body}");
+    support::by_hand(&install.fakes.at(""), &["player", "player"], support::assets());
+    let player = install.fakes.at("player");
+    let list = fs::read(player.join("player.json")).unwrap();
+    let PlayerList { full, files, .. } = serde_json::from_slice(&list).unwrap();
+    let full = fs::read_to_string(player.join(full)).unwrap();
+    assert!(body.ends_with(full.split_once("<head>").unwrap().1), "{body}");
+    let version = support::version();
+    let key = format!("player/{version}.json");
+    assert_eq!(install.server.store.bucket.text(&key).await.unwrap().as_bytes(), list);
+    for file in files {
+        let (status, _, body) = install.get(&format!("{app}/aula-npm/{version}/{file}"), &[]).await;
+        assert_eq!(status, StatusCode::OK, "{file}");
+        assert!(body == fs::read(player.join(&file)).unwrap(), "{file}");
+    }
     let start =
         body.split_once("application/json\">").unwrap().1.split_once("</script>").unwrap().0;
     let start: Value = serde_json::from_str(start).unwrap();
@@ -640,7 +619,7 @@ async fn only_a_new_sentence_is_spoken() {
         .status();
     assert!(renamed.unwrap().success());
     fs::set_permissions(&kept, fs::Permissions::from_mode(0o755)).unwrap();
-    lock_aula(&mut install.fakes, &next);
+    install.fakes.package("@beff/aula-cli", &json!({ "version": next }));
     assert_eq!(install.spoken().await, [""; 0]);
 }
 
@@ -1206,7 +1185,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     }
     assert_eq!(install.get(&wrong, &[("range", "bytes=0-9")]).await.0, StatusCode::FORBIDDEN);
     let player = install.get(&part("/player"), &[]).await;
-    assert_eq!((player.0, &*player.2), (StatusCode::OK, LITE));
+    assert_eq!(player.0, StatusCode::OK);
+    assert!(part("/player").contains("/lite-"), "{}", part("/player"));
     let two = format!("{app}/projects/finance/commit/{main}/videos/two");
     let (_, refused) = install.tool("show", json!({ "links": [two] })).await;
     assert_eq!(refused["isError"], true);

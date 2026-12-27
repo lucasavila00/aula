@@ -68,7 +68,7 @@ The host gets the package of its own system [from npm](#a-package-from-npm), one
 
 #### A package from npm
 
-The host gets the program and [the player](#the-player-on-npm) in the same way:
+The host gets the program in this way:
 
 1. `version` of `node_modules/@beff/aula-cli/package.json` is the version. The host refuses a version that is not exactly `x.y.z`, with an optional prerelease (`x.y.z-<prerelease>`).
 2. `https://registry.npmjs.org/<package>/<version>` gives the `package.json` of the package, the URL of the archive in `dist.tarball` and its hash in `dist.integrity`.
@@ -95,7 +95,7 @@ The host sets two environment variables:
 | `AULA_CACHE` | A folder of this build, outside the current folder of the program. The program keeps the CDN files in it. The code of a video only reads it. |
 | `TMPDIR` | A folder of this build. The program makes its temporary folder in it. |
 
-`aula narrate` runs no code of a video. It takes only `--cloud`.
+`aula narrate` and `aula player` run no code of a video. `aula narrate` takes only `--cloud`, and `aula player` takes no option.
 
 The host keeps the folder of `AULA_CACHE` for all the steps of a build, and changes nothing in it. The CLI can keep its own files there, and the host knows none of their names.
 
@@ -273,7 +273,7 @@ The first folder of a path in `dist/` tells what the file is.
 
 | Path             | What it is                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `aula-npm/`      | The player of this aula version. It has no file that makes speech in the browser. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
+| `aula-npm/`      | The player of this aula version. A site for a server does not have it: the host has [the player of each version](#the-player-of-a-version) one time. |
 | Every other path | Site content.                                                                                                          |
 
 With `--for-server`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
@@ -284,15 +284,17 @@ The folder `<id>/` has only these JSON files. aula-cloud refuses a site with ano
 
 A site has no code of a video, no source map and no narration script, because no page loads one. It has no clip and no picture: [`aula mix`](#the-mix-step) copies them.
 
-### The player on npm
+### The player of a version
 
-The version of aula fixes its player. The host gets the player [from npm](#a-package-from-npm), in the package `@beff/aula-cli`, one time for each version.
+The version of aula fixes its player, and the program of the version has it. The host runs this command one time for each version:
 
-The `package.json` of the package has the field `aulaPlayer`. It is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs), serde JSON.
+```sh
+aula player <folder>
+```
 
-The package has no file that makes speech in the browser: each page of a host is [prebuilt](#play).
+`<folder>` is a new or an empty folder. The command writes the files of the player there, and then `player.json`, a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON: the paths of all the files, of the page of the full player and of the page of the lite player. It needs no project, and it runs no code of a video. So the code of a project cannot change the player.
 
-A build fails when the package, with no compression, is larger than 200 MB.
+The folder has no file that makes speech in the browser: each page of a host is [prebuilt](#play).
 
 ## Play
 
@@ -380,8 +382,8 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | Player | What it needs | Value |
 | --- | --- | --- |
 | Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
-| Full | Its page, from [the package](#the-player-on-npm) | The host puts a `<base>` with the folder of the player, then [`aula-full`](#the-full-start-data-the-aula-full-element), first in the head. |
-| Lite | Its page, from [the package](#the-player-on-npm) | The host puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
+| Full | Its page, `full` of [the player](#the-player-of-a-version) | The host puts a `<base>` with the folder of the player, then [`aula-full`](#the-full-start-data-the-aula-full-element), first in the head. |
+| Lite | Its page, `lite` of [the player](#the-player-of-a-version) | The host puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
 | Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). |
 | Lite | The files of the site and of the player, and the saved files | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
@@ -495,12 +497,12 @@ An install has programs of different versions of aula. The host is the newest: a
 | What | Who writes it | Who reads it | Rule |
 | --- | --- | --- | --- |
 | Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `saved.videos` of the host data. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
-| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/`, and the kinds of the files of `<id>/` | The CLI | The host | Stable |
+| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` of the package. `player.json`. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json`. In `dist/`: the kinds of the files of `<id>/` | The CLI | The host | Stable |
 | `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
 | The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
-| The command lines of `aula build`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |
+| The command lines of `aula build`, `aula player`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |
 | The stored speech and its name. The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
 
 ### The contract number

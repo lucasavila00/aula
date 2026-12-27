@@ -240,6 +240,17 @@ pub const COMMANDS: &[CommandRow] = &[
         }],
         options: &["--for-server", "--base", "--copy-cdn", "--prebuilt"],
         summary: "A website of the videos, as plain files for any static host.",
-        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0.",
+        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages and no player, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0.",
+    },
+    CommandRow {
+        name: CommandName::Player,
+        arguments: &[Argument {
+            name: "<folder>",
+            repeated: false,
+            about: "a new or an empty folder",
+        }],
+        options: &[],
+        summary: "The web player of this version of aula, as files for a server.",
+        description: "Writes the web player of this version of aula into <folder>, for a server that shows the videos of aula build --for-server. player.json lists its files. A site of aula build has the player already. This command needs no project.",
     },
 ];

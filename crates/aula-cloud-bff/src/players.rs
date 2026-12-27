@@ -2,7 +2,8 @@
 
 use aula_cloud_contract::{PLAYER_FILE, PlayerPath};
 use aula_cloud_store::bucket::Bucket;
-use aula_cloud_store::players::{Pages, key, record};
+use aula_cloud_store::players::{key, list};
+use aula_contract::PlayerList;
 use aula_site::escape_html;
 use axum::response::Html;
 use serde::Serialize;
@@ -10,9 +11,9 @@ use serde::Serialize;
 use crate::answer::Failure;
 use crate::server::Server;
 
-/// The pages of the player of aula `version`. A build that passed kept its player.
-pub async fn pages(bucket: &Bucket, version: &str) -> Result<Pages, Failure> {
-    Ok(serde_json::from_str(&bucket.text(&record(version)).await?)?)
+/// The list of the files of the player of aula `version`, with its pages. A build that passed kept its player.
+pub async fn player(bucket: &Bucket, version: &str) -> Result<PlayerList, Failure> {
+    Ok(serde_json::from_str(&bucket.text(&list(version)).await?)?)
 }
 
 /// The page `path` of the player of aula `version`, with its start data `start` in the element `element`

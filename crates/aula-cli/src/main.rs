@@ -38,7 +38,7 @@
 //! | Command | Where it runs |
 //! | --- | --- |
 //! | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-//! | `install` and `narrate` | In the process of the command |
+//! | `install`, `narrate` and `player` | In the process of the command |
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
@@ -128,7 +128,9 @@ use std::{env, process};
 use aula_command::{Command, CommandName, Line};
 use aula_daemon::machine;
 use aula_diagnostic::report;
-use aula_runtime::{Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop};
+use aula_runtime::{
+    Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, write_player,
+};
 use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
@@ -136,7 +138,7 @@ use signal_hook::flag;
 
 use client::{OwnDaemon, SharedDaemon};
 use isolation::{Options, RunsIn};
-use release::{ENTRY, Release};
+use release::{ENTRY, PLAYER, Release};
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
 /// call. The feature `override` gives this one to V8 and to the C code too.
@@ -285,6 +287,24 @@ fn install(command: &Command) -> Result<i32, Box<dyn Error>> {
     Ok(i32::from(!done.failed.is_empty()))
 }
 
+/// Runs `aula player`: the exit code.
+fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
+    let cwd = env::current_dir()?;
+    let folder = command.positional.first().map_or("", String::as_str);
+    let out = resolve(&cwd.to_string_lossy(), folder);
+    let files = Release(Arc::new(Disk::default()));
+    match write_player(&files, Path::new(PLAYER), Path::new(&out)) {
+        Ok(line) => {
+            print(io::stdout().lock(), &format!("{line}\n"))?;
+            Ok(0)
+        }
+        Err(problems) => {
+            print(io::stderr().lock(), &report::text(&problems))?;
+            Ok(1)
+        }
+    }
+}
+
 /// Runs `aula <args>`: the exit code.
 fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     if args == ["--commit"] {
@@ -322,6 +342,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         RunsIn::OwnDaemon => client::run(command, args, cloud, &OwnDaemon),
         RunsIn::Sandbox => sandbox::run(command, args, cloud),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
+        RunsIn::ThisProcess if command.name == CommandName::Player => player(&command),
         RunsIn::ThisProcess => here(&command, cloud),
     }
 }
