@@ -36,7 +36,7 @@ impl Runner {
     }
 
     /// Does `work`, which needs `memory` bytes, on a thread of its own, when the gate lets it start. `order` is its place in the
-    /// command. A panic is its error.
+    /// command. A panic is its error, and so is a `memory` that the process never has.
     ///
     /// The work has no place before this call. So all that it waits for, such as a download or the result of other work, is an
     /// `await` before the call.
@@ -46,7 +46,7 @@ impl Runner {
         memory: u64,
         work: impl FnOnce() -> Result<T, Failed> + Send + 'static,
     ) -> Result<T, Failed> {
-        let place = self.gate.enter(self.run, order, memory).await;
+        let place = self.gate.enter(self.run, order, memory).await?;
         let made = joined(spawn_blocking(move || {
             let made = catch_unwind(AssertUnwindSafe(work));
             (made.unwrap_or_else(|panic| Err(Failed::Isolate(defect(&*panic)))), place)
@@ -142,7 +142,6 @@ mod tests {
     use tokio::time::timeout;
 
     use super::*;
-    use crate::gate::MemoryNow;
     use crate::order::Layer;
     use crate::outside::new_runtime;
 
@@ -167,8 +166,7 @@ mod tests {
 
     /// The runner of a run on a computer with `cores` cores.
     fn runner(cores: u32) -> Runner {
-        let now = Box::new(|| MemoryNow { all: 16 << 30, free: 16 << 30, own: 0 });
-        Runner::new(&Kept::new(cores, now), 1)
+        Runner::new(&Kept::new(cores, 16 << 30), 1)
     }
 
     /// What `work` gives. It fails when `what` does not come.

@@ -30,10 +30,7 @@ let program = aula_runtime::Program {
     memory: 16 << 30,
     step: Duration::from_secs(10),
     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
-    kept: Arc::new(aula_runtime::Kept::new(
-        8,
-        Box::new(|| aula_runtime::MemoryNow { all: 16 << 30, free: 8 << 30, own: 1 << 30 }),
-    )),
+    kept: Arc::new(aula_runtime::Kept::new(8, 16 << 30)),
     stop: aula_runtime::RunStop::default(),
 };
 let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
@@ -262,19 +259,25 @@ sentence, a contact sheet, the sound of a chapter, or the video of a chapter wit
 an estimate of its memory, next to its code.
 
 ```text
-mine = the larger of   the memory of the process and its children   and   360 MB + the estimates of what runs
-work starts when   mine + its estimate + 1 GB  <=  the free memory + the memory of the process and its children
+budget = the most memory of `Kept::new` - 360 MB
+used   = the estimates of the native work that runs + 224 MB for each isolate that lives
+work starts when   used + its estimate  <=  budget
 ```
+
+The gate counts only these fixed sizes, and not what the process or the computer uses at that moment. Otherwise work can
+wait with no end for memory that no work gives back. So the process can use more than its limit: for example, the
+`tsc` of each open project does not count. The first isolate of a run is in the 360 MB: it lives as long as
+the run, so it must not wait for memory, and nothing must wait for its memory.
 
 | Rule | Why |
 | --- | --- |
 | At most one piece runs for each core that `Kept::new` got. | |
 | The next piece is that of the run with the fewest pieces. In a run, it is the first one of [the order of the work](#the-order-of-the-work). | |
-| A run with no work that runs waits for no core, and can use the 1 GB. | `aula check <chapter>` does not wait for the end of a render. |
-| When nothing runs, the next piece always starts. | A computer with little memory does the work too, one piece at a time. |
-| A small piece starts in place of a large one that does not fit. No piece that becomes ready later goes before the large one, but the first of a run that has none. When the run of the large one has no work that runs, no piece at all goes before it. | The large piece always starts. |
-| An isolate has its estimate as long as it lives, and a step in it adds nothing. An isolate with no step ends when other work needs its memory. | |
-| Work that never fits is the error `not-enough-memory`, before it starts. | |
+| A run with no work that runs waits for no core. | `aula check <chapter>` does not wait for the end of a render. |
+| When the next piece does not fit, it stays the next one, and the other work waits. Isolates with no step end. | Small pieces do not hold a large one back. |
+| Only a run with no work that runs starts a piece before it, while the run of the next piece has work that runs. | A check does not wait behind an export. The next piece still starts in the end. |
+| An isolate has its estimate as long as it lives, and a step in it adds nothing. | |
+| A piece that is larger than the budget is the error `not-enough-memory`, at once. | |
 
 #### The order of the work
 

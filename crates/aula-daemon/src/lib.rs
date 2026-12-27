@@ -32,9 +32,9 @@
 //!
 //! Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.
 //!
-//! `Run::max_memory` is the setting `limits.maxMemoryGigabytes`, or 4 GB. The daemon counts it as all the memory that there is, so it starts less
-//! work at the same time. In the daemon of many commands, the number of the last command counts for all of them: the
-//! person has one settings file. Only `watch` ends a process that goes over it.
+//! `Run::max_memory` is the setting `limits.maxMemoryGigabytes`, or 4 GB. The daemon shares it between the work of all its
+//! commands. When the computer or its container has less memory, that number counts. It gets the number at its start and keeps it: a command with another number ends this daemon and starts a new
+//! one. Only `watch` ends a process that goes over the number.
 //!
 //! ## The end
 //!

@@ -152,7 +152,7 @@ pub fn answers(
         };
         match answer {
             None if started => return Ok(Err(Failed::Ended)),
-            None | Some(Answer::OtherProgram) => return Ok(Err(Failed::NotStarted)),
+            None | Some(Answer::OtherDaemon) => return Ok(Err(Failed::NotStarted)),
             Some(Answer::Started) => started = true,
             Some(Answer::Out { to: Stream::Stdout, text }) => print(io::stdout().lock(), &text)?,
             Some(Answer::Out { to: Stream::Stderr, text }) => print(io::stderr().lock(), &text)?,
@@ -170,13 +170,15 @@ pub fn answers(
 pub struct SharedDaemon {
     program: PathBuf,
     place: Place,
+    /// The most memory of the daemon, in bytes.
+    max_memory: u64,
 }
 
 impl SharedDaemon {
-    pub fn new() -> Result<Self, Box<dyn Error>> {
+    pub fn new(max_memory: u64) -> Result<Self, Box<dyn Error>> {
         let program = daemon::program()?;
         let place = Place::of(&variables(), &env::temp_dir(), &build_id(&program)?)?;
-        Ok(Self { program, place })
+        Ok(Self { program, place, max_memory })
     }
 
     fn cannot_use(&self, why: &str) -> String {
@@ -202,13 +204,17 @@ impl SharedDaemon {
 
 impl Runner for SharedDaemon {
     fn connect(&self) -> Result<Connection, Box<dyn Error>> {
-        let stream = daemon::connect_or_start(&self.place, &self.program).map_err(|error| {
-            let refused = [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem];
-            if refused.contains(&error.kind()) {
-                return self.cannot_use(&error.to_string());
-            }
-            format!("error: aula cannot open its socket {}: {error}", self.place.socket.display())
-        })?;
+        let stream = daemon::connect_or_start(&self.place, &self.program, self.max_memory)
+            .map_err(|error| {
+                let refused = [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem];
+                if refused.contains(&error.kind()) {
+                    return self.cannot_use(&error.to_string());
+                }
+                format!(
+                    "error: aula cannot open its socket {}: {error}",
+                    self.place.socket.display()
+                )
+            })?;
         let to = Box::new(stream.try_clone()?);
         Ok(Connection { to, from: Box::new(stream), process: None })
     }

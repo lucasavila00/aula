@@ -17,7 +17,6 @@ use std::{env, fs, thread};
 use aula_command::{BuildStep, Line, read};
 use aula_media::float_wav;
 
-use crate::gate::MemoryNow;
 use crate::times::Times;
 use crate::{
     Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, asset_cache, compile,
@@ -183,9 +182,8 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let entry = entry.to_string_lossy();
     let code = Some(compile(&text).expect("it has no syntax error").into());
     let modules = BTreeMap::from([(entry.to_string(), Module { text: text.into(), code })]);
-    let now = Box::new(|| MemoryNow { all: 16 << 30, free: 16 << 30, own: 0 });
     // With one place, the number of an order gives the same order in each run of the test.
-    let kept = Arc::new(Kept::new(1, now));
+    let kept = Arc::new(Kept::new(1, 16 << 30));
     let url = speech_server();
     let args = ["build-cloud", &out.to_string_lossy(), "--speech-server", &url, "--language", "en"];
     let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };

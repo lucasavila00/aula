@@ -21,6 +21,9 @@ done
 PATH="\${PATH#*:}" exec ffmpeg "$@"
 `;
 
+/** A test that starts the program some times. */
+const LIMITS = { tags: ["program"], timeout: 30_000 };
+
 /** The streams of the video in `file`, by their kinds. */
 function streamsOf(file: string): Record<string, unknown> {
   const entries = "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,sample_rate,channels,nb_frames";
@@ -238,4 +241,39 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
   child.kill("SIGINT");
   await ended();
   await expect.poll(() => ids.filter(runs), { timeout: 5000 }).toEqual([]);
+});
+
+test("an export with no end stops no other command, also when the process uses all its memory", LIMITS, async () => {
+  await using temp = await temporary();
+  const { at } = temp;
+  for (const folder of ["bin", "ids", "run", "config/aula"])
+    await fs.mkdir(at(folder), { recursive: true, mode: 0o700 });
+  await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
+  await fs.writeFile(at("config/aula/config.jsonc"), JSON.stringify({ limits: { maxMemoryGigabytes: 1 } }));
+  const env = {
+    AULA_CACHE: await newCache(at("cache")),
+    IDS: at("ids"),
+    PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
+    XDG_CONFIG_HOME: at("config"),
+    XDG_RUNTIME_DIR: at("run"),
+  };
+  /** Runs `aula <args>` in the project `other`. */
+  const run = async (...args: string[]) => aula(args, { cwd: at("other"), out: at("out"), input: "", env });
+  await using daemon = {
+    run,
+    [Symbol.asyncDispose]: async () => {
+      await run("daemon", "stop");
+    },
+  };
+  await projectIn(at("other"), "good");
+  const large = await projectIn(at("large"), "short");
+  // The first isolate of the export has the memory until the end.
+  await fs.appendFile(
+    path.join(large, "index.ts"),
+    "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n",
+  );
+  const args = ["export", at("a.mp4"), "--resolution", "720"];
+  await startAula(args, { cwd: large, env, text: "0 notes" });
+  await expect.poll(() => fs.readdir(at("ids")), { timeout: 5000 }).not.toEqual([]);
+  expect((await daemon.run("check")).code).toBe(0);
 });
