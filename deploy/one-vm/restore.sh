@@ -15,5 +15,5 @@ docker compose exec -T postgres psql --username aula --dbname postgres --quiet -
 docker compose run --rm -T rclone '
   rclone copy backup:$BACKUP_S3_BUCKET/files files:aula-cloud
   tar -xzf /backup/backup.tar.gz -C / data'
-docker compose up --detach
+docker compose up --detach --wait
 echo "The backup $date is back."
