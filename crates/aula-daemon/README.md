@@ -50,6 +50,12 @@ daemon, or a newer one. A daemon never removes the socket of a newer one: it loo
 
 `ffmpeg` is the one on the `PATH` of the client.
 
+### The settings of the computer
+
+`Config` (`src/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
+there. The `aula` command reads the file at its start, and stops when it is wrong. The daemon reads it before each cleaning, so
+a change needs no restart.
+
 ### The log
 
 Each line has the time in UTC. The log is also the stderr of the process, so it has what V8 and a panic write.

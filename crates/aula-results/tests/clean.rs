@@ -7,7 +7,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use aula_results::{Disk, Files, Found, Storage, clean, storage};
+use aula_results::{BUILT_IN, Disk, Files, FolderLimit, Found, Storage, clean, storage};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -49,7 +49,8 @@ impl Files for Fake {
 fn left(files: &[(&str, u64, u32)]) -> (Vec<String>, Result<(), String>) {
     let files = files.iter().map(|(path, bytes, days)| (path.into(), (*bytes, *days)));
     let files = Fake(RefCell::new(files.collect()));
-    let disk = |folder: &str| Storage::Disk { folder: folder.into(), most: 100, unused: DAY * 30 };
+    let limit = FolderLimit { max_gigabytes: 100e-9, unused_days: 30 };
+    let disk = |folder: &str| Storage::Disk { folder: folder.into(), limit };
     let done = clean(&[disk("/none"), disk("/a"), disk("/b")], now(), &files);
     let left = files.0.borrow().keys().map(|path| path.display().to_string()).collect();
     (left, done)
@@ -106,7 +107,7 @@ fn only_the_folders_of_the_results_are_cleaned() {
     let cdn = write("cdn/a/voice.bin");
     let there = || results.each_ref().map(|path| path.exists());
     let start = SystemTime::now();
-    let clean_on = |day| clean(&storage(&cache), start + DAY * day, &Disk).unwrap();
+    let clean_on = |day| clean(&storage(&cache, &BUILT_IN), start + DAY * day, &Disk).unwrap();
 
     clean_on(29);
     assert_eq!(there(), [true; 3]);

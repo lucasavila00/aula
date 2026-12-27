@@ -281,6 +281,7 @@ dependencies = [
  "aula-diagnostic",
  "aula-git-server",
  "aula-inertia",
+ "aula-results",
  "aula-site",
  "aws-lc-rs",
  "axum",
@@ -388,6 +389,7 @@ dependencies = [
  "aula-cloud-s2s-contract",
  "aula-contract",
  "aula-diagnostic",
+ "aula-results",
  "aula-site",
  "aws-sdk-s3",
  "base64 0.23.1",
@@ -436,8 +438,10 @@ dependencies = [
  "aula-results",
  "aula-runtime",
  "aula-scene",
+ "jsonc-parser",
  "nix",
  "rustix 1.1.6",
+ "serde",
  "sysinfo",
 ]
 
@@ -585,6 +589,7 @@ name = "aula-results"
 version = "0.1.0"
 dependencies = [
  "aula-contract",
+ "serde",
 ]
 
 [[package]]

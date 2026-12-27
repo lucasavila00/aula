@@ -36,15 +36,9 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 
 ### The size of the asset cache
 
-The git + build server cleans these folders of `cache/` every 10 minutes. First it removes each file that nobody used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. The next build makes a file again when it needs it.
+The git + build server cleans the folders of the speech and of the times in `cache/` every 10 minutes, as [aula does it on a computer](../../packages/aula-method/reference/cli.md#the-size-of-the-asset-cache). The limits come from [`cache` of the settings file](../cloud/install.md#the-settings), which must have each folder.
 
-| Folder | A file goes after | The largest size |
-| --- | --- | --- |
-| `aula-speech/` | 90 days | 10 GB |
-| `aula-times/` | 30 days | 500 MB |
-| `aula-measured/` | 30 days | 500 MB |
-
-A file with a use in the last 2 days always stays, also when its folder is too large. The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
+The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
 ## The database
 

@@ -18,7 +18,8 @@ pub fn start(server: &Arc<GitBuild>, every: Duration, now: fn() -> SystemTime) -
         let rounds = async {
             loop {
                 sleep(every).await;
-                let (storage, now) = (storage(&server.install.cache), now());
+                let storage = storage(&server.install.cache, &server.settings.cache);
+                let now = now();
                 let cleaned = spawn_blocking(move || clean(&storage, now, &Disk)).await;
                 if let Err(error) = cleaned.unwrap_or_else(|panic| Err(panic.to_string())) {
                     eprintln!("aula-cloud error: the cleaning of the asset cache: {error}");

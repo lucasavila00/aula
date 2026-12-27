@@ -251,15 +251,7 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 ## Files
 
 - The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. Its folder `cdn/` has the files that aula downloads. The first command that times or narrates downloads the narrator (about 20 MB).
-- aula removes old results from the asset cache. The background process does it when it starts, and then every 10 minutes. It removes the files that no command used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. A file with a use in the last 2 days always stays, and aula makes a file again when a command needs it.
-
-  | Folder | What it has | A file goes after | The largest size |
-  | --- | --- | --- | --- |
-  | `aula-speech/` | The speech of each sentence | 90 days | 10 GB |
-  | `aula-times/` | The predicted time of each sentence | 30 days | 500 MB |
-  | `aula-measured/` | The measured times of the speech | 30 days | 500 MB |
-
-- The files of `cdn/` stay. To remove them, delete the folder: the next command downloads what it needs.
+- aula removes the old results from it ([The size of the asset cache](#the-size-of-the-asset-cache)).
 - A download that fails stops the command. Run the command again.
 - In CI, cache the asset folder between runs:
 
@@ -269,6 +261,34 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
       path: ~/.cache/aula/assets
       key: aula-assets-${{ hashFiles('package-lock.json') }}
   ```
+
+### The size of the asset cache
+
+The background process removes old results from the asset cache. It does this when it starts, and then every 10 minutes. First it removes each file that no command used for `unusedDays`. When a folder is still larger than `maxGigabytes`, it removes the files with the oldest last use. aula makes a file again when a command needs it.
+
+| Folder | Setting | What it has | `unusedDays` | `maxGigabytes` |
+| --- | --- | --- | --- | --- |
+| `aula-speech/` | `speech` | The speech of each sentence | 90 | 10 |
+| `aula-times/` | `times` | The predicted time of each sentence | 30 | 0.5 |
+| `aula-measured/` | `measured` | The measured times of the speech | 30 | 0.5 |
+
+- A file with a use in the last 2 days always stays, also when its folder is too large.
+- The files of `cdn/` always stay. To remove them, delete the folder: the next command downloads what it needs.
+
+A person can give other limits for their computer, in the file `~/.config/aula/config.jsonc`. When `XDG_CONFIG_HOME` is set, the file is `$XDG_CONFIG_HOME/aula/config.jsonc`:
+
+```jsonc
+{
+  "cache": {
+    "speech": { "maxGigabytes": 30, "unusedDays": 365 },
+  },
+}
+```
+
+- The file is for all the projects of the person. It is not a setting of a project, so `aula.json` does not take it.
+- Without the file, or without the entry of a folder, the numbers of the table count. An entry needs the two numbers.
+- `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more.
+- A change needs no restart. A wrong file stops each command, with an error that names the setting.
 
 ## Diagnostics
 

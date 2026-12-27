@@ -189,7 +189,9 @@ impl Computer<'_> {
     async fn runs(&self, args: &[&str], url: &str) -> (bool, String) {
         let mut aula = tokio::process::Command::new(support::aula());
         aula.args(args).args(["--isolation", "process", "--speech-server", url]);
-        let ran = aula.current_dir(self.project).env("AULA_CACHE", self.cache.path()).output();
+        // Not the settings of the person who runs the tests.
+        aula.env("AULA_CACHE", self.cache.path()).env("XDG_CONFIG_HOME", "/nonexistent");
+        let ran = aula.current_dir(self.project).output();
         let ran = timeout(support::BUILT, ran).await.expect("the program ends").unwrap();
         let said = [ran.stdout, ran.stderr].concat();
         (ran.status.success(), String::from_utf8(said).unwrap())

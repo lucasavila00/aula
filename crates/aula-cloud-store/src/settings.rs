@@ -5,6 +5,7 @@ use std::fs;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use aula_results::CacheLimits;
 use aula_site::catalog::NarrationLanguage;
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
@@ -41,14 +42,16 @@ pub struct File {
     pub repositories_folder_name: String,
     /// For the git + build server: the volume of what only the builds use, and can make again.
     pub builds_folder: PathBuf,
+    /// For the git + build server: the limits of the folders of the asset cache in `builds_folder`.
+    pub cache: CacheLimits,
     /// For the git + build server: the speech server, which speaks each voice that is not of aula. With none, the install has only the voices of aula.
     pub speech_server_url: Option<Url>,
     /// The limits of the install.
     pub limits: Limits,
-    /// The origin of aula's CDN. Only the tests give one.
-    pub cdn_url: Option<Url>,
-    /// npm's registry. Only the tests give one.
-    pub npm_registry_url: Option<Url>,
+    /// For the frontend server: the origin of aula's CDN.
+    pub cdn_url: Url,
+    /// For the git + build server: npm's registry. It ends with `/`.
+    pub npm_registry_url: Url,
 }
 
 /// The limits of an install.
