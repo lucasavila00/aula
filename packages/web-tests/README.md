@@ -21,7 +21,7 @@ pnpm build:cloud-images
 pnpm --filter web-tests exec playwright test --project=cloud-chromium
 ```
 
-The group `one-vm` (Chromium only) uses the same images. It installs [`deploy/one-vm/`](../../docs/cloud/one-vm.md) in Docker, and it needs the ports 80 and 443. Its containers and volumes go away at its end.
+The group `one-vm` (Chromium only) uses the same images. It installs [`deploy/one-vm/`](../../docs/cloud/one-vm.md) in Docker. Its containers and volumes go away at its end.
 
 `tests/cloud-conformance.spec.ts` runs the official MCP tests ([`@modelcontextprotocol/conformance`](https://github.com/modelcontextprotocol/conformance)) against the OAuth server and the MCP server. Its list `DO_NOT_APPLY` has the checks that do not apply to aula-cloud, with the reasons.
 
