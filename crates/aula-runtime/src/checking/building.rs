@@ -6,7 +6,7 @@
 //! writes the bytes of each file of the list.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 use aula_check::types::{CheckEnd, SnapshotMusic};
@@ -153,8 +153,7 @@ impl Checking {
         checked: &ProjectChecked,
         saved: Option<SavedVideos>,
     ) -> Result<Site, Failed> {
-        let page = self.first.ask(|scope| State::of(scope).modules.next_to_entry("../web/site"));
-        let page = PathBuf::from(page.ok_or_else(ended)?);
+        let page = &self.page;
         let of_page = |name: &str| read(&*self.files, &page.join(name).to_string_lossy());
         if look(&*self.files, &page.join("index.html"), true).ok().flatten().is_none() {
             return Err(Diagnostic::error("the site page is not built")
@@ -184,7 +183,7 @@ impl Checking {
             base: command.base.clone(),
             media: self.clips(&checked.videos)?,
             local_assets: command.copy_cdn,
-            cloud: self.cloud()?,
+            cloud: self.cloud.clone(),
             host: if for_server { SiteHost::Cloud(HOST_FILE.to_owned()) } else { SiteHost::Static },
             saved,
             live: !for_server && !command.prebuilt,
@@ -200,7 +199,7 @@ impl Checking {
                 playlists: project.playlists.clone(),
             },
             &String::from_utf8_lossy(&of_page("index.html")?),
-            &self.files_of(&page, |_| false)?,
+            &self.files_of(page, |_| false)?,
             &options,
         )?;
         let content = |content| -> Result<Content, Failed> {

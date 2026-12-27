@@ -9,8 +9,7 @@ mod preview;
 mod saving;
 
 use std::collections::{BTreeSet, HashSet};
-use std::path::Path;
-use std::sync::mpsc::channel;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
@@ -38,15 +37,18 @@ use aula_site::modules::TypesVideos;
 use aula_site::paths::resolve;
 use serde::de::DeserializeOwned;
 
-use crate::chapters::{Checked, Failed, Steps, checked, guarded, narrator, of_json, pool_of};
+use crate::chapters::{
+    Checked, Failed, Steps, checked, cloud_of, guarded, narrator, of_json, pool_of,
+};
 use crate::draw::Scene;
+use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, look, serve};
 use crate::isolates::{Pool, Stepped};
 use crate::jobs;
 use crate::limits::Own;
-use crate::outside::{self, First, keep_function};
+use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
-use crate::run::{Printed, State, load, settle};
+use crate::run::{Printed, State, load};
 use crate::voice::Narrator;
 use crate::{Files, Kept, Kind};
 
@@ -62,50 +64,16 @@ pub struct Checking {
     narrator: Narrator,
     kept: Arc<Kept>,
     own: Own,
+    /// What stops the ffmpeg of the run.
+    stop: Arc<Stop>,
+    /// The folder of the temporary files.
+    temp: String,
+    /// The aula-cloud install that the hosted files of the command come from.
+    cloud: Option<String>,
+    /// The folder of the page of a site.
+    page: PathBuf,
     /// What the code of the chapters wrote, in the order of the videos.
     printed: Mutex<Vec<Printed>>,
-}
-
-/// What a thread of `Checking` needs of the first isolate.
-struct Start {
-    steps: u32,
-    pool: Arc<Pool>,
-    project: Arc<Project>,
-    files: Arc<dyn Files>,
-    version: Arc<str>,
-    narrator: Narrator,
-    kept: Arc<Kept>,
-    own: Own,
-}
-
-impl Start {
-    /// `steps` is the function that does a `ProjectStep`. The voice of the project starts here: its load overlaps the load of
-    /// the videos.
-    fn new(
-        scope: &mut v8::PinScope<'_, '_>,
-        steps: v8::Local<'_, v8::Function>,
-    ) -> Result<Self, Failure> {
-        let steps = keep_function(scope, steps);
-        let state = State::of(scope);
-        let closed = || "no project is open".to_owned();
-        Ok(Self {
-            steps,
-            pool: pool_of(state).ok_or_else(closed)?,
-            project: state.project.get().cloned().ok_or_else(closed)?,
-            narrator: narrator(state)?,
-            kept: Arc::clone(&state.kept),
-            own: state.own.clone(),
-            files: Arc::clone(&state.files),
-            version: Arc::clone(&state.version),
-        })
-    }
-
-    /// The check, on its thread.
-    fn on(self, first: First) -> Checking {
-        let Self { steps, pool, project, files, version, narrator, kept, own } = self;
-        let printed = Mutex::default();
-        Checking { first, steps, pool, project, files, version, narrator, kept, own, printed }
-    }
 }
 
 /// A listed project, and the ids of the videos of the command, in their order.
@@ -244,6 +212,35 @@ fn made_of(
 }
 
 impl Checking {
+    /// `steps` is the function that does a `ProjectStep`. The voice of the project starts here: its load overlaps the load of
+    /// the videos.
+    fn new(
+        scope: &mut v8::PinScope<'_, '_>,
+        steps: v8::Local<'_, v8::Function>,
+    ) -> Result<Self, Failure> {
+        let steps = keep_function(scope, steps);
+        let state = State::of(scope);
+        let closed = || "no project is open".to_owned();
+        let pool = pool_of(state).ok_or_else(closed)?;
+        let project = state.project.get().cloned().ok_or_else(closed)?;
+        Ok(Self {
+            first: First::of(state),
+            steps,
+            pool,
+            narrator: narrator(state)?,
+            files: Arc::clone(&state.files),
+            version: Arc::clone(&state.version),
+            kept: Arc::clone(&state.kept),
+            own: state.own.clone(),
+            stop: state.jobs.stop(),
+            temp: state.host.env().temp,
+            cloud: cloud_of(state, &project),
+            page: state.modules.next_to_entry("../web/site").into(),
+            project,
+            printed: Mutex::default(),
+        })
+    }
+
     /// Shows a line of the progress, or with `working` one that says only that the command goes on.
     fn told(&self, line: String, working: bool) {
         tell(&self.first, line, working);
@@ -774,19 +771,8 @@ fn made(
     }
     State::of(scope).show(Some("loading the videos")).map_err(failed)?;
     let steps = serve(scope, exports)?;
-    let start = Start::new(scope, steps).map_err(failed)?;
-    let (send, got) = channel();
+    let checking = Checking::new(scope, steps).map_err(failed)?;
     let command = command.clone();
-    let promise = outside::on_thread(
-        scope,
-        move |first| start.on(first).of_command(&cwd, &command),
-        move |scope, promise, made| {
-            let _ = send.send(made);
-            let nothing = v8::undefined(scope).into();
-            v8::Local::new(scope, promise).resolve(scope, nothing);
-        },
-    );
-    settle(scope, promise.ok_or("V8 gives no promise")?)?;
-    let (made, printed) = got.recv().map_err(|error| error.to_string())?;
+    let (made, printed) = on_thread(scope, move || checking.of_command(&cwd, &command))?;
     Ok((made.map_err(problems), printed))
 }
