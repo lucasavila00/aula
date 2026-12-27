@@ -149,6 +149,16 @@ At most 3 agents compile Rust at the same time on a computer with 64 GB of memor
 
 Cargo keeps the files of old builds in `target/`. To get the disk space back, delete `target/debug` and `target/<target of the program>/debug` (for example `target/x86_64-unknown-linux-musl/debug`) when no agent uses the worktree. The next build takes the dependencies from the cache.
 
+## Wall of shame
+
+Bugs that we made again and again. Check your change for them.
+
+| Mistake | Bugs | Do this |
+| --- | --- | --- |
+| The title card (chapter 0) is forgotten, for example in a sum | 5: #193, #664, #922, #2650, #2741 | Test with the title card and a chapter after it. |
+| A saved time is used after the timeline changed, for example with another voice | 4: #522, #2515, #2845, #2861 | Keep the place (chapter, paragraph), not the second ([ADR 57](docs/adr/57-a-link-has-a-paragraph-not-a-time.md)). |
+| A time of the chapter is read as a time of the video, or the reverse | 2: #2798, and the clips of #3196 | Say in the type or its comment what the time counts from. Test with a chapter after the first. |
+
 ## Known issues
 
 Open limits that we keep. Do not report them again. If one causes a real problem, open a new issue that links to the old one.
