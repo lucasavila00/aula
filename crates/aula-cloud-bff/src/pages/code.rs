@@ -182,8 +182,7 @@ async fn raw_of(view: &View, link: &CodePath) -> Result<Response, Reply> {
     let Some(Found::File(id)) = files.find(&path).await? else { return Err(none()) };
     let bytes = view.server.git.file(&project.id, &id).await?.ok_or_else(none)?;
     // A file of a repository never runs on the origin of the app.
-    const SAFE: [(HeaderName, HeaderValue); 3] = [
-        (header::CACHE_CONTROL, HeaderValue::from_static("private, no-store")),
+    const SAFE: [(HeaderName, HeaderValue); 2] = [
         (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")),
         (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'; sandbox")),
     ];

@@ -86,7 +86,7 @@ The host reads `build.json`, `texts/` and `plays/`. It reads no file of `files/`
 | `id`, `linkId`, `title`, `description` | Those of its source |
 | `seconds` | Its length by its first voice |
 | `narrator`, `voices` | Its initial voice and its prebuilt voices |
-| `picture` | The PNG file of its thumbnail, a name of `files/` |
+| `picture` | The PNG file of its thumbnail, 960 × 540 pixels, for a list of videos: a name of `files/` |
 | `chapters` | The id, the heading and the start of each chapter |
 | `text` | The name of its file in `texts/`. When two builds have the same name, the video did not change. |
 | `play` | The name of its file in `plays/` |
@@ -196,7 +196,7 @@ The command sends the UTF-8 text of one sentence, its `plain`, to `POST /speech?
 
 ### The saved video
 
-`player` names the times and the thumbnail of a video. The times name each other file. The player computes no name.
+`player` names the times of a video and the scene of its thumbnail. The times name each other file. The player computes no name.
 
 #### The times of a video
 
@@ -262,7 +262,8 @@ The encoder uses no vector instructions of the processor. So the same samples gi
 | The sentences to speak | The same list: each sentence by each prebuilt voice of its video, one time for each hash. |
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
-| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula build-cloud`](#the-files-of-a-build) makes them. The site has no speech of a sentence, and no PNG file of a thumbnail: the player paints the scene. |
+| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula build-cloud`](#the-files-of-a-build) makes them. The site has no speech of a sentence. |
+| The thumbnail of each video | `thumbnail` of the video in the site list: the path of its PNG file, from the root of the site. The pages of the lists show it. |
 | What the player reads of each video | `videos` of the data of each page: the same `player` as in [the start](#the-start-of-the-player), for each video of the site. `files` is `aula-mix/`, relative to the root of the site. |
 
 The web host of the site must answer [range requests](#range-requests).

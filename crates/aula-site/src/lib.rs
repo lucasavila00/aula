@@ -36,8 +36,9 @@ mod voices;
 use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    PageData, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSource, SiteSourcePlaylist,
-    SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, site_files,
+    PageData, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSource,
+    SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files,
+    escape_html, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;

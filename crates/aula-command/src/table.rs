@@ -103,6 +103,12 @@ pub const OPTIONS: &[OptionRow] = &[
         about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
     },
     OptionRow {
+        name: "--narrator",
+        value: Some("<voice>"),
+        choices: &[],
+        about: "narrate the exported video with this voice of aula, and not with the narrator of the video, for example aula/george. The source does not change (default: the narrator of the video)",
+    },
+    OptionRow {
         name: "--captions",
         value: Some("<picture|track|srt|off>"),
         choices: &["picture", "track", "srt", "off"],
@@ -206,10 +212,10 @@ pub const COMMANDS: &[CommandRow] = &[
             repeated: false,
             about: "the video file to write",
         }],
-        options: &["--video", "--captions", "--resolution", "--fps"],
+        options: &["--video", "--narrator", "--captions", "--resolution", "--fps"],
         required: &[],
         summary: "The video file to send to a person, never a check: narrated in this run.",
-        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
+        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks only the voice of aula of the language: a video with another narrator needs --narrator <voice>. It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
     },
     CommandRow {
         name: CommandName::Build,

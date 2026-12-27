@@ -149,6 +149,34 @@ test(
   },
 );
 
+test(
+  "a video with a voice of aula-cloud: export gives an error, and with --narrator it speaks the voice of aula",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using made = await exporting();
+    const theme = 'export default { narration: { narrator: "phonon/hugh" } };\n';
+    await fs.writeFile(made.at("project/theme.ts"), theme);
+    const refused = await made.export();
+    expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
+    expect(refused.stderr).toMatchInlineSnapshot(`
+      "error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
+      fix: add --narrator aula/george to export with the voice of aula, or share the link of aula-cloud
+      "
+    `);
+    for (const voice of ["phonon/maeve", "aula/dora-es", "george"]) {
+      const { code, stderr } = await made.export("--narrator", voice);
+      expect([code, stderr]).toEqual([
+        1,
+        `error[wrong-argument]: aula export cannot speak ${voice} in a video with the language en\nfix: give --narrator aula/george\n`,
+      ]);
+    }
+    const done = await made.export("--narrator", "aula/george");
+    expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
+    expect(done.stdout).toContain(`<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`);
+    expect(loudest(await made.video(done))).toBeGreaterThan(-12);
+  },
+);
+
 test("export --captions picture draws the captions", { tags: ["program"], timeout: 30_000 }, async () => {
   await using made = await exporting();
   const done = await made.export("--captions", "picture");

@@ -150,8 +150,7 @@ fn consent(server: &Server, query: Option<&str>) -> Result<(AuthorizeProps, Head
 }
 
 /// The headers of the consent page. No other page can show it in a frame, and get the click.
-const CONSENT: [(HeaderName, HeaderValue); 3] = [
-    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+const CONSENT: [(HeaderName, HeaderValue); 2] = [
     (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("frame-ancestors 'none'")),
     (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
 ];
@@ -336,12 +335,10 @@ async fn signed_in(
     Ok(goes(&asked.back(server, &[("code", &code)]), [step_cookie(&key, "", 0)?])?)
 }
 
-/// The end of a step: the browser goes to `url` with `cookies`. The URL can have a code: no cache keeps it.
+/// The end of a step: the browser goes to `url` with `cookies`.
 fn goes<const N: usize>(url: &str, cookies: [HeaderValue; N]) -> Result<Response, Failure> {
     let mut answer = found(url)?;
-    let headers = answer.headers_mut();
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    headers.extend(cookies.map(|cookie| (header::SET_COOKIE, cookie)));
+    answer.headers_mut().extend(cookies.map(|cookie| (header::SET_COOKIE, cookie)));
     Ok(answer)
 }
 

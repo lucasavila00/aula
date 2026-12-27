@@ -1,5 +1,6 @@
 //! The table of the routes: one row for each path that the server answers. A row says the
-//! path with the types of its parameters, the methods and who can ask.
+//! path with the types of its parameters, the methods and who can ask. The row of an endpoint also says who can keep
+//! its answer.
 //!
 //! From the table come the match of a request, the guard, the links of the server ([`Page::href`](aula_inertia::Page)),
 //! and the declaration of the web app. So no other place has the text of a path.
@@ -87,6 +88,24 @@ pub enum Who {
     Own(Credential),
 }
 
+impl Who {
+    /// Whether the answer needs no sign-in, so it is the same for each person who has the URL.
+    const fn needs_no_sign_in(self) -> bool {
+        matches!(self, Self::Anyone | Self::Own(Credential::LinkId))
+    }
+}
+
+/// Who can keep the answer of a path, and so its `Cache-Control` (ADR 44). It is only for a file whose name has a hash:
+/// nobody keeps another answer. Nobody keeps a page or the answer of an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    /// Each cache, so the CDN too. It compiles only for a row that needs no sign-in.
+    ByAnyone,
+    /// Only the browser: another person needs their own sign-in or token.
+    ByTheBrowser,
+    ByNobody,
+}
+
 /// What a path does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -103,6 +122,7 @@ pub struct Route {
     pub methods: &'static [Method],
     pub path: &'static str,
     pub who: Who,
+    pub kept: Kept,
 }
 
 /// The endpoint reads no body.
@@ -116,6 +136,7 @@ const STREAM: usize = usize::MAX;
 /// - the name (`Name`) and the row with no types (`ROUTES`)
 /// - the field of its handler (`Handlers`)
 /// - for a page, its part of `is_page`
+/// - for an endpoint, its part of `kept`
 /// - for a page or an action, the line of the TypeScript `declaration`
 macro_rules! routes {
     (
@@ -128,7 +149,7 @@ macro_rules! routes {
         )* }
         endpoints { $(
             $endpoint:ident: $methods:expr, $path:literal ($path_params:ty),
-                $who:ident $(($of:expr))?, $most:expr;
+                $who:ident $(($of:expr))?, $kept:ident, $most:expr;
         )* }
     ) => {
         $(pub const $page: Page<$params, $query, $props, who::$page_who> =
@@ -137,6 +158,10 @@ macro_rules! routes {
             Action::new($action_path, who::$action_who $(($action_of))?);)*
         $(pub const $endpoint: Endpoint<$path_params, who::$who> =
             Endpoint::new($methods, $path, who::$who $(($of))?, $most);)*
+        $(const _: () = assert!(
+            !matches!(Kept::$kept, Kept::ByAnyone) || Who::$who $(($of))?.needs_no_sign_in(),
+            "anyone can keep only the answer of a row that needs no sign-in"
+        );)*
 
         /// The name of a row.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,15 +172,15 @@ macro_rules! routes {
         pub static ROUTES: &[Route] = &[
             $(Route {
                 name: Name::$page, kind: Kind::Page, methods: &[GET, HEAD],
-                path: $page_path, who: Who::$page_who $(($page_of))?,
+                path: $page_path, who: Who::$page_who $(($page_of))?, kept: Kept::ByNobody,
             },)*
             $(Route {
                 name: Name::$action, kind: Kind::Action, methods: &[POST],
-                path: $action_path, who: Who::$action_who $(($action_of))?,
+                path: $action_path, who: Who::$action_who $(($action_of))?, kept: Kept::ByNobody,
             },)*
             $(Route {
                 name: Name::$endpoint, kind: Kind::Endpoint, methods: $methods,
-                path: $path, who: Who::$who $(($of))?,
+                path: $path, who: Who::$who $(($of))?, kept: Kept::$kept,
             },)*
         ];
 
@@ -180,6 +205,15 @@ macro_rules! routes {
         #[must_use]
         pub fn is_page(path: &str) -> bool {
             $($page.read(path).is_some())||*
+        }
+
+        /// Who can keep the file at `path`.
+        #[must_use]
+        pub fn kept(path: &str) -> Kept {
+            $(if $endpoint.read(path).is_some() {
+                return Kept::$kept;
+            })*
+            Kept::ByNobody
         }
 
         pub(crate) fn write_pages(file: &mut typescript::File) {
@@ -263,33 +297,33 @@ routes! {
         SIGN_OUT: "/actions/sign-out" (SignOut), Person;
     }
 
-    // The last value of an endpoint is the most bytes of the body that its handler reads.
+    // The last values of an endpoint are who can keep its answer, and the most bytes of the body that its handler reads.
     endpoints {
-        HEALTH: &[GET, HEAD], "/health" (()), Anyone, NO_BODY;
-        APP_FILE: &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, NO_BODY;
-        CDN_FILE: &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
+        HEALTH: &[GET, HEAD], "/health" (()), Anyone, ByNobody, NO_BODY;
+        APP_FILE: &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, ByAnyone, NO_BODY;
+        CDN_FILE: &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, ByAnyone, NO_BODY;
         // The bytes of a file at a ref: a picture on the Code page, Download and View raw.
-        RAW_CODE: &[GET, HEAD], "/projects/{address}/raw/{...path}" (CodePath), Person, NO_BODY;
+        RAW_CODE: &[GET, HEAD], "/projects/{address}/raw/{...path}" (CodePath), Person, ByNobody, NO_BODY;
         // The lines that the page of the build asks for: after those that it has.
-        BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, NO_BODY;
-        RAW_BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log.txt" (BuildPath), Person, NO_BODY;
-        LOGIN: &[GET, HEAD], "/login" (()), Anyone, NO_BODY;
-        CALLBACK: &[GET, HEAD], "/callback" (()), Anyone, NO_BODY;
-        AUTHORIZE: &[GET, HEAD, POST], "/authorize" (()), Anyone, 1 << 20;
-        OAUTH_SERVER: &[GET, HEAD, OPTIONS], "/.well-known/oauth-authorization-server" (()), Anyone, NO_BODY;
-        OAUTH_RESOURCE: &[GET, HEAD, OPTIONS], "/.well-known/oauth-protected-resource/mcp" (()), Anyone, NO_BODY;
+        BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, ByNobody, NO_BODY;
+        RAW_BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log.txt" (BuildPath), Person, ByNobody, NO_BODY;
+        LOGIN: &[GET, HEAD], "/login" (()), Anyone, ByNobody, NO_BODY;
+        CALLBACK: &[GET, HEAD], "/callback" (()), Anyone, ByNobody, NO_BODY;
+        AUTHORIZE: &[GET, HEAD, POST], "/authorize" (()), Anyone, ByNobody, 1 << 20;
+        OAUTH_SERVER: &[GET, HEAD, OPTIONS], "/.well-known/oauth-authorization-server" (()), Anyone, ByNobody, NO_BODY;
+        OAUTH_RESOURCE: &[GET, HEAD, OPTIONS], "/.well-known/oauth-protected-resource/mcp" (()), Anyone, ByNobody, NO_BODY;
         // The refusal of a wrong method is an error of OAuth.
-        REGISTER: ANY, "/register" (()), Anyone, 16 << 10;
-        TOKEN: ANY, "/token" (()), Own(Credential::Client), 1 << 20;
-        MCP: ANY, "/mcp" (()), Own(Credential::Bearer), 1 << 20;
+        REGISTER: ANY, "/register" (()), Anyone, ByNobody, 16 << 10;
+        TOKEN: ANY, "/token" (()), Own(Credential::Client), ByNobody, 1 << 20;
+        MCP: ANY, "/mcp" (()), Own(Credential::Bearer), ByNobody, 1 << 20;
         // The rest of the path is of git: `aula-git-server` reads it, and makes the link of a project.
-        GIT: ANY, "/git/{...path}" (FilePath), Own(Credential::GitToken), STREAM;
-        EMBED: &[GET, HEAD], "/embed/{linkId}" (WatchPath), Own(Credential::LinkId), NO_BODY;
+        GIT: ANY, "/git/{...path}" (FilePath), Own(Credential::GitToken), ByNobody, STREAM;
+        EMBED: &[GET, HEAD], "/embed/{linkId}" (WatchPath), Own(Credential::LinkId), ByNobody, NO_BODY;
         // The answer to OPTIONS is the same for each link id.
-        WATCH_FILE: &[GET, HEAD, OPTIONS], "/v/{linkId}/{site}/{...path}" (LinkFilePath), Own(Credential::LinkId), NO_BODY;
-        PLAYER_FILE: &[GET, HEAD], "/aula-npm/{version}/{...path}" (PlayerPath), Anyone, NO_BODY;
-        SITE_FILE: &[GET, HEAD], "/s/{site}/{...path}" (SiteFilePath), Own(Credential::Session), NO_BODY;
-        CARD_FILE: &[GET, HEAD, OPTIONS], "/card/{token}/s/{site}/{...path}" (CardFilePath), Own(Credential::CardToken), NO_BODY;
+        WATCH_FILE: &[GET, HEAD, OPTIONS], "/v/{linkId}/{site}/{...path}" (LinkFilePath), Own(Credential::LinkId), ByAnyone, NO_BODY;
+        PLAYER_FILE: &[GET, HEAD], "/aula-npm/{version}/{...path}" (PlayerPath), Anyone, ByAnyone, NO_BODY;
+        SITE_FILE: &[GET, HEAD], "/s/{site}/{...path}" (SiteFilePath), Own(Credential::Session), ByTheBrowser, NO_BODY;
+        CARD_FILE: &[GET, HEAD, OPTIONS], "/card/{token}/s/{site}/{...path}" (CardFilePath), Own(Credential::CardToken), ByTheBrowser, NO_BODY;
     }
 }
 

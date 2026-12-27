@@ -23,6 +23,8 @@ pub struct SiteListVideo {
     pub description: Option<String>,
     /// Its chapter count, without the title card.
     pub chapters: u32,
+    /// The path of the PNG file of its thumbnail, from the root of the site.
+    pub thumbnail: String,
 }
 
 /// A playlist in the site list.

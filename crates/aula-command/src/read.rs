@@ -118,6 +118,7 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         PROJECT => command.project = Some(value),
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
+        "--narrator" => command.narrator = Some(value),
         "--narrator-url" => command.narrator_url = Some(value),
         "--language" if option.choices.contains(&&*value) => command.language = Some(value),
         "--language" => return Err(not_a_choice(option, &value)),

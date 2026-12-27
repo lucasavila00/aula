@@ -7,15 +7,7 @@ import { LayerCard, LinkButton } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "./page-header.tsx";
-import {
-  onPlainClick,
-  PlayLink,
-  type PlaylistsProps,
-  type PlaylistStrings,
-  type PlaylistVideo,
-  sizeOf,
-  VideoThumbnail,
-} from "./playlist.tsx";
+import { onPlainClick, PlayLink, type PlaylistStrings, type PlaylistVideo, sizeOf, Thumbnail } from "./playlist.tsx";
 
 /** One video of the page of a playlist. */
 export interface PlaylistPageVideo extends PlaylistVideo {
@@ -93,13 +85,11 @@ function Item({
   at,
   strings,
   onPlay,
-  renderThumbnail,
 }: {
   readonly video: PlaylistPageVideo;
   readonly at: number;
   readonly strings: PlaylistPageStrings;
   readonly onPlay: (video: PlaylistVideo) => void;
-  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
 }) {
   return (
     <li className="border-t border-kumo-interact first:border-t-0">
@@ -111,11 +101,7 @@ function Item({
         }}
         className="item flex w-full items-start gap-4 p-6 text-inherit no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2 upto640:gap-3 upto640:p-4"
       >
-        <VideoThumbnail
-          video={video}
-          className="w-[208px] flex-none rounded-lg upto640:w-[120px]"
-          renderThumbnail={renderThumbnail}
-        />
+        <Thumbnail video={video} className="w-[208px] flex-none rounded-lg upto640:w-[120px]" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="title text-[17px] leading-6 font-semibold wrap-anywhere upto640:text-[14px] upto640:leading-5">
             {`${String(at + 1)}. ${video.title}`}
@@ -142,7 +128,6 @@ export function PlaylistPage({
   strings,
   actions,
   onPlay,
-  renderThumbnail,
 }: {
   /** The link up from the page, when it has one. */
   readonly up?: ReactNode | null | undefined;
@@ -156,7 +141,6 @@ export function PlaylistPage({
   readonly actions?: ReactNode | null | undefined;
   /** Called on a plain click on a video and on the button. */
   readonly onPlay: (video: PlaylistVideo) => void;
-  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
 }) {
   return (
     <>
@@ -176,14 +160,7 @@ export function PlaylistPage({
       />
       <LayerCard render={<ol />} className="videos m-0 list-none p-0">
         {videos.map((video, at) => (
-          <Item
-            key={video.id}
-            video={video}
-            at={at}
-            strings={strings}
-            onPlay={onPlay}
-            renderThumbnail={renderThumbnail}
-          />
+          <Item key={video.id} video={video} at={at} strings={strings} onPlay={onPlay} />
         ))}
       </LayerCard>
     </>

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use aula_cdn::{HOSTED_ORIGIN, IMMUTABLE, cache_control};
+use aula_cdn::{HOSTED_ORIGIN, IMMUTABLE, has_hash};
 use sha2::{Digest, Sha256};
 
 const BUCKET: &str = "r2-assets:aula-assets";
@@ -31,7 +31,7 @@ impl Row {
     /// SHA-256 of the file as a folder. A `LICENSE` in such a folder can have another `Cache-Control`.
     fn immutable(&self) -> bool {
         let folder = self.key.contains(&self.sha256) && self.name() != "LICENSE";
-        folder || cache_control(&self.key, false) == IMMUTABLE
+        folder || has_hash(&self.key)
     }
 
     /// What is wrong with `bytes` as the bytes of the row, or `None`.
@@ -225,11 +225,12 @@ fn upload(rows: &[Row]) -> Vec<String> {
             failures.push(format!("{}: the file of the asset cache has {wrong}", row.key));
             continue;
         }
+        let kept = if has_hash(&row.key) { IMMUTABLE } else { "no-cache" };
         let sent = Command::new("rclone")
             .args(["copyto", "--immutable", "--header-upload"])
             .arg(format!("Content-Type: {}", row.kind))
             .arg("--header-upload")
-            .arg(format!("Cache-Control: {}", cache_control(&row.key, false)))
+            .arg(format!("Cache-Control: {kept}"))
             .arg(&path)
             .arg(format!("{BUCKET}/{}", row.key))
             .status()

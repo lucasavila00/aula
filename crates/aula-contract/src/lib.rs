@@ -64,7 +64,7 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
 /// - A picture of a scene: the bytes of the file of the project.
 /// - A clip of an `embed`, or the picture of its sound: a copy of the file of the project, as `<hash>.<extension>`.
-/// - The PNG file of a thumbnail, `<hash>.png`. Only `aula build-cloud` makes it: the player paints the scene.
+/// - The PNG file of a thumbnail, `<hash>.png`: the picture of the video in a list. The player paints the scene.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
 /// The first bytes of the stored speech of a sentence. After them:
@@ -839,7 +839,7 @@ pub struct PlayerVideo {
     /// Its voices, in the order of the dialog of the voices: the player offers only these. In a site whose sentences the
     /// browser speaks, it is the voice of the browser.
     pub voices: Vec<PlayerVoice>,
-    /// Its thumbnail: a scene of one frame.
+    /// The scene of its thumbnail, with one frame: the player paints it before the first play.
     pub thumbnail: SavedScene,
     /// The name of the file of its times ([`VideoTimes`]) by each of its voices.
     pub times: BTreeMap<String, String>,

@@ -1,5 +1,5 @@
 //! Each row of the table of the routes (`aula-cloud-contract/src/routes.rs`), through the router: its link, and who can
-//! ask.
+//! ask, and who can keep the answer.
 
 use crate::git::remote;
 use aula_cloud_contract::*;
@@ -15,6 +15,18 @@ const PEOPLE_WHO_ASK: [&str; 3] = ["none", "bruno", "ana"];
 /// The page of each action.
 const FROM: &str = "http://app.test/people";
 const TO_SIGN_IN: &str = "/login?next=";
+/// The rows whose files each cache can keep, the CDN too. A new row here is a file that anyone can read for one year.
+const KEPT_BY_ANYONE: [Name; 4] =
+    [Name::APP_FILE, Name::CDN_FILE, Name::WATCH_FILE, Name::PLAYER_FILE];
+/// The rows whose files only the browser can keep.
+const KEPT_BY_THE_BROWSER: [Name; 2] = [Name::SITE_FILE, Name::CARD_FILE];
+const BY_ANYONE: &str = "public, max-age=31536000, immutable";
+const BY_THE_BROWSER: &str = "private, max-age=31536000, immutable";
+const BY_NOBODY: &str = "private, no-store";
+/// A file of the web app, one of aula's CDN and one of a video. The name of each has a hash.
+const OF_APP: &str = "app-01234567.js";
+const OF_CDN: &str = "aula-models/g2p/NOTICE-ac8e5bb5";
+const OF_VIDEO: &str = "a1-bell-01234567.wav";
 
 /// A link of a row, and whether the row has a path.
 type Example = (String, Box<dyn Fn(&str) -> bool>);
@@ -68,7 +80,7 @@ impl Examples<'_> {
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
         let (link_id, site) = (self.link_id.to_owned(), self.finance.site.clone());
-        let (path, token) = ("bonds/a1".to_owned(), "none".to_owned());
+        let (path, token) = (format!("bonds/{OF_VIDEO}"), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
             Name::VIDEOS => page!(VIDEOS, ()),
@@ -130,8 +142,8 @@ impl Examples<'_> {
             Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
             Name::SIGN_OUT => action!(SIGN_OUT),
             Name::HEALTH => endpoint!(HEALTH, ()),
-            Name::APP_FILE => endpoint!(APP_FILE, file("none.js")),
-            Name::CDN_FILE => endpoint!(CDN_FILE, file("none/none.bin")),
+            Name::APP_FILE => endpoint!(APP_FILE, file(OF_APP)),
+            Name::CDN_FILE => endpoint!(CDN_FILE, file(OF_CDN)),
             Name::RAW_CODE => {
                 endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
             }
@@ -157,7 +169,7 @@ impl Examples<'_> {
             }
             Name::EMBED => endpoint!(EMBED, WatchPath { link_id }),
             Name::WATCH_FILE => {
-                endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: "a1".to_owned() })
+                endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: OF_VIDEO.to_owned() })
             }
             Name::PLAYER_FILE => {
                 let version = "1.9.0".to_owned();
@@ -170,7 +182,34 @@ impl Examples<'_> {
     }
 }
 
+impl Answer {
+    /// Requires the one `Cache-Control` of an answer of the row `name`: only a file that the server gives is kept.
+    fn requires_cache_control(&self, name: Name) {
+        let given = self.status == StatusCode::OK;
+        let expected = match name {
+            _ if given && KEPT_BY_ANYONE.contains(&name) => BY_ANYONE,
+            _ if given && KEPT_BY_THE_BROWSER.contains(&name) => BY_THE_BROWSER,
+            _ => BY_NOBODY,
+        };
+        self.requires_kept(expected);
+    }
+
+    fn requires_kept(&self, expected: &str) {
+        let all: Vec<_> = self.headers.get_all(header::CACHE_CONTROL).iter().collect();
+        assert_eq!(all, [expected], "{self:?}");
+    }
+}
+
 impl Install {
+    /// Puts the file `OF_APP` in the web app, and `OF_CDN` in the bucket.
+    async fn gives_public_files(&self) {
+        let folder = self.folder.path().join("app");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join(OF_APP), "the web app").unwrap();
+        let notice = b"the notice".to_vec().into();
+        self.server.store.bucket.put(&format!("cdn/{OF_CDN}"), notice).await.unwrap();
+    }
+
     async fn request_of(&self, method: &Method, path: &str, person: &str) -> Answer {
         let request = Request::builder()
             .method(method)
@@ -199,7 +238,6 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
     let open = |open: bool| if open { passed } else { StatusCode::NOT_FOUND };
     match route.who {
         Who::Anyone => match route.name {
-            Name::APP_FILE | Name::CDN_FILE => [StatusCode::NOT_FOUND; 3],
             // The install of the test has no issuer.
             Name::LOGIN => [StatusCode::SERVICE_UNAVAILABLE; 3],
             Name::CALLBACK | Name::AUTHORIZE | Name::REGISTER => [StatusCode::BAD_REQUEST; 3],
@@ -220,9 +258,13 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn each_row_says_who_can_ask() {
+async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     let finance = Finance::new().await;
     let install = &finance.install;
+    install.gives_public_files().await;
+    let of = |kept| ROUTES.iter().filter(move |row| row.kept == kept).map(|row| row.name);
+    assert_eq!(of(Kept::ByAnyone).collect::<Vec<_>>(), KEPT_BY_ANYONE);
+    assert_eq!(of(Kept::ByTheBrowser).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
@@ -240,6 +282,7 @@ async fn each_row_says_who_can_ask() {
                 let answer = install.request_of(&method, &path, person).await;
                 let row = format!("{:?} for {person}, {visibility}: {answer:?}", route.name);
                 assert_eq!(answer.status, status, "{row}");
+                answer.requires_cache_control(route.name);
                 if route.name == Name::GIT {
                     assert!(answer.body.contains("ERR the aula-cloud token"), "{row}");
                 }
@@ -256,9 +299,112 @@ async fn each_row_says_who_can_ask() {
                 let allowed = (answer.status, answer.header("allow"));
                 let expected = (StatusCode::METHOD_NOT_ALLOWED, Some(&*methods.join(",")));
                 assert_eq!(allowed, expected, "{:?}", route.name);
+                answer.requires_cache_control(route.name);
+                if route.methods.contains(&Method::OPTIONS) {
+                    let answer = install.request_of(&Method::OPTIONS, &path, person).await;
+                    answer.requires_kept(BY_NOBODY);
+                }
             }
         }
     }
+}
+
+/// A CDN gives the file that it got for one person to each other person. So the answer is the same for each of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.gives_public_files().await;
+    install.agent().await;
+    finance.set("public-unlisted").await;
+    let link_id = finance.link_id("bonds").await;
+    let examples = Examples { finance: &finance, address: "finance", link_id: &link_id };
+    let asks = async |path: &str, asked: &[(&str, &str)]| {
+        let mut request = Request::builder().uri(path).header(header::HOST, "app.test");
+        for (name, value) in asked {
+            request = request.header(*name, *value);
+        }
+        install.answered(request.body(Body::empty()).unwrap()).await
+    };
+    for name in KEPT_BY_ANYONE {
+        let (path, _) = examples.of(name);
+        let answer = asks(&path, &[]).await;
+        assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+        answer.requires_kept(BY_ANYONE);
+        assert_eq!((answer.header("set-cookie"), answer.header("vary")), (None, None), "{path}");
+        for asked in [
+            ("cookie", "aula-session=ana"),
+            ("authorization", "Bearer ana"),
+            ("origin", "http://other.test"),
+        ] {
+            assert_eq!(asks(&path, &[asked]).await, answer, "{path}: {asked:?}");
+        }
+    }
+
+    // A part of a file, and a file that the browser has.
+    let site = &finance.site;
+    let card = install.card("ana").await;
+    let card = card.strip_prefix("http://app.test").unwrap();
+    let cookie = ("cookie", "aula-session=ana");
+    let folders = [
+        (format!("/v/{link_id}/{site}/"), BY_ANYONE),
+        (format!("/s/{site}/bonds/"), BY_THE_BROWSER),
+        (card.to_owned(), BY_THE_BROWSER),
+    ];
+    for (folder, kept) in folders {
+        let path = format!("{folder}{OF_VIDEO}");
+        for (asked, status, kept) in [
+            (("range", "bytes=0-"), StatusCode::PARTIAL_CONTENT, kept),
+            (("if-none-match", "*"), StatusCode::NOT_MODIFIED, kept),
+            (("range", "bytes=999-"), StatusCode::RANGE_NOT_SATISFIABLE, BY_NOBODY),
+        ] {
+            let answer = asks(&path, &[cookie, asked]).await;
+            assert_eq!(answer.status, status, "{path}: {answer:?}");
+            answer.requires_kept(kept);
+        }
+        // The picture of the video.
+        let answer = asks(&format!("{folder}{PICTURE}"), &[cookie]).await;
+        assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+        answer.requires_kept(kept);
+        // A name with no hash.
+        let answer = asks(&format!("{folder}a1-sound"), &[cookie]).await;
+        assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+        answer.requires_kept(BY_NOBODY);
+    }
+
+    // The page of a video has the row of its files.
+    for folder in [format!("/v/{link_id}/{site}"), format!("/s/{site}")] {
+        for page in ["bonds/", "bonds/article/", "bonds%2F"] {
+            let answer = asks(&format!("{folder}/{page}"), &[cookie]).await;
+            assert_eq!(answer.status, StatusCode::OK, "{page}: {answer:?}");
+            answer.requires_kept(BY_NOBODY);
+        }
+    }
+}
+
+/// `Routes::answer` replaces the header of a handler, so a handler that gives one is wrong: it has no effect.
+#[test]
+fn only_the_router_writes_cache_control() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut folders, mut writers) = (vec![source.clone()], Vec::new());
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.strip_prefix(&source).unwrap().to_str().unwrap().to_owned();
+            if name.starts_with("pages/tests") {
+                continue;
+            }
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let text = fs::read_to_string(&path).unwrap().to_lowercase();
+            if text.contains("cache_control") || text.contains("\"cache-control\"") {
+                writers.push(name);
+            }
+        }
+    }
+    assert_eq!(writers, ["routes.rs"]);
 }
 
 /// Nothing tells a person who must not know it what is there, also not the main address of the project.
@@ -328,6 +474,7 @@ async fn a_path_of_no_row_is_not_found_for_each_person() {
                 let answer = install.request_of(&method, path, person).await;
                 let said = (answer.status, answer.body.trim_end());
                 assert_eq!(said, (StatusCode::NOT_FOUND, "not found"), "{path}: {answer:?}");
+                answer.requires_kept(BY_NOBODY);
             }
         }
     }

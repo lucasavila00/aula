@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import type { SiteList } from "aula-engine";
 import type { ChapterSound, PlayerVideo, SavedScene, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
@@ -34,14 +35,22 @@ const soundFile = (sound: ChapterSound): string | null | undefined => (sound.kin
 const picturesOf = ({ chapters }: VideoTimes) =>
   chapters.map(({ scene, slideTexts, samples }) => ({ scene, slideTexts, samples }));
 
-/** The names of the files of a video with the files `mix` and the times `times`. */
-const namesOf = (mix: PlayerVideo, { chapters }: VideoTimes): string[] => {
+/** The names of the files of a video with the files `mix`, the times `times` and the picture `thumbnail`. */
+const namesOf = ({
+  mix,
+  times: { chapters },
+  thumbnail,
+}: {
+  mix: PlayerVideo;
+  times: VideoTimes;
+  thumbnail: string;
+}): string[] => {
   const parts = chapters.flatMap((one) => [
     soundFile(one.sound),
     ...sceneNames(one.scene),
     ...sceneNames(one.slideTexts),
   ]);
-  return [...new Set([...Object.values(mix.times), ...sceneNames(mix.thumbnail), ...parts])].filter(
+  return [...new Set([thumbnail, ...Object.values(mix.times), ...sceneNames(mix.thumbnail), ...parts])].filter(
     (name) => name != null,
   );
 };
@@ -60,7 +69,7 @@ async function narrating() {
     cache,
     run,
     /** Builds the site with its saved videos: the bytes of each saved file by its name, the names in
-     * its page, the times of the video, and the page. */
+     * its page, the times of the video, the name of its thumbnail in the site list, and the page. */
     build: async (...options: string[]) => {
       const done = await run("build", path.join(out, "site"), ...options);
       expect([done.code, done.stderr]).toEqual([0, ""]);
@@ -73,7 +82,11 @@ async function narrating() {
       if (mix == null) throw new Error("the page names no saved video");
       const times: VideoTimes = JSON.parse(String(files.get(Object.values(mix.times)[0] ?? "")));
       expect([...done.files.keys()].filter((file) => file.startsWith("site/aula-speech/"))).toEqual([]);
-      return { all: done.files, files, mix, saved, times, page };
+      const listName = [...done.files.keys()].find((file) => /^site\/site-\w+\.json$/.test(file)) ?? "";
+      const list: SiteList = JSON.parse(String(done.files.get(listName)));
+      const thumbnail = list.playlists[0]?.videos[0]?.thumbnail.replace(/^aula-mix\//, "");
+      if (thumbnail == null) throw new Error("the site list has no thumbnail");
+      return { all: done.files, files, mix, saved, times, thumbnail, page };
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
@@ -100,11 +113,13 @@ test(
       },
       files: "aula-mix/",
     });
-    // The page names the times and the thumbnail. The times name each other file. The name of a file is the SHA-256 of its bytes.
+    // The page names the times and the scene of the thumbnail, and the site list names its picture. The times name each
+    // other file. The name of a file is the SHA-256 of its bytes.
     const { chapters } = first.times;
     expect(chapters).toHaveLength(2);
-    expect([...first.files.keys()].toSorted()).toEqual(namesOf(first.mix, first.times).toSorted());
-    for (const [name, bytes] of first.files) expect(createHash("sha256").update(bytes).digest("hex")).toBe(name);
+    expect([...first.files.keys()].toSorted()).toEqual(namesOf(first).toSorted());
+    for (const [name, bytes] of first.files)
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(name.replace(/\.png$/, ""));
     // A sound has the samples of the timeline: this video has no music that goes on in the next chapter.
     // Its file has Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
     for (const { sound, samples } of chapters)
@@ -140,11 +155,9 @@ test(
       seconds: seconds(title.samples + said.samples),
       chapters: [{ start: seconds(title.samples) }],
     });
-    // The host also gets a picture of the video: the player paints the scene of the thumbnail.
-    const thumbnail = files.get(site.picture) ?? Buffer.of();
-    expect(site.picture).toBe(`${createHash("sha256").update(thumbnail).digest("hex")}.png`);
-    expect(decodePng(thumbnail)).toMatchObject({ width: 854, height: 480 });
-    files.delete(site.picture);
+    // The list of the site and the host show the same PNG file of the thumbnail.
+    expect(site.picture).toBe(first.thumbnail);
+    expect(decodePng(files.get(first.thumbnail) ?? Buffer.of())).toMatchObject({ width: 960, height: 540 });
     expect(files).toEqual(first.files);
     // The folder has nothing else.
     expect([...kept("texts/").keys(), ...kept("plays/").keys()]).toEqual([site.text, site.play]);
@@ -168,7 +181,7 @@ test(
     for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(speech, name))).toEqual(bytes);
     expect(await fs.readdir(speech)).toHaveLength(5);
     // The site has the files of this build only.
-    expect([...next.files.keys()].toSorted()).toEqual(namesOf(next.mix, next.times).toSorted());
+    expect([...next.files.keys()].toSorted()).toEqual(namesOf(next).toSorted());
     const changed = [Object.values(next.mix.times)[0] ?? "", next.times.chapters[1]?.scene.scene.name ?? ""];
     for (const name of changed) expect([next.files.has(name), first.files.has(name)]).toEqual([true, false]);
 
@@ -176,7 +189,7 @@ test(
     // makes no speech.
     const plain = await made.build();
     expect(await fs.readdir(speech)).toHaveLength(5);
-    expect([...plain.files.keys()].toSorted()).toEqual(namesOf(plain.mix, plain.times).toSorted());
+    expect([...plain.files.keys()].toSorted()).toEqual(namesOf(plain).toSorted());
     expect(picturesOf(plain.times)).toEqual(picturesOf(next.times));
     expect(plain.times.chapters.map(({ sound }) => soundFile(sound))).toEqual([null, null]);
     // Its page loads the voice, and no code of the video.
@@ -237,7 +250,7 @@ test(
     // The site has the picture of the two chapters one time.
     const saved = [...copied.files].filter(([file]) => file.startsWith(MIX)).map(([, bytes]) => bytes);
     const shared = saved.filter((bytes) => bytes.equals(picture));
-    expect([shared.length, saved.length]).toEqual([1, 13]);
+    expect([shared.length, saved.length]).toEqual([1, 14]);
     // A clip and its picture are copies with the hash of their bytes as their name, and they keep their extension.
     const copyOf = async (name: string): Promise<string> => {
       const bytes = await fs.readFile(path.join(made.cwd, name));

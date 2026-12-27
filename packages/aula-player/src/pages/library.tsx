@@ -7,8 +7,8 @@
 // namespace of `<site>/<id>/`.
 //
 // The head, the box and the rows are the components of aula-ui (#2155): the same look as the web app
-// of aula-cloud. The player gives them the links of its routes and paints each thumbnail with its
-// paint worker (stills.ts). A plain click on a video plays it there; a click with a
+// of aula-cloud. The player gives them the links of its routes and the picture of each thumbnail, a file of the
+// site (`Video.thumbnail`). A plain click on a video plays it there; a click with a
 // key or another button is the browser's. A row scrolls sideways only when its playlist has more
 // videos than fit: then an arrow on its edge moves it. A phone has no arrow: the row moves
 // with the finger.
@@ -16,21 +16,18 @@
 import { LayerCard } from "@cloudflare/kumo";
 import { useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import type { Listing, Playlist, Video } from "aula-engine";
-import { type PlaylistRow, Playlists, type PlaylistStrings, Thumbnail } from "aula-ui/playlist";
+import { type PlaylistRow, Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist-page";
 
 import { listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
-import { watchDeviceSize } from "../device-size.ts";
 import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";
-import type { StillSize } from "../render/still.ts";
 import type { Shell } from "../shell.ts";
-import type { ThumbnailAsk } from "../stills.ts";
 import { UpLink } from "./up-link.tsx";
 
 /** A plural string of the list with its count: "3 videos". */
@@ -52,12 +49,13 @@ function playlistStrings(strings: UiStrings): PlaylistStrings {
   };
 }
 
-/** A video of the list as the shared playlist takes it, with its link. */
+/** A video of the list as the shared playlist takes it, with its link and its thumbnail. */
 const playlistVideo = (video: Video, href: (video: string) => string): PlaylistPageVideo => ({
   id: video.id,
   title: video.title,
   description: video.description,
   chapters: video.chapters,
+  still: video.thumbnail,
   href: href(video.id),
 });
 
@@ -85,90 +83,6 @@ export function useListPage(
   const shown = shownAt(listing, params["video"]);
   return shown == null || shown.kind === "video" ? null : { listing, shown };
 }
-
-/** The thumbnail of the video `video`: a 16:9 box of the colour of the player box. It
- * asks for its picture, at its size in device pixels, when it comes less than one screen from the view, and when it goes
- * away it leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
- * back. When its size changes, it keeps its picture until the one of the new size comes. */
-function PaintedThumbnail({
-  shell,
-  video,
-  className,
-}: {
-  shell: Pick<Shell, "stills">;
-  video: string;
-  className: string;
-}) {
-  const stills = shell.stills();
-  const [shown, setShown] = useState<{ video: string; image: ImageBitmap } | null | undefined>(null);
-  const image = shown?.video === video ? shown.image : undefined;
-  // The React Compiler keeps the same callback while the video stays: a picture that
-  // shows does not start the observer again.
-  const watched = (box: HTMLElement | null | undefined): (() => void) => {
-    const view = box?.ownerDocument.defaultView;
-    if (box == null || view == null) return () => undefined;
-    let near = false;
-    let size: StillSize = { width: 0, height: 0 };
-    /** The last ask, with its size, and the ask whose picture shows. */
-    let last: (ThumbnailAsk & { size: StillSize }) | null | undefined = null;
-    let drawnAsk: ThumbnailAsk | null | undefined = null;
-    const leave = (): void => {
-      last?.leave();
-      drawnAsk?.leave();
-      last = null;
-      drawnAsk = null;
-    };
-    const update = (): void => {
-      if (!near || size.width === 0 || size.height === 0) {
-        if (last == null) return;
-        leave();
-        setShown(null);
-        return;
-      }
-      if (last?.size.width === size.width && last.size.height === size.height) return;
-      if (last !== drawnAsk) last?.leave();
-      const asked = { ...stills.thumbnail(video, size), size };
-      last = asked;
-      void asked.image.then((painted) => {
-        if (last !== asked) return;
-        setShown({ video, image: painted });
-        drawnAsk?.leave();
-        drawnAsk = asked;
-      });
-    };
-    const observer = new view.IntersectionObserver(
-      ([entry]) => {
-        near = entry?.isIntersecting === true;
-        update();
-      },
-      { rootMargin: "100%" },
-    );
-    observer.observe(box);
-    const stop = watchDeviceSize(box, view, (now) => {
-      size = now;
-      update();
-    });
-    return () => {
-      observer.disconnect();
-      stop();
-      leave();
-    };
-  };
-  return (
-    <Thumbnail video={video} className={className} boxRef={watched}>
-      {image != null ? (
-        <canvas ref={drawn(image)} width={image.width} height={image.height} className="block size-full" />
-      ) : null}
-    </Thumbnail>
-  );
-}
-
-/** Draws the bitmap `picture` of a thumbnail on its canvas: the bitmap stays, for the next box. */
-const drawn =
-  (picture: ImageBitmap) =>
-  (canvas: HTMLCanvasElement | null | undefined): void => {
-    canvas?.getContext("2d")?.drawImage(picture, 0, 0);
-  };
 
 /** A plain ref callback (#1554) that ends the loading splash when the page of the list shows. */
 function useSettles(shell: Pick<Shell, "splash">): (element: HTMLElement | null | undefined) => void {
@@ -217,9 +131,6 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
           onPlaylist={(playlist) => {
             void navigate({ to: "/$video/", params: { video: playlist.id } });
           }}
-          renderThumbnail={(video, className) => (
-            <PaintedThumbnail shell={shell} video={video.id} className={className} />
-          )}
         />
       </LayerCard>
     </div>
@@ -251,16 +162,13 @@ function PageOfPlaylist({
         onPlay={(video) => {
           shell.playback.choose(video.id);
         }}
-        renderThumbnail={(video, className) => (
-          <PaintedThumbnail shell={shell} video={video.id} className={className} />
-        )}
       />
     </div>
   );
 }
 
 /** What the page of the list uses. */
-export type ListPageShell = "strings" | "playback" | "stills" | "splash";
+export type ListPageShell = "strings" | "playback" | "splash";
 
 /** The page of the list at the URL: the page of all videos or the page of a playlist. */
 export function ListPage({

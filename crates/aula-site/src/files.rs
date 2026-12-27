@@ -71,8 +71,24 @@ pub struct SiteSourceVideo {
 pub struct SavedVideos {
     /// The name of each file.
     pub files: Vec<String>,
+    /// What the pages show of each video, by its id.
+    pub videos: BTreeMap<String, PageVideo>,
+}
+
+impl SavedVideos {
     /// The `player` of each video, by its id.
-    pub players: BTreeMap<String, Value>,
+    fn players(&self) -> BTreeMap<String, Value> {
+        self.videos.iter().map(|(id, video)| (id.clone(), video.player.clone())).collect()
+    }
+}
+
+/// What the pages of a site show of a video.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageVideo {
+    /// A `PlayerVideo` of `aula-contract`.
+    pub player: Value,
+    /// The name of the PNG file of its thumbnail, one of the files of the videos.
+    pub thumbnail: String,
 }
 
 /// A playlist of a site's project, for `site_files`.
@@ -432,28 +448,42 @@ impl View {
     }
 }
 
-/// The playlists of the site list: the playlists of the project, each with its videos in order.
-fn listed_playlists(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<SiteListPlaylist> {
+/// The playlists of the site list: the playlists of the project, each with its videos in order. `saved` has the
+/// thumbnails.
+fn listed_playlists(
+    source: &SiteSource,
+    projects: &[SiteSourceVideo],
+    saved: &SavedVideos,
+) -> Result<Vec<SiteListPlaylist>, Diagnostic> {
+    let thumbnail = |id: &str| match saved.videos.get(id) {
+        Some(video) => Ok(format!("{MIX_FOLDER}{}", video.thumbnail)),
+        None => Err(Diagnostic::error(format!("the build saved no video {id}")).code("site-page")),
+    };
     let videos = |id: &str| {
         projects
             .iter()
             .filter(|project| project.playlist == id)
-            .map(|project| SiteListVideo {
-                id: project.id.clone(),
-                title: project.title.clone(),
-                description: project.description.clone(),
-                chapters: project.chapters,
+            .map(|project| {
+                Ok(SiteListVideo {
+                    id: project.id.clone(),
+                    title: project.title.clone(),
+                    description: project.description.clone(),
+                    chapters: project.chapters,
+                    thumbnail: thumbnail(&project.id)?,
+                })
             })
-            .collect()
+            .collect::<Result<_, Diagnostic>>()
     };
     source
         .playlists
         .iter()
-        .map(|playlist| SiteListPlaylist {
-            id: playlist.id.clone(),
-            title: playlist.title.clone(),
-            description: playlist.description.clone(),
-            videos: videos(&playlist.id),
+        .map(|playlist| {
+            Ok(SiteListPlaylist {
+                id: playlist.id.clone(),
+                title: playlist.title.clone(),
+                description: playlist.description.clone(),
+                videos: videos(&playlist.id)?,
+            })
         })
         .collect()
 }
@@ -502,7 +532,7 @@ pub fn site_files(
         let (files, weights) = hosted_files(projects, language)?;
         (files, Some(weights))
     };
-    let playlists = listed_playlists(source, projects);
+    let playlists = listed_playlists(source, projects, &options.saved)?;
     let page_playlists: &[SiteListPlaylist] =
         if source.root == BuildRoot::Library { &playlists } else { &[] };
     let ids: Vec<String> = projects.iter().map(|video| video.id.clone()).collect();
@@ -585,8 +615,7 @@ pub fn site_files(
     });
     let list_file = list_name(&list);
     files.push(file(list_file.as_str(), SiteContent::Text(list)));
-    let data =
-        PlayerPageData { list: list_file, language, live, videos: options.saved.players.clone() };
+    let data = PlayerPageData { list: list_file, language, live, videos: options.saved.players() };
     for one in pages {
         let html = player_page(
             page,
@@ -719,8 +748,10 @@ mod tests {
     /// What the CLI made of the videos.
     fn saved() -> SavedVideos {
         let player = serde_json::json!({ "narrator": "aula/george" });
-        let files = vec!["ab".to_owned(), "cd.svg".to_owned()];
-        SavedVideos { files, players: BTreeMap::from([("start-here".to_owned(), player)]) }
+        let files = vec!["ab".to_owned(), "cd.svg".to_owned(), "ef.png".to_owned()];
+        let video = PageVideo { player, thumbnail: "ef.png".to_owned() };
+        let videos = ["start-here", "next"].map(|id| (id.to_owned(), video.clone())).into();
+        SavedVideos { files, videos }
     }
 
     fn options() -> SiteFilesOptions {
@@ -804,8 +835,13 @@ mod tests {
         let page: Vec<&str> = paths.filter(|path| !path.ends_with(".html")).collect();
         let list = list_of(&files);
         let player = "aula-npm/assets/index-0a1b2c3d.js";
-        assert_eq!(page, [player, "llms.txt", "aula-mix/ab", "aula-mix/cd.svg", list]);
-        assert!(text(&files, list).contains("\"hosted\":[]"));
+        assert_eq!(
+            page,
+            [player, "llms.txt", "aula-mix/ab", "aula-mix/cd.svg", "aula-mix/ef.png", list]
+        );
+        let listed = text(&files, list);
+        assert!(listed.contains("\"hosted\":[]"));
+        assert!(listed.contains("\"thumbnail\":\"aula-mix/ef.png\""), "{listed}");
         let html = text(&files, "start-here/index.html");
         assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
     }
@@ -826,6 +862,7 @@ mod tests {
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-mix/ab | application/octet-stream | saved ab\n",
                 "aula-mix/cd.svg | image/svg+xml | saved cd.svg\n",
+                "aula-mix/ef.png | image/png | saved ef.png\n",
                 "site-<hash>.json | application/json | text\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
@@ -842,7 +879,7 @@ mod tests {
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
                 "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11779920,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
-                "\"files\":\"aula-mix/\",\"videos\":{\"start-here\":{\"narrator\":\"aula/george\"}}}</script>\n",
+                "\"files\":\"aula-mix/\",\"videos\":{\"next\":{\"narrator\":\"aula/george\"},\"start-here\":{\"narrator\":\"aula/george\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
                 "    <title>The start-here</title>\n",
@@ -881,7 +918,7 @@ mod tests {
 
     #[test]
     fn a_slot_other_than_the_language_the_title_and_the_data_is_an_error() {
-        let videos = [video("a", false)];
+        let videos = [video("start-here", false)];
         let unknown = PAGE.replace("</body>", "{{aula:splash.loadingAula}}</body>");
         let error =
             site_files(&videos, &source(), &unknown, &player_files(), &options()).unwrap_err();
@@ -900,7 +937,7 @@ mod tests {
                 list: "/v/k3j9/site.json".into(),
                 language: NarrationLanguage::En,
                 live: Some(live()),
-                videos: saved().players,
+                videos: saved().players(),
             },
         };
         let html = player_page(PAGE, &page).unwrap();
@@ -926,7 +963,7 @@ mod tests {
                     list: "site-1.json".into(),
                     language: NarrationLanguage::En,
                     live: None,
-                    videos: saved().players,
+                    videos: saved().players(),
                 },
             };
             let html = player_page(PAGE, &page).unwrap();
@@ -947,7 +984,7 @@ mod tests {
                 list: list.into(),
                 language: NarrationLanguage::En,
                 live: Some(live()),
-                videos: saved().players,
+                videos: saved().players(),
             },
         };
         let version = |template: &str, list: &str, title: &str| {

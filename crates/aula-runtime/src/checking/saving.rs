@@ -23,7 +23,7 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
 use aula_narration::speech::SentenceTime;
 use aula_narration::stored;
-use aula_site::{SavedVideos, catalog, stems};
+use aula_site::{PageVideo, SavedVideos, catalog, stems};
 use aula_stage::EmbedKind;
 use aula_stage::chapter::FPS;
 use aula_stage::music::Bed;
@@ -276,7 +276,7 @@ pub(super) struct SavedVideo {
     /// The size of each of its files in bytes, by its name.
     pub files: BTreeMap<String, u64>,
     /// The name of the PNG file of its thumbnail. It is one of `files`.
-    pub picture: Option<String>,
+    pub picture: String,
     /// When its parts start, by the id of each voice.
     pub starts: BTreeMap<String, Starts>,
     /// A [`PlayerVideo`].
@@ -383,11 +383,11 @@ impl Checking {
         clips.collect()
     }
 
-    /// Writes the files of `video` into `folder`, with the PNG file of its thumbnail when `png`.
+    /// Writes the files of `video` into `folder`.
     fn save_video(
         &self,
         video: &Written,
-        (speech, png): (&Speech<'_>, bool),
+        speech: &Speech<'_>,
         folder: &mut Folder<'_>,
         progress: &mut Progress,
     ) -> Result<SavedVideo, Failed> {
@@ -482,11 +482,8 @@ impl Checking {
             all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
-        let picture = png.then(|| {
-            let bytes = thumbnail.first_frame()?;
-            Ok::<_, Failure>(folder.add_as(format!("{}.png", file_name(&bytes)), &bytes)?.name)
-        });
-        let picture = picture.transpose()?;
+        let picture = thumbnail.list_picture()?;
+        let picture = folder.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = folder.scene(thumbnail)?;
         let known = catalog::voices().iter().filter(|one| voices.iter().any(|id| id == one.id));
         let player = serde_json::to_value(PlayerVideo {
@@ -506,13 +503,12 @@ impl Checking {
         })
     }
 
-    /// Writes the files of `videos` into `folder`, with a PNG file of each thumbnail when `png`.
+    /// Writes the files of `videos` into `folder`.
     pub(super) fn save(
         &self,
         videos: &[Written],
         speech: &Speech<'_>,
         mut folder: Folder<'_>,
-        png: bool,
     ) -> Result<Vec<SavedVideo>, Failed> {
         let voices = |video: &Written| match speech {
             Speech::Stored(..) => video.listed.voices().len(),
@@ -521,7 +517,7 @@ impl Checking {
         let count = videos.iter().map(|video| video.cues.len() * voices(video)).sum();
         self.told("saving the chapters".to_owned(), false);
         let mut progress = Progress { done: 0, count };
-        let video = |video| self.save_video(video, (speech, png), &mut folder, &mut progress);
+        let video = |video| self.save_video(video, speech, &mut folder, &mut progress);
         videos.iter().map(video).collect()
     }
 
@@ -537,17 +533,15 @@ impl Checking {
         let saved = if prebuilt {
             let cache = self.speech_cache()?;
             self.speak(videos, None, &cache)?;
-            self.save(videos, &Speech::Stored(&cache), folder, false)?
+            self.save(videos, &Speech::Stored(&cache), folder)?
         } else {
-            self.save(videos, &Speech::Browser, folder, false)?
+            self.save(videos, &Speech::Browser, folder)?
         };
         let files: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
         let files = files.into_iter().cloned().collect();
         let ids = videos.iter().map(|video| video.listed.id.clone());
-        Ok(SavedVideos {
-            files,
-            players: ids.zip(saved.into_iter().map(|one| one.player)).collect(),
-        })
+        let page = |one: SavedVideo| PageVideo { player: one.player, thumbnail: one.picture };
+        Ok(SavedVideos { files, videos: ids.zip(saved.into_iter().map(page)).collect() })
     }
 }
 

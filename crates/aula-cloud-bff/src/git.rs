@@ -46,10 +46,7 @@ pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Respo
     };
     let refuse = |message: &str| {
         let line = format!("ERR {message}\n");
-        let kind = [
-            (header::CONTENT_TYPE, exchange.content_type()),
-            (header::CACHE_CONTROL, "no-cache".to_owned()),
-        ];
+        let kind = [(header::CONTENT_TYPE, exchange.content_type())];
         // A line of git starts with its length, these four digits too.
         (kind, format!("{:04x}{line}", line.len() + 4)).into_response()
     };

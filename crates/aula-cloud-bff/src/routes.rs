@@ -7,15 +7,16 @@
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{Credential, Guards, Handlers, Visibility, who};
+use aula_cloud_contract::{Credential, Guards, Handlers, Kept, Visibility, kept, who};
 use aula_cloud_store::projects::Project;
 use aula_inertia::{
     Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
     page_handler,
 };
 use axum::extract;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
+use percent_encoding::percent_decode_str;
 
 use crate::answer::{Failure, SAME_ORIGIN};
 use crate::levels::Allowed;
@@ -114,13 +115,15 @@ impl Routes {
         Self { web_app, table: handlers.table() }
     }
 
-    /// The answer of a request.
+    /// The answer of a request. Only this writes `Cache-Control`: a handler gives none.
     pub async fn answer(&self, request: extract::Request) -> Response {
         let path = request.uri().path().to_owned();
         let mut answer = self.found(request).await.into_response();
         let (name, value) = SAME_ORIGIN;
         answer.headers_mut().entry(name).or_insert(value);
         media::guard(&path, &mut answer);
+        let keeps = HeaderValue::from_static(cache_control(&path, answer.status()));
+        answer.headers_mut().insert(header::CACHE_CONTROL, keeps);
         answer
     }
 
@@ -133,6 +136,19 @@ impl Routes {
         }
         let reply = failure(StatusCode::NOT_FOUND, "not found");
         Ok(aula_inertia::answer(&self.web_app, &asked, reply).await?)
+    }
+}
+
+/// The `Cache-Control` of the answer with `status` at `path` (ADR 44). A cache keeps only a file whose name has a hash, and
+/// only when the row of the path says so. The page of a video is at a folder, so its name has no hash.
+fn cache_control(path: &str, status: StatusCode) -> &'static str {
+    let file =
+        matches!(status, StatusCode::OK | StatusCode::PARTIAL_CONTENT | StatusCode::NOT_MODIFIED)
+            && aula_cdn::has_hash(&percent_decode_str(path).decode_utf8_lossy());
+    match kept(path) {
+        Kept::ByAnyone if file => aula_cdn::IMMUTABLE,
+        Kept::ByTheBrowser if file => "private, max-age=31536000, immutable",
+        Kept::ByAnyone | Kept::ByTheBrowser | Kept::ByNobody => "private, no-store",
     }
 }
 

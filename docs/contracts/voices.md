@@ -33,7 +33,7 @@ The field `files` of the row of a voice in the catalogue gives the answer.
 
 | Who | Speaks or offers a voice when |
 | --- | --- |
-| `aula export` | The voice is live, and it is the narrator of the video. |
+| `aula export` | The voice is live, and it is the narrator of the video or the value of `--narrator`. |
 | `aula build --prebuilt` | Each prebuilt voice of the video is live. |
 | The page of a site of `aula build` | The voice is the live voice of the language. The page has no choice of a narrator, and it has this voice also when the video names a voice of the speech server. |
 | The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing: the page loads no code and no model of a voice. |
@@ -68,7 +68,8 @@ interface Narration {
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
 | aula-cloud | The cloud voices. | The build of the install gives `voice-not-on-cloud`. |
-| `aula export`, `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`: only an install of aula-cloud makes the speech. |
+| `aula export` | The live voice of the language. | The error `voice-not-live`. With `--narrator <voice id>`, the file has this live voice, and the source does not change. |
+| `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`: only an install of aula-cloud makes the speech. |
 | `aula build` | Each voice of the language. | None: the browser speaks with the live voice. |
 
 An id that is not in the catalogue is the error `voice-unknown`. A voice of another language is the error `voice-language`.

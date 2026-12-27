@@ -1,7 +1,7 @@
 // The bag of the page for the tests of its views (the stills, the slides, the whole page): only
 // I/O, all of it fake. The ports of the page (`page.channel`) give each message to the other port
 // at once, and the videos' end of each port answers the questions of the views about the
-// stills, the thumbnails and the slides. The paint worker (`thread.start`) answers each call of the render tasks. So the
+// stills and the slides. The paint worker (`thread.start`) answers each call of the render tasks. So the
 // views run on their real client of the videos and their real calls.
 
 import { Capabilities } from "@beff/diy";
@@ -39,7 +39,6 @@ export function syncChannel(): MessageChannel {
 /** The answers of the fake videos to the views. */
 interface FakeVideos {
   still(name: string, chapter: number, paragraph: number): Promise<ParagraphStill>;
-  thumbnail(name: string): Promise<ImageBitmap>;
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
 }
 
@@ -48,7 +47,7 @@ interface FakeRender {
   slide(message: ToSlide): Promise<void>;
 }
 
-/** The videos' end of a port of the page: it answers the stills, the thumbnails and the
+/** The videos' end of a port of the page: it answers the stills and the
  * slides that the page asks for. */
 function answerVideos(port: MessagePort, videos: FakeVideos): void {
   const post = (message: FromVideos): void => {
@@ -59,10 +58,6 @@ function answerVideos(port: MessagePort, videos: FakeVideos): void {
     if (message.kind === "still")
       void videos.still(message.name, message.chapter, message.paragraph).then((still) => {
         post({ kind: "stilled", id: message.id, still });
-      });
-    else if (message.kind === "thumbnail")
-      void videos.thumbnail(message.name).then((picture) => {
-        post({ kind: "thumbnailed", id: message.id, picture });
       });
     else if (message.kind === "slides")
       void videos.slides(message.name, message.chapter, message.key).then((slides) => {

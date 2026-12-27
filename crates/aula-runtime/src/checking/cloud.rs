@@ -106,7 +106,7 @@ impl Out {
             seconds,
             narrator,
             voices: listed.voices().to_vec(),
-            picture: picture.ok_or_else(|| wrong("picture"))?,
+            picture,
             chapters: chapters
                 .map(|(chapter, start)| SiteChapter {
                     id: chapter.id,
@@ -207,7 +207,7 @@ impl Checking {
             make_folder(&*out.files, &out.path.join(folder))?;
         }
         let folder = Folder::new(&*out.files, out.path.join(FILES))?;
-        let saved = self.save(&videos, &Speech::Stored(&cache), folder, true)?;
+        let saved = self.save(&videos, &Speech::Stored(&cache), folder)?;
         let listed = videos.iter().zip(texts).zip(saved);
         let listed = listed.map(|((video, text), saved)| out.video(video, text, saved));
         let listed = listed.collect::<Result<Vec<_>, _>>()?;

@@ -16,7 +16,7 @@ const LOGO =
 /** The hash in the name of a file. */
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
 /** The name of a saved file: the hash of its bytes. */
-const SAVED = /[0-9a-f]{64}$/;
+const SAVED = /[0-9a-f]{64}(?=$|\.)/;
 const NONE = { head: "", fields: "", chapters: "" };
 /** A chapter that shows the logo of a kit. */
 const logoChapter = (kit: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
@@ -85,7 +85,12 @@ export default AulaLibrary({
             await fs.readFile(path.join(file.parentPath, file.name)),
           );
       const own = [...files.keys()].filter((name) => !name.startsWith("aula-npm/")).toSorted();
-      return { code, files, own, names: own.map((name) => name.replace(HASHED, "").replace(SAVED, "<hash>")) };
+      return {
+        code,
+        files,
+        own,
+        names: own.map((name) => name.replace(HASHED, "").replace(SAVED, "<hash>")).toSorted(),
+      };
     };
 
     const library = await build("--base", "/videos/");
@@ -100,6 +105,7 @@ export default AulaLibrary({
         "aula-mix/<hash>",
         "aula-mix/<hash>",
         "aula-mix/<hash>",
+        "aula-mix/<hash>.png",
         "first/index.html",
         "index.html",
         "last/index.html",
@@ -161,6 +167,7 @@ export default AulaLibrary({
         "aula-mix/<hash>",
         "aula-mix/<hash>",
         "aula-mix/<hash>",
+        "aula-mix/<hash>.png",
         "index.html",
         "llms.txt",
         "one/article/index.html",
@@ -294,7 +301,7 @@ test(
       exit 1
 
       error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
-      fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
+      fix: add --narrator aula/george to export with the voice of aula, or share the link of aula-cloud
       exit 1
 
       one: 0 errors, 0 warnings, 0 open moves, 0 notes

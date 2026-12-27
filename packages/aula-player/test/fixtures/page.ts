@@ -134,7 +134,6 @@ export function pageShell(
         stilled.push(`${name}/${String(chapter)}.${String(paragraph)}`);
         return Promise.resolve({ picture: new Blob(), alt: `notes of ${String(chapter)}.${String(paragraph)}` });
       },
-      thumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
       slides: async (name, chapter, key) => {
         slid.asked.push(`${name}/${String(chapter)}`);
         const gate = gates.get(chapter);
@@ -173,8 +172,6 @@ export function pageShell(
   });
   const view = document.defaultView;
   if (view == null) throw new Error("the document has no window");
-  // happy-dom has no `ResizeObserverEntry`: this one gives no size in device pixels, as in Safari.
-  Object.defineProperty(view, "ResizeObserverEntry", { configurable: true, value: { prototype: {} } });
   // happy-dom has no layout: no element is in the view.
   Object.defineProperty(view, "IntersectionObserver", { configurable: true, value: OutOfView });
   const page = new Page(

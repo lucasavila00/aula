@@ -9,17 +9,10 @@ import { fault, type SamplerModule, type SceneFile, type TextureLevel } from "au
 
 import { type ContextLike, fitOf, paint, type PaintedScene, type PathLike, type Scratch, type Tools } from "./paint.ts";
 
-/** The size of a picture, in pixels. */
-export interface StillSize {
-  width: number;
-  height: number;
-}
-
 /** The size of a still of an article: 1280×720, the size of the exported video. */
-export const STILL_SIZE: StillSize = { width: 1280, height: 720 };
+const STILL_SIZE = { width: 1280, height: 720 };
 
-/** A canvas to paint a still (or a texture blend) on, and its picture: the PNG blob of a still
- * of an article, the bitmap of a thumbnail. */
+/** A canvas to paint a still (or a texture blend) on, and its picture. */
 interface StillCanvas<P extends PathLike, I, O> {
   context: ContextLike<P, I>;
   /** The canvas as a drawable. */
@@ -36,21 +29,20 @@ export interface StillSurface<P extends PathLike, I, O> {
   close(image: I): void;
 }
 
-/** The picture of `scene` at each time of `times` (seconds) at `size`, in order: a time past the end is the
+/** The picture of `scene` at each time of `times` (seconds), in order: a time past the end is the
  * end, and a time that is in `times` two times is painted one time. The sampler and the
  * textures are freed after the last still. */
 export async function paintStills<P extends PathLike, I, O>(
   module: SamplerModule,
   scene: SceneFile,
   times: readonly number[],
-  size: StillSize,
   surface: StillSurface<P, I, O>,
 ): Promise<O[]> {
   const sampler = module.load(scene);
   const { info } = sampler;
   const bitmaps: I[] = [];
   try {
-    const fit = fitOf(info.width, info.height, size.width, size.height);
+    const fit = fitOf(info.width, info.height, STILL_SIZE.width, STILL_SIZE.height);
     const textures = await Promise.all(
       sampler.plan(fit.scale).map(async (plan, i) => {
         if (plan == null) return undefined;
@@ -77,7 +69,7 @@ export async function paintStills<P extends PathLike, I, O>(
     };
     const pictures = new Map(
       [...new Set(times)].map((at) => {
-        const canvas = surface.makeCanvas(size.width, size.height);
+        const canvas = surface.makeCanvas(STILL_SIZE.width, STILL_SIZE.height);
         // At 1× the ambient motion has the time of the picture, as in the live video at speed 1.
         paint(canvas.context, sampler.frame(at, at), painted, fit, tools);
         return [at, canvas.picture()] as const;

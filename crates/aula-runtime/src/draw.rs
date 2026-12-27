@@ -41,6 +41,13 @@ impl Scene {
     pub fn first_frame(&self) -> Result<Vec<u8>, Failure> {
         Ok(self.player()?.png(0))
     }
+
+    /// The PNG file of its first frame for a list of videos, 960 × 540 pixels. The box of a video in a list is 240 pixels
+    /// wide. The picture is 4 times as wide, or 2 times on a screen with 2 pixels for each point. With a width that is not
+    /// a multiple, the browser mixes a different part of a thin line into each pixel, and the line looks dotted.
+    pub fn list_picture(&self) -> Result<Vec<u8>, Failure> {
+        Ok(self.player()?.sized_png(0, 960, 540))
+    }
 }
 
 /// The pictures of one contact sheet of a chapter.

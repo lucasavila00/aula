@@ -13,6 +13,7 @@ export const video = (
   title,
   description: null,
   chapters: 2,
+  thumbnail: `https://site.example/aula-mix/${id}.png`,
   ...more,
 });
 

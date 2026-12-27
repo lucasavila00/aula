@@ -79,7 +79,7 @@ The page and the bars around the picture have the same colours for each video.
 - A URL opens a page, never a slide, a chapter or the Markdown view.
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
-- `aula build` saves what each chapter and each thumbnail draws, and the page paints the frames from it. No code of a video runs in the page. An error in the code of a video stops the build, as in `aula check`.
+- `aula build` saves what each chapter and each thumbnail draws, and the page paints the frames from it. The lists of videos show a PNG file of each thumbnail. No code of a video runs in the page. An error in the code of a video stops the build, as in `aula check`.
 
 ### The files of a site
 
@@ -87,7 +87,7 @@ The page and the bars around the picture have the same colours for each video.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `full-<hash>.html` and `lite-<hash>.html` (two pages for aula-cloud), and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each project. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`, and not with `--prebuilt`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
-| `aula-mix/<hash>`, `aula-mix/<hash>.<ext>` | What the page plays: the saved scene of each chapter by one voice, each picture of a scene, the times of each video, and the clips and the pictures of the `embed` items. A clip and its picture have an extension. With `--prebuilt`, also the final sound of each chapter. |
+| `aula-mix/<hash>`, `aula-mix/<hash>.<ext>` | What the page plays: the saved scene of each chapter by one voice, each picture of a scene, the times of each video, the PNG file of each thumbnail, and the clips and the pictures of the `embed` items. A clip, its picture and a thumbnail have an extension. With `--prebuilt`, also the final sound of each chapter. |
 | The pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.

@@ -2239,7 +2239,7 @@ async fn the_health_of_the_server() {
         let request = Request::builder().uri("/health").header(header::HOST, host);
         let request = request.body(Body::empty()).unwrap();
         let answer = router(&install.server).oneshot(request).await.unwrap();
-        assert_eq!(answer.headers()[header::CACHE_CONTROL], "no-cache");
+        assert_eq!(answer.headers()[header::CACHE_CONTROL], "private, no-store");
         answer.status()
     };
     for host in ["10.1.2.3:8787", "app.test"] {
