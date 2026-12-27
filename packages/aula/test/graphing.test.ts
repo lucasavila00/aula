@@ -271,6 +271,39 @@ test("VectorField: nudge", async () => {
   `);
 });
 
+test("plotImplicitCurve: the curve of ImplicitFunction at the coordinates of the axes", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const axes = m.Axes({ xRange: [-3, 3, 1], yRange: [-2, 2, 1], xLength: 3, yLength: 3 }).shift([1, 0.5]);
+  const [lo, hi] = axes.plotImplicitCurve((x, y) => x * x + y * y - 1).bounds() ?? [m.ORIGIN, m.ORIGIN];
+  const [left, bottom] = axes.c2p(-1, -1);
+  const [right, top] = axes.c2p(1, 1);
+  const away = [lo[0] - left, lo[1] - bottom, hi[0] - right, hi[1] - top].map(Math.abs);
+  expect(Math.max(...away)).toBeLessThan(0.02);
+});
+
+test("a wrong number is an error that names the argument", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const axes = m.Axes({ xRange: [-3, 3, 1], yRange: [-2, 2, 1] });
+  const wrong: [make: () => unknown, message: string][] = [
+    [() => m.BarChart([1, NaN]), "BarChart: values[1] must be a finite number; got the number NaN"],
+    [() => m.Square().roundCorners({ radius: NaN }), "Polygram.roundCorners: radius[0] must be a finite number"],
+    [() => m.Rectangle({ gridXstep: NaN }), "Rectangle: gridXstep must be a finite number"],
+    [() => axes.plotImplicitCurve((x) => x, { maxQuads: NaN }), "ImplicitFunction: maxQuads must be a finite number"],
+    [
+      () => m.ArrowVectorField(([x]) => [x, 1], { colorScheme: () => NaN }),
+      "VectorField: the value of a colour must be a number; got NaN",
+    ],
+    [() => m.VectorField(() => [0, 1], { colors: [] }).posToColor([0, 0]), "VectorField: colors must be a list of one"],
+    [() => m.StreamLines(() => [0, 1], { dt: 0 }), "StreamLines: dt must be a number > 0; got the number 0"],
+    [() => m.choose(NaN, 1), "choose: n must be a finite number"],
+    [
+      () => m.findIntersection([[0, 0]], [], [[1, -1]], [m.UP]),
+      "findIntersection: the lists have 1, 0, 1 and 1 items: give four lists of the same length",
+    ],
+  ];
+  for (const [make, message] of wrong) expect(make).toThrow(message);
+});
+
 test("StreamLines: the lines", async () => {
   await using _run = await videoRun(await pageEngine());
   const lines = m.StreamLines(([x, y]) => [-y, x], {

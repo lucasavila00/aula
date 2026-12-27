@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The build runner of aula-cloud: makes the site of a commit with the aula program that the project
+The build runner of aula-cloud: builds the videos of a commit with the aula program that the project
 pins.
 
 It is a separate crate because it is only the build. It has no HTTP server, no database and no queue:
@@ -13,8 +13,8 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 
 | Function | What it gives |
 | --- | --- |
-| `build` | The site of a commit and its metadata, or why there is none |
-| `Site::speech` | The speech of each sentence that the site needs, with its name |
+| `build` | The metadata of the videos of a commit, or why there is none |
+| `Site::speech` | The speech of each sentence that the videos need, with its name |
 | `player` | The files of the player of the program, and their list |
 | `narrate` | The speech that the server does not have |
 | `mix` | The files of `aula mix`, and for each video the names of its files and its starts |

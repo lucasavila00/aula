@@ -212,7 +212,11 @@ async function servedNames(page: string, init: RequestInit): Promise<void> {
   for (const { sound } of chapters) if (sound.kind === "saved") names.push(sound.file);
   expect(names.length).toBeGreaterThan(3);
   for (const name of names) {
-    expect(createHash("sha256").update(await read(`${files}${name}`)).digest("hex")).toBe(name);
+    expect(
+      createHash("sha256")
+        .update(await read(`${files}${name}`))
+        .digest("hex"),
+    ).toBe(name);
     expect(caches.get(`${files}${name}`)).toBe("private, max-age=31536000, immutable");
   }
 }
@@ -256,7 +260,8 @@ async function videoPage(link: string, session: string): Promise<{ frame: string
 }
 
 /** The title of the video at `link` in its player, with the signed-in `session`. */
-const title = async (link: string, session: string): Promise<string> => (await videoPage(link, session)).start.player.title;
+const title = async (link: string, session: string): Promise<string> =>
+  (await videoPage(link, session)).start.player.title;
 
 /** The files of the repository in git, in the work tree of a clone. */
 const COLUMNS = "two-columns/index.ts";
@@ -1866,7 +1871,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
     const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
     await expect(bobWatch).toHaveAttribute("href", bobLink);
-    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}$/);
+    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     // A link of a chapter has its place, and the page of the video takes it out of the address bar.

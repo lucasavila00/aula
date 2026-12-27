@@ -26,7 +26,7 @@ export type RunCapabilities = Capabilities<
 interface Pass {
   /** The numbers of `randomColor` (seed 0): each pass has its own, so a chapter gets the same colours with and without
    * the other chapters. */
-  readonly random: () => number;
+  readonly random: SeededRandom;
 }
 
 /** The open run: its bag, its engine, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
@@ -35,7 +35,7 @@ interface OpenRun {
   readonly engine: ReturnType<typeof getEngine>;
   pass: Pass | undefined | null;
   open: number;
-  readonly random: () => number;
+  readonly random: SeededRandom;
 }
 
 let run: OpenRun | undefined | null;
@@ -58,7 +58,7 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
     engine: given,
     pass: null,
     open: 0,
-    random: seededRandom(0),
+    random: new SeededRandom(0),
   };
   const opened = run;
   opened.open += 1;
@@ -97,7 +97,7 @@ export const runTex = (): TexClient => getTexMemoized(currentRun().capabilities)
 export function openPass(): Pass & Disposable {
   const open = currentRun();
   const pass = {
-    random: seededRandom(0),
+    random: new SeededRandom(0),
     [Symbol.dispose]: () => {
       open.pass = null;
     },
@@ -109,16 +109,26 @@ export function openPass(): Pass & Disposable {
 /** The next number of `randomColor` in the pass that runs now, from 0 to 1. */
 export function runRandom(): number {
   const open = currentRun();
-  return (open.pass ?? open).random();
+  return (open.pass ?? open).random.next();
 }
 
 /** A generator of numbers from 0 to 1 from `seed`: the engine's one generator (mulberry32), so
  * the same seed gives the same numbers in each run. It works while a run is open. */
-export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    const [next, x] = engine().random(state);
-    state = next;
+export class SeededRandom {
+  #state: number;
+  constructor(seed: number) {
+    this.#state = seed >>> 0;
+  }
+  /** The next number, from 0 to 1 (below 1). */
+  next(): number {
+    const [state, x] = engine().random(this.#state);
+    this.#state = state;
     return x;
-  };
+  }
+  /** The numbers from 0 to `count - 1` in a random order. */
+  shuffled(count: number): Uint32Array {
+    const [state, order] = engine().shuffled(count, this.#state);
+    this.#state = state;
+    return order;
+  }
 }

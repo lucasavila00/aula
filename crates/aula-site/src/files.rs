@@ -27,7 +27,7 @@ use crate::{HostedFile, SiteOptions, hosted_file, site_paths};
 pub enum SiteContent {
     /// This text: a page, the site list or `llms.txt`.
     Text(String),
-    /// A copy of the file of the built page with this path, one of `page_files`.
+    /// A copy of the file of the built page with this path, one of `player_files`.
     Page(String),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),

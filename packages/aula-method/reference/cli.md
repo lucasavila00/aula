@@ -92,7 +92,7 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 | `"../other/names.ts"` in `index.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
 | `"/home/me/names.ts"` | The error `import-outside`: an absolute path. |
 
-An import of a package gives a kit or a method. aula loads only ES modules and TypeScript: a CommonJS package is the error `module-error` at its import. Use a package that has ES modules.
+An import of a package gives a kit or a method. [What an import finds](./runtime.md#what-an-import-finds) gives each kind of import.
 
 No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
 
@@ -202,7 +202,7 @@ Open the picture with your image tool.
 - It copies the clips and the pictures of the `embed` items into `aula-mix/`.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--for-server <file>`, the command makes the site for a server: the site has no HTML pages and no player, and the command writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. The host makes the speech, the final sound and the other files of the videos.
+With `--for-server`, the command writes no website. It writes only `<out>/aula-build.json`, for a server that shows the videos. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. The host makes the speech, the final sound and the other files of the videos.
 
 ## player
 
@@ -210,7 +210,7 @@ With `--for-server <file>`, the command makes the site for a server: the site ha
 
 ## narrate
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voice of aula itself. It asks the server at `<url>` for the speech of each other voice, and finds the time of each word. It needs no project.
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the version of aula of the project. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voice of aula itself. It asks the server at `<url>` for the speech of each other voice, and finds the time of each word. It needs no project.
 
 ## mix
 
@@ -268,7 +268,7 @@ error: the aula daemon ended while it ran this command
 - It does not check a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
 - There is nothing to install. The types of `@beff/aula` and `@beff/aula-method` are those of the `aula` program.
-- A video has the names of the language (ES2024) and `console`. The other names of Node and of the browser, for example `process` and `document`, are errors.
+- [The runtime of a video](./runtime.md) gives the names that the code can use. Each other name is an error.
 
 ### Finding codes
 

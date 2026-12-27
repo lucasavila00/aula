@@ -23,7 +23,8 @@ import { loadNewVersion, startsPlaying } from "./site-version.ts";
 const hosted = hostStart(document);
 // The root of the router, before the URL changes: a page of a video of a static site (`<video>/index.html`) has a
 // `<base href>` at the root.
-const root = hosted == null ? siteRoot(document) : new URL(hostedRoot(location.pathname, hosted.player.id), location.href);
+const root =
+  hosted == null ? siteRoot(document) : new URL(hostedRoot(location.pathname, hosted.player.id), location.href);
 const start = hosted == null ? staticPage(pageData(document), document) : hostedPage(hosted);
 // The page of a host has no language of its own.
 document.documentElement.lang = start.language;

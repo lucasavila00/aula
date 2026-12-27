@@ -435,8 +435,24 @@ pub fn web_app() -> WebApp {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
-    let install = Install::new(10).await;
+    let mut install = Install::new(10).await;
     install.sign_in().await;
+    // The chapter plays a clip, and a sound with a picture.
+    let clips = ["clips/demo.mp4", "samples/tone.mp3", "samples/tone.jpg"].map(|path| {
+        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip").join(path))
+            .unwrap()
+    });
+    let source = install.fakes.at("source");
+    fs::create_dir_all(&source).unwrap();
+    for (name, bytes) in ["clip.mp4", "tone.mp3", "tone.jpg"].iter().zip(&clips) {
+        fs::write(source.join(name), bytes).unwrap();
+    }
+    let embeds = "say`A clip plays.`, embed`a test pattern`(clip), say`A tone plays.`, embed`a green picture`(tone, { image }),\n  ],";
+    let chapter = install.fakes.files["chapter.ts"]
+        .replace("{ AulaChapter,", "{ AulaChapter, embed,")
+        .replace("  ],", embeds);
+    let imports = "import clip from \"./clip.mp4\";\nimport image from \"./tone.jpg\";\nimport tone from \"./tone.mp3\";\n";
+    install.fakes.files.insert("chapter.ts".to_owned(), format!("{imports}{chapter}"));
     let commit = install.push().await;
     install.accept(&commit).await;
     let id = install.build(&commit, 1).await;
@@ -543,6 +559,27 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         assert_eq!(headers["content-range"], format!("bytes 100-299/{}", sound.len()));
         let far = install.get(&url, &[SESSION, ("range", "bytes=99999999-")]).await;
         assert_eq!(far.0, StatusCode::RANGE_NOT_SATISFIABLE);
+    }
+    // They name each clip and the picture of the sound. Each one is an object of the bucket, with the hash of its bytes and
+    // its extension as its name, and the server gives it with its type.
+    let [video, sound] = chapters[1]["clips"].as_array().unwrap().as_slice() else {
+        panic!("not two clips: {times}")
+    };
+    let named = [&video["file"], &sound["file"], &sound["image"]];
+    let kinds = [("mp4", "video/mp4"), ("mp3", "audio/mpeg"), ("jpg", "image/jpeg")];
+    for ((name, bytes), (extension, kind)) in named.into_iter().zip(&clips).zip(kinds) {
+        assert_eq!(name, &json!(format!("{:x}.{extension}", Sha256::digest(bytes))));
+        let name = name.as_str().unwrap();
+        let object = install.server.store.bucket.get(&format!("files/{name}"), None).await.unwrap();
+        assert_eq!(object.unwrap().body.collect().await.unwrap().to_vec(), *bytes);
+        let url = format!("{page}{name}");
+        let (status, headers, given) = install.get(&url, &cookie).await;
+        assert_eq!(
+            (status, headers[header::CONTENT_TYPE].to_str().unwrap()),
+            (StatusCode::OK, kind)
+        );
+        assert!(given == *bytes, "{name}");
+        assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
     }
     for speech in
         fs::read_dir(install.git_build.settings.builds_folder.join("files/aula-speech")).unwrap()

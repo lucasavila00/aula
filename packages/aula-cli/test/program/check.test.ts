@@ -446,6 +446,44 @@ test(
   },
 );
 
+/** The names in backticks in the column `column` of the table below the heading `heading` of the page of the runtime. */
+function runtimeNames(page: string, heading: string, column: number): string[] {
+  const section = page.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+  const cells = section
+    .split("\n")
+    .filter((line) => line.startsWith("| "))
+    .map((line) => line.split("|")[column] ?? "");
+  return cells.flatMap((cell) => [...cell.matchAll(/`([A-Za-z_]\w*)`/g)].map((match) => match[1] ?? ""));
+}
+
+/** A chapter whose module uses `names`. */
+const chapterWith = (names: readonly string[]): string => `${CHAPTER}\nexport const names = [${names.join(", ")}];\n`;
+
+// A name that is there passes the types, and is there when the chapter runs.
+test(
+  "the code of a video has the names that the reference gives, and no name that it says is not there",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    const page = await fs.readFile(path.join(ROOT, "packages/aula-method/reference/runtime.md"), "utf8");
+    const words = new Set(["await", "timeline"]);
+    const there = runtimeNames(page, "What is there", 2).filter((name) => !words.has(name));
+    const gone = runtimeNames(page, "What is not there", 1);
+    expect(there).toContain("Intl");
+    expect(gone).toContain("fetch");
+    await using project = await writtenProject({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", ONE_CHAPTER),
+      "chapter.ts": chapterWith(there),
+    });
+    expect(said(await project.run(["check"]))).toContain("one: 0 errors");
+    await project.write({ "chapter.ts": chapterWith(gone) });
+    const { stderr } = await project.run(["check"]);
+    const refused = [...stderr.matchAll(/error\[TS\d+\]: Cannot find name '(\w+)'/g)].map((match) => match[1]);
+    expect(refused).toEqual(gone);
+  },
+);
+
 test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 10_000 }, async () => {
   await using script = await writtenProject({
     "aula.json": aulaJson({}),

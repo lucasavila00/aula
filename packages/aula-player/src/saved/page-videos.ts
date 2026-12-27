@@ -5,12 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability } from "aula-engine";
 
-import type {
-  FilesCapability,
-  PageAssetsCapability,
-  PageCapability,
-  ThreadCapability,
-} from "../capabilities.ts";
+import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { getVoiceChannelMemoized } from "../voice/start.ts";
 import { getPaintWorkerMemoized } from "../workers/page-workers.ts";
 import { type Videos, videosClient } from "./client.ts";

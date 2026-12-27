@@ -22,7 +22,7 @@ use std::rc::{Rc, Weak};
 
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, sign};
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
@@ -908,7 +908,7 @@ impl Mob {
         let here = self.critical(direction);
         let mut shift = [0.0; 2];
         for k in 0..2 {
-            let s = direction[k].signum() * (direction[k] != 0.0) as i32 as f64;
+            let s = sign(direction[k]);
             // The top of the notice band is the bottom edge.
             let band = if k == 1 && s < 0.0 { NOTICE_BAND } else { 0.0 };
             let target = s * half[k] + band;

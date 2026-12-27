@@ -295,13 +295,16 @@ test("the video's value comes from the theme of the video: its captions (with th
     mode: "dark",
   });
   // The value of a setting: the viewer's value, else the video's value.
-  expect(valueOf(VIDEO, videoValues(theme, "dark", 0.5, CATALOG.mix, null).captions)).toEqual({ on: false, size: "large" });
-  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", 0.5, CATALOG.mix, null).captions)).toEqual(
-    {
-      on: true,
-      size: "small",
-    },
-  );
+  expect(valueOf(VIDEO, videoValues(theme, "dark", 0.5, CATALOG.mix, null).captions)).toEqual({
+    on: false,
+    size: "large",
+  });
+  expect(
+    valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", 0.5, CATALOG.mix, null).captions),
+  ).toEqual({
+    on: true,
+    size: "small",
+  });
 });
 
 test("an error of the storage goes up", () => {

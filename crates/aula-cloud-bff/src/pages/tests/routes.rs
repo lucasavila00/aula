@@ -157,7 +157,9 @@ impl Examples<'_> {
                 (link, reads)
             }
             Name::EMBED => endpoint!(EMBED, WatchPath { link_id }),
-            Name::WATCH_FILE => endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: "a1".to_owned() }),
+            Name::WATCH_FILE => {
+                endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: "a1".to_owned() })
+            }
             Name::PLAYER_FILE => {
                 let version = "1.9.0".to_owned();
                 let path = "index-01234567.js".to_owned();

@@ -4,13 +4,7 @@
 
 import { printErrors } from "@beff/client";
 
-import {
-  type PageMessage,
-  type PlayerMessage,
-  type Start,
-  START_ID,
-  type VideoTimes,
-} from "./generated/contract.ts";
+import { type PageMessage, type PlayerMessage, type Start, START_ID, type VideoTimes } from "./generated/contract.ts";
 import { parseJson } from "./errors.ts";
 import { Parsers } from "./parsers.ts";
 

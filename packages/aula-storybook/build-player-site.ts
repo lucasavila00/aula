@@ -92,7 +92,10 @@ for (const { player } of Object.values(mix.videos)) {
   for (const view of VIEWS) {
     const folder = path.join(SITE, player.id, view.path);
     mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(folder, "index.html"), full.replace("<head>", () => head));
+    writeFileSync(
+      path.join(folder, "index.html"),
+      full.replace("<head>", () => head),
+    );
   }
 }
 console.log(`The player site has ${String(videos.length)} videos and ${String(missing.length)} new sentences.`);

@@ -2,7 +2,7 @@
 // conversions. A colour that a shape takes is a `"#RRGGBB"` string; a ManimColor gives one with
 // `toHex()`. The conversions that CE gives as a ManimColor give the string here, so that they go
 // straight into a `color` option.
-import { engine, runRandom, seededRandom } from "./run-engine.ts";
+import { engine, runRandom, SeededRandom } from "./run-engine.ts";
 import * as palette from "./generated/colors-palette.ts";
 import { BLACK, PURE_YELLOW, WHITE, YELLOW } from "./engine.ts";
 import { fault, type Color } from "aula-engine";
@@ -305,16 +305,16 @@ export function averageColor(...colors: ParsableManimColor[]): Color {
 /** Picks colours from a list (Manim `RandomColorGenerator`). The same seed gives the same
  * colours; with no seed, the seed is 0, so each build of a video has the same colours. */
 export class RandomColorGeneratorObject {
-  readonly #random: () => number;
+  readonly #random: SeededRandom;
   readonly #colors: readonly Color[];
 
   constructor(seed: number, colors: readonly Color[]) {
-    this.#random = seededRandom(seed);
+    this.#random = new SeededRandom(seed);
     this.#colors = colors;
   }
   /** The next colour, as `"#RRGGBB"`. An arrow property, so it stays bound to this generator
    * when it is handed out bare (`randomColor` below): a method would lose its private fields. */
-  readonly next = (): Color => this.#colors[Math.floor(this.#random() * this.#colors.length)] ?? WHITE;
+  readonly next = (): Color => this.#colors[Math.floor(this.#random.next() * this.#colors.length)] ?? WHITE;
 }
 
 /** `RandomColorGenerator(seed, sampleColors)`: `sampleColors` is the CE palette by default. */

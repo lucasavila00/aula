@@ -6,6 +6,8 @@
 
 use std::borrow::Cow;
 
+use roxmltree::{Document, Node, ParsingOptions};
+
 use crate::bytes::{be16, be32, byte, bytes, has_at, le16, le32};
 
 /// The most pixels of one picture (its width times its height).
@@ -257,250 +259,99 @@ fn probe_gif(b: &[u8]) -> Found<'_> {
 
 // --- SVG ------------------------------------------------------------------------------------
 
-/// True for a character of `\w` (ASCII letters, digits and `_`).
-fn word_char(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || c == b'_'
-}
+/// The XML namespace of SVG.
+const SVG: &str = "http://www.w3.org/2000/svg";
 
-/// True when `text` (in lower case) has `needle` followed by a word boundary (`needle\b`).
-fn has_word(text: &[u8], needle: &str) -> bool {
-    let n = needle.as_bytes();
-    (0..text.len())
-        .any(|i| text[i..].starts_with(n) && text.get(i + n.len()).is_none_or(|&c| !word_char(c)))
-}
-
-/// True when `text` (in lower case) has `needle`.
-fn has(text: &[u8], needle: &str) -> bool {
-    text.windows(needle.len()).any(|w| w == needle.as_bytes())
-}
-
-/// The whitespace at `at`, skipped.
-fn skip_space(text: &[u8], mut at: usize) -> usize {
-    while text.get(at).is_some_and(|c| c.is_ascii_whitespace()) {
-        at += 1;
+/// Why an SVG file whose content is `node` depends on the viewer, or None.
+fn refused(node: Node<'_, '_>) -> Option<&'static str> {
+    if node.pi().is_some_and(|pi| pi.target == "xml-stylesheet") {
+        return Some(
+            "refers to another file (xml-stylesheet): the SVG file must hold all of its picture",
+        );
     }
-    at
-}
-
-/// True when an `href` in `text` (in lower case) names another file or URL: `href = "x"`, with
-/// a value that does not start with `#`.
-fn has_outer_href(text: &[u8]) -> bool {
-    (0..text.len()).any(|i| {
-        if !text[i..].starts_with(b"href") {
-            return false;
+    if node.is_text()
+        && node.parent_element().is_some_and(|parent| parent.tag_name().name() == "style")
+    {
+        return node.text().and_then(refused_css);
+    }
+    // resvg also draws a file that leaves the namespace out.
+    if node.tag_name().namespace().is_some_and(|namespace| namespace != SVG) {
+        return None;
+    }
+    match node.tag_name().name() {
+        "script" => Some("has a <script>: aula draws a picture, not a program"),
+        "foreignObject" => {
+            Some("has a <foreignObject>: its content is not drawn the same way everywhere")
         }
-        let at = skip_space(text, i + 4);
-        if text.get(at) != Some(&b'=') {
-            return false;
+        "set" | "animate" | "animateColor" | "animateMotion" | "animateTransform" => {
+            Some("has an animation (<animate>, <set>): aula draws one still")
         }
-        let at = skip_space(text, at + 1);
-        matches!(text.get(at), Some(b'"' | b'\'')) && text.get(at + 1) != Some(&b'#')
-    })
-}
-
-/// True when a `url(` in `text` (in lower case) names another file or URL: its value does not
-/// start with `#` (with an optional quote before it).
-fn has_outer_url(text: &[u8]) -> bool {
-    (0..text.len()).any(|i| {
-        if !text[i..].starts_with(b"url(") {
-            return false;
-        }
-        let at = skip_space(text, i + 4);
-        if at > i + 4 {
-            return true;
-        }
-        let rest = &text[at..];
-        !(rest.starts_with(b"#") || rest.starts_with(b"\"#") || rest.starts_with(b"'#"))
-    })
-}
-
-/// The first of the problems of an SVG file whose picture depends on the viewer.
-fn refused(text: &[u8]) -> Option<&'static str> {
-    let rules: [(bool, &str); 8] = [
-        (has_word(text, "<script"), "has a <script>: aula draws a picture, not a program"),
-        (
-            has_word(text, "<foreignobject"),
-            "has a <foreignObject>: its content is not drawn the same way everywhere",
-        ),
-        (
-            has(text, "<animate") || has_word(text, "<set"),
-            "has an animation (<animate>, <set>): aula draws one still",
-        ),
-        (has_word(text, "@keyframes"), "has a CSS animation (@keyframes): aula draws one still"),
-        (
-            has_word(text, "<image"),
-            "has an <image>: put the picture in the scene as its own m.Image",
-        ),
-        (
-            has_word(text, "<text") || has_word(text, "<tspan") || has_word(text, "<textpath"),
+        "image" => Some("has an <image>: put the picture in the scene as its own m.Image"),
+        "text" | "tspan" | "textPath" => Some(
             "has text: turn the text into paths in the editor, so every viewer draws the same letters",
         ),
-        (
-            has_outer_href(text),
-            "refers to another file or URL (href): the SVG file must hold all of its picture",
-        ),
-        (
-            has_word(text, "@import") || has_outer_url(text),
-            "refers to another file or URL: the SVG file must hold all of its picture",
-        ),
-    ];
-    rules.into_iter().find(|(found, _)| *found).map(|(_, problem)| problem)
+        _ if node.attributes().any(|a| a.name() == "href" && !a.value().starts_with('#')) => {
+            Some("refers to another file or URL (href): the SVG file must hold all of its picture")
+        }
+        _ => node.attributes().find_map(|a| refused_css(a.value())),
+    }
 }
 
-/// The value of the attribute `name` of the tag `tag`, if it has it: the first
-/// `name = "value"` (or with single quotes) at the start or after a whitespace.
-fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    let b = tag.as_bytes();
-    tag.match_indices(name).find_map(|(i, _)| {
-        if i > 0 && !b[i - 1].is_ascii_whitespace() {
-            return None;
-        }
-        let at = skip_space(b, i + name.len());
-        if b.get(at) != Some(&b'=') {
-            return None;
-        }
-        let at = skip_space(b, at + 1);
-        let quote = *b.get(at)?;
-        if quote != b'"' && quote != b'\'' {
-            return None;
-        }
-        let rest = &tag[at + 1..];
-        rest.find(char::from(quote)).map(|end| &rest[..end])
-    })
-}
-
-/// A length of an SVG: a number of pixels (`200`, `1.5e2`, `200px`), else NaN.
-fn pixels(value: &str) -> f64 {
-    let text = value.trim();
-    let number = match text.len().checked_sub(2) {
-        Some(cut) if text.is_char_boundary(cut) && text[cut..].eq_ignore_ascii_case("px") => {
-            text[..cut].trim_end()
-        }
-        _ => text,
-    };
-    // `[0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?`
-    let b = number.as_bytes();
-    let digits = |from: usize| from + b[from..].iter().take_while(|c| c.is_ascii_digit()).count();
-    let mut at = digits(0);
-    if b.get(at) == Some(&b'.') {
-        let after = digits(at + 1);
-        if after == at + 1 {
-            return f64::NAN;
-        }
-        at = after;
-    } else if at == 0 {
-        return f64::NAN;
+/// Why an SVG file with this CSS (a style sheet, or the value of an attribute) depends on the
+/// viewer, or None.
+fn refused_css(css: &str) -> Option<&'static str> {
+    let css = css.to_ascii_lowercase();
+    if css.contains("@keyframes") {
+        return Some("has a CSS animation (@keyframes): aula draws one still");
     }
-    if matches!(b.get(at), Some(b'e' | b'E')) {
-        let mut exp = at + 1;
-        if matches!(b.get(exp), Some(b'+' | b'-')) {
-            exp += 1;
-        }
-        let end = digits(exp);
-        if end == exp {
-            return f64::NAN;
-        }
-        at = end;
-    }
-    if at != b.len() {
-        return f64::NAN;
-    }
-    number.parse().unwrap_or(f64::NAN)
-}
-
-/// A number as JavaScript's `Number` reads a word of a `viewBox`.
-fn js_number(word: &str) -> f64 {
-    if word.is_empty() { 0.0 } else { word.parse().unwrap_or(f64::NAN) }
-}
-
-/// The words of a `viewBox` (`split(/[\s,]+/)` of its trimmed text).
-fn box_words(text: &str) -> Vec<&str> {
-    let mut out = vec![];
-    let mut start = 0;
-    let mut in_gap = false;
-    for (i, c) in text.char_indices() {
-        let gap = c.is_whitespace() || c == ',';
-        if gap && !in_gap {
-            out.push(&text[start..i]);
-        }
-        if !gap && in_gap {
-            start = i;
-        }
-        in_gap = gap;
-    }
-    out.push(if in_gap { "" } else { &text[start..] });
-    out
-}
-
-fn svg_size(root: &str) -> Result<(f64, f64), String> {
-    let given = (attribute(root, "width"), attribute(root, "height"));
-    if given == (None, None) {
-        let numbers: Vec<f64> = attribute(root, "viewBox")
-            .map_or_else(|| vec![""], |b| box_words(b.trim()))
-            .into_iter()
-            .map(js_number)
-            .collect();
-        return match numbers[..] {
-            [_, _, width, height] if width > 0.0 && height > 0.0 => Ok((width, height)),
-            _ => Err("has no size: give the <svg> a width and a height, or a viewBox".into()),
-        };
-    }
-    let width = given.0.map_or(f64::NAN, pixels);
-    let height = given.1.map_or(f64::NAN, pixels);
-    if !(width > 0.0 && height > 0.0) {
-        return Err("has a width and a height that are not both a number of pixels (50% and 2cm change with the viewer): write width=\"200\" height=\"100\"".into());
-    }
-    Ok((width, height))
-}
-
-/// The text with its comments (`<!-- … -->`) left out.
-fn without_comments(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(open) = rest.find("<!--") {
-        let Some(close) = rest[open + 4..].find("-->") else { break };
-        out.push_str(&rest[..open]);
-        rest = &rest[open + 4 + close + 3..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// The attributes of the first `<svg>` tag of `text` (` width="2"`), or None when it has none.
-fn svg_root(text: &str) -> Option<&str> {
-    let lower = text.to_ascii_lowercase();
-    let mut from = 0;
-    while let Some(found) = lower[from..].find("<svg") {
-        let at = from + found + 4;
-        let next = text[at..].chars().next();
-        if next == Some('>') {
-            return Some("");
-        }
-        if next.is_some_and(char::is_whitespace)
-            && let Some(close) = text[at..].find('>')
-        {
-            return Some(&text[at..at + close]);
-        }
-        from = at;
+    let outer = |url: &str| !url.trim_start_matches([' ', '"', '\'']).starts_with('#');
+    if css.contains("@import") || css.split("url(").skip(1).any(outer) {
+        return Some("refers to another file or URL: the SVG file must hold all of its picture");
     }
     None
 }
 
+/// A length above 0 in pixels (`200`, `1.5e2`, `200px`), or None.
+fn pixels(length: &str) -> Option<f64> {
+    let number = length.trim().trim_end_matches("px").trim_end().parse::<f64>().ok()?;
+    (number.is_finite() && number > 0.0).then_some(number)
+}
+
+/// The size that the `<svg>` element `root` says, in pixels.
+fn svg_size(root: Node<'_, '_>) -> Result<(f64, f64), &'static str> {
+    if let (None, None) = (root.attribute("width"), root.attribute("height")) {
+        let view_box = root.attribute("viewBox").unwrap_or_default();
+        let numbers: Vec<&str> =
+            view_box.split([' ', ',', '\t', '\n', '\r']).filter(|word| !word.is_empty()).collect();
+        return match numbers[..] {
+            [_, _, width, height] => pixels(width).zip(pixels(height)),
+            _ => None,
+        }
+        .ok_or("has no size: give the <svg> a width and a height, or a viewBox");
+    }
+    let length = |name| root.attribute(name).and_then(pixels);
+    length("width").zip(length("height")).ok_or("has a width and a height that are not both a number of pixels (50% and 2cm change with the viewer): write width=\"200\" height=\"100\"")
+}
+
 /// The picture of an SVG file, or None when the bytes are not one.
 fn probe_svg(b: &[u8]) -> Option<Found<'_>> {
-    let text = String::from_utf8_lossy(b);
-    if text.contains('\u{FFFD}') {
+    let text = std::str::from_utf8(b).ok()?;
+    let options = ParsingOptions { allow_dtd: true, ..ParsingOptions::default() };
+    let file = match Document::parse_with_options(text, options) {
+        Ok(file) => file,
+        Err(e) => return text.contains("<svg").then(|| Err(format!("does not parse as SVG: {e}"))),
+    };
+    let root = file.root_element();
+    if root.tag_name().name() != "svg" {
         return None;
     }
-    let plain = without_comments(text.strip_prefix('\u{FEFF}').unwrap_or(&text));
-    let root = svg_root(&plain)?;
-    if let Some(problem) = refused(plain.to_ascii_lowercase().as_bytes()) {
+    if let Some(problem) = file.root().descendants().find_map(refused) {
         return Some(Err(problem.into()));
     }
-    Some(svg_size(root).map(|(width, height)| Picture {
+    Some(svg_size(root).map_err(Into::into).map(|(width, height)| Picture {
         mime: "image/svg+xml",
-        width: (width + 0.5).floor().max(1.0) as u64,
-        height: (height + 0.5).floor().max(1.0) as u64,
+        width: width.round().max(1.0) as u64,
+        height: height.round().max(1.0) as u64,
         bytes: Cow::Borrowed(b),
     }))
 }

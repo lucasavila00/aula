@@ -1257,9 +1257,7 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   expect(sounds).toBeGreaterThan(0);
   const files = ["aula-npm/assets/controls.js", "aula-npm/assets/lite.js", "aula-npm/lite.html"];
   // React comes after the first picture. The card has the start of the player: it reads no data and no list.
-  await expect
-    .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...files].toSorted());
+  await expect.poll(() => withNoHash(asked)).toEqual([...PREBUILT_PLAYER, ...files].toSorted());
 });
 
 test("the full player plays the saved scenes and sounds, and asks for no other file", async ({ page }) => {
@@ -1287,9 +1285,7 @@ test("the full player plays the saved scenes and sounds, and asks for no other f
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(player.getByRole("alert")).toBeHidden();
   // React comes after the first picture.
-  await expect
-    .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`].toSorted());
+  await expect.poll(() => withNoHash(asked)).toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`].toSorted());
 });
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {

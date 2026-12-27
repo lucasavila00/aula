@@ -4,14 +4,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type {
-  BuildBuilt,
-  ChapterSound,
-  PlayerVideo,
-  SavedScene,
-  SiteMix,
-  VideoTimes,
-} from "aula-engine/contract";
+import type { BuildBuilt, ChapterSound, PlayerVideo, SavedScene, SiteMix, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
@@ -204,6 +197,21 @@ test(
     expect(live.filter((file) => !plain.all.has(`site/${file}`))).toEqual([]);
     expect(live).toContainEqual(expect.stringMatching(/\/browser-voice-[0-9a-f]{8}\.wasm$/));
     expect([...plain.all.keys()].filter((file) => /\/code\/|\/aula\.core-/.test(file))).toEqual([]);
+  },
+);
+
+// The computers with an ARM processor and with macOS run this test too (program.yml and macos-test.yml).
+test(
+  "a build gives the same files in each folder, and the same sound on each computer",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using first = await narrating();
+    await using second = await narrating();
+    const { files, times } = await first.build("--prebuilt");
+    expect((await second.build("--prebuilt")).files).toEqual(files);
+    // The title card has only music. A change of the music, the mix or the encoder gives another name.
+    const [title] = times.chapters.map(({ sound }) => soundFile(sound));
+    expect(title).toBe("dc8189644e949a98628b6714b2bd04c1135eb2ed1a8663b0fe58bcb2ce5f09e6");
   },
 );
 

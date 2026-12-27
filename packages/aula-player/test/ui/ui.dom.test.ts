@@ -129,10 +129,14 @@ const mountDialogs = (props: Parameters<typeof PlayerControls>[0]): void => {
 
 /** Opens a video with the voices `offered`, as the app does, with the choice that `store` keeps. */
 const offer = (ui: { send: (event: UiEvent) => void }, store: SettingStore, offered: Offered): void => {
-  ui.send({ type: "offer narrators", offered, narrator: readSettings(
+  ui.send({
+    type: "offer narrators",
+    offered,
+    narrator: readSettings(
       store,
       offered.voices.map(({ id }) => id),
-    ).narrator });
+    ).narrator,
+  });
 };
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
