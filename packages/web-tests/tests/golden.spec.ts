@@ -204,12 +204,15 @@ function paintWorker(page: Page) {
 /** The worker side: keeps the canvas of the stage, as `stageCanvas`. The last step of each paint is a copy to the stage
  * (aula-player's render/stage.ts). */
 function keepStage({ width, height }: { width: number; height: number }): void {
-  const canvases = OffscreenCanvasRenderingContext2D.prototype;
-  const draw = canvases.drawImage;
-  canvases.drawImage = function drawImage(this: OffscreenCanvasRenderingContext2D, ...args: unknown[]): void {
-    if (this.canvas.width === width && this.canvas.height === height) Reflect.set(self, "stageCanvas", this.canvas);
-    Reflect.apply(draw, this, args);
-  };
+  const contexts = OffscreenCanvasRenderingContext2D.prototype;
+  const drawImage = new Proxy(Reflect.get(contexts, "drawImage"), {
+    apply: (draw, context: OffscreenCanvasRenderingContext2D, args) => {
+      const { canvas } = context;
+      if (canvas.width === width && canvas.height === height) Reflect.set(self, "stageCanvas", canvas);
+      Reflect.apply(draw, context, args);
+    },
+  });
+  Object.defineProperty(contexts, "drawImage", { value: drawImage });
 }
 
 /** Opens the video `example` of `server` with a player of `width`×`height` pixels. */
@@ -247,15 +250,10 @@ async function stagePicture(page: Page): Promise<Buffer> {
     context.fillStyle = color;
     context.fillRect(0, 0, copy.width, copy.height);
     context.drawImage(stage, 0, 0);
-    const reader = new FileReader();
-    const read = new Promise((done) => {
-      reader.addEventListener("load", done);
-    });
-    reader.readAsDataURL(await copy.convertToBlob({ type: "image/png" }));
-    await read;
-    return String(reader.result);
+    const file = await copy.convertToBlob({ type: "image/png" });
+    return [...new Uint8Array(await file.arrayBuffer())];
   }, background);
-  return Buffer.from(picture.slice(picture.indexOf(",") + 1), "base64");
+  return Buffer.from(picture);
 }
 
 // One page for each example: it opens the video one time, and each frame of
