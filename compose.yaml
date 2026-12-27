@@ -37,7 +37,8 @@ services:
   postgres:
     image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     # Each Rust test has a server of its own, with its connections.
-    command: ["-c", "max_connections=500"]
+    # No `fsync`: the data is only for tests, and each commit made the disk wait.
+    command: ["-c", "max_connections=500", "-c", "fsync=off"]
     ports: ["127.0.0.1:5432:5432"]
     environment: { POSTGRES_USER: aula, POSTGRES_PASSWORD: the-password-of-the-tests }
     volumes: ["database:/var/lib/postgresql"]
