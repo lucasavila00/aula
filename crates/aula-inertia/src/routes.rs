@@ -90,7 +90,7 @@ pub const fn needs<Row, Who, Value, Make: Needs<Row, Value, Who>>(_: &Value, _: 
 /// | --- | --- | --- | --- |
 /// | `page` | GET, HEAD | A page of the web app. It gives props. | `path`, `query` |
 /// | `action` | POST | A change that a page asks for | `body` |
-/// | `get`, `get \| post`, `get \| options` | Those. `get` is GET and HEAD. | An endpoint: each other thing | `path` |
+/// | `get`, `post`, `get \| post`, `get \| options` | Those. `get` is GET and HEAD. | An endpoint: each other thing | `path` |
 /// | `any` | Each one: the handler gives the refusal. | An endpoint | `path` |
 ///
 /// | At the end of a row | What it says |
@@ -144,6 +144,7 @@ macro_rules! routes {
     (@methods page) => { $crate::routes!(@methods get) };
     (@methods action) => { &[$crate::Method::POST] };
     (@methods get) => { &[$crate::Method::GET, $crate::Method::HEAD] };
+    (@methods post) => { &[$crate::Method::POST] };
     (@methods get | post) => {
         &[$crate::Method::GET, $crate::Method::HEAD, $crate::Method::POST]
     };

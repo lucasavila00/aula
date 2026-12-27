@@ -526,6 +526,13 @@ pub struct WatchPath {
     pub link_id: String,
 }
 
+/// The secret of a narration URL.
+#[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrationPath {
+    pub secret: String,
+}
+
 /// The query of a video link.
 #[derive(Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
@@ -1652,6 +1659,10 @@ data! {
         pub newest: Option<NewestBuild>,
         /// Null when the build has no videos.
         pub info: Option<Info>,
+        /// How many sentences the speech server spoke for the build. Another build, or a narration URL, paid for the others.
+        pub new_sentences: i64,
+        /// The number of the characters of these sentences.
+        pub new_characters: i64,
         /// Whether the newest build of the commit is ended: Retry is enabled then.
         pub retryable: bool,
     }

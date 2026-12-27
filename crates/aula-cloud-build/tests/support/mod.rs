@@ -13,8 +13,8 @@ use aula_cloud_build::{Commit, Event, Install, Report, Work, build};
 use aula_contract::{NarrationLanguage, ServerVoices, SpeechRequest};
 use axum::Router;
 use axum::extract::State;
-use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderMap, Method, StatusCode, Uri};
+use axum::http::header::{CONTENT_TYPE, RETRY_AFTER};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde_json::{Value, json};
@@ -23,6 +23,7 @@ use tar::{Builder, Header};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
+use url::Url;
 
 /// The files of a server by their paths, and the requests that it got.
 #[derive(Default)]
@@ -42,6 +43,8 @@ pub struct Shared {
 pub struct Server {
     temp: TempDir,
     pub install: Install,
+    /// The URL of the speech server.
+    pub speech: Url,
     pub shared: Arc<Shared>,
     /// The files of the commit.
     pub files: BTreeMap<String, String>,
@@ -209,11 +212,11 @@ impl Server {
             registry: url("/registry/"),
             programs,
             app: url("/"),
-            speech: Some(url("/")),
             cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
         };
-        let mut server = Self { temp, install, shared, files: project(Some(&app)) };
+        let mut server =
+            Self { temp, install, speech: url("/"), shared, files: project(Some(&app)) };
         let program = json!({ "version": version() });
         server.package("@beff/aula-cli", &program);
         server
@@ -315,7 +318,9 @@ impl Server {
         let work = Work::new(work.unwrap()).unwrap();
         let mut git = Command::new("git");
         git.arg("--git-dir").arg(repository);
-        build(&self.install, Commit { git, id, subject: "a commit" }, &work, happens).await
+        let speech = Some(self.speech.clone());
+        let commit = Commit { git, id, subject: "a commit", speech };
+        build(&self.install, commit, &work, happens).await
     }
 
     /// The requests for a sentence, in the order of their texts.
@@ -372,6 +377,19 @@ async fn answer(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: String,
+) -> (StatusCode, HeaderMap, Vec<u8>) {
+    let (status, body) = found(&shared, method, uri, &headers, body).await;
+    let busy = status == StatusCode::TOO_MANY_REQUESTS;
+    let later = busy.then(|| (RETRY_AFTER, HeaderValue::from_static("7")));
+    (status, HeaderMap::from_iter(later), body)
+}
+
+async fn found(
+    shared: &Shared,
+    method: Method,
+    uri: Uri,
+    headers: &HeaderMap,
     body: String,
 ) -> (StatusCode, Vec<u8>) {
     shared.requests.lock().unwrap().push(format!("{method} {uri} {body}").trim().to_owned());

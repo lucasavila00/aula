@@ -12,14 +12,13 @@ use aula_cloud_contract::{
     BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT, MCP,
     NarrationUrls, ProjectComments, Right, Visibility,
 };
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
 };
-use aula_cloud_store::speech_server;
 use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
 use aula_contract::{ChangeState, ServerVoice, SiteVideo};
 use aula_diagnostic::plural;
@@ -483,10 +482,16 @@ impl Tools {
             description: &'a str,
             languages: [&'a str; 1],
         }
-        let settings = &self.server.settings;
-        let language = settings.video_language;
-        let url = settings.speech_server_url.as_ref();
-        let server = match speech_server::voices(&self.server.http, url).await {
+        let language = self.server.settings.video_language;
+        let list = match self.server.git.ask_speech(AskSpeech::Voices).await? {
+            Ok(list) => catalog::server_voices(&list)
+                .map_err(|why| format!("the list of the speech server is wrong: {why}")),
+            Err(SpeechRefusal { status, why, .. }) => Err(format!(
+                "the speech server gave no list of its voices: HTTP {status}: {}",
+                why.trim()
+            )),
+        };
+        let server = match list {
             Ok(voices) => voices,
             Err(why) => {
                 return Ok(Err(format!(

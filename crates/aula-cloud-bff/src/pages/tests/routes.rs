@@ -170,6 +170,8 @@ impl Examples<'_> {
                 assert_eq!(link, service);
                 (link, reads)
             }
+            Name::NARRATION_VOICES => endpoint!(NARRATION_VOICES, NarrationPath { secret: token }),
+            Name::NARRATION_SPEECH => endpoint!(NARRATION_SPEECH, NarrationPath { secret: token }),
             Name::EMBED => endpoint!(EMBED, WatchPath { link_id }),
             Name::WATCH_FILE => {
                 endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: OF_VIDEO.to_owned() })
@@ -255,6 +257,7 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
         Who::CredentialHolder(Credential::LinkId) => [open(public); 3],
         Who::CredentialHolder(Credential::Session) => [NO, passed, passed],
         Who::CredentialHolder(Credential::CardToken) => [NO; 3],
+        Who::CredentialHolder(Credential::NarrationUrl) => [StatusCode::NOT_FOUND; 3],
         Who::CredentialHolder(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
         // Git reads the refusal in the body.
         Who::CredentialHolder(Credential::GitToken) => [StatusCode::OK; 3],
