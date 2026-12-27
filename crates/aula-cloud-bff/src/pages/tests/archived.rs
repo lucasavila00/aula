@@ -155,7 +155,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
     assert_eq!(props["takesComment"], json!(false));
     let (_, props) = install.page("/projects/finance/builds").await;
-    assert_eq!(props["builds"]["total"], json!(2));
+    assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
     let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["retryable"], json!(false));
     assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);

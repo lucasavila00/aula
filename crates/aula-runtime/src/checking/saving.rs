@@ -67,7 +67,7 @@ impl Voice<'_> {
         let path = self.folder.join(stored::hash(self.id, self.language, sentence)?);
         self.files.read(&path).map_err(|error| {
             if error.kind() != ErrorKind::NotFound {
-                let failure = Failure::of_file(&error, &format!("open '{}'", path.display()));
+                let failure = Failure::of_file(&error, &format!("read {}", path.display()));
                 return Diagnostic::error(failure.message).code("thrown");
             }
             let folder = self.folder.display();
@@ -146,7 +146,7 @@ impl Folder<'_> {
         let name = file_name(bytes);
         if self.all.add(&name) {
             let path = self.path.join(&name);
-            let failed = |error| Failure::of_file(&error, &format!("open '{}'", path.display()));
+            let failed = |error| Failure::of_file(&error, &format!("write {}", path.display()));
             self.files.write(&path, bytes).map_err(failed)?;
         }
         self.own.add(&name);

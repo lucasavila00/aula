@@ -88,6 +88,14 @@ impl<T> Page<T> {
     }
 }
 
+impl<T> PageAfter<T> {
+    /// The same page of the list, with the items that `items` makes from its items.
+    pub fn map<U>(self, items: impl FnOnce(Vec<T>) -> Vec<U>) -> PageAfter<U> {
+        let Self { items: old, previous_cursor, next_cursor } = self;
+        PageAfter { items: items(old), previous_cursor, next_cursor }
+    }
+}
+
 impl Base {
     /// The commit of the version.
     pub fn commit(&self) -> Option<&str> {
@@ -581,6 +589,17 @@ data! {
         pub start: usize,
         /// The most items of a page.
         pub size: usize,
+        /// The cursor of the page before this one. `null`: this is the first page.
+        pub previous_cursor: Option<String>,
+        /// The cursor of the next page. `null`: this is the last page.
+        pub next_cursor: Option<String>,
+    }
+
+    /// One page of a list that gets new items at its start. It starts after an item and not at a number, so a new item
+    /// moves nothing, and the list has no total. A client sends a cursor back as it got it.
+    pub struct PageAfter<T> {
+        /// The items of this page. A list with no items is `[]`.
+        pub items: Vec<T>,
         /// The cursor of the page before this one. `null`: this is the first page.
         pub previous_cursor: Option<String>,
         /// The cursor of the next page. `null`: this is the last page.
@@ -1521,20 +1540,20 @@ data! {
         pub head: PageHead,
         pub queue: BuildQueue,
         /// The builds that ended.
-        pub builds: Page<ListedBuild>,
+        pub builds: PageAfter<ListedBuild>,
     }
     /// The page of the builds of one project.
     pub struct ProjectBuildsProps {
         pub bar: TopBarData,
         pub head: PageHead,
         pub project: ProjectHead,
-        pub builds: Page<ListedBuild>,
+        pub builds: PageAfter<ListedBuild>,
     }
     /// The page of the activity: the actions in all the projects, newest first.
     pub struct ActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub activity: Page<ActivityRow>,
+        pub activity: PageAfter<ActivityRow>,
     }
     /// One action of a person or an agent in a project, or the same action many times in a row on one day.
     pub struct ActivityRow {

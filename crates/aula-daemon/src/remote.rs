@@ -7,7 +7,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use aula_daemon_contract::{Answer, Run, Stream};
-use aula_runtime::{Disk, Env, Files, FreeMemory, Host, MayFetch, StepResult};
+use aula_runtime::{Disk, Env, Files, FreeMemory, Host, MayFetch};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
@@ -95,9 +95,6 @@ impl Host for Remote {
     }
     fn stdin(&mut self) -> io::Result<String> {
         self.stdin.clone().ok_or_else(|| io::Error::other("the client sent no stdin"))
-    }
-    fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
-        Err(refused("a daemon installs nothing"))
     }
     fn stopping(&mut self) -> io::Result<bool> {
         // A signal goes to the client. Its end stops the command.

@@ -52,7 +52,7 @@
     }
   },
   {
-    "name": "a number parameter, and the numbers of the document as JavaScript writes them",
+    "name": "a number parameter",
     "method": "GET",
     "path": "/projects/demo/jobs/abc/build/3",
     "answer": {

@@ -5,17 +5,17 @@ exports[`install in a closed folder 1`] = `
   "done": {
     "status": 1,
     "stderr": "a warning of <bin>/npm
-error[install-failed]: cannot write package.json: EACCES: permission denied, open '<folder>/package.json'
+error[install-failed]: cannot write package.json: Permission denied (os error 13)
 fix: ask the person to allow writes to <folder>
-error[install-failed]: cannot write .gitignore: EACCES: permission denied, open '<folder>/.gitignore'
-error[install-failed]: cannot write tsconfig.json: EACCES: permission denied, open '<folder>/tsconfig.json'
-error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.claude'
+error[install-failed]: cannot write .gitignore: Permission denied (os error 13)
+error[install-failed]: cannot write tsconfig.json: Permission denied (os error 13)
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: cannot make the folder <folder>/.claude/skills: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.agents'
+error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: cannot make the folder <folder>/.agents/skills: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, mkdir '<folder>/.claude'
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: cannot make the folder <folder>/.claude/skills: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, mkdir '<folder>/.agents'
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: cannot make the folder <folder>/.agents/skills: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -51,9 +51,9 @@ exports[`install in a closed folder above the links 1`] = `
   "done": {
     "status": 1,
     "stderr": "a warning of <bin>/npm
-error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.agents/skills'
+error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: cannot make the folder <folder>/.agents/skills: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, mkdir '<folder>/.agents/skills'
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: cannot make the folder <folder>/.agents/skills: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -123,9 +123,9 @@ exports[`install in a file in place of the skills 1`] = `
     "stderr": "a warning of <bin>/npm
 /bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
 /bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
-error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 1
+error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: exit status: 1
 fix: fix it and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOTDIR: not a directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: Not a directory (os error 20)
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -731,9 +731,9 @@ exports[`install in a package manager that a signal stops 1`] = `
 {
   "done": {
     "status": 1,
-    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 1
+    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: signal: 9 (SIGKILL)
 fix: fix it and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: No such file or directory (os error 2)
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "done: write package.json
@@ -782,9 +782,9 @@ exports[`install in a package manager that does not run 1`] = `
 {
   "done": {
     "status": 1,
-    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: cannot run npm: spawn npm EACCES
+    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: Permission denied (os error 13)
 fix: fix it and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: No such file or directory (os error 2)
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "done: write package.json
@@ -834,7 +834,7 @@ exports[`install in a package manager that fails 1`] = `
   "done": {
     "status": 1,
     "stderr": "a warning of <bin>/npm
-error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 3
+error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: exit status: 3
 fix: fix it and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -1028,9 +1028,9 @@ exports[`install in an old link in a closed folder 1`] = `
   "done": {
     "status": 1,
     "stderr": "a warning of <bin>/npm
-error[install-failed]: cannot remove .claude/skills/aula-video: EACCES: permission denied, unlink '<folder>/.claude/skills/aula-video'
+error[install-failed]: cannot remove .claude/skills/aula-video: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, symlink '../../node_modules/@beff/aula-method/skills/aula-video-research' -> '<folder>/.claude/skills/aula-video-research'
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -1079,13 +1079,13 @@ exports[`install in files in place of the folders of the li… 1`] = `
   "done": {
     "status": 1,
     "stderr": "a warning of <bin>/npm
-error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: ENOTDIR: not a directory, mkdir '<folder>/.claude/skills'
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: cannot make the folder <folder>/.claude/skills: Not a directory (os error 20)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EEXIST: file already exists, mkdir '<folder>/.agents/skills'
+error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: cannot make the folder <folder>/.agents/skills: File exists (os error 17)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: ENOTDIR: not a directory, mkdir '<folder>/.claude/skills'
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: cannot make the folder <folder>/.claude/skills: Not a directory (os error 20)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EEXIST: file already exists, mkdir '<folder>/.agents/skills'
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: cannot make the folder <folder>/.agents/skills: File exists (os error 17)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -1149,9 +1149,9 @@ exports[`install in folders of links that are closed 1`] = `
   "done": {
     "status": 1,
     "stderr": "a warning of <bin>/npm
-error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, symlink '../../node_modules/@beff/aula-method/skills/aula-video' -> '<folder>/.claude/skills/aula-video'
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, symlink '../../node_modules/@beff/aula-method/skills/aula-video-research' -> '<folder>/.claude/skills/aula-video-research'
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: Permission denied (os error 13)
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
@@ -1221,7 +1221,7 @@ exports[`install in no package manager 1`] = `
     "status": 1,
     "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: npm is not on the PATH
 fix: fix it and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: No such file or directory (os error 2)
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "done: write package.json

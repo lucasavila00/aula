@@ -112,7 +112,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
     assert_eq!(ran, Ok(1));
     let messages = output.stderr.take();
     let start = format!("error[api-error]: the speech of \"{TEXT}\" failed: ");
-    let (before, error) = messages.split_once(&start).expect("the request fails");
+    let Some((before, error)) = messages.split_once(&start) else { panic!("{url}: {messages:?}") };
     let error = error.lines().next().unwrap_or_default();
     (error.to_owned(), before.to_owned())
 }
@@ -246,11 +246,11 @@ fn the_variable_of_node_gives_more_certificates() {
     );
     assert_eq!(ran(None), (unknown.clone(), String::new()));
     assert_eq!(ran(Some(&own)), ("HTTP 500: ok".to_owned(), String::new()));
-    // The files of the caller: the code of a server names no other file. Node warns with this text.
+    // The files of the caller: the code of a server names no other file.
     for (path, why) in [
-        (&folder.join("none.pem"), "ENOENT: no such file or directory, open"),
+        (&folder.join("none.pem"), "cannot read "),
         (&broken, "invalid peer certificate"),
-        (&PathBuf::from("/etc/hosts"), "EACCES: permission denied, open"),
+        (&PathBuf::from("/etc/hosts"), "cannot read "),
     ] {
         let (text, warning) = ran(Some(path));
         assert_eq!(text, unknown);
@@ -352,4 +352,18 @@ fn the_variables_give_a_proxy() {
     for wrong in ["socks5://me:secret@a", "http://me:secret@a:b"] {
         assert_eq!(why(url, wrong), "HTTP_PROXY is not the http: or https: URL of a proxy");
     }
+}
+
+#[test]
+fn runs_at_the_same_time_keep_their_work() {
+    let url = serve(|_| b"HTTP/1.1 500 No\r\n\r\ndirect".to_vec());
+    thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                for _ in 0..40 {
+                    assert_eq!(error(&url), "HTTP 500: direct");
+                }
+            });
+        }
+    });
 }

@@ -1,6 +1,7 @@
 //! What the pages and the players read of a site. The git + build server writes the sites.
 
 use aula_cloud_store::projects::ProjectId;
+use aula_cloud_store::records::published;
 use aula_cloud_store::sites::StoredFile;
 use aula_contract::{BuildPlaylist, BuildSite};
 use sqlx::types::Json;
@@ -102,6 +103,23 @@ impl Server {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM site_videos WHERE project = $1 AND picture = $2) AS "has!""#,
             project.key(),
+            hash,
+        )
+        .fetch_one(&self.store.database)
+        .await
+    }
+
+    /// Whether a video of the published version of the project has the picture `hash`.
+    pub async fn published_has_picture(
+        &self,
+        project: &ProjectId,
+        hash: &str,
+    ) -> sqlx::Result<bool> {
+        let build = published(&self.store.database, project).await?;
+        let Some(site) = build.and_then(|build| build.site) else { return Ok(false) };
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM site_videos WHERE site = $1 AND picture = $2) AS "has!""#,
+            site,
             hash,
         )
         .fetch_one(&self.store.database)

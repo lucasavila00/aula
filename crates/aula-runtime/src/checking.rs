@@ -490,9 +490,10 @@ impl Checking {
         let mut folders = vec![String::new()];
         while let Some(inside) = folders.pop() {
             let at = root.join(&inside);
-            let entries = self.files.list(&at).map_err(|error| {
-                Failure::of_file(&error, &format!("scandir '{}'", at.display()))
-            })?;
+            let entries = self
+                .files
+                .list(&at)
+                .map_err(|error| Failure::of_file(&error, &format!("list {}", at.display())))?;
             for (name, kind) in entries {
                 if name.starts_with('.') || name == "node_modules" {
                     continue;

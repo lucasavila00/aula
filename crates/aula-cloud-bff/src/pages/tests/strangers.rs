@@ -1055,8 +1055,8 @@ impl Finance {
         .await
         .unwrap();
         for copy in [
-            r#"INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by)
-               SELECT $1, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by
+            r#"INSERT INTO drafts (project, branch, name, head, pushed_by, pushed_at, closed_at, closed_by)
+               SELECT $1, branch, name, head, pushed_by, pushed_at, closed_at, closed_by
                FROM drafts JOIN versions ON versions.project = drafts.project AND draft = branch
                WHERE drafts.project = $2 AND "commit" = $3"#,
             r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)

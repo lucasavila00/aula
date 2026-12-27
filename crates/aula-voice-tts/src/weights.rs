@@ -252,7 +252,7 @@ fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error
 /// the facts of the token table, `tokens`, with the vowel ids). The file gives the same bytes on
 /// every machine: the callers pin its SHA-256. The tensors go in the order of the engine's tensor list, in
 /// the engine's layouts; the vowel table, a buffer of the model and not a parameter, comes from
-/// `config`. The header keeps `student_config` as JavaScript's `JSON.stringify` writes it.
+/// `config`. The header has `student_config` with no spaces, and the keys in their order.
 pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     let raw = |m: String| Error::new(m);
     let config = json::parse(config).map_err(|e| raw(format!("config.json is not JSON: {e}")))?;
@@ -342,7 +342,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
         })
         .collect();
     let mut student = String::new();
-    js_json(settings, &mut student);
+    json_text(settings, &mut student);
     let header = format!(
         "{{\"kind\": \"{KIND}\", \"config\": {{\"vocab\": {vocab}, \"voices\": {voices}, \"channels\": {channels}, \"head_blocks\": {head_blocks}}}, \"student_config\": {student}, \"tensors\": [{}]}}",
         entries.join(", ")
@@ -361,20 +361,20 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(file)
 }
 
-/// `value` as JavaScript's `JSON.stringify` writes it: no spaces, the keys in their order.
-fn js_json(value: &Value, out: &mut String) {
+/// `value` as JSON: no spaces, the keys in their order. The hash of a released voice has these bytes, so they never change.
+fn json_text(value: &Value, out: &mut String) {
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(_, n) => out.push_str(&js_number(*n)),
-        Value::String(s) => js_string(s, out),
+        Value::Number(_, n) => out.push_str(&n.to_string()),
+        Value::String(s) => json_string(s, out),
         Value::Array(items) => {
             out.push('[');
             for (i, item) in items.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
-                js_json(item, out);
+                json_text(item, out);
             }
             out.push(']');
         }
@@ -384,33 +384,17 @@ fn js_json(value: &Value, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
-                js_string(key, out);
+                json_string(key, out);
                 out.push(':');
-                js_json(item, out);
+                json_text(item, out);
             }
             out.push('}');
         }
     }
 }
 
-/// A number as JavaScript prints it: the shortest digits that read back, with an exponent below
-/// 1e-6 and from 1e21.
-fn js_number(n: f64) -> String {
-    if n == 0.0 {
-        return "0".into();
-    }
-    if (1e-6..1e21).contains(&n.abs()) {
-        return format!("{n}");
-    }
-    let e = format!("{n:e}");
-    match e.split_once('e') {
-        Some((m, x)) if !x.starts_with('-') => format!("{m}e+{x}"),
-        _ => e,
-    }
-}
-
-/// A string as JSON, with the escapes of `JSON.stringify`.
-fn js_string(s: &str, out: &mut String) {
+/// A string as JSON, with the shortest escapes.
+fn json_string(s: &str, out: &mut String) {
     out.push('"');
     for c in s.chars() {
         match c {

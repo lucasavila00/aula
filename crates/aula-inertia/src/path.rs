@@ -178,12 +178,11 @@ impl<P: DeserializeOwned, W> Endpoint<P, W> {
 /// The texts and the numbers of `value`, as a link writes them.
 fn texts(value: &impl Serialize) -> Vec<(String, String)> {
     let fields = fields(value).expect("the types of a link have fields of text and numbers");
-    let texts =
-        fields.into_iter().filter_map(|(name, json)| match serde_json::from_str(json.get()) {
-            Ok(Value::String(text)) => Some((name, text)),
-            Ok(Value::Number(_)) => Some((name, json.get().to_owned())),
-            _ => None,
-        });
+    let texts = fields.into_iter().filter_map(|(name, value)| match value {
+        Value::String(text) => Some((name, text)),
+        Value::Number(number) => Some((name, number.to_string())),
+        _ => None,
+    });
     texts.collect()
 }
 

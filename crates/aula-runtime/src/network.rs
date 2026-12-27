@@ -17,8 +17,7 @@ use rustls::{ClientConfig, RootCertStore};
 use crate::host::{Failure, read};
 use crate::{Files, MayFetch};
 
-/// The most redirects of a request, and the most time to connect and between two parts of an answer: those
-/// of Node.
+/// The most redirects of a request, and the most time to connect and between two parts of an answer.
 const REDIRECTS: usize = 20;
 const CONNECT: Duration = Duration::from_secs(10);
 const SILENCE: Duration = Duration::from_secs(300);

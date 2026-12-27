@@ -55,7 +55,7 @@ fn the_next_run_finds_the_compiled_module() {
     let RunError::Code(error) = ran(&new_kept()).expect_err("the file is not there") else {
         panic!("another error")
     };
-    assert!(error.contains("ENOENT"), "{error}");
+    assert!(error.contains("No such file or directory"), "{error}");
 }
 
 #[test]

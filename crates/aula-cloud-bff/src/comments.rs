@@ -9,7 +9,7 @@ use std::fmt;
 
 use aula_cloud_contract::{
     ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
-    DraftState, OpenComment, VideoParagraph,
+    DraftState, OpenComment, Page, VideoParagraph,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
@@ -346,22 +346,28 @@ impl Server {
         said: Option<&Said>,
         shown: Option<ClosedPage<'_>>,
     ) -> Result<Result<ClosedComments, String>, Failure> {
-        let has = |video: &str| match of {
-            ClosedOf::Video(id) => video == id,
-            ClosedOf::DeletedVideos => {
-                said.is_some_and(|said| said.snapshot.videos.iter().all(|one| one.id != video))
-            }
+        // The video, or the videos that are not deleted. Two nulls: there is no version, and no comment.
+        let (video, videos) = match of {
+            ClosedOf::Video(id) => (Some(id), None),
+            ClosedOf::DeletedVideos => (None, said.map(|said| said.snapshot.videos.as_slice())),
         };
+        let videos: Option<Vec<_>> =
+            videos.map(|videos| videos.iter().map(|video| video.id.clone()).collect());
+        let count = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) AS "count!" FROM comments
+               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
+                 AND (video = $2 OR video <> ALL($3::TEXT[]))"#,
+            project.id.key(),
+            video,
+            videos.as_deref(),
+        );
+        let count = usize::try_from(count.fetch_one(&self.store.database).await?)?;
         let Some(ClosedPage { cursor }) = shown else {
-            let counts = sqlx::query!(
-                "SELECT video, COUNT(*) AS \"count!\" FROM comments
-                 WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
-                 GROUP BY video",
-                project.id.key(),
-            );
-            let counts = counts.fetch_all(&self.store.database).await?;
-            let count: i64 = counts.iter().filter(|one| has(&one.video)).map(|one| one.count).sum();
-            return Ok(Ok(ClosedComments { count: usize::try_from(count)?, page: None }));
+            return Ok(Ok(ClosedComments { count, page: None }));
+        };
+        let page = match page(cursor, CLOSED_OF_PAGE, count, |_| Vec::new()) {
+            Ok(page) => page,
+            Err(why) => return Ok(Err(why)),
         };
         let rows = sqlx::query!(
             r#"SELECT id, video, chapter, number, paragraph, text,
@@ -372,12 +378,17 @@ impl Server {
                  (SELECT email FROM people WHERE people.id = closed_by) AS closed_by
                FROM comments
                WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
-               ORDER BY closed_at DESC, id"#,
+                 AND (video = $2 OR video <> ALL($3::TEXT[]))
+               ORDER BY closed_at DESC, id LIMIT $4 OFFSET $5"#,
             project.id.key(),
+            video,
+            videos.as_deref(),
+            i64::try_from(page.size)?,
+            i64::try_from(page.start)?,
         );
         let rows = rows.fetch_all(&self.store.database).await?;
         let mut items = Vec::new();
-        for row in rows.into_iter().filter(|row| has(&row.video)) {
+        for row in rows {
             let answer = match row.closed_in {
                 Some(commit) => {
                     let number = row.version.ok_or_else(|| {
@@ -404,11 +415,7 @@ impl Server {
             let comment = comment.placed(said, None);
             items.push(ClosedComment { comment, answer, closed: iso(row.closed_at) });
         }
-        let count = items.len();
-        let page = page(cursor, CLOSED_OF_PAGE, count, |range| {
-            items.into_iter().skip(range.start).take(range.len()).collect()
-        });
-        Ok(page.map(|page| ClosedComments { count, page: Some(page) }))
+        Ok(Ok(ClosedComments { count, page: Some(Page { items, ..page }) }))
     }
 
     /// The open comments whose video is not in `published`, the oldest first.

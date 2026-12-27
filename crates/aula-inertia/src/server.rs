@@ -10,7 +10,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
-use serde_json::value::RawValue;
+use serde_json::{Value, json};
 use url::{Position, Url};
 
 use crate::page::{Fields, Once, PageObject, Props, fields};
@@ -435,7 +435,7 @@ impl<A: App> Inertia<A> {
     }
 
     /// The page at `href` with `errors`, for the visit `request` of an action.
-    async fn again(&self, app: &A, request: &Request, href: &str, errors: Box<RawValue>) -> Reply {
+    async fn again(&self, app: &A, request: &Request, href: &str, errors: Value) -> Reply {
         let url = match app.url().join(href) {
             Ok(url) => url,
             Err(error) => return error.into(),
@@ -524,9 +524,7 @@ fn show(
     url: &str,
 ) -> Result<Response, Fault> {
     // `errors` is always there.
-    if !props.contains_key("errors") {
-        props.insert("errors".into(), RawValue::from_string("{}".into())?);
-    }
+    props.entry("errors".into()).or_insert_with(|| json!({}));
     // A partial reload: Inertia keeps the props that it did not ask for.
     if request.is_visit()
         && request.header("x-inertia-partial-component") == Some(component)

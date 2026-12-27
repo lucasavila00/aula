@@ -51,7 +51,7 @@ export interface EngineClient {
   readonly register: (f: (...args: never[]) => unknown) => number;
   /** The functions that read an error and name its files, of an
    * instance that runs only them: they work also after a trap stopped the engine. */
-  readonly report: Pick<typeof EngineExports, "stackFrames" | "syntaxPlace" | "thrownDiagnostic">;
+  readonly report: Pick<typeof EngineExports, "stackFrames" | "thrownDiagnostic">;
   /** What stopped the engine (a trap, or a full call stack: `fullStack`): each later call throws `error`. `ends`
    * takes an error of the code of the chapter, and is true when the engine is stopped. `at` gives `error` its
    * diagnostic at the line of the chapter. */

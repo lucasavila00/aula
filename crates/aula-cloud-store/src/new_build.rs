@@ -1,6 +1,8 @@
 //! A new row of `builds`, and the hourly limit of a person. The queue then finds the row, and each side can write one.
 //! `docs/adr/39-cloud-build-states.md` has the states.
 
+use std::num::NonZeroU32;
+
 use aula_cloud_s2s_contract::CommitId;
 use aula_contract::Finding;
 use chrono::TimeDelta;
@@ -53,17 +55,18 @@ pub enum Queued {
     Refused(BuildResult),
 }
 
-/// Writes the row of the build in its own transaction (`insert`). Gives whether the build has its row.
+/// Writes the row of the build in its own transaction (`insert`). `most` is `buildsPerPersonPerHour`. Gives whether the build has its row.
 pub async fn start(
     store: &Store,
     order: Order,
     subject: &str,
     by: Actor<'_>,
     cause: Cause,
+    most: NonZeroU32,
 ) -> Result<bool, Failure> {
     let id = order.id();
     let mut change = store.database.begin().await?;
-    let Some(queued) = insert(&mut change, order, subject, by, cause).await? else {
+    let Some(queued) = insert(&mut change, order, subject, by, cause, most).await? else {
         return Ok(false);
     };
     change.commit().await?;
@@ -74,7 +77,7 @@ pub async fn start(
 }
 
 /// Writes the row of the build, when it is the next build of its commit and each other one is ended. Over the
-/// hourly limit of the person, it ends as refused. `None`: the build has no row. `subject` is the first
+/// hourly limit `most` of the person, it ends as refused. `None`: the build has no row. `subject` is the first
 /// line of the message of the commit.
 pub async fn insert(
     change: &mut PgConnection,
@@ -82,10 +85,11 @@ pub async fn insert(
     subject: &str,
     by: Actor<'_>,
     cause: Cause,
+    most: NonZeroU32,
 ) -> Result<Option<Queued>, Failure> {
     let id = order.id();
     let (commit, platform) = (order.commit.as_str(), by.column());
-    let refused = over_limit(change, by.person).await?;
+    let refused = over_limit(change, by.person, most).await?;
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
@@ -133,11 +137,12 @@ pub async fn insert(
     Ok(Some(refused.map_or(Queued::Waits, Queued::Refused)))
 }
 
-/// Why the person `person` can start no build now, if they started all those of `buildsPerPersonPerHour` in this hour. A build that
+/// Why the person `person` can start no build now, if they started `most` builds in this hour. A build that
 /// the queue made does not count.
 async fn over_limit(
     change: &mut PgConnection,
     person: &PersonId,
+    most: NonZeroU32,
 ) -> Result<Option<Finding>, Failure> {
     // Two starts at the same time do not count the same builds. `NO KEY`: a new row that names the person does not wait.
     let email = sqlx::query_scalar!(
@@ -147,21 +152,19 @@ async fn over_limit(
     .fetch_one(&mut *change)
     .await?;
     let hour = sqlx::query!(
-        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest,
-             (SELECT builds_per_person_per_hour FROM s2s) AS "most!"
+        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
            FROM builds WHERE pushed_by = $1 AND NOT by_queue
              AND queued_at >= now() - interval '1 hour'"#,
         person.key(),
     )
     .fetch_one(change)
     .await?;
-    if hour.started < hour.most {
+    if hour.started < i64::from(most.get()) {
         return Ok(None);
     }
     let after =
         hour.oldest.map(|oldest| (oldest + TimeDelta::hours(1)).format("%H:%M").to_string());
-    let most = hour.most;
-    let builds = if most == 1 { "build" } else { "builds" };
+    let builds = if most == NonZeroU32::MIN { "build" } else { "builds" };
     Ok(Some(Finding::text(format!(
         "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
          The build did not start. Retry it after {} UTC.",

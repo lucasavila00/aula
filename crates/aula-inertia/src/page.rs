@@ -1,11 +1,9 @@
-//! The page object of the protocol. Its numbers have the text that JavaScript writes.
+//! The page object of the protocol.
 
 use std::collections::BTreeMap;
-use std::io::{self, Write};
 
 use serde::ser::{Serialize, Serializer};
-use serde_json::ser::Formatter;
-use serde_json::value::RawValue;
+use serde_json::Value;
 
 /// The props of one page component.
 pub trait Props: Serialize {
@@ -34,13 +32,12 @@ impl Serialize for Once {
 }
 
 /// The fields of an object.
-pub(crate) type Fields = BTreeMap<String, Box<RawValue>>;
+pub(crate) type Fields = BTreeMap<String, Value>;
 
 /// The fields of `value`. `()` has none.
 pub(crate) fn fields(value: &impl Serialize) -> serde_json::Result<Fields> {
-    let mut json = Vec::new();
-    value.serialize(&mut serde_json::Serializer::with_formatter(&mut json, JavaScriptNumbers))?;
-    Ok(serde_json::from_slice::<Option<Fields>>(&json)?.unwrap_or_default())
+    let value = serde_json::to_value(value)?;
+    Ok(serde_json::from_value::<Option<Fields>>(value)?.unwrap_or_default())
 }
 
 /// The page of an answer.
@@ -52,26 +49,4 @@ pub(crate) struct PageObject<'a> {
     pub(crate) version: &'a str,
     #[serde(rename = "onceProps", skip_serializing_if = "Option::is_none")]
     pub(crate) once: Option<Once>,
-}
-
-struct JavaScriptNumbers;
-
-impl Formatter for JavaScriptNumbers {
-    fn write_f64<W: ?Sized + Write>(&mut self, writer: &mut W, value: f64) -> io::Result<()> {
-        writer.write_all(number_text(value).as_bytes())
-    }
-}
-
-/// A finite number as JavaScript writes it: `3`, `1.5`, `1e+21`.
-pub(crate) fn number_text(value: f64) -> String {
-    let size = value.abs();
-    if size == 0.0 {
-        "0".into()
-    } else if size >= 1e21 {
-        format!("{value:e}").replace('e', "e+")
-    } else if size < 1e-6 {
-        format!("{value:e}")
-    } else {
-        value.to_string()
-    }
 }

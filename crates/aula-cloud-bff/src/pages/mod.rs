@@ -166,8 +166,7 @@ pub async fn still(
         }
         Visitor::Stranger(project) => {
             // Only a picture of the published version of now: a draft has pictures too.
-            let site = app.server.published_site(&project.id).await?;
-            site.is_some_and(|site| site.videos.iter().any(|video| video.picture == hash))
+            app.server.published_has_picture(&project.id, &hash).await?
         }
     };
     if !shown {

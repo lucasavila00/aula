@@ -108,7 +108,7 @@ impl Checking {
     }
 
     pub(super) fn write(&self, file: &str, bytes: &[u8]) -> Result<(), Failure> {
-        let failed = |error| Failure::of_file(&error, &format!("open '{file}'"));
+        let failed = |error| Failure::of_file(&error, &format!("write {file}"));
         self.files.write(Path::new(file), bytes).map_err(failed)
     }
 

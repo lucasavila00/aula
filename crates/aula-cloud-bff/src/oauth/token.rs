@@ -289,7 +289,7 @@ async fn of_refresh(
         r#"UPDATE oauth_refresh_tokens
              SET accepted_until = CASE id WHEN $1 THEN COALESCE(accepted_until, now() + interval '60 seconds')
                ELSE '-infinity' END
-             WHERE "grant" = $2"#,
+             WHERE "grant" = $2 AND accepted_until IS DISTINCT FROM '-infinity'"#,
         given,
         grant.id,
     )

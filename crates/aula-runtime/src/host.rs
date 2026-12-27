@@ -4,7 +4,6 @@
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-use nix::errno::Errno;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -88,31 +87,24 @@ pub fn set(
 /// Why a function of the host failed: the JavaScript error, as another thread can make it.
 #[derive(Clone, Debug)]
 pub struct Failure {
-    pub code: Option<String>,
     pub message: String,
 }
 
 impl Failure {
-    /// The failure of the work `call` on a file, with the `code` and the message of Node
-    /// (`ENOENT: no such file or directory, open '/a'`).
-    pub fn of_file(error: &io::Error, call: &str) -> Self {
-        let code = code_of(error).map(|code| format!("{code:?}"));
-        Self { code, message: error_text(error, call) }
+    /// The failure of `work`: `cannot read /a: No such file or directory (os error 2)`.
+    pub fn of_file(error: &io::Error, work: &str) -> Self {
+        Self { message: format!("cannot {work}: {error}") }
     }
 
     /// The JavaScript error.
     pub fn error<'s>(&self, scope: &v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Value> {
-        let error = v8::Exception::error(scope, string(scope, &self.message));
-        if let (Some(code), Ok(error)) = (&self.code, error.try_cast()) {
-            set(scope, error, "code", string(scope, code).into());
-        }
-        error
+        v8::Exception::error(scope, string(scope, &self.message))
     }
 }
 
 impl From<String> for Failure {
     fn from(message: String) -> Self {
-        Self { code: None, message }
+        Self { message }
     }
 }
 
@@ -123,37 +115,6 @@ pub fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> O
             scope.throw_exception(failure.error(scope));
         })
         .ok()
-}
-
-/// The error of the system that `error` is.
-pub fn code_of(error: &io::Error) -> Option<Errno> {
-    // `Folders` refuses a path with no error of the system.
-    let refused = error.kind() == ErrorKind::PermissionDenied;
-    error.raw_os_error().or(refused.then_some(Errno::EACCES as i32)).map(Errno::from_raw)
-}
-
-/// The message that Node gives for `error`: `ENOENT: no such file or directory, open '/a'`. `call` is
-/// what failed.
-#[must_use]
-pub fn error_text(error: &io::Error, call: &str) -> String {
-    match code_of(error) {
-        Some(code) => format!("{code:?}: {}, {call}", message_of(code)),
-        None => format!("{error}, {call}"),
-    }
-}
-
-/// The text of Node for `code`. It is the text of the system in lower case, but for some codes.
-fn message_of(code: Errno) -> String {
-    match code {
-        Errno::EBUSY => "resource busy or locked",
-        Errno::EEXIST => "file already exists",
-        Errno::EISDIR => "illegal operation on a directory",
-        Errno::ELOOP => "too many symbolic links encountered",
-        Errno::ENAMETOOLONG => "name too long",
-        Errno::EXDEV => "cross-device link not permitted",
-        _ => return code.desc().to_lowercase(),
-    }
-    .to_owned()
 }
 
 /// What is at `path`, and its size. `None`: nothing is there.
@@ -178,41 +139,31 @@ pub fn text(scope: &v8::PinScope<'_, '_>, args: &Args<'_>, i: i32) -> Option<Str
 
 /// The bytes of the file `path`.
 pub fn read(files: &dyn Files, path: &str) -> Result<Vec<u8>, Failure> {
-    files.read(Path::new(path)).map_err(|error| {
-        // Node opens a folder, and then cannot read it.
-        let folder = error.kind() == ErrorKind::IsADirectory;
-        let call = if folder { "read".to_owned() } else { format!("open '{path}'") };
-        Failure::of_file(&error, &call)
-    })
+    files.read(Path::new(path)).map_err(|error| Failure::of_file(&error, &format!("read {path}")))
 }
 
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
 pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
-    let failed = |call: &str, at: &Path| {
-        let call = format!("{call} '{}'", at.display());
-        move |error: io::Error| Failure::of_file(&error, &call)
-    };
+    let failed = |error: io::Error| Failure::of_file(&error, &format!("write {}", path.display()));
     let folder = path.parent().unwrap_or(Path::new("/"));
     let mut random = [0; 8];
     getrandom::fill(&mut random).map_err(|error| error.to_string())?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let made = folder.join(format!(".{name}.{:016x}", u64::from_ne_bytes(random)));
-    files.make_folder(folder).map_err(failed("mkdir", folder))?;
-    files.write(&made, bytes).map_err(failed("open", &made))?;
-    files.rename(&made, path).map_err(failed("rename", &made))
+    files.make_folder(folder).map_err(failed)?;
+    files.write(&made, bytes).map_err(failed)?;
+    files.rename(&made, path).map_err(failed)
 }
 
 /// Removes what is at `path`: a path where nothing is stays so. A link goes, and not its target.
 pub fn remove(files: &dyn Files, path: &Path) -> Result<(), Failure> {
-    let failed =
-        |error: &io::Error, call| Failure::of_file(error, &format!("{call} '{}'", path.display()));
-    match look(files, path, false).map_err(|error| failed(&error, "lstat"))? {
-        Some((Kind::Folder, _)) => {
-            files.remove_folder(path).map_err(|error| failed(&error, "rmdir"))
-        }
-        Some(_) => files.remove_file(path).map_err(|error| failed(&error, "unlink")),
-        None => Ok(()),
+    match look(files, path, false) {
+        Ok(Some((Kind::Folder, _))) => files.remove_folder(path),
+        Ok(Some(_)) => files.remove_file(path),
+        Ok(None) => Ok(()),
+        Err(error) => Err(error),
     }
+    .map_err(|error| Failure::of_file(&error, &format!("remove {}", path.display())))
 }
 
 /// The first argument of the function `name`, as JSON gives it. `None`: V8 has the exception.
