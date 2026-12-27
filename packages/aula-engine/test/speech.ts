@@ -22,8 +22,11 @@ export interface NarratedChapter {
   narration: Narration;
 }
 
+/** What a voice reads of a cue: its words, its plain words and the first word of each sentence. */
+export type CueText = Pick<ScriptCue, "words" | "plain" | "sentences">;
+
 /** The sentences of `cue`: all that a voice gets. */
-export const cueSentences = (capabilities: Capabilities<RunStorageCapability>, cue: ScriptCue): Sentence[] =>
+export const cueSentences = (capabilities: Capabilities<RunStorageCapability>, cue: CueText): Sentence[] =>
   getEngine(capabilities).tts.cueSentences(cue.words, cue.plain, cue.sentences);
 
 /** The speech of `cue`, whose sentences `speak` gives. */

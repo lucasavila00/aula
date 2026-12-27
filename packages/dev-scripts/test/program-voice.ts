@@ -2,9 +2,9 @@
 import * as fs from "node:fs/promises";
 
 import type { Capabilities } from "@beff/diy";
-import { getEngine, type NarrationLanguage, type RunStorageCapability, type ScriptCue } from "aula-engine";
+import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
 import type { SavedSite, SpeechSentence, VideoTimes } from "aula-engine/contract";
-import { cueSentences, type Speak } from "aula-engine/test";
+import { cueSentences, type CueText, type Speak } from "aula-engine/test";
 
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 
@@ -14,7 +14,7 @@ const newCache = await cachesWith("en", "pt-BR", "es");
 export async function programSpeech(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
-  cues: readonly ScriptCue[],
+  cues: readonly CueText[],
 ): Promise<Speak> {
   await using temp = await temporary();
   const { site, tts } = getEngine(capabilities);
