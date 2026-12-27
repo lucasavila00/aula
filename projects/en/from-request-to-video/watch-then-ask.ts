@@ -28,11 +28,11 @@ export default AulaChapter({
 
       paragraph`a change goes back to the step that it rejects, and the rest stays.`({ sources: [METHOD, WATCH] }),
       say`The change goes back to the step that made the Sun.`,
-      show`the person fades out; the laptop shrinks and goes up to the right; the five steps come out of it, each with its tick; the bubble goes to the third step, Objects, and the tick of that step goes away``100%`(
+      show`the person fades out; the laptop shrinks and goes up to the right; the five steps come out of it, each with its tick; the bubble goes to the third step, Objects, the tick of that step goes away, and the focus comes on the bubble and that step``100%`(
         moves.goBackToStep,
       ),
       say`The agent draws that Sun again, and checks the pictures that show it.`,
-      show`the Sun of the third step becomes orange and its tick comes back; the tick of the fifth step goes away, its Sun becomes orange, the magnifier passes over the panel, and the tick comes back; then the Sun on the laptop becomes orange``100%`(
+      show`the Sun of the third step becomes orange and its tick comes back; the focus goes back; the tick of the fifth step goes away, its Sun becomes orange, the magnifier passes over the panel, and the tick comes back; then the Sun on the laptop becomes orange``100%`(
         moves.drawSunAgain,
       ),
       say`The facts, the plan and the words stay.`,

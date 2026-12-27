@@ -1,4 +1,4 @@
-// The rule of the light of the camera (RULES.md, Storyboards 9): it reads the texts after each
+// The rule of the light and the focus of the camera (RULES.md, Storyboards 9): it reads the texts after each
 // animation, and compares them with the says of the paragraph.
 
 import type { Rule, TextFact } from "@beff/aula";
@@ -8,13 +8,13 @@ import { quote } from "./box.ts";
 /** The words of `text` with one space around each: no marks, and no capital letters. */
 const wordsOf = (text: string): string => ` ${(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
 
-/** The texts after an animation, by content: whether each one is lit. */
+/** The texts after an animation, by content: whether each one is in the light and in the focus. */
 type Texts = ReadonlyMap<string, boolean>;
 
-/** `unlit-text`: a text whose words the narrator says is on the screen and not lit, from the start to the
- * end of the say. */
+/** `unlit-text`: a text whose words the narrator says is on the screen and dark or blurred, from the
+ * start to the end of the say. */
 export const unlitText: Rule<{ seenOpacity: number }> = {
-  summary: "The narrator says a text that is on the screen and not lit.",
+  summary: "The narrator says a text that is on the screen and dark or blurred.",
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
     /** The texts after the last animation of the paragraphs before this one. */
@@ -45,9 +45,9 @@ export const unlitText: Rule<{ seenOpacity: number }> = {
             const unlit = during.every((texts) => texts.get(content) !== true);
             if (!unlit || wordsOf(content).length < 4 || !spoken.includes(wordsOf(content))) continue;
             report({
-              message: `the narrator says ${quote(content)}, which is on the screen and not lit`,
+              message: `the narrator says ${quote(content)}, which is on the screen and dark or blurred`,
               at: say.place,
-              hint: "light the text too (`s.camera.autoLight([part, text])`), or end the light before this say (`m.Restore(s.camera.light)`)",
+              hint: "give the text too (`s.camera.autoLight([part, text])` or `s.camera.autoFocus([part, text])`), or end the light or the focus before this say (`m.Restore(s.camera.light)`, `m.Restore(s.camera.focus)`)",
             });
           }
         });

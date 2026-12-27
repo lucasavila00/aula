@@ -191,7 +191,7 @@ show`the light goes back``20%`((s) => {
 | Code | When | Fix |
 | --- | --- | --- |
 | `bad-argument` (error) | `autoLight([])`, or parts that have no size. | Give the parts to light. |
-| `unlit-text` (warning) | The narrator says all the words of a text, in their order, and less than half of it is lit during the whole `say`. Capital letters and punctuation do not count. All of an `m.Code` is one text, so a word or a line of it gives no warning. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
+| `unlit-text` (warning) | The narrator says all the words of a text, in their order, and during the whole `say` less than half of it is in the light, or in the [focus](#the-focus). Capital letters and punctuation do not count. All of an `m.Code` is one text, so a word or a line of it gives no warning. | Give the text too (`autoLight([part, text])` or `autoFocus([part, text])`), or put `m.Restore(s.camera.light)` or `m.Restore(s.camera.focus)` before that `say`. |
 
 ### The focus
 
@@ -202,7 +202,8 @@ show`the light goes back``20%`((s) => {
 | The focus on parts, or on the next parts | `s.play(s.camera.autoFocus([valve]))` |
 | All of the picture sharp again | `s.play(m.Restore(s.camera.focus))` |
 
-- A blurred text cannot be read: put it in the parts, or use the light.
+- A blurred text cannot be read: put each text that the narrator says in the parts. `aula check` warns with [`unlit-text`](#the-light).
+- The focus starts, moves and ends as [the light](#the-light).
 
 ### The active colour
 

@@ -124,7 +124,8 @@ pub struct TextFact {
     /// backdrop: the background of the frame with each filled object that covers the line and
     /// is drawn before the text mixed over it. None for a line over a picture.
     pub contrast: Vec<Option<f64>>,
-    /// False when the light of the camera is on and less than half of the box of the text is in its area.
+    /// False when the light or the focus of the camera is on and less than half of the box of the text is
+    /// in its area.
     pub lit: bool,
 }
 

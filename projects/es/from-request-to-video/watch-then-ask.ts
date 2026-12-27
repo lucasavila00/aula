@@ -28,11 +28,11 @@ export default AulaChapter({
 
       paragraph`un cambio vuelve al paso que rechaza, y el resto se queda.`({ sources: [METHOD, WATCH] }),
       say`El cambio vuelve al paso donde se hizo el Sol.`,
-      show`la persona desaparece; la laptop se encoge y sube a la derecha; los cinco pasos salen de ella, cada uno con su marca; el globo va al tercer paso, Objetos, y la marca de ese paso desaparece``100%`(
+      show`la persona desaparece; la laptop se encoge y sube a la derecha; los cinco pasos salen de ella, cada uno con su marca; el globo va al tercer paso, Objetos, la marca de ese paso desaparece, y el enfoque va al globo y a ese paso``100%`(
         moves.goBackToStep,
       ),
       say`El agente dibuja ese Sol otra vez, y revisa las imágenes donde aparece.`,
-      show`el Sol del tercer paso se vuelve naranja y su marca vuelve; la marca del quinto paso desaparece, su Sol se vuelve naranja, la lupa pasa sobre el panel, y la marca vuelve; después el Sol de la laptop se vuelve naranja``100%`(
+      show`el Sol del tercer paso se vuelve naranja y su marca vuelve; el enfoque vuelve a todo el cuadro; la marca del quinto paso desaparece, su Sol se vuelve naranja, la lupa pasa sobre el panel, y la marca vuelve; después el Sol de la laptop se vuelve naranja``100%`(
         moves.drawSunAgain,
       ),
       say`Los datos, el plan y las palabras quedan como están.`,

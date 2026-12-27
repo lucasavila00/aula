@@ -94,19 +94,19 @@ export default AulaChapter({
         },
       ),
       say`Each leaf is one thing, with its own outline and its own colours.`,
-      show`a copy of the leaf of the Moon comes out of it to the right, larger; its colours go, its round outline draws itself in white, and then the colours of the Moon fill it again``90%`(
+      show`a copy of the leaf of the Moon comes out of it to the right, larger, and the focus comes on it; its colours go, its round outline draws itself in white, and then the colours of the Moon fill it again``90%`(
         (s) => {
           s.add(large);
-          s.play(large.animate.scale(forward).moveTo(middle), { runTime: 0.8 });
+          s.play(large.animate.scale(forward).moveTo(middle), s.camera.autoFocus(large), { runTime: 0.8 });
           s.play(moonPicture.animate.setOpacity(0), { runTime: 0.5 });
           s.play(m.Create(ring), { runTime: 0.9 });
           s.play(moonPicture.animate.setOpacity(1), { runTime: 0.8 });
         },
       ),
       say`A branch holds the things that belong together.`,
-      show`the copy goes back into its leaf; the light comes on the branch with its three leaves, and on the same three things in the panel: the orbit, the Earth and the Moon``70%`(
+      show`the focus goes back, and the copy goes back into its leaf; the light comes on the branch with its three leaves, and on the same three things in the panel: the orbit, the Earth and the Moon``70%`(
         (s) => {
-          s.play(m.FadeOut(ring), { runTime: 0.5 });
+          s.play(m.FadeOut(ring), m.Restore(s.camera.focus), { runTime: 0.5 });
           s.play(large.animate.scale(1 / forward).moveTo(moonAt), { runTime: 0.7 });
           s.remove(large);
           s.play(s.camera.autoLight([branch, thing]), { runTime: 0.7 });

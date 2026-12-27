@@ -33,6 +33,8 @@ export default AulaChapter({
     const loud = speaker(1.1).moveTo([-5.3, -0.9]);
     const word = sentence("Moon", 76).moveTo([0, 0.9]);
     const equal = sounds(EXAMPLE.moon.signs, [1.2, 1.2, 1.2], 1).moveTo([0, -0.6]);
+    // The focus: the place of the word and its tiles. It is not on the stage, and stays the same while the tiles change.
+    const near = m.Rectangle({ width: 6, height: 3 }).moveTo([0.4, 0.1]);
     // The width of one frame of sound. A tile leaves the space between two tiles free.
     const frame = 0.16;
     const wide = (frames: number) => frames * frame - 0.08;
@@ -104,8 +106,9 @@ export default AulaChapter({
         },
       ),
       say`The word Moon has three.`,
-      show`three teal tiles of the same width come out of the word, one after the other, with the signs of its sounds``80%`(
+      show`the focus comes on the word, and the sentence above it is blurred; three teal tiles of the same width come out of the word, one after the other, with the signs of its sounds``80%`(
         (s) => {
+          s.play(s.camera.autoFocus(near), { runTime: 0.5 });
           s.play(m.LaggedStart(...equal.submobjects.map((tile) => comeOut(tile, word)), { lagRatio: 0.6 }));
         },
       ),
@@ -121,9 +124,10 @@ export default AulaChapter({
         },
       ),
       say`aula adds up the lengths of all the sounds before a word.`,
-      show`the large word fades out, and only The and Moon stay bright in the sentence; the tiles of Moon move to the right; the two sounds of The come out of that word, one after the other, and stand before them; a white line under them grows by the length of each sound and stops at the start of Moon, where a white mark comes down``100%`(
+      show`the focus goes back; the large word fades out, and only The and Moon stay bright in the sentence; the tiles of Moon move to the right; the two sounds of The come out of that word, one after the other, and stand before them; a white line under them grows by the length of each sound and stops at the start of Moon, where a white mark comes down``100%`(
         (s) => {
           s.play(
+            m.Restore(s.camera.focus),
             m.FadeOut(word),
             equal.animate.moveTo([(starts + ends - 0.08) / 2, -0.6]),
             ...lettersOf.slice(2).map((some) => some.animate.setOpacity(0.3)),

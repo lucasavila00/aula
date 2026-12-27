@@ -110,6 +110,25 @@ struct State {
     casts: Vec<Cast>,
 }
 
+impl State {
+    /// True when at least half of the box from `low` to `high` is in an area of the effect, or the effect is off.
+    fn has_half_of(&self, low: P, high: P) -> bool {
+        let areas: Vec<Vec<P>> = self
+            .casts
+            .iter()
+            .flat_map(|cast| cast.leaf.node().path.subpaths.iter().map(chords).collect::<Vec<_>>())
+            .collect();
+        let at = |k: usize, count: usize, axis: usize| {
+            low[axis] + (high[axis] - low[axis]) * (k as f64 + 0.5) / count as f64
+        };
+        let (columns, rows) = (16, 4);
+        let points =
+            (0..columns * rows).map(|k| [at(k % columns, columns, 0), at(k / columns, rows, 1)]);
+        let inside = points.filter(|&p| areas.iter().map(|area| turns(area, p)).sum::<i32>() != 0);
+        self.casts.is_empty() || 2 * inside.count() >= columns * rows
+    }
+}
+
 /// The effects of the camera on the stage ([`Stage::camera_effects`]).
 #[derive(Debug)]
 pub struct CameraEffects {
@@ -206,22 +225,11 @@ impl Stage {
         on.into_iter().map(restore).collect()
     }
 
-    /// True when at least half of the box from `low` to `high` is in an area of the light, or the light is off.
+    /// True when each effect of the camera that is on has at least half of the box from `low` to `high` in
+    /// its area: the box is not dark and not blurred.
     pub fn is_lit(&self, low: P, high: P) -> bool {
-        let Some(effects) = &self.effects else { return true };
-        let casts = &effects.light.casts;
-        let areas: Vec<Vec<P>> = casts
-            .iter()
-            .flat_map(|cast| cast.leaf.node().path.subpaths.iter().map(chords).collect::<Vec<_>>())
-            .collect();
-        let at = |k: usize, count: usize, axis: usize| {
-            low[axis] + (high[axis] - low[axis]) * (k as f64 + 0.5) / count as f64
-        };
-        let (columns, rows) = (16, 4);
-        let points =
-            (0..columns * rows).map(|k| [at(k % columns, columns, 0), at(k / columns, rows, 1)]);
-        let lit = points.filter(|&p| areas.iter().map(|area| turns(area, p)).sum::<i32>() != 0);
-        casts.is_empty() || 2 * lit.count() >= columns * rows
+        let mut effects = self.effects.iter().flat_map(|effects| [&effects.light, &effects.focus]);
+        effects.all(|state| state.has_half_of(low, high))
     }
 
     /// True when `m` is an area of an effect that is on, or a member of one.

@@ -1,4 +1,5 @@
-// The rule of the light of the camera: a text that the narrator says is lit in some part of that say.
+// The rule of the light and the focus of the camera: a text that the narrator says is not dark and not blurred
+// in some part of that say.
 import { expect, test } from "vitest";
 
 import {
@@ -43,7 +44,7 @@ async function findings(timeline: (valve: m.Mobject, pump: m.Mobject) => Timelin
     .map((d) => d.message);
 }
 
-test("a text that the narrator says and that is not lit is a warning", async () => {
+test("a text that the narrator says and that is dark is a warning", async () => {
   expect(
     await findings((valve, pump) => [
       paragraph({}, {}),
@@ -59,5 +60,21 @@ test("a text that the narrator says and that is not lit is a warning", async () 
       show`the light goes back``25%`((s) => s.play(m.Restore(s.camera.light))),
       say`The valve and the pump are good.`,
     ]),
-  ).toEqual(['the narrator says "pump", which is on the screen and not lit']);
+  ).toEqual(['the narrator says "pump", which is on the screen and dark or blurred']);
+});
+
+test("a text that the narrator says and that is blurred is a warning", async () => {
+  expect(
+    await findings((valve, pump) => [
+      paragraph({}, {}),
+      say`The valve is next to the pump.`,
+      show`the labels come in``25%`((s) => s.play(m.FadeIn(valve), m.FadeIn(pump))),
+      say`The valve opens.`,
+      show`the focus comes on the valve``25%`((s) => s.play(s.camera.autoFocus(valve))),
+      say`Then the pump starts.`,
+      say`The pump sends water to the valve.`,
+      show`the focus goes back``25%`((s) => s.play(m.Restore(s.camera.focus))),
+      say`The valve and the pump are good.`,
+    ]),
+  ).toEqual(['the narrator says "pump", which is on the screen and dark or blurred']);
 });
