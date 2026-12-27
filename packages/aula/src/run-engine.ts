@@ -1,4 +1,4 @@
-// The global of the open run, private to `@beff/aula` (ADR 18). The constructors of the
+// The global of the open run, private to `@beff/aula` (ADR 08). The constructors of the
 // authoring API are sync (ADR 08), so they cannot await the engine: `m.*` and the chapter code
 // that it runs read the open run here. Every other package gets the engine from its capabilities
 // bag (`getEngineMemoized` or `getEngine` of `aula-engine`).

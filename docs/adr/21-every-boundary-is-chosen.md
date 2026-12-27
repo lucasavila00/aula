@@ -1,23 +1,25 @@
-# ADR 21: Each boundary has a purpose
+# ADR 21: Each concept has one owner
 
-Give each concept one owner. A second implementation can disagree with the first, especially when the program saves what the browser plays.
+The build saves what the browser plays. A second copy of a rule can disagree with the first one.
 
-| Owner | Responsibility |
-| --- | --- |
-| Rust engine | Shared video logic, including layout, animation and timing. Rust gives the models control of [memory allocation](01-allocation-policy.md). |
-| Rust [site crate](../../crates/aula-site) | The files of a site and the voices. The command `aula build` is native code in the [runtime](../../crates/aula-runtime) (`checking/building.rs`): it reads and writes the files. |
-| Rust renderer | Turn drawing commands into pixels: native code in the [runtime](../../crates/aula-runtime), and the sampler as WebAssembly in the browser. The sampler also decides what the page loads, speaks and mixes ([`aula-stage`](../../crates/aula-stage)). [`aula-browser-voice`](../../crates/aula-browser-voice) has the voice of the page, in its own component. Each WebAssembly component exposes its interface through WIT. Generate the TypeScript bindings from WIT so callers use the same types. |
-| Rust command line | The commands, their options, the help and the argument errors ([`aula-command`](../../crates/aula-command)). The program reads its command line one time, with no JavaScript. JavaScript runs only the code of a project ([`packages/aula-cli/src/bare`](../../packages/aula-cli/src/bare)): `serve` does a step of a check, and `drawing` gives the scene of `aula draw`. |
-| Rust project | The folder with an `aula.json`: its modules, its types and the names of its files in the messages ([`project.rs`](../../crates/aula-runtime/src/project.rs)). |
-| Rust narration | A text to its speech and its times: the readings of the words, the tokens, the narrator's model, the places of the words and the files of the asset cache. It is native code in the [runtime](../../crates/aula-runtime), with the rules of [`aula-narration`](../../crates/aula-narration). JavaScript gives the written text of a video. The engine reads no word: it has the text as the author wrote it. A page gets the tokens and the length of each one from the build: it has the model, and no G2P. |
-| Rust check | The commands `aula check`, `aula timeline` and `aula preview`, and the check in `aula build`: the order of the steps, the model (each finding on its item, the notes, the times, the pace and the counts) and what a command prints of it. It is native code: [`aula-check`](../../crates/aula-check), and the [runtime](../../crates/aula-runtime), which asks JavaScript only for the steps that run the code of the project. The WebAssembly engine has no part of it: a page checks no video. |
-| Rust export | The command `aula export`: the check, the speech, the drawing, the sound, the captions, the files for ffmpeg and its arguments. It is native code: [`aula-check`](../../crates/aula-check) (`export`), and the [runtime](../../crates/aula-runtime), which is the only one that can start ffmpeg. |
-| Rust saved files | The commands `aula mix` and `aula narrate`, and the saved files of `aula build`: the speech of each sentence, the clock of each voice, the drawing, the final sounds, the times and the names of the files. It is native code in the [runtime](../../crates/aula-runtime) (`checking/saving.rs` and `narrating.rs`). `aula narrate` runs no JavaScript. |
-| Rust asset cache | The download, the check and the place of each hosted file: native code in the [runtime](../../crates/aula-runtime) (`hosted.rs`). The native voice gets its models in the same way. |
-| Rust highlighter | The colours of the source code of `m.Code`: native code in the [runtime](../../crates/aula-runtime) (`host.highlight`), so all the isolates of a command share the compiled grammars. `m.Code` gives the coloured lines to the engine, which draws them. |
-| Data that is not in a WIT file | A Rust type. `pnpm install` writes it as TypeScript with [`crates/aula-typescript`](../../crates/aula-typescript): [the build and play contract](../../crates/aula-contract), which also has the one reader of `aula.json`, the data of a site, and [the pages of aula-cloud](../../crates/aula-cloud-contract). A constant that both sides use comes from Rust in the same way. |
-| Core TypeScript packages | Bind the components, load modules and coordinate work on each platform. |
-| Authoring API and kits | Expose the synchronous script API and shared presentation through `@beff/aula` and `m`. Keep domain components and rules in kits. |
-| Shells | Connect the CLI and browser to [I/O capabilities](19-capabilities-are-io.md) at the entry point. |
+## Rust has the logic
 
-The [boundary test](../../packages/dev-scripts/test/boundary.test.ts) checks import directions. See the [contributor instructions](../../AGENTS.md) for package, test and documentation rules.
+- The logic of a video is in Rust: the layout, the animation, the times, the speech, the sound, the checks and the files of a site.
+- The commands are native code. **JavaScript runs only the code of a project**, on the authoring API: its videos, its theme and its rules.
+- The TypeScript core packages only bind the engine. The shells only connect I/O.
+
+## The engine stays WebAssembly
+
+The code of a video can come from other people. WebAssembly is the safety layer around the engine that this code calls: a crash, or too much memory, stays in it.
+
+aula's own work on data has no such layer. The voice, the drawing and the colours of `m.Code` are native code in a command.
+
+## A page
+
+- A page has small WebAssembly modules for the drawing and for the voice. It has no engine.
+- A page checks no video. It does not decide how a word sounds: the build gives it the sounds and their lengths.
+
+## Shared types
+
+- The engine has a WIT file, which is its whole interface. The TypeScript types come from it.
+- Other data that Rust and TypeScript share is a Rust type, and so is a constant. `pnpm install` [writes it as TypeScript](../../crates/aula-typescript).

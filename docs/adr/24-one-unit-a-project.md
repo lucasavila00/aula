@@ -1,17 +1,18 @@
-# ADR 24: A project is the one unit of aula, on a computer and in aula-cloud
+# ADR 24: A project is one folder with an `aula.json`, and it has all its files
 
-## Decision
+## The one unit
 
-A project is a folder with `aula.json`, with all its rules: its entry module, its theme, its language, its aula-cloud install (`cloud`), its kit and its videos. aula has no other name for it. In aula-cloud, one git repository is one project, with `aula.json` at its top. aula-cloud adds no shape of its own.
+A project is a folder with an `aula.json`. aula has no other unit, and no other name for it.
 
-| aula-cloud shows | It is |
-| --- | --- |
-| A project | One folder with `aula.json` |
-| Its playlists | Each playlist of an `AulaLibrary`, or the one `AulaPlaylist` |
-| A video | A video of a playlist, or the one `AulaVideo` of the project |
+In aula-cloud, one git repository is one project, with `aula.json` at its top. The web app shows the playlists and the videos of the project in the order of its entry module. aula-cloud adds no format of its own.
 
-The web app calls a branch other than `main` a **draft** ([ADR 31](31-cloud-git-owns-the-work.md)). It shows a project as its site shows it: its playlists and their videos, in the order of the entry module. The home page lists the projects.
+## All its files are in the folder
 
-## Why
+Each file that a video uses is in the folder of the `aula.json` or below it: a video, a chapter, shared code, a theme, a picture. So a person can copy or push the folder, and the build is the same.
 
-A project already has a format, a check (`aula check`) and a site (`aula build`). If aula-cloud had a different unit, it would need its own rules and its own view, and a project that works on a computer could fail in aula-cloud.
+- An import that leaves the folder is the error `import-outside`, in each command. So is an absolute path, and an import only for a type. No setting turns it off.
+- `entry` and `theme` of `aula.json` have the same rule (`bad-entry`).
+- aula reads the path as written: a symbolic link in the folder is a file of the folder. [aula-cloud refuses](45-files-of-the-cli-and-the-cloud.md) a link that leaves it.
+- A package of `package.json` is not a path, and the rule does not change it.
+
+One project has one language. Videos in two languages are two projects.

@@ -1,19 +1,13 @@
-# ADR 07: Spoken text is a say
+# ADR 07: Spoken text is a `say`
 
-## Context
+One kind of text has one form. So a word that later needs a reading does not change the form of its text.
 
-The narrator speaks the rows of a chapter, the heading of each chapter and the title of the video. One kind of text must have one form, so that a text that later needs a reading does not change its form.
+1. **Each text that the narrator speaks is a `say`:** a row of a chapter, the `heading` of `AulaChapter` and the `title` of `AulaVideo`. It takes no `${…}` other than `pronounce`, for a word that needs a reading:
 
-## Decision
+   ```ts
+   heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`
+   ```
 
-1. **Each text that the narrator speaks is a `say`.** A row, the `heading` of `AulaChapter` and the `title` of `AulaVideo` take only ``say`…` ``. A word that needs a reading gets `pronounce` in its `say`, in the same way in each place: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``.
-
-2. **A plain string is only for text that is never spoken.** Ids, the `title` of `AulaPlaylist` (text of the page), the `metaphor`, the notes of a `show`, the text of an `m.Text`, file paths and other metadata are plain strings.
-
-3. **A string where a `say` goes is an error with the fix.** The types do not accept it, so the check of the types finds it ([ADR 51](51-aula-checks-the-types.md)). At run time (plain JavaScript, or a type that was cast away), it is an error at the line of the call that names the fix: ``AulaChapter: write heading: say`…`, not a string``.
-
-4. **The rule for a new field of the API.** A field that the narrator speaks is a `SayTimelineItem`. A field that the narrator does not speak is a string. A field never takes both.
-
-## Consequences
-
-One form for all of the narration: the narration of a video is the `say` values of its source, and a search for ``say` `` finds each text that the narrator speaks. A text with no reading is a little longer to write (``say`Summary` `` and not `"Summary"`). A test or a tool that makes a spoken text from a value at run time cannot put it in a `say`: a `say` takes no `${…}` other than `pronounce`, so the source shows the words that the narrator speaks.
+2. **A plain string is only for text that is never spoken**, for example an id or the text of an `m.Text`.
+3. **A string where a `say` goes is an error with the fix.** The types do not accept it ([ADR 51](51-aula-checks-the-types.md)). At run time, it is an error at the line of the call.
+4. **A new field of the API takes one of the two, never both.** The narrator speaks it, or not.

@@ -121,7 +121,7 @@ fn name_from(cwd: &str, at: &str) -> String {
 ///
 /// # Errors
 ///
-/// `bad-aula-json` for a malformed file. `bad-entry` for the first module that is not in `folder` (ADR 58) or
+/// `bad-aula-json` for a malformed file. `bad-entry` for the first module that is not in `folder` (ADR 24) or
 /// does not exist, in the order entry, then theme.
 pub fn declared(
     cwd: &str,

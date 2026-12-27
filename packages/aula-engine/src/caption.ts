@@ -1,4 +1,4 @@
-// The caption at a second: the one TypeScript rule of the captions (ADR 14). The engine makes the
+// The caption at a second: the one TypeScript rule of the captions (ADR 13). The engine makes the
 // blocks (`video-chapter.captions`, crates/aula-engine/src/caption.rs); the player's caption line
 // and its transcript find the block and the word at the clock with this.
 import type { CaptionBlock } from "./generated/interfaces/aula-engine-engine.js";

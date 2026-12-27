@@ -17,7 +17,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<app>/mcp` | Each MCP client |
 | `<app>/.well-known/oauth-protected-resource/mcp`, `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | Each MCP client, which can keep the addresses that it read |
 | `<app>/callback` | The identity provider, where the operator registered it |
-| `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 62](../adr/62-a-video-loads-its-files-from-the-install.md)) |
+| `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 38](../adr/38-asset-host.md#with-aula-cloud-the-files-come-from-the-install)) |
 | `<app>/health` | The probes of the operator |
 
 ## Terms
@@ -77,7 +77,7 @@ For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
 ### With no sign-in
 
-`/` opens for anyone. In a [listed project](../adr/25-cloud-visibility.md#what-a-listed-project-opens), two more pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
+`/` opens for anyone. In a [listed project](../adr/25-cloud-visibility.md#a-public-project), two more pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
 
 ## Video links
 
