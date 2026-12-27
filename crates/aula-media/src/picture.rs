@@ -122,8 +122,8 @@ fn exif_orientation(data: &[u8]) -> Option<u16> {
     let u16_at = |b: &[u8], at| if little { le16(b, at) } else { be16(b, at) }.ok();
     let ifd = if little { le32(tiff, 4) } else { be32(tiff, 4) }.ok()? as usize;
     let ifd = tiff.get(ifd..)?;
-    let mut entries = ifd.get(2..)?.chunks_exact(12).take(u16_at(ifd, 0)?.into());
-    u16_at(entries.find(|entry| u16_at(entry, 0) == Some(0x0112))?, 8)
+    let mut entries = ifd.get(2..)?.as_chunks::<12>().0.iter().take(u16_at(ifd, 0)?.into());
+    u16_at(entries.find(|entry| u16_at(*entry, 0) == Some(0x0112))?, 8)
 }
 
 fn probe_jpeg(b: &[u8]) -> Found<'_> {
