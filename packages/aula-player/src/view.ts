@@ -217,7 +217,10 @@ export class Page implements View {
   /** The caption that the page asked for last, and the number of these questions: only the newest answer shows. */
   private askedCaption = "";
   private captions = 0;
-  /** The place of the caption above the seek bar: what it was measured for. */
+  /** The place of the caption, in CSS pixels: the top of its picture on the stage, and how far it goes up above the seek
+   * bar, with what that was measured for. */
+  private captionTop = 0;
+  private lift = 0;
   private lifted = "";
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
@@ -419,7 +422,7 @@ export class Page implements View {
     this.mute = find(this.box, ".mute", HTMLButtonElement);
     this.captionText = find(this.box, ".caption-text", HTMLElement);
     this.captionCanvas = document.createElement("canvas");
-    this.captionCanvas.className = "caption absolute left-0 w-full";
+    this.captionCanvas.className = "caption absolute top-0 left-0 w-full";
     this.captionCanvas.hidden = true;
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
@@ -924,19 +927,24 @@ export class Page implements View {
 
   /** Shows the caption of the latest text and the captions of the UI state: the paint worker makes its picture, as the
    * engine lays it out, and the hidden live region says its text. With the Highlight spoken word setting on (#1198), the
-   * word at the position is marked. While the controls show, the caption goes up above the seek bar. */
+   * word at the position is marked. While the controls show, the caption goes up above the seek bar. The text changes
+   * together with its picture, so the two cost one layout. A new mark costs none. */
   private paintCaption(): void {
     const { on, size } = setting(this.ui.state, "captions");
     const at = on ? this.captionNow : null;
     const lines = at == null ? null : this.transcribed[at.chapter]?.blocks[at.block]?.lines;
-    this.writes.text(this.captionText, lines?.join("\n") ?? "");
+    const text = lines?.join("\n") ?? "";
     const stage = this.stage.getBoundingClientRect();
-    // A hidden stage has no size: the caption waits until it shows.
-    if (stage.height <= 0) return;
+    // A hidden stage has no size: the picture waits until it shows.
+    if (stage.height <= 0) {
+      this.writes.text(this.captionText, text);
+      return;
+    }
     this.liftCaption(stage);
     if (at == null || lines == null) {
       this.askedCaption = "";
       this.captions += 1;
+      this.writes.text(this.captionText, "");
       this.writes.hidden(this.captionCanvas, true);
       return;
     }
@@ -948,23 +956,26 @@ export class Page implements View {
     const key = JSON.stringify([ask, this.loaded.get(at.chapter)]);
     if (key === this.askedCaption) return;
     this.askedCaption = key;
-    void this.showCaption(ask);
+    void this.showCaption(ask, text);
   }
 
-  /** Asks the paint worker for the caption `ask`, and shows it. It is as sharp as the screen, whatever the pixels of the
+  /** Asks the paint worker for the caption `ask`, and shows it with its text `text`. It is as sharp as the screen, whatever the pixels of the
    * picture. */
-  private async showCaption(ask: ToCaption): Promise<void> {
+  private async showCaption(ask: ToCaption, text: string): Promise<void> {
     const mine = ++this.captions;
     const caption = await this.renderer?.caption(ask);
     if (mine !== this.captions) return;
+    this.writes.text(this.captionText, text);
     this.writes.hidden(this.captionCanvas, caption == null);
     if (caption == null) return;
     const { image, top } = caption;
     const pixel = ask.cssHeight / ask.height;
-    this.writes.style(this.captionCanvas, "top", `${String(top * pixel)}px`);
+    this.captionTop = top * pixel;
+    this.placeCaption();
     this.writes.style(this.captionCanvas, "height", `${String(image.height * pixel)}px`);
-    this.captionCanvas.width = image.width;
-    this.captionCanvas.height = image.height;
+    // A write of the same size costs a layout too.
+    if (this.captionCanvas.width !== image.width) this.captionCanvas.width = image.width;
+    if (this.captionCanvas.height !== image.height) this.captionCanvas.height = image.height;
     this.captionCanvas.getContext("bitmaprenderer")?.transferFromImageBitmap(image);
   }
 
@@ -976,7 +987,13 @@ export class Page implements View {
     this.lifted = key;
     const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
     const lift = shown ? Math.max(0, stage.bottom - this.seekBar.getBoundingClientRect().top) : 0;
-    this.writes.style(this.captionCanvas, "transform", `translateY(${String(-Math.round(lift * ratio) / ratio)}px)`);
+    this.lift = Math.round(lift * ratio) / ratio;
+    this.placeCaption();
+  }
+
+  /** Puts the caption at its place. A transform costs no layout. */
+  private placeCaption(): void {
+    this.writes.style(this.captionCanvas, "transform", `translateY(${String(this.captionTop - this.lift)}px)`);
   }
 
   /** The caption of this frame (`captionAt`), or null. */
