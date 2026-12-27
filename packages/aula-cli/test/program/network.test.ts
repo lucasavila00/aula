@@ -144,9 +144,9 @@ test("the files of the voices come from the server of aula.json", { tags: ["prog
   expect(requests.length).toBeGreaterThan(0);
   for (const request of requests) expect(request).toMatch(/^GET \/aula-cdn\/\S+ aula $/);
 
-  // The environment variables of Node for a proxy.
+  // The environment variable of a proxy.
   await made.setCloud(PROXIED);
-  const proxied = await run(["check"], cold, { NODE_USE_ENV_PROXY: "1", HTTP_PROXY: server.url });
+  const proxied = await run(["check"], cold, { HTTP_PROXY: server.url });
   expect([proxied.code, proxied.stdout, proxied.stderr]).toEqual([0, CHECKED, ""]);
   expect(server.taken()).toEqual(requests.map((request) => request.replace("GET /", `GET ${PROXIED}/`)));
 });

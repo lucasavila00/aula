@@ -74,7 +74,6 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         let (mut host, output) = support::host(Folders::open([&folder]).expect("the folder opens"));
         host.cwd = folder.to_string_lossy().into_owned();
         host.variables.extend([
-            ("NODE_USE_ENV_PROXY".to_owned(), "1".to_owned()),
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
             ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
         ]);

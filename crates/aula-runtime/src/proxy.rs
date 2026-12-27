@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use reqwest::Url;
 
 /// The proxies of the requests to `http:` and to `https:`, and the hosts that need none.
-#[derive(Default)]
 pub struct Proxies {
     http: Option<Url>,
     https: Option<Url>,
@@ -23,11 +22,8 @@ struct Direct {
 }
 
 impl Proxies {
-    /// The proxies of `variables`: none without `NODE_USE_ENV_PROXY=1`.
+    /// The proxies of `variables`.
     pub fn new(variables: &BTreeMap<String, String>) -> Result<Self, String> {
-        if variables.get("NODE_USE_ENV_PROXY").is_none_or(|value| value != "1") {
-            return Ok(Self::default());
-        }
         // The name in lower case is first, also with an empty value.
         let value = |lower: &str, upper: &str| {
             let value = variables.get(lower).or_else(|| variables.get(upper));
