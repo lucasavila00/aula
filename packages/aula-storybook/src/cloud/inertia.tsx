@@ -49,7 +49,7 @@ export const done: Post = async (_action, _params, _body, options) => {
 
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
  * the page data; the page gets `storyCapabilities`, with `http` and `post`. */
-export function PageStory<P extends { readonly capabilities?: object | null | undefined }>({
+export function PageStory<P extends object>({
   component: Component,
   name,
   props,
