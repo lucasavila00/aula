@@ -322,18 +322,11 @@ test("no hand-written type mirrors a WIT type", () => {
   );
   const bad: string[] = [];
   const files = sources("packages").filter((f) => f.endsWith(".ts"));
-  const allClasses = new Set(files.flatMap((file) => classesOf(readFileSync(path.join(ROOT, file), "utf8"))));
   for (const file of files) {
     const text = readFileSync(path.join(ROOT, file), "utf8");
-    // A type that names a hand-written class (`type Mobject = MobjectClass;`, of the same file or
-    // imported under another name: `type Mobject as MobjectClass`) wraps the engine handle; it
-    // does not mirror the WIT type.
-    const classes = new Set([
-      ...classesOf(text),
-      ...[...text.matchAll(/\b([A-Z][A-Za-z0-9]*) as ([A-Z][A-Za-z0-9]*)\b/g)]
-        .filter((i) => allClasses.has(i[1] ?? ""))
-        .map((i) => i[2]),
-    ]);
+    // A type that names a hand-written class of the same file (`type Brace = BraceMobject;`) wraps the engine
+    // handle; it does not mirror the WIT type.
+    const classes = new Set<string | undefined>(classesOf(text));
     for (const m of text.matchAll(
       /^\s*(?:export\s+)?(?:declare\s+)?(?:type\s+([A-Z][A-Za-z0-9]*)\s*(?:<[^>]*>)?\s*=\s*([A-Za-z0-9]+;)?|interface\s+([A-Z][A-Za-z0-9]*)\b)/gm,
     )) {
