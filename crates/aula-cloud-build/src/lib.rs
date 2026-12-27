@@ -76,9 +76,8 @@
 //! So the folders that these commands write are in the folder of the repository: `dist`, `aula-thumbnails` and
 //! `aula-mix`. The runner removes what a commit has there.
 //!
-//! The files that come back are data of other people. The runner refuses a site that has a link, because the
-//! server would read the file behind it. It refuses a file of `aula mix` whose name is not the SHA-256 of its bytes: the
-//! server keeps these files for all its projects.
+//! Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
+//! name. So the runner takes the files as they are.
 //!
 //! ## The limits
 //!
@@ -159,7 +158,7 @@ pub struct Commit<'a> {
 /// The site of a commit, in the work folder.
 #[derive(Debug)]
 pub struct Site {
-    /// The folder of the site: only folders and files, with no link.
+    /// The folder of the site.
     pub folder: PathBuf,
     /// The metadata file. The thumbnail of each video is a file.
     pub metadata: BuildBuilt,
@@ -229,8 +228,6 @@ async fn site(
     steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
     let folder = repository.join(run::SITE);
-    let made = folder.clone();
-    work.blocking(move || run::only_files(&made)).await?;
     Ok(Site { folder, metadata, program, work: work.clone() })
 }
 

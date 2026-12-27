@@ -76,9 +76,8 @@ the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-th
 So the folders that these commands write are in the folder of the repository: `dist`, `aula-thumbnails` and
 `aula-mix`. The runner removes what a commit has there.
 
-The files that come back are data of other people. The runner refuses a site that has a link, because the
-server would read the file behind it. It refuses a file of `aula mix` whose name is not the SHA-256 of its bytes: the
-server keeps these files for all its projects.
+Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
+name. So the runner takes the files as they are.
 
 ### The limits
 

@@ -141,7 +141,8 @@ struct Folder<'a> {
 }
 
 impl Folder<'_> {
-    fn write(&mut self, name: String, bytes: &[u8]) -> Result<SavedFile, Failure> {
+    fn add(&mut self, bytes: &[u8]) -> Result<SavedFile, Failure> {
+        let name = file_name(bytes);
         if self.all.add(&name) {
             let path = self.path.join(&name);
             let failed = |error| Failure::of_file(&error, &format!("open '{}'", path.display()));
@@ -151,13 +152,9 @@ impl Folder<'_> {
         Ok(SavedFile { name, bytes: bytes.len() as u32 })
     }
 
-    fn add(&mut self, bytes: &[u8]) -> Result<SavedFile, Failure> {
-        self.write(file_name(bytes), bytes)
-    }
-
     fn scene(&mut self, Scene { bytes, pictures }: &Scene) -> Result<SavedScene, Failure> {
         let scene = self.add(&aula_scene::gzip(bytes))?;
-        let pictures = pictures.iter().map(|(name, bytes)| self.write(name.clone(), bytes));
+        let pictures = pictures.iter().map(|(_, bytes)| self.add(bytes));
         Ok(SavedScene { scene, pictures: pictures.collect::<Result<_, _>>()? })
     }
 }
@@ -530,4 +527,31 @@ impl Checking {
 
 fn narrated_line(done: usize, count: usize) -> String {
     format!("narrated {done}/{count} sentences")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Disk;
+
+    #[test]
+    fn a_saved_picture_has_the_sha_256_of_its_bytes_as_its_name() {
+        let temp = tempfile::tempdir().expect("a folder");
+        let mut folder = Folder {
+            files: &Disk::default(),
+            path: temp.path().to_owned(),
+            all: Names::default(),
+            own: Names::default(),
+        };
+        let pictures = vec![("logo".to_owned(), b"picture".to_vec())];
+        let saved = folder.scene(&Scene { bytes: b"scene".to_vec(), pictures }).expect("it saves");
+        let [picture] = &*saved.pictures else { panic!("{:?}", saved.pictures) };
+        assert_eq!(picture.name, file_name(b"picture"));
+        let names = [saved.scene.name, picture.name.clone()];
+        assert_eq!(folder.own.list, names);
+        for name in names {
+            assert_eq!(file_name(&std::fs::read(temp.path().join(&name)).expect("a file")), name);
+        }
+        assert_eq!(std::fs::read_dir(temp.path()).expect("a folder").count(), 2);
+    }
 }
