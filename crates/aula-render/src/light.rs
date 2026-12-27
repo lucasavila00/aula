@@ -109,14 +109,21 @@ fn soften(copies: &mut Vec<Small>, k: usize, left: f64, row: &mut Vec<u8>) {
     }
 }
 
-/// Puts `over` over the row `to`: `shares` of 256 of it.
-fn over_row(level: Level, to: &mut [u8], over: &[u8], shares: &[u16]) {
-    dispatch!(level, simd => over_row_(simd, to, over, shares));
+/// `x` times `y` / 255.
+#[inline(always)]
+fn times(x: u8, y: u8) -> u8 {
+    let t = u16::from(x) * u16::from(y) + 128;
+    ((t + (t >> 8)) >> 8) as u8
+}
+
+/// Lays the row `over`, whose colours are times their opacity, over `to`. `keep` is what stays of `to`.
+fn lay_row(level: Level, to: &mut [u8], over: &[u8], keep: &[u8]) {
+    dispatch!(level, simd => lay_row_(simd, to, over, keep));
 }
 #[simd]
-fn over_row_<S: Simd>(_: S, to: &mut [u8], over: &[u8], shares: &[u16]) {
-    for ((to, over), share) in to.iter_mut().zip(over).zip(shares) {
-        *to = lerp(*to, *over, *share);
+fn lay_row_<S: Simd>(_: S, to: &mut [u8], over: &[u8], keep: &[u8]) {
+    for ((to, over), keep) in to.iter_mut().zip(over).zip(keep) {
+        *to = over + times(*to, *keep);
     }
 }
 
@@ -131,12 +138,11 @@ pub(crate) struct Light {
     /// A row of the mask at two times its size, and the next one.
     row: Vec<u8>,
     next: Vec<u8>,
-    /// The colour of the light on a row of the picture.
-    color: Vec<u8>,
     /// For each pixel of a row of the picture, its place in `row`.
     columns: Vec<usize>,
-    /// How much of the colour each byte of a row of the picture gets, in 1/256.
-    shares: Vec<u16>,
+    /// The light on a row of the picture, its colours times their opacity, and what stays of the picture below it.
+    over: Vec<u8>,
+    keep: Vec<u8>,
 }
 
 impl Light {
@@ -197,17 +203,17 @@ impl Light {
     ) {
         let level = Level::new();
         let height = picture.len() / 4 / width;
-        self.color.clear();
-        self.color.extend([r, g, b, 255].iter().cycle().take(4 * width));
-        self.shares.resize(4 * width, 0);
-        // How much of the colour each value of the mask gives.
-        let part: [u16; 256] = std::array::from_fn(|mask| {
-            (strength * 256.0 * (1.0 - mask as f64 / 255.0)).round() as u16
+        self.over.resize(4 * width, 0);
+        self.keep.resize(4 * width, 0);
+        // What each value of the mask gives.
+        let pixels: [_; 256] = std::array::from_fn(|mask| {
+            let share = (strength * (255 - mask) as f64).round() as u8;
+            ([r, g, b, 255].map(|channel| times(channel, share)), [255 - share; 4])
         });
         let columns = |x: usize| (2 * x + 1) * self.mask.width / width;
         self.columns.clear();
         self.columns.extend((0..width).map(columns));
-        // The shares of a row are those of the row before it when the mask is the same: outside the areas.
+        // The light on a row is that on the row before it when the mask is the same: outside the areas.
         self.row.clear();
         let mut last = usize::MAX;
         for (y, line) in picture.chunks_exact_mut(4 * width).enumerate() {
@@ -217,13 +223,14 @@ impl Light {
                 self.mask.doubled(row as isize, &mut self.next);
                 if self.next != self.row {
                     std::mem::swap(&mut self.next, &mut self.row);
-                    let shares = self.shares.as_chunks_mut::<4>().0;
-                    for (shares, &column) in shares.iter_mut().zip(&self.columns) {
-                        *shares = [part[usize::from(self.row[column])]; 4];
+                    let over = self.over.as_chunks_mut::<4>().0.iter_mut();
+                    let keep = self.keep.as_chunks_mut::<4>().0.iter_mut();
+                    for ((over, keep), &column) in over.zip(keep).zip(&self.columns) {
+                        (*over, *keep) = pixels[usize::from(self.row[column])];
                     }
                 }
             }
-            over_row(level, line, &self.color, &self.shares);
+            lay_row(level, line, &self.over, &self.keep);
         }
     }
 }
