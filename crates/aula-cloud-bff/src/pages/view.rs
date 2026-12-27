@@ -4,12 +4,13 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, PageHead, ProjectHead,
-    ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos, TopBarAbout,
-    TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath,
+    PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
+    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::activity::platform;
-use aula_cloud_store::projects::{Address, Project, ProjectId, Unarchived};
+use aula_cloud_store::orgs::{Org, OrgAddress};
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::{iso, time_of};
@@ -18,17 +19,19 @@ use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 
+use super::Stranger;
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
+use crate::levels::Member;
 use crate::projects::Closed;
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// What a request reads first: who asks.
+/// What a request reads first: who asks, in which organization.
 pub struct View {
     pub server: Arc<Server>,
-    pub person: Person,
+    pub member: Member,
 }
 
 /// The head of a page with the title `parts`: the name of the thing first, then the project.
@@ -43,23 +46,33 @@ pub fn missing(message: impl Into<String>) -> Reply {
 }
 
 /// The path of the pages of a project, at its main address.
-pub fn path_of(address: &Address) -> ProjectPath {
-    ProjectPath { address: address.to_string() }
+pub fn path_of(project: &Project) -> ProjectPath {
+    ProjectPath { org: project.org.to_string(), address: project.address.to_string() }
 }
 
-/// The link of the home page.
-pub fn home() -> String {
-    aula_cloud_contract::VIDEOS.href(&(), &())
+/// The path of the pages of an organization.
+pub fn path_of_org(org: &OrgAddress) -> OrgPath {
+    OrgPath { org: org.to_string() }
+}
+
+/// The link of the page of the organizations of a person.
+pub fn root() -> String {
+    ORGS.href(&(), &())
+}
+
+/// The link of the home page of an organization.
+pub fn home(org: &OrgAddress) -> String {
+    aula_cloud_contract::VIDEOS.href(&path_of_org(org), &())
 }
 
 /// The link of a project.
-pub fn project_href(address: &Address) -> String {
-    aula_cloud_contract::PROJECT.href(&path_of(address), &())
+pub fn project_href(project: &Project) -> String {
+    aula_cloud_contract::PROJECT.href(&path_of(project), &())
 }
 
 /// The link of the drafts of a project.
-pub fn drafts_href(address: &Address) -> String {
-    aula_cloud_contract::DRAFTS.href(&path_of(address), &())
+pub fn drafts_href(project: &Project) -> String {
+    aula_cloud_contract::DRAFTS.href(&path_of(project), &())
 }
 
 /// A time of git as the web app reads it.
@@ -91,15 +104,28 @@ pub fn version_of(version: &VersionRow) -> aula_cloud_contract::Version {
     }
 }
 
-/// The top bar of a page below `up`, of a project that is not archived. `person` is `None` with no sign-in.
-fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> TopBarData {
+/// Whose top bar it is.
+enum BarOf<'a> {
+    Member(&'a Member),
+    /// The page of an organization, or of none, for a person who is not a member, or with no sign-in.
+    Stranger(Option<&'a Org>, Option<&'a Person>),
+}
+
+/// The top bar of a page below `up`, of a project that is not archived.
+fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
     let web_app = &server.web_app;
+    let (member, org, person) = match of {
+        BarOf::Member(member) => (Some(*member), Some(&member.org), Some(&member.person)),
+        BarOf::Stranger(org, person) => (None, *org, *person),
+    };
     TopBarData {
-        home: home(),
+        org: member.map(|member| member.org.address.to_string()),
+        home: org.map_or_else(root, |org| home(&org.address)),
         up,
         draft: None,
         user: person.map(|person| person.email.clone()),
-        level: person.map(|person| person.level),
+        level: member.map(|member| member.level),
+        narration_urls: member.is_some_and(|member| member.makes_narration_urls),
         code_mode: person.is_some_and(|person| person.code_mode),
         show_archived: person.is_some_and(|person| person.show_archived),
         archived: false,
@@ -116,40 +142,48 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
 }
 
 /// The top bar of a page below the list of the projects: a tab of a project, or an error.
-pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
-    bar_of(server, Some(person), Some(TopBarUp { project: None, href: home(), level: None }))
+pub fn bar_below_projects(server: &Server, member: &Member) -> TopBarData {
+    let up = TopBarUp { project: None, href: home(&member.org.address), level: None };
+    bar_of(server, &BarOf::Member(member), Some(up))
 }
 
-/// The top bar of a page for anyone: it names nothing of the install.
-pub fn bar_of_stranger(server: &Server) -> TopBarData {
-    bar_of(server, None, None)
+/// The top bar of a page of an organization for anyone.
+pub fn bar_of_stranger(server: &Server, Stranger { org, person }: &Stranger) -> TopBarData {
+    bar_of(server, &BarOf::Stranger(Some(org), person.as_ref()), None)
+}
+
+/// The top bar of a page of no organization.
+pub fn bar_of_no_org(server: &Server, person: Option<&Person>) -> TopBarData {
+    bar_of(server, &BarOf::Stranger(None, person), None)
 }
 
 impl View {
     /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
-        let found = self.server.readable(address, self.person.in_web_app()).await?;
+        let found = self.server.readable(address, &self.member.in_web_app()).await?;
         found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }
 
     /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
     /// archived.
     pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
-        let found = self.server.unarchived(address, self.person.in_web_app()).await?;
+        let found = self.server.unarchived(address, &self.member.in_web_app()).await?;
         found.map_err(|closed| match closed {
             Closed::Archived => failure(StatusCode::FORBIDDEN, closed.why(address)),
             Closed::Missing => missing(closed.why(address)),
         })
     }
 
-    /// The top bar of a page of all the projects.
+    /// The top bar of a page of all the projects. It is below the organizations of the person when people make them.
     pub fn bar_of_home(&self) -> TopBarData {
-        bar_of(&self.server, Some(&self.person), None)
+        let can_create = self.server.settings.can_create_orgs;
+        let up = can_create.then(|| TopBarUp { project: None, href: root(), level: None });
+        bar_of(&self.server, &BarOf::Member(&self.member), up)
     }
 
     /// The top bar of a tab of a project.
     pub fn bar_of_project(&self, project: &Project) -> TopBarData {
-        let bar = bar_below_projects(&self.server, &self.person);
+        let bar = bar_below_projects(&self.server, &self.member);
         TopBarData { archived: project.archived.is_some(), ..bar }
     }
 
@@ -160,16 +194,26 @@ impl View {
 
     /// The top bar of a page below `level`, which is in a project.
     pub fn bar_in_level(&self, project: &Project, level: TopBarLevel) -> TopBarData {
-        self.bar_up(project, project_href(&project.address), Some(level))
+        self.bar_up(project, project_href(project), Some(level))
     }
 
     fn bar_up(&self, project: &Project, href: String, level: Option<TopBarLevel>) -> TopBarData {
         let up = TopBarUp { project: Some(project.name.clone()), href, level };
-        let bar = bar_of(&self.server, Some(&self.person), Some(up));
+        let bar = bar_of(&self.server, &BarOf::Member(&self.member), Some(up));
         TopBarData { archived: project.archived.is_some(), ..bar }
     }
 
-    /// The URL of the MCP server of the app.
+    /// The path of the pages of the organization.
+    pub fn org(&self) -> OrgPath {
+        path_of_org(&self.member.org.address)
+    }
+
+    /// The URL of the organization.
+    pub fn url(&self) -> String {
+        format!("{}{}", self.server.settings.app_url.url, home(&self.member.org.address))
+    }
+
+    /// The URL of the MCP server.
     pub fn connector(&self) -> String {
         format!("{}{}", self.server.settings.app_url.url, MCP.href(&()))
     }
@@ -187,9 +231,10 @@ impl View {
 
     /// The row of a build of a project in a list.
     pub fn row_of(project: &Project, build: &Build) -> BuildRow {
-        let Project { address, name, .. } = project;
+        let Project { org, address, name, .. } = project;
         BuildRow {
-            id: build.name(address),
+            id: build.name(&project.path()),
+            org: org.to_string(),
             address: address.to_string(),
             project_name: name.clone(),
             branch: build.branch.clone(),
@@ -270,43 +315,44 @@ impl Server {
     }
 
     /// The link of the page of a draft.
-    pub fn draft_link(&self, address: &Address, branch: &str) -> String {
-        format!("{}{}", self.settings.app_url.url, draft_href(address, branch))
+    pub fn draft_link(&self, project: &Project, branch: &str) -> String {
+        format!("{}{}", self.settings.app_url.url, draft_href(project, branch))
     }
 
-    /// `videos` of the build `passed` of the project at `address`, with the links of the commit.
+    /// `videos` of the build `passed` of `project`, with the links of the commit.
     pub fn commit_videos<'a>(
         &self,
-        address: &Address,
+        project: &Project,
         Passed { build, id, .. }: &Passed,
         videos: impl IntoIterator<Item = &'a SiteVideo>,
     ) -> Vec<Video> {
         let video = |video: &SiteVideo| {
             video_of(
                 video,
-                self.commit_link(address, &build.commit, &video.id),
-                still_url(id, video),
+                self.commit_link(project, &build.commit, &video.id),
+                still_url(project, id, video),
             )
         };
         videos.into_iter().map(video).collect()
     }
 
-    /// `videos` of the published build `published`, with their links.
+    /// `videos` of the published build `published` of `project`, with their links.
     pub fn published_videos<'a>(
         &self,
+        project: &Project,
         Passed { id, .. }: &Passed,
         videos: impl IntoIterator<Item = &'a SiteVideo>,
     ) -> Vec<Video> {
         let video = |video: &SiteVideo| {
-            video_of(video, self.watch_link(&video.link_id), still_url(id, video))
+            video_of(video, self.watch_link(project, &video.link_id), still_url(project, id, video))
         };
         videos.into_iter().map(video).collect()
     }
 
-    /// The videos of a build of the project at `address`, for the tab Videos.
-    pub fn tab_videos(&self, address: &Address, Passed { build, id, site }: &Passed) -> TabVideos {
+    /// The videos of a build of `project`, for the tab Videos.
+    pub fn tab_videos(&self, project: &Project, Passed { build, id, site }: &Passed) -> TabVideos {
         let videos = site.videos.iter().map(|video| {
-            let link = self.commit_link(address, &build.commit, &video.id);
+            let link = self.commit_link(project, &build.commit, &video.id);
             let chapters = video.chapters.iter().map(|chapter| TabChapter {
                 id: chapter.id.clone(),
                 heading: chapter.heading.clone(),
@@ -316,7 +362,7 @@ impl Server {
             TabVideo {
                 chapters: chapters.collect(),
                 seconds: video.seconds,
-                still: still_url(id, video),
+                still: still_url(project, id, video),
                 id: video.id.clone(),
                 title: video.title.clone(),
                 link,
@@ -346,16 +392,18 @@ pub fn info(site: &SiteFile) -> Info {
     Info { aula: site.aula.clone(), voices }
 }
 
-/// The URL of the picture of `video` of the site with the hash `site`, for a person.
-fn still_url(site: &str, video: &SiteVideo) -> String {
+/// The URL of the picture of `video` of the site of `project` with the hash `site`, for a person.
+fn still_url(project: &Project, site: &str, video: &SiteVideo) -> String {
+    let org = project.org.to_string();
     let path = format!("{}/{}", video.id, video.picture);
-    SITE_FILE.href(&SiteFilePath { site: site.to_owned(), path })
+    SITE_FILE.href(&SiteFilePath { org, site: site.to_owned(), path })
 }
 
-/// The URL of the picture of the published video `video` of the site with the hash `site`, for anyone.
-pub fn open_still_url(site: &str, video: &SiteVideo) -> String {
+/// The URL of the picture of the published video `video` of the site of `project` with the hash `site`, for anyone.
+pub fn open_still_url(project: &Project, site: &str, video: &SiteVideo) -> String {
+    let org = project.org.to_string();
     let (link_id, path) = (video.link_id.clone(), video.picture.clone());
-    WATCH_FILE.href(&LinkFilePath { link_id, site: site.to_owned(), path })
+    WATCH_FILE.href(&LinkFilePath { org, link_id, site: site.to_owned(), path })
 }
 
 /// The video `video` of a site, for a page that has its link and the URL `still` of its picture.

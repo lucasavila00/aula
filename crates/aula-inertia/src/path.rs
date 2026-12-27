@@ -26,11 +26,6 @@ impl Params {
         self.0.iter().find(|(own, _)| *own == name).map(|(_, text)| &**text)
     }
 
-    /// No parameters.
-    pub(crate) const fn none() -> Self {
-        Self(Vec::new())
-    }
-
     /// The same parameters, with the text `text` for `name`.
     pub(crate) fn with(mut self, name: &str, text: String) -> Self {
         self.0.iter_mut().filter(|(own, _)| *own == name).for_each(|own| own.1.clone_from(&text));
@@ -112,24 +107,29 @@ impl<P: DeserializeOwned, S, T, W> Page<P, S, T, W> {
     }
 }
 
-/// An action: its path, the type of its body, and who can ask.
-pub struct Action<B, W> {
-    pub(crate) path: &'static str,
+/// An action: its path, the types of its path parameters and of its body, and who can ask.
+pub struct Action<P, B, W> {
+    pub(crate) path: Path<P>,
     pub(crate) who: W,
     body: PhantomData<fn() -> B>,
 }
 
-impl<B, W> Action<B, W> {
-    /// The action at `path`, which has only fixed segments, for `who`.
+impl<P, B, W> Action<P, B, W> {
+    /// The action at `path` for `who`.
     #[must_use]
     pub const fn new(path: &'static str, who: W) -> Self {
-        Self { path, who, body: PhantomData }
+        Self { path: Path::new(path), who, body: PhantomData }
     }
+}
 
-    /// The path of the action.
-    #[must_use]
-    pub const fn path(&self) -> &'static str {
-        self.path
+impl<P: Serialize, B, W> Action<P, B, W> {
+    /// The link of the action.
+    ///
+    /// # Panics
+    ///
+    /// When `params` has no value for a parameter of the path.
+    pub fn href(&self, params: &P) -> String {
+        self.path.href(params)
     }
 }
 

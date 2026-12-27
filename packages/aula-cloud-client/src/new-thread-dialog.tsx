@@ -10,6 +10,7 @@ import { type Field, ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewThreadDialog({
   capabilities,
+  org,
   address,
   branch,
   place,
@@ -18,6 +19,7 @@ export function NewThreadDialog({
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly org: string;
   readonly address: string;
   readonly branch: string;
   /** The line that says where in the video the person was. */
@@ -28,7 +30,7 @@ export function NewThreadDialog({
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const { url } = usePage();
-  const start = useAction(capabilities, "/actions/thread/start");
+  const start = useAction(capabilities, "/{org}/actions/thread/start", { org });
   return (
     <ReasonDialog
       title="New comment"

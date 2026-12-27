@@ -17,6 +17,7 @@ use crate::answer::{Failure, text};
 use crate::git_build::GitBuild;
 use crate::issuer::Discovery;
 use crate::memory::Memory;
+use crate::orgs::SetOrgs;
 use crate::pages::WebApp;
 use crate::routes::Routes;
 use crate::settings::Settings;
@@ -27,6 +28,8 @@ pub struct Server {
     pub settings: Settings,
     /// The database and the bucket.
     pub store: Store,
+    /// The organizations that the settings file names.
+    pub orgs: SetOrgs,
     /// The JSON files of the builds that it read.
     pub memory: Memory,
     /// The git + build server.
@@ -57,6 +60,7 @@ impl Server {
             contract: aula_cloud_s2s_contract::contract(),
         };
         Ok(Arc::new(Self {
+            orgs: SetOrgs::open(&store, &settings).await?,
             settings,
             store,
             memory: Memory::default(),

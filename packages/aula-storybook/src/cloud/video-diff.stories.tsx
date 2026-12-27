@@ -34,7 +34,7 @@ type Story = StoryObj<typeof meta>;
 const fromDraft: VideoDiffProps["from"] = {
   kind: "draft",
   name: branchChanges.name,
-  href: "/projects/demo-videos/drafts/feature/add-docs",
+  href: "/acme/projects/demo-videos/drafts/feature/add-docs",
 };
 
 export const OneVideo: Story = { args: changesOf(branchChanges, 0, fromDraft) };
@@ -43,6 +43,6 @@ export const OfVersion: Story = {
   args: changesOf(versionTypicalWriter, 0, {
     kind: "version",
     name: "version 4",
-    href: "/projects/demo-videos/history/4",
+    href: "/acme/projects/demo-videos/history/4",
   }),
 };

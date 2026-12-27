@@ -32,7 +32,7 @@ async fn the_code_of_a_project() {
     let second = install.commit(DRAFT, "second").await;
 
     // The root folder, a folder, and the README below its entries.
-    let code = async |rest: &str| install.page(&format!("/projects/finance/{rest}")).await.1;
+    let code = async |rest: &str| install.page(&format!("/acme/projects/finance/{rest}")).await.1;
     let root = code("tree").await;
     let branches = json!([
         { "name": "ana/bonds", "commit": first },
@@ -53,7 +53,7 @@ async fn the_code_of_a_project() {
     let entry = |name: &str, kind: &str| json!({ "name": name, "kind": kind });
     let entries = [entry("docs", "tree"), entry("videos", "tree"), entry("README.md", "blob")];
     assert_eq!(root["tree"]["folder"], json!(entries));
-    let raw = |commit: &str, path: &str| format!("/projects/finance/raw/{commit}/{path}");
+    let raw = |commit: &str, path: &str| format!("/acme/projects/finance/raw/{commit}/{path}");
     let readme =
         |url: String| json!({ "kind": "text", "text": "# Finance\n", "size": 10, "url": url });
     assert_eq!(root["file"], readme(raw(&main, "README.md")));
@@ -130,7 +130,7 @@ async fn the_code_of_a_project() {
     // again, and the answer leaves them out.
     let again = async |page: &str, key: &str| {
         install.calls.lock().unwrap().clear();
-        let path = format!("/projects/finance/{page}");
+        let path = format!("/acme/projects/finance/{page}");
         let keeps = [
             ("cookie", "aula-session=ana"),
             ("x-inertia", "true"),

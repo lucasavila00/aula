@@ -29,7 +29,7 @@ import {
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
-import { programSpeech, savedSentences } from "./program-voice.ts";
+import { predictedWords, programSpeech, savedSentences } from "./program-voice.ts";
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {
@@ -62,6 +62,8 @@ const QUIET = 10 ** (-60 / 20);
  * crates/aula-script/src/pace.rs). */
 const LEAD = 0.15 * RATE;
 const TRAIL = 0.2 * RATE;
+/** The seconds between two sentences of the default theme (`sentencePauseSeconds`), from sound to sound. */
+const PAUSE = 1;
 /** Samples of a frame of the model. */
 const HOP = 300;
 
@@ -129,21 +131,24 @@ test.for(["en", "pt-BR", "es"] as const)(
       SENTENCES[language].map((plain) => cueOf([plain])),
     );
     const saved = await savedSentences(language, SENTENCES[language]);
+    // One more sentence: its start gives the end of the last one.
+    const predicted = await predictedWords(language, [...SENTENCES[language], "Um."]);
     const voice = await plainVoice(language);
     for (const [i, plain] of SENTENCES[language].entries()) {
       const sentence = { words: plain.split(" "), plain };
       const speech = await speak(sentence);
-      const { samples, sound, tokens, frames, predicted } =
-        saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
+      const { samples, sound, tokens, frames } = saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
       expect(speech.samples).toHaveLength(samples);
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
       // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in
       // both, but its time counts from the start of the sound: the measured start and the predicted one differ by at
-      // most 0.05 s in these sentences.
-      expect(Math.abs(samples - predicted.samples) / RATE).toBeLessThanOrEqual(0.2);
-      expect(speech.words).toHaveLength(predicted.words.length);
-      for (const [word, at] of speech.words.entries())
-        expect(Math.abs(at - (predicted.words[word] ?? 0)) / RATE).toBeLessThanOrEqual(0.06);
+      // most 0.05 s in these sentences. The predicted times are those of frames, so they add 0.017 s at most.
+      const [starts = [], [next = 0] = []] = predicted.slice(i);
+      const [start = 0] = starts;
+      expect(Math.abs((samples - LEAD - TRAIL) / RATE + PAUSE - (next - start))).toBeLessThanOrEqual(0.2);
+      expect(speech.words).toHaveLength(starts.length);
+      for (const [word, at] of starts.entries())
+        expect(Math.abs(((speech.words[word] ?? 0) - LEAD) / RATE - (at - start))).toBeLessThanOrEqual(0.07);
       // All the audio of the model: a sound from its first sample to its last one has all of it between the margins.
       const length = frames.reduce((sum, count) => sum + count, 0) * HOP;
       const whole = voice.speak(Uint32Array.from([0, length, ...tokens, ...frames]));

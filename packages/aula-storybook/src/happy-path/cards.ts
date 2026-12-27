@@ -13,11 +13,11 @@ const published = (video: string, title: string): Card => ({
 export const card: Card = published(VIDEO, VIDEO_TITLE);
 export const otherCard: Card = published("compound-interest", "How Interest Compounds");
 
-const link = `${APP}/projects/${ADDRESS}/commit/${HEAD}/videos/${VIDEO}`;
+const link = `${APP}/acme/projects/${ADDRESS}/commit/${HEAD}/videos/${VIDEO}`;
 export const cardDraft: Card = {
   kind: "commit",
   link,
-  page: `${APP}/projects/${ADDRESS}/drafts/${BRANCH}`,
+  page: `${APP}/acme/projects/${ADDRESS}/drafts/${BRANCH}`,
   title: VIDEO_TITLE,
   address: ADDRESS,
   projectName: PROJECT_NAME,

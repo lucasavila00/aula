@@ -117,10 +117,12 @@ function blockLocation(location: CodeLocation): ArtifactsRepoLocation {
 /** The code browser of a project, at the ref and the path of the URL of the page. */
 export function CodeBrowser({
   capabilities,
+  org,
   address,
   data,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly org: string;
   readonly address: string;
   readonly data: CodeData;
 }) {
@@ -134,11 +136,11 @@ export function CodeBrowser({
     commitsTab: branches.some(({ name }) => name === location.ref),
     onLocationChange: (next, details) => {
       if (next == null) return;
-      navigate(capabilities, codeLink(address, next), { preserveState: true, replace: details.replace });
+      navigate(capabilities, codeLink({ org, address }, next), { preserveState: true, replace: details.replace });
     },
     getHref: (next) => {
-      if (next == null) return cloudApp.href({ to: "/projects/{address}", params: { address } });
-      return cloudApp.href(codeLink(address, next));
+      if (next == null) return cloudApp.href({ to: "/{org}/projects/{address}", params: { org, address } });
+      return cloudApp.href(codeLink({ org, address }, next));
     },
   };
   // The block has no prop for the layout of one repository: the provider takes the props and

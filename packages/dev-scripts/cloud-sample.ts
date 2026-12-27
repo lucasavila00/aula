@@ -19,6 +19,8 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const APP = "http://localhost:8787";
+/** The organization of compose.yaml. */
+const ORG = `${APP}/acme`;
 const PROJECT = "aula-sample";
 const BRANCH = "sample";
 /** The videos of the sample. The id is also the folder. */
@@ -231,7 +233,7 @@ function pushSample(remote: string): void {
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_COUNT: "3",
-    GIT_CONFIG_KEY_0: `http.${APP}/git/.extraHeader`,
+    GIT_CONFIG_KEY_0: `http.${ORG}/git/.extraHeader`,
     GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
     GIT_CONFIG_KEY_1: "user.name",
     GIT_CONFIG_VALUE_1: ALICE.username,
@@ -242,7 +244,7 @@ function pushSample(remote: string): void {
   git("init", "--quiet", "--initial-branch", BRANCH);
   git("add", ".");
   git("commit", "--quiet", "--message", "Sample videos");
-  git("push", "--quiet", `${APP}/git/${PROJECT}.git`, BRANCH);
+  git("push", "--quiet", `${ORG}/git/${PROJECT}.git`, BRANCH);
 }
 
 await appIsReady();
@@ -251,7 +253,9 @@ let sample = await sampleOf(access);
 // A project of one line has no commit: an earlier run stopped before its push.
 if (sample == null || !sample.includes("\n")) {
   console.log("Making the sample.");
-  pushSample(await tool(access, "remote", { address: PROJECT, ...(sample == null ? { name: "Sample" } : {}) }));
+  pushSample(
+    await tool(access, "remote", { address: `acme/${PROJECT}`, ...(sample == null ? { name: "Sample" } : {}) }),
+  );
   sample = await sampleOf(access);
 }
 let commit = commitOf(sample ?? "");

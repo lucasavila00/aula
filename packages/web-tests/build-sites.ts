@@ -49,6 +49,8 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   offline: ["offline", "prebuilt", "hosted"],
   // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
   cloud: ["fixtures", "pages"],
+  // Only for the voice files, which its build puts in the asset cache.
+  "one-vm": ["base"],
   "cloud-app": ["hosted"],
 };
 

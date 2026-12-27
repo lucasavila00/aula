@@ -173,7 +173,7 @@ aula_inertia::routes! {
 
         action "/actions/draft/publish" => PUBLISH(body: PublishDraft);
         action "/actions/job/retry" => RETRY(body: RetryJob);
-        action "/actions/leave" => LEAVE(body: Leave);
+        action "/{project}/actions/leave" => LEAVE(path: Remote, body: Leave);
 
         get | post "/git/{project}" => REMOTE(path: Remote);
     }
@@ -417,7 +417,7 @@ fn a_table_has_the_data_of_its_rows() {
     assert_eq!(rows.collect::<Vec<_>>(), expected);
 
     assert!(is_page("/projects/demo/drafts/a/b"));
-    assert!(!is_page("/git/demo") && !is_page("/actions/leave") && !is_page("/none"));
+    assert!(!is_page("/git/demo") && !is_page("/demo/actions/leave") && !is_page("/none"));
     assert_eq!(cache("/files/a"), Cache::CdnAndBrowser);
     for path in ["/", "/git/demo", "/none"] {
         assert_eq!(cache(path), Cache::Nobody, "{path}");
@@ -433,7 +433,7 @@ fn a_table_has_the_data_of_its_rows() {
         "/projects/{project}/jobs/{commit}/{kind}/{n} Job Job ()",
         "/actions/draft/publish PublishDraft",
         "/actions/job/retry RetryJob",
-        "/actions/leave Leave",
+        "/{project}/actions/leave Leave",
     ];
     assert_eq!(client.0, expected);
 }

@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT person AS \"person: PersonId\", subject, email, code_mode, show_archived, upstream,\n                 EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS \"age!\",\n                 CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown\n               FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person\n               WHERE sign_ins.id = $1 AND issuer = $2 AND confirmed_at > now() - interval '90 days'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "person: PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "identities",
+            "name": "person"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "code_mode",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "code_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "show_archived",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "show_archived"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "upstream",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "upstream"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "unknown",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "f5f77bb8942297c83a4288a0bea345f7870c4de07fe60169fa1114bf4a4ba440"
+}

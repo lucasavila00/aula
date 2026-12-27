@@ -182,10 +182,13 @@
 //! A command first gets the model files that it needs, as each other hosted file.
 //!
 //! The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-//! not: `aula-speech/`, `aula-measured/` and `aula-times/`. `aula-results` cleans these folders.
+//! not: `aula-speech/` and `aula-measured/`. `aula-results` cleans these folders.
 //! Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
 //! (`src/results.rs`). So the asset cache must be on a file system with locks.
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
+//!
+//! `aula check` needs no sound: the voice predicts the time of each sentence. `Kept` has these times in memory (`src/times.rs`), so
+//! the next command of the same process predicts only the new sentences. A new process predicts them all again.
 //!
 //! All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 //! the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
@@ -352,6 +355,7 @@ mod results;
 mod run;
 mod runner;
 mod speech_server;
+mod times;
 mod types;
 mod update;
 mod voice;

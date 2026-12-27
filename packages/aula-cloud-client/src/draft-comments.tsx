@@ -30,12 +30,12 @@ const DIALOGS: Record<Writing, { readonly title: string; readonly label: string;
 /** The dialog that writes in a thread, and the function that opens it. */
 function useWriting(
   capabilities: Capabilities<CloudInertiaCapability>,
-  { address, branch }: Pick<BranchProps, "address" | "branch">,
+  { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   /** What gets the focus when the button of the dialog is not on the page any more. */
   instead: () => HTMLElement | null | undefined,
 ) {
   const { url } = usePage();
-  const write = useAction(capabilities, "/actions/thread/write");
+  const write = useAction(capabilities, "/{org}/actions/thread/write", { org });
   const [open, setOpen] = useState(false);
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly thread: Thread } | null | undefined>(null);
@@ -76,11 +76,13 @@ function useWriting(
 function Did({
   capabilities,
   codeMode,
+  org,
   address,
   message: { platform, commit, did },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
+  readonly org: string;
   readonly address: string;
   readonly message: Message;
 }) {
@@ -88,7 +90,7 @@ function Did({
   if (platform !== "mcp" || !codeMode) return "closed it";
   return (
     <>
-      closed it with the commit <CommitRef capabilities={capabilities} address={address} commit={commit} />
+      closed it with the commit <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />
     </>
   );
 }
@@ -97,12 +99,12 @@ function Did({
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { address, branch, threads, takesComment },
+  draft: { org, address, branch, threads, takesComment },
   belowVideo,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "address" | "branch" | "threads" | "takesComment">;
+  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "threads" | "takesComment">;
   /** On the page of a video of the draft: the speech balloon of the video writes a comment. */
   readonly belowVideo: boolean;
 }) {
@@ -110,7 +112,11 @@ export function DraftComments({
   const [showsClosed, setShowsClosed] = useState(false);
   const start = useRef<HTMLButtonElement>(null);
   const closedButton = useRef<HTMLButtonElement>(null);
-  const { ask, dialog } = useWriting(capabilities, { address, branch }, () => closedButton.current ?? start.current);
+  const { ask, dialog } = useWriting(
+    capabilities,
+    { org, address, branch },
+    () => closedButton.current ?? start.current,
+  );
   const [open, closed] = [threads.filter((thread) => thread.open), threads.filter((thread) => !thread.open)];
   const shown = [...open.toReversed(), ...(showsClosed ? closed.toReversed() : [])];
   const row = (thread: Thread) => {
@@ -134,7 +140,13 @@ export function DraftComments({
                       said={message}
                       did={
                         message.did == null ? null : (
-                          <Did capabilities={capabilities} codeMode={codeMode} address={address} message={message} />
+                          <Did
+                            capabilities={capabilities}
+                            codeMode={codeMode}
+                            org={org}
+                            address={address}
+                            message={message}
+                          />
                         )
                       }
                     />
@@ -151,7 +163,7 @@ export function DraftComments({
                   name="Answer"
                   onClick={(event) => ask("answer", thread, event)}
                 />
-                <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
+                <AskAgent capabilities={capabilities} prompt={threadPrompt({ org, address, branch }, thread)} />
                 <MessageAction icon={CheckIcon} name="Close" onClick={(event) => ask("close", thread, event)} />
               </>
             ) : (
@@ -195,6 +207,7 @@ export function DraftComments({
       {dialog}
       <NewThreadDialog
         capabilities={capabilities}
+        org={org}
         address={address}
         branch={branch}
         open={starting}

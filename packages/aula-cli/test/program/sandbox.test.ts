@@ -84,32 +84,34 @@ test("the command writes only in its folders", LIMITS, async () => {
 
 test("a command reads the asset cache, and only aula itself writes it", LIMITS, async () => {
   await using made = await sandboxFolder();
-  const cache = made.at("cache");
+  await using outside = await temporary();
+  const cache = outside.at("cache");
   // A link to the cache of this machine leaves the folders of the sandbox.
   for (const name of narrator)
     await fs.cp(path.join(ASSET_CACHE, "cdn", name), path.join(cache, "cdn", name), { recursive: true });
   const hosted = await fs.readdir(cache);
   const files = await fs.readdir(cache, { recursive: true });
-  const run = (args: readonly string[], AULA_CACHE: string) =>
+  const run = (args: readonly string[], cwd: string, AULA_CACHE: string) =>
     aula([...args, "--isolation", "sandbox"], {
-      cwd: made.cwd,
+      cwd,
       out: made.at("out"),
       input: 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n',
       env: { ...NO_PROGRAMS, AULA_CACHE },
     });
-  const drawn = await run(["draw", path.join(cache, "cdn/new.png")], cache);
+  const drawn = await run(["draw", path.join(cache, "cdn/new.png")], made.cwd, cache);
   expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("the run only reads this folder") });
   expect(await fs.readdir(cache, { recursive: true })).toEqual(files);
   // The code reads only the hosted files of the cache.
-  const other = await run(["draw", path.join(cache, "new.png")], cache);
+  const other = await run(["draw", path.join(cache, "new.png")], made.cwd, cache);
   expect(other).toMatchObject({
     code: 1,
     stderr: expect.stringContaining("the path is outside the folders of the run"),
   });
-  expect(await run(["timeline"], cache)).toMatchObject({ code: 0, stderr: "" });
+  const built = await run(["build", "site", "--project", "project"], made.at("."), cache);
+  expect(built).toMatchObject({ code: 0, stderr: "" });
   const kept = (await fs.readdir(cache)).filter((name) => !hosted.includes(name));
-  expect(kept).toContain("aula-times");
-  const inside = await run(["check"], path.join(made.cwd, "cache"));
+  expect(kept).toContain("aula-measured");
+  const inside = await run(["check"], made.cwd, path.join(made.cwd, "cache"));
   expect(inside).toMatchObject({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
 });
 

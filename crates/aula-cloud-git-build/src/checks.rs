@@ -85,7 +85,7 @@ impl GitBuild {
     /// The database does not give the projects.
     pub async fn follow_git(&self, before: Option<&Round>) -> Result<Round, Failure> {
         let mut round = Round::default();
-        for project in self.store.projects().await? {
+        for project in self.store.all_projects().await? {
             if let Err(failure) = self.follow_project(&project, before, &mut round).await {
                 let why = causes(&*failure);
                 let line = format!("aula-cloud error: the project {}: {why}", project.address);

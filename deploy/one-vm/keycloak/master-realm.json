@@ -1,0 +1,14 @@
+{
+  "realm": "master",
+  "enabled": true,
+  "bruteForceProtected": true,
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "realmRoles": ["admin"],
+      "requiredActions": ["CONFIGURE_TOTP"],
+      "credentials": [{ "type": "password", "value": "${ADMIN_PASSWORD}", "temporary": false }]
+    }
+  ]
+}

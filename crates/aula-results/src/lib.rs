@@ -45,7 +45,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use aula_contract::{MEASURED_FOLDER, SPEECH_FOLDER, TIMES_FOLDER};
+use aula_contract::{MEASURED_FOLDER, SPEECH_FOLDER};
 use serde::Deserialize;
 
 /// The time between two calls of [`clean`].
@@ -86,8 +86,6 @@ impl FolderLimit {
 pub struct CacheLimits<L = FolderLimit> {
     /// The speech of the sentences.
     pub speech: L,
-    /// The predicted times of the sentences.
-    pub times: L,
     /// The measured times of the speech.
     pub measured: L,
 }
@@ -99,8 +97,8 @@ impl<L: Copy + Into<Option<FolderLimit>>> CacheLimits<L> {
     ///
     /// The setting with the number, and what it must be.
     pub fn check(&self) -> Result<(), String> {
-        let Self { speech, times, measured } = *self;
-        for (name, limit) in [("speech", speech), ("times", times), ("measured", measured)] {
+        let Self { speech, measured } = *self;
+        for (name, limit) in [("speech", speech), ("measured", measured)] {
             let Some(limit) = limit.into() else { continue };
             let FolderLimit { max_gigabytes, unused_days } = limit;
             if limit.bytes() == 0 {
@@ -123,10 +121,9 @@ impl CacheLimits<Option<FolderLimit>> {
     /// These limits, and those of aula for the other folders.
     #[must_use]
     pub fn or_built_in(self) -> CacheLimits {
-        let Self { speech, times, measured } = self;
+        let Self { speech, measured } = self;
         CacheLimits {
             speech: speech.unwrap_or(BUILT_IN.speech),
-            times: times.unwrap_or(BUILT_IN.times),
             measured: measured.unwrap_or(BUILT_IN.measured),
         }
     }
@@ -137,8 +134,7 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     // About 170 KB for a sentence: 60,000 sentences, or 200 videos by 6 voices. It is slow to make, and a speech server can
     // take money for it.
     speech: FolderLimit { max_gigabytes: 10.0, unused_days: 90 },
-    // 4 KB of the disk for a file: about 120,000 sentences or cues. The voice of the computer makes them again.
-    times: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
+    // 4 KB of the disk for a file: about 120,000 cues. The voice of the computer makes them again.
     measured: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
 };
 
@@ -156,10 +152,10 @@ pub enum Storage {
 
 /// The storage of each layer, for the asset cache `cache`.
 #[must_use]
-pub fn storage(cache: &Path, limits: &CacheLimits) -> [Storage; 3] {
-    let CacheLimits { speech, times, measured } = *limits;
+pub fn storage(cache: &Path, limits: &CacheLimits) -> [Storage; 2] {
+    let CacheLimits { speech, measured } = *limits;
     let disk = |folder: &str, limit| Storage::Disk { folder: cache.join(folder), limit };
-    [disk(SPEECH_FOLDER, speech), disk(TIMES_FOLDER, times), disk(MEASURED_FOLDER, measured)]
+    [disk(SPEECH_FOLDER, speech), disk(MEASURED_FOLDER, measured)]
 }
 
 /// A file of a layer.

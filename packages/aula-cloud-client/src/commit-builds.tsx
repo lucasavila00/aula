@@ -22,8 +22,11 @@ function Attempt({
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly build: CommitBuild;
 }) {
-  const { address, commit, n, warningCount, errors } = build;
-  const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
+  const { org, address, commit, n, warningCount, errors } = build;
+  const link = {
+    to: "/{org}/projects/{address}/builds/{commit}/{n}",
+    params: { org, address, commit, n },
+  } as const;
   const note = build.state === "running" ? build.step : build.error;
   const start = (
     <>
@@ -39,6 +42,7 @@ function Attempt({
         <div className="flex h-5 items-center">
           <BuildStateLabel
             capabilities={capabilities}
+            org={org}
             address={address}
             build={build}
             place={build.place}
@@ -77,12 +81,14 @@ function Attempt({
 
 export function CommitBuilds({
   capabilities,
+  org,
   address,
   commit,
   builds,
   retryable,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability | ClipboardCapability>;
+  readonly org: string;
   readonly address: string;
   readonly commit: string;
   /** The newest first. */
@@ -103,7 +109,15 @@ export function CommitBuilds({
             {newest?.state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={buildPrompt(newest, newest.errors)} place="card" />
             )}
-            <RetryButton capabilities={capabilities} address={address} commit={commit} back={url} size="sm" quiet />
+            <RetryButton
+              capabilities={capabilities}
+              org={org}
+              address={address}
+              commit={commit}
+              back={url}
+              size="sm"
+              quiet
+            />
           </span>
         )
       }

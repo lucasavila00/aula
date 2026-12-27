@@ -1,22 +1,19 @@
 //! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): its name, its
-//! bytes, and its file in the asset cache. The predicted time of a sentence is in the cache too, at the name of its speech
-//! by the default voice, and so is the measured speech of a cue. The samples of the audio that a speech server gives are
-//! read here too.
+//! bytes, and its file in the asset cache. The measured speech of a cue is in the cache too. The samples of the audio that a
+//! speech server gives are read here too.
 
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
     MEASURED_FOLDER, NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey,
-    SpokenSentence, TIMES_FOLDER, speech_hash,
+    SpokenSentence, speech_digest, speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::{SAMPLE_RATE, live_voice};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
 use crate::cue::MeasuredCue;
-use crate::speech::{SentenceSpeech, SentenceTime};
+use crate::speech::SentenceSpeech;
 
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
@@ -24,13 +21,23 @@ const FULL: f32 = 32_767.0;
 /// The name of the speech of `sentence` by the live voice of `language`.
 #[must_use]
 pub fn name(language: NarrationLanguage, sentence: &SpokenSentence) -> String {
+    speech_hash(&key(language, sentence))
+}
+
+/// The 32 bytes of [`name`].
+#[must_use]
+pub fn digest(language: NarrationLanguage, sentence: &SpokenSentence) -> [u8; 32] {
+    speech_digest(&key(language, sentence))
+}
+
+fn key(language: NarrationLanguage, sentence: &SpokenSentence) -> SpeechKey {
     let voice = live_voice(language);
-    speech_hash(&SpeechKey {
+    SpeechKey {
         language,
         sentence: sentence.clone(),
         version: voice.version.to_owned(),
         voice: voice.id.to_owned(),
-    })
+    }
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].
@@ -89,35 +96,19 @@ impl Stored for SentenceSpeech {
 }
 
 /// A file with the JSON of its value.
-macro_rules! json {
-    ($($stored:ty),*) => {$(
-        impl Stored for $stored {
-            fn to_bytes(&self) -> Vec<u8> {
-                json_bytes(self)
-            }
-            fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
-                of_json(bytes)
-            }
-        }
-    )*};
-}
-json!(SentenceTime, MeasuredCue);
-
-fn json_bytes(value: &impl Serialize) -> Vec<u8> {
-    serde_json::to_vec(value).expect("a stored value is JSON")
-}
-
-fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Diagnostic> {
-    serde_json::from_slice(bytes).map_err(|error| Diagnostic::error(error.to_string()))
+impl Stored for MeasuredCue {
+    fn to_bytes(&self) -> Vec<u8> {
+        serde_json::to_vec(self).expect("a stored value is JSON")
+    }
+    fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
+        serde_json::from_slice(bytes).map_err(|error| Diagnostic::error(error.to_string()))
+    }
 }
 
 /// The files of the live voice of a language in the asset cache.
 pub struct Cache<'a> {
     /// The folder of the asset cache.
     pub folder: &'a Path,
-    /// The version of aula. Only that version reads its predicted times: two versions on one computer can have two forms of
-    /// the file.
-    pub version: &'a str,
     /// The language.
     pub language: NarrationLanguage,
 }
@@ -126,12 +117,6 @@ impl Cache<'_> {
     /// The file of the speech of `sentence`.
     pub fn speech(&self, sentence: &SpokenSentence) -> PathBuf {
         self.folder.join(SPEECH_FOLDER).join(name(self.language, sentence))
-    }
-
-    /// The file of the predicted time of `sentence`.
-    pub fn time(&self, sentence: &SpokenSentence) -> PathBuf {
-        let name = format!("{}.json", name(self.language, sentence));
-        self.folder.join(TIMES_FOLDER).join(self.version).join(name)
     }
 
     /// The file of the measured cue of `sentences` with `pause` seconds between them. Its name is of the names of the speech

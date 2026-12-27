@@ -1,7 +1,6 @@
 //! Each row of the table of the routes (`aula-cloud-contract/src/routes.rs`), through the router: its link, and who can
 //! ask, and who can keep the answer.
 
-use crate::git::remote;
 use aula_cloud_contract::*;
 use aula_contract::PLAYER_FOLDER;
 use aula_inertia::{Cache, Kind, Route};
@@ -14,7 +13,7 @@ use super::*;
 
 const PEOPLE_WHO_ASK: [&str; 3] = ["none", "bruno", "ana"];
 /// The page of each action.
-const FROM: &str = "http://app.test/people";
+const FROM: &str = "http://app.test/acme/people";
 const TO_SIGN_IN: &str = "/login?next=";
 /// The rows whose files each cache can keep, the CDN too. A new row here is a file that anyone can read for one year.
 const KEPT_BY_ANYONE: [Name; 4] =
@@ -44,17 +43,18 @@ fn link<P: Serialize + DeserializeOwned>(
 }
 
 /// Links of the project `address` of `Finance`.
-struct Examples<'a> {
-    finance: &'a Finance,
-    address: &'a str,
-    link_id: &'a str,
+pub struct Examples<'a> {
+    pub finance: &'a Finance,
+    pub org: &'a str,
+    pub address: &'a str,
+    pub link_id: &'a str,
     /// The id of an MP4 file.
-    film: &'a str,
+    pub film: &'a str,
 }
 
 impl Examples<'_> {
     /// A new row does not compile with no example here.
-    fn of(&self, name: Name) -> Example {
+    pub fn of(&self, name: Name) -> Example {
         macro_rules! page {
             ($row:ident, $params:expr) => {
                 link(
@@ -73,11 +73,21 @@ impl Examples<'_> {
             };
         }
         macro_rules! action {
-            ($row:ident) => {
-                ($row.path().to_owned(), Box::new(|path| path == $row.path()))
-            };
+            ($row:ident) => {{
+                let link = $row.href(&OrgPath { org: self.org.to_owned() });
+                let same = link.clone();
+                (link, Box::new(move |path| path == same))
+            }};
         }
-        let address = self.address.to_owned();
+        macro_rules! action_of_app {
+            ($row:ident) => {{
+                let link = $row.href(&());
+                let same = link.clone();
+                (link, Box::new(move |path| path == same))
+            }};
+        }
+        let of_org = || OrgPath { org: self.org.to_owned() };
+        let (org, address) = (self.org.to_owned(), self.address.to_owned());
         let commit = self.finance.main.clone();
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
@@ -85,41 +95,46 @@ impl Examples<'_> {
         let (path, token) = (format!("bonds/{OF_VIDEO}"), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
-            Name::VIDEOS => page!(VIDEOS, ()),
-            Name::PROJECT => page!(PROJECT, ProjectPath { address }),
-            Name::DRAFTS => page!(DRAFTS, ProjectPath { address }),
-            Name::DRAFT => page!(DRAFT, BranchPath { address, branch }),
-            Name::DRAFT_VIDEO => page!(DRAFT_VIDEO, BranchVideoPath { address, video, branch }),
-            Name::COMMITS => page!(COMMITS, BranchPath { address, branch }),
-            Name::COMMIT => page!(COMMIT, CommitPath { address, commit }),
-            Name::PLAYLIST => page!(PLAYLIST, PlaylistPath { address, playlist }),
+            Name::ORGS => page!(ORGS, ()),
+            Name::VIDEOS => page!(VIDEOS, of_org()),
+            Name::PROJECT => page!(PROJECT, ProjectPath { org, address }),
+            Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }),
+            Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
+            Name::DRAFT_VIDEO => {
+                page!(DRAFT_VIDEO, BranchVideoPath { org, address, video, branch })
+            }
+            Name::COMMITS => page!(COMMITS, BranchPath { org, address, branch }),
+            Name::COMMIT => page!(COMMIT, CommitPath { org, address, commit }),
+            Name::PLAYLIST => page!(PLAYLIST, PlaylistPath { org, address, playlist }),
             Name::COMMIT_PLAYLIST => {
-                page!(COMMIT_PLAYLIST, CommitPlaylistPath { address, commit, playlist })
+                page!(COMMIT_PLAYLIST, CommitPlaylistPath { org, address, commit, playlist })
             }
-            Name::HISTORY => page!(HISTORY, ProjectPath { address }),
-            Name::VERSION => page!(VERSION, VersionPath { address, version: 1 }),
+            Name::HISTORY => page!(HISTORY, ProjectPath { org, address }),
+            Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
-                page!(VERSION_VIDEO, VersionVideoPath { address, version: 1, video })
+                page!(VERSION_VIDEO, VersionVideoPath { org, address, version: 1, video })
             }
-            Name::ISSUES => page!(ISSUES, ProjectPath { address }),
-            Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { address }),
-            Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { address }),
-            Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { address }),
-            Name::TREE => page!(TREE, CodePath { address, path: "main/videos".to_owned() }),
+            Name::ISSUES => page!(ISSUES, ProjectPath { org, address }),
+            Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { org, address }),
+            Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { org, address }),
+            Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { org, address }),
+            Name::TREE => page!(TREE, CodePath { org, address, path: "main/videos".to_owned() }),
             Name::BLOB => {
-                page!(BLOB, CodePath { address, path: "main/videos/index.ts".to_owned() })
+                page!(BLOB, CodePath { org, address, path: "main/videos/index.ts".to_owned() })
             }
-            Name::PROJECT_BUILDS => page!(PROJECT_BUILDS, ProjectPath { address }),
-            Name::BUILD => page!(BUILD, BuildPath { address, commit, n: 1 }),
-            Name::BUILDS => page!(BUILDS, ()),
-            Name::ACTIVITY => page!(ACTIVITY, ()),
-            Name::PEOPLE => page!(PEOPLE, ()),
-            Name::NARRATION_URLS => page!(NARRATION_URLS, ()),
+            Name::PROJECT_BUILDS => page!(PROJECT_BUILDS, ProjectPath { org, address }),
+            Name::BUILD => page!(BUILD, BuildPath { org, address, commit, n: 1 }),
+            Name::BUILDS => page!(BUILDS, of_org()),
+            Name::ACTIVITY => page!(ACTIVITY, of_org()),
+            Name::PEOPLE => page!(PEOPLE, of_org()),
+            Name::NARRATION_URLS => page!(NARRATION_URLS, of_org()),
             Name::COMMIT_VIDEO => {
-                let params = CommitVideoPath { address, commit, video };
+                let params = CommitVideoPath { org, address, commit, video };
                 page!(COMMIT_VIDEO, params, VideoQuery { at: None })
             }
-            Name::WATCH => page!(WATCH, WatchPath { link_id }, VideoQuery { at: None }),
+            Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery { at: None }),
+            Name::CREATE_ORG => action_of_app!(CREATE_ORG),
+            Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
             Name::RENAME_PROJECT => action!(RENAME_PROJECT),
             Name::ARCHIVE_PROJECT => action!(ARCHIVE_PROJECT),
@@ -150,20 +165,23 @@ impl Examples<'_> {
             Name::MOVE_DOWNLOAD_TO_TOP => action!(MOVE_DOWNLOAD_TO_TOP),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
-            Name::SIGN_OUT => action!(SIGN_OUT),
+            Name::SIGN_OUT => action_of_app!(SIGN_OUT),
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file(OF_APP)),
             Name::CDN_FILE => endpoint!(CDN_FILE, file(OF_CDN)),
             Name::RAW_CODE => {
-                endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
+                endpoint!(
+                    RAW_CODE,
+                    CodePath { org, address, path: "main/videos/index.ts".to_owned() }
+                )
             }
             Name::DOWNLOAD => {
-                endpoint!(DOWNLOAD, DownloadPath { address, file: self.film.to_owned() })
+                endpoint!(DOWNLOAD, DownloadPath { org, address, file: self.film.to_owned() })
             }
-            Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { token }),
-            Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1 }),
+            Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { org, token }),
+            Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { org, address, commit, n: 1 }),
             Name::RAW_BUILD_LOG => {
-                endpoint!(RAW_BUILD_LOG, BuildPath { address, commit, n: 1 })
+                endpoint!(RAW_BUILD_LOG, BuildPath { org, address, commit, n: 1 })
             }
             Name::LOGIN => endpoint!(LOGIN, ()),
             Name::CALLBACK => endpoint!(CALLBACK, ()),
@@ -175,25 +193,32 @@ impl Examples<'_> {
             Name::MCP => endpoint!(MCP, ()),
             Name::GIT => {
                 // The link of the git server is one of the row.
-                let service = format!("{}/info/refs", remote("", &address));
+                let service = format!("/{org}/git/{address}.git/info/refs");
                 let read = GIT.read(&service).unwrap();
                 let (link, reads) = endpoint!(GIT, read);
                 assert_eq!(link, service);
                 (link, reads)
             }
-            Name::NARRATION_VOICES => endpoint!(NARRATION_VOICES, NarrationPath { secret: token }),
-            Name::NARRATION_SPEECH => endpoint!(NARRATION_SPEECH, NarrationPath { secret: token }),
-            Name::EMBED => endpoint!(EMBED, WatchPath { link_id }),
+            Name::NARRATION_VOICES => {
+                endpoint!(NARRATION_VOICES, NarrationPath { org, secret: token })
+            }
+            Name::NARRATION_SPEECH => {
+                endpoint!(NARRATION_SPEECH, NarrationPath { org, secret: token })
+            }
+            Name::EMBED => endpoint!(EMBED, WatchPath { org, link_id }),
             Name::WATCH_FILE => {
-                endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: OF_VIDEO.to_owned() })
+                endpoint!(
+                    WATCH_FILE,
+                    LinkFilePath { org, link_id, site, path: OF_VIDEO.to_owned() }
+                )
             }
             Name::PLAYER_FILE => {
                 let version = "1.9.0".to_owned();
                 let path = "index-01234567.js".to_owned();
                 endpoint!(PLAYER_FILE, PlayerPath { version, path })
             }
-            Name::SITE_FILE => endpoint!(SITE_FILE, SiteFilePath { site, path }),
-            Name::CARD_FILE => endpoint!(CARD_FILE, CardFilePath { token, site, path }),
+            Name::SITE_FILE => endpoint!(SITE_FILE, SiteFilePath { org, site, path }),
+            Name::CARD_FILE => endpoint!(CARD_FILE, CardFilePath { org, token, site, path }),
         }
     }
 }
@@ -218,7 +243,7 @@ impl Answer {
 
 impl Install {
     /// Puts `OF_CDN` in the bucket.
-    async fn has_cdn_file(&self) {
+    pub async fn has_cdn_file(&self) {
         let notice = b"the notice".to_vec().into();
         self.server.store.bucket.put(&format!("cdn/{OF_CDN}"), notice).await.unwrap();
     }
@@ -253,25 +278,35 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
         Who::Anyone => match route.name {
             // The install of the test has no issuer.
             Name::LOGIN => [StatusCode::SERVICE_UNAVAILABLE; 3],
-            Name::CALLBACK | Name::AUTHORIZE | Name::REGISTER => [StatusCode::BAD_REQUEST; 3],
+            Name::AUTHORIZE | Name::REGISTER | Name::CALLBACK => [StatusCode::BAD_REQUEST; 3],
             _ => [passed; 3],
         },
+        // A person who cannot make an organization, and has one, goes to it.
+        Who::SignedInOrStranger => [StatusCode::OK, StatusCode::SEE_OTHER, StatusCode::SEE_OTHER],
+        Who::SignedIn => [SIGN_IN, passed, passed],
         Who::PersonOrStranger => [passed; 3],
         Who::PersonOrStrangerIfListed | Who::PersonOrStrangerIfPublic => {
             [if public { passed } else { SIGN_IN }, passed, passed]
         }
         Who::Person => [SIGN_IN, passed, passed],
         Who::Admin(_) => [SIGN_IN, NO, passed],
-        Who::CredentialHolder(Credential::LinkId) => [open(public); 3],
-        Who::CredentialHolder(Credential::Session) => [NO, passed, passed],
-        Who::CredentialHolder(Credential::CardToken) => [NO; 3],
-        Who::CredentialHolder(Credential::NarrationUrl | Credential::DownloadToken) => {
+        Who::CredentialHolder(Credential::LinkId)
+        | Who::CredentialHolderInOrg(Credential::LinkId) => [open(public); 3],
+        Who::CredentialHolder(Credential::Session)
+        | Who::CredentialHolderInOrg(Credential::Session) => [NO, passed, passed],
+        Who::CredentialHolder(Credential::CardToken)
+        | Who::CredentialHolderInOrg(Credential::CardToken) => [NO; 3],
+        Who::CredentialHolder(Credential::NarrationUrl | Credential::DownloadToken)
+        | Who::CredentialHolderInOrg(Credential::NarrationUrl | Credential::DownloadToken) => {
             [StatusCode::NOT_FOUND; 3]
         }
-        Who::CredentialHolder(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
+        Who::CredentialHolder(Credential::Bearer)
+        | Who::CredentialHolderInOrg(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
         // Git reads the refusal in the body.
-        Who::CredentialHolder(Credential::GitToken) => [StatusCode::OK; 3],
-        Who::CredentialHolder(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 3],
+        Who::CredentialHolder(Credential::GitToken)
+        | Who::CredentialHolderInOrg(Credential::GitToken) => [StatusCode::OK; 3],
+        Who::CredentialHolder(Credential::ClientSecret)
+        | Who::CredentialHolderInOrg(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 3],
     }
 }
 
@@ -288,8 +323,13 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
-    let examples =
-        Examples { finance: &finance, address: "finance", link_id: &link_id, film: &film };
+    let examples = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "finance",
+        link_id: &link_id,
+        film: &film,
+    };
     for (visibility, public) in [("public-listed", true), ("private", false)] {
         finance.set(visibility).await;
         for route in ROUTES {
@@ -340,8 +380,13 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     let film = finance.film().await;
     finance.set("public-unlisted").await;
     let link_id = finance.link_id("bonds").await;
-    let examples =
-        Examples { finance: &finance, address: "finance", link_id: &link_id, film: &film };
+    let examples = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "finance",
+        link_id: &link_id,
+        film: &film,
+    };
     let asks = async |path: &str, asked: &[(&str, &str)]| {
         let mut request = Request::builder().uri(path).header(header::HOST, "app.test");
         for (name, value) in asked {
@@ -370,8 +415,8 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     let card = card.strip_prefix("http://app.test").unwrap();
     let cookie = ("cookie", "aula-session=ana");
     let folders = [
-        (format!("/v/{link_id}/{site}/"), BY_ANYONE),
-        (format!("/s/{site}/bonds/"), BY_THE_BROWSER),
+        (format!("/acme/v/{link_id}/{site}/"), BY_ANYONE),
+        (format!("/acme/s/{site}/bonds/"), BY_THE_BROWSER),
         (card.to_owned(), BY_THE_BROWSER),
     ];
     for (folder, kept) in folders {
@@ -396,7 +441,7 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     }
 
     // The page of a video has the row of its files.
-    for folder in [format!("/v/{link_id}/{site}"), format!("/s/{site}")] {
+    for folder in [format!("/acme/v/{link_id}/{site}"), format!("/acme/s/{site}")] {
         for page in ["bonds/", "bonds/article/", "bonds%2F"] {
             let answer = asks(&format!("{folder}/{page}"), &[cookie]).await;
             assert_eq!(answer.status, StatusCode::OK, "{page}: {answer:?}");
@@ -440,8 +485,20 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
     install.server.rename_project(&project, "finance", &money, &ana()).await.unwrap();
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
-    let old = Examples { finance: &finance, address: "finance", link_id: &link_id, film: "none" };
-    let main = Examples { finance: &finance, address: "money", link_id: &link_id, film: "none" };
+    let old = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "finance",
+        link_id: &link_id,
+        film: "none",
+    };
+    let main = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "money",
+        link_id: &link_id,
+        film: "none",
+    };
     let mut pages = 0;
     for (visibility, public) in [("public-listed", true), ("public-unlisted", false)] {
         finance.set(visibility).await;
@@ -474,12 +531,20 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_is_of_one_row() {
     let finance = Finance::new().await;
-    let examples =
-        Examples { finance: &finance, address: "finance", link_id: "none", film: "none" };
+    let examples = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "finance",
+        link_id: "none",
+        film: "none",
+    };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
-        let rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
-        assert_eq!(rows.map(|row| row.name).collect::<Vec<_>>(), [route.name], "{link}");
+        let mut rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
+        // The first row counts: `/health` also has the form of the home page of an organization.
+        assert_eq!(rows.next().map(|row| row.name), Some(route.name), "{link}");
+        let more: Vec<_> = rows.map(|row| row.name).collect();
+        assert!(more.is_empty() || more == [Name::VIDEOS], "{link}: {more:?}");
     }
     let (version, path) = ("1.9.0".to_owned(), "a.js".to_owned());
     let player = PLAYER_FILE.href(&PlayerPath { version, path });
@@ -490,8 +555,8 @@ async fn a_link_is_of_one_row() {
 async fn a_path_of_no_row_is_not_found_for_each_person() {
     let install = Install::new().await;
     install.create("finance").await;
-    let app = ["/none", "/projects", "/projects/finance/none"];
-    let more = ["/actions/none", "/v/", "/v/none/none", "/s/none", "//s/none/"];
+    let app = ["/none/none", "/acme/projects", "/acme/projects/finance/none"];
+    let more = ["/acme/actions/none", "/acme/v/", "/acme/v/none/none", "/acme/s/none", "//s/none/"];
     for path in app.into_iter().chain(more) {
         for person in ["none", "ana"] {
             for method in [Method::GET, Method::POST] {

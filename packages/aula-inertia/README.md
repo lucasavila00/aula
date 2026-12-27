@@ -17,7 +17,8 @@ comes from a Beff parser. There is no code generation.
 - The package imports `@beff/client`, `@beff/diy`, React, and
   the types of `@inertiajs/core`. It imports no shell and no app. It binds no engine.
 - A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path,
-  and only at the end. An action path has only fixed segments.
+  and only at the end. The path of an action can have them too: `useAction` and
+  `post` take their values as texts.
 - `InertiaLink` and `navigate` take a typed link (`to`, `params`, `search`), or the `href` that a server gave as text. They follow
   that text as it is.
 - `inertia().post` ends when the visit ends: Inertia's `router.post` returns nothing, so the

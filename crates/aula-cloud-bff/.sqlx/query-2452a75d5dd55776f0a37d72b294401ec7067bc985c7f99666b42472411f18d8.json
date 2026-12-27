@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(expired_at, expires_at) AS \"expired!\" FROM narration_urls\n               WHERE secret_hash = $1 AND org = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "expired!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2452a75d5dd55776f0a37d72b294401ec7067bc985c7f99666b42472411f18d8"
+}

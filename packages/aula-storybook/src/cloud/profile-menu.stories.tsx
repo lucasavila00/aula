@@ -11,11 +11,13 @@ import { TopBar, type TopBarProps } from "../../../aula-cloud-client/src/top-bar
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const data: TopBarProps["data"] = {
-  home: "/",
-  up: { project: null, href: "/", level: null },
+  org: "acme",
+  home: "/acme",
+  up: { project: null, href: "/acme", level: null },
   draft: null,
   user: "alice@acme.test",
   level: "admin",
+  narrationUrls: true,
   codeMode: false,
   showArchived: false,
   archived: false,

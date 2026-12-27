@@ -300,7 +300,7 @@ fn it_cleans_the_asset_cache_of_a_command() {
         "{ \"cache\": { \"speech\": { \"maxGigabytes\": 1, \"unusedDays\": 35 } } } // for all";
     write("config/aula/config.jsonc", limit);
     let files =
-        ["cache/aula-speech/a", "cache/aula-times/a", "cache/cdn/a"].map(|at| write(at, "a"));
+        ["cache/aula-speech/a", "cache/aula-measured/a", "cache/cdn/a"].map(|at| write(at, "a"));
     let mut client = daemon.run("prints");
     while next(&mut client).is_some() {}
     let start = Instant::now();

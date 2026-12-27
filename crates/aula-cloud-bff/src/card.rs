@@ -16,8 +16,9 @@ use url::Url;
 use crate::answer::Failure;
 use crate::grants::card_url;
 use crate::issues::{paragraphs_of, takes};
+use crate::levels::Member;
 use crate::pages::changes::{base_of, commit_of, version_at};
-use crate::pages::video::VideoAt;
+use crate::pages::video::{VideoAt, VideoLink};
 use crate::pages::view::Passed;
 use crate::players;
 use crate::server::Server;
@@ -37,6 +38,8 @@ pub struct Told {
 struct Linked {
     /// The link, at the main address of the project.
     link: String,
+    /// The person in the organization of the link.
+    member: Member,
     /// What the link names.
     at: VideoAt,
     /// The branch of the build: a draft, or `main`.
@@ -105,7 +108,7 @@ pub async fn watch(
     let app = server.settings.app_url.url.clone();
     let path = players::player(&server.store.bucket, &aula).await?.lite;
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
-    let files = card_url(server, person.sign_in, &id, &format!("{video}/"))?;
+    let files = card_url(server, &linked.member, &id, &format!("{video}/"))?;
     let text = format!("{files}\n{page}");
     let start = Start { app, files, player, takes, fills: None };
     let ready = Watched::Ready { player: page, start: Box::new(start), paragraphs };
@@ -132,8 +135,8 @@ async fn read(
     link: &str,
 ) -> Result<Result<Linked, String>, Failure> {
     let no = |why: String| Ok(Err(format!("{link} {why}")));
-    let at = match linked(server, person, link).await? {
-        Ok(at) => at,
+    let (member, at) = match linked(server, person, link).await? {
+        Ok(found) => found,
         Err(why) => return Ok(Err(why)),
     };
     let VideoAt { project, commit, video, .. } = &at;
@@ -158,15 +161,15 @@ async fn read(
     };
     let branch = newest(&builds).map(|build| build.branch.clone());
     let link = format!("{}{}", server.settings.app_url.url, at.href);
-    Ok(Ok(Linked { link, at, branch, state }))
+    Ok(Ok(Linked { link, member, at, branch, state }))
 }
 
-/// The video that a link names for a person in a chat, or why it names none.
+/// The video that a link names for a person in a chat, with the person in its organization, or why it names none.
 pub async fn linked(
     server: &Server,
     person: &Person,
     link: &str,
-) -> Result<Result<VideoAt, String>, Failure> {
+) -> Result<Result<(Member, VideoAt), String>, Failure> {
     let app = &server.settings.app_url;
     let url = Url::parse(link).ok().filter(|url| {
         let more = [url.query(), url.fragment()];
@@ -178,14 +181,18 @@ pub async fn linked(
             app.url
         )));
     };
-    let at = VideoAt::read(server, url.path(), person.in_chat()).await?;
-    Ok(at.ok_or_else(|| format!("{link} is not a link of a video of this app")))
+    let no_video = || Ok(Err(format!("{link} is not a link of a video of this app")));
+    let Some(of) = VideoLink::read(url.path()) else { return no_video() };
+    let Some(org) = server.store.org(of.org()).await? else { return no_video() };
+    let Some(member) = server.member(&org, person).await? else { return no_video() };
+    let Some(at) = VideoAt::read(server, of, &member.in_chat()).await? else { return no_video() };
+    Ok(Ok((member, at)))
 }
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, at: VideoAt { project, commit, video, .. }, branch, state } = linked;
-    let (name, address) = (project.name.clone(), project.address.to_string());
+    let Linked { link, at: VideoAt { project, commit, video, .. }, branch, state, .. } = linked;
+    let (name, address) = (project.name.clone(), project.path());
     let mark = if project.archived.is_some() { ", archived" } else { "" };
     let site = match &state {
         State::Ready { passed, .. } => Some(&passed.site),
@@ -219,7 +226,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         && !(project.archived.is_some() && matches!(state, DraftState::Open))
     {
         if matches!(state, DraftState::Open) {
-            page = server.draft_link(&project.address, &row.branch);
+            page = server.draft_link(&project, &row.branch);
         }
         draft = Some(CardDraft { name: row.name, state });
     }
