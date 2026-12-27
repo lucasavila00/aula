@@ -104,7 +104,8 @@ test(
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await speaking(SERVER_VOICE);
-    // The other three requests run at the same time as the one with this answer.
+    // The first request gets this answer when the other three requests run too.
+    made.server.together = 4;
     made.server.answers = [[500, {}, "no voice today"]];
     const failed = await made.export(made.url);
     expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
