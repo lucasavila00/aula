@@ -2,11 +2,14 @@
 //! that is too high leaves its cores with no work. The memory of a process keeps what earlier work used, so each kind runs
 //! alone in a new process.
 
+use std::fs::File;
 use std::hint::black_box;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::{env, fs};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+use std::{env, fs, thread};
 
 use aula_check::export::{ExportChapter, VideoFormat, clip_args};
 use aula_check::sheets::{Sheet, Tile};
@@ -20,6 +23,7 @@ use aula_site::text_models::text_model;
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{self, Bed, Chapter, Ducks, Mix};
 use aula_stage::sound::encode;
+use nix::fcntl::{FcntlArg, fcntl};
 use nix::sys::resource::{UsageWho, getrusage};
 use serde_json::json;
 
@@ -186,22 +190,41 @@ fn probe() -> u64 {
     peak(|| assert!(heard(ffmpeg, &stop, &file.to_string_lossy()).is_ok()))
 }
 
-/// Four seconds of a file with the height `height`.
+/// The video of a chapter with the height `height`, at the moment when each queue of ffmpeg is full: nobody reads its
+/// output.
 fn film(height: u32) -> u64 {
     let (scene, format) = (scene(), format_of(height));
     let out = tempfile::tempdir().expect("a folder");
-    let video = out.path().join("a.mp4").to_string_lossy().into_owned();
+    // This format writes each packet at once, and MP4 needs a file that ffmpeg can seek in.
+    let pipe = out.path().join("a.ts");
+    assert!(Command::new("mkfifo").arg(&pipe).status().expect("mkfifo starts").success());
+    let unread = File::options().read(true).write(true).open(&pipe).expect("the pipe opens");
+    fcntl(&unread, FcntlArg::F_SETPIPE_SZ(4096)).expect("the pipe gets small");
+    let video = pipe.to_string_lossy().into_owned();
     let ffmpeg = clip_args(&format, &video);
-    let frames = (0..120).map(|frame| frame * 5).collect();
-    let chapter = ExportChapter { video, frames, captions: vec![], ffmpeg };
+    let chapter = ExportChapter { video, frames: (0..600).collect(), captions: vec![], ffmpeg };
+    let (stop, drawn) = (Stop::default(), AtomicUsize::new(0));
     peak(|| {
         let mut command = Command::new("ffmpeg");
         command.args(["-hide_banner", "-loglevel", "error", "-y"]).args(&chapter.ffmpeg);
-        let encoder = Encoder { ffmpeg: command, stop: &Stop::default() };
+        let encoder = Encoder { ffmpeg: command, stop: &stop };
         let size = (format.width as u16, format.height as u16);
-        let ran =
-            clip(&scene, &chapter, size, encoder, &|| {}).ok().flatten().expect("ffmpeg runs");
-        assert!(ran.passed().is_ok(), "{}", ran.stderr);
+        let drew = || _ = drawn.fetch_add(1, Ordering::Relaxed);
+        thread::scope(|scope| {
+            let film = scope.spawn(|| clip(&scene, &chapter, size, encoder, &drew).is_ok());
+            // The queues are full when ffmpeg takes no frame for three seconds.
+            let (mut last, mut since) = (0, Instant::now());
+            while last < 10 || since.elapsed() < Duration::from_secs(3) {
+                assert!(!film.is_finished(), "ffmpeg ended after {last} frames");
+                thread::sleep(Duration::from_millis(50));
+                let now = drawn.load(Ordering::Relaxed);
+                if now != last {
+                    (last, since) = (now, Instant::now());
+                }
+            }
+            assert!(last < 600, "ffmpeg took all the frames");
+            stop.end();
+        });
     })
 }
 
@@ -254,6 +277,11 @@ fn the_estimates_hold() {
         let peak = measured(&kind);
         (kind, estimate, peak)
     });
+    let version = Command::new("ffmpeg").arg("-version").output().expect("ffmpeg starts");
+    // Its queues are shorter.
+    let old = String::from_utf8_lossy(&version.stdout).starts_with("ffmpeg version 6");
+    // A static ffmpeg needs less to start than one with many libraries. The estimate is for each of them.
+    let lower = |kind: &str| kind == "probe" || old && kind.starts_with("clip");
     let mut wrong = Vec::new();
     for (kind, estimate, peak) in [check].into_iter().chain(others) {
         let line = format!(
@@ -262,7 +290,8 @@ fn the_estimates_hold() {
             estimate >> 20
         );
         println!("{line}");
-        if peak > estimate || estimate * 2 > peak * 3 {
+        let high = estimate * 2 > peak * 3 && !lower(&kind);
+        if peak > estimate || high {
             wrong.push(line);
         }
     }
