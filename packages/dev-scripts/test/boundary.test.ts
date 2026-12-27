@@ -326,12 +326,12 @@ test("no hand-written type mirrors a WIT type", () => {
     const text = readFileSync(path.join(ROOT, file), "utf8");
     // A type that names a hand-written class of the same file (`type Brace = BraceMobject;`) wraps the engine
     // handle; it does not mirror the WIT type.
-    const classes = new Set<string | undefined>(classesOf(text));
+    const classes = new Set(classesOf(text));
     for (const m of text.matchAll(
       /^\s*(?:export\s+)?(?:declare\s+)?(?:type\s+([A-Z][A-Za-z0-9]*)\s*(?:<[^>]*>)?\s*=\s*([A-Za-z0-9]+;)?|interface\s+([A-Z][A-Za-z0-9]*)\b)/gm,
     )) {
       const name = m[1] ?? m[3] ?? "";
-      if (classes.has(m[2]?.slice(0, -1))) continue;
+      if (classes.has(m[2]?.slice(0, -1) ?? "")) continue;
       if (names.has(name)) bad.push(`${file}: ${name}`);
     }
   }
