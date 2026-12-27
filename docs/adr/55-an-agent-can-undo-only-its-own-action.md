@@ -4,7 +4,7 @@ An agent makes mistakes, and an open thread stops a publish. So an agent can tak
 
 The agent has the sign-in of its person, so the person is not enough for the check. aula-cloud stores two facts with each comment, each message and each line of the activity: the person, and the platform (`web` for a page, `mcp` for a tool of an agent).
 
-1. An agent can archive a comment when the person is the same, the platform is `mcp`, and no person closed it.
+1. An agent can archive a comment when the person is the same, the platform is `mcp`, and nobody closed it.
 2. An agent can archive a thread when each message in it follows rule 1.
 3. An archive deletes nothing. The comment gets a mark, and the activity gets a new line.
 

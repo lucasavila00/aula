@@ -1,6 +1,6 @@
 # ADR 13: aula has one clock and one timeline
 
-Two copies of the same arithmetic can round in different ways. A picture is then one frame away from its word.
+Two copies of the same arithmetic can round in different ways.
 
 ## The clock
 

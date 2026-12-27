@@ -61,10 +61,6 @@ pub struct Log {
     pub repository: RepositoryId,
     /// A branch or a commit id.
     pub at: String,
-    /// How many commits come before the first one of the answer.
-    pub offset: usize,
-    /// The most commits. `None`: each one.
-    pub limit: Option<usize>,
 }
 
 /// The commit `commit`.

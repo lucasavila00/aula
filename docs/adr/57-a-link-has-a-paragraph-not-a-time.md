@@ -14,4 +14,4 @@ Each narrator speaks at its own speed. So a paragraph starts at another second f
 
 ## The link is only for aula-cloud itself
 
-A place is exact for one build: after an edit it can be another paragraph. So `?at=<chapter>.<number>` is only for a move from one page of aula-cloud to another. [ADR 48](48-no-browser-state-in-a-url.md#the-one-exception) says how a page reads it.
+A place is exact for one build: after an edit it can be another paragraph. So `?at=<chapter>.<number>` is only for a move from one page of aula-cloud to another.

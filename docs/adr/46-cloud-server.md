@@ -11,6 +11,7 @@
 A video and a page need only Postgres and the bucket. So a deploy of the git + build server stops no video.
 
 - The frontend server keeps in its memory only the public data of the issuer.
+- A lock on the folder `data` refuses a second git + build server.
 - No server runs as root.
 
 ## The calls between the two servers

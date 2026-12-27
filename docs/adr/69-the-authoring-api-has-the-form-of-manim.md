@@ -13,7 +13,6 @@ Agents write the videos, and they know Manim.
 - **There is no second form:** no `reset()`, and no list of values outside the moves.
 - A thing that is not an object in the picture, such as the light, has a small type with only the calls that mean something for it.
 - **A shortcut does nothing special.** It does only what the author can write without it, and has no options of its own: they would be a second way.
-- The method teaches the shortcuts. The values below them are only in the comments of the types.
 - One choice for a whole chapter is a field of `AulaChapter`.
 
 ## The camera is only set

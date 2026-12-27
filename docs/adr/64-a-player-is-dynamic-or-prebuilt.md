@@ -16,6 +16,5 @@ Only the source of the sound has two modes. The mode is of the whole site, and n
 | The mix of the music | The viewer can change it | It is fixed |
 
 - **There is no combination of the two.** A prebuilt page never loads a voice, a model or a music file: not later, not for one setting, and not when a file is missing. A combination would add a case to each setting.
-- The two modes have one code for the picture.
 - A new setting that changes the sound is only for the dynamic mode, if it cannot work on the saved sound.
 - No viewer can change the length of a pause, because it is in the scene.

@@ -1306,7 +1306,7 @@ export function Code({
 
 /** The commits of a draft, newest first, each with the person who pushed it and its time. Code mode
  * also shows the branch, the hash and the state of the build. The person of a commit of main
- * is who published it. **Show more** adds the next commits below the list. */
+ * is who published it. */
 export function Commits({
   capabilities,
   bar,
@@ -1316,9 +1316,7 @@ export function Commits({
   name,
   branch,
   commits,
-  total,
 }: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const more = useAction(capabilities, "/actions/commits/show");
   const published = branch === "main";
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
@@ -1351,12 +1349,12 @@ export function Commits({
                 id: "branch",
                 fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
               },
-              { id: "total", fact: plural(total, "commit", "commits") },
+              { id: "total", fact: plural(commits.total, "commit", "commits") },
             ]}
           />
         )}
       </div>
-      {commits.length === 0 ? (
+      {commits.items.length === 0 ? (
         <Empty
           title={published ? "Nothing is published yet" : "No change yet"}
           description={
@@ -1368,22 +1366,20 @@ export function Commits({
           capabilities={capabilities}
           label={published ? "Published versions" : "Commits"}
           address={address}
-          commits={commits}
+          commits={commits.items}
           codeMode={bar.codeMode}
         />
       )}
-      {commits.length < total && (
-        <Button
-          variant="secondary"
-          className="self-start"
-          loading={more.pending}
-          onClick={() =>
-            void more.submit({ address, branch, shown: commits.length }, { preserveScroll: true, preserveState: true })
-          }
-        >
-          Show more
-        </Button>
-      )}
+      <PageControls
+        page={commits}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/commits/show",
+            { address, branch, cursor },
+            { only: ["commits"], preserveScroll: true, preserveState: true },
+          )
+        }
+      />
     </Shell>
   );
 }

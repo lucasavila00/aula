@@ -9,7 +9,7 @@ A build is one row of the database and one function, which runs from the start t
 - A build that does not pass gives no links.
 - **Retry** makes a new build of the same commit, and runs the function from the start. It makes only the files that are not stored. A failed retry leaves the links of the last passed build.
 - **Publish** copies the result of the passed build of the draft. It runs no build.
-- An ended build never changes.
+- A build is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended build never changes.
 
 ## The first build of a commit
 
@@ -24,20 +24,22 @@ Git has a commit before the database has its build. So the server can stop betwe
 The rows are the queue ([`queue.rs`](../../crates/aula-cloud-git-build/src/queue.rs)). No memory has a build that waits, so it keeps its place when the server stops.
 
 - First in, first out. **Move to top** puts a build before the others.
-- One task of the server starts a build when fewer than `buildsAtOnce` run.
+- One task of the server, the queue task, starts a build when fewer than `buildsAtOnce` run.
 
-### The lock
-
-A build that runs has a lock in its row. A task writes to the row only while it has the lock.
+A task writes to the row of its build only while the row is `running`. So the first end stays, and after a stop by a person the task writes nothing more.
 
 ## A build that the server stopped
 
-When the server stops or crashes, its builds end as `stopped`. The same transaction puts one new build of the commit at the top of the queue, for the same person.
+When the server stops, its builds end as `stopped`. The same transaction puts one new build of the commit at the top of the queue, for the same person.
 
-- After a crash there is one new build at most. So a build that makes the server crash runs two times, and then a person retries.
+A narration has some seconds to end and store the sentences that it started. Each other step stops at once.
+
+### A lost build
+
+One server has the queue ([ADR 46](46-cloud-server.md)). So a row that is `running` and has no task in the memory of this server is lost, for example after a crash. The queue task ends it in the same way.
+
+- After a lost build there is one new build at most. So a build that makes the server crash runs two times, and then a person retries.
 - An archived project gets no new build.
-
-A server that gets `SIGTERM` lets a narration end the sentences that it started, for some seconds, and stores them. Each other step stops at once.
 
 ## The stop by a person
 

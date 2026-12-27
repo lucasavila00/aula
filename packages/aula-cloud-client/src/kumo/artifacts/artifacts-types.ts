@@ -563,7 +563,8 @@ export interface ArtifactsLoaders {
   /** Every file path at this revision. Reject incomplete results. */
   paths: ArtifactsLoader<readonly string[], ArtifactsRefArgs>;
   /** History, newest first. Later pages are pinned to the first page’s head. */
-  commits: ArtifactsListLoader<ArtifactsCommit, ArtifactsRefArgs>;
+  // aula: optional. The tab Commits is a link to another page.
+  commits?: ArtifactsListLoader<ArtifactsCommit, ArtifactsRefArgs>;
   /** Look up the commit by hash, including the files it touched. */
   // aula: optional. `commitDiff` has all that it has, and one loader asks the server one time.
   commit?: ArtifactsLoader<ArtifactsCommitDetail, ArtifactsCommitArgs>;
@@ -581,6 +582,9 @@ export interface ArtifactsProps extends ArtifactsLoaders {
   /** Omit to use the server's default. Several namespaces share one list. */
   namespace?: string | readonly string[];
   className?: string;
+  // aula: this prop. The page of the commits is that of a branch: a commit has none.
+  /** Whether the tab Commits shows. */
+  commitsTab: boolean;
   /** Refresh visible data while the page is active. Off by default. */
   refreshInterval?: number;
   /**

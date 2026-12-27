@@ -6,7 +6,7 @@
 | A format that one release writes and reads itself, such as a scene | A release can change it |
 | A built video | It plays as it is, with no new build |
 
-**The API must be able to change.** An agent that updates a project reads the errors and repairs the source, so a break costs little. The changelog says what breaks.
+**The API must be able to change.** An agent that updates a project reads the errors and repairs the source, so a break costs little.
 
 **A built video must not change.**
 

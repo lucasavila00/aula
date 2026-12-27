@@ -444,22 +444,6 @@ impl Install {
         let mut lines = lines.filter_map(|line| serde_json::from_str::<Value>(line).ok());
         lines.next_back().unwrap_or_else(|| panic!("{text}"))
     }
-
-    /// The commits of the ref `at` on the Code page, after the first `offset` ones.
-    async fn code_commits(&self, at: &str, offset: usize) -> Value {
-        let body = json!({ "link": "/projects/finance/tree", "at": at, "offset": offset });
-        let (status, mut page) = self.act("code/commits", body).await;
-        assert_eq!(status, StatusCode::OK, "{page}");
-        page["props"]["commits"].take()
-    }
-
-    /// The commit `commit` on the Code page.
-    async fn code_commit(&self, commit: &str) -> Value {
-        let body = json!({ "link": "/projects/finance/tree", "commit": commit });
-        let (status, mut page) = self.act("code/commit", body).await;
-        assert_eq!(status, StatusCode::OK, "{page}");
-        page["props"]["commit"].take()
-    }
 }
 
 fn git(folder: &Path, arguments: &[&str]) -> String {
@@ -616,7 +600,8 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The commits and the builds.
     let (_, props) = install.page("/projects/finance/commits/ana/more-bonds").await;
-    assert_eq!((&props["commits"][1]["hash"], &props["total"]), (&json!(first), &json!(2)));
+    let commits = &props["commits"];
+    assert_eq!((&commits["items"][1]["hash"], &commits["total"]), (&json!(first), &json!(2)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     assert_eq!(props["info"], info);
@@ -1747,6 +1732,16 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     assert_eq!(times(json!(null)).await, [3.0, 7.5]);
     assert_eq!(times(json!("dora")).await, [1.5, 3.75]);
     assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
+
+    // Ana closes the comment of her agent with an answer: the agent cannot hide it.
+    let closed = comments().await[0]["id"].as_str().unwrap().to_owned();
+    let body =
+        json!({ "address": "finance", "comment": closed, "text": "It is right.", "back": video });
+    assert_eq!(install.act("comment/close", body).await.0, StatusCode::SEE_OTHER);
+    let why = format!(
+        "archive refused: a person closed the comment {closed} with an answer: the comment stays, with its answer"
+    );
+    assert_eq!(archive("ana", &closed).await, why);
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
@@ -1837,21 +1832,32 @@ async fn the_actions_of_a_project() {
     let main = json!({ "address": "finance", "branch": "main", "name": "Main" });
     assert_eq!(install.act("draft/rename", main).await.0, StatusCode::BAD_REQUEST);
 
-    // Show more of the history: the page with the next commits, at the same link.
-    for number in 0..40 {
+    // The next page of the commits, at the same link.
+    for number in 0..11 {
         install.commit("ana/bonds", &format!("commit {number}")).await;
     }
     let history = "/projects/finance/commits/ana/bonds";
     let (_, props) = install.page(history).await;
-    assert_eq!((props["commits"].as_array().unwrap().len(), &props["total"]), (30, &json!(41)));
-    let (status, page) = install.act("commits/show", draft(json!({ "shown": 30 }))).await;
+    let commits = |page: &Value| -> Vec<_> {
+        let items = page["items"].as_array().unwrap();
+        items.iter().map(|commit| commit["subject"].as_str().unwrap().to_owned()).collect()
+    };
+    let names: Vec<_> = (1..11).rev().map(|number| format!("commit {number}")).collect();
+    assert_eq!((commits(&props["commits"]), &props["commits"]["total"]), (names, &json!(12)));
+    let next = draft(json!({ "cursor": props["commits"]["nextCursor"] }));
+    let (status, page) = install.act("commits/show", next).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(history)));
-    let commits = page["props"]["commits"].as_array().unwrap();
-    assert_eq!((commits.len(), &page["props"]["total"]), (41, &json!(41)));
-    assert_eq!(commits[..30], props["commits"].as_array().unwrap()[..]);
+    let rest = &page["props"]["commits"];
+    assert_eq!(
+        (commits(rest), &rest["nextCursor"]),
+        (vec!["commit 0".into(), "first".into()], &json!(null))
+    );
+    let other = draft(json!({ "cursor": "none" }));
+    assert_eq!(install.act("commits/show", other).await.0, StatusCode::BAD_REQUEST);
     // The page of an older commit has the newest one.
+    let newest = props["commits"]["items"][0]["hash"].clone();
     let (_, props) = install.page(&format!("/projects/finance/commit/{first}")).await;
-    let newest = json!({ "commit": commits[0]["hash"], "subject": "commit 39" });
+    let newest = json!({ "commit": newest, "subject": "commit 10" });
     assert_eq!((&props["newest"], &props["commit"]["parent"]), (&newest, &json!(null)));
 
     // Close wants the head that the person saw.
@@ -2052,7 +2058,7 @@ async fn the_activity_of_all_projects() {
     }
 
     // Three pushes, and what follows each one.
-    aula_cloud_git_build::queue::start(&install.git_build);
+    aula_cloud_git_build::queue::start(&install.git_build).await;
     install.clone_of("course").await;
     let project = install.id("course").await;
     let mut commit = String::new();
@@ -2307,16 +2313,13 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     let (_, props) = install.page(page).await;
     assert_eq!(json!([props["author"], props["closed"]]), json!([BRUNO, null]));
     let (_, props) = install.page("/projects/finance/commits/bruno/loans").await;
-    let log = install.code_commits("bruno/loans", 0).await;
     for (at, commit) in [&second, main.as_str()].into_iter().enumerate() {
         assert_eq!(
-            json!([props["commits"][at]["hash"], props["commits"][at]["author"]]),
+            json!([props["commits"]["items"][at]["hash"], props["commits"]["items"][at]["author"]]),
             json!([commit, BRUNO])
         );
-        assert_eq!(log["items"][at]["author"], BRUNO);
         let (_, props) = install.page(&format!("/projects/finance/commit/{commit}")).await;
         assert_eq!(props["commit"]["author"], BRUNO);
-        assert_eq!(install.code_commit(commit).await["commit"]["author"], BRUNO);
     }
     let (_, props) = install.page(&format!("/projects/finance/commit/{first}")).await;
     assert_eq!(props["commit"]["author"], ANA);

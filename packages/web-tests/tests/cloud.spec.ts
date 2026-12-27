@@ -2316,8 +2316,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
     const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
-    // Builds of a project with no address, which no page shows, have all the places, and no lock that expires: the
-    // server does not start the build that waits.
+    // Builds of a project with no address, which no page shows, have all the places: the server does not start the
+    // build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
     const hidden = randomUUID();
     await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
@@ -3200,12 +3200,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ).toBeVisible();
   });
 
-  await step("the Code tab shows the files and the commits", async () => {
+  await step("the Code tab shows the files, and its tab Commits opens the page of the commits", async () => {
     await page.goto(`${APP}/projects/finance`);
     await page.getByRole("tab", { name: "Code", exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/commits/main`);
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
   });
 

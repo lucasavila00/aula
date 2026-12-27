@@ -7,7 +7,6 @@ import type {
   BranchRow,
   Changes,
   Check,
-  CodeCommit,
   CodeProps,
   ClosedComments,
   CommitRow,
@@ -968,9 +967,39 @@ const typicalCommits: CommitRow[] = [
 ];
 
 const mainCommits: CommitRow[] = [
-  commitRow(DEMO_MAIN, "Add the page of a video", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
-  commitRow("7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", "Initial commit", AUTHOR, "2026-12-17T09:30:00Z", passed),
-];
+  "Add the page of a video",
+  "Say the price before the discount",
+  "Make the graph of the prices larger",
+  "Add the chapter on the exchange rate",
+  "Correct the year of the first bank",
+  "Use the voice of George",
+  "Add the video on inflation",
+  "Shorten the introduction",
+  "Show the two columns side by side",
+  "Fix the voice of the formula",
+  "Add the first video",
+  "Initial commit",
+].map((subject, at) =>
+  commitRow(
+    // Another hash for each commit.
+    at === 0 ? DEMO_MAIN : `${at.toString(16)}${DEMO_MAIN.slice(1)}`,
+    subject,
+    at % 3 === 0 ? OTHER_AUTHOR : AUTHOR,
+    `2026-12-${String(18 - at).padStart(2, "0")}T14:05:00Z`,
+    passed,
+  ),
+);
+
+const COMMITS_OF_PAGE = 10;
+/** The page of `rows` from the row `start`, as the server makes it. */
+const commitsPage = (rows: readonly CommitRow[], start: number): CommitsProps["commits"] => ({
+  items: rows.slice(start, start + COMMITS_OF_PAGE),
+  total: rows.length,
+  start,
+  size: COMMITS_OF_PAGE,
+  previousCursor: start === 0 ? null : String(start - COMMITS_OF_PAGE),
+  nextCursor: start + COMMITS_OF_PAGE < rows.length ? String(start + COMMITS_OF_PAGE) : null,
+});
 
 const DOCS_DRAFT = inDraft("demo-videos", "Add the docs page and its screenshots", "feature/add-docs");
 export const commitsTypicalWriter: CommitsProps = {
@@ -979,8 +1008,7 @@ export const commitsTypicalWriter: CommitsProps = {
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
-  commits: typicalCommits,
-  total: typicalCommits.length,
+  commits: commitsPage(typicalCommits, 0),
 };
 export const commitsCodeModeOff: CommitsProps = {
   ...commitsTypicalWriter,
@@ -992,10 +1020,10 @@ export const commitsEmptyWriter: CommitsProps = {
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
-  commits: [],
-  total: 0,
+  commits: commitsPage([], 0),
 };
-export const commitsMoreWriter: CommitsProps = {
+/** The page of the commits of `main` from the commit `start`. */
+export const commitsFrom = (start: number): CommitsProps => ({
   ...page(
     inLevel(
       "demo-videos",
@@ -1007,25 +1035,26 @@ export const commitsMoreWriter: CommitsProps = {
   projectName: projectName("demo-videos"),
   name: "main",
   branch: "main",
-  commits: mainCommits,
-  total: 2 * mainCommits.length,
-};
+  commits: commitsPage(mainCommits, start),
+});
 export const commitsLongNames: CommitsProps = {
   ...page(inDraft(LONG_ADDRESS, "Add the docs page and its screenshots", LONG_BRANCH), { user: LONG_AUTHOR }),
   address: LONG_ADDRESS,
   projectName: projectName(LONG_ADDRESS),
   name: "Add the docs page and its screenshots",
   branch: LONG_BRANCH,
-  commits: [
-    commitRow(
-      LONG_FEATURE,
-      "Add the very long branch's documentation change with an equally long commit message that keeps going",
-      LONG_AUTHOR,
-      "2026-12-18T14:05:00Z",
-      passed,
-    ),
-  ],
-  total: 1,
+  commits: commitsPage(
+    [
+      commitRow(
+        LONG_FEATURE,
+        "Add the very long branch's documentation change with an equally long commit message that keeps going",
+        LONG_AUTHOR,
+        "2026-12-18T14:05:00Z",
+        passed,
+      ),
+    ],
+    0,
+  ),
 };
 
 // The Code page.
@@ -1035,8 +1064,6 @@ export const codeEmptyWriter: CodeProps = {
   branches: [],
   tree: null,
   file: null,
-  commits: null,
-  commit: null,
 };
 export const codeTreeWriter: CodeProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
@@ -1046,24 +1073,10 @@ export const codeFileWriter: CodeProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...codeAt("demo-videos", DEMO_FILES, DEMO_MAIN, "src", "src/pages.tsx"),
 };
-const DEMO_COMMIT: CodeCommit = {
-  hash: DEMO_MAIN,
-  message: "Add the notes on the review",
-  author: OTHER_AUTHOR,
-  time: "2026-12-18T14:05:00Z",
-  parents: [DEMO_FEATURE],
-};
-/** The page with its commits and with its newest commit: the actions of the tab Commits give each. */
-export const codeCommits: CodeProps = {
-  ...codeFileWriter,
-  commits: {
-    items: [
-      DEMO_COMMIT,
-      { hash: DEMO_FEATURE, message: "Initial commit", author: AUTHOR, time: "2026-12-17T09:30:00Z", parents: [] },
-    ],
-    more: false,
-  },
-  commit: { commit: DEMO_COMMIT, changes: DEMO_CHANGES },
+/** The files at a commit, and not at a branch. */
+export const codeAtCommit: CodeProps = {
+  ...codeTreeWriter,
+  location: { repo: "demo-videos", ref: DEMO_FEATURE, path: "src" },
 };
 export const codeLongNames: CodeProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),

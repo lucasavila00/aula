@@ -15,7 +15,8 @@ use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
 };
-use aula_inertia::{Reply, Request, redirect};
+use aula_inertia::{Reply, Request, failure, redirect};
+use axum::http::StatusCode;
 
 use super::WebApp;
 use super::builds::listed;
@@ -27,12 +28,14 @@ use super::view::{
 use crate::answer::Failure;
 use crate::builds::errors;
 use crate::comments::{DraftSaid, takes};
+use crate::paging::page;
 use crate::server::Server;
 use crate::sites::SiteVideo;
 
-/// The commits of the page of the commits of a branch, those that **Show more** adds, and the most commits of the page of
-/// a draft or of a version.
+/// The most commits of the page of a draft or of a version.
 const COMMITS: usize = 30;
+/// The most commits that the page of the commits of a branch shows at a time.
+const ROWS_OF_PAGE: usize = 10;
 
 pub fn draft_href(address: &Address, branch: &str) -> String {
     let path = BranchPath { address: address.to_string(), branch: branch.to_owned() };
@@ -255,14 +258,14 @@ pub async fn commits(
     path: BranchPath,
     (): (),
 ) -> Result<CommitsProps, Reply> {
-    commits_page(&view, &path, 0).await
+    commits_page(&view, &path, None).await
 }
 
-/// The first commits of a branch: `shown`, and the next ones.
+/// The page at `cursor` of the commits of a branch.
 pub async fn commits_page(
     view: &View,
     path: &BranchPath,
-    shown: usize,
+    cursor: Option<&str>,
 ) -> Result<CommitsProps, Reply> {
     let server = &view.server;
     let project = view.project(&path.address).await?;
@@ -271,13 +274,13 @@ pub async fn commits_page(
         branch => server.store.draft(&project.id, branch).await?.map(|draft| draft.name),
     };
     let name = name.ok_or_else(|| missing("no draft at this link"))?;
-    let count = shown.saturating_add(COMMITS);
     let repository = project.id.repository().clone();
-    let log = Log { repository, at: path.branch.clone(), offset: 0, limit: None };
+    let log = Log { repository, at: path.branch.clone() };
     let log = server.git.call(log).await?;
-    let first = log.get(..count).unwrap_or(&log);
+    let page = page(cursor, ROWS_OF_PAGE, log.len(), |range| log[range].to_vec());
+    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let versions = server.store.versions(&project.id).await?;
-    let (commits, _) = with_builds(server, &project, &versions, first).await?;
+    let (commits, _) = with_builds(server, &project, &versions, &page.items).await?;
     let title = match path.branch.as_str() {
         "main" => "Published versions".to_owned(),
         _ => format!("Commits of {name}"),
@@ -289,8 +292,7 @@ pub async fn commits_page(
         address: project.address.to_string(),
         project_name: project.name,
         branch: path.branch.clone(),
-        commits,
-        total: log.len(),
+        commits: page.map(|_| commits),
     })
 }
 
@@ -336,7 +338,7 @@ impl View {
 
 /// The email of the person who made `commit` part of the project: who published it when it is one of `versions`, else who
 /// pushed it. The author of a commit is a text that nobody checks: do not show it.
-pub fn person_of<'a>(commit: &'a Commit, versions: &'a [VersionRow]) -> &'a str {
+fn person_of<'a>(commit: &'a Commit, versions: &'a [VersionRow]) -> &'a str {
     let version = versions.iter().find(|version| version.commit == commit.id);
     version.map_or(&commit.committer.email, |version| &version.published_by)
 }

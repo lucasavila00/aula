@@ -53,7 +53,7 @@ export function codeAt(
   commit: string,
   path: string,
   file?: string | null | undefined,
-): Pick<CodeProps, "location" | "branches" | "tree" | "file" | "commits" | "commit"> {
+): Pick<CodeProps, "location" | "branches" | "tree" | "file"> {
   const start = path === "" ? "" : `${path}/`;
   const paths = Object.keys(files).toSorted();
   const below = paths.filter((one) => one.startsWith(start)).map((one) => one.slice(start.length));
@@ -67,7 +67,5 @@ export function codeAt(
     branches: [{ name: "main", commit }],
     tree: { paths, folder: file == null ? entries : null },
     file: textOf(files[file ?? `${start}README.md`]),
-    commits: null,
-    commit: null,
   };
 }

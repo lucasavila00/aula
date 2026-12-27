@@ -13,6 +13,6 @@ Each file that a video uses is in the folder of the `aula.json` or below it: a v
 - An import that leaves the folder is the error `import-outside`, in each command. So is an absolute path, and an import only for a type. No setting turns it off.
 - `entry` and `theme` of `aula.json` have the same rule (`bad-entry`).
 - aula reads the path as written: a symbolic link in the folder is a file of the folder. [aula-cloud refuses](45-files-of-the-cli-and-the-cloud.md) a link that leaves it.
-- A package of `package.json` is not a path, and the rule does not change it. The error does not propose a package, because a local package works on one computer only.
+- A package of `package.json` is not a path, and the rule does not change it.
 
 One project has one language. Videos in two languages are two projects.

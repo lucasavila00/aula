@@ -50,6 +50,8 @@ const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url
 const CODE = "/projects/demo-videos/code";
 const FOLDER = "/projects/demo-videos/tree/main/src";
 const FILE = "/projects/demo-videos/blob/main/src/pages.tsx";
+const COMMITS = "/projects/demo-videos/commits/main";
+const AT_COMMIT = "/projects/demo-videos/tree/8831a6c/src";
 const VIDEO_PAGE = "/v/3q2-7wAAECk0NTY3ODkxMg";
 /** The pages of the Storybook. The URL is not a literal: TypeScript does not check the React files
  * of that package with the options of this one. */
@@ -57,10 +59,10 @@ const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.me
 const {
   branchChanges,
   branchChangesCodeMode,
-  codeCommits,
+  codeAtCommit,
   codeFileWriter,
   codeTreeWriter,
-  commitsMoreWriter,
+  commitsFrom,
   versionTypicalWriter,
   videoOfClosedDraft,
   videoOfOpenDraft,
@@ -69,10 +71,10 @@ const {
 }: {
   branchChanges: BranchProps;
   branchChangesCodeMode: BranchProps;
-  codeCommits: CodeProps;
+  codeAtCommit: CodeProps;
   codeFileWriter: CodeProps;
   codeTreeWriter: CodeProps;
-  commitsMoreWriter: CommitsProps;
+  commitsFrom: (start: number) => CommitsProps;
   versionTypicalWriter: VersionProps;
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
@@ -366,7 +368,7 @@ test("a reload in the background that fails changes nothing on the page, and the
   expect(errors).toEqual([]);
 });
 
-test("the tabs of a draft and of a version ask for no page, and those of the code only for its commits", async ({
+test("the tabs of a draft and of a version ask for no page, and the tab Commits of the code is a link", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
@@ -379,8 +381,8 @@ test("the tabs of a draft and of a version ask for no page, and those of the cod
       [CODE]: { component: "Code", props: () => codeFileWriter },
       [FILE]: { component: "Code", props: () => codeFileWriter },
       [FOLDER]: { component: "Code", props: () => codeTreeWriter },
-      "/actions/code/commits": { component: "Code", props: () => codeCommits, url: CODE },
-      "/actions/code/commit": { component: "Code", props: () => codeCommits, url: CODE },
+      [AT_COMMIT]: { component: "Code", props: () => codeAtCommit },
+      [COMMITS]: { component: "Commits", props: () => commitsFrom(0) },
     },
     () => true,
   );
@@ -395,26 +397,30 @@ test("the tabs of a draft and of a version ask for no page, and those of the cod
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
   }
-  // The code of a file, then the commits, one commit, and the file again.
+  expect(app.visits).toEqual([]);
+  // The code of a file, then the page of the commits of its branch, and the file again.
   await page.goto(new URL(CODE, server.url).href);
   await expect(page.locator(".shiki").first()).toBeVisible();
+  await expect(tab("Commits")).toHaveAttribute("href", COMMITS);
   await tab("Commits").click();
-  const commits = page.getByRole("main").locator("a[href*='/commit/']");
-  await commits.first().click();
-  await expect(page.getByText("docs/notes.md").first()).toBeVisible();
-  await page.getByRole("link", { name: "Back", exact: true }).click();
-  await expect(commits.first()).toBeVisible();
-  await tab("Files").click();
+  await expect(page.getByRole("table", { name: "Published versions" })).toBeVisible();
+  await expect(page).toHaveURL(new URL(COMMITS, server.url).href);
+  await page.goBack();
   await expect(page.locator(".shiki").first()).toBeVisible();
-  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(CODE);
-  expect(app.visits).toEqual(["/actions/code/commits", "/actions/code/commit"]);
+  await expect(tab("Files")).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(new URL(CODE, server.url).href);
+  expect(app.visits).toEqual([COMMITS]);
   // The folder of the file, then the file again: each is a visit, and the browser shows the data of the new page.
   const main = page.getByRole("main");
   await main.getByRole("link", { name: "src", exact: true }).click();
   await expect(main.getByRole("link", { name: "format.ts", exact: true })).toBeVisible();
   await main.getByRole("link", { name: "pages.tsx", exact: true }).click();
   await expect(page.locator(".shiki").first()).toBeVisible();
-  expect(app.visits.slice(2)).toEqual([FOLDER, FILE]);
+  expect(app.visits.slice(1)).toEqual([FOLDER, FILE]);
+  // A commit is no branch: it has no page of commits.
+  await page.goto(new URL(AT_COMMIT, server.url).href);
+  await expect(tab("Files")).toBeVisible();
+  await expect(tab("Commits")).toHaveCount(0);
 });
 
 /** The colours around the element with the focus, 1 px out of the middle of each side, in a screenshot of `page`. */
@@ -579,33 +585,34 @@ test("the log of a build: a request that fails changes nothing, and an error of 
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("Show more adds the next commits below the list, and the URL stays", async ({ page }) => {
+test("Next and Previous show the other commits of a branch, and the URL stays", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
-  const history = "/projects/demo-videos/commits/main";
-  const more = "/actions/commits/show";
-  const next = commitsMoreWriter.commits.map((commit) => ({ ...commit, hash: commit.hash.replace(/^./, "0") }));
+  const show = "/actions/commits/show";
+  let start = 0;
   await using server = await appServer(
     app,
     {
-      [history]: { component: "Commits", props: () => commitsMoreWriter },
-      [more]: {
-        component: "Commits",
-        props: () => ({ ...commitsMoreWriter, commits: [...commitsMoreWriter.commits, ...next] }),
-        url: history,
-      },
+      [COMMITS]: { component: "Commits", props: () => commitsFrom(0) },
+      [show]: { component: "Commits", props: () => commitsFrom(start), url: COMMITS },
     },
     () => true,
   );
-  await page.goto(new URL(history, server.url).href);
+  await page.goto(new URL(COMMITS, server.url).href);
   const rows = page.getByRole("table", { name: "Published versions" }).getByRole("row");
-  await expect(rows).toHaveCount(next.length);
-  const asked = page.waitForRequest((request) => request.url().endsWith(more));
-  await page.getByRole("button", { name: "Show more", exact: true }).click();
-  expect((await asked).postDataJSON()).toEqual({ address: "demo-videos", branch: "main", shown: next.length });
-  await expect(rows).toHaveCount(2 * next.length);
-  await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
-  await expect(page).toHaveURL(new URL(history, server.url).href);
-  expect(app.visits).toEqual([more]);
+  await expect(rows).toHaveCount(10);
+  for (const [button, cursor, count, range] of [
+    ["Next page", "10", 2, "11–12 of 12"],
+    ["Previous page", "0", 10, "1–10 of 12"],
+  ] as const) {
+    start = Number(cursor);
+    const asked = page.waitForRequest((request) => request.url().endsWith(show));
+    await page.getByRole("button", { name: button }).click();
+    expect((await asked).postDataJSON()).toEqual({ address: "demo-videos", branch: "main", cursor });
+    await expect(rows).toHaveCount(count);
+    await expect(page.getByText(range, { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(new URL(COMMITS, server.url).href);
+  }
+  expect(app.visits).toEqual([show, show]);
 });
 
 test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {

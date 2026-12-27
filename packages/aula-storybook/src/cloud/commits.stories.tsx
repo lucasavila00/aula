@@ -7,8 +7,8 @@ import { Commits } from "../../../aula-cloud-client/src/pages.tsx";
 import {
   commitsCodeModeOff,
   commitsEmptyWriter,
+  commitsFrom,
   commitsLongNames,
-  commitsMoreWriter,
   commitsTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -29,4 +29,4 @@ export const Empty: Story = { args: commitsEmptyWriter };
 export const Typical: Story = { args: commitsTypicalWriter };
 export const LongNames: Story = { args: commitsLongNames };
 export const CodeModeOff: Story = { args: commitsCodeModeOff };
-export const More: Story = { args: commitsMoreWriter };
+export const Pages: Story = { args: commitsFrom(0) };

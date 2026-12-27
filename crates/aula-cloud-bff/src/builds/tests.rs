@@ -184,7 +184,7 @@ impl Install {
             }
             files
         };
-        let queue = queue::start(&git_build);
+        let queue = queue::start(&git_build).await;
         let mut install = Self {
             server,
             git_build,
@@ -243,13 +243,14 @@ impl Install {
         (server, git_build, [app, git])
     }
 
-    /// Takes the one place of the queue, until `free`.
+    /// Takes the one place of the queue, until `free`. The queue ends no build that it did not start, but for those of the
+    /// server before it.
     pub async fn occupy(&self) {
         // No page shows a project with no address.
         self.sql("INSERT INTO projects (id, name) VALUES ('00000000-0000-0000-0000-000000000000', 'occupied')").await;
         self.sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, lock_token, lock_until)
-               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', '', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', 'infinity')"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at)
+               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', '', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z')"#,
         )
         .await;
     }
@@ -293,7 +294,7 @@ impl Install {
         let port = self.server.settings.app_url.root.port().unwrap();
         (self.server, self.git_build, self.listen) =
             Self::serve(&self.fakes, &self.databases, &self.bucket, 10, names, port).await;
-        self.queue = queue::start(&self.git_build);
+        self.queue = queue::start(&self.git_build).await;
         self.http = client();
     }
 
@@ -396,7 +397,7 @@ impl Install {
     /// The commit of `main` in git.
     async fn main(&self) -> String {
         let repository = self.finance().await.repository().clone();
-        let log = Log { repository, at: "main".to_owned(), offset: 0, limit: Some(1) };
+        let log = Log { repository, at: "main".to_owned() };
         let log = self.server.git.call(log).await.unwrap();
         log[0].id.to_string()
     }
@@ -666,7 +667,6 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     asked();
     shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
     install.start("052").await;
-    install.sql("UPDATE builds SET lock_until = '2026-01-01'").await;
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
     let failed = install.build(&commit, 2).await;
     assert_eq!(install.ended(&failed).await.0, "Failed");
@@ -763,18 +763,18 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     // Why the page of the draft does not let a person publish it.
-    let not_publishable = async || {
+    let not_publishable = async |install: &Install| {
         let mut page = install.props("/projects/finance/drafts/draft").await;
         page["notPublishable"].take()
     };
     let why = "the build of the draft has not ended: publish the draft when its build passes";
-    assert_eq!(not_publishable().await, why);
+    assert_eq!(not_publishable(&install).await, why);
     let active = install.retry(&commit).await.unwrap_err();
     install.free().await;
     assert!(active.contains("(build 1 is queued)"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
-    assert_eq!(not_publishable().await, why);
+    assert_eq!(not_publishable(&install).await, why);
     let result = install.result(&id).await.unwrap();
     let error = aula_cloud_build::text(result.end.errors());
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
@@ -782,18 +782,18 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);
 
-    // The lock of the build expires. A lost build of an archived project gets no next build.
+    // The server stops in the middle of the build. A lost build of an archived project gets no next build.
+    install.stop_queue().await;
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
-    install
-        .sql("UPDATE builds SET state = 'running', ended_at = NULL, lock_until = '2026-01-01'")
-        .await;
+    install.sql("UPDATE builds SET state = 'running', ended_at = NULL").await;
+    install.queue = queue::start(&install.git_build).await;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped") && error.ends_with("Retry the build."), "{error}");
     install.sql("UPDATE projects SET archived_by = NULL, archived_at = NULL").await;
     let why =
         "the build of the draft stopped: retry it, and publish the draft when its build passes";
-    assert_eq!(not_publishable().await, why);
+    assert_eq!(not_publishable(&install).await, why);
     let builds = "SELECT COUNT(*) FROM builds";
     let builds: i64 =
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
@@ -819,7 +819,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
     );
     let why = format!("the build of the draft was refused: {error}");
-    assert_eq!(not_publishable().await, why);
+    assert_eq!(not_publishable(&install).await, why);
     let result = install.result(&third).await.unwrap();
     let said = result.end.errors()[0].to_string();
     assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
