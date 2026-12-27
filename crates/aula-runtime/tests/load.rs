@@ -1,20 +1,13 @@
 //! `host.project`: the modules of a project, which load when an import asks for them (ADR 16), and the errors of their
 //! imports.
 
-#[path = "support/project.rs"]
-mod project;
-#[path = "support/seen.rs"]
-mod seen;
-#[path = "support/steps.rs"]
-mod steps;
-mod support;
-
 use std::fs;
 use std::path::Path;
 
+use crate::seen::Seen;
+use crate::{project, steps, support};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Folders, Program};
-use seen::Seen;
 use serde_json::json;
 use tempfile::TempDir;
 

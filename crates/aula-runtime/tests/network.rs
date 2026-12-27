@@ -1,16 +1,6 @@
 //! The requests of a run, with servers of this machine: `aula check` asks for a model file. Each answer here is an error of
 //! the server, which the command shows.
 
-#[path = "support/project.rs"]
-mod project;
-#[path = "support/steps.rs"]
-mod steps;
-#[path = "support/stop.rs"]
-mod stop;
-mod support;
-#[path = "support/tls.rs"]
-mod tls;
-
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -19,15 +9,16 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 use std::{fs, thread};
 
+use crate::support::Output;
+use crate::tls::tls;
+use crate::{project, steps, stop, support};
 use aula_command::{Command, CommandName};
 use aula_contract::NarrationLanguage;
 use aula_runtime::{Folders, Program, RunError, RunStop};
 use aula_site::catalog::voice_files;
 use aula_site::text_models::text_model;
 use rustls::{ServerConnection, StreamOwned};
-use support::Output;
 use tempfile::TempDir;
-use tls::tls;
 
 /// A request: its first line, and its headers in lower case.
 struct Got {

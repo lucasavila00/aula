@@ -1,9 +1,5 @@
 //! The opening of a project: the notice of a later version of aula. The server of this test answers in place of npm.
 
-mod support;
-#[path = "support/tls.rs"]
-mod tls;
-
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -11,10 +7,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{env, fs, process, thread};
 
+use crate::support;
+use crate::tls::tls;
 use aula_command::{Command, CommandName};
 use aula_runtime::Folders;
 use rustls::{ServerConnection, StreamOwned};
-use tls::tls;
 
 /// Starts a proxy that is also the server of npm: its URL, the number of its requests, and the PEM file of its authority.
 fn serve_npm() -> (String, Arc<AtomicU32>, String) {
