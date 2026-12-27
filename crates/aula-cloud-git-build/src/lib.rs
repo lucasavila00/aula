@@ -22,18 +22,18 @@
 //! | --- | --- | --- |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
-//! | `builds` | `files/<key>` | The speech of each sentence: `docs/contracts/stored-data.md`. |
+//! | `builds` | `cache/` | The asset cache of all builds: the CDN files, the speech of each sentence and its times (`docs/contracts/stored-data.md`). |
 //! | `builds` | `programs/aula-<version>/` | The aula program of each version that a project pins, with its TypeScript. |
-//! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+//! | `builds` | `tmp/` | The work folder of each build. |
 //!
 //! # The code
 //!
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
 //! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
 //! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
-//! runs the builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds
-//! of its files, puts them in the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
-//! settings has its URL.
+//! runs the builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` puts its
+//! new files in the bucket. `aula build-cloud` asks the speech server
+//! (`docs/contracts/speech-server.md`): `speechServerUrl` of the settings has its URL.
 //!
 //! # Change a query
 //!
@@ -45,20 +45,20 @@
 //! The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
 
 use std::fs::{self, File, TryLockError};
-use std::path::Path;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_cloud_build::Install;
+use aula_cloud_build::{Install, Work};
 use aula_cloud_store::{Failure, Store};
 use aula_git_server::Repositories;
-use reqwest::redirect::Policy;
+use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
 pub mod checks;
 mod drafts;
-mod files;
 mod making;
 mod players;
 mod project_git;
@@ -67,14 +67,11 @@ pub mod queue;
 mod s2s;
 pub mod settings;
 mod sites;
-mod speech;
-mod starts;
 mod steps;
 mod versions;
 
 use checks::Round;
 pub use drafts::By;
-use files::Files;
 pub use project_git::ProjectGit;
 pub use s2s::router;
 use settings::Settings;
@@ -93,14 +90,12 @@ pub struct GitBuild {
     contract: String,
     /// The token of the requests of the frontend server.
     token: String,
-    /// The files that the builds keep for themselves.
-    files: Files,
+    /// The folder of the work folders of the builds.
+    pending: PathBuf,
     /// The git repositories of the projects, for the git server and for a build.
     repositories: Repositories,
     /// What all else asks of git.
     pub git: ProjectGit,
-    /// The network.
-    http: reqwest::Client,
     /// What is the same for each build.
     pub install: Install,
     /// Whether the server stops: the queue starts no build.
@@ -120,17 +115,26 @@ impl GitBuild {
         let data_lock = lock(&settings.data_folder)?;
         let store = Store::open(&settings.access).await?;
         let token = store.s2s_token().await?;
-        let files = Files::open(&settings.builds_folder)?;
+        let pending = settings.builds_folder.join("tmp");
+        // A crash leaves the folders of its builds.
+        if pending.exists() {
+            fs::remove_dir_all(&pending)?;
+        }
+        fs::create_dir_all(&pending)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories =
             Repositories::open(&settings.repositories, settings.app_url.root.clone())?;
         let programs = settings.builds_folder.join("programs");
         fs::create_dir_all(&programs)?;
+        let cache = settings.builds_folder.join("cache");
+        fs::create_dir_all(&cache)?;
         let install = Install {
             http: aula_cloud_build::client().build()?,
             registry: settings.npm_registry_url.clone(),
             programs,
             app: settings.app_url.root.clone(),
+            speech: settings.speech_server_url.clone(),
+            cache,
             language: settings.video_language,
         };
         Ok(Arc::new(Self {
@@ -138,14 +142,18 @@ impl GitBuild {
             store,
             contract: aula_cloud_s2s_contract::contract(),
             token,
-            files,
+            pending,
             git: ProjectGit::new(repositories.clone()),
             repositories,
-            http: aula_cloud_build::client().redirect(Policy::none()).build()?,
             install,
             stopping: watch::Sender::default(),
             _data_lock: data_lock,
         }))
+    }
+
+    /// A new empty folder for a build or a download.
+    fn work(&self) -> io::Result<Work> {
+        Work::new(TempDir::new_in(&self.pending)?)
     }
 }
 

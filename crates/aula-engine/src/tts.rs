@@ -9,9 +9,7 @@ use aula_stage::chapter::FPS;
 use aula_voice_tts::SAMPLE_RATE;
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
-use crate::bindings::exports::aula::engine::tts::{
-    CueSpeech, Guest, MissingSpeech, Sentence, SentenceSpeech, SpeechKey,
-};
+use crate::bindings::exports::aula::engine::tts::{CueSpeech, Guest, Sentence, SentenceSpeech};
 use crate::convert::diagnostic;
 use crate::{Component, run};
 
@@ -59,31 +57,6 @@ impl Guest for Component {
         sentence: Sentence,
     ) -> Result<String, Diagnostic> {
         answer(|| stored::hash(&voice, language.into(), &spoken(sentence)))
-    }
-    fn site_speech(
-        language: NarrationLanguage,
-        versions: Vec<(String, String)>,
-        prebuilt_voices: Vec<(String, Vec<String>)>,
-        cues: Vec<(String, Vec<Sentence>)>,
-    ) -> Result<Vec<MissingSpeech>, Diagnostic> {
-        let cues: Vec<(String, Vec<SpokenSentence>)> = cues
-            .into_iter()
-            .map(|(video, sentences)| (video, sentences.into_iter().map(spoken).collect()))
-            .collect();
-        let versions = versions.into_iter().collect();
-        let voices = prebuilt_voices.iter().map(|(video, ids)| (&**video, &**ids)).collect();
-        let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
-        let speech = answer(|| {
-            aula_contract::site_speech(language.into(), &versions, &voices, cues)
-                .map_err(aula_diagnostic::Diagnostic::error)
-        })?;
-        let missing = |aula_contract::MissingSpeech { hash, key }| {
-            let aula_contract::SpeechKey { sentence, version, voice, .. } = key;
-            let SpokenSentence { plain, words } = sentence;
-            let sentence = Sentence { words, plain };
-            MissingSpeech { hash, key: SpeechKey { language, sentence, version, voice } }
-        };
-        Ok(speech.into_iter().map(missing).collect())
     }
     fn speech_bytes(speech: SentenceSpeech) -> Vec<u8> {
         stored::bytes(&own_speech(speech))

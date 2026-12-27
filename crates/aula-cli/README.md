@@ -41,8 +41,8 @@ It starts two other programs:
 
 | Command | Where it runs |
 | --- | --- |
-| `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-| `install`, `narrate`, `player` and `export-cloud` | In the process of the command |
+| `check`, `timeline`, `preview`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
+| `install`, `player` and `export-cloud` | In the process of the command |
 | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
@@ -53,6 +53,10 @@ the command ([`aula-daemon`](../aula-daemon)):
 | --- | --- | --- |
 | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 | `OwnDaemon` | `--isolation process` and `sandbox` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
+
+`build-cloud` is always in the sandbox, and it takes no `--isolation`. It says when each of its steps starts, and the process
+of the command then starts its clock again. The speech has no limit of its time. Only native code reaches the folder that it
+writes, and the speech server.
 
 With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
 (`aula-daemon`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon

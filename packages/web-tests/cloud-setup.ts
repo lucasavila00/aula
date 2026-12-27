@@ -318,10 +318,11 @@ async function speechServer(): Promise<{
   calls: SpeechCall[];
   [Symbol.asyncDispose]: () => Promise<void>;
 }> {
-  await mkdir(ASSET_CACHE, { recursive: true });
+  const voices = join(ASSET_CACHE, "cdn");
+  await mkdir(voices, { recursive: true });
   // The network and the user of this machine, as `installImages`.
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
-  const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSET_CACHE}:/voices`];
+  const options = ["--rm", "--network", "host", "--user", user, "-v", `${voices}:/voices`];
   const phonon = await started(
     "docker",
     ["run", ...options, imageOf("phonon-native-en"), "127.0.0.1:0", "/voices"],
@@ -677,7 +678,7 @@ const HOSTED_SHA256 = new Map(
 export function findHosted(path: string): string | null | undefined {
   const sha256 = path.startsWith("/aula-cdn/") ? HOSTED_SHA256.get(path) : null;
   if (sha256 == null) return null;
-  const folder = join(ASSET_CACHE, sha256);
+  const folder = join(ASSET_CACHE, "cdn", sha256);
   const [name] = existsSync(folder) ? readdirSync(folder) : [];
   return name == null ? null : join(folder, name);
 }

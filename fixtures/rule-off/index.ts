@@ -5,6 +5,7 @@ import { AulaVideo, say } from "@beff/aula";
 // setting.
 export default AulaVideo({
   id: "rule-off",
+  linkId: "YqQG-RXZO1yOHG2GwfNqLA",
   music: false,
   title: say`Rule off`,
   theme: { rules: { "slow-move": "off" } },

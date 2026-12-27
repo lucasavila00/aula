@@ -8,8 +8,8 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::{Base as BaseOf, CommitId};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
-use aula_cloud_store::stored::{SiteFile, SiteVideo, changes_line};
-use aula_contract::{ChangeState, SnapshotChapter};
+use aula_cloud_store::stored::{SiteFile, changes_line};
+use aula_contract::{ChangeState, SiteVideo, SnapshotChapter};
 use aula_diagnostic::plural;
 use aula_site::snapshot::{VideoDiff, video_diff, whole_video};
 

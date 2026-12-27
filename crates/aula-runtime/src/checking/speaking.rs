@@ -1,0 +1,145 @@
+//! The speech of the prebuilt voices of the videos: each sentence one time, in the asset cache. The voice of this computer
+//! speaks here, and the speech server of an aula-cloud install speaks each other voice.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
+use aula_contract::{
+    NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpeechKey, SpokenSentence, speech_hash,
+};
+use aula_diagnostic::plural;
+use aula_narration::speech::warped;
+use aula_narration::stored::{bytes, speech_wav};
+use aula_site::catalog::default_voice;
+
+use super::{Checking, Written, ended};
+use crate::Files;
+use crate::chapters::{Failed, guarded};
+use crate::host::{Failure, look, write_first};
+use crate::run::State;
+use crate::speech_server::{AT_ONCE, SpeechServer};
+use crate::voice::Narrator;
+
+/// The folder of the speech in the asset cache.
+pub(super) struct SpeechCache {
+    pub files: Arc<dyn Files>,
+    pub folder: PathBuf,
+}
+
+impl SpeechCache {
+    fn has(&self, hash: &str) -> Result<bool, Failure> {
+        let path = self.folder.join(hash);
+        let found = look(&*self.files, &path, true);
+        let failed = |error| Failure::of_file(&error, &format!("read {}", path.display()));
+        found.map(|found| found.is_some()).map_err(failed)
+    }
+}
+
+/// What the name of the speech of `sentence` by `voice` in `language` is made from.
+pub(super) fn key(
+    voice: &ServerVoice,
+    language: NarrationLanguage,
+    sentence: &SpokenSentence,
+) -> SpeechKey {
+    let ServerVoice { voice, version } = voice;
+    let (version, voice) = (version.clone(), voice.id.clone());
+    SpeechKey { language, sentence: sentence.clone(), version, voice }
+}
+
+impl Checking {
+    pub(super) fn speech_cache(&self) -> Result<SpeechCache, Failed> {
+        let cache = self.first.ask(|scope| {
+            let hosted = &State::of(scope).hosted;
+            SpeechCache {
+                files: Arc::clone(&hosted.files),
+                folder: hosted.folder.join(SPEECH_FOLDER),
+            }
+        });
+        cache.ok_or_else(ended)
+    }
+
+    /// Makes the speech of `videos` that `cache` does not have. `voices` has each prebuilt voice of the videos. A sentence is
+    /// in the cache when it is complete, so an error or a stop loses no other one. With no `server`, each prebuilt voice is that of this computer.
+    pub(super) fn speak(
+        &self,
+        videos: &[Written],
+        voices: &[ServerVoice],
+        server: Option<&SpeechServer>,
+        cache: &SpeechCache,
+    ) -> Result<(), Failed> {
+        let language = self.project.declared.json.language;
+        let (mut known, mut missing) = (HashSet::new(), Vec::new());
+        for Written { listed, cues, .. } in videos {
+            for cue in cues.iter().flatten() {
+                for sentence in cue.spoken_sentences()? {
+                    for id in listed.voices() {
+                        let voice = voices.iter().find(|one| one.voice.id == *id);
+                        let voice =
+                            voice.ok_or_else(|| Failed::Isolate(format!("no voice {id}")))?;
+                        let key = key(voice, language, &sentence);
+                        let hash = speech_hash(&key);
+                        if known.insert(hash.clone()) && !cache.has(&hash)? {
+                            missing.push((hash, key));
+                        }
+                    }
+                }
+            }
+        }
+        let count = missing.len();
+        if count == 0 {
+            return Ok(());
+        }
+        let sentences = plural(count, "sentence", "sentences");
+        self.told(format!("speaking {sentences}"), false);
+        let narrator = self.narrator.another();
+        let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let work = || {
+            while let Some(one) = missing.get(next.fetch_add(1, Ordering::Relaxed)) {
+                speak_one(&narrator, server, cache, one)?;
+                let done = done.fetch_add(1, Ordering::Relaxed) + 1;
+                self.told(narrated_line(done, count), false);
+            }
+            Ok(())
+        };
+        // After an error, the sentences that run end, and no other one starts.
+        let work = || work().inspect_err(|_| next.store(count, Ordering::Relaxed));
+        let own = |(_, key): &(String, SpeechKey)| key.voice == default_voice(language);
+        let most = if missing.iter().all(own) { self.most()? } else { AT_ONCE };
+        thread::scope(|scope| {
+            let threads: Vec<_> =
+                (0..most.min(count)).map(|_| scope.spawn(|| guarded(work))).collect();
+            let end = |thread: thread::ScopedJoinHandle<'_, _>| {
+                thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            };
+            threads.into_iter().map(end).collect::<Vec<_>>().into_iter().collect()
+        })
+    }
+}
+
+/// Puts the speech `hash` into `cache`. The speech server gives a sound with no word times: they come from the speech of the
+/// voice of this computer.
+fn speak_one(
+    narrator: &Narrator,
+    server: Option<&SpeechServer>,
+    cache: &SpeechCache,
+    (hash, key): &(String, SpeechKey),
+) -> Result<(), Failed> {
+    let SpeechKey { language, sentence, voice, .. } = key;
+    if voice == default_voice(*language) {
+        narrator.sentence(sentence)?;
+        return Ok(());
+    }
+    let server =
+        server.ok_or_else(|| Failed::Isolate(format!("this computer cannot speak {voice}")))?;
+    let sound = server.sound(voice, &sentence.plain)?;
+    let speech = warped(&speech_wav(&sound)?, &sentence.plain, &narrator.sentence(sentence)?)?;
+    write_first(&*cache.files, &cache.folder.join(hash), &bytes(&speech))?;
+    Ok(())
+}
+
+pub(super) fn narrated_line(done: usize, count: usize) -> String {
+    format!("narrated {done}/{count} sentences")
+}

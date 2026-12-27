@@ -4,7 +4,7 @@ use aula_command::{Captions, Command, CommandName, Line, command_help, command_l
 use aula_diagnostic::Diagnostic;
 
 /// Each command with values for its required arguments.
-const COMMANDS: [(CommandName, &[&str]); 11] = [
+const COMMANDS: [(CommandName, &[&str]); 10] = [
     (CommandName::Install, &[]),
     (CommandName::Check, &[]),
     (CommandName::Timeline, &[]),
@@ -12,9 +12,8 @@ const COMMANDS: [(CommandName, &[&str]); 11] = [
     (CommandName::Draw, &["a.png"]),
     (CommandName::Export, &["a.mp4"]),
     (CommandName::ExportCloud, &["video", "a.mp4"]),
-    (CommandName::Narrate, &["list.json", "out"]),
-    (CommandName::Mix, &["speech", "out"]),
     (CommandName::Build, &["out"]),
+    (CommandName::BuildCloud, &["out", "--narrator-url", "http://127.0.0.1:9", "--language", "en"]),
     (CommandName::Player, &["out"]),
 ];
 
@@ -23,9 +22,9 @@ const OPTIONS: [&[&str]; 14] = [
     &["--project", "x"],
     &["--video", "x"],
     &["--json"],
-    &["--for-server"],
     &["--narrator", "x"],
     &["--narrator-url", "x"],
+    &["--language", "en"],
     &["--dry-run"],
     &["--no-guides"],
     &["--captions", "off"],
@@ -54,6 +53,12 @@ fn error(args: &[&str]) -> (String, String) {
     (error.message, error.hint.expect("a fix"))
 }
 
+/// Whether the command of `base` takes `option`.
+fn takes(base: &[&str], option: &[&str]) -> bool {
+    line(&[base, option].concat())
+        .map_or_else(|error| !error.message.contains(" takes no "), |_| true)
+}
+
 #[test]
 fn each_command_has_its_help_in_80_columns() {
     for (name, required) in COMMANDS {
@@ -67,15 +72,19 @@ fn each_command_has_its_help_in_80_columns() {
         assert!(rest.lines().all(|line| line.chars().count() <= 80), "{name}");
         // The help has each option that the command takes, and no other one.
         for option in OPTIONS {
-            let taken = line(&[&[name], required, option].concat()).is_ok();
+            let taken = takes(&[&[name], required].concat(), option);
             let listed = rest.lines().any(|line| line.split_whitespace().next() == Some(option[0]));
             assert_eq!(listed, taken, "{name} {option:?}");
             let used = usage.split(['[', ']', ' ']).any(|word| word == option[0]);
             assert_eq!(used, taken && option[0] != "--project");
         }
-        let program = !["install", "export-cloud", "narrate", "player"].contains(&name);
+        let program = !["install", "build-cloud", "export-cloud", "player"].contains(&name);
         assert_eq!(help.contains("\n  --isolation <none|process|sandbox>"), program, "{name}");
-        assert_eq!(help.contains("\n  --cloud <origin>"), program || name == "narrate", "{name}");
+        assert_eq!(
+            help.contains("\n  --cloud <origin>"),
+            program || name == "build-cloud",
+            "{name}"
+        );
     }
 }
 
@@ -91,20 +100,23 @@ fn a_wrong_argument_of_a_command_is_an_error() {
         fails(&["--nosuch"], "unknown option --nosuch");
         fails(&["-j"], "unknown option -j");
         for option in OPTIONS {
-            if line(&[&base, option].concat()).is_ok() {
-                fails(&[option, option].concat(), &format!("{} is given two times", option[0]));
+            if takes(&base, option) {
+                let given =
+                    if base.contains(&option[0]) { option } else { &[option, option].concat() };
+                fails(given, &format!("{} is given two times", option[0]));
             } else {
                 fails(option, &format!("aula {name} takes no {}", option[0]));
             }
         }
         for count in 0..required.len() {
-            assert!(error(&base[..=count]).0.starts_with("missing <"), "{name} {count}");
+            let message = error(&base[..=count]).0;
+            assert!(message.starts_with("missing "), "{name} {count}: {message}");
         }
         if !["check", "timeline", "preview"].contains(&name) {
             fails(&["extra"], "unexpected argument extra");
         }
     }
-    assert_eq!(error(&["narrate", "list.json"]).0, "missing <folder>");
+    assert_eq!(error(&["build-cloud", "out"]).0, "missing --language");
 }
 
 #[test]

@@ -9,13 +9,12 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import type { BuildBuilt, MissingSpeech, PlayerVoice } from "../src/contract.ts";
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { type Either, Problems } from "../src/errors.ts";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
 import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
-import type { Diagnostic, Narration, Sentence } from "../src/index.ts";
-import { getEngine, getEngineMemoized } from "../src/load.ts";
+import type { Diagnostic, Narration } from "../src/index.ts";
+import { getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { texClient } from "../src/tex-mathjax.ts";
@@ -62,7 +61,7 @@ function hostCall(name: string, args: readonly unknown[]) {
 const paths = new Map<string, string>();
 
 /** The bytes of the hosted file `file`, from the asset cache: the program downloads a missing one into it. */
-export async function hostedFile({ sha256 }: PinnedFile): Promise<Uint8Array> {
+export async function hostedFile({ sha256 }: Pick<PinnedFile, "sha256">): Promise<Uint8Array> {
   let at = paths.get(sha256);
   if (at == null) {
     const answer: Either<Diagnostic, string> = hostCall("hosted", [{ sha256 }]);
@@ -159,22 +158,4 @@ const bag: PageBag = Capabilities.create<PageCapability>({
 export async function pageEngine(): Promise<PageBag> {
   await getEngineMemoized(bag);
   return bag;
-}
-
-/** A voice of a speech server (`ServerVoice` of crates/aula-contract). */
-export type ServerVoice = PlayerVoice & { readonly version: string };
-
-/** The speech of each sentence of a built site by the prebuilt voices of its video, as a host asks `aula narrate` for
- * it. `server` has the voices of the speech server. */
-export async function siteSpeech(
-  { cues, language, versions, videos }: BuildBuilt,
-  server: readonly ServerVoice[],
-): Promise<MissingSpeech[]> {
-  const all = { ...versions, ...Object.fromEntries(server.map(({ id, version }) => [id, version])) };
-  const voices = videos.map(({ id, prebuiltVoices }): [string, string[]] => [id, [...prebuiltVoices]]);
-  const said = cues.map(({ video, sentences }): [string, Sentence[]] => [
-    video,
-    sentences.map(({ plain, words }) => ({ plain, words: [...words] })),
-  ]);
-  return getEngine(await pageEngine()).tts.siteSpeech(language, Object.entries(all), voices, said);
 }

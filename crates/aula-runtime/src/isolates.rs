@@ -16,6 +16,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
 
+use aula_command::BuildStep;
+
 use crate::gate::Place;
 use crate::host::serve;
 use crate::jobs::{RESERVE, text_of_panic};
@@ -350,7 +352,7 @@ impl Host for Worker {
     fn stdin(&mut self) -> io::Result<String> {
         refused()
     }
-    fn stopping(&mut self) -> io::Result<bool> {
+    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
         refused()
     }
     fn files(&self) -> Arc<dyn Files> {

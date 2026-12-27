@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
+use aula_command::BuildStep;
 use aula_runtime::{Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop};
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
@@ -45,6 +46,8 @@ pub struct TestHost {
     output: Output,
     pub cwd: String,
     pub stdin: String,
+    /// The server of the hosted files. With none, the run gets no hosted file.
+    pub cloud: Option<String>,
     pub variables: BTreeMap<String, String>,
     /// The program `tsc`: that of aula.
     pub tsc: PathBuf,
@@ -63,6 +66,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             output: output.clone(),
             cwd: "/work".to_owned(),
             stdin: "export {};".to_owned(),
+            cloud: None,
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             tsc: tsc(),
             cores: 4,
@@ -91,7 +95,7 @@ impl Host for TestHost {
             cores: self.cores,
             terminal: true,
             variables: self.variables.clone(),
-            cloud: None,
+            cloud: self.cloud.clone(),
         }
     }
     fn free_memory(&self) -> FreeMemory {
@@ -111,8 +115,8 @@ impl Host for TestHost {
     fn stdin(&mut self) -> io::Result<String> {
         Ok(self.stdin.clone())
     }
-    fn stopping(&mut self) -> io::Result<bool> {
-        Ok(false)
+    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
+        Ok(())
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
@@ -124,9 +128,9 @@ impl Host for TestHost {
         Ok(self.tsc.clone())
     }
     fn may_fetch(&self) -> MayFetch {
-        Arc::new(|url| {
-            // The tests get no hosted file of aula.
-            if url.contains("refused") || url.contains("/aula-cdn/") {
+        let no_files = self.cloud.is_none();
+        Arc::new(move |url| {
+            if url.contains("refused") || no_files && url.contains("/aula-cdn/") {
                 return Err(format!("this run may not fetch {url}"));
             }
             Ok(())

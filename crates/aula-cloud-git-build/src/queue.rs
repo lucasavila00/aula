@@ -13,7 +13,7 @@ use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::Bucket;
-use aula_cloud_store::log::{self, LOGS, Log, NARRATION, News, QUEUE};
+use aula_cloud_store::log::{self, LOGS, Log, News, QUEUE};
 use aula_cloud_store::new_build::{Order, tell_end};
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::BuildId;
@@ -21,7 +21,6 @@ use aula_cloud_store::stored::BuildResult;
 use aula_contract::Finding;
 use aula_diagnostic::causes;
 use sqlx::PgConnection;
-use tokio::sync::watch;
 use tokio::task::{self, JoinHandle, JoinSet};
 use tokio::time::{sleep, timeout};
 
@@ -36,7 +35,7 @@ const CHECK: Duration = Duration::from_secs(1);
 /// How many times the queue makes a build again because it lost its task.
 const STALLED: i64 = 1;
 
-/// The most time of the site and its audio.
+/// The most time of a build.
 const RUNNING: Duration = Duration::from_secs(60 * 60);
 
 /// How a build ends.
@@ -155,11 +154,11 @@ async fn run(server: Arc<GitBuild>, id: BuildId, order: Order, waited: i64) -> R
     steps.waited(waited);
     steps.log.line("the build has a place to run");
     let mut warnings = Vec::new();
-    let stopping = || asked(server.stopping.subscribe());
+    let mut stopping = server.stopping.subscribe();
     // The end of this select drops the work, which kills its processes.
     let ended = tokio::select! {
-        ended = work(&server, &order, &mut steps, &mut warnings, stopping()) => Some(ended),
-        () = stopped(stopping(), &news, server.settings.narrated) => None,
+        ended = work(&server, &order, &mut steps, &mut warnings) => Some(ended),
+        _ = stopping.wait_for(|stops| *stops) => None,
         // The row has its end: there is nothing to write.
         () = show(&server, &id, &news) => return Ok(()),
     };
@@ -172,23 +171,6 @@ async fn run(server: Arc<GitBuild>, id: BuildId, order: Order, waited: i64) -> R
             end_stopped(&server, &id, Why::Server, warnings, steps).await
         }
     }
-}
-
-/// Waits until `stop` is true.
-async fn asked(mut stop: watch::Receiver<bool>) {
-    let _ = stop.wait_for(|stop| *stop).await;
-}
-
-/// The stop of the server, for a build that runs. It ends when the work of the build can be dropped: a narration first
-/// ends the sentences that it started, and each other step stops at once.
-async fn stopped(stop: impl Future<Output = ()>, news: &News, narrated: Duration) {
-    stop.await;
-    let narration = async {
-        while news.step().as_deref() == Some(NARRATION) {
-            sleep(SHOW).await;
-        }
-    };
-    let _ = timeout(narrated, narration).await;
 }
 
 /// Shows a build that runs in the database, each second. It ends when a person ended the row.
@@ -223,15 +205,14 @@ async fn write(server: &GitBuild, id: &BuildId, news: &News) -> sqlx::Result<boo
     Ok(true)
 }
 
-/// Makes the site and the audio of a build: its end.
+/// Makes the site of a build: its end.
 async fn work(
     server: &Arc<GitBuild>,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
-    stop: impl Future<Output = ()>,
 ) -> End {
-    match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
+    match timeout(RUNNING, make(server, order, steps, warnings)).await {
         Ok(Ok(site)) => End::Passed { site },
         Ok(Err(failure)) => {
             steps.printed = failure.printed;

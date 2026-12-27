@@ -77,7 +77,7 @@ const checkOf = (state: Check["state"]): Check => ({
   state,
   place: state === "queued" ? 1 : null,
   warningCount: 0,
-  step: state === "failed" ? "aula build" : null,
+  step: state === "failed" ? "check" : null,
 });
 const passed = checkOf("passed");
 const running = checkOf("running");

@@ -36,8 +36,9 @@ mod voices;
 use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    PageData, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSource, SiteSourcePlaylist,
-    SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, site_files,
+    PageData, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSource,
+    SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files,
+    escape_html, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
@@ -48,13 +49,16 @@ use ts_rs::TS;
 /// `aula-cdn/<key>`.
 pub const SITE_CDN: &str = "aula-cdn/";
 
-/// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
+/// The folder of the hosted files in the asset cache.
+pub const CDN_FOLDER: &str = "cdn/";
+
+/// A hosted file where it is loaded from: `path` is `cdn/<sha256>/<name>` (its place in the asset
 /// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
 /// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
 /// it at `aula-cdn/<key>`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct HostedFile {
-    /// `<sha256>/<name>`.
+    /// `cdn/<sha256>/<name>`.
     pub path: String,
     /// `<origin>/aula-cdn/<key>`.
     pub url: String,
@@ -79,7 +83,7 @@ pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
     HostedFile {
         url: format!("{origin}/{SITE_CDN}{key}"),
         key,
-        path: format!("{}/{}", file.sha256, file.name),
+        path: format!("{CDN_FOLDER}{}/{}", file.sha256, file.name),
         bytes: file.bytes,
         sha256: file.sha256.clone(),
     }
@@ -274,7 +278,7 @@ mod tests {
         let local = SiteOptions { local_assets: true, ..cloud };
         let files = site_paths(&[], &local).hosted;
         assert_eq!(files[0].url, "aula-cdn/v1/aula-voice-ab12.avw");
-        assert_eq!(files[0].path, "ab12/aula-voice-ab12.avw");
+        assert_eq!(files[0].path, "cdn/ab12/aula-voice-ab12.avw");
         assert_eq!(files[0].key, "v1/aula-voice-ab12.avw");
         assert_eq!((files[1].bytes, files[1].sha256.as_str()), (3, "ab12"));
     }

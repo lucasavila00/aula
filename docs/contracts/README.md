@@ -23,7 +23,7 @@ A contract says what two programs exchange, or what a program stores.
 
 | Format | Why |
 | --- | --- |
-| [The stored speech](build-play.md#the-narration-step) | One request gives the word times and the samples. The word times are serde JSON, and the samples are sound. |
+| [The stored speech](build-play.md#the-speech) | One request gives the word times and the samples. The word times are serde JSON, and the samples are sound. |
 | [The message of a version](git.md#the-message) | People read it in `git log`, and lines of the form `Name: value` are usual in git. |
 | `?at=` of [a video link](public-urls.md#video-links), and [the start of a player](build-play.md#what-the-host-serves) | They are URLs. |
 | [`hosted.tsv`](cdn.md#the-manifest) | One file is one line in a diff. |

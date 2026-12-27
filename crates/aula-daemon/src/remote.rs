@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
+use aula_command::{BuildStep, CommandName};
 use aula_daemon_contract::{Answer, Run, Stream};
 use aula_runtime::{Disk, Env, Files, FreeMemory, Host, MayFetch};
 use rustix::fs::Mode;
@@ -22,7 +23,7 @@ pub struct Remote {
     stdin: Option<String>,
     client: Writer,
     files: Arc<dyn Files>,
-    cache_files: Arc<dyn Files>,
+    own_files: Arc<dyn Files>,
     tsc: PathBuf,
     /// Those of a command whose code the person does not trust.
     permissions: Option<Permissions>,
@@ -35,6 +36,10 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         let origin = run.cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
         Permissions { origins: vec![origin], memory: SANDBOX.memory }
     });
+    // The sandbox of the client gives its real path.
+    let out =
+        run.command.positional.first().filter(|_| run.command.name == CommandName::BuildCloud);
+    let out = out.map(PathBuf::from);
     let env = Env {
         cwd: run.cwd,
         home: run.home,
@@ -44,8 +49,8 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         variables: run.variables,
         cloud: run.cloud,
     };
-    let (files, cache_files): (Arc<dyn Files>, Arc<dyn Files>) = match &permissions {
-        Some(_) => (Permissions::files(&env)?, Permissions::cache_files(&env)?),
+    let (files, own_files): (Arc<dyn Files>, Arc<dyn Files>) = match &permissions {
+        Some(_) => (Permissions::files(&env)?, Permissions::own_files(&env, out.as_deref())?),
         None => {
             let disk = Arc::new(Disk { umask: run.umask });
             (Arc::clone(&disk) as _, disk)
@@ -60,7 +65,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         stdin: run.stdin,
         client,
         files: (commands.files)(files),
-        cache_files,
+        own_files,
         tsc: commands.program.with_file_name("typescript").join("tsc"),
         permissions,
     };
@@ -96,15 +101,16 @@ impl Host for Remote {
     fn stdin(&mut self) -> io::Result<String> {
         self.stdin.clone().ok_or_else(|| io::Error::other("the client sent no stdin"))
     }
-    fn stopping(&mut self) -> io::Result<bool> {
-        // A signal goes to the client. Its end stops the command.
-        Ok(false)
+    fn begins(&mut self, step: BuildStep) -> io::Result<()> {
+        // As for a text: a client that is gone is no error of the command.
+        let _ = answer(&self.client, &Answer::Step(step));
+        Ok(())
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
     }
-    fn cache_files(&self) -> Arc<dyn Files> {
-        Arc::clone(&self.cache_files)
+    fn own_files(&self) -> Arc<dyn Files> {
+        Arc::clone(&self.own_files)
     }
     fn may_fetch(&self) -> MayFetch {
         match &self.permissions {

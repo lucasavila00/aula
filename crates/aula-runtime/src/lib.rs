@@ -56,14 +56,14 @@
 //! | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 //! | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 //!
-//! `aula narrate`, `aula export-cloud`, `aula player` and `aula install` run no JavaScript.
+//! `aula export-cloud`, `aula player` and `aula install` run no JavaScript.
 //!
 //! ### The files
 //!
 //! The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
 //! [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
 //! what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. A run
-//! only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::cache_files`.
+//! only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::own_files`.
 //!
 //! An error has the text of Rust: `cannot read /a: No such file or directory (os error 2)`.
 //!
@@ -154,7 +154,7 @@
 //! ### The hosted files
 //!
 //! The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
-//! (`aula_cdn::HOSTED`) at `<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
+//! (`aula_cdn::HOSTED`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
 //! with the client of the requests. The file gets its place only when its SHA-256 is right.
 //!
 //! A run asks for each file one time. The end of the run ends the downloads.
@@ -195,7 +195,7 @@
 //! ### The requests
 //!
 //! The code of a project sends no request. The native code sends those for the hosted files of aula, for the latest
-//! version of aula, and for the speech of `aula narrate`. A request is HTTP/1.1, and TLS with rustls. An error has the
+//! version of aula, and for the speech of `aula build-cloud`. A request is HTTP/1.1, and TLS with rustls. An error has the
 //! text of reqwest with its causes. Many requests can run at the same time, and the end of the run ends them.
 //!
 //! `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
@@ -284,13 +284,13 @@ mod limits;
 mod load;
 mod modules;
 mod mp4;
-mod narrating;
 mod network;
 mod outside;
 mod platform;
 mod player;
 mod project;
 mod run;
+mod speech_server;
 mod types;
 mod update;
 mod voice;
@@ -310,11 +310,11 @@ pub use alone::host_call;
 pub use export_cloud::{ExportCloud, export_cloud};
 pub use files::{Disk, Files, Folders, Kind};
 pub use host::Either;
-pub use hosted::asset_cache;
+pub use hosted::{asset_cache, cdn_files};
 pub use kept::{Kept, RunStop};
 pub use player::write_player;
 
-use aula_command::Command;
+use aula_command::{BuildStep, Command};
 
 /// The `tsconfig.json` with which aula checks the types of the videos. `aula install` writes it in a new folder, for the
 /// editor.
@@ -405,18 +405,17 @@ pub trait Host {
     ///
     /// The read fails, or this host has no stdin.
     fn stdin(&mut self) -> io::Result<String>;
-    /// Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
-    /// process: the run ends its work.
+    /// Says that `step` of `aula build-cloud` starts: what watches the process starts its clock again.
     ///
     /// # Errors
     ///
-    /// The system refuses it.
-    fn stopping(&mut self) -> io::Result<bool>;
+    /// The host builds nothing for a server.
+    fn begins(&mut self, step: BuildStep) -> io::Result<()>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
-    /// The files with which aula itself reads and writes the asset cache: the downloads, the speech and the times. The code
-    /// of the run does not get them.
-    fn cache_files(&self) -> Arc<dyn Files> {
+    /// The files with which aula itself reads and writes the asset cache (the downloads, the speech and the times) and the
+    /// folder of `aula build-cloud`. The code of the run does not get them.
+    fn own_files(&self) -> Arc<dyn Files> {
         self.files()
     }
     /// The URLs that the run can send a request to.

@@ -36,12 +36,10 @@ pub enum CommandName {
     /// `aula export-cloud`.
     #[serde(rename = "export-cloud")]
     ExportCloud,
-    /// `aula narrate`.
-    Narrate,
-    /// `aula mix`.
-    Mix,
     /// `aula build`.
     Build,
+    /// `aula build-cloud`.
+    BuildCloud,
     /// `aula player`.
     Player,
 }
@@ -58,12 +56,22 @@ impl CommandName {
             Self::Draw => "draw",
             Self::Export => "export",
             Self::ExportCloud => "export-cloud",
-            Self::Narrate => "narrate",
-            Self::Mix => "mix",
             Self::Build => "build",
+            Self::BuildCloud => "build-cloud",
             Self::Player => "player",
         }
     }
+}
+
+/// A step of `aula build-cloud`. The command says when each one starts, in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildStep {
+    /// The check of the project.
+    Check,
+    /// The speech. No code of the project runs in it.
+    Speak,
+    /// The files.
+    Save,
 }
 
 /// The captions of `aula export`.
@@ -95,12 +103,12 @@ pub struct Command {
     pub video: Option<String>,
     /// `--json`.
     pub json: bool,
-    /// `--for-server`.
-    pub for_server: bool,
     /// `--narrator <voice>`.
     pub narrator: Option<String>,
     /// `--narrator-url <url>`.
     pub narrator_url: Option<String>,
+    /// `--language <tag>`.
+    pub language: Option<String>,
     /// `--dry-run`.
     pub dry_run: bool,
     /// `--no-guides`.
@@ -129,9 +137,9 @@ impl Command {
             project: None,
             video: None,
             json: false,
-            for_server: false,
             narrator: None,
             narrator_url: None,
+            language: None,
             dry_run: false,
             no_guides: false,
             captions: None,

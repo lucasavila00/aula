@@ -2,6 +2,7 @@ import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
   id: "m-gallery",
+  linkId: "IGRH7MjJpXHHNM2ZQS9AQQ",
   music: false,
   title: say`The m Gallery`,
   storyboard: `A test fixture: each chapter draws one area of m in one still. A test compares each still with its PNG in \`stills/\`, so a change to the drawing of m changes a pixel there.`,

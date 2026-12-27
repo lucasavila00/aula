@@ -3,12 +3,11 @@
 //! predicted time of a sentence is in the cache too, at the name of its speech by the default voice, and so is the measured
 //! speech of a cue. The samples of the audio that a speech server gives are read here too.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
-    MissingSpeech, NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey,
-    SpokenSentence, speech_hash,
+    NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence,
+    speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::{SAMPLE_RATE, default_voice, known_voice};
@@ -39,24 +38,6 @@ pub fn hash(
         version: voice.version.to_owned(),
         voice: voice.id.to_owned(),
     }))
-}
-
-/// The speech that a site with only voices of aula needs, with the versions of the catalogue ([`aula_contract::site_speech`]).
-///
-/// # Errors
-///
-/// `voice-unknown`: one of `prebuilt_voices` is not a voice of aula. Or a cue has a video that is not one of them.
-pub fn site_speech(
-    language: NarrationLanguage,
-    prebuilt_voices: &[(String, Vec<String>)],
-    cues: &[(String, Vec<SpokenSentence>)],
-) -> Result<Vec<MissingSpeech>, Diagnostic> {
-    let ids = prebuilt_voices.iter().flat_map(|(_, voices)| voices);
-    let version = |id: &String| Ok((id.clone(), known_voice(id)?.version.to_owned()));
-    let versions = ids.map(version).collect::<Result<BTreeMap<_, _>, Diagnostic>>()?;
-    let voices = prebuilt_voices.iter().map(|(video, voices)| (&**video, &**voices)).collect();
-    let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
-    aula_contract::site_speech(language, &versions, &voices, cues).map_err(Diagnostic::error)
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].

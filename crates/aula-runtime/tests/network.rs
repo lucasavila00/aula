@@ -1,48 +1,46 @@
-//! The requests of `aula narrate`, with servers of this machine. Each answer here is an
-//! error of the server, which the command shows.
+//! The requests of a run, with servers of this machine: `aula check` asks for a model file. Each answer here is an error of
+//! the server, which the command shows.
 
+#[path = "support/project.rs"]
+mod project;
+#[path = "support/steps.rs"]
+mod steps;
 #[path = "support/stop.rs"]
 mod stop;
 mod support;
 #[path = "support/tls.rs"]
 mod tls;
 
-use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 use std::{fs, thread};
 
 use aula_command::{Command, CommandName};
-use aula_contract::{MissingSpeech, NarrationLanguage, SpeechKey, SpokenSentence, speech_hash};
+use aula_contract::NarrationLanguage;
 use aula_runtime::{Folders, Program, RunError, RunStop};
+use aula_site::catalog::voice_files;
+use aula_site::text_models::text_model;
 use rustls::{ServerConnection, StreamOwned};
 use support::Output;
 use tempfile::TempDir;
 use tls::tls;
 
-/// A request: its first line, its headers in lower case, and its body.
+/// A request: its first line, and its headers in lower case.
 struct Got {
     line: String,
     headers: Vec<String>,
-    body: String,
 }
 
 /// Reads the request of `client`. `None`: the client closed the connection.
 fn read(client: &TcpStream) -> Option<Got> {
-    let mut client = BufReader::new(client);
-    let mut lines = (&mut client).lines().map_while(Result::ok);
+    let mut lines = BufReader::new(client).lines().map_while(Result::ok);
     let line = lines.next()?;
-    let headers: Vec<String> =
-        lines.take_while(|line| !line.is_empty()).map(|line| line.to_lowercase()).collect();
-    let length = headers.iter().find_map(|line| line.strip_prefix("content-length: "));
-    let mut body = vec![0; length.map_or(0, |length| length.parse().expect("a number"))];
-    client.read_exact(&mut body).ok()?;
-    Some(Got { line, headers, body: String::from_utf8(body).expect("a text") })
+    let headers = lines.take_while(|line| !line.is_empty()).map(|line| line.to_lowercase());
+    Some(Got { line, headers: headers.collect() })
 }
 
 /// Starts a server that writes `answer(request)` to each client, with the header that the connection
@@ -68,10 +66,10 @@ fn serve(answer: impl Fn(&Got) -> Vec<u8> + Send + Sync + 'static) -> String {
     url
 }
 
-/// The path of the requests of `narrate`, the sentence that it sends, and its body.
-const PATH: &str = "/speech";
-const TEXT: &str = "é";
-const BODY: &str = r#"{"voice":"acme/zoey","text":"é"}"#;
+/// The path of the model file that the command asks for.
+fn path() -> String {
+    aula_site::hosted_file(&text_model(NarrationLanguage::En)[0], Some("")).url
+}
 
 fn folder() -> (TempDir, PathBuf) {
     let folder = tempfile::tempdir().expect("a temporary folder");
@@ -79,43 +77,45 @@ fn folder() -> (TempDir, PathBuf) {
     (folder, path)
 }
 
-/// Runs `aula narrate` until `stop`, for one sentence of a voice of the speech server `url`, with the variables `variables`
-/// and the files of `folder`.
-fn narrate(
+/// Runs `aula check` until `stop`, with the hosted files of the server `url`, the variables `variables` and the files of
+/// `folder`. The project has one video with only a title.
+fn check(
     url: &str,
     folder: &Path,
     variables: &[(&str, &str)],
     stop: RunStop,
 ) -> (Result<i32, RunError>, Output) {
-    let sentence = SpokenSentence { words: vec![TEXT.to_owned()], plain: TEXT.to_owned() };
-    let (language, version) = (NarrationLanguage::En, "1".to_owned());
-    let key = SpeechKey { language, sentence, version, voice: "acme/zoey".to_owned() };
-    let hash = speech_hash(&key);
-    let list = serde_json::to_vec(&[MissingSpeech { hash, key }]).expect("JSON");
-    let file = folder.join("list.json");
-    fs::write(&file, list).expect("the folder is open");
-    let place = |path: &Path| path.to_string_lossy().into_owned();
-    let command = Command {
-        positional: vec![place(&file), place(&folder.join("out"))],
-        narrator_url: Some(url.to_owned()),
-        ..Command::new(CommandName::Narrate)
-    };
+    for (name, text) in project::PROJECT.into_iter().chain([("index.ts", "export default {};\n")]) {
+        fs::write(folder.join(name), text).expect("the folder is open");
+    }
+    // The command asks for one file: the other one is there.
+    let weights = aula_site::hosted_file(&voice_files(NarrationLanguage::En)[0], None).path;
+    let weights = folder.join(weights);
+    fs::create_dir_all(weights.parent().expect("a folder")).expect("the folder is open");
+    fs::write(weights, "").expect("the folder is open");
     let (mut host, output) = support::host(Folders::open([folder]).expect("the folder opens"));
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     host.variables.extend(variables);
-    let modules = BTreeMap::new();
+    host.variables.insert("AULA_CACHE".to_owned(), folder.to_string_lossy().into_owned());
+    host.cwd = folder.to_string_lossy().into_owned();
+    host.cloud = Some(url.to_owned());
+    host.tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into();
+    let modules = steps::modules("export const serve = () => steps(['v'], null, {}, 0);");
+    let command = Command::new(CommandName::Check);
     (Program { stop, ..support::program(&modules) }.run(&command, host), output)
 }
 
-/// The text after `failed: ` in the error of a request to `url`, and the messages before the error.
+/// Why the request to `url` failed, and the warning before it.
 fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String) {
-    let (ran, output) = narrate(url, folder, variables, RunStop::default());
+    let (ran, output) = check(url, folder, variables, RunStop::default());
     assert_eq!(ran, Ok(1));
+    let report = output.stdout.take();
+    let start = format!("{url}{}: ", path());
+    let Some((_, error)) = report.split_once(&start) else { panic!("{url}: {report:?}") };
+    // The lines of the progress are before it.
     let messages = output.stderr.take();
-    let start = format!("error[api-error]: the speech of \"{TEXT}\" failed: ");
-    let Some((before, error)) = messages.split_once(&start) else { panic!("{url}: {messages:?}") };
-    let error = error.lines().next().unwrap_or_default();
-    (error.to_owned(), before.to_owned())
+    let warning = messages.find("Warning: ").map_or("", |at| &messages[at..]);
+    (error.lines().next().unwrap_or_default().to_owned(), warning.to_owned())
 }
 
 /// As `got`, with no variable and no message before the error.
@@ -128,72 +128,28 @@ fn error(url: &str) -> String {
 
 #[test]
 fn a_request_follows_the_redirects_and_gives_the_answer() {
-    let url = serve(|Got { line, headers, body }| {
-        let path = line.split(' ').nth(1).unwrap_or_default();
-        match path.trim_end_matches(PATH) {
-            "/moved" => {
-                b"HTTP/1.1 302 Found\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n".to_vec()
-            }
-            "/seen" => {
-                b"HTTP/1.1 303 See Other\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n".to_vec()
-            }
-            "/loop" => {
-                b"HTTP/1.1 302 Found\r\nLocation: /loop\r\nContent-Length: 0\r\n\r\n".to_vec()
-            }
-            _ => {
-                let kept = headers.iter().filter(|header| {
-                    ["accept-encoding", "content-type", "user-agent"]
-                        .iter()
-                        .any(|start| header.starts_with(start))
-                });
-                let kept: Vec<_> = kept.cloned().collect();
-                format!("HTTP/1.1 404 No\r\n\r\n{line} {} {body}", kept.join(", ")).into_bytes()
-            }
+    let (sender, seen): (Sender<String>, _) = channel();
+    let url = serve(move |Got { line, headers }| {
+        let kept = ["accept-encoding", "user-agent"];
+        let kept = headers.iter().filter(|one| kept.iter().any(|start| one.starts_with(start)));
+        let kept: Vec<_> = kept.cloned().collect();
+        let _ = sender.send(format!("{line} {}", kept.join(", ")));
+        let to = |to: &str| format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\n\r\n").into_bytes();
+        match line.split(['/', ' ']).nth(2) {
+            Some("moved") => to("/other"),
+            Some("loop") => to("/loop"),
+            _ => b"HTTP/1.1 404 No\r\n\r\n".to_vec(),
         }
     });
-    assert_eq!(
-        error(&url),
-        format!(
-            "HTTP 404: POST {PATH} HTTP/1.1 user-agent: aula, accept-encoding: identity, content-type: application/json {BODY}"
-        )
-    );
-    // The request after a redirect has no body.
-    let moved = "HTTP 404: GET /other HTTP/1.1 user-agent: aula, accept-encoding: identity";
-    assert_eq!(error(&format!("{url}/moved")), moved);
-    assert_eq!(error(&format!("{url}/seen")), moved);
+    let request =
+        |path: &str| format!("GET {path} HTTP/1.1 user-agent: aula, accept-encoding: identity");
+    assert_eq!(error(&url), "HTTP 404");
+    assert_eq!(seen.try_iter().collect::<Vec<_>>(), [request(&path())]);
+    assert_eq!(error(&format!("{url}/moved")), "HTTP 404");
+    let both = [request(&format!("/moved{}", path())), request("/other")];
+    assert_eq!(seen.try_iter().collect::<Vec<_>>(), both);
     let without_end = error(&format!("{url}/loop"));
     assert!(without_end.ends_with(": redirect count exceeded"), "{without_end}");
-}
-
-#[test]
-fn only_an_answer_that_says_try_again_later_gets_another_request() {
-    // The answers of a server in order, and the text of the command with the number of requests.
-    let answers = |answers: Vec<&'static str>| {
-        let asked = Arc::new(AtomicUsize::new(0));
-        let next = Arc::clone(&asked);
-        let url = serve(move |_| {
-            let answer = answers[next.fetch_add(1, Ordering::Relaxed)];
-            format!("HTTP/1.1 {answer}").into_bytes()
-        });
-        let (_open, folder) = folder();
-        let (ran, output) = narrate(&url, &folder, &[], RunStop::default());
-        assert_eq!(ran, Ok(1));
-        (output.stderr.take(), asked.load(Ordering::Relaxed))
-    };
-    let refused = format!(
-        "error[api-error]: the speech server refuses the sentence \"{TEXT}\": a bad word\nfix: change the sentence, or give the video another voice\n"
-    );
-    let busy = "429 Wait\r\nRetry-After: 1\r\n\r\nbusy";
-    assert_eq!(answers(vec![busy, "422 No\r\n\r\na bad word\n"]), (refused, 2));
-    let failed = |why: &str| {
-        format!(
-            "error[api-error]: the speech of \"{TEXT}\" failed: HTTP {why}\nfix: correct the speech server of the install, then build again\n"
-        )
-    };
-    assert_eq!(answers(vec!["500 No\r\n\r\nno money"]), (failed("500: no money"), 1));
-    // The command waits for 2 minutes at most.
-    let long = "429 Wait\r\nRetry-After: 121\r\n\r\nbusy";
-    assert_eq!(answers(vec![long]), (failed("429: busy"), 1));
 }
 
 #[test]
@@ -203,7 +159,7 @@ fn the_caller_permits_each_url() {
         b"HTTP/1.1 302 Found\r\nLocation: /refused\r\n\r\n".to_vec()
     });
     let refused = |path: &str| format!("this run may not fetch {url}/refused{path}");
-    assert_eq!(error(&format!("{url}/refused")), refused(PATH));
+    assert_eq!(error(&format!("{url}/refused")), refused(&path()));
     let redirected = error(&url);
     assert!(redirected.ends_with(&format!(": {}", refused(""))), "{redirected}");
 }
@@ -234,7 +190,7 @@ fn the_end_of_the_run_ends_the_requests() {
     });
     let (_open, folder) = folder();
     let stop = stop::stop_after(Duration::from_millis(300));
-    let (ran, _) = narrate(&url, &folder, &[], stop);
+    let (ran, _) = check(&url, &folder, &[], stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert_eq!(ends.recv_timeout(Duration::from_secs(5)), Ok(false));
 }
@@ -267,17 +223,18 @@ fn the_variable_of_node_gives_more_certificates() {
     let broken = folder.join("broken.pem");
     let half = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
     fs::write(&broken, format!("{authority}{half}")).expect("the folder is open");
-    let url = format!("https://127.0.0.1:{port}/");
+    let url = format!("https://127.0.0.1:{port}");
     let ran = |path: Option<&Path>| {
         let path = path.map(|path| path.to_string_lossy());
         let variable = path.as_ref().map(|path| ("NODE_EXTRA_CA_CERTS", &**path));
         got(&url, &folder, variable.as_slice())
     };
     let unknown = format!(
-        "error sending request for url (https://127.0.0.1:{port}{PATH}): client error (Connect): invalid peer certificate: UnknownIssuer"
+        "error sending request for url (https://127.0.0.1:{port}{}): client error (Connect): invalid peer certificate: UnknownIssuer",
+        path()
     );
     assert_eq!(ran(None), (unknown.clone(), String::new()));
-    assert_eq!(ran(Some(&own)), ("HTTP 500: ok".to_owned(), String::new()));
+    assert_eq!(ran(Some(&own)), ("HTTP 500".to_owned(), String::new()));
     // The files of the caller: the code of a server names no other file.
     for (path, why) in [
         (&folder.join("none.pem"), "cannot read "),
@@ -293,7 +250,7 @@ fn the_variable_of_node_gives_more_certificates() {
 }
 
 /// Starts a proxy: its address, and the first line and the authorization of each request. It answers
-/// `proxied` to a request with an `http:` URL, and `CONNECT` to a port of this machine gives a tunnel. The
+/// 502 to a request with an `http:` URL, and `CONNECT` to a port of this machine gives a tunnel. The
 /// host `closed.test` gets 403, `secret.test` 407, and `moved.test` a redirect.
 fn serve_proxy() -> (String, Receiver<String>) {
     let (sender, seen) = channel();
@@ -308,12 +265,12 @@ fn serve_proxy() -> (String, Receiver<String>) {
                 let user = user.map(|user| format!(" {user}")).unwrap_or_default();
                 let _ = sender.send(format!("{line}{user}"));
                 let mut client = client;
-                let (status, body) = if line.contains("closed.test") {
-                    ("403 No", "")
+                let status = if line.contains("closed.test") {
+                    "403 No"
                 } else if line.contains("secret.test") {
-                    ("407 Who", "")
+                    "407 Who"
                 } else if line.contains("moved.test") {
-                    ("302 Found\r\nLocation: http://aula.test/refused", "")
+                    "302 Found\r\nLocation: http://aula.test/refused"
                 } else if let Some(to) = line.strip_prefix("CONNECT ") {
                     let to = to.split(' ').next().unwrap_or_default();
                     let mut server = TcpStream::connect(to).expect("the server is open");
@@ -326,12 +283,11 @@ fn serve_proxy() -> (String, Receiver<String>) {
                     let _ = io::copy(&mut from, &mut server);
                     return;
                 } else {
-                    ("500 No", "proxied")
+                    "502 No"
                 };
-                let length = body.len();
                 let _ = write!(
                     client,
-                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}"
+                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
                 );
             });
         }
@@ -346,7 +302,7 @@ fn the_variables_give_a_proxy() {
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("the folder is open");
     let own = ("NODE_EXTRA_CA_CERTS", &*own.to_string_lossy());
-    let direct = serve(|_| b"HTTP/1.1 500 No\r\n\r\ndirect".to_vec());
+    let direct = serve(|_| b"HTTP/1.1 501 No\r\n\r\n".to_vec());
     let (address, seen) = serve_proxy();
     let proxy = &*format!("http://me:a%20b@{address}");
     // `none`: no request came to the proxy.
@@ -359,17 +315,17 @@ fn the_variables_give_a_proxy() {
     let user = "proxy-authorization: basic bwu6ysbi";
 
     // The proxy, and not this machine, finds the host.
-    let sent = is("HTTP 500: proxied", &format!("POST http://aula.test{PATH} HTTP/1.1 {user}"));
+    let sent = is("HTTP 502", &format!("GET http://aula.test{} HTTP/1.1 {user}", path()));
     let url = "http://aula.test";
     assert_eq!(ran(url, &[("HTTP_PROXY", proxy)]), sent);
     assert_eq!(ran(url, &[("http_proxy", proxy), ("HTTP_PROXY", "http://127.0.0.1:8")]), sent);
 
     let secure = &*format!("https://127.0.0.1:{port}");
-    let tunnel = is("HTTP 500: ok", &format!("CONNECT 127.0.0.1:{port} HTTP/1.1 {user}"));
+    let tunnel = is("HTTP 500", &format!("CONNECT 127.0.0.1:{port} HTTP/1.1 {user}"));
     assert_eq!(ran(secure, &[own, ("HTTPS_PROXY", proxy)]), tunnel);
     assert_eq!(ran(secure, &[own, ("HTTP_PROXY", proxy)]), tunnel);
 
-    let not = is("HTTP 500: direct", "none");
+    let not = is("HTTP 501", "none");
     assert_eq!(ran(&direct, &[("HTTPS_PROXY", proxy)]), not);
     assert_eq!(ran(&direct, &[("http_proxy", ""), ("HTTP_PROXY", proxy)]), not);
     assert_eq!(ran(&direct, &[("HTTP_PROXY", proxy), ("NO_PROXY", "a.test, 127.0.0.1")]), not);
@@ -388,12 +344,12 @@ fn the_variables_give_a_proxy() {
 
 #[test]
 fn runs_at_the_same_time_keep_their_work() {
-    let url = serve(|_| b"HTTP/1.1 500 No\r\n\r\ndirect".to_vec());
+    let url = serve(|_| b"HTTP/1.1 501 No\r\n\r\n".to_vec());
     thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
-                for _ in 0..40 {
-                    assert_eq!(error(&url), "HTTP 500: direct");
+                for _ in 0..10 {
+                    assert_eq!(error(&url), "HTTP 501");
                 }
             });
         }

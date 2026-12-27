@@ -1,13 +1,14 @@
-// The errors of a wrong command, the snapshot of a build for a server, and the cache of the times. check.test.ts has
+// The errors of a wrong command, the snapshot of `aula build-cloud`, and the cache of the times. check.test.ts has
 // the findings of a project. The two files run at the same time. The tests of crates/aula-site have the other errors
 // of the fields of aula.json.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt, SnapshotVideo } from "aula-engine/contract";
+import type { SnapshotVideo } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
+import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
 import { aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
 import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
@@ -64,7 +65,7 @@ test(
 );
 
 test(
-  "the snapshot of a build for a server tells the parts that a change touches",
+  "the snapshot of build-cloud tells the parts that a change touches",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
@@ -72,16 +73,10 @@ test(
     await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
     const theme = 'export { theme as default } from "./shared/example-kit/index.ts";\n';
     await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": theme });
-    /** The snapshot of the one video in the metadata file of a build now. */
-    const snapshot = async (name: string): Promise<SnapshotVideo> => {
-      const args = ["build", temp.at(name), "--for-server"];
-      const ran = await aula(args, { cwd, out: temp.at("out"), input: "", env: NO_PROGRAMS });
-      expect(ran).toMatchObject({ code: 0, stderr: "" });
-      const built: BuildBuilt = JSON.parse(await fs.readFile(temp.at(name, "aula-build.json"), "utf8"));
-      const [video] = built.snapshot.videos;
-      if (video == null) throw new Error("no video in the snapshot");
-      return video;
-    };
+    await using cloud = await startCloud();
+    /** The snapshot of the one video of a build now. */
+    const snapshot = async (): Promise<SnapshotVideo> =>
+      onlyVideo(await buildCloud(cloud, { cwd, out: temp.at("out") })).text;
     const edit = async (file: string, from: string, to: string): Promise<void> => {
       const text = await fs.readFile(path.join(cwd, file), "utf8");
       expect(text).toContain(from);
@@ -89,14 +84,14 @@ test(
     };
     const zooms = "a-picture-that-zooms.ts";
 
-    const first = await snapshot("first");
+    const first = await snapshot();
     // A new line changes nothing in the snapshot.
     await edit(zooms, "", "\n");
-    expect(await snapshot("line")).toEqual(first);
+    expect(await snapshot()).toEqual(first);
 
     /** What is not as in `first`: the head, and the fingerprint and the picture of each chapter. */
-    const changes = async (name: string): Promise<unknown> => {
-      const { head, chapters } = await snapshot(name);
+    const changes = async (): Promise<unknown> => {
+      const { head, chapters } = await snapshot();
       return {
         head: head !== first.head,
         chapters: chapters.map(({ fingerprint, picture }, at) => ({
@@ -107,7 +102,7 @@ test(
     };
     await edit(zooms, "Two copies of one logo appear.", "Two copies of one logo fade in.");
     await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples/tone.png"), path.join(cwd, "pictures/photo.png"));
-    expect(await changes("say-and-picture")).toEqual({
+    expect(await changes()).toEqual({
       head: false,
       chapters: [
         { fingerprint: true, picture: true },
@@ -115,7 +110,7 @@ test(
       ],
     });
     await edit("shared/example-kit/palette.ts", 'export const BG = "#11151B";', 'export const BG = "#20242A";');
-    expect(await changes("colour")).toEqual({
+    expect(await changes()).toEqual({
       head: true,
       chapters: [
         { fingerprint: true, picture: true },

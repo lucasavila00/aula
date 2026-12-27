@@ -19,9 +19,7 @@ use crate::{Failure, Store};
 
 /// Each step of a build that passes, in order.
 pub const ORDER: [&str; 8] =
-    [QUEUE, "git checkout", "npm ci", "aula program", "aula build", "store", NARRATION, "aula mix"];
-/// The step that makes the speech.
-pub const NARRATION: &str = "narration";
+    [QUEUE, "git checkout", "npm ci", "aula program", "check", "speak", "save", "store"];
 /// The step before the build has a place to run.
 pub const QUEUE: &str = "queue";
 

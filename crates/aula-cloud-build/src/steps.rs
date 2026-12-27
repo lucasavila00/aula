@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 use aula_contract::Finding;
 
+use crate::Site;
+
 /// A step of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -16,14 +18,12 @@ pub enum Step {
     NpmCi,
     /// The program of the version of aula.
     AulaProgram,
-    /// The check, which is the first part of `aula build`. It has a time, and it never starts.
-    AulaCheck,
-    /// The command `aula build`.
-    AulaBuild,
-    /// The speech of the sentences.
-    Narration,
-    /// The final sounds of the chapters.
-    AulaMix,
+    /// The first part of `aula build-cloud`: the check of the videos.
+    Check,
+    /// Its second part: the speech of the new sentences.
+    Speak,
+    /// Its last part: the files of each video.
+    Save,
 }
 
 impl Step {
@@ -33,10 +33,9 @@ impl Step {
             Self::GitCheckout => "git checkout",
             Self::NpmCi => "npm ci",
             Self::AulaProgram => "aula program",
-            Self::AulaCheck => "aula check",
-            Self::AulaBuild => "aula build",
-            Self::Narration => "narration",
-            Self::AulaMix => "aula mix",
+            Self::Check => "check",
+            Self::Speak => "speak",
+            Self::Save => "save",
         }
     }
 }
@@ -62,15 +61,15 @@ pub enum Event<'a> {
 /// Gets each line of a step at the moment that it comes.
 pub type Say<'a> = &'a mut (dyn FnMut(&str) + Send);
 
-/// The end of a build or of its narration.
+/// The end of a build.
 #[derive(Debug)]
-pub struct Report<T> {
+pub struct Report {
     /// The steps that ran, in order. When the result is a failure, the last one failed.
     pub steps: Vec<StepTime>,
     /// The warnings of the check. A build that failed after its check has them too.
     pub warnings: Vec<Finding>,
     /// What it made, or why it made nothing.
-    pub result: Result<T, Failure>,
+    pub result: Result<Site, Failure>,
 }
 
 /// Why there is no site.
@@ -155,14 +154,13 @@ pub(crate) struct Steps<F> {
     happens: F,
     now: Option<(Step, Instant)>,
     times: Vec<StepTime>,
-    phases: Option<Vec<StepTime>>,
     /// The warnings of the check.
     pub warnings: Vec<Finding>,
 }
 
 impl<F: FnMut(Event<'_>)> Steps<F> {
     pub fn new(happens: F) -> Self {
-        Self { happens, now: None, times: Vec::new(), phases: None, warnings: Vec::new() }
+        Self { happens, now: None, times: Vec::new(), warnings: Vec::new() }
     }
 
     /// Ends the step that runs, and starts `step`.
@@ -177,12 +175,7 @@ impl<F: FnMut(Event<'_>)> Steps<F> {
         (self.happens)(Event::Line(line));
     }
 
-    /// The parts of the step that runs, in place of its time.
-    pub fn phases(&mut self, phases: Vec<StepTime>) {
-        self.phases = Some(phases);
-    }
-
-    pub fn end<T>(mut self, result: Result<T, Failure>) -> Report<T> {
+    pub fn end(mut self, result: Result<Site, Failure>) -> Report {
         self.close();
         Report { steps: self.times, warnings: self.warnings, result }
     }
@@ -190,7 +183,6 @@ impl<F: FnMut(Event<'_>)> Steps<F> {
     fn close(&mut self) {
         let Some((step, start)) = self.now.take() else { return };
         let ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let whole = vec![StepTime { step, ms }];
-        self.times.extend(self.phases.take().unwrap_or(whole));
+        self.times.push(StepTime { step, ms });
     }
 }

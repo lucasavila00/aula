@@ -2,6 +2,7 @@ import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
   id: "two-columns-short",
+  linkId: "oT-8xSYaFdUoJt4u5rCDQw",
   music: false,
   title: say`Two Columns Short`,
   theme: { narration: { paragraphPauseSeconds: 0, sentencePauseSeconds: 0 } },

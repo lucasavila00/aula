@@ -15,7 +15,7 @@ use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
 };
-use aula_cloud_store::stored::SiteVideo;
+use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 

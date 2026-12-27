@@ -74,36 +74,36 @@
     },
     {
       "ms": 377,
-      "step": "aula build"
+      "step": "check"
     },
     {
       "ms": 377,
-      "step": "aula build",
-      "text": "$ aula build"
+      "step": "check",
+      "text": "$ aula build-cloud"
     },
     {
       "ms": 746,
-      "step": "aula build",
+      "step": "check",
       "text": "loading the project"
     },
     {
       "ms": 2921,
-      "step": "aula build",
+      "step": "check",
       "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
     },
     {
       "ms": 2921,
-      "step": "aula build",
+      "step": "check",
       "text": "  4:29 error[TS2307]: Cannot find module '../shared/names.ts' or its corresponding type declarations."
     },
     {
       "ms": 2921,
-      "step": "aula build",
+      "step": "check",
       "text": "mortgage/mostly-interest-at-first.ts"
     },
     {
       "ms": 2921,
-      "step": "aula build",
+      "step": "check",
       "text": "  14:16 error[TS2551]: Property 'FadeInn' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'FadeIn'?"
     }
   ]

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use aula_runtime::Module;
 
 /// JavaScript for `main.js`: `steps(ids, task)` gives what `serve` gives. The project has the videos `ids`, each with one
-/// chapter. `task` gets the id of a video and does the step of its chapter in another isolate. It gives `{ value, last }`,
+/// chapter, or with `chapters` ones. `task` gets the id of a video and does the step of its chapter in another isolate. It gives `{ value, last }`,
 /// and the value is the message of an error of the chapter, as JSON. `first` replaces steps of the first isolate.
 const STEPS: &str = r#"
     export const provided = {};
@@ -23,13 +23,16 @@ const STEPS: &str = r#"
         look: { narrator: 'aula/george', captions: { on: false, size: 'medium', colors: 'white-on-dark' } },
         background: '#000000',
     };
-    const steps = (ids, task, first) => {
+    const steps = (ids, task, first, chapters = 1) => {
         const own = {
             list: () => right({
                 root: 'playlist', title: '', playlists: [{ id: 'all', title: '' }],
-                videos: ids.map((id) => ({ id, linkId: null, playlist: 'all', place, chapters: 1, narrator: 'aula/george' })),
+                videos: ids.map((id) => ({ id, linkId: null, playlist: 'all', place, chapters, narrator: 'aula/george' })),
             }),
-            load: ({ videos }) => right(videos.map(() => ({ _tag: 'Right', right: loaded }))),
+            load: ({ videos }) => right(videos.map(() => ({
+                _tag: 'Right',
+                right: { ...loaded, names: loaded.names.slice(0, chapters + 1), ambientMotions: loaded.ambientMotions.slice(0, chapters + 1) },
+            }))),
             thumbnail: () => ({ ...right({ diagnostics: [], pictures: [] }), bytes: [new Uint8Array()] }),
             rules: () => right({ playlist: [], project: [] }),
             ...first,

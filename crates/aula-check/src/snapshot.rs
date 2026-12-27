@@ -1,6 +1,5 @@
 //! The snapshot of a build: the hashes of what each chapter shows and says.
 
-use aula_contract::Snapshot;
 use aula_narration::script::Cue;
 use aula_scene::{SceneView, binary};
 use aula_script::narration::Kind;
@@ -263,8 +262,9 @@ fn snapshot_chapter(
     }
 }
 
-/// One video of a snapshot.
-fn snapshot_video((v, bytes): &(SnapshotVideo, SnapshotBytes)) -> aula_contract::SnapshotVideo {
+/// What the video `v` says and shows.
+#[must_use]
+pub fn snapshot_video(v: &SnapshotVideo, bytes: &SnapshotBytes) -> aula_contract::SnapshotVideo {
     let chapters = v.checked.chapters.iter().zip(&v.chapters).zip(&bytes.chapters);
     aula_contract::SnapshotVideo {
         id: v.checked.name.clone(),
@@ -274,11 +274,4 @@ fn snapshot_video((v, bytes): &(SnapshotVideo, SnapshotBytes)) -> aula_contract:
             .map(|((c, chapter), bytes)| snapshot_chapter(c, chapter, bytes))
             .collect(),
     }
-}
-
-/// The JSON of the snapshot of `videos`, made by aula version `aula`.
-#[must_use]
-pub fn snapshot(aula: &str, videos: &[(SnapshotVideo, SnapshotBytes)]) -> Snapshot {
-    let videos = videos.iter().map(snapshot_video).collect();
-    Snapshot { aula: aula.to_string(), videos }
 }

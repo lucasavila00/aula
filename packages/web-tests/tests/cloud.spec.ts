@@ -92,10 +92,10 @@ const VERSION = String(
 /** The voice of the test projects, which the speech server speaks. */
 const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 
-/** The voice of aula, which `aula narrate` speaks with no speech server. */
+/** The voice of aula, which speaks with no speech server. */
 const GEORGE = { id: "aula/george", name: "George" } as const;
 
-/** The name of a file of `aula mix`. */
+/** The name of a sound, of the times or of a scene of a video. */
 const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 
 /** What the start of the player says of the video two-columns with the one prebuilt voice `voice`. */
@@ -352,12 +352,11 @@ const publishedOf = (name: string, video: string): string => `${APP}/v/${linkIdO
 /** The link of the published video `video` of the project "finance". */
 const published = (video: string): string => publishedOf("finance", video);
 
-/** Writes the `linkId` of the video `video` of the project `name` in its module, on the line of its `id`. */
+/** Writes the `linkId` of the video `video` of the project `name` in its module, in place of that of the fixture. */
 async function writeLinkId(project: string, name: string, video: string): Promise<void> {
   const module = join(project, video, "index.ts");
-  const id = `id: "${video}",`;
   const text = await readFile(module, "utf8");
-  await writeFile(module, text.replace(id, `${id} linkId: "${linkIdOf(name, video)}",`));
+  await writeFile(module, text.replace(/linkId: "[^"]*"/, `linkId: "${linkIdOf(name, video)}"`));
 }
 
 /** A project `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
@@ -1007,7 +1006,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · store \\d+ s · narration \\d+ s · aula mix \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · check \\d+ s · speak \\d+ s · save \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1028,7 +1027,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toMatch(/\) at aula build\n/);
+    expect(broken).toMatch(/\) at check\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain("/videos/");
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
@@ -1083,7 +1082,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toMatch(/\) at narration\n/);
+    expect(mute).toMatch(/\) at speak\n/);
     expect(mute).toMatch(
       /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
     );
@@ -1092,10 +1091,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const spoken = cloud.speechCalls;
     expect(spoken.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
     expect([...new Set(spoken.map((call) => call.voice))]).toEqual([VOICE.id]);
-    // The host refuses another language before the check.
+    // The command refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
-    expect(portuguese).toMatch(/\) at git checkout\n/);
+    expect(portuguese).toMatch(/\) at check\n/);
     const noVersion = await listed("finance", "no-version");
     const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
@@ -1128,7 +1127,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const html = await writerHtml(session, "/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"aula build"');
+    expect(html).toContain('"step":"check"');
   });
 
   await step(
@@ -2325,7 +2324,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^aula build failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps.getByRole("button", { name: /^check failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
     await steps.getByRole("button", { name: /^npm ci passed/ }).click();
@@ -2386,7 +2385,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(siteBefore).toBe(String(before[0]?.site));
       const requestsBefore = cloud.host.requests.length;
       const callsBefore = cloud.speechCalls.length;
-      // The build 1 stopped in the middle: the server stopped during aula build. Its state is
+      // The build 1 stopped in the middle: the server stopped during the check. Its state is
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
       const stoppedError =
@@ -3104,12 +3103,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^check running/ })).toBeVisible();
     await expect(page.getByRole("status")).toHaveText(/^Running/);
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^aula mix passed/ }).click();
-    await expect(steps).toContainText(/aula mix: \d+ files/);
+    await steps.getByRole("button", { name: /^save passed/ }).click();
+    await expect(steps).toContainText(/built \d+ videos?/);
     await page.goto(`${APP}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
     await page.getByRole("menuitem", { name: "Close" }).click();

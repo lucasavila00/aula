@@ -12,10 +12,8 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 
 | Record | Who writes it | Who reads it |
 | --- | --- | --- |
-| `BuildMetadata`, with its `Snapshot` | `aula build --for-server` | The host |
-| `MissingSpeech` | The host | `aula narrate` |
-| `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
-| `VideoTimes`, next to the scenes of a video | `aula mix` or `aula build` | The player of the same release |
+| `BuildJson`, with a `SnapshotVideo` and a `PlayFile` for each video | `aula build-cloud` | The host. `player` of a `PlayFile` is for the player of the same release |
+| `VideoTimes`, next to the scenes of a video | `aula build-cloud` or `aula build` | The player of the same release |
 | `Start` | The host, in the page of the player | The player |
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |

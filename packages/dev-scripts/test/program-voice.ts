@@ -1,8 +1,9 @@
 // The speech of a test: the aula program (packages/aula-cli/test/program/run.ts) makes it, as it does for a person.
 import * as fs from "node:fs/promises";
+import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { catalogVoice, getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
+import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
 import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak } from "aula-engine/test";
@@ -10,31 +11,6 @@ import { cueSentences, type CueText, type Speak } from "aula-engine/test";
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 
 const newCache = await cachesWith("en", "pt-BR", "es");
-
-/** The speech of the sentences of `cues` by the default voice of `language`, which `aula narrate` makes. */
-export async function programSpeech(
-  capabilities: Capabilities<RunStorageCapability>,
-  language: NarrationLanguage,
-  cues: readonly CueText[],
-): Promise<Speak> {
-  await using temp = await temporary();
-  const { catalog, site, tts } = getEngine(capabilities);
-  const voice = site.defaultVoice(language);
-  const { version } = catalogVoice(catalog, voice);
-  const sentences = cues.flatMap((cue) => cueSentences(capabilities, cue));
-  const missing = tts.siteSpeech(language, [[voice, version]], [["video", [voice]]], [["video", sentences]]);
-  await fs.writeFile(temp.at("missing.json"), JSON.stringify(missing));
-  // The program speaks this voice itself: it calls no server.
-  const args = ["narrate", temp.at("missing.json"), temp.at("out"), "--narrator-url", "http://127.0.0.1:9"];
-  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
-  const { code, files, stderr } = await aula(args, { cwd: temp.at(), out: temp.at("out"), input: "", env });
-  if (code !== 0) throw new Error(stderr);
-  return (sentence) => {
-    const bytes = files.get(tts.speechHash(voice, language, sentence));
-    if (bytes == null) throw new Error(`no speech of ${sentence.plain}`);
-    return Promise.resolve(tts.readSpeech(bytes));
-  };
-}
 
 /** The files of a project of one chapter in `language`, which says `texts`. */
 const project = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
@@ -50,6 +26,39 @@ export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a sq
   timeline: () => [paragraph(), ${texts.map((text) => `say\`${text}\``).join(", ")},
     show\`a square\`\`50%\`((s) => { s.play(m.FadeIn(m.Square())); })] });`,
 });
+
+/** The speech of the sentences of `cues` by the default voice of `language`, which `aula build --prebuilt` keeps in the asset
+ * cache. */
+export async function programSpeech(
+  capabilities: Capabilities<RunStorageCapability>,
+  language: NarrationLanguage,
+  cues: readonly CueText[],
+): Promise<Speak> {
+  await using temp = await temporary();
+  const { site, tts } = getEngine(capabilities);
+  const sentences = cues.flatMap((cue) => cueSentences(capabilities, cue));
+  await writeFiles(
+    temp.at("project"),
+    project(
+      language,
+      sentences.map(({ plain }) => plain),
+    ),
+  );
+  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
+  const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
+  const { code, stderr } = await aula(["build", temp.at("out", "site"), "--prebuilt"], options);
+  if (code !== 0) throw new Error(stderr);
+  const folder = temp.at("cache", "aula-speech");
+  const names = await fs.readdir(folder);
+  const speech = new Map(
+    await Promise.all(names.map(async (name) => [name, await fs.readFile(path.join(folder, name))] as const)),
+  );
+  return (sentence) => {
+    const bytes = speech.get(tts.speechHash(site.defaultVoice(language), language, sentence));
+    if (bytes == null) throw new Error(`no speech of ${sentence.plain}`);
+    return Promise.resolve(tts.readSpeech(bytes));
+  };
+}
 
 /** A sentence that `aula build` measures and saves for the voice of a page, with the time that it predicted before. */
 interface SavedSentence extends SpeechSentence {

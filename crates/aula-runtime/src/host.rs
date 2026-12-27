@@ -2,7 +2,7 @@
 //! JavaScript gives the arguments of a function and gets its value as JSON. An error is a JavaScript error.
 
 use std::io::{self, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -174,15 +174,34 @@ pub fn files_of(
 
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
 pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
-    let failed = |error: io::Error| Failure::of_file(&error, &format!("write {}", path.display()));
+    let made = write_beside(files, path, bytes)?;
+    files.rename(&made, path).map_err(|error| unwritten(&error, path))
+}
+
+/// The same for a file that never changes: when another process writes `path` too, the first file stays.
+pub fn write_first(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
+    let made = write_beside(files, path, bytes)?;
+    let linked = files.link(&made, path);
+    files.remove_file(&made).map_err(|error| unwritten(&error, path))?;
+    match linked {
+        Err(error) if error.kind() != ErrorKind::AlreadyExists => Err(unwritten(&error, path)),
+        _ => Ok(()),
+    }
+}
+
+fn unwritten(error: &io::Error, path: &Path) -> Failure {
+    Failure::of_file(error, &format!("write {}", path.display()))
+}
+
+/// Writes a whole file with another name in the folder of `path`: its path.
+fn write_beside(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<PathBuf, Failure> {
     let folder = path.parent().unwrap_or(Path::new("/"));
     let mut random = [0; 8];
     getrandom::fill(&mut random).map_err(|error| error.to_string())?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let made = folder.join(format!(".{name}.{:016x}", u64::from_ne_bytes(random)));
-    files.make_folder(folder).map_err(failed)?;
-    files.write(&made, bytes).map_err(failed)?;
-    files.rename(&made, path).map_err(failed)
+    let written = files.make_folder(folder).and_then(|()| files.write(&made, bytes));
+    written.map(|()| made).map_err(|error| unwritten(&error, path))
 }
 
 /// Removes what is at `path`: a path where nothing is stays so. A link goes, and not its target.

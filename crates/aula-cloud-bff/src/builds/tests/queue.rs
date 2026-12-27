@@ -77,26 +77,10 @@ impl Install {
         time
     }
 
-    /// How many sentences the store has.
-    fn stored(&self) -> usize {
-        let stored = self.git_build.settings.builds_folder.join("files/aula-speech");
-        fs::read_dir(stored).map_or(0, Iterator::count)
-    }
-
     /// The requests for speech from now on, after those that are taken.
     fn asked(&self) -> usize {
         let requests = self.fakes.shared.requests.lock().unwrap();
         requests.iter().filter(|one| one.starts_with("POST /speech")).count()
-    }
-
-    /// A site of `count` sentences: those of the chapter, its heading and the title of the video.
-    fn sentences(&mut self, count: usize) {
-        let says = "    say`Vello draws a square.`,\n";
-        let one = |at: usize| format!("    say`Vello draws the square {at}.`,\n");
-        let chapter = &self.fakes.files["chapter.ts"];
-        assert!(chapter.contains(says));
-        let chapter = chapter.replace(says, &(1..=count - 2).map(one).collect::<String>());
-        self.fakes.files.insert("chapter.ts".to_owned(), chapter);
     }
 
     /// `SIGKILL` of a server: the system ends each process of its container. The server of the test gets the lock of
@@ -120,7 +104,7 @@ impl Install {
         let id = self.build(commit, n).await;
         until(BUILT, "a build that runs the code of its video", async || {
             let build = self.server.store.build(&id).await.unwrap();
-            build.is_some_and(|build| build.step.as_deref() == Some("aula build"))
+            build.is_some_and(|build| build.step.as_deref() == Some("check"))
                 && !processes(&self.work()).is_empty()
         })
         .await;
@@ -260,70 +244,8 @@ async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
     assert_eq!(install.states().await.pop(), Some((third, 1, "queued".to_owned())));
 }
 
-/// The narration of `count` sentences by `voice`, which `during` waits for, in a server that gets `SIGTERM`: how many
-/// sentences the store has. The next build makes only the others.
-async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Install)) -> usize {
-    let mut install = Install::new(4).await;
-    install.stop_queue().await;
-    install.narrator(voice);
-    install.sentences(count);
-    let commit = install.push().await;
-    let other = install.other_server();
-    during(&install).await;
-    let time = install.terminate(other).await;
-    assert!(time < BUILT, "{time:?}");
-    let (stored, asked) = (install.stored(), install.asked());
-    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
-    install.queue = start(&install.git_build).await;
-    let next = install.build(&commit, 2).await;
-    let (state, error) = install.ended(&next).await;
-    let log = install.log(&next).await;
-    assert_eq!(state, "Passed", "{error}\n{log}");
-    let new = count - stored;
-    assert!(
-        log.contains(&format!("{count} sentences: {new} to make, {stored} on the server")),
-        "{log}"
-    );
-    assert_eq!(install.stored(), count);
-    if asked > 0 {
-        assert_eq!((asked, install.asked()), (stored, count));
-    }
-    stored
-}
-
 #[tokio::test(flavor = "multi_thread")]
-async fn a_stopped_server_keeps_the_sentences_that_the_speech_server_makes() {
-    let stored = stopped_narration("acme/zoey", 10, async |install| {
-        let unspoken = install.fakes.shared.unspoken.clone();
-        unspoken.send_replace(Some(("", None)));
-        // The program asks for 8 sentences at the same time.
-        until(BUILT, "8 requests for speech", async || install.asked() == 8).await;
-        tokio::spawn(async move {
-            sleep(Duration::from_secs(1)).await;
-            unspoken.send_replace(None);
-        });
-    });
-    assert_eq!(stored.await, 8);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_stopped_server_keeps_the_sentences_that_the_engine_makes() {
-    const COUNT: usize = 20;
-    let stored = stopped_narration("aula/george", COUNT, async |install| {
-        // The first file with the name of a hash.
-        until(BUILT, "the file of a sentence", async || {
-            let folders = fs::read_dir(install.work()).unwrap().flatten();
-            let files = folders.filter_map(|folder| fs::read_dir(folder.path()).ok()).flatten();
-            files.flatten().any(|file| file.file_name().len() == 64)
-        })
-        .await;
-    });
-    let stored = stored.await;
-    assert!((1..COUNT).contains(&stored), "{stored}");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_stopped_server_does_not_wait_longer_for_a_speech_server() {
+async fn a_stopped_server_does_not_wait_for_a_speech_server() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
     install.fakes.shared.unspoken.send_replace(Some(("", None)));
@@ -331,9 +253,8 @@ async fn a_stopped_server_does_not_wait_longer_for_a_speech_server() {
     let other = install.other_server();
     // The program asks for the 3 sentences at the same time.
     until(BUILT, "3 requests for speech", async || install.asked() == 3).await;
-    let time = install.terminate(other).await.as_secs();
-    let most = install.git_build.settings.narrated.as_secs();
-    assert!((most..most + 5).contains(&time), "{time}");
+    let time = install.terminate(other).await;
+    assert!(time < SOON, "{time:?}");
     let states = [(commit.clone(), 1, "stopped".to_owned()), (commit, 2, "queued".to_owned())];
     assert_eq!(install.states().await, states);
 }

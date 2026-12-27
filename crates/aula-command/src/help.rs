@@ -26,10 +26,17 @@ fn usage_line(row: &CommandRow) -> String {
         false => argument.name.to_owned(),
     };
     let options = row.rows().iter().filter(|option| row.options.contains(&option.name));
+    let option = |option: &OptionRow| match row.required.contains(&option.name) {
+        true => with_value(option),
+        false => format!("[{}]", with_value(option)),
+    };
+    // The program reads this one.
+    let cloud = (row.name == CommandName::BuildCloud).then(|| CLOUD.0.to_owned());
     ["aula".to_owned(), row.name.as_str().to_owned()]
         .into_iter()
         .chain(row.arguments.iter().map(argument))
-        .chain(options.map(|option| format!("[{}]", with_value(option))))
+        .chain(options.map(option))
+        .chain(cloud)
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -77,7 +84,7 @@ pub fn command_help(name: CommandName) -> String {
         own.chain(project).map(|option| (with_value(option), option.about)).collect();
     let program: &[(&str, &str)] = match name {
         CommandName::Install | CommandName::ExportCloud | CommandName::Player => &[],
-        CommandName::Narrate => &[CLOUD],
+        CommandName::BuildCloud => &[CLOUD],
         _ => &[ISOLATION, CLOUD],
     };
     options.extend(program.iter().map(|(name, about)| ((*name).to_owned(), *about)));

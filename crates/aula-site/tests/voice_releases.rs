@@ -78,7 +78,7 @@ fn sha256(bytes: &[u8]) -> String {
 fn cached(url: &str, name: &str, sha: &str) -> Vec<u8> {
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
-    let place = cache.join(sha).join(name);
+    let place = cache.join("cdn").join(sha).join(name);
     if let Ok(bytes) = fs::read(&place) {
         return bytes;
     }

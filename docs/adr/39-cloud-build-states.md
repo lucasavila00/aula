@@ -32,7 +32,7 @@ A task writes to the row of its build only while the row is `running`. So the fi
 
 When the server stops, its builds end as `stopped`. The same transaction puts one new build of the commit at the top of the queue, for the same person.
 
-A narration has some seconds to end and store the sentences that it started. Each other step stops at once.
+A step stops at once. The sentences that are complete stay in the volume `builds`, and the next build makes only the others.
 
 ### A lost build
 

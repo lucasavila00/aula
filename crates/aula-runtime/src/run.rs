@@ -15,7 +15,6 @@ use crate::jobs::Jobs;
 use crate::kept::Kept;
 use crate::limits::{Own, StepClock, Watch};
 use crate::modules::{self, Modules};
-use crate::narrating;
 use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::project::Project;
@@ -323,7 +322,6 @@ fn run_one(
         State::of(scope).step.start();
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
-            CommandName::Narrate => narrating::run(scope, command),
             _ => checking::run(scope, program.entry, command),
         };
         // A type error is before each other end of the run.

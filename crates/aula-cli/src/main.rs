@@ -37,8 +37,8 @@
 //!
 //! | Command | Where it runs |
 //! | --- | --- |
-//! | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-//! | `install`, `narrate`, `player` and `export-cloud` | In the process of the command |
+//! | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
+//! | `install`, `player` and `export-cloud` | In the process of the command |
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
@@ -49,6 +49,10 @@
 //! | --- | --- | --- |
 //! | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 //! | `OwnDaemon` | `--isolation process` and `sandbox` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
+//!
+//! `build-cloud` is always in the sandbox, and it takes no `--isolation`. It says when each of its steps starts, and the process
+//! of the command then starts its clock again. The speech has no limit of its time. Only native code reaches the folder that it
+//! writes, and the speech server.
 //!
 //! With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
 //! (`aula-daemon`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon
@@ -121,25 +125,21 @@ use std::ffi::OsString;
 use std::io::{self, ErrorKind, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, process};
 
-use aula_command::{Command, CommandName, Line};
+use aula_command::{BuildStep, Command, CommandName, Line};
 use aula_daemon::machine;
 use aula_diagnostic::report;
 use aula_runtime::{
-    Disk, Env, ExportCloud, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop,
-    export_cloud, write_player,
+    Disk, Env, ExportCloud, Files, FreeMemory, Host, MayFetch, export_cloud, write_player,
 };
 use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
-use signal_hook::consts::SIGTERM;
-use signal_hook::flag;
 
 use client::{OwnDaemon, SharedDaemon};
 use isolation::{Options, RunsIn};
-use release::{ENTRY, PLAYER, Release};
+use release::{PLAYER, Release};
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
 /// call. The feature `override` gives this one to V8 and to the C code too.
@@ -201,18 +201,16 @@ fn print(mut to: impl Write, text: &str) -> io::Result<()> {
     }
 }
 
-/// The host of `narrate`, which runs no code of a video, and of `aula --host`.
+/// The host of `aula --host`, which runs no code of a video.
 struct Terminal {
     env: Env,
     files: Arc<dyn Files>,
-    /// `SIGTERM` sets it. `None`: the command did not ask for it, so the signal kills the process.
-    stopping: Option<Arc<AtomicBool>>,
 }
 
 impl Terminal {
-    fn new(cloud: Option<String>) -> io::Result<Self> {
+    fn new() -> io::Result<Self> {
         let files = Arc::new(Release(Arc::new(Disk::default())));
-        Ok(Self { env: Env { cloud, ..environment()? }, files, stopping: None })
+        Ok(Self { env: environment()?, files })
     }
 }
 
@@ -232,14 +230,8 @@ impl Host for Terminal {
     fn stdin(&mut self) -> io::Result<String> {
         Err(only_with_a_video())
     }
-    fn stopping(&mut self) -> io::Result<bool> {
-        if let Some(stopping) = &self.stopping {
-            return Ok(stopping.load(Ordering::Relaxed));
-        }
-        let stopping = Arc::default();
-        flag::register(SIGTERM, Arc::clone(&stopping))?;
-        self.stopping = Some(stopping);
-        Ok(false)
+    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
+        Err(only_with_a_video())
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
@@ -257,23 +249,6 @@ impl Host for Terminal {
 
 fn only_with_a_video() -> io::Error {
     io::Error::new(ErrorKind::Unsupported, "only a command that runs the code of a video has this")
-}
-
-/// Runs `narrate`: the exit code. `cloud` is the origin of `--cloud`.
-fn here(command: &Command, cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
-    lower_priority()?;
-    let host = Terminal::new(cloud)?;
-    fix_time_zone_and_language();
-    let program = Program {
-        modules: &release::modules()?,
-        entry: ENTRY,
-        version: &release::version()?,
-        memory: machine::most_memory(),
-        step: STEP,
-        kept: Arc::new(Kept::new(host.env.cores)),
-        stop: RunStop::default(),
-    };
-    Ok(program.run(command, host)?)
 }
 
 /// Runs `aula install`: the exit code.
@@ -347,7 +322,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         && option == "--host"
     {
         let given = serde_json::from_reader(io::stdin().lock())?;
-        println!("{}", aula_runtime::host_call(Terminal::new(None)?, name, given)?);
+        println!("{}", aula_runtime::host_call(Terminal::new()?, name, given)?);
         return Ok(0);
     }
     if args.first().is_some_and(|first| first == "daemon") {
@@ -374,11 +349,10 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         RunsIn::OwnDaemon => client::run(command, args, cloud, &OwnDaemon),
         RunsIn::Sandbox => sandbox::run(command, args, cloud),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
-        RunsIn::ThisProcess if command.name == CommandName::Player => player(&command),
         RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
             export_of_cloud(&command)
         }
-        RunsIn::ThisProcess => here(&command, cloud),
+        RunsIn::ThisProcess => player(&command),
     }
 }
 

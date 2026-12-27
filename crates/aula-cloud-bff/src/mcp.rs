@@ -20,8 +20,8 @@ use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
 };
 use aula_cloud_store::speech_server;
-use aula_cloud_store::stored::{BuildResult, SiteFile, SiteVideo, StepTime};
-use aula_contract::{ChangeState, ServerVoice};
+use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
+use aula_contract::{ChangeState, ServerVoice, SiteVideo};
 use aula_diagnostic::plural;
 use aula_site::catalog;
 use axum::http::request::Parts;

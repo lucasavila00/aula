@@ -405,25 +405,6 @@ impl Narrator {
         self.voice.kept_speech(sentence)
     }
 
-    /// Puts the speech of each of `sentences` into the asset cache. At most `most` sentences run at the same time. `done` gets
-    /// the number of the ones that ended.
-    pub fn keep_all(
-        &self,
-        sentences: &[SpokenSentence],
-        most: usize,
-        done: impl Fn(usize) + Sync,
-    ) -> Result<(), Diagnostic> {
-        self.ready()?;
-        let ends = AtomicUsize::new(0);
-        let keep = |sentence: &SpokenSentence| {
-            self.voice.kept_speech(sentence)?;
-            done(ends.fetch_add(1, Ordering::Relaxed) + 1);
-            Ok(())
-        };
-        self.at_once(most, sentences.iter().map(|one| || keep(one)).collect())?;
-        Ok(())
-    }
-
     /// Each of `cues` measured in its speech. It is in the asset cache after the first call. At most `most` sentences run at the
     /// same time. `done` gets the number of the sentences that ended, and of those that are not in the cache.
     pub fn measure(
@@ -536,7 +517,7 @@ pub(crate) fn script_alone(
 ) -> Result<Script, Diagnostic> {
     let front_end = FrontEnd::of(call.language);
     let file = get_alone(host, call.g2p())?;
-    let mut g2p = new_g2p(&*host.cache_files(), call.language, &file).map_err(problem)?;
+    let mut g2p = new_g2p(&*host.own_files(), call.language, &file).map_err(problem)?;
     let mut reader = Reader { front_end, g2p: &mut g2p };
     let lexicon = Lexicon::default();
     let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();

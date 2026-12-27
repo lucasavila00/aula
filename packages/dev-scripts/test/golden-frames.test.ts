@@ -6,7 +6,7 @@
 //
 // fixtures/golden-frames/frames.json lists the frames: the example, the chapter (0 is the title
 // card) and the frame (60 a second). Each chapter is drawn on the clock of the golden site of
-// the web tests (packages/web-tests/hosted-speech.ts): word i of a sentence starts at 0.3·i seconds
+// the web tests (packages/web-tests/hosted-site.ts): word i of a sentence starts at 0.3·i seconds
 // of the sentence, and the engine joins the sentences with the pauses of the theme.
 // So packages/web-tests/tests/golden.spec.ts shows the same frames in the web player, and
 // compares them with these files.

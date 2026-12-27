@@ -24,7 +24,8 @@ use aula_cloud_contract::Visibility;
 use aula_cloud_store::projects::{
     Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn,
 };
-use aula_cloud_store::stored::{SiteFile, SiteVideo};
+use aula_cloud_store::stored::SiteFile;
+use aula_contract::SiteVideo;
 
 use crate::answer::Failure;
 use crate::media::page_of;

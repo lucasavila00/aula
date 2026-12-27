@@ -33,6 +33,8 @@ pub trait Files: Send + Sync {
     fn remove_folder(&self, path: &Path) -> io::Result<()>;
     /// Moves `from` to `to`.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+    /// Gives the file `from` the name `to` too. An error when something is at `to`.
+    fn link(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// The path of `path` with no link in it.
     fn real(&self, path: &Path) -> io::Result<PathBuf>;
 }
@@ -111,6 +113,9 @@ impl Files for Disk {
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         std::fs::rename(from, to)
+    }
+    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+        std::fs::hard_link(from, to)
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         path.canonicalize()
@@ -245,6 +250,11 @@ impl Files for Folders {
         let (from_folder, from) = self.change_in(from)?;
         let (to_folder, to) = self.change_in(to)?;
         from_folder.rename(from, to_folder, to)
+    }
+    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let (from_folder, from) = self.change_in(from)?;
+        let (to_folder, to) = self.change_in(to)?;
+        from_folder.hard_link(from, to_folder, to)
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         let (root, path) = self.find(path)?;

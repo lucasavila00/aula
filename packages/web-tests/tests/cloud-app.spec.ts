@@ -480,7 +480,7 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
 });
 
 /** A line of the log of a build. Null: the step starts. */
-const line = (at: number, text: string | null | undefined) => ({ at, step: "aula build", text, level: null });
+const line = (at: number, text: string | null | undefined) => ({ at, step: "check", text, level: null });
 
 test("the log of a build: a request that fails changes nothing, and an error of the ended build opens its line", async ({
   page,
@@ -499,7 +499,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       n: 1,
       state: "running",
       place: null,
-      step: "aula build",
+      step: "check",
       error: null,
       createdAt: "2026-12-22T16:59:00.000Z",
       endedAt: null,
@@ -561,7 +561,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       ended ||= after === "1";
       const lines = parts[after] ?? [];
       const log: BuildLog = {
-        steps: ["aula build"],
+        steps: ["check"],
         lines,
         next: Number(after) + (lines.length > 0 ? 1 : 0),
         until: 2000,
@@ -574,7 +574,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
   const shows = (text: string) => expect(steps.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
   await shows("one");
   // The step that failed is open.
-  await expect(steps.getByRole("button", { name: "aula build failed" })).toBeVisible({ timeout: 15_000 });
+  await expect(steps.getByRole("button", { name: "check failed" })).toBeVisible({ timeout: 15_000 });
   for (const text of ["one", "two", "three"]) await shows(text);
   await expect(steps.getByRole("listitem").filter({ hasText: /^\d+two$/ })).toHaveClass(/bg-kumo-warning-tint/);
   await expect(steps.getByRole("listitem").filter({ hasText: /^\d+three$/ })).toHaveClass(/bg-kumo-danger-tint/);

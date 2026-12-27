@@ -1,6 +1,6 @@
-// The files that the aula program writes and reads: `preview`, `build` and the notice of a new
+// The files that the aula program writes and reads: `preview`, `build-cloud` and the notice of a new
 // version. The program runs with no other program on its PATH. short-output.test.ts has the text of `check` and
-// `timeline`, and snapshot.test.ts has the snapshot of a build for a server.
+// `timeline`, and snapshot.test.ts has the snapshot of `aula build-cloud`.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
+import { buildCloud, startCloud } from "./cloud.ts";
 import { aula, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
@@ -38,9 +39,6 @@ function pixel(file: Buffer | null | undefined, x: number, y: number): number[] 
 /** The names of the first `count` motion stills. */
 const times = (count: number): `${string}.png`[] =>
   Array.from({ length: count }, (_, i): `${string}.png` => `t${(i / 2).toFixed(1).padStart(5, "0")}s.png`);
-
-/** `aula build` for a server in the folder `out`. */
-const buildArgs = (out: string): string[] => ["build", out, "--for-server"];
 
 test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await project("good");
@@ -254,34 +252,32 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_0
   expect(changed).toEqual([]);
 });
 
-test("build for a server writes only its metadata, with no site", { tags: ["program"], timeout: 30_000 }, async () => {
+test("build-cloud writes its result, and says the progress", { tags: ["program"], timeout: 30_000 }, async () => {
+  await using cloud = await startCloud();
   await using good = await project("good");
-  const built = await good.run(buildArgs(good.out), "");
+  const built = await buildCloud(cloud, good);
   expect([built.code, built.stderr]).toEqual([0, ""]);
-  // A server reads the progress on stdout. A slow computer adds lines to it.
+  // A server reads the progress and the start of each step on stdout. A slow computer adds lines to it.
   expect(built.stdout).toMatch(
-    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n(?:[^]*\n)?<out>\/aula-build\.json: 1 video, 1 file, \d+ kB\n$/,
+    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\nstep: speak\n[^]*step: save\nsaving the chapters\n(?:[^]*\n)?built 1 video\n$/,
   );
-  // `aula player` writes the player, and `aula mix` the files of the videos.
-  expect([...built.files.keys()]).toEqual(["aula-build.json"]);
-  expect(JSON.parse(String(built.files.get("aula-build.json")))).toMatchObject({
+  expect(built.json).toMatchObject({
     aula: version,
     result: "built",
-    times: { check: expect.any(Number), site: expect.any(Number) },
     videos: [
       {
         id: "two-columns",
         title: "Two Columns",
-        chapters: 1,
+        chapters: [{ id: "a-bank-in-two-columns" }],
         narrator: "aula/george",
       },
     ],
   });
 
   await using broken = await project("broken");
-  const failed = await broken.run(buildArgs(broken.out), "");
-  expect([failed.code, failed.stderr, [...failed.files.keys()]]).toEqual([0, "", ["aula-build.json"]]);
-  expect(JSON.parse(String(failed.files.get("aula-build.json")))).toMatchObject({
+  const failed = await buildCloud(cloud, broken);
+  expect([failed.code, failed.stderr, failed.files.size]).toEqual([0, "", 0]);
+  expect(failed.json).toMatchObject({
     result: "failed",
     errors: [
       {
@@ -306,8 +302,7 @@ test("build for a server writes only its metadata, with no site", { tags: ["prog
 export default { rules: { "test-pace": pace } };
 `,
   });
-  const strict = await good.run(buildArgs(good.out), "");
-  expect(JSON.parse(String(strict.files.get("aula-build.json")))).toMatchObject({
+  expect((await buildCloud(cloud, good)).json).toMatchObject({
     result: "failed",
     errors: [{ video: "two-columns", chapterNumber: 1, message: "the chapter is slow", fix: "say less" }],
     warnings: [],

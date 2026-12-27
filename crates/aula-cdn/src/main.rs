@@ -81,7 +81,7 @@ fn cache() -> PathBuf {
 }
 
 fn cached(row: &Row) -> PathBuf {
-    cache().join(&row.sha256).join(row.name())
+    cache().join("cdn").join(&row.sha256).join(row.name())
 }
 
 /// The bytes at `url`, its status and its headers (names in lower case), with curl.

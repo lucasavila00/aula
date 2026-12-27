@@ -12,7 +12,6 @@ aula removes the types and runs the code. Without a check, an option that does n
 
 - So `aula check <chapter>` works while another agent writes another chapter.
 - Only the files of the author count, not a package in `node_modules`.
-- `aula mix` checks no types.
 
 ## How
 

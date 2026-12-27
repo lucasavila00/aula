@@ -32,7 +32,7 @@ fn cached(file: &PinnedFile) -> Vec<u8> {
     let _one = ONE.lock().unwrap();
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
-    let place = cache.join(&file.sha256).join(&file.name);
+    let place = cache.join("cdn").join(&file.sha256).join(&file.name);
     if let Ok(bytes) = fs::read(&place) {
         return bytes;
     }

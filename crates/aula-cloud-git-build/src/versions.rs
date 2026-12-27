@@ -5,8 +5,9 @@ use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::new_build::Order;
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
-use aula_cloud_store::stored::{SITES, SiteFile, SiteVideo, changes_line};
+use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
 use aula_cloud_store::{Failure, random_bytes, time_of};
+use aula_contract::SiteVideo;
 use aula_site::link_id::link_id;
 use sqlx::{Connection as _, PgConnection, Result};
 

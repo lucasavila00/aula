@@ -130,9 +130,33 @@ export const teamOnboarding = AulaPlaylist({
   title: "Your first week",
   theme: { picture: { background: PAPER, ink: INK, heading: INK, accent: RED, noticeColor: "#616B76" } },
   videos: [
-    storyVideo({ id: "first-day", title: say`Your First Day`, chapters: 3, picture: checklist }),
-    storyVideo({ id: "plan-the-week", title: say`How We Plan the Week`, chapters: 2, picture: board }),
-    storyVideo({ id: "bug-report", title: say`Write a Bug Report That Helps`, chapters: 3, picture: bugReport }),
-    storyVideo({ id: "safe-account", title: say`Keep Your Account Safe`, chapters: 2, picture: padlock }),
+    storyVideo({
+      id: "first-day",
+      linkId: "01sLnx5HFZmc0aD1Bd2uMA",
+      title: say`Your First Day`,
+      chapters: 3,
+      picture: checklist,
+    }),
+    storyVideo({
+      id: "plan-the-week",
+      linkId: "qlKeI_5aSnMYrgtSGG3x0A",
+      title: say`How We Plan the Week`,
+      chapters: 2,
+      picture: board,
+    }),
+    storyVideo({
+      id: "bug-report",
+      linkId: "Q-_rLdSrCxI_7R1Lwc9q0A",
+      title: say`Write a Bug Report That Helps`,
+      chapters: 3,
+      picture: bugReport,
+    }),
+    storyVideo({
+      id: "safe-account",
+      linkId: "lb5DJ1WpRM0OJaag-shhYQ",
+      title: say`Keep Your Account Safe`,
+      chapters: 2,
+      picture: padlock,
+    }),
   ],
 });

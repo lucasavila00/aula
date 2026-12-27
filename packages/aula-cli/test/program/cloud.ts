@@ -1,0 +1,100 @@
+// `aula build-cloud` in a test, with a server of this machine in place of an aula-cloud install and of its speech server.
+import * as fs from "node:fs/promises";
+import type http from "node:http";
+import { buffer } from "node:stream/consumers";
+
+import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-engine/contract";
+import { hostedFile } from "aula-engine/test";
+
+import { serverVoices, speechWav } from "../fixtures/speech-wav.ts";
+import { aula, NO_PROGRAMS } from "./run.ts";
+import { startServer, type TestServer } from "./server.ts";
+
+/** What the server does with a request of a file: it gives the file, other bytes, or an error. */
+type Mode = "good" | "wrong" | "down";
+
+export interface Cloud extends TestServer {
+  mode: Mode;
+  /** Its next answers to a request for speech, before it speaks: the status, the headers and the text. */
+  answers: [number, http.OutgoingHttpHeaders, string][];
+  /** The requests that it got, sorted: the order of parallel downloads is not fixed. */
+  taken(): string[];
+}
+
+/** The SHA-256 of the files of aula's CDN, by their paths. */
+async function hostedFiles(): Promise<Map<string, string>> {
+  const table = await fs.readFile(new URL("../../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8");
+  return new Map(
+    table.split("\n").flatMap((line) => {
+      const [key, sha256] = line.split("\t");
+      return key == null || sha256 == null ? [] : [[`/${key}`, sha256]];
+    }),
+  );
+}
+
+/** Starts a server of aula's CDN and of speech on a free port of this machine. */
+export async function startCloud(): Promise<Cloud> {
+  const files = await hostedFiles();
+  let requests: string[] = [];
+  const answer = async (request: http.IncomingMessage, response: http.ServerResponse): Promise<void> => {
+    // A request to a proxy has the whole URL.
+    const url = (request.url ?? "").replace(/^http:\/\/[^/]+/, "");
+    const body = String(await buffer(request));
+    const { "user-agent": agent, "content-type": type } = request.headers;
+    requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
+    if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
+    if (url === "/voices") return void response.end(serverVoices());
+    if (url === "/speech") {
+      const [status, headers, text] = state.answers.shift() ?? [200, {}, speechWav(JSON.parse(body).text)];
+      return void response.writeHead(status, headers).end(text);
+    }
+    const sha256 = files.get(url);
+    if (sha256 == null) return void response.writeHead(404).end();
+    const bytes = Uint8Array.from(await hostedFile({ sha256 }));
+    if (state.mode === "wrong") bytes[0] = 255 - (bytes[0] ?? 0);
+    response.end(bytes);
+  };
+  const server = await startServer(answer);
+  const state: Cloud = {
+    ...server,
+    mode: "good",
+    answers: [],
+    taken: () => {
+      const taken = requests.toSorted();
+      requests = [];
+      return taken;
+    },
+  };
+  return state;
+}
+
+/** The field with a link id. An aula-cloud builds only a video that has one. */
+export const LINKED = 'linkId: "3q2-7wAAECk0NTY3ODkxMg",';
+
+/** Runs `aula build-cloud` in `cwd` for the install `cloud`: its exit code, its output, `build.json` when it wrote one, and
+ * its other files by their paths. With `cache`, that folder is the asset cache. */
+export async function buildCloud(
+  cloud: Cloud,
+  { cwd, out, cache }: { cwd: string; out: string; cache?: string | null | undefined },
+) {
+  const args = ["build-cloud", out, "--narrator-url", cloud.url, "--language", "en", "--cloud", cloud.url];
+  const env = { ...NO_PROGRAMS, ...(cache == null ? {} : { AULA_CACHE: cache }) };
+  const ran = await aula(args, { cwd, out, input: "", env });
+  const text = ran.files.get("build.json");
+  ran.files.delete("build.json");
+  const json: BuildJson | null | undefined = text == null ? null : JSON.parse(String(text));
+  return { ...ran, json };
+}
+
+/** The one video of a build that passed, with its two files. */
+export function onlyVideo({ json, files, stdout, stderr }: Awaited<ReturnType<typeof buildCloud>>): {
+  site: SiteVideo;
+  text: SnapshotVideo;
+  play: PlayFile;
+} {
+  if (json?.result !== "built") throw new Error(`the build did not pass: ${stdout}${stderr}`);
+  const [site] = json.videos;
+  if (site == null) throw new Error("the build has no video");
+  const read = (name: string) => JSON.parse(String(files.get(name)));
+  return { site, text: read(`texts/${site.text}`), play: read(`plays/${site.play}`) };
+}

@@ -1,125 +1,81 @@
 //! Runs the aula program on a server, and reads what it wrote.
 
-use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::Display;
-use std::fs::{self, File};
-use std::future::pending;
+use std::fs;
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{
-    BUILD_FILE, MIX_FILE, MissingSpeech, PLAYER_LIST, PlayerList, ServerVoice, ServerVoices,
-    SiteMix, VOICES_FILE,
-};
+use aula_contract::{BUILD_JSON, PLAYER_LIST, PlayerList};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
-use url::Url;
 
 use crate::group::Group;
-use crate::metadata::Read;
-use crate::source::text;
-use crate::{Failure, Install, Mixed, Say, Site, Step, Work};
+use crate::result::Read;
+use crate::{Failure, Install, Say, Site, Work};
 
 /// The folder of the project in the work folder.
 pub const PROJECT: &str = "project";
-/// The folder of the metadata file in the project.
-const BUILT: &str = "dist";
-/// The folder of `aula mix` in the project, with the speech and what the command makes of it.
-const MIX: &str = "aula-mix";
-/// The options of a command that runs the code of the videos. aula itself then limits its files, its addresses, its memory
-/// and its time.
-const SANDBOX: [&str; 2] = ["--isolation", "sandbox"];
+/// The folder that `aula build-cloud` writes, in the work folder. The code of the project does not reach it.
+const OUT: &str = "out";
+/// The folder of the temporary files of the program, in the work folder.
+const TEMP: &str = "temp";
 /// The most bytes of stderr that a failure has: the end of it.
 const ERRORS: usize = 20_000;
 /// The most bytes of a line of the program.
 const LINE: usize = 4000;
 
-/// Runs `aula build` in `project`: its metadata.
+/// Runs `aula build-cloud` in `project`: the folder that it wrote, and its result.
 pub async fn build(
     install: &Install,
     program: &Path,
     work: &Work,
     project: &Path,
     say: Say<'_>,
-) -> Result<Read, Failure> {
-    let (temp, cache) = (work.path().join("temp"), cache(work));
-    let new = [temp.clone(), cache.clone()];
-    let from = project.to_owned();
-    let ready = work.blocking(move || {
-        // The commit can have it, or a link in its place.
-        clear(&from.join(BUILT))?;
-        Ok(new.iter().try_for_each(fs::create_dir)?)
-    });
-    ready.await?;
-    let args = ["build", BUILT, "--for-server"];
-    let args = args.into_iter().chain(SANDBOX).map(OsString::from).chain(cloud(install));
-    let name = Step::AulaBuild.name();
-    let run = Run { name, program, folder: project, temp: &temp, cache: &cache };
-    run.aula(&[work], args, pending(), say).await?;
-    let from = project.to_owned();
-    let metadata = work.blocking(move || {
-        let text = text(&from.join(BUILT), BUILD_FILE).map_err(Read::none)?;
-        Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)
-    });
-    metadata.await
-}
-
-/// Runs `aula narrate` for `missing`: it writes the audio in `folder`. When `stop` ends, the program starts no other
-/// sentence.
-pub async fn narrate(
-    install: &Install,
-    Site { program, work, .. }: &Site,
-    missing: &[MissingSpeech],
-    speech: &Url,
-    folder: &Work,
-    stop: impl Future<Output = ()>,
-    say: Say<'_>,
-) -> Result<(), Failure> {
-    let cache = cache(work);
-    // The program names its files by paths with no link.
-    let out = folder.path().to_owned();
-    let list = out.join("missing.json");
-    let to = list.clone();
-    let text = serde_json::to_vec(missing).map_err(io::Error::from)?;
-    let ready = folder.blocking(move || Ok(fs::write(to, text)?));
-    ready.await?;
+) -> Result<(PathBuf, Read), Failure> {
+    let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
+    let made = temp.clone();
+    work.blocking(move || Ok(fs::create_dir(made)?)).await?;
+    let app = install.app.origin().ascii_serialization();
+    let speech = install.speech.iter();
+    let speech = speech.flat_map(|url| ["--narrator-url".into(), url.as_str().into()]);
     let args = [
-        "narrate".as_ref(),
-        list.as_os_str(),
-        out.as_os_str(),
-        "--narrator-url".as_ref(),
-        speech.as_str().as_ref(),
+        "build-cloud".into(),
+        out.clone().into_os_string(),
+        "--language".into(),
+        install.language.tag().into(),
+        "--cloud".into(),
+        app.into(),
     ];
-    let args = args.map(OsString::from).into_iter().chain(cloud(install));
-    let name = "aula narrate";
-    let run = Run { name, program, folder: &out, temp: &out, cache: &cache };
-    run.aula(&[work, folder], args, stop, say).await?;
-    let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
-    let made = folder.blocking(move || {
-        for hash in names {
-            if !fs::metadata(out.join(&hash)).is_ok_and(|file| file.len() > 0) {
-                return Err(Failure::failed(format!("missing speech {hash}")));
-            }
-        }
-        Ok(())
-    });
-    made.await
+    let args = args.into_iter().chain(speech);
+    let run = Run {
+        name: "aula build-cloud",
+        program,
+        folder: project,
+        temp: &temp,
+        cache: &install.cache,
+    };
+    run.aula(&[work], args, say).await?;
+    let file = out.join(BUILD_JSON);
+    let read = work.blocking(move || Read::parse(&fs::read(file).map_err(Read::none)?)).await?;
+    Ok((out, read))
 }
 
 /// Runs `aula player`: it writes the player of the program of the site in the empty folder `folder`. It gives the list of the
 /// files.
 pub async fn player(
+    install: &Install,
     Site { program, work, .. }: &Site,
     folder: &Work,
     say: Say<'_>,
 ) -> Result<PlayerList, Failure> {
-    let (temp, cache) = (work.path().join("temp"), cache(work));
+    let temp = work.path().join(TEMP);
     let out = folder.path().to_owned();
-    let run = Run { name: "aula player", program, folder: &temp, temp: &temp, cache: &cache };
+    let run =
+        Run { name: "aula player", program, folder: &temp, temp: &temp, cache: &install.cache };
     let args = ["player".into(), out.clone().into_os_string()];
-    run.aula(&[work, folder], args, pending(), say).await?;
+    run.aula(&[work, folder], args, say).await?;
     folder
         .blocking(move || {
             let wrong = |error: &dyn Display| Failure::failed(format!("{PLAYER_LIST}: {error}"));
@@ -127,84 +83,6 @@ pub async fn player(
             serde_json::from_slice(&list).map_err(|error| wrong(&error))
         })
         .await
-}
-
-/// Runs `aula mix` for `site`, with the voices `voices` of the speech server and the speech that `speech` gives by its name.
-pub async fn mix(
-    install: &Install,
-    site: &Site,
-    voices: &[ServerVoice],
-    speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
-    say: Say<'_>,
-) -> Result<Mixed, Failure> {
-    let Site { program, work, .. } = site;
-    let cache = cache(work);
-    let names = site.speech(voices)?;
-    let voices =
-        serde_json::to_vec(&ServerVoices { voices: voices.to_vec() }).map_err(io::Error::from)?;
-    let project = work.path().join(PROJECT);
-    let (speech_folder, out_folder) = (format!("{MIX}/speech"), format!("{MIX}/out"));
-    let (new, copies) = (project.join(MIX), project.join(&speech_folder));
-    let out = project.join(&out_folder);
-    let ready = work.blocking(move || {
-        // The commit can have it.
-        clear(&new)?;
-        fs::create_dir_all(&copies)?;
-        fs::write(copies.join(VOICES_FILE), voices)?;
-        for MissingSpeech { hash, .. } in names {
-            io::copy(&mut speech(&hash)?, &mut File::create(copies.join(hash))?)?;
-        }
-        Ok(())
-    });
-    ready.await?;
-    let args = ["mix", &speech_folder, &out_folder];
-    let args = args.into_iter().chain(SANDBOX).map(OsString::from).chain(cloud(install));
-    let name = Step::AulaMix.name();
-    let temp = work.path().join("temp");
-    let run = Run { name, program, folder: &project, temp: &temp, cache: &cache };
-    run.aula(&[work], args, pending(), say).await?;
-    let voices = site.metadata.videos.iter();
-    let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
-    work.blocking(move || mixed(out, voices).map_err(Failure::failed)).await
-}
-
-/// What `aula mix` wrote in `folder` for the videos `voices`, each with the ids of its prebuilt voices.
-fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed, String> {
-    let wrong = |error: &dyn Display| format!("{MIX_FILE} is wrong: {error}");
-    let json = text(&folder, MIX_FILE).map_err(|error| wrong(&error))?;
-    let json = json.ok_or_else(|| wrong(&"it is not there"))?;
-    let mut made: SiteMix = serde_json::from_str(&json).map_err(|error| wrong(&error))?;
-    let mut videos = BTreeMap::new();
-    for (video, voices) in voices {
-        let mut mix =
-            made.videos.remove(&video).ok_or_else(|| format!("{MIX_FILE} has no {video}"))?;
-        mix.starts.retain(|voice, _| voices.contains(voice));
-        if let Some(voice) = voices.iter().find(|voice| !mix.starts.contains_key(*voice)) {
-            return Err(format!("{MIX_FILE} has no starts of {video} by {voice}"));
-        }
-        videos.insert(video, mix);
-    }
-    Ok(Mixed { folder, videos })
-}
-
-/// The option with the server of the hosted files: the web app.
-fn cloud(install: &Install) -> [OsString; 2] {
-    ["--cloud".into(), install.app.origin().ascii_serialization().into()]
-}
-
-/// The asset cache of a build.
-fn cache(work: &Work) -> PathBuf {
-    work.path().join("cache")
-}
-
-/// Removes the file, the link or the folder `path`, if it is there.
-fn clear(path: &Path) -> io::Result<()> {
-    if path.symlink_metadata().is_ok() { remove(path) } else { Ok(()) }
-}
-
-/// Removes the file, the link or the folder `path`.
-fn remove(path: &Path) -> io::Result<()> {
-    if path.symlink_metadata()?.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
 }
 
 /// A run of the program.
@@ -219,13 +97,11 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>`, which works in `works`. When `stop` ends, the program gets
-    /// `SIGTERM`. `say` gets each line that it prints. The failure has the end of its stderr.
+    /// Runs `aula <args>`, which works in `works`. `say` gets each line that it prints. The failure has the end of its stderr.
     async fn aula(
         &self,
         works: &[&Work],
         args: impl IntoIterator<Item = OsString>,
-        stop: impl Future<Output = ()>,
         say: Say<'_>,
     ) -> Result<(), Failure> {
         let failed = |error: &dyn Display| Failure::failed(error.to_string());
@@ -240,7 +116,7 @@ impl Run<'_> {
             .env("TMPDIR", self.temp)
             .env("AULA_CACHE", self.cache);
         let group = Group::start(&mut command, works).await.map_err(|error| failed(&error))?;
-        let (status, errors) = group.end(stop, say).await.map_err(|error| failed(&error))?;
+        let (status, errors) = group.end(say).await.map_err(|error| failed(&error))?;
         if status.success() {
             return Ok(());
         }

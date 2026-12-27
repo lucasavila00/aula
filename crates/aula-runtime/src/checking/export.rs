@@ -1,7 +1,7 @@
 //! `aula export`: the check of a video, then its MP4 file. The narration, the drawing, the sound and the pictures are made here;
 //! ffmpeg encodes them.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -91,11 +91,6 @@ impl Checking {
     fn ffmpeg(&self) -> Result<process::Command, Failed> {
         let command = self.first.ask(|scope| State::of(scope).host.ffmpeg());
         Ok(command.ok_or_else(ended)?.map_err(|error| cannot_run(&error))?)
-    }
-
-    pub(super) fn write(&self, file: &str, bytes: &[u8]) -> Result<(), Failure> {
-        let failed = |error| Failure::of_file(&error, &format!("write {file}"));
-        self.files.write(Path::new(file), bytes).map_err(failed)
     }
 
     pub(super) fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
