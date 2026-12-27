@@ -193,3 +193,59 @@ async fn a_narration_url_gives_each_error() {
     let of_build = install.server.settings.git_build_url.join("/narrator/none/voices").unwrap();
     assert_eq!(install.says(install.http.get(of_build)).await.status, StatusCode::NOT_FOUND);
 }
+
+/// The program on the computer of a person, with an asset cache of its own.
+struct Computer<'a> {
+    project: &'a Path,
+    cache: tempfile::TempDir,
+}
+
+impl Computer<'_> {
+    /// Runs `aula <args> --speech-server <url>`: whether it passed, and what the person reads.
+    async fn runs(&self, args: &[&str], url: &str) -> (bool, String) {
+        let mut aula = tokio::process::Command::new(support::aula());
+        aula.args(args).args(["--isolation", "process", "--speech-server", url]);
+        let ran = aula.current_dir(self.project).env("AULA_CACHE", self.cache.path()).output();
+        let ran = timeout(support::BUILT, ran).await.expect("the program ends").unwrap();
+        let said = [ran.stdout, ran.stderr].concat();
+        (ran.status.success(), String::from_utf8(said).unwrap())
+    }
+}
+
+/// The two commands that take a narration URL, with the real program and the real servers.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let (project, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    support::write(project.path(), &install.fakes.files);
+    let computer = || Computer { project: project.path(), cache: tempfile::tempdir().unwrap() };
+    let place = |name: &str| out.path().join(name).to_str().unwrap().to_owned();
+
+    let first = computer();
+    let (passed, said) = first.runs(&["build", &place("site"), "--prebuilt"], &url).await;
+    assert!(passed, "{said}");
+    let page = fs::read_to_string(out.path().join("site/index.html")).unwrap();
+    assert!(page.contains(r#""narrator":"acme/zoey""#), "{page}");
+    let sentences = [SENTENCE, OTHERS[0], OTHERS[1]];
+    assert_eq!(install.paid(), sentences.map(support::asked));
+    let numbers = [(3, sentences.concat().len())];
+    assert_eq!(install.of_urls().await, numbers);
+
+    // Another computer has no speech, and the install has all of it.
+    let second = computer();
+    let (passed, said) = second.runs(&["build", &place("again"), "--prebuilt"], &url).await;
+    assert!(passed, "{said}");
+    assert_eq!((install.paid().len(), install.of_urls().await), (0, numbers.to_vec()));
+
+    install.sql("UPDATE narration_urls SET expires_at = '2026-01-03T10:00:00Z'").await;
+    let why = "error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one.\nfix: ask for a new URL, then run the command again\n";
+    let site = place("other");
+    let video = place("a.mp4");
+    for args in [&["build", &*site, "--prebuilt"][..], &["export", &*video]] {
+        let (passed, said) = second.runs(args, &url).await;
+        assert!(!passed && said.contains(why), "{said}");
+        assert!(!said.contains(url.rsplit('/').next().unwrap()), "{said}");
+    }
+}
