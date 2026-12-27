@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: BuildId\" FROM builds\n           WHERE state NOT IN ('queued', 'running') AND id IN (SELECT build FROM build_log)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: BuildId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "65acd25813b2f031783dbb7d6e1ef7d5873de7048c4fe54a8f7e453166b66339"
+}
