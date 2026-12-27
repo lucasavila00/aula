@@ -2,6 +2,7 @@
 # Makes a backup and sends it to the bucket of `.env`: docs/cloud/one-vm.md. The bucket gets
 # - `days/<date>.tar.gz`: the databases and the git repositories, of the same moment;
 # - `files/`: a copy of the bucket of the install.
+# The volume `backup` keeps the files of the last backup, and the next one writes over them.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -20,14 +21,14 @@ docker compose exec -T postgres sh -euc '
   for database in $databases; do
     pg_dump --username aula --create --clean --if-exists "$database"
   done > /backup/databases.sql'
-docker compose run --rm -T rclone 'tar -czf /backup/backup.tar.gz -C /backup databases.sql -C / data'
+docker compose run --rm -T rclone 'tar -czf /backup/backup.tar.gz -C / backup/databases.sql data'
 
 docker compose start $servers
+trap - EXIT
 
 # An object never changes, so rclone sends only those that the backup does not have.
 docker compose run --rm -T rclone "
   rclone copyto /backup/backup.tar.gz backup:\$BACKUP_S3_BUCKET/days/$date.tar.gz
-  rm /backup/*
   rclone copy --ignore-existing --exclude '/exports/**' files:aula-cloud backup:\$BACKUP_S3_BUCKET/files
-  rclone delete --min-age ${export_days}d --use-server-modtime files:aula-cloud/exports"
+  rclone delete --min-age ${export_days}d --use-server-modtime files:aula-cloud --include '/exports/**'"
 echo "The backup $date is complete."
