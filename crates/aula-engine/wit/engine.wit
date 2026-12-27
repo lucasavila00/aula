@@ -981,7 +981,7 @@ interface engine {
   move-to-target: func(m: borrow<mobject>) -> result<animation, diagnostic>;
   /// Morphs `m` back into its saved state; an error when it has none.
   restore: func(m: borrow<mobject>) -> result<animation, diagnostic>;
-  /// Where the camera `frame` goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
+  /// Where `frame`, of the camera or of the zoomed camera, goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
   auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
@@ -1346,12 +1346,18 @@ interface engine {
     heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
     /// Adds the objects to the stage, in screen space: the ambient motion does not move them (Manim
     /// `ThreeDScene.add_fixed_in_frame_mobjects`). `fade-all`, `clear` and `mobjects` are for the
-    /// objects in world space only.
+    /// objects in world space only. An error for the small frame and for the zoomed display.
     add-fixed-in-frame: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
     /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
     /// chapter moves it, and it is not on the stage.
     camera-frame: func() -> result<mobject, diagnostic>;
+    /// The small frame of the zoomed camera (Manim `ZoomedScene.zoomed_camera.frame`): the zoomed
+    /// display shows what is in it. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
+    zoomed-frame: func() -> result<mobject, diagnostic>;
+    /// The zoomed display (Manim `ZoomedScene.zoomed_display`), with its border as its first
+    /// child. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
+    zoomed-display: func() -> result<mobject, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)

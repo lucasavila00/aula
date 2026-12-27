@@ -53,8 +53,9 @@ pub fn check(frame: &Mob) -> Result<(), Breach> {
     })
 }
 
-/// Where the camera frame goes to show all of `objects` (Manim `MovingCamera.auto_zoom`): its centre
-/// and its width. The objects fill the frame on one axis, with `margin` added to their size on it.
+/// Where `frame` (that of the camera or of the zoomed camera) goes to show all of `objects` (Manim
+/// `MovingCamera.auto_zoom`): its centre and its width. The frame keeps its shape. The objects
+/// fill it on one axis, with `margin` added to their size on it.
 /// With `only_in_frame`, an object that is fully outside `frame` does not count. None when no object
 /// has a size.
 pub fn auto_zoom(
@@ -66,7 +67,7 @@ pub fn auto_zoom(
     let seen = frame.bounds()?;
     let (low, high) = objects
         .iter()
-        .filter(|m| !m.is_camera_frame())
+        .filter(|m| *m != frame && !m.is_camera_frame())
         .filter_map(Mob::bounds)
         .filter(|(low, high)| {
             !only_in_frame || (0..2).all(|k| high[k] >= seen.0[k] && low[k] <= seen.1[k])
@@ -75,9 +76,9 @@ pub fn auto_zoom(
             ([a[0].min(c[0]), a[1].min(c[1])], [b[0].max(d[0]), b[1].max(d[1])])
         })?;
     let (width, height) = (high[0] - low[0], high[1] - low[1]);
-    let shape = FRAME_WIDTH / FRAME_HEIGHT;
+    let shape = frame.width() / frame.height();
     let width = if width > height * shape { width + margin } else { (height + margin) * shape };
-    (width > 0.0).then(|| (low.lerp(high, 0.5), width))
+    (width > 0.0 && width.is_finite()).then(|| (low.lerp(high, 0.5), width))
 }
 
 /// The error of an object that a chapter puts in the camera frame.

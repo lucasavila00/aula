@@ -16,7 +16,7 @@ use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     MIX_FILE, NarrationLanguage, ParagraphTimes, SPEECH_FOLDER, SavedFile, SavedScene, SiteMix,
     SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoFiles,
-    VideoMix, VideoMusic, VideoTimes, file_name,
+    VideoMix, VideoMusic, VideoSample, VideoTimes, file_name,
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
@@ -163,8 +163,8 @@ impl Folder<'_> {
 }
 
 /// The sample of `time`.
-fn sample(time: Time) -> u32 {
-    time.sample as u32
+fn sample(time: Time) -> VideoSample {
+    VideoSample::new(time.sample as u32)
 }
 
 fn caption_times(Block { start, end, lines, shape, words, .. }: Block) -> CaptionTimes {
