@@ -25,6 +25,7 @@
 use crate::Error;
 use crate::config::{self, Settings};
 use crate::flow;
+use crate::model::BINS;
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
 use aula_kernels::transformer::Shape;
@@ -46,8 +47,10 @@ pub(crate) const ACOUSTIC_LAYERS: usize = 5;
 pub(crate) const HEAD: usize = 256;
 pub(crate) const HEAD_INNER: usize = 768;
 pub(crate) const HEAD_KERNEL: usize = 7;
+/// The levels of the highs of a frame (`high_levels` of config.json): 35 bands of 200 Hz, from 5 to 12 kHz.
+pub(crate) const LEVELS: usize = 35;
 /// Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
-const BINS3: usize = 3 * (crate::model::FFT / 2 + 1);
+const BINS3: usize = 3 * BINS;
 const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;
@@ -63,7 +66,12 @@ pub struct Weights {
 }
 
 /// The names and shapes of the tensors of a model, in the order of the weight file.
-pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_list(
+    vocab: usize,
+    voices: usize,
+    head_blocks: usize,
+    high_levels: bool,
+) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
@@ -76,7 +84,8 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
     STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
-    flow::tensors("model.prosody_flow", 3, &mut add);
+    let levels = if high_levels { LEVELS } else { 0 };
+    flow::tensors("model.prosody_flow", flow::CURVES + levels, &mut add);
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
     STACK.tensors("model.acoustic_stack", ACOUSTIC_LAYERS, &mut add);
@@ -103,6 +112,11 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     // The source input of the head convnext-src: 3 × bins → head channels.
     add(s("model.head.source_in.weight"), &[BINS3, HEAD]);
     add(s("model.head.source_in.bias"), &[HEAD]);
+    if high_levels {
+        // From the levels of the highs to the input of the blocks, and to the log magnitude of each bin.
+        add(s("model.head.level_in.weight"), &[LEVELS, HEAD]);
+        add(s("model.head.level_out.weight"), &[LEVELS, BINS]);
+    }
     add(s("vowel_tokens"), &[vocab]);
     list
 }
@@ -158,7 +172,7 @@ impl Weights {
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(vocab, voices, head_blocks);
+        let expected = tensor_list(vocab, voices, head_blocks, settings.high_levels);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -306,7 +320,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let list = tensor_list(vocab, voices, head_blocks);
+    let list = tensor_list(vocab, voices, head_blocks, config::high_levels(settings)?);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -416,7 +430,9 @@ pub fn synthetic_weight_file_with(
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let tensors = tensor_list(vocab, voices, 8);
+    let high_levels =
+        serde_json::from_str(settings).is_ok_and(|s| config::high_levels(&s) == Ok(true));
+    let tensors = tensor_list(vocab, voices, 8, high_levels);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);

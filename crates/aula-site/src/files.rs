@@ -819,7 +819,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11780112,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
+                "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11820128,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
                 "\"files\":\"aula-mix/\",\"videos\":{\"next\":{\"narrator\":\"aula/george\"},\"start-here\":{\"narrator\":\"aula/george\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",

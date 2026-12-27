@@ -12,10 +12,10 @@ promise that. So this engine is plain Rust with its own math, and it does no I/O
 
 A model has two networks that start from noise (`src/flow.rs`): one gives the lengths of the tokens, and one the
 pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives
-the same bytes.
+the same bytes. A model can also sample the levels of the highs of its voiced frames (`high_levels` in the
+`student_config` of its config.json), and its sound then follows them.
 
-A model can have an equalizer (`eq` in the `student_config` of its config.json: `src/eq.rs`). `Engine::speak` applies
-its filters of the voiced frames, and `Engine::equalize` applies the others as the last step of a sentence. So each
-player and each stored speech of the voice has it.
+A model can have an equalizer (`eq` in the `student_config` of its config.json: `src/eq.rs`). `Engine::equalize`
+applies it as the last step of a sentence. So each player and each stored speech of the voice has it.
 
 <!-- cargo-rdme end -->

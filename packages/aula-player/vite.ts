@@ -22,7 +22,7 @@ import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 
 /** The release of aula-voice (https://github.com/lucasavila00/aula-voice) of the English voice. */
-const AULA_VOICE_RELEASE = "v0.0.13-george";
+const AULA_VOICE_RELEASE = "v0.0.14-george";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 

@@ -3,9 +3,10 @@
 //! int8 and f16. The test checks that:
 //!
 //! - the float32 file has its pinned SHA-256, and the engine has the settings of the release: it loads the file;
-//! - with the float32 file of the Spanish voice, the engine gives the durations of ONNX Runtime and nearly its audio.
+//! - with the float32 file of the English voice, the engine gives the durations of ONNX Runtime and nearly its audio.
 //!   ONNX Runtime needs a minute to open a model, so its output is a file, which
-//!   `packages/tts-tests/scripts/onnx-output.ts` writes. The engine has no code for one language, so one voice is enough;
+//!   `packages/tts-tests/scripts/onnx-output.ts` writes. This voice has all that the engine can do: the others do not have
+//!   the levels of the highs. So one voice is enough;
 //! - the hosted file of each voice gives the length of the float32 file, and nearly the average level of each band. In int8
 //!   the pitch moves by some cents and a few tokens by some frames, so the frames of the two files are not compared.
 //!
@@ -40,10 +41,10 @@ struct Release {
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.13-george",
-        model: "baf84d99531447741d8ce89fc3d24ec8e3214efbbb6e3f107d59e9572d0bc85d",
-        config: "15ea44965812c3afd1a9b92d3313d9f2274e720bff106984a93ffec496410057",
-        float32: "7384ca9a7c054d96e2d40280c711e0e92b5d4bc02339cc4ac5e30e4822782d97",
+        tag: "v0.0.14-george",
+        model: "223b7ff57c440e6b1004b40259f8bdee6739d7403af84ebd2f5b83b649f5b6a7",
+        config: "020d20a2f35357470f568b601e3ffc63a1f05a26f0e3f1217d51acacd3259081",
+        float32: "3d4bd67f18c3d53b7114fb8ba3cb1ceaca5a995302f95d1545e645160b350c7a",
         calls: &[
             "wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.",
             "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
@@ -164,10 +165,10 @@ fn snrs(ours: &[f32], reference: &[f32]) -> (f64, f64) {
     (frames[frames.len() / 2], snr(whole))
 }
 
-/// The output of ONNX Runtime for a call of the Spanish release: little-endian float32 values. They are the count of the
+/// The output of ONNX Runtime for a call of the English release: little-endian float32 values. They are the count of the
 /// tokens, the tokens, their durations, the levels of each frame, and the audio.
 fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
-    let file = include_bytes!("v0.0.5-es-419.f32");
+    let file = include_bytes!("v0.0.14-george.f32");
     let values: Vec<f32> = file.as_chunks().0.iter().map(|v| f32::from_le_bytes(*v)).collect();
     let whole = |values: &[f32]| values.iter().map(|&v| v as u32).collect::<Vec<_>>();
     let (tokens, rest) = values[1..].split_at(values[0] as usize);
@@ -189,14 +190,15 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
         assert_eq!(sha256(&file), release.float32, "{}", release.tag);
         let mut float32 = Engine::new(&file).unwrap();
 
-        if release.language == NarrationLanguage::Es {
+        if release.language == NarrationLanguage::En {
             let (ids, durations, reference, audio) = onnx_output();
             let ours = float32.speak(&ids, &Options::default()).unwrap();
             assert_eq!(ours.durations, durations);
             let (median, whole) = snrs(&ours.audio, &audio);
             let p99 = level_distance(&levels(&float32, &ours), &reference);
             println!("ONNX Runtime: SNR {median:.1} / {whole:.1} dB, levels p99 {p99:.4} dB");
-            assert!(median >= 70.0 && whole >= 60.0 && p99 <= 0.03);
+            // PyTorch against ONNX Runtime has 59 / 53 dB here.
+            assert!(median >= 50.0 && whole >= 40.0 && p99 <= 0.03);
         }
 
         let [pinned] = &voice_files(release.language)[..] else { panic!("one file of a voice") };

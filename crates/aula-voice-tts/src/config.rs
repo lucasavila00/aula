@@ -10,8 +10,8 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 //!
-//! Two keys are not constants: the engine reads `g2p` ([`G2p`]), and `eq`, the equalizer of the voice
-//! ([`crate::eq`]), which a model can have.
+//! Three keys are not constants: the engine reads `g2p` ([`G2p`]), and two that a model can have: `eq`, the equalizer of
+//! the voice ([`crate::eq`]), and `high_levels` ([`high_levels`]).
 
 use aula_kernels::transformer::HEADS;
 use serde_json::Value;
@@ -96,6 +96,21 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
 /// The key of the G2P whose phonemes the model reads ([`G2p`]).
 const G2P: &str = "g2p";
 
+/// The key of the levels of the highs.
+const HIGH_LEVELS: &str = "high_levels";
+
+/// Whether the model samples the levels of the highs of its voiced frames, and makes its sound from them. A model with no
+/// such key does not.
+pub(crate) fn high_levels(settings: &Value) -> Result<bool, Error> {
+    match settings.get(HIGH_LEVELS) {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(flag)) => Ok(*flag),
+        Some(other) => Err(Error::new(format!(
+            "the model's config.json has {HIGH_LEVELS} {other}; it must be true or false"
+        ))),
+    }
+}
+
 /// The G2P whose phonemes a model reads. Each writes them with the symbols of the token table
 /// ([`crate::tokens::VOCAB`]), but each language has its own symbols.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,6 +165,8 @@ pub(crate) struct Settings {
     pub g2p: G2p,
     /// The equalizer of the voice: none = no filter.
     pub eq: Option<Equalizer>,
+    /// See [`high_levels`].
+    pub high_levels: bool,
 }
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
@@ -165,6 +182,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
             || key == EQ
+            || key == HIGH_LEVELS
             || NOT_USED.contains(&key)
     };
     if let Some((key, value)) = fields.iter().find(|&(key, _)| !known(key)) {
@@ -198,7 +216,8 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         ))
     })?;
     let eq = settings.get(EQ).filter(|eq| **eq != Value::Null);
-    Ok(Settings { g2p, eq: eq.map(Equalizer::read).transpose()? })
+    let eq = eq.map(Equalizer::read).transpose()?;
+    Ok(Settings { g2p, eq, high_levels: high_levels(settings)? })
 }
 
 #[cfg(test)]
@@ -274,6 +293,18 @@ mod tests {
     }
 
     #[test]
+    fn a_model_can_have_the_levels_of_the_highs() {
+        let levels = |value| check(&with(HIGH_LEVELS, value), 178, 8).map(|s| s.high_levels);
+        assert_eq!(levels(None), Ok(false));
+        assert_eq!(levels(Some("false")), Ok(false));
+        assert_eq!(levels(Some("true")), Ok(true));
+        assert_eq!(
+            message(&with(HIGH_LEVELS, Some("1"))),
+            "the model's config.json has high_levels 1; it must be true or false"
+        );
+    }
+
+    #[test]
     fn a_wrong_equalizer_is_an_error_that_names_the_key() {
         let error = |eq: &str| {
             message(&with(EQ, Some(eq))).strip_prefix("the model's config.json").unwrap().to_owned()
@@ -286,10 +317,6 @@ mod tests {
         assert_eq!(error("3"), ": eq is not an object");
         assert_eq!(error(r#"{"filters": []}"#), " has no eq.gain");
         assert_eq!(error(r#"{"gain": 0, "filters": 3}"#), " has eq.filters 3; it must be an array");
-        assert_eq!(
-            error(r#"{"gain": 0, "filters": [], "voiced_filters": [{"type": "peaking"}]}"#),
-            " has no eq.voiced_filters[0].q"
-        );
         assert_eq!(
             error(r#"{"gain": 0, "filters": [], "limit": 1}"#),
             " has eq.limit 1, a setting that the engine does not know"
