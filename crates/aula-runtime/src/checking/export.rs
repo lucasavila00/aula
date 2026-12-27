@@ -99,12 +99,14 @@ pub(super) async fn drawn<'a>(
 
 /// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
 const GIGABYTES_OF_4K: u64 = 8;
+/// A computer that is sold with 8 GB gives a program a little less, for example 7.7 GB. It passes.
+const LEAST_OF_4K: u64 = 7 << 30;
 
 /// An error for a 4K export when the process can use only `memory` bytes. A person can start it on a small server, and it then
 /// takes hours.
 fn enough_memory(command: &Command, memory: u64) -> Result<(), Diagnostic> {
     let large = command.resolution.is_some_and(|height| height > 1440);
-    if command.ignore_memory || !large || memory >= GIGABYTES_OF_4K << 30 {
+    if command.ignore_memory || !large || memory >= LEAST_OF_4K {
         return Ok(());
     }
     let has = (memory as f64 / f64::from(1 << 30) * 10.0).floor() / 10.0;
