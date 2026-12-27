@@ -512,7 +512,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["user"], ANA);
     assert_eq!(props["bar"]["up"], json!(null));
     let video = json!({
-        "video": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7,
+        "video": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7.0,
         "link": format!("http://app.test{video_link}"),
         "still": format!("/stills/finance/{PICTURE}"), "lostComments": 0,
     });
@@ -987,7 +987,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     let gone = &page["changes"]["videos"][0]["chapters"][2];
     assert_eq!(json!([gone["id"], gone["state"], gone["link"]]), json!(["one", "removed", null]));
     let gone = &gone["paragraphs"][0];
-    assert_eq!((&gone["seconds"], &gone["link"]), (&json!(3), &Value::Null));
+    assert_eq!((&gone["seconds"], &gone["link"]), (&json!(3.0), &Value::Null));
     // The video of the draft looks for the paragraphs in its own text.
     let of_video = async || {
         let (_, page) = install.page(&format!("/projects/finance/commit/{fix}/videos/bonds")).await;
