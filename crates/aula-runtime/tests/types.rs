@@ -1,11 +1,5 @@
 //! A run with the check of its types: which code runs, and which files the check reads.
 
-#[path = "support/steps.rs"]
-mod steps;
-#[path = "support/stop.rs"]
-mod stop;
-mod support;
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Permissions};
 use std::io::{self, Read, Write};
@@ -16,9 +10,10 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::support::TestHost;
+use crate::{steps, stop, support};
 use aula_command::CommandName;
 use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, RunError, RunStop};
-use support::TestHost;
 
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);

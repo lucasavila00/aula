@@ -1,19 +1,12 @@
 //! What code in the isolate can do, and what it cannot.
 
-#[path = "support/empty.rs"]
-mod empty;
-#[path = "support/runs.rs"]
-mod runs;
-#[path = "support/stop.rs"]
-mod stop;
-mod support;
-
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use crate::empty::{command, no_files};
+use crate::runs::{run, run_until, text};
+use crate::{stop, support};
 use aula_runtime::{Module, RunError, compile};
-use empty::{command, no_files};
-use runs::{run, run_until, text};
 
 /// The message of the error of `result`, with no stack.
 fn message(result: Result<impl std::fmt::Debug, RunError>) -> String {

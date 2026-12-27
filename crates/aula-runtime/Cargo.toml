@@ -6,6 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
+autotests = false
+
+# One program for all the tests: tests/all.rs says why.
+[[test]]
+name = "all"
 
 [dependencies]
 aula-check.workspace = true
