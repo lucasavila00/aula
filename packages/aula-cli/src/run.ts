@@ -9,7 +9,7 @@ import type { Command } from "aula-engine/command";
 export const repositoryOf = (cwd: string, { repository }: Command): string => path.resolve(cwd, repository ?? ".");
 
 /** The required argument at `index` of a command: the parser checked that it is there. */
-export function argumentAt({ positional }: Command, index: number): string {
+function argumentAt({ positional }: Command, index: number): string {
   const value = positional[index];
   if (value == null) throw new Error(`no argument ${String(index)}: the parser checks the arguments`);
   return value;

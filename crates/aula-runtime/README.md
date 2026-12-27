@@ -47,8 +47,8 @@ code of a project runs.
 `console` writes a text with its control characters escaped (`\u{1b}`): only a newline and a tab stay. The same is true for
 the message of an error and for the text of a diagnostic.
 
-`aula check`, `aula timeline`, `aula preview` and `aula export` are native code. They do not call `run`: they ask the code only for steps on the project
-(see The steps). `run` does the other commands, and it gets `host`, which no global has:
+`aula check`, `aula timeline`, `aula preview`, `aula export` and `aula mix` are native code. They do not call `run`: they ask the code only for steps on
+the project (see The steps). `aula narrate` is native code that runs no JavaScript. `run` does the other commands, and it gets `host`, which no global has:
 
 | Part | What it does |
 | --- | --- |
@@ -60,7 +60,6 @@ the message of an error and for the text of a diagnostic.
 | `site` | The functions of `aula-site` that only a command uses: the plan of a repository and the files of a site |
 | `project` | Opens the project of the command: reads its `aula.json`, loads its modules and checks their types |
 | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
-| `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 | `isolates` | Gives work to other isolates of the run |
 | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 
@@ -76,8 +75,8 @@ An error has the `code` and the message that Node gives.
 #### The check of the types
 
 The code runs at the same time as the check of its types ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)). What it
-changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, each write of `fs`, the pictures
-of `aula preview`, and the ffmpeg and the files of `aula export`.
+changes outside the isolates waits for the answer: `stdout`, `stderr`, each write of `fs`, the pictures
+of `aula preview`, the ffmpeg and the files of `aula export`, and the saved files of `aula build`.
 
 | The code calls | What the check does |
 | --- | --- |
@@ -148,7 +147,7 @@ the native code asks of the code of a project.
 
 | Steps | Types | Isolate |
 | --- | --- | --- |
-| `list`, `load`, `thumbnail`, `rules`: the videos of the project, what a check reads of them, the thumbnail of one, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
+| `list`, `load`, `thumbnail`, `slide-texts`, `rules`: the videos of the project, what a check reads of them, the thumbnail of one, the texts of its slides, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
 | `read`, `order`, `draw`: one chapter | `aula-narration` (`chapters`) | The other isolates of the run |
 
 A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostics of an error. The value is JSON.
@@ -159,17 +158,18 @@ Each other isolate has its own thread, loads the same module as the run, and doe
 isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one
 starts only when 1 GB and the memory of an isolate (384 MB) are free at that moment: other runs and programs use the same
 memory. The `host` of such an isolate reads the files of the run and changes none. Its output goes to the run with the
-result of the step. Each other change and each request is an error. It has no `checks`, and it cannot open a project. The end of the run ends each isolate.
+result of the step. Each other change is an error. It has no `checks`, and it cannot open a project. The end of the run ends each isolate.
 
 #### `checks`
 
-The parts of the check that the commands in JavaScript use. `aula-check` has the types and the work. A check runs on a thread
-of its own. `value` is an `Either`, and `printed` has what the code of the chapters wrote.
+The parts of the check and of the saved files that `aula build` uses. `aula-check` has the types of the steps. The work runs on a
+thread of its own. `value` is an `Either`, and `printed` has what the code of the chapters wrote.
 
 | The code calls | What it gets |
 | --- | --- |
 | `checks.runVideos(run, ids)` | The ids of the videos of a command |
 | `checks.project(build, steps, line)` | A promise of the check of `aula build`. `steps` is the function of `serve`, and `line` gets each line of the progress. |
+| `checks.save(build, steps, line)` | A promise of the saved files of the site: this writes the scenes, the times and the sounds of each video into a folder. `steps` and `line` are those of `project`. |
 | `checks.findings(problems)` | The findings of a project that does not load, as a build writes them |
 
 #### The version of aula
@@ -185,7 +185,7 @@ than `Program::version`, the last line that the run writes to stderr says so, af
 
 The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
 (`aula_cdn::HOSTED`) at `<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
-with the client of `fetch`. The file gets its place only when its SHA-256 is right.
+with the client of the requests. The file gets its place only when its SHA-256 is right.
 
 A run asks for each file one time. The promise gives an `Either`: a `Left` is the diagnostic of the download. The end of
 the run ends the downloads.
@@ -206,20 +206,16 @@ The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the nar
 between them (`aula-narration`). They are code and weights of aula, so they need no WebAssembly around them, and native
 code is faster: it uses the wide instructions of the CPU and one thread for each sentence.
 
-`call` has the `language`, and the `cloud` of `hosted`. Each function first gets the model files that it needs, as
-`hosted` does. Each answer is an `Either`: a `Left` is the diagnostic of a text or a file.
+`call` has the `language`, and the `cloud` of `hosted`. The function first gets the model files that it needs, as
+`hosted` does. The answer is an `Either`: a `Left` is the diagnostic of a text or a file.
 
 | The code calls | What it gets |
 | --- | --- |
-| `voice.files(call)` | A promise that ends when the weight file of the voice is there. A `Left` is the diagnostic of the download. |
 | `voice.script(call, text)` | A promise of the narration script of a video from its written text: the words of each cue with their readings, and the problems of the text |
-| `voice.speak(call, sentence)` | A promise of the samples of a sentence, and the sample where each word starts |
-| `voice.measure(call, sentences, pause)` | A promise of the times and the loudness of the speech of a cue, with no samples, and what the voice of the browser needs to speak it |
-| `voice.atOnce` | The number of sentences that run at the same time: the threads of `draw` |
 
-`speak`, `measure` and the times of a check read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
-`aula-measured/` and `aula-times/`. The sentences of a cue run at the same time,
-and so do the chapters of a script. Only the first isolate of a run has these functions.
+The native commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
+not: `aula-speech/`, `aula-measured/` and `aula-times/`. The number of sentences that run at the same time is that of the threads
+of `draw`. Only the first isolate of a run has `voice`.
 
 All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
@@ -232,11 +228,11 @@ the MP4 file. The code cannot start it. The caller gives it with `Host::ffmpeg`,
 When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 
-#### `fetch`
+#### The requests
 
-It is HTTP/1.1, and TLS with rustls. An answer and an error are those of `fetch` in Node:
-`packages/aula-cli/src/bare/host.ts` has the contract. Many requests can run at the same time, and the
-end of the run ends them.
+The code of the project and of the commands sends no request. The native code sends those for the hosted files of aula, for the latest
+version of aula, and for the speech of `aula narrate`. A request is HTTP/1.1, and TLS with rustls. An answer and an error are those of `fetch`
+in Node. Many requests can run at the same time, and the end of the run ends them.
 
 `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
 the URL of each redirect.

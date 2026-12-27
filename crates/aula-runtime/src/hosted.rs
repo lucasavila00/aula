@@ -191,8 +191,8 @@ pub fn begin(state: &mut State, file: HostedFile) -> Result<Receiver<Got>, Failu
     Ok(got)
 }
 
-/// Waits for what `begin` gives. `None`: the run ended.
-pub fn wait(got: &Receiver<Got>, ended: impl Fn() -> bool) -> Option<Got> {
+/// Waits for what another thread sends. `None`: the run ended.
+pub fn wait<T>(got: &Receiver<T>, ended: impl Fn() -> bool) -> Option<T> {
     loop {
         match got.recv_timeout(LOOK) {
             Ok(got) => return Some(got),

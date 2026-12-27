@@ -29,7 +29,7 @@ The player loads each scene and each picture as one file, and the final sound in
 
 The rules of the window are in [`loader.rs`](../../crates/aula-stage/src/loader.rs). It takes a list of files or parts of files, each with its place in the video, and knows nothing of sound. [`saved.rs`](../../crates/aula-stage/src/saved.rs) makes the sound of the player from the loaded parts. An edge of a part, of a request or of a chapter changes no sample.
 
-The final sound is Opus, and one Rust library encodes and decodes it: [`opus-pure`](https://github.com/stephenberry/opus-pure). The encoder is in the engine, and the decoder is in the module of the sampler, which each prebuilt page loads. So each browser has the same decoder.
+The final sound is Opus, and one Rust library encodes and decodes it: [`opus-pure`](https://github.com/stephenberry/opus-pure). The encoder is native code of the `aula` program, and the decoder is in the module of the sampler, which each prebuilt page loads. So each browser has the same decoder.
 
 | Not chosen | Why |
 | --- | --- |

@@ -7,15 +7,15 @@ import type { Capability } from "@beff/diy";
 
 import type {
   BuildCheck,
+  BuildSave,
   CheckFinding,
   Diagnostic,
   Either,
-  MeasuredCue,
   NarrationLanguage,
   PlacedVideo,
   ProjectChecked,
+  SavedFiles,
   Script,
-  Sentence,
   VideoRun,
   VideoText,
 } from "aula-engine";
@@ -73,8 +73,9 @@ export interface Answer<T> {
   readonly printed: readonly { readonly message: boolean; readonly text: string }[];
 }
 
-/** The check of the open project. The program does it (crates/aula-check and crates/aula-runtime/src/checking.rs). `aula
- * check`, `aula timeline`, `aula preview` and `aula export` are not here: they do not use JavaScript for their work. */
+/** The check of the open project, and the saved files of its videos. The program makes them (crates/aula-check and
+ * crates/aula-runtime/src/checking.rs) for `aula build`. The other commands that check or draw a project do not use
+ * JavaScript for their work. */
 export interface Checks {
   /** The ids of the videos of a command, from the ids `videos` of the project. A Left is a wrong `--video`. */
   readonly runVideos: (run: VideoRun, videos: readonly string[]) => Either<Diagnostic, readonly string[]>;
@@ -85,6 +86,12 @@ export interface Checks {
     steps: Steps,
     line: (line: string, working: boolean) => void,
   ) => Promise<Answer<ProjectChecked>>;
+  /** Writes the saved files of the videos of `aula build` into a folder (crates/aula-runtime/src/checking/saving.rs). */
+  readonly save: (
+    build: BuildSave,
+    steps: Steps,
+    line: (line: string, working: boolean) => void,
+  ) => Promise<Answer<SavedFiles>>;
   /** The findings of a project that does not load, as the metadata file of a build has them. */
   readonly findings: (problems: readonly Diagnostic[]) => readonly CheckFinding[];
 }
@@ -105,34 +112,17 @@ export type HostedPath = (call: {
 }) => Promise<Either<Diagnostic, string>>;
 export type HostedCapability = Capability<"hosted", HostedPath>;
 
-/** The live voice of a language. Its files come from their hosts, or from the aula-cloud install `cloud`. */
-export interface VoiceCall {
+/** The narration of a language. Its files come from their hosts, or from the aula-cloud install `cloud`. */
+interface VoiceCall {
   readonly language: NarrationLanguage;
   readonly cloud: string | null | undefined;
 }
 
-/** The narration in native code: the G2P, the voice model and the places of the words. The sentences run at the same time,
- * as far as the cores hold them. Each call first gets the model files that it needs. A Left is why the text or the speech cannot be made. Only the first isolate of a run
- * has it. */
+/** The narration in native code. Only the first isolate of a run has it. */
 export interface NativeVoice {
-  /** The most sentences that run at the same time: what the cores and the memory hold. */
-  readonly atOnce: number;
-  /** Gets the weight file of the voice. A Left is why it cannot be had. */
-  readonly files: (call: VoiceCall) => Promise<Either<Diagnostic, null | undefined>>;
-  /** The narration script of a video from its written text, with the problems of the text. */
+  /** The narration script of a video from its written text, with the problems of the text. The call first gets the model
+   * file of the G2P. A Left is why the text cannot be read. */
   readonly script: (call: VoiceCall, text: VideoText) => Promise<Either<Diagnostic, Script>>;
-  /** The speech of a sentence, in the asset cache after the first call. */
-  readonly speak: (
-    call: VoiceCall,
-    sentence: Sentence,
-  ) => Promise<Either<Diagnostic, { samples: Float32Array; words: number[] }>>;
-  /** The cue of `sentences` with `pause` seconds between them, measured in its audio, in the asset cache after the first
-   * call. */
-  readonly measure: (
-    call: VoiceCall,
-    sentences: readonly Sentence[],
-    pause: number,
-  ) => Promise<Either<Diagnostic, MeasuredCue>>;
 }
 export type NativeVoiceCapability = Capability<"nativeVoice", NativeVoice>;
 
@@ -144,7 +134,3 @@ interface EnvLike {
   cloud: string | null | undefined;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
-
-/** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the command:
- * the command ends its work. */
-export type StoppingCapability = Capability<"stopping", () => boolean>;

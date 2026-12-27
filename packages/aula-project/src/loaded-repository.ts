@@ -7,12 +7,9 @@ import type { Capabilities } from "@beff/diy";
 import * as Engine from "@beff/aula";
 import {
   type Either,
-  fault,
-  chapterNames,
   definedAt,
   diagnosticOf,
   type Host,
-  getEngine,
   getEngineMemoized,
   importUserModule,
   propertyOf,
@@ -21,18 +18,13 @@ import {
   type ChapterText,
   type Diagnostic,
   type Location,
-  type Narration,
-  type DrawnTimeline,
   type VideoText,
   type AssetsCapability,
   type RunStorageCapability,
-  type SceneFile,
   videoText,
 } from "aula-engine";
-import { withProjectFonts } from "@beff/aula";
 import type { DeclaredRepository } from "aula-engine/site";
-import { slideTextScene } from "./slide-text.ts";
-import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
+import { placeOf } from "./thumbnail.ts";
 
 /** The hint of an entry module whose default export is not a video or a playlist. */
 const ENTRY_HINT =
@@ -42,15 +34,12 @@ const ENTRY_HINT =
  * that of the module `theme`. */
 export type LoadEntry = () => Promise<unknown>;
 
-/** One project of the repository, as the engine runs it. `text`, `render`, `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
+/** One project of the repository, as the engine runs it. `text` and `clips` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
   /** `AulaVideo({ linkId })`. */
   linkId: string | null | undefined;
-  /** The file of its `AulaVideo` call, as the host names it (in a repository: its path from the
-   * root, such as `01-intro/video.ts`). */
-  file: string;
   /** The place of its `AulaVideo` call. */
   place: Location;
   /** The id of its playlist (`ResolvedVideo.playlist`). */
@@ -62,51 +51,18 @@ export interface LocalVideo {
   /** The initial narrator. */
   narrator: string;
   prebuiltVoices: readonly string[];
-  /** The language of the narration of the video: the `language` of its repository's `aula.json`. */
-  language: Engine.NarrationLanguage;
-  /** The captions of the theme of the video: the video's value of the player's captions setting. */
-  captions: Engine.Theme["captions"];
-  /** The background of its theme: the clips of its `embed` items sit on it. */
-  background: string;
   /** The text of the notice of the video (`theme.picture.notice`), for the Markdown of the article and `llms.txt`:
    * null or undefined for none. */
   notice: string | null | undefined;
-  /** Chapter count, the title card included. */
-  chapters: number;
-  /** The title of each chapter: the project title (the title card), then each heading. */
-  titles: string[];
-  /** The name of each chapter: `title`, then the id of each chapter (`chapterNames`). */
-  names: string[];
   /** The written text of the title and of the chapters, which the narrator makes the script from. A Left has the
    * diagnostics of the chapters. The project reads it one time and keeps it. */
   text(): Either<Diagnostic[], VideoText>;
   /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
    * Left has the diagnostics of the chapters. */
   clips(): Either<Diagnostic[], string[]>;
-  /** Chapter `index` drawn against its narration: a Left has the diagnostics. */
-  render(index: number, narration: Narration): Either<Diagnostic[], RenderedChapter>;
   /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
    * its module (`chapter-static-import`). */
   chapterPlaces: Location[];
-  /** The error of each chapter (from 1) whose module did not load: call it in an open `videoRun`. */
-  unloaded(): Map<number, Diagnostic[]>;
-  /** The module that `AulaVideo({ thumbnail })` imports; a Left has the diagnostics. */
-  thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
-  /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
-   * has the diagnostics. */
-  thumbnail(module: unknown): Either<Diagnostic[], SceneFile>;
-  /** The scene of the texts of the slides of a chapter, whose paragraphs are `paragraphs` (slide-text.ts). */
-  slideTexts(paragraphs: readonly string[]): SceneFile;
-}
-
-/** A chapter drawn against its narration. */
-interface RenderedChapter {
-  /** The scene, with its pictures. */
-  scene: SceneFile;
-  /** The timeline of the chapter (`ChapterRun.timeline`). */
-  timeline: DrawnTimeline;
-  /** A warning at each move that the narration waits for 1 second or more. */
-  warnings: Diagnostic[];
 }
 
 /** The videos of a repository, in order, with their chapters not loaded (`loadProject`), and what
@@ -281,16 +237,11 @@ export async function loadProject(
 ): Promise<Either<Diagnostic[], LocalVideo>> {
   await getEngineMemoized(capabilities);
   const loaded = await loadedVideo(capabilities, video, host);
-  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(capabilities, loaded.right, host) };
+  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(loaded.right, host) };
 }
 
 /** One resolved video, run on the engine, on `host`. */
-export function localProject(
-  capabilities: Capabilities<RunStorageCapability>,
-  definition: Engine.ResolvedVideo,
-  host: Host,
-): LocalVideo {
-  const count = definition.chapters.length + 1;
+export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
   /** The text of each chapter that the engine reads, or the diagnostics of every chapter that it
    * cannot read. */
   const reads = (): Either<Diagnostic[], ChapterText[]> => {
@@ -303,10 +254,6 @@ export function localProject(
     }
     return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
   };
-  /** The one size of the texts of the slides of this video, and the lines of each paragraph by its text: the
-   * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed for the
-   * first chapter and kept for the rest. */
-  let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
   const readText = (): ReturnType<LocalVideo["text"]> => {
     const read = reads();
     return read._tag === "Left" ? read : { _tag: "Right", right: videoText(definition, read.right, host) };
@@ -318,20 +265,13 @@ export function localProject(
   return {
     id: definition.id,
     linkId: definition.linkId,
-    file: place.file,
     place: { file: place.file, line: place.line, col: place.col },
     playlist: definition.playlist,
     title: definition.title,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
     prebuiltVoices: definition.theme.narration.prebuiltVoices ?? [definition.theme.narration.narrator],
-    language: definition.language,
-    captions: definition.theme.captions,
-    background: definition.theme.picture.background,
     notice: Engine.noticeText(definition.theme.picture.notice),
-    chapters: count,
-    titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
-    names: chapterNames(definition),
     text,
     clips: () => {
       const read = [...definition.chapters.keys()].map((i) => Engine.chapterClips(definition, i + 1, { host }));
@@ -339,41 +279,10 @@ export function localProject(
       if (failed.length > 0) return { _tag: "Left", left: failed };
       return { _tag: "Right", right: read.flatMap(({ value }) => value?.clips ?? []) };
     },
-    slideTexts: (own) =>
-      withProjectFonts(definition, host, () => {
-        if (slideLayout == null) {
-          const read = text();
-          const all = read._tag === "Right" ? paragraphsOf(read.right).flat() : [];
-          const laid = getEngine(capabilities).engine.slideLayout(all, { role: "body", slant: "upright" });
-          slideLayout = { size: laid.size, lines: new Map(all.map((one, i) => [one, laid.lines[i] ?? []])) };
-        }
-        const { size, lines } = slideLayout;
-        const known = own.map((one) => lines.get(one) ?? fault(`the video has no paragraph "${one}"`, "report it"));
-        return slideTextScene(known, definition.theme, size);
-      }),
     chapterPlaces: definition.chapters.flatMap((chapter, i) => {
       if (definition.unloaded.has(i + 1)) return [];
       const frame = definedAt(chapter, host);
       return [{ file: frame.file, line: frame.line, col: frame.col }];
     }),
-    unloaded: () =>
-      new Map(
-        [...definition.unloaded].map((index) => [index, Engine.walkChapter(definition, index, { host }).diagnostics]),
-      ),
-    thumbnailModule: () => thumbnailModule(capabilities, definition, host),
-    thumbnail: (module) => thumbnailScene(definition, module, host),
-    render: (index, narration) => {
-      const run = Engine.renderChapter(definition, index, { host, narration, drawOnly: true });
-      if (!run.ok || run.value?.scene == null) return { _tag: "Left", left: run.diagnostics };
-      const { timeline, diagnostics } = run.value;
-      return {
-        _tag: "Right",
-        right: {
-          scene: run.value.scene,
-          timeline,
-          warnings: diagnostics,
-        },
-      };
-    },
   };
 }

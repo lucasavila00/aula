@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use aula_check::steps::BuildCheck;
+use aula_check::steps::{BuildCheck, BuildSave};
 use aula_check::targets::{self, VideoRun};
 use aula_diagnostic::Diagnostic;
 
@@ -20,6 +20,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let check = v8::Object::new(scope);
     method(scope, check, "runVideos", run_videos);
     method(scope, check, "project", project);
+    method(scope, check, "save", save);
     method(scope, check, "findings", findings);
     check
 }
@@ -31,17 +32,15 @@ fn run_videos(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     answer(scope, given, &Either::from(targets::run_videos(run, videos)));
 }
 
-/// `project(build, steps, line)`: a promise of the check of `aula build`. `steps` does a `ProjectStep`. `line` gets each line
-/// of the check, and whether the line says only that the check goes on.
-fn project<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
-    let Some(build) = json::<BuildCheck>(scope, &args, "checks.project") else { return };
+/// The check of the arguments 1 and 2 of the function `name`: the function of the steps, and the one that gets each line of
+/// the progress and whether the line says only that the work goes on. `None`: V8 has the exception.
+fn check_of<'s>(scope: Scope<'_, 's, '_>, args: &Args<'s>, name: &str) -> Option<(Start, Tell)> {
     let functions = v8::Local::<v8::Function>::try_from(args.get(1))
         .and_then(|steps| Ok((steps, v8::Local::<v8::Function>::try_from(args.get(2))?)));
     let Ok((steps, line)) = functions else {
-        return throw_type(
-            scope,
-            "checks.project: give the function of the steps and that of the lines",
-        );
+        let message = format!("{name}: give the function of the steps and that of the lines");
+        throw_type(scope, &message);
+        return None;
     };
     let line = keep_function(scope, line);
     let tell: Tell = Arc::new(move |scope, text, working| {
@@ -51,8 +50,21 @@ fn project<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
         line.call(scope, nothing, &[text, v8::Boolean::new(scope, working).into()]);
     });
     let check = Start::new(scope, steps);
-    let Some(check) = settled(scope, check) else { return };
+    Some((settled(scope, check)?, tell))
+}
+
+/// `project(build, steps, line)`: a promise of the check of `aula build`. `steps` does a `ProjectStep`.
+fn project<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
+    let Some(build) = json::<BuildCheck>(scope, &args, "checks.project") else { return };
+    let Some((check, tell)) = check_of(scope, &args, "checks.project") else { return };
     start(scope, given, move |first| check.on(first, Some(tell)).of_build(build));
+}
+
+/// `save(build, steps, line)`: a promise of the saved files of `aula build`. `steps` does a `ProjectStep`.
+fn save<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
+    let Some(build) = json::<BuildSave>(scope, &args, "checks.save") else { return };
+    let Some((check, tell)) = check_of(scope, &args, "checks.save") else { return };
+    start(scope, given, move |first| check.on(first, Some(tell)).save_build(&build));
 }
 
 /// `findings(problems)`: the problems of a project that does not load, as the metadata file of a build has them.

@@ -131,7 +131,7 @@ describe("localProject", () => {
         { repositoryTheme: {}, language: "en", warningsAreErrors: false },
       ),
     );
-    const project = localProject(files, video, diskHost(files));
+    const project = localProject(video, diskHost(files));
     const expected = ["halfEditedSymbol is not defined", "halfEditedSymbol is not defined"];
     const text = project.text();
     if (text._tag === "Right") throw new Error("the read did not fail");

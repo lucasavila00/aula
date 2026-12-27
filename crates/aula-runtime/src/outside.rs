@@ -8,15 +8,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
-use crate::host::{Args, Failure, Return, Scope, may_change, set, settled, text};
+use crate::host::{Args, Failure, Return, Scope, settled};
 use crate::isolates::{Stepped, stepped};
 use crate::jobs::{self, Promise};
 use crate::limits::{LOOK, Own};
-use crate::network::{self, Client, Response, certificates};
+use crate::network::{Client, certificates};
 use crate::platform;
 use crate::proxy::Proxies;
 use crate::run::{State, string, text_of};
-use crate::web::{IN_HEAP, bytes, number, throw_type};
 use crate::{Files, Host};
 
 /// The way back to the thread of a run, for other threads.
@@ -329,55 +328,6 @@ pub fn start<F: Future<Output = ()> + Send + 'static>(
     }
 }
 
-fn property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    of: v8::Local<'_, v8::Object>,
-    name: &str,
-) -> v8::Local<'s, v8::Value> {
-    let name = string(scope, name).into();
-    of.get(scope, name).unwrap_or_else(|| v8::undefined(scope).into())
-}
-
-/// The property `headers` of `of`: `{ [name]: value }`.
-fn headers(
-    scope: &mut v8::PinScope<'_, '_>,
-    of: v8::Local<'_, v8::Object>,
-) -> Vec<(String, String)> {
-    let Ok(all) = v8::Local::<v8::Object>::try_from(property(scope, of, "headers")) else {
-        return Vec::new();
-    };
-    let names = all.get_own_property_names(scope, v8::GetPropertyNamesArgs::default());
-    let Some(names) = names else { return Vec::new() };
-    (0..names.length())
-        .filter_map(|i| {
-            let name = names.get_index(scope, i)?;
-            let value = all.get(scope, name)?;
-            Some((name.to_rust_string_lossy(scope), value.to_rust_string_lossy(scope)))
-        })
-        .collect()
-}
-
-/// `fetch(url, { method, headers, body })`: a promise of the answer.
-pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(url) = text(scope, &args, 0) else { return };
-    let Ok(init) = v8::Local::<v8::Object>::try_from(args.get(1)) else {
-        return throw_type(scope, "fetch: give the method, the headers and the body");
-    };
-    let method = property(scope, init, "method").to_rust_string_lossy(scope);
-    let headers = headers(scope, init);
-    let body = v8::Local::<v8::Uint8Array>::try_from(property(scope, init, "body"));
-    let body = body.ok().map(|body| body.get_contents(&mut [0; IN_HEAP]).to_vec());
-    let request = network::Request { url, method, headers, body };
-    if may_change(scope).is_none() {
-        return;
-    }
-
-    let State { host, files, outside, .. } = State::of(scope);
-    let client = outside.client(&mut **host, &**files);
-    let Some(client) = settled(scope, client) else { return };
-    wait(scope, given, |_| async move { client.fetch(request).await }, fetched);
-}
-
 /// The client of a run, with the proxies of its variables and the certificates of `NODE_EXTRA_CA_CERTS`. As
 /// Node, it warns about a file that it cannot use, and goes on.
 pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
@@ -395,35 +345,4 @@ pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Fail
         }
     }
     Client::new(host.may_fetch(), extra, Proxies::new(&variables)?)
-}
-
-fn fetched(scope: &mut v8::PinScope<'_, '_>, promise: Promise, result: Result<Response, Failure>) {
-    let result = result.and_then(|Response { status, headers, body }| {
-        let body = bytes(scope, &body).ok_or("there is no memory for the answer".to_owned())?;
-        let all = v8::Object::new(scope);
-        for (name, value) in headers {
-            set(scope, all, &name, string(scope, &value).into());
-        }
-        let response = v8::Object::new(scope);
-        set(scope, response, "status", number(scope, status.into()).into());
-        set(scope, response, "headers", all.into());
-        set(scope, response, "body", body.into());
-        Ok(response.into())
-    });
-    let promise = v8::Local::new(scope, promise);
-    let error = |cause: Failure| {
-        let error = v8::Exception::type_error(scope, string(scope, "fetch failed"));
-        if let Ok(error) = error.try_cast() {
-            let cause = cause.error(scope);
-            set(scope, error, "cause", cause);
-        }
-        error
-    };
-    match result {
-        Ok(value) => promise.resolve(scope, value),
-        Err(cause) => {
-            let error = error(cause);
-            promise.reject(scope, error)
-        }
-    };
 }
