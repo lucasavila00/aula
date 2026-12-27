@@ -104,7 +104,7 @@ type DraftOf = Pick<BranchProps, "org" | "address" | "branch" | "state" | "issue
 function DraftIssueRow({
   capabilities,
   codeMode,
-  draft: { address, branch, state },
+  draft: { org, address, branch, state },
   archived,
   issue,
   video,
@@ -150,7 +150,7 @@ function DraftIssueRow({
               {asks && (
                 <AskAgent
                   capabilities={capabilities}
-                  prompt={issuePrompt({ address, branch }, issue, says?.kind === "same" ? "in the video" : "gone")}
+                  prompt={issuePrompt({ org, address, branch }, issue, says?.kind === "same" ? "in the video" : "gone")}
                 />
               )}
               {onClose != null && <MessageAction icon={CheckIcon} name="Close" onClick={onClose} />}

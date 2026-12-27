@@ -126,7 +126,7 @@ export function VideoIssues({
           <>
             <AskAgent
               capabilities={capabilities}
-              prompt={issuePrompt({ address }, issue, issue.place == null ? "gone" : "in the video")}
+              prompt={issuePrompt({ org, address }, issue, issue.place == null ? "gone" : "in the video")}
             />
             <MessageAction
               icon={CheckIcon}

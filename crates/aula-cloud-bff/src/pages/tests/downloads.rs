@@ -29,7 +29,7 @@ impl Install {
 
     /// The agent of Ana asks for a file of the video Bonds with `options`: its id.
     async fn asks_for(&self, options: Value) -> String {
-        let mut input = json!({ "address": "finance", "video": "bonds" });
+        let mut input = json!({ "address": "acme/finance", "video": "bonds" });
         input.as_object_mut().unwrap().extend(options.as_object().unwrap().clone());
         let asked = self.tool("export", input).await;
         assert_ne!(asked["isError"], true, "{asked}");
@@ -87,10 +87,10 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
 
     let id = install.asks().await;
     let of = format!("the file {id} (\"Bonds\", v1, Nova, 1080p, 60 fps)");
-    let call = format!("call export with only the address finance and the id {id}");
+    let call = format!("call export with only the address acme/finance and the id {id}");
     let again = format!("For its state, {call}, after about 30 seconds.");
     let new = format!(
-        "For a new file, call export with the address finance, the video bonds, the commit {} and the same options, and no id.",
+        "For a new file, call export with the address acme/finance, the video bonds, the commit {} and the same options, and no id.",
         finance.main
     );
     let state = install.state(&id).await;
@@ -248,7 +248,7 @@ async fn a_request_that_is_wrong_makes_no_file() {
     assert!(install.create("empty").await);
     let main = &finance.main;
     let with = |more: Value| {
-        let mut input = json!({ "address": "finance", "video": "bonds" });
+        let mut input = json!({ "address": "acme/finance", "video": "bonds" });
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         input
     };
@@ -264,14 +264,14 @@ async fn a_request_that_is_wrong_makes_no_file() {
         ),
         (with(json!({ "fps": 24 })), "export refused: fps is 30 or 60, not 24".to_owned()),
         (with(json!({ "id": "a" })), gives_one.to_owned()),
-        (json!({ "address": "finance" }), gives_one.to_owned()),
+        (json!({ "address": "acme/finance" }), gives_one.to_owned()),
         (
-            json!({ "address": "finance", "id": "a" }),
-            "export refused: finance has no file a".to_owned(),
+            json!({ "address": "acme/finance", "id": "a" }),
+            "export refused: acme/finance has no file a".to_owned(),
         ),
         (
             with(json!({ "video": "none" })),
-            format!("export refused: finance@{main} has no video none. Its videos: bonds, loans"),
+            format!("export refused: acme/finance@{main} has no video none. Its videos: bonds, loans"),
         ),
         (
             with(json!({ "narrator": "aula/george" })),
@@ -279,11 +279,11 @@ async fn a_request_that_is_wrong_makes_no_file() {
         ),
         (
             with(json!({ "commit": "0".repeat(40) })),
-            format!("export refused: finance@{} has no build that passed: call list, and export it when it shows links", "0".repeat(40)),
+            format!("export refused: acme/finance@{} has no build that passed: call list, and export it when it shows links", "0".repeat(40)),
         ),
         (
-            with(json!({ "address": "empty" })),
-            "export refused: empty has no published version: give the commit of a draft, as list gives it".to_owned(),
+            with(json!({ "address": "acme/empty" })),
+            "export refused: acme/empty has no published version: give the commit of a draft, as list gives it".to_owned(),
         ),
     ];
     for (input, why) in refused {
@@ -402,7 +402,8 @@ async fn the_files_are_jobs_of_the_queue() {
     assert_eq!(states().await, [stopped.clone(), waits(1)]);
     let failed = install.state(&second).await;
     assert_eq!(failed["isError"], true);
-    let says = format!(": stopped by {ANA}. For a new file, call export with the address finance,");
+    let says =
+        format!(": stopped by {ANA}. For a new file, call export with the address acme/finance,");
     assert!(text(&failed).contains(&says), "{failed}");
 
     // A server stopped in the middle of the work: the same file has a new job. A file of its video is not in the bucket.

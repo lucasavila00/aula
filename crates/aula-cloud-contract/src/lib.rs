@@ -738,7 +738,7 @@ data! {
         pub org: Option<String>,
         /// The link of the mark of aula: the list of the projects of the organization.
         pub home: String,
-        /// The way up of the page, or null on the pages of the list of the projects.
+        /// The way up of the page, or null on the first page of the person.
         pub up: Option<TopBarUp>,
         /// The draft that a person can review from the page of a video or of a build, or null.
         pub draft: Option<TopBarDraft>,
@@ -760,9 +760,9 @@ data! {
     }
     /// The way up of a page: its place in the app, which is the same from wherever a person came.
     pub struct TopBarUp {
-        /// The name of the project; null for the list of the projects.
+        /// The name of the project; null for the list of the projects and for `/`, the list of the organizations.
         pub project: Option<String>,
-        /// The project, its tab that has the page, or the list of the projects.
+        /// The project, its tab that has the page, or the list.
         pub href: String,
         /// The nearest level, when the page is not directly below the project.
         pub level: Option<TopBarLevel>,
@@ -931,7 +931,7 @@ data! {
     pub struct BuildRow {
         /// The address of the organization.
         pub org: String,
-        /// `<main address>@<commit>/<n>`.
+        /// `<organization>/<main address>@<commit>/<n>`.
         pub id: String,
         /// The main address of the project.
         pub address: String,

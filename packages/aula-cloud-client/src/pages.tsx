@@ -115,7 +115,7 @@ import { DraftIssues, DraftIssuesLine, DraftVideoIssues } from "./draft-issues.t
 import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { follow } from "./links.ts";
-import { NewProjectDialog } from "./new-project-dialog.tsx";
+import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
@@ -187,19 +187,20 @@ function OpenVideo({
 /** Whether a build ended and did not pass. */
 const isBroken = (build: Pick<BuildRow, "state">): boolean => !isActive(build) && build.state !== "passed";
 
-/** What the profile menu of the bar does in the organization of the page. On a page of no organization there is no menu. After a change of
- * a setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
+/** What the profile menu of the bar does. A page of no organization of the person has no settings. After a change of a
+ * setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
  * menu. */
 const profileActions = (
   capabilities: Capabilities<CloudInertiaCapability>,
   { org }: TopBarData,
   back: string,
 ): Pick<TopBarProps, "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> => {
-  if (org == null) return {};
+  /** Ends the session in the app and at the issuer. */
+  const onSignOut = (): void => void capabilities.inertia.post("/actions/sign-out", {}, {});
+  if (org == null) return { onSignOut };
   const stays = { preserveState: true, preserveScroll: true };
   return {
-    /** Ends the session in the app and at the issuer. */
-    onSignOut: () => void capabilities.inertia.post("/{org}/actions/sign-out", { org }, {}),
+    onSignOut,
     onCodeModeChange: (codeMode) =>
       void capabilities.inertia.post("/{org}/actions/code-mode", { org }, { codeMode, back }, stays),
     onShowArchivedChange: (shown) =>
@@ -288,12 +289,12 @@ function PageTabs<Id extends string>({
 
 type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "builds";
 
-/** The tabs of the home pages: Projects, Activity and People, for an admin Narration URLs, then Builds with code mode
+/** The tabs of the home pages: Projects, Activity and People, Narration URLs for who makes them, then Builds with code mode
  * on. */
 function HomeTabs({
   capabilities,
   org,
-  bar: { codeMode, level },
+  bar: { codeMode, narrationUrls },
   current,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -306,7 +307,7 @@ function HomeTabs({
     { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
     { id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" },
   ];
-  if (level === "admin")
+  if (narrationUrls)
     tabs.push({
       id: "narrationUrls",
       link: { to: "/{org}/narration-urls", params: { org } },
@@ -412,7 +413,7 @@ function ProjectShell({
         below={
           <ProjectCountsLine
             codeMode={bar.codeMode}
-
+            org={org}
             address={address}
             counts={counts}
             archived={archived}
@@ -474,23 +475,33 @@ export function Videos({
   bar,
   head,
   org,
+  orgName,
   app,
   connector,
   projects,
 }: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const { url } = usePage();
   const button = (
     <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
       New project
     </Button>
+  );
+  const menu = bar.level === "admin" && (
+    <MoreMenu name={orgName}>
+      <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+    </MoreMenu>
   );
   const tabs = <HomeTabs capabilities={capabilities} org={org} bar={bar} current="projects" />;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
         <>
-          <PageHeader title="Projects" />
+          <PageHeader type={orgName} title="Projects">
+            {menu}
+          </PageHeader>
           {tabs}
           <div className="flex flex-col items-start gap-6">
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
@@ -502,12 +513,13 @@ export function Videos({
         </>
       ) : (
         <>
-          <PageHeader title="Projects" stacked>
-            <div className="flex gap-2">
+          <PageHeader type={orgName} title="Projects" stacked>
+            <div className="flex items-center gap-2">
               <Button variant="secondary" size="lg" onClick={() => setConnecting(true)}>
                 Connect your agent
               </Button>
               {button}
+              {menu}
             </div>
           </PageHeader>
           {tabs}
@@ -532,6 +544,15 @@ export function Videos({
         app={app}
         open={creating}
         onOpenChange={setCreating}
+      />
+      <RenameOrgDialog
+        capabilities={capabilities}
+        org={org}
+        name={orgName}
+        app={app}
+        back={url}
+        open={renaming}
+        onOpenChange={setRenaming}
       />
     </Shell>
   );
@@ -572,26 +593,40 @@ export function ListedHome({
   );
 }
 
-/** The page `/` of an install with more than one organization: the organizations that this browser signed in to. */
-export function Orgs({ head, orgs }: OrgsProps) {
+/** The page `/`: the organizations of the person. */
+export function Orgs({
+  capabilities,
+  bar,
+  head,
+  app,
+  canCreate,
+  orgs,
+}: OrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const [creating, setCreating] = useState(false);
   return (
-    <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
-      <DocumentHead head={head} />
-      <Text variant="heading" size="lg" as="h1">
-        Your orgs
-      </Text>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <PageHeader title="Your organizations" stacked>
+        {canCreate && (
+          <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
+            Create organization
+          </Button>
+        )}
+      </PageHeader>
       {orgs.length === 0 ? (
-        <Empty title="No org" description="Open the link of your org to sign in to it." />
+        <Empty title="No organization yet" description="An organization has the projects of a team or of one person." />
       ) : (
         <LayerCard render={<ul />}>
           {orgs.map(({ name, href }) => (
             <li key={href} className="px-4 py-3">
-              <Link href={href}>{name}</Link>
+              <InertiaLink capabilities={capabilities} href={href}>
+                {name}
+              </InertiaLink>
             </li>
           ))}
         </LayerCard>
       )}
-    </main>
+      <CreateOrgDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
+    </Shell>
   );
 }
 
@@ -1783,7 +1818,7 @@ const LEVELS: Readonly<Record<Level, string>> = { admin: "Admin", write: "Write"
 function PersonItem({
   capabilities,
   org,
-  person: { id, email, level, forced, levelSet },
+  person: { id, email, level, forced, lastAdmin, levelSet },
   refusal,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -1792,8 +1827,9 @@ function PersonItem({
   /** The id of the line that says why the signed-in person cannot change a level. Null: they can. */
   readonly refusal: string | null | undefined;
 }) {
-  const forcedLine = useId();
-  const reason = forced ? forcedLine : refusal;
+  const fixedLine = useId();
+  const fixed = forced ? "Set by the server" : lastAdmin ? "The only admin" : null;
+  const reason = fixed == null ? refusal : fixedLine;
   return (
     <Table.Row>
       <Table.Cell className="w-full wrap-anywhere">{email}</Table.Cell>
@@ -1816,10 +1852,10 @@ function PersonItem({
               );
             }}
           />
-          {forced && (
+          {fixed != null && (
             <span className="whitespace-nowrap">
-              <Text variant="secondary" as="span" id={forcedLine}>
-                Set by the server
+              <Text variant="secondary" as="span" id={fixedLine}>
+                {fixed}
               </Text>
             </span>
           )}

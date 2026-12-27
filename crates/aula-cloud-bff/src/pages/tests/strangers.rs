@@ -105,7 +105,7 @@ impl Install {
     /// Requires that the action signs in.
     async fn closed_action(&self, action: &str) {
         let answer = self.stranger(Method::POST, &format!("/acme/actions/{action}")).await;
-        assert_eq!(answer.header("location"), Some("/login?next=%2Facme"), "{action}: {answer:?}");
+        assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
     }
 
     /// The answers of git and of the MCP server.
@@ -789,7 +789,7 @@ async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
     let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
     let page = install.send("/acme", &visit).await.into_body();
     let page: Value = serde_json::from_slice(&to_bytes(page, usize::MAX).await.unwrap()).unwrap();
-    assert_eq!(page["props"]["signIn"], "/login");
+    assert_eq!(page["props"]["signIn"], "/login?next=%2Facme");
     assert_eq!(install.page("/acme").await.0, "Videos");
 }
 
@@ -967,7 +967,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!(component, "ListedProject");
     let playlists = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
     let head = json!({ "title": "finance", "description": "On money." });
-    let data = json!({ "address": "finance", "name": "finance", "kind": "playlist", "playlists": playlists });
+    let data = json!({ "org": "acme", "address": "finance", "name": "finance", "kind": "playlist", "playlists": playlists });
     assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));
     let (component, props) = install.page_of("none", playlist).await;
     assert_eq!(component, "ListedPlaylist");
@@ -1150,7 +1150,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     for visibility in ["private", "public-unlisted"] {
         finance.set(visibility).await;
         assert_eq!(install.read("/acme").await, welcome, "{visibility}");
-        assert_eq!(show(json!(null)).await.1["props"]["projects"]["items"], json!([]));
+        assert_eq!(show(json!(null)).await.1["component"], "Welcome");
     }
 
     // One project: the data of the page, whole.
@@ -1225,7 +1225,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     // With no project again, the first page is back.
     install.sql("UPDATE projects SET visibility = 'private'").await;
     assert_eq!(install.read("/acme").await, welcome);
-    assert_eq!(show(json!(null)).await.1["props"]["projects"]["items"], json!([]));
+    assert_eq!(show(json!(null)).await.1["component"], "Welcome");
 }
 
 /// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.
@@ -1238,7 +1238,7 @@ async fn the_settings_of_a_project() {
     for (person, level) in [("ana", "admin"), ("bruno", "write")] {
         let (component, props) = install.page_of(person, PAGE).await;
         assert_eq!((&*component, &props["bar"]["level"]), ("ProjectSettings", &json!(level)));
-        assert_eq!(props["app"], "http://app.test");
+        assert_eq!(props["app"], "http://app.test/acme");
         assert_eq!(props["project"]["visibility"], "private");
     }
 

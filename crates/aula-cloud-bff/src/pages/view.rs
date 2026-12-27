@@ -174,9 +174,11 @@ impl View {
         })
     }
 
-    /// The top bar of a page of all the projects.
+    /// The top bar of a page of all the projects. It is below the organizations of the person when people make them.
     pub fn bar_of_home(&self) -> TopBarData {
-        bar_of(&self.server, &BarOf::Member(&self.member), None)
+        let can_create = self.server.settings.can_create_orgs;
+        let up = can_create.then(|| TopBarUp { project: None, href: root(), level: None });
+        bar_of(&self.server, &BarOf::Member(&self.member), up)
     }
 
     /// The top bar of a tab of a project.

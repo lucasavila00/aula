@@ -172,7 +172,7 @@ export function ProjectIssues({
                         <AskAgent
                           capabilities={capabilities}
                           prompt={issuePrompt(
-                            { address },
+                            { org, address },
                             issue,
                             issue.at.kind === "sentence" ? "in the video" : "gone",
                           )}

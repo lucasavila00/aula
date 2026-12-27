@@ -1,9 +1,13 @@
-// The fields of the dialog New project and of the tab Settings: the name and the address of a project.
+// The fields of the dialogs of name-dialog.tsx and of the tab Settings: the name and the address of a project or of an
+// organization.
 import { Input, Text } from "@cloudflare/kumo";
 import type { Ref } from "react";
 
-/** The start of the address of a project of the organization with the URL `app`, as the app shows it: with no `https://`. */
-export const addressStart = (app: string): string => `${app.replace(/^https?:\/\//, "")}/projects/`;
+/** The start of the address of an organization in the app with the URL `app`, as the app shows it: with no `https://`. */
+export const orgStart = (app: string): string => `${app.replace(/^https?:\/\//, "")}/`;
+
+/** The start of the address of a project of the organization with the URL `org`. */
+export const projectStart = (org: string): string => `${orgStart(org)}projects/`;
 
 /** The address while a person types it: lowercase letters and digits with no accent, `_`, and `-` for each
  * other text. The server has the rule of an address. */
@@ -41,19 +45,19 @@ export function NameField({ onChange, error, ...field }: FieldProps) {
 
 /** The address, with the whole link below it, and `note` below the link. */
 export function AddressField({
-  app,
+  start,
   note,
   onChange,
   error,
   ...field
 }: FieldProps & {
-  /** The URL of the organization. */
-  readonly app: string;
+  /** What is before the address in the link. */
+  readonly start: string;
   readonly note?: string | null | undefined;
 }) {
   const link = (
     <span className="wrap-anywhere">
-      {addressStart(app)}
+      {start}
       <b className="font-semibold text-kumo-default">{field.value}</b>
       {note != null && (
         <>

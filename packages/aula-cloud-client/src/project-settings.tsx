@@ -8,10 +8,10 @@ import { type FormEvent, useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
-import { type ProjectHead, projectErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
+import { type ProjectHead, nameErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
-import { AddressField, NameField, typedAddress } from "./project-fields.tsx";
+import { AddressField, NameField, projectStart, typedAddress } from "./name-fields.tsx";
 import { VISIBILITY } from "./visibility.ts";
 
 /** What each value means. */
@@ -78,7 +78,7 @@ function General({
           setSaved(true);
         },
         onError: (refused) => {
-          const errors = projectErrorsParser.parse(refused);
+          const errors = nameErrorsParser.parse(refused);
           setNameError(errors.name);
           setAddressError(errors.address);
           const wrong = errors.name == null ? "address" : "name";
@@ -101,7 +101,7 @@ function General({
           readOnly={rename.pending}
         />
         <AddressField
-          app={app}
+          start={projectStart(app)}
           note="Old links and clones continue to work."
           value={newAddress}
           onChange={(value) => {

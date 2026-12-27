@@ -105,7 +105,7 @@ function FileState({
       {/* Nobody exports a video of an archived project. */}
       {(state.kind === "failed" || state.kind === "expired") && !archived && (
         <span className="-ml-2">
-          <AskAgent capabilities={capabilities} prompt={filePrompt(address, row)} place="card" />
+          <AskAgent capabilities={capabilities} prompt={filePrompt({ org, address }, row)} place="card" />
         </span>
       )}
     </div>

@@ -274,7 +274,7 @@ async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
     install
         .sql("UPDATE jobs SET state = 'stopped', ended_at = now(); UPDATE builds SET result = 'none'")
         .await;
-    let retry = install.tool("retry", json!({ "build": format!("finance@{commit}/1") }));
+    let retry = install.tool("retry", json!({ "build": format!("acme/finance@{commit}/1") }));
     let next = install.build(&commit, 2).await;
     let stop = async {
         until(SOON, "the row of the next build", async || {
@@ -287,7 +287,7 @@ async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
     let ((status, answer), stopped) = tokio::join!(retry, stop);
     let time = stopped.elapsed();
     assert_eq!(status, 200, "{answer}");
-    let says = format!("the build finance@{commit}/2 did not end, and this app stops");
+    let says = format!("the build acme/finance@{commit}/2 did not end, and this app stops");
     assert!(answer["content"][0]["text"].as_str().unwrap().starts_with(&says), "{answer}");
     assert!(time < Duration::from_secs(5), "{time:?}");
 }

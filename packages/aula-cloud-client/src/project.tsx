@@ -44,11 +44,13 @@ export const videoOfList = (
  * archived it. Code mode adds the address. */
 export function ProjectCountsLine({
   codeMode,
+  org,
   address,
   counts,
   archived,
 }: {
   readonly codeMode: boolean;
+  readonly org: string;
   readonly address: string;
   readonly counts: ProjectCounts;
   readonly archived?: ProjectRow["archived"] | null | undefined;
@@ -57,7 +59,7 @@ export function ProjectCountsLine({
     <div className="flex min-w-0 flex-col gap-1 text-kumo-subtle">
       <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
-        {codeMode && <CodeId>{address}</CodeId>}
+        {codeMode && <CodeId>{`${org}/${address}`}</CodeId>}
       </p>
       {archived != null && <DoneByLine what="Archived" by={archived} />}
     </div>
@@ -96,20 +98,21 @@ function DraftsLink({
 export function PlaylistRows({
   capabilities,
   codeMode,
+  org,
   address,
   name,
   kind,
   playlists,
   archived,
   headingLevel,
-}: Omit<ProjectRow, "org" | "openDrafts"> & {
+}: Omit<ProjectRow, "openDrafts"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
   const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostIssues]));
-  const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
+  const project = codeMode ? `${quoted(name)} (address: ${org}/${address})` : quoted(name);
   return (
     <Playlists
       playlists={playlists.map((one, at) => ({
@@ -193,7 +196,7 @@ export function ProjectBox({
               </span>
             )}
           </h2>
-          <ProjectCountsLine codeMode={codeMode} address={address} counts={counts} archived={archived} />
+          <ProjectCountsLine codeMode={codeMode} org={org} address={address} counts={counts} archived={archived} />
         </div>
         {actions}
       </div>

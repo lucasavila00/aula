@@ -1,7 +1,7 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
 // the prompt of each. Then what they ask about an issue, about a thread of a draft, about a build that failed, about an MP4 file, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, BuildRow, DownloadRow, Finding, NarrationUrl, Thread } from "./generated/contract.ts";
+import type { BranchProps, BuildRow, DownloadRow, Finding, NarrationUrl, ProjectPath, Thread } from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 
 /** What a prompt names. */
@@ -109,14 +109,14 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
 
 /** The prompt about an open issue: in the draft `branch`, or in a new draft when the page is not of a draft. */
 export const issuePrompt = (
-  { address, branch }: { readonly address: string; readonly branch?: string | null | undefined },
+  { org, address, branch }: ProjectPath & { readonly branch?: string | null | undefined },
   { id, video, text, paragraph }: Issue,
   /** Whether the video still has the paragraph of the issue. */
   said: "in the video" | "gone",
 ): PromptText => {
   const where = `on the sentence ${quoted(paragraph)}${said === "gone" ? ", which the video does not have any more" : ""}`;
   const about = `The issue is ${quoted(text)}, ${where}.`;
-  const project = `In the aula-cloud project with the address ${address}`;
+  const project = `In the aula-cloud project with the address ${org}/${address}`;
   const list = "with the tool fixes. Keep the issues that the list already has.";
   return branch == null
     ? {
@@ -132,13 +132,13 @@ export const issuePrompt = (
 
 /** The prompt about an open thread of a draft. */
 export const threadPrompt = (
-  { address, branch }: Pick<BranchProps, "address" | "branch">,
+  { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   { id }: Thread,
 ): PromptText => ({
   title: "Ask your agent about this comment",
   description: "Your agent does what the comment asks, in the draft. Copy this and give it to your agent.",
   text: [
-    `In the aula-cloud project with the address ${address}, read the comment ${id} on the draft ${branch} with the tool threads.`,
+    `In the aula-cloud project with the address ${org}/${address}, read the comment ${id} on the draft ${branch} with the tool threads.`,
     "Do what it asks in the draft and push.",
     "Then close the comment with the tool answer, with the commit that you pushed.",
     "If you cannot do it, answer the comment and tell me.",
@@ -147,13 +147,13 @@ export const threadPrompt = (
 
 /** The prompt about a build that failed. */
 export const buildPrompt = (
-  { address, branch, id, step }: Pick<BuildRow, "address" | "branch" | "id" | "step">,
+  { org, address, branch, id, step }: Pick<BuildRow, "org" | "address" | "branch" | "id" | "step">,
   errors: readonly Finding[],
 ): PromptText => ({
   title: "Ask your agent about this build",
   description: "Your agent corrects the errors in the draft. Copy this and give it to your agent.",
   text: [
-    `In the aula-cloud project with the address ${address}, the build ${id} of ${branch === "main" ? "the published version" : `the draft ${branch}`} failed${step == null ? "" : ` at ${step}`}.`,
+    `In the aula-cloud project with the address ${org}/${address}, the build ${id} of ${branch === "main" ? "the published version" : `the draft ${branch}`} failed${step == null ? "" : ` at ${step}`}.`,
     `Correct these errors in ${branch === "main" ? "a new draft" : "the draft"} and push it. Then show me the draft.`,
     ...errors.map((error) => {
       const file = findingFile(error);
@@ -165,13 +165,13 @@ export const buildPrompt = (
 
 /** The prompt that asks for an MP4 file again: it failed, or it is expired. */
 export const filePrompt = (
-  address: string,
+  { org, address }: ProjectPath,
   { video, commit, narrator, height, fps, captions, state }: DownloadRow,
 ): PromptText => ({
   title: "Ask your agent for this file",
   description: "Your agent asks for the same file again. Copy this and give it to your agent.",
   text: [
-    `In the aula-cloud project with the address ${address}, make the MP4 file of the video ${video} again with the tool export.`,
+    `In the aula-cloud project with the address ${org}/${address}, make the MP4 file of the video ${video} again with the tool export.`,
     `Give it these options: commit ${commit}, narrator ${narrator}, height ${String(height)}, fps ${String(fps)}, captions ${captions}.`,
     ...(state.kind === "failed"
       ? [`The last time, it failed: ${quoted(state.error)}. If it fails again, tell me why.`]

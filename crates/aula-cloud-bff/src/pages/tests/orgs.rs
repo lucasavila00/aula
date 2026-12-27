@@ -265,7 +265,10 @@ async fn nobody_learns_that_an_organization_is_there() {
             let there = two.ask(&method, &acme, cookies, None, "{}").await;
             let missing = two.ask(&method, &none, cookies, None, "{}").await;
             let named = |answer: &Answer| {
-                format!("{answer:?}").replace("/none", "/acme").replace("%2Fnone", "%2Facme")
+                format!("{answer:?}")
+                    .replace("none/", "acme/")
+                    .replace("/none", "/acme")
+                    .replace("%2Fnone", "%2Facme")
             };
             assert_eq!(named(&there), named(&missing), "{acme}, {cookies}");
         }
@@ -351,7 +354,11 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         let (there, none) = (asks("acme", CARL, &body).await, asks("none", CARL, &body).await);
         assert_eq!(there, none, "{action}");
         let answer = asks("beta", CARL, &body).await;
-        assert_ne!(answer, asks("beta", CARL, "0").await, "{action} does not have this body");
+        // An organization other than the one of the settings has no narration URLs.
+        if action != "narration-urls/show" {
+            let wrong = asks("beta", CARL, "0").await;
+            assert_ne!(answer, wrong, "{action} does not have this body");
+        }
         two.has_nothing(&body, &answer.body);
         let ghost = two.with_no_ids(&body);
         if ghost != body {
@@ -477,7 +484,8 @@ async fn a_person_can_be_in_two_organizations() {
         for tool in ["remote", "issues"] {
             let answer = install.tool(tool, json!({ "address": address })).await;
             assert_eq!(answer["isError"], true, "{answer}");
-            assert_eq!(answer["content"][0]["text"], why);
+            let text = answer["content"][0]["text"].as_str().unwrap();
+            assert!(text.ends_with(why), "{text}");
         }
     }
 }
@@ -513,6 +521,7 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     })
     .await;
     open.agent().await;
+    open.sign_in("bruno").await;
     let (component, props) = open.page("/").await;
     assert_eq!(
         (&*component, &props["orgs"], &props["canCreate"]),

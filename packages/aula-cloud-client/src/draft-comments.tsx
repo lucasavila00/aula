@@ -164,7 +164,7 @@ export function DraftComments({
                   name="Answer"
                   onClick={(event) => ask("answer", thread, event)}
                 />
-                <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
+                <AskAgent capabilities={capabilities} prompt={threadPrompt({ org, address, branch }, thread)} />
                 <MessageAction icon={CheckIcon} name="Close" onClick={(event) => ask("close", thread, event)} />
               </>
             ) : (

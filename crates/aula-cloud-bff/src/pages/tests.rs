@@ -552,7 +552,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/acme", "level": null }));
     let head = json!({
-        "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
+        "org": "acme", "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
         "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1, "openIssues": 0,
     });
     assert_eq!(props["project"], head);
@@ -866,7 +866,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     };
     let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     let same = &open["structuredContent"]["issues"]["items"][0]["id"];
-    let list = json!({ "address": "finance", "branch": "ana/fix", "issues": [same] });
+    let list = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [same] });
     install.tool("fixes", list).await;
     // No build of the draft passed: nobody knows what it says.
     assert_eq!(issues().await, [json!(["Same", "Bonds", true, null])]);
@@ -886,7 +886,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     );
 
     // The draft closes none now. The page of its video has them all: the first one is not on the page of the draft.
-    let none = json!({ "address": "finance", "branch": "ana/fix", "issues": [] });
+    let none = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [] });
     install.tool("fixes", none).await;
     let (_, page) =
         install.page(&format!("/acme/projects/finance/commit/{fix}/videos/bonds")).await;
@@ -985,7 +985,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The draft of the agent: chapter one is gone, one paragraph is right, and the other one is new.
     let fix = install.commit("ana/fix", "fix").await;
     let list = async |ids: &[&Value]| {
-        let body = json!({ "address": "finance", "branch": "ana/fix", "issues": ids });
+        let body = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": ids });
         install.tool("fixes", body).await
     };
     let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
@@ -1077,7 +1077,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     install.passed("ana/closed", &closed, day, json!([chapter("two", NEW)])).await;
     let body = json!({ "address": "finance", "branch": "ana/closed", "commit": closed });
     assert_eq!(install.act("draft/close", body).await.0, SEE);
-    let body = json!({ "address": "finance", "branch": "ana/closed", "issues": [ana] });
+    let body = json!({ "address": "acme/finance", "branch": "ana/closed", "issues": [ana] });
     let refused = install.tool("fixes", body).await;
     assert!(text(&refused).contains("the draft is closed"), "{refused}");
 
@@ -1335,7 +1335,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     // The agent reads the two threads.
     install.agent().await;
     let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
-    let draft = json!({ "address": "finance", "branch": "ana/homework" });
+    let draft = json!({ "address": "acme/finance", "branch": "ana/homework" });
     let read = install.tool("threads", draft.clone()).await;
     let read = &read["structuredContent"]["threads"];
     assert_eq!((&read["total"], &read["items"]), (&json!(2), &threads().await));
@@ -1393,7 +1393,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     ] {
         assert_eq!(answer(thread, text, commit).await, (true, format!("answer refused: {why}")));
     }
-    let call = json!({ "address": "finance", "branch": "main", "thread": id, "text": "Done" });
+    let call = json!({ "address": "acme/finance", "branch": "main", "thread": id, "text": "Done" });
     assert_eq!(text(&install.tool("answer", call).await), format!("answer refused: {main}"));
 
     // It pushes a commit: the old head is not the newest one now. The new head closes the thread.
@@ -1547,7 +1547,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let day = "2026-12-01T10:00:00.000Z";
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
     let call = async |token: &str, tool: &str, more: Value| {
-        let mut input = json!({ "address": "finance" });
+        let mut input = json!({ "address": "acme/finance" });
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         let answer = install.tool_of(token, tool, input).await;
         answer["content"][0]["text"].as_str().unwrap().to_owned()
@@ -1651,7 +1651,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     install.agent().await;
     install.finance().await;
     let call = async |token: &str, tool: &str, more: Value| {
-        let mut input = json!({ "address": "finance" });
+        let mut input = json!({ "address": "acme/finance" });
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         let answer = install.tool_of(token, tool, input).await;
         answer["content"][0]["text"].as_str().unwrap().to_owned()
@@ -1675,7 +1675,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     };
     // `list` says which video each link is of.
     let listed = install.tool("list", json!({})).await["content"][0]["text"].to_string();
-    assert!(listed.contains(&format!(": bonds: {link} (finance@")), "{listed}");
+    assert!(listed.contains(&format!(": bonds: {link} (acme/finance@")), "{listed}");
     let of_draft = format!("http://app.test/acme/projects/finance/commit/{first}/videos/bonds");
 
     // What names no paragraph. The title card is 2.5 s, a chapter is 4.5 s, and a paragraph starts after 0.5 s.
@@ -1812,7 +1812,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         assert!(call("ana", "archive", json!({ "id": id })).await.starts_with("Archived"));
     }
     let times = async |narrator: Value| {
-        let input = json!({ "address": "finance", "narrator": narrator });
+        let input = json!({ "address": "acme/finance", "narrator": narrator });
         let open = install.tool("issues", input).await;
         let open = open["structuredContent"]["issues"]["items"].as_array().unwrap().clone();
         open.iter().map(|one| one["place"]["seconds"].clone()).collect::<Vec<_>>()
@@ -1894,7 +1894,7 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.act("project/rename", named).await, (SEE, json!(back)));
     assert_eq!(install.page("/acme").await.1["projects"][0]["name"], "Money");
     let message = json!("back is a path of the web app");
-    for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none"] {
+    for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none/none"] {
         let rename =
             json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
         let retry = json!({ "address": "finance", "commit": "0", "back": back });
@@ -2076,7 +2076,7 @@ async fn the_addresses_of_a_project() {
     assert_eq!(install.act("draft/rename", named).await, (SEE, moved));
 
     // An old address is not free, for each other project.
-    assert_eq!(rename("other", "finance", "/").await.1["props"]["errors"]["address"], used);
+    assert_eq!(rename("other", "finance", "/acme").await.1["props"]["errors"]["address"], used);
     let new = json!({ "address": "finance", "name": "Finance" });
     let (_, page) = install.act("project/create", new).await;
     assert_eq!(page["props"]["errors"], json!({ "address": used }));
@@ -2325,9 +2325,8 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     }
     install.agent().await;
     install.sign_in("bruno").await;
-    let ana =
-        json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "levelSet": null });
-    let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "levelSet": set });
+    let ana = json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": true, "levelSet": null });
+    let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "lastAdmin": false, "levelSet": set });
     let set = |person: &str, level: &str| json!({ "person": person, "level": level });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
@@ -2368,8 +2367,9 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let list = install.tool("list", json!({})).await;
     let list = list["content"][0]["text"].as_str().unwrap();
     let at = archived["time"].as_str().unwrap();
-    let line =
-        format!("only to read: finance (finance), archived by {BRUNO} at {at}: no version yet");
+    let line = format!(
+        "only to read: finance (acme/finance), archived by {BRUNO} at {at}: no version yet"
+    );
     assert!(list.contains(&line), "{list}");
 
     // An admin changes their own level.

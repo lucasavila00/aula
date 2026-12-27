@@ -38,6 +38,12 @@ aula_inertia::routes! {
         get "/aula-npm/{version}/{...path}" => PLAYER_FILE(path: PlayerPath);
     }
 
+    // The server for an agent. The handler checks the credential, which is of a person: each call names an organization.
+    scope who: CredentialHolder, cache: Nobody {
+        any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MIB;
+        any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MIB;
+    }
+
     // The organizations of a person.
     scope who: SignedInOrStranger, cache: Nobody {
         page "/" => ORGS() -> OrgsProps;
@@ -151,12 +157,6 @@ aula_inertia::routes! {
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
         action "/{org}/actions/people/level" => SET_LEVEL(path: OrgPath, body: SetLevel), needs: Right::ChangeLevels;
         action "/{org}/actions/archived-projects" => SET_SHOW_ARCHIVED(path: OrgPath, body: SetShowArchived), needs: Right::ShowArchived;
-    }
-
-    // The server for an agent. The handler checks the credential, which is of a person: each call names an organization.
-    scope who: CredentialHolder, cache: Nobody {
-        any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MIB;
-        any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MIB;
     }
 
     // The servers for git and for the voices, the download of an MP4 file, and the player in another site. The handler

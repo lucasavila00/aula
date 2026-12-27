@@ -357,7 +357,12 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         assert_eq!(got.status, status, "{}", got.body);
         // The home page has an answer for a person whose sign-in ended.
         let home = open(server, "/", &session).await;
-        assert_eq!(home.status, if status == 302 { 200 } else { status }, "{}", home.body);
+        let of_home = match status {
+            302 => 200,
+            YES => 303,
+            other => other,
+        };
+        assert_eq!(home.status, of_home, "{}", home.body);
         assert_eq!(home.body.contains(r#""component":"Welcome""#), status == 302, "{}", home.body);
         *issuer.says.lock().unwrap() = Says::Yes;
         ask_again(server).await;
@@ -604,7 +609,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
     // browser comes back to the page of the button.
     let action = |page: Option<&str>| {
-        let request = Request::post("/actions/code-mode")
+        let request = Request::post("/acme/actions/code-mode")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header("x-inertia", "true")
@@ -638,7 +643,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let install = start(&issuer).await;
     let server = &install.server;
     let bar = async |session: &str| {
-        let keys = Request::get("/activity")
+        let keys = Request::get("/acme/activity")
             .header(header::HOST, "app.test")
             .header(header::COOKIE, session)
             .header("x-inertia", "true")

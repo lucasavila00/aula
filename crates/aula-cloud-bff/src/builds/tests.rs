@@ -923,7 +923,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let error = aula_cloud_build::text(&result.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
-    let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
+    let none =
+        "acme/finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);
 
     // The server stops in the middle of the build. A lost build of an archived project gets no next build.
@@ -1323,7 +1324,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         part("/start/files") + &part(&format!("/start/player/times/{}", VOICE.replace('/', "~1")));
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
-    let (_, rest) = page.split_once("/acme/card/").unwrap().1.split_once('/').unwrap();
+    let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();
     let wrong = format!("{}/card/wrong/{rest}", server.settings.app_url.url);
     for url in [&page, &wrong] {
         let ask = install.http.request(reqwest::Method::OPTIONS, url);
@@ -1344,7 +1345,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(text.ends_with(&format!("the build of {main} has no video two")), "{text}");
 
     // The limits: 1 token and 5 calls of a tool. The second `remote` is the fifth call.
-    let remote = json!({ "address": "finance" });
+    let remote = json!({ "address": "acme/finance" });
     assert_eq!(install.tool("remote", remote.clone()).await.0, StatusCode::OK);
     for limit in [
         "Token limit reached: 1 write token in one hour (gitTokensPerPersonPerHour) for ana@acme.com.\nTry again after ",
@@ -1392,7 +1393,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     not_built(&install.props(DRAFT).await);
     not_built(&install.props(&of_commit).await);
     let (_, listed) = install.tool("list", json!({})).await;
-    let first = format!("not built: retry the build finance@{commit}/1");
+    let first = format!("not built: retry the build acme/finance@{commit}/1");
     assert!(listed.to_string().contains(&first), "{listed}");
     // Nothing runs: the card has an error, the page of the video says why, and Publish refuses.
     let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
@@ -1467,7 +1468,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
              DELETE FROM activity WHERE action ->> 'kind' = 'draftPublished'",
         )
         .await;
-    let retry = json!({ "build": format!("finance@{main}/1") });
+    let retry = json!({ "build": format!("acme/finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
     let site = server.store.build(&install.build(&commit, 1).await).await.unwrap().unwrap().site;
     install.sql("UPDATE jobs SET state = 'stopped'; UPDATE builds SET site = NULL").await;
@@ -1686,7 +1687,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let (_, listed) = install.tool("list", json!({})).await;
     let listed = listed["content"][0]["text"].as_str().unwrap();
     assert!(listed.contains(taken), "{listed}");
-    let (_, errors) = install.tool("errors", json!({ "build": format!("copy@{commit}/2") })).await;
+    let (_, errors) =
+        install.tool("errors", json!({ "build": format!("acme/copy@{commit}/2") })).await;
     let error = &errors["structuredContent"]["errors"]["items"][0];
     let fix = error["fix"].as_str().unwrap();
     let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
@@ -1857,14 +1859,14 @@ async fn git_and_the_tools_take_an_old_address() {
     let (_, listed) = install.tool("list", json!({})).await;
     let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
-    let build = json!({ "build": format!("finance@{commit}/1") });
+    let build = json!({ "build": format!("acme/finance@{commit}/1") });
     let (_, warned) = install.tool("warnings", build.clone()).await;
     let (_, retried) = install.tool("retry", build).await;
     for (answer, part, refused) in [
-        (listed, format!("(money@{commit}/1)"), false),
+        (listed, format!("(acme/money@{commit}/1)"), false),
         (shown, format!("{app}/acme/projects/money/commit/{commit}/videos/one"), false),
-        (warned, format!("money@{commit}/1"), false),
-        (retried, format!("retry refused: the build money@{commit}/1 passed"), true),
+        (warned, format!("acme/money@{commit}/1"), false),
+        (retried, format!("retry refused: the build acme/money@{commit}/1 passed"), true),
     ] {
         let text = answer.to_string();
         assert_eq!(answer["isError"] == true, refused, "{text}");
@@ -1898,7 +1900,7 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
     let package = r#"{ "dependencies": { "b": "2\u0000" } }"#;
     install.fakes.files.insert("package.json".to_owned(), package.to_owned());
     let commit = install.push().await;
-    let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
+    let (key, id) = (install.build(&commit, 1).await, format!("acme/finance@{commit}/1"));
     let why = "package-lock.json does not have b 2\0 of package.json: run `npm install` and commit package-lock.json";
     assert_eq!(install.ended(&key).await, ("Failed".to_owned(), why.replace('\0', "")));
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
@@ -1953,7 +1955,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     // The output of git push gives the id that the tools take.
     let told = install.pushed("ana", &commit).await.unwrap();
     let id = told[0].strip_prefix("Build ").unwrap().split_once(" started. Call list").unwrap().0;
-    assert_eq!(id, format!("finance@{commit}/1"));
+    assert_eq!(id, format!("acme/finance@{commit}/1"));
     let key = install.build(&commit, 1).await;
     assert_eq!(install.ended(&key).await.0, "Passed");
     // The result of a check with 61 warnings: one is of the project.
@@ -2059,7 +2061,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
         let why = format!("the cursor \"{cursor}\" is not of this list");
         assert!(wrong["isError"] == true && text_of(&wrong).contains(&why), "{wrong}");
     }
-    let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
+    let unknown = call("warnings", json!({ "build": "acme/finance@0/1" })).await;
     assert_eq!(unknown["isError"], true);
     assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
 }
