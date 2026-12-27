@@ -261,7 +261,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await signInToApp(page);
     await act(person, "/actions/org/create", { address: ORG, name: "Bia" });
     const { access } = await signIn(person, APP);
-    const { text } = await tool(access, "remote", { org: ORG, address: "first" }, APP);
+    const { text } = await tool(access, "remote", { address: `${ORG}/first` }, APP);
     const token = /Authorization: Bearer ([^"\s]+)"/.exec(text)?.[1] ?? "";
     const project = join(temp.path, "project");
     await writeProject(project, npm.npm.url);
@@ -277,9 +277,12 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     gitOk(project, "commit", "--quiet", "--message", "First video");
     gitOk(project, "push", "--quiet", `${APP}/${ORG}/git/first.git`, "bia-first");
     const commit = gitOk(project, "rev-parse", "HEAD");
-    await expect
-      .poll(async () => (await tool(access, "list", {}, APP)).text, { timeout: 120_000, intervals: [2000] })
-      .toMatch(/https:\S+\/first-video\/? /);
+    let list = "";
+    await expect(async () => {
+      list = (await tool(access, "list", {}, APP)).text;
+      expect(list).toMatch(/first-video: https:|failed/);
+    }).toPass({ timeout: 120_000, intervals: [2000] });
+    expect(list).toContain("first-video: https:");
     await act(person, `/${ORG}/actions/draft/publish`, { address: "first", branch: "bia-first", commit, base: null });
     await act(person, `/${ORG}/actions/project/visibility`, {
       address: "first",

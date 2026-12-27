@@ -737,11 +737,12 @@ export interface Tokens {
 
 const fetchTimeout = (seconds: number): AbortSignal => AbortSignal.timeout(seconds * 1000);
 
-/** The answer of /token of the app to `grant`: its status, and the tokens or the error. */
+/** The answer of /token of `app` to `grant`: its status, and the tokens or the error. */
 export async function appToken(
   grant: Record<string, string>,
+  app = APP,
 ): Promise<{ status: number; tokens: Tokens | null | undefined; error: string | null | undefined }> {
-  const answer = await fetch(`${APP}/token`, {
+  const answer = await fetch(`${app}/token`, {
     method: "POST",
     body: new URLSearchParams(grant),
     signal: fetchTimeout(120),
@@ -761,8 +762,8 @@ export async function appToken(
 }
 
 /** Registers an MCP client with no secret (/register), and gives its ID. */
-export async function registerClient(name: string, redirect: string): Promise<string> {
-  const registered = await fetch(`${APP}/register`, {
+export async function registerClient(name: string, redirect: string, app = APP): Promise<string> {
+  const registered = await fetch(`${app}/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -809,12 +810,12 @@ export async function allowClient(
  * own: it registers (/register), the person allows it and signs in at Keycloak as alice in
  * `context` (a browser context of its own: the web app signs in in another), and the client takes
  * the tokens of the code (/token). */
-export async function signIn(context: BrowserContext): Promise<{ client: string } & Tokens> {
+export async function signIn(context: BrowserContext, app = APP): Promise<{ client: string } & Tokens> {
   await using callback = await callbackServer();
   const clientName = "the MCP client of the tests";
-  const client = await registerClient(clientName, callback.url);
+  const client = await registerClient(clientName, callback.url, app);
   const verifier = randomBytes(32).toString("base64url");
-  const authorize = new URL(`${APP}/authorize`);
+  const authorize = new URL(`${app}/authorize`);
   for (const [name, value] of [
     ["response_type", "code"],
     ["client_id", client],
@@ -822,19 +823,22 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
     ["code_challenge", createHash("sha256").update(verifier).digest("base64url")],
     ["code_challenge_method", "S256"],
     ["state", "the state of the client"],
-    ["resource", `${APP}/mcp`],
+    ["resource", `${app}/mcp`],
   ] as const) {
     authorize.searchParams.set(name, value);
   }
   const returned = await allowClient(context, authorize.href, clientName, callback.url);
   expect(returned.get("state")).toBe("the state of the client");
-  const { status, tokens } = await appToken({
-    grant_type: "authorization_code",
-    code: returned.get("code") ?? "",
-    redirect_uri: callback.url,
-    client_id: client,
-    code_verifier: verifier,
-  });
+  const { status, tokens } = await appToken(
+    {
+      grant_type: "authorization_code",
+      code: returned.get("code") ?? "",
+      redirect_uri: callback.url,
+      client_id: client,
+      code_verifier: verifier,
+    },
+    app,
+  );
   expect(status).toBe(200);
   if (tokens == null) throw new Error("/token gave no tokens for the code");
   return { client, ...tokens };
@@ -893,9 +897,9 @@ export async function endIssuerSession(): Promise<void> {
   expect(revoked.status).toBe(204);
 }
 
-/** A call of the MCP server, with the token `bearer`. */
-export const mcp = (bearer: string | null | undefined, method: string, params: object) =>
-  fetch(`${APP}/mcp`, {
+/** A call of the MCP server of `app`, with the token `bearer`. */
+export const mcp = (bearer: string | null | undefined, method: string, params: object, app = APP) =>
+  fetch(`${app}/mcp`, {
     method: "POST",
     // A fresh connection for each call: a long git clone can outlive the idle keep-alive socket.
     headers: {
@@ -908,8 +912,13 @@ export const mcp = (bearer: string | null | undefined, method: string, params: o
   });
 
 /** The answer of the tool `name`: its text, and whether it refused. */
-export async function tool(bearer: string, name: string, args: object): Promise<{ text: string; refused: boolean }> {
-  const answer = await mcp(bearer, "tools/call", { name, arguments: args });
+export async function tool(
+  bearer: string,
+  name: string,
+  args: object,
+  app = APP,
+): Promise<{ text: string; refused: boolean }> {
+  const answer = await mcp(bearer, "tools/call", { name, arguments: args }, app);
   expect(answer.status).toBe(200);
   const body = await answer.text();
   // A JSON answer, or a stream of server-sent events with one message.
