@@ -480,7 +480,7 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
 });
 
 /** A line of the log of a build. Null: the step starts. */
-const line = (at: number, text: string | null | undefined) => ({ at, step: "aula build-cloud", text, level: null });
+const line = (at: number, text: string | null | undefined) => ({ at, step: "check", text, level: null });
 
 test("the log of a build: a request that fails changes nothing, and an error of the ended build opens its line", async ({
   page,
@@ -499,7 +499,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       n: 1,
       state: "running",
       place: null,
-      step: "aula build-cloud",
+      step: "check",
       error: null,
       createdAt: "2026-12-22T16:59:00.000Z",
       endedAt: null,
@@ -561,7 +561,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       ended ||= after === "1";
       const lines = parts[after] ?? [];
       const log: BuildLog = {
-        steps: ["aula build-cloud"],
+        steps: ["check"],
         lines,
         next: Number(after) + (lines.length > 0 ? 1 : 0),
         until: 2000,
@@ -574,7 +574,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
   const shows = (text: string) => expect(steps.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
   await shows("one");
   // The step that failed is open.
-  await expect(steps.getByRole("button", { name: "aula build failed" })).toBeVisible({ timeout: 15_000 });
+  await expect(steps.getByRole("button", { name: "check failed" })).toBeVisible({ timeout: 15_000 });
   for (const text of ["one", "two", "three"]) await shows(text);
   await expect(steps.getByRole("listitem").filter({ hasText: /^\d+two$/ })).toHaveClass(/bg-kumo-warning-tint/);
   await expect(steps.getByRole("listitem").filter({ hasText: /^\d+three$/ })).toHaveClass(/bg-kumo-danger-tint/);
@@ -1008,15 +1008,15 @@ test("no action on the page of a video loads the player again", async ({ page })
   await same(1);
   // The times are those of the voice that the player told the page.
   const timed = comments.getByRole("button", { name: /^Go to / }).first();
-  expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
+  expect(timeWith("aula/george")).not.toBe(timeWith("acme/zoey"));
   await expect(timed).toHaveAccessibleName(`Go to ${timeWith(PREBUILT)}`);
   // The dialog of a new comment is beside the list, and its time changes too.
   const place = { chapterNumber: COMMENTED?.chapterNumber, number: COMMENTED?.number };
   await says({ type: "aula-comment", at: place });
   const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
-    ["phonon/zoey", timeWith("phonon/zoey")],
-    ["phonon/maeve", "Ch. 2"],
+    ["acme/zoey", timeWith("acme/zoey")],
+    ["acme/maeve", "Ch. 2"],
     ["aula/george", timeWith("aula/george")],
   ] as const) {
     await says({ type: "aula-narrator", narrator });

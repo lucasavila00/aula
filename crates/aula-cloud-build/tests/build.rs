@@ -41,7 +41,7 @@ fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_commit_gives_its_videos_with_their_sound() {
     let mut server = Server::start().await;
-    let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", "aula/george"] } };"#;
+    let theme = r#"export default { narration: { narrator: "acme/zoey", prebuiltVoices: ["acme/zoey", "aula/george"] } };"#;
     server.files.insert("theme.ts".into(), theme.into());
     server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
     // The server had another host name when a person wrote the commit.
@@ -71,7 +71,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "-- aula program",
         &format!("aula {version}: the program comes from npm"),
         "the program has its integrity",
-        "-- aula build-cloud",
+        "-- check",
         "$ aula build-cloud",
         "loading the project",
         "checking the types",
@@ -80,7 +80,9 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "checking 1/1 one",
         "checked 1/1 one",
         "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
+        "-- speak",
         "speaking 6 sentences",
+        "-- save",
         "saving the chapters",
         "built 1 video",
     ];
@@ -93,7 +95,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
     let [video] = &*site.built.videos else { panic!("{:?}", site.built) };
-    assert_eq!((&*video.id, &*video.narrator), ("one", "phonon/zoey"));
+    assert_eq!((&*video.id, &*video.narrator), ("one", "acme/zoey"));
     // The final sounds and the scenes of a title card and a chapter by each of the two voices, the times of each voice,
     // the texts of the slides of the chapter, and the scene and the PNG file of the thumbnail.
     let play = fs::read(site.out.join(PLAYS).join(&video.play)).unwrap();
@@ -103,7 +105,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         assert_eq!(fs::metadata(site.out.join(FILES).join(name)).unwrap().len(), file.size);
     }
     assert!(video.picture.ends_with(".png") && files.contains_key(&video.picture));
-    assert_eq!(starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
+    assert_eq!(starts.keys().collect::<Vec<_>>(), ["acme/zoey", "aula/george"]);
     // The one chapter has one paragraph, after its heading.
     for starts in starts.values() {
         let [chapter] = *starts.chapters else { panic!("{starts:?}") };
@@ -116,14 +118,20 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     let mut spoken = server.spoken();
     spoken.dedup();
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
-    let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
+    let expected = sentences.map(support::asked);
     assert_eq!(spoken, expected);
     // The next build speaks only the new sentence.
     server.shared.requests.lock().unwrap().clear();
     let chapter = server.files["chapter.ts"].replace("draws a square.", "draws one square.");
     server.files.insert("chapter.ts".into(), chapter);
-    server.build(&server.commit(|_| ()), "three").await.result.unwrap();
-    assert_eq!(server.spoken(), ["POST /speech?voice=phonon%2Fzoey Vello draws one square."]);
+    let commit = server.commit(|_| ());
+    server.build(&commit, "three").await.result.unwrap();
+    assert_eq!(server.spoken(), [support::asked("Vello draws one square.")]);
+    // Another version of a voice makes all the speech of that voice again.
+    server.shared.requests.lock().unwrap().clear();
+    server.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
+    server.build(&commit, "four").await.result.unwrap();
+    assert_eq!(server.spoken().len(), 3);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -131,7 +139,8 @@ async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech(
     let id = "linkId: \"b25lLW9uZS1vbmUtb25lLQ\",";
     for (file, from, to, rule) in [
         ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
-        ("theme.ts", "phonon/zoey", "aula/nobody", "voice-unknown"),
+        ("theme.ts", "acme/zoey", "aula/nobody", "voice-unknown"),
+        ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-cloud"),
         ("index.ts", id, "", "link-id-missing"),
     ] {
         let mut server = Server::start().await;

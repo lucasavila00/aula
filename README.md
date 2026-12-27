@@ -35,7 +35,7 @@ For example Claude Code, Codex or Cursor on your computer, or Claude in a chat.
 | Brazilian Portuguese | `aula/dora-pt` |
 | Spanish              | `aula/dora-es` |
 
-An [aula-cloud](docs/cloud/install.md) install in English also has the 25 voices of its speech server.
+An [aula-cloud](docs/cloud/install.md) install also has the voices of its [speech server](docs/contracts/speech-server.md), a small HTTP server that you can write yourself.
 
 ## For agents
 

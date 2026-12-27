@@ -1,4 +1,22 @@
-// A fake speech of the speech server of an aula-cloud install.
+// A fake speech server (docs/contracts/speech-server.md): its list of voices, and the speech of a sentence.
+
+/** The id of its one voice. */
+export const SERVER_VOICE = "acme/maeve";
+
+/** Its answer to `GET /voices`. */
+export const serverVoices = (): string =>
+  JSON.stringify({
+    voices: [
+      {
+        id: SERVER_VOICE,
+        name: "Maeve",
+        gender: "female",
+        locale: "en-US",
+        description: "A clear voice.",
+        version: "1",
+      },
+    ],
+  });
 
 /** A WAV file of 16-bit mono PCM at 24 kHz: a tone of 60 ms for each character of `text`. */
 export function speechWav(text: string): Uint8Array<ArrayBuffer> {

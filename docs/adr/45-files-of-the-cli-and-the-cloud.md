@@ -13,7 +13,7 @@ The projects of an install come from other people, and its server has the files 
 
 ## The speech server
 
-The code of a project cannot reach the speech server.
+The code of a project cannot reach the speech server: it has no authentication, and its provider can take money for each sentence.
 
 - `aula build-cloud` runs the code of a project in the sandbox. The native code of the same process asks the speech server for each sentence.
 - The code cannot send a request to the speech server, read the options of the command, or read the speech in the asset cache. It gets only the answers of the functions of aula.

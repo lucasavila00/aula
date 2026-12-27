@@ -13,7 +13,7 @@ use tokio::process::{ChildStderr, ChildStdout, Command};
 
 use crate::group::Group;
 use crate::result::Read;
-use crate::{Failure, Install, Say, Site, Step, Work};
+use crate::{Failure, Install, Say, Site, Work};
 
 /// The folder of the project in the work folder.
 pub const PROJECT: &str = "project";
@@ -38,18 +38,19 @@ pub async fn build(
     let made = temp.clone();
     work.blocking(move || Ok(fs::create_dir(made)?)).await?;
     let app = install.app.origin().ascii_serialization();
+    let speech = install.speech.iter();
+    let speech = speech.flat_map(|url| ["--narrator-url".into(), url.as_str().into()]);
     let args = [
         "build-cloud".into(),
         out.clone().into_os_string(),
-        "--narrator-url".into(),
-        install.speech.as_str().into(),
         "--language".into(),
         install.language.tag().into(),
         "--cloud".into(),
         app.into(),
     ];
+    let args = args.into_iter().chain(speech);
     let run = Run {
-        name: Step::BuildCloud.name(),
+        name: "aula build-cloud",
         program,
         folder: project,
         temp: &temp,

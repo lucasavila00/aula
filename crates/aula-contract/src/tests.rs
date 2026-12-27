@@ -4,43 +4,42 @@ use super::*;
 /// store a new name: all speech is made again.
 #[test]
 fn the_name_of_speech_is_the_hash_of_its_json_in_javascript() {
-    for (language, voice, cache, hash) in [
+    for (language, voice, version, hash) in [
         (
             "en",
             "aula/george",
-            1,
-            "084e93cc6cf15b3e0ec4a949e075c11c7608bdd3cf4a2d84db1b71b33b885a1d",
+            "1",
+            "bd703b6049ff4c5139a0787216a0898b6a6b14768855fefd329058a1c70206e8",
         ),
         (
             "en",
             "aula/george",
-            2,
-            "8137a99ed194a70df98f972fa96d99298c18b5a92e0898f7289bf400f51615d1",
+            "2",
+            "0fdf190cb720a55712a1c54f5e6ed082bb7718ccadf7552c14385b0e5f48f9d1",
         ),
         (
             "en",
-            "phonon/zoey",
-            1,
-            "cf18c25295fb468186056e54699273fd0e0789d131f38c7fc1a9df874b3efcc0",
+            "acme/zoey",
+            "1",
+            "907995ab64ab9b7f8e114b6c792c75c4e1705a0f857c17780af9eb27f4518379",
         ),
         (
             "es",
             "aula/dora-es",
-            1,
-            "f32be9dc1059204aebea49875e07dddfaeeeee87f703509b1bc1668a47ef0ae2",
+            "1",
+            "9ee537a73a3a5556d185ea95a2b8cea4eac17a9dbf73deabbde5dea647d0a55c",
         ),
         (
             "pt-BR",
             "aula/dora-pt",
-            1,
-            "2b34793bb290452bc3252455f5b28b175f55e5be14cbd069adcaed4fb4ff1442",
+            "1",
+            "563ef0cf5277d972a93f8c81158055d6d0b5028b99b3250e52f876fe9e2aa80f",
         ),
     ] {
-        let text = r#"{"cache":CACHE,"language":"LANGUAGE","sentence":{"plain":"ação 日本 😀 \"a\\b\"\t","words":["ação","[日本](/aˈb/)","😀"]},"voice":"VOICE"}"#;
+        let text = r#"{"language":"LANGUAGE","sentence":{"plain":"ação 日本 😀 \"a\\b\"\t","words":["ação","[日本](/aˈb/)","😀"]},"version":"VERSION","voice":"VOICE"}"#;
         let text = text.replace("LANGUAGE", language).replace("VOICE", voice);
-        let key: SpeechKey =
-            serde_json::from_str(&text.replace("CACHE", &format!("{cache}"))).unwrap();
-        assert_eq!(speech_hash(&key), hash, "{language} {voice} {cache}");
+        let key: SpeechKey = serde_json::from_str(&text.replace("VERSION", version)).unwrap();
+        assert_eq!(speech_hash(&key), hash, "{language} {voice} {version}");
     }
 }
 

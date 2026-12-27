@@ -18,8 +18,8 @@ use crate::records::BuildId;
 use crate::{Failure, Store};
 
 /// Each step of a build that passes, in order.
-pub const ORDER: [&str; 6] =
-    [QUEUE, "git checkout", "npm ci", "aula program", "aula build-cloud", "store"];
+pub const ORDER: [&str; 8] =
+    [QUEUE, "git checkout", "npm ci", "aula program", "check", "speak", "save", "store"];
 /// The step before the build has a place to run.
 pub const QUEUE: &str = "queue";
 

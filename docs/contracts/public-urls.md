@@ -154,7 +154,7 @@ The access of a signed-in person stops when the person signs out in that browser
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `<app>/s/<site>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A person who is signed in.          |
-| `<app>/s/<site>/<video>/<name>`      | A [file](build-play.md#the-mix-step) of this video.                                                   | A person who is signed in.          |
+| `<app>/s/<site>/<video>/<name>`      | A [file](build-play.md#the-files-of-a-build) of this video.                                                   | A person who is signed in.          |
 | `<app>/card/<token>/s/<site>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
 | `<app>/v/<link id>/<site>/<path>`        | The page and the files of the video of the link, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
 

@@ -463,12 +463,23 @@ pub struct BuildJson {
     pub end: BuildEnd,
 }
 
+/// The line on stdout of `aula build-cloud` when it starts to speak: the check ended. The code of a project can print it too, so
+/// a host only shows the step.
+pub const SPEAK_LINE: &str = "step: speak";
+/// The line when it starts to save the videos.
+pub const SAVE_LINE: &str = "step: save";
+
 /// The result of `aula build-cloud`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "result", rename_all = "lowercase")]
 pub enum BuildEnd {
-    /// The check found errors.
+    /// The project is wrong: the check found errors, or the speech server refused a sentence.
     Failed {
+        /// The errors. One or more.
+        errors: Vec<Finding>,
+    },
+    /// The speech server does not work. A person who runs the install can fix it.
+    Stopped {
         /// The errors. One or more.
         errors: Vec<Finding>,
     },
@@ -479,24 +490,11 @@ pub enum BuildEnd {
 /// The site of a build that passed.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct BuiltSite {
-    /// The time of each step.
-    pub times: StepTimes,
     /// `root` and `playlists`.
     #[serde(flatten)]
     pub site: BuildSite,
     /// Its videos, in order. It has one or more.
     pub videos: Vec<SiteVideo>,
-}
-
-/// The time of each step of `aula build-cloud`, in milliseconds.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, TS)]
-pub struct StepTimes {
-    /// The check of the project.
-    pub check: u64,
-    /// The speech of the sentences that the asset cache does not have.
-    pub speak: u64,
-    /// The scenes, the final sounds and the other files.
-    pub save: u64,
 }
 
 /// A video of a site.
@@ -678,12 +676,12 @@ pub struct SpokenSentence {
 /// [ADR 59]: ../../docs/adr/59-speech-is-one-sentence.md
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SpeechKey {
-    /// The cache number of the voice in the catalogue of aula.
-    pub cache: u32,
     /// The language of the project.
     pub language: NarrationLanguage,
     /// The sentence.
     pub sentence: SpokenSentence,
+    /// The version of the voice. Another text gives all the speech of the voice a new name, so it is made again.
+    pub version: String,
     /// The id of the voice.
     pub voice: String,
 }
@@ -861,6 +859,34 @@ pub struct PlayerVoice {
     pub gender: Gender,
     /// One line about it.
     pub description: String,
+}
+
+/// The answer of a speech server to `GET /voices` ([the contract]).
+///
+/// [the contract]: ../../docs/contracts/speech-server.md
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ServerVoices {
+    /// The voices that it speaks.
+    pub voices: Vec<ServerVoice>,
+}
+
+/// A voice of a speech server. Its id never starts with `aula/`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerVoice {
+    /// What a player shows of it.
+    #[serde(flatten)]
+    pub voice: PlayerVoice,
+    /// Its version, any text. With another text, all the speech of the voice is made again.
+    pub version: String,
+}
+
+/// The body of `POST /speech` of a speech server: one sentence.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SpeechRequest {
+    /// The id of the voice.
+    pub voice: String,
+    /// The sentence.
+    pub text: String,
 }
 
 /// The gender of a voice.

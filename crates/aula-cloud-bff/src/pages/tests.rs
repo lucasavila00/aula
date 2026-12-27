@@ -79,6 +79,7 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         video_language: NarrationLanguage::En,
         access,
         git_build_url,
+        speech_server_url: None,
         limits: Limits {
             git_tokens_per_person_per_hour: NonZeroU32::MIN,
             mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN,

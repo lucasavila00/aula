@@ -104,7 +104,7 @@ impl Install {
         let id = self.build(commit, n).await;
         until(BUILT, "a build that runs the code of its video", async || {
             let build = self.server.store.build(&id).await.unwrap();
-            build.is_some_and(|build| build.step.as_deref() == Some("aula build-cloud"))
+            build.is_some_and(|build| build.step.as_deref() == Some("check"))
                 && !processes(&self.work()).is_empty()
         })
         .await;

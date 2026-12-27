@@ -14,7 +14,6 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::Instant;
 
 use aula_check::modules::{
     PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
@@ -678,16 +677,15 @@ impl Checking {
         Ok(ProjectChecked { end, findings, project, videos: all_written, texts })
     }
 
-    /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder and its
-    /// start.
+    /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder.
     fn of_command(
         self,
         cwd: &str,
         command: &Command,
-        cloud: Option<(Out, Instant)>,
+        cloud: Option<Out>,
     ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
-        if let Some((out, start)) = cloud {
-            let made = guarded(|| self.build_cloud(command, out, start));
+        if let Some(out) = cloud {
+            let made = guarded(|| self.build_cloud(command, out));
             return (made, self.take_printed());
         }
         let made = guarded(|| match command.name {
@@ -763,13 +761,13 @@ fn made(
     let cwd = State::of(scope).host.env().cwd;
     let mut cloud = None;
     if command.name == CommandName::BuildCloud {
-        let (state, start) = (State::of(scope), Instant::now());
+        let state = State::of(scope);
         state.for_server();
         let begun = state.host.begins(BuildStep::Check);
         begun.map_err(|error| error.to_string())?;
         let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
         match Out::new(state, &out, folder) {
-            Ok(out) => cloud = Some((out, start)),
+            Ok(out) => cloud = Some(out),
             Err(problem) => return Ok((Err(vec![problem]), vec![])),
         }
     }
@@ -777,7 +775,7 @@ fn made(
     State::of(scope).show(Some("loading the project")).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command.name, None).map_err(failed)? {
         let ended = match cloud {
-            Some((out, _)) => {
+            Some(out) => {
                 Ok(cloud::refused(State::of(scope), vec![], &out, &problems).map_err(failed)?)
             }
             None => Err(problems),

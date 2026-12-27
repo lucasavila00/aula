@@ -2,13 +2,12 @@
 // the engine gives through WIT (`catalog` of the `site` interface). Its types come from the
 // Rust types of the site list (crates/aula-site/src/site_list.rs).
 // TypeScript has no table and no rule of its own: a command reads the catalog of the engine
-// (`getCatalogMemoized`, run-engine.ts), and the page reads it from the site list. A voice with files
-// is a live voice: the engine speaks it. A voice with none is of the speech server of an aula-cloud install.
+// (`getCatalogMemoized`, run-engine.ts), and the page reads it from the site list. The
+// voices are those of aula: a speech server has the list of its own voices (docs/contracts/speech-server.md).
 
 import type { LanguageInfo, NarrationCatalog, NarrationLanguage, Voice } from "./generated/site.ts";
 
-/** The voice `id` of `catalog`. An id that is not in it is a bug: the program checks each id that
- * a person gives (crates/aula-site/src/catalog.rs). */
+/** The voice of aula `id` of `catalog`. An id that is not in it is a bug. */
 export function catalogVoice(catalog: NarrationCatalog, id: string): Voice {
   const found = catalog.voices.find((voice) => voice.id === id);
   if (found == null) throw new Error(`the catalog has no voice ${id}`);

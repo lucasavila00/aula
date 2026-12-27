@@ -15,6 +15,8 @@
     "region": "eu-central-1",
     "bucketName": "aula-cloud",
   },
+  // Optional: a speech server, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
+  "speechServerUrl": "http://phonon-native-en:8080",
 
   // For the frontend server.
   "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
@@ -31,8 +33,6 @@
   // database in `databaseUrl`. The old data stays.
   "repositoriesFolderName": "repositories-054",
   "buildsFolder": "/builds",
-  // The speech server: it speaks each voice that is not of aula. https://github.com/lucasavila00/phonon-native-en is one.
-  "speechServerUrl": "http://phonon-native-en:8080",
 
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.

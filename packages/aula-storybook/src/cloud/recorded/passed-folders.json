@@ -90,251 +90,259 @@
     },
     {
       "ms": 655,
-      "step": "aula build-cloud"
+      "step": "check"
     },
     {
       "ms": 655,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "$ aula build-cloud"
     },
     {
       "ms": 1434,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "loading the project"
     },
     {
       "ms": 9396,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 1/10 bank-funding-and-solvency"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 2/10 bank-reserves"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 3/10 compound-interest"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 4/10 card-payment"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 5/10 mortgage"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 6/10 central-bank"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 7/10 equity-in-one-line"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 8/10 cash-is-not-profit"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 9/10 three-statements"
     },
     {
       "ms": 9405,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 10/10 bond-prices"
     },
     {
       "ms": 21659,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 1/10 equity-in-one-line"
     },
     {
       "ms": 21754,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 2/10 compound-interest"
     },
     {
       "ms": 21756,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 3/10 bond-prices"
     },
     {
       "ms": 21972,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 4/10 bank-reserves"
     },
     {
       "ms": 21972,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 5/10 mortgage"
     },
     {
       "ms": 21972,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 6/10 cash-is-not-profit"
     },
     {
       "ms": 21972,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 7/10 three-statements"
     },
     {
       "ms": 22131,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 8/10 card-payment"
     },
     {
       "ms": 22131,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 9/10 central-bank"
     },
     {
       "ms": 24397,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 10/10 bank-funding-and-solvency"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/a-bank-in-two-columns.ts"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  229:13 warning[layout-frame]: too near the heading \"01 / 05\": a Dot (x -1.59 to -1.37, y 3.07 to 3.29); move it 0.03 down"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "         fix: move it into the safe area: the frame less the margin of the ambient motion on each side (see Safe area in the Chapters page)"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  230:7 warning[long-paragraph]: this paragraph speaks 46 words (20 s) with no pause"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "        fix: split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most 45 words"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  24 note[unknown]: \"insured\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "     fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  339 note[unknown]: \"Deutsche\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  339 note[unknown]: \"Société\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  50 note[unsure]: \"bondholders\": aula is not sure how it sounds here"
     },
     {
       "ms": 24541,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency: 0 errors, 2 warnings, 0 open moves, 6 notes"
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "card-payment/index.ts"
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  5:16 warning[layout-tiny]: tiny text (20): \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\""
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "       fix: make the font size larger"
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  5:16 warning[layout-frame]: off-frame: \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\""
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "card-payment: 0 errors, 2 warnings, 0 open moves, 0 notes"
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "project: 10 videos, 0 errors, 4 warnings, 0 open moves, 6 notes"
     },
     {
       "ms": 24542,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "next: aula timeline --video bank-funding-and-solvency"
     },
     {
       "ms": 31476,
-      "step": "aula build-cloud",
+      "step": "speak"
+    },
+    {
+      "ms": 31476,
+      "step": "speak",
       "text": "speaking 1 sentence"
     },
     {
       "ms": 42895,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 1/1 sentences"
     },
     {
       "ms": 43630,
-      "step": "aula build-cloud",
+      "step": "save"
+    },
+    {
+      "ms": 43630,
+      "step": "save",
       "text": "saving the chapters"
     },
     {
       "ms": 57833,
-      "step": "aula build-cloud",
+      "step": "save",
       "text": "built 10 videos"
     },
     {

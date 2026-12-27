@@ -267,7 +267,7 @@ const notice: FieldCheck = (at, value) => {
  * initial narrator is data of the video; `aula check` checks it against the catalog and the
  * language of the video. */
 const narrator: FieldCheck = (at, value) => {
-  if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
+  if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "aula/george" }');
 };
 
 /** The tracks, for a hint. */
@@ -326,7 +326,7 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
     narrator,
     prebuiltVoices: (at, value, call) => {
       if (!Array.isArray(value))
-        fault(`${at} must be a list of voice ids`, 'narration: { prebuiltVoices: ["phonon/zoey"] }');
+        fault(`${at} must be a list of voice ids`, 'narration: { prebuiltVoices: ["aula/george"] }');
       for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
     },
     paragraphPauseSeconds: checkPause,

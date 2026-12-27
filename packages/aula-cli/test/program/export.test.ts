@@ -148,16 +148,16 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using made = await exporting();
-    const theme = 'export default { narration: { narrator: "phonon/hugh" } };\n';
+    const theme = 'export default { narration: { narrator: "acme/hugh" } };\n';
     await fs.writeFile(made.at("project/theme.ts"), theme);
     const refused = await made.export();
     expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
     expect(refused.stderr).toMatchInlineSnapshot(`
-      "error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
+      "error[voice-not-live]: this computer cannot speak acme/hugh: only an aula-cloud install makes its speech
       fix: add --narrator aula/george to export with the voice of aula, or share the link of aula-cloud
       "
     `);
-    for (const voice of ["phonon/maeve", "aula/dora-es", "george"]) {
+    for (const voice of ["acme/maeve", "aula/dora-es", "george"]) {
       const { code, stderr } = await made.export("--narrator", voice);
       expect([code, stderr]).toEqual([
         1,

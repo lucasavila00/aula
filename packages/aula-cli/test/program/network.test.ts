@@ -3,9 +3,9 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import { ASSET_CACHE } from "aula-engine/test";
 import { expect, test } from "vitest";
 
+import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aula, NO_PROGRAMS, projectIn, temporary } from "./run.ts";
 
@@ -92,14 +92,59 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   expect(await failed()).toMatch(/Connection refused/);
 });
 
-test("build-cloud gives the error of the speech server", { tags: ["program"], timeout: 10_000 }, async () => {
-  await using made = await online();
-  // The cache of this machine has the files, or gets them now.
-  await fs.writeFile(path.join(made.cwd, "theme.ts"), 'export default { narration: { narrator: "phonon/maeve" } };\n');
-  const { server } = made;
-  expect((await made.run(["check"], ASSET_CACHE, {})).code).toBe(0);
-  server.mode = "down";
-  const closed = await buildCloud(server, made);
-  expect(closed).toMatchObject({ code: 1, files: new Map(), json: null });
-  expect(closed.stderr).toMatch(/HTTP 503: closed for today/);
-});
+test(
+  "build-cloud asks a speech server for the voices that are not of aula",
+  {
+    tags: ["program"],
+    timeout: 10_000,
+  },
+  async () => {
+    await using made = await online();
+    const { server } = made;
+    const narrator = (voice: string) =>
+      fs.writeFile(
+        path.join(made.cwd, "theme.ts"),
+        `export default { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } };\n`,
+      );
+    // The hosted files are in a cache of this test, which has no speech.
+    const cache = path.join(path.dirname(made.out), "cache");
+    const build = async () => {
+      await fs.rm(made.out, { recursive: true, force: true });
+      server.taken();
+      const { code, stderr, json } = await buildCloud(server, { ...made, cache });
+      const asked = server.taken().filter((request) => !request.includes("/aula-cdn/"));
+      return { code, stderr, result: json?.result, asked };
+    };
+    await narrator("acme/nobody");
+    const unknown = await build();
+    expect(unknown).toMatchObject({ code: 0, result: "failed", asked: ["GET /voices  "] });
+    expect(unknown.stderr).toContain("prebuiltVoices: aula/george, acme/maeve");
+
+    await narrator(SERVER_VOICE);
+    server.answers = Array.from({ length: 8 }, () => [422, {}, "a bad word\n"]);
+    const refused = await build();
+    expect(refused).toMatchObject({ code: 0, result: "failed" });
+    expect(refused.stderr).toMatch(
+      /error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": a bad word\n/,
+    );
+    server.answers = Array.from({ length: 8 }, () => [500, {}, "no money"]);
+    const broken = await build();
+    expect(broken).toMatchObject({ code: 0, result: "stopped" });
+    expect(broken.stderr).toMatch(/error\[speech-server\]: the speech of "[^"]+" failed: HTTP 500: no money\n/);
+    // The command waits for 2 minutes at most.
+    server.answers = Array.from({ length: 8 }, () => [429, { "Retry-After": "121" }, "busy"]);
+    expect(await build()).toMatchObject({ code: 0, result: "stopped" });
+
+    // It asks again only after a 429.
+    server.answers = [[429, { "Retry-After": "1" }, "busy"]];
+    const built = await build();
+    expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
+    const [list, ...asked] = built.asked;
+    expect(list).toBe("GET /voices  ");
+    for (const one of asked)
+      expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
+    expect(asked.length).toBe(new Set(asked).size + 1);
+    // The cache has each sentence, so the server only gives its list.
+    expect((await build()).asked).toEqual(["GET /voices  "]);
+  },
+);

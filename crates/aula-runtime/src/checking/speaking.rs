@@ -7,10 +7,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use aula_contract::{SPEECH_FOLDER, SpeechKey, speech_hash};
+use aula_contract::{
+    NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpeechKey, SpokenSentence, speech_hash,
+};
 use aula_diagnostic::plural;
 use aula_narration::speech::warped;
-use aula_narration::stored::{bytes, key, speech_wav};
+use aula_narration::stored::{bytes, speech_wav};
 use aula_site::catalog::default_voice;
 
 use super::{Checking, Written, ended};
@@ -36,6 +38,17 @@ impl SpeechCache {
     }
 }
 
+/// What the name of the speech of `sentence` by `voice` in `language` is made from.
+pub(super) fn key(
+    voice: &ServerVoice,
+    language: NarrationLanguage,
+    sentence: &SpokenSentence,
+) -> SpeechKey {
+    let ServerVoice { voice, version } = voice;
+    let (version, voice) = (version.clone(), voice.id.clone());
+    SpeechKey { language, sentence: sentence.clone(), version, voice }
+}
+
 impl Checking {
     pub(super) fn speech_cache(&self) -> Result<SpeechCache, Failed> {
         let cache = self.first.ask(|scope| {
@@ -48,11 +61,12 @@ impl Checking {
         cache.ok_or_else(ended)
     }
 
-    /// Makes the speech of `videos` that `cache` does not have. A sentence is in the cache when it is complete, so an error or
+    /// Makes the speech of `videos` that `cache` does not have. `voices` has each prebuilt voice of the videos. A sentence is in the cache when it is complete, so an error or
     /// a stop loses no other one. With no `server`, each prebuilt voice is that of this computer.
     pub(super) fn speak(
         &self,
         videos: &[Written],
+        voices: &[ServerVoice],
         server: Option<&SpeechServer>,
         cache: &SpeechCache,
     ) -> Result<(), Failed> {
@@ -61,8 +75,11 @@ impl Checking {
         for Written { listed, cues, .. } in videos {
             for cue in cues.iter().flatten() {
                 for sentence in cue.spoken_sentences()? {
-                    for voice in listed.voices() {
-                        let key = key(voice, language, &sentence)?;
+                    for id in listed.voices() {
+                        let voice = voices.iter().find(|one| one.voice.id == *id);
+                        let voice =
+                            voice.ok_or_else(|| Failed::Isolate(format!("no voice {id}")))?;
+                        let key = key(voice, language, &sentence);
                         let hash = speech_hash(&key);
                         if known.insert(hash.clone()) && !cache.has(&hash)? {
                             missing.push((hash, key));

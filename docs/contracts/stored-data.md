@@ -451,7 +451,7 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
 | A stop or a refusal | One error with only `message`: why |
 
-The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `aula build-cloud`. The server never reads an error from the text of the output.
+The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `check`, and those of the speech are of `speak`. The server never reads an error from the text of the output.
 
 ## The build states
 

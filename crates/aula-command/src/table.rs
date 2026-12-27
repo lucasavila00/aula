@@ -82,7 +82,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--narrator-url",
         value: Some("<url>"),
         choices: &[],
-        about: "the URL of the speech server, which speaks each voice that is not of aula",
+        about: "the URL of the speech server, which speaks each voice that is not of aula. With none, a video names only voices of aula",
     },
     OptionRow {
         name: "--language",
@@ -276,7 +276,7 @@ pub const COMMANDS: &[CommandRow] = &[
             about: "a new or an empty folder, outside the project",
         }],
         options: &["--narrator-url", "--language"],
-        required: &["--narrator-url", "--language"],
+        required: &["--language"],
         summary: "The files of the videos for an aula-cloud server, with their sound.",
         description: "What an aula-cloud server runs to build a project. It checks the videos, speaks each sentence that is not in the asset cache, and writes the files that play the videos into <out>. build.json in <out> has the result: the videos, or the errors of the check. The exit code is 0 in the two cases. It always runs in the sandbox (--isolation sandbox of the other commands). The check and the last step each have 15 minutes.",
     },

@@ -18,9 +18,7 @@ pub enum Step {
     NpmCi,
     /// The program of the version of aula.
     AulaProgram,
-    /// The command `aula build-cloud`. When it passes, its three parts have a time in its place.
-    BuildCloud,
-    /// Its first part: the check of the videos.
+    /// The first part of `aula build-cloud`: the check of the videos.
     Check,
     /// Its second part: the speech of the new sentences.
     Speak,
@@ -35,7 +33,6 @@ impl Step {
             Self::GitCheckout => "git checkout",
             Self::NpmCi => "npm ci",
             Self::AulaProgram => "aula program",
-            Self::BuildCloud => "aula build-cloud",
             Self::Check => "check",
             Self::Speak => "speak",
             Self::Save => "save",
@@ -157,14 +154,13 @@ pub(crate) struct Steps<F> {
     happens: F,
     now: Option<(Step, Instant)>,
     times: Vec<StepTime>,
-    phases: Option<Vec<StepTime>>,
     /// The warnings of the check.
     pub warnings: Vec<Finding>,
 }
 
 impl<F: FnMut(Event<'_>)> Steps<F> {
     pub fn new(happens: F) -> Self {
-        Self { happens, now: None, times: Vec::new(), phases: None, warnings: Vec::new() }
+        Self { happens, now: None, times: Vec::new(), warnings: Vec::new() }
     }
 
     /// Ends the step that runs, and starts `step`.
@@ -179,11 +175,6 @@ impl<F: FnMut(Event<'_>)> Steps<F> {
         (self.happens)(Event::Line(line));
     }
 
-    /// The parts of the step that runs, in place of its time.
-    pub fn phases(&mut self, phases: Vec<StepTime>) {
-        self.phases = Some(phases);
-    }
-
     pub fn end(mut self, result: Result<Site, Failure>) -> Report {
         self.close();
         Report { steps: self.times, warnings: self.warnings, result }
@@ -192,7 +183,6 @@ impl<F: FnMut(Event<'_>)> Steps<F> {
     fn close(&mut self) {
         let Some((step, start)) = self.now.take() else { return };
         let ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let whole = vec![StepTime { step, ms }];
-        self.times.extend(self.phases.take().unwrap_or(whole));
+        self.times.push(StepTime { step, ms });
     }
 }

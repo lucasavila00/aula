@@ -3,11 +3,13 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::io::Write as _;
 use std::path::Path;
 use std::sync::mpsc::channel;
 use std::{fs, io, thread};
 
 use aula_command::{BuildStep, Command, CommandName};
+use aula_contract::{SAVE_LINE, SPEAK_LINE};
 use aula_daemon::{SANDBOX, watch};
 use aula_daemon_contract::{Request, Run, write};
 use aula_runtime::{Env, asset_cache, cdn_files};
@@ -47,11 +49,16 @@ pub fn run(
     // A process that ends early closes the pipe. The answers then say it.
     let _ = write(&mut to, &request);
     let ran = answers(&mut from, |step| {
-        let most = match step {
-            BuildStep::Check | BuildStep::Save => Some(SANDBOX.time),
+        let (most, line) = match step {
+            BuildStep::Check => (Some(SANDBOX.time), None),
             // It waits for the speech server.
-            BuildStep::Speak => None,
+            BuildStep::Speak => (None, Some(SPEAK_LINE)),
+            BuildStep::Save => (Some(SANDBOX.time), Some(SAVE_LINE)),
         };
+        if let Some(line) = line {
+            // As for a line of the command: an output that is closed is no error of the build.
+            let _ = writeln!(io::stdout(), "{line}");
+        }
         // An error: the watch ended the process, and gives the reason below.
         let _ = clock.send(most);
     });

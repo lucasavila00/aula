@@ -6,7 +6,7 @@ import { buffer } from "node:stream/consumers";
 import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-engine/contract";
 import { hostedFile } from "aula-engine/test";
 
-import { speechWav } from "../fixtures/speech-wav.ts";
+import { serverVoices, speechWav } from "../fixtures/speech-wav.ts";
 import { aula, NO_PROGRAMS } from "./run.ts";
 import { startServer, type TestServer } from "./server.ts";
 
@@ -15,6 +15,8 @@ type Mode = "good" | "wrong" | "down";
 
 export interface Cloud extends TestServer {
   mode: Mode;
+  /** Its next answers to a request for speech, before it speaks: the status, the headers and the text. */
+  answers: [number, http.OutgoingHttpHeaders, string][];
   /** The requests that it got, sorted: the order of parallel downloads is not fixed. */
   taken(): string[];
 }
@@ -41,7 +43,11 @@ export async function startCloud(): Promise<Cloud> {
     const { "user-agent": agent, "content-type": type } = request.headers;
     requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
     if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
-    if (url.startsWith("/speech")) return void response.end(speechWav(body));
+    if (url === "/voices") return void response.end(serverVoices());
+    if (url === "/speech") {
+      const [status, headers, text] = state.answers.shift() ?? [200, {}, speechWav(JSON.parse(body).text)];
+      return void response.writeHead(status, headers).end(text);
+    }
     const sha256 = files.get(url);
     if (sha256 == null) return void response.writeHead(404).end();
     const bytes = Uint8Array.from(await hostedFile({ sha256 }));
@@ -52,6 +58,7 @@ export async function startCloud(): Promise<Cloud> {
   const state: Cloud = {
     ...server,
     mode: "good",
+    answers: [],
     taken: () => {
       const taken = requests.toSorted();
       requests = [];

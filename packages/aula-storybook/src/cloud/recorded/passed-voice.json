@@ -61,256 +61,264 @@
     },
     {
       "ms": 3014,
-      "step": "aula build-cloud"
+      "step": "check"
     },
     {
       "ms": 3014,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "$ aula build-cloud"
     },
     {
       "ms": 3410,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "loading the project"
     },
     {
       "ms": 6935,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 1/10 bank-funding-and-solvency"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 2/10 bank-reserves"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 3/10 compound-interest"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 4/10 card-payment"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 5/10 mortgage"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 6/10 central-bank"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 7/10 equity-in-one-line"
     },
     {
       "ms": 6937,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 8/10 cash-is-not-profit"
     },
     {
       "ms": 6938,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 9/10 three-statements"
     },
     {
       "ms": 6938,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checking 10/10 bond-prices"
     },
     {
       "ms": 12722,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 1/10 equity-in-one-line"
     },
     {
       "ms": 12778,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 2/10 compound-interest"
     },
     {
       "ms": 12778,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 3/10 bond-prices"
     },
     {
       "ms": 12938,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 4/10 bank-reserves"
     },
     {
       "ms": 12938,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 5/10 mortgage"
     },
     {
       "ms": 12938,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 6/10 cash-is-not-profit"
     },
     {
       "ms": 12938,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 7/10 three-statements"
     },
     {
       "ms": 13064,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 8/10 card-payment"
     },
     {
       "ms": 13064,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 9/10 central-bank"
     },
     {
       "ms": 14009,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "checked 10/10 bank-funding-and-solvency"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  339 note[unknown]: \"Deutsche\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "      fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  339 note[unknown]: \"Société\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  24 note[unknown]: \"insured\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  50 note[unsure]: \"bondholders\": aula is not sure how it sounds here"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "project: 10 videos, 0 errors, 0 warnings, 0 open moves, 6 notes"
     },
     {
       "ms": 14029,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "next: aula timeline --video bank-funding-and-solvency"
     },
     {
       "ms": 15061,
-      "step": "aula build-cloud",
+      "step": "speak"
+    },
+    {
+      "ms": 15061,
+      "step": "speak",
       "text": "speaking 167 sentences"
     },
     {
       "ms": 23441,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 1/167 sentences"
     },
     {
       "ms": 31349,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 9/167 sentences"
     },
     {
       "ms": 61058,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 25/167 sentences"
     },
     {
       "ms": 66327,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 33/167 sentences"
     },
     {
       "ms": 78218,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 49/167 sentences"
     },
     {
       "ms": 86344,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 65/167 sentences"
     },
     {
       "ms": 92275,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 73/167 sentences"
     },
     {
       "ms": 100659,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 89/167 sentences"
     },
     {
       "ms": 105660,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 105/167 sentences"
     },
     {
       "ms": 112300,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 121/167 sentences"
     },
     {
       "ms": 117641,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 145/167 sentences"
     },
     {
       "ms": 122916,
-      "step": "aula build-cloud",
+      "step": "speak",
       "text": "narrated 161/167 sentences"
     },
     {
       "ms": 124409,
-      "step": "aula build-cloud",
+      "step": "save"
+    },
+    {
+      "ms": 124409,
+      "step": "save",
       "text": "saving the chapters"
     },
     {
       "ms": 134803,
-      "step": "aula build-cloud",
+      "step": "save",
       "text": "built 10 videos"
     },
     {

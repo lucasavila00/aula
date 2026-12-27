@@ -116,7 +116,7 @@ fn a_wrong_argument_of_a_command_is_an_error() {
             fails(&["extra"], "unexpected argument extra");
         }
     }
-    assert_eq!(error(&["build-cloud", "out"]).0, "missing --narrator-url");
+    assert_eq!(error(&["build-cloud", "out"]).0, "missing --language");
 }
 
 #[test]
