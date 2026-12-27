@@ -40,7 +40,6 @@ fn all(system: &System, container: Option<&CGroupLimits>, limit: Option<u64>) ->
 }
 
 /// The memory of this process, for `Kept::new`. `limit` is the most of it now, as for `most_memory`.
-#[must_use]
 pub fn memory(limit: impl Fn() -> Option<u64> + Send + Sync + 'static) -> Memory {
     Box::new(move || {
         // With no answer of the system, the process counts only its estimates.
