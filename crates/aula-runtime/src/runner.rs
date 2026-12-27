@@ -139,7 +139,6 @@ mod tests {
     use tokio::time::timeout;
 
     use super::*;
-    use crate::gate::MemoryNow;
     use crate::outside::new_runtime;
 
     const MB: u64 = 1 << 20;
@@ -162,8 +161,7 @@ mod tests {
 
     /// The runner of a run on a computer with `cores` cores.
     fn runner(cores: u32) -> Runner {
-        let now = Box::new(|| MemoryNow { all: 16 << 30, free: 16 << 30, own: 0 });
-        Runner::new(&Kept::new(cores, now), 1)
+        Runner::new(&Kept::new(cores, Box::new(|| 16 << 30)), 1)
     }
 
     /// What `work` gives. It fails when `what` does not come.

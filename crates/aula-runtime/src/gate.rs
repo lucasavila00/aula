@@ -1,33 +1,26 @@
 //! The gate of a process: which piece of work starts next. Each piece of work of each run takes a place first, and says how
 //! much memory it needs. So the runs of a process together do no more at the same time than the computer has cores, and
 //! than its memory holds.
+//!
+//! The gate counts only the memory that it gave to work and to isolates. It never looks at what the process uses: memory
+//! that no work gives back, such as that of the `tsc` of each open project, would let work wait with no end.
 
-use std::cell::{Cell, OnceCell};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::Diagnostic;
 use tokio::sync::oneshot::{Receiver, Sender, channel};
 
-/// The memory that stays free for the other programs, and for a wrong estimate.
+/// The memory that a run with a place leaves to a run with none, and to a wrong estimate.
 const RESERVE: u64 = 1 << 30;
 
 /// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
 pub const NO_WORK: u64 = 360 << 20;
 
-/// Looks at the memory that the process can use now.
-pub type Memory = Box<dyn Fn() -> MemoryNow + Send + Sync>;
-
-/// The memory at one moment, in bytes.
-#[derive(Clone, Copy, Debug)]
-pub struct MemoryNow {
-    /// The most that the process can have: that of the computer, of the container, or of the setting `maxMemoryGigabytes`.
-    pub all: u64,
-    /// What the process can still get.
-    pub free: u64,
-    /// What the process and its children use.
-    pub own: u64,
-}
+/// The most memory that the process can have now, in bytes: that of the computer, of the container, or of the setting
+/// `maxMemoryGigabytes`.
+pub type Memory = Box<dyn Fn() -> u64 + Send + Sync>;
 
 /// The places and the memory of a process.
 ///
@@ -140,7 +133,7 @@ impl Gate {
     /// An error when `what` needs `memory` and can never have it.
     pub fn holds(&self, what: &str, memory: u64, fix: &str) -> Result<(), Diagnostic> {
         let needs = memory + NO_WORK;
-        let MemoryNow { all, .. } = (self.memory)();
+        let all = (self.memory)();
         if needs <= all {
             return Ok(());
         }
@@ -207,8 +200,7 @@ impl Gate {
 
     /// Starts all the work that can start now.
     fn look(&self, state: &mut State) {
-        let now = OnceCell::new();
-        while let Some(at) = self.next(state, &now) {
+        while let Some(at) = self.next(state) {
             self.start(state, at);
         }
         state.runs.retain(|_, of| *of != Of::default());
@@ -224,14 +216,9 @@ impl Gate {
         }
     }
 
-    /// Whether `takes` more bytes fit. A started piece of work takes memory from `free` and gives it to `own`: their sum does
-    /// not change, so no memory counts two times.
-    fn fits(&self, state: &State, now: &OnceCell<MemoryNow>, takes: u64, reserve: u64) -> bool {
-        if takes == 0 {
-            return true;
-        }
-        let MemoryNow { free, own, .. } = *now.get_or_init(&self.memory);
-        own.max(NO_WORK + state.reserved) + takes + reserve <= free + own
+    /// Whether `takes` more bytes fit.
+    fn fits(&self, state: &State, takes: u64, reserve: u64) -> bool {
+        takes == 0 || NO_WORK + state.reserved + takes + reserve <= (self.memory)()
     }
 
     /// The place in `waiting` of the piece of work that starts now: the first one that fits in this order.
@@ -242,8 +229,7 @@ impl Gate {
     /// 3. The work that waits longest.
     ///
     /// A run with no place does not wait for one, and it can use `RESERVE`. When no work runs, the first one always starts.
-    /// `now` is empty until the memory decides: a look at it takes time.
-    fn next(&self, state: &mut State, now: &OnceCell<MemoryNow>) -> Option<usize> {
+    fn next(&self, state: &mut State) -> Option<usize> {
         let running: usize = state.runs.values().map(|of| of.places).sum();
         let first = state.waiting.iter().filter_map(|one| Some((one.passed?, one.run))).min();
         let can = |one: &Waiting| {
@@ -259,7 +245,7 @@ impl Gate {
         });
         let starts = |(_, one): &(usize, &Waiting)| {
             let reserve = if state.places(one.run) == 0 { 0 } else { RESERVE };
-            running == 0 || self.fits(state, now, self.takes(state, one), reserve)
+            running == 0 || self.fits(state, self.takes(state, one), reserve)
         };
         let found = order.iter().position(starts);
         let order: Vec<usize> = order.into_iter().map(|(at, _)| at).collect();
@@ -365,8 +351,6 @@ impl Drop for Place {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicU64, Ordering};
-
     use aula_check::export::VideoFormat;
 
     use super::*;
@@ -376,38 +360,9 @@ mod tests {
     const MB: u64 = 1 << 20;
     const GB: u64 = 1 << 30;
 
-    /// The memory of a computer that a test changes.
-    #[derive(Clone, Default)]
-    struct Computer {
-        free: Arc<AtomicU64>,
-        own: Arc<AtomicU64>,
-    }
-
-    impl Computer {
-        /// Its process uses `NO_WORK`.
-        fn with_free(free: u64) -> Self {
-            let computer = Self::default();
-            computer.free.store(free, Ordering::Relaxed);
-            computer.own.store(NO_WORK, Ordering::Relaxed);
-            computer
-        }
-
-        fn gate(&self, places: usize) -> Arc<Gate> {
-            let Self { free, own } = self.clone();
-            let now = move || MemoryNow {
-                all: 64 * GB,
-                free: free.load(Ordering::Relaxed),
-                own: own.load(Ordering::Relaxed),
-            };
-            Arc::new(Gate::new(places, Box::new(now), ISOLATE_MEMORY))
-        }
-
-        /// Work that started uses `bytes` now.
-        fn grows(&self, bytes: u64) {
-            let free = self.free.load(Ordering::Relaxed);
-            self.free.store(free.saturating_sub(bytes), Ordering::Relaxed);
-            self.own.fetch_add(bytes, Ordering::Relaxed);
-        }
+    /// The gate of a process that can give `free` bytes to its work.
+    fn gate(free: u64, places: usize) -> Arc<Gate> {
+        Arc::new(Gate::new(places, Box::new(move || NO_WORK + free), ISOLATE_MEMORY))
     }
 
     trait Tickets {
@@ -445,7 +400,7 @@ mod tests {
 
     #[test]
     fn the_run_with_the_fewest_places_is_next() {
-        let gate = Computer::with_free(40 * GB).gate(2);
+        let gate = gate(40 * GB, 2);
         gate.waits(1, MB);
         gate.waits(1, MB);
         assert!(gate.started(gate.waits(2, MB)), "a run with no place does not wait");
@@ -463,28 +418,16 @@ mod tests {
         assert_eq!(gate.state().reserved, 0);
     }
 
-    /// The chapters of an export that run at the same time on 8 cores, by the height of the file and the free memory. The
-    /// memory that they take does not count two times.
+    /// The chapters of an export that run at the same time on 8 cores, by the height of the file and the free memory.
     #[test]
     fn the_size_of_the_file_and_the_memory_give_the_number_of_chapters() {
         let count = |height, free| {
-            let computer = Computer::with_free(free);
-            let gate = computer.gate(8);
+            let gate = gate(free, 8);
             let memory = clip_memory(VideoFormat::new(Some(height), None));
-            let mut before = 0;
             for _ in 0..10 {
                 gate.waits(1, memory);
-                // The new one takes its memory before the next one is ready.
-                let now = gate.count();
-                computer.grows((now - before) as u64 * memory);
-                before = now;
             }
-            let slow = Computer::with_free(free).gate(8);
-            for _ in 0..10 {
-                slow.waits(1, memory);
-            }
-            assert_eq!(slow.count(), before, "work that did not take its memory yet");
-            before
+            gate.count()
         };
         let heights = [720, 1080, 1440, 2160];
         assert_eq!(heights.map(|height| count(height, 4 * GB)), [8, 7, 4, 1]);
@@ -493,32 +436,8 @@ mod tests {
     }
 
     #[test]
-    fn another_program_takes_memory_and_gives_it_back() {
-        let computer = Computer::with_free(5 * GB);
-        let gate = computer.gate(8);
-        gate.waits(1, GB);
-        computer.free.fetch_sub(3 * GB, Ordering::Relaxed);
-        let waits = gate.waits(1, GB);
-        assert!(!gate.started(waits));
-        computer.free.fetch_add(3 * GB, Ordering::Relaxed);
-        assert!(gate.started(gate.waits(1, GB)), "the gate looks when work becomes ready");
-        assert!(gate.started(waits));
-    }
-
-    /// A process that uses more than the estimates starts less.
-    #[test]
-    fn work_over_its_estimate_counts() {
-        let computer = Computer::with_free(4 * GB);
-        let gate = computer.gate(8);
-        gate.waits(1, GB);
-        computer.grows(2 * GB);
-        assert!(!gate.started(gate.waits(1, GB + MB)));
-        assert!(gate.started(gate.waits(1, GB)));
-    }
-
-    #[test]
     fn a_small_piece_starts_in_place_of_a_large_one() {
-        let gate = Computer::with_free(3 * GB).gate(8);
+        let gate = gate(3 * GB, 8);
         gate.waits(1, GB);
         let (large, small) = (gate.waits(1, 2 * GB), gate.waits(1, GB / 2));
         assert!(!gate.started(large) && gate.started(small));
@@ -535,7 +454,7 @@ mod tests {
     /// The small pieces of the same run and of other runs come with no end.
     #[test]
     fn a_large_piece_starts_while_small_ones_come() {
-        let gate = Computer::with_free(3 * GB).gate(4);
+        let gate = gate(3 * GB, 4);
         let small = GB / 2;
         gate.waits(1, small);
         gate.waits(2, small);
@@ -563,7 +482,7 @@ mod tests {
     /// The command has the answer of a step before the isolate waits for the next one. The run has only one thread.
     #[test]
     fn a_step_that_comes_before_the_isolate_waits_starts_in_it() {
-        let gate = Computer::with_free(40 * GB).gate(8);
+        let gate = gate(40 * GB, 8);
         let (done, does) = std::sync::mpsc::channel();
         let of_thread = Arc::clone(&gate);
         std::thread::spawn(move || {
@@ -583,7 +502,7 @@ mod tests {
     /// Eight chapters of an export have all the places, and a check has none.
     #[test]
     fn a_check_starts_during_the_renders() {
-        let gate = Computer::with_free(4 * GB).gate(8);
+        let gate = gate(4 * GB, 8);
         let memory = clip_memory(VideoFormat::new(Some(720), None));
         for _ in 0..9 {
             gate.waits(1, memory);
@@ -595,7 +514,7 @@ mod tests {
 
     #[test]
     fn an_isolate_with_no_step_ends_when_work_needs_its_memory() {
-        let gate = Computer::with_free(2 * GB).gate(4);
+        let gate = gate(2 * GB, 4);
         gate.add_step(1);
         let isolate = gate.new_isolate(1, || true).expect("the step starts");
         let native = gate.waits(2, GB);
@@ -610,7 +529,7 @@ mod tests {
 
     #[test]
     fn a_step_gets_the_isolate_of_its_run_that_has_no_step() {
-        let gate = Computer::with_free(GB).gate(4);
+        let gate = gate(GB, 4);
         (0..3).for_each(|_| gate.add_step(1));
         let isolate = gate.new_isolate(1, || true).expect("the step starts");
         assert!(gate.new_isolate(1, || true).is_none(), "the memory holds one isolate");
@@ -622,8 +541,7 @@ mod tests {
 
     #[test]
     fn work_that_never_fits_is_an_error() {
-        let memory = || MemoryNow { all: GB, free: GB, own: 0 };
-        let gate = Gate::new(8, Box::new(memory), ISOLATE_MEMORY);
+        let gate = Gate::new(8, Box::new(|| GB), ISOLATE_MEMORY);
         assert!(gate.holds("a chapter", 600 * MB, "").is_ok());
         let error = gate.holds("a chapter at --resolution 2160", 1000 * MB, "use less");
         let error = error.expect_err("it never fits");

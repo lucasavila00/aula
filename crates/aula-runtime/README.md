@@ -32,7 +32,7 @@ let program = aula_runtime::Program {
     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
     kept: Arc::new(aula_runtime::Kept::new(
         8,
-        Box::new(|| aula_runtime::MemoryNow { all: 16 << 30, free: 8 << 30, own: 1 << 30 }),
+        Box::new(|| 16 << 30),
     )),
     stop: aula_runtime::RunStop::default(),
 };
@@ -259,9 +259,12 @@ sentence, a contact sheet, the sound of a chapter, or the video of a chapter wit
 an estimate of its memory, next to its code.
 
 ```text
-mine = the larger of   the memory of the process and its children   and   360 MB + the estimates of what runs
-work starts when   mine + its estimate + 1 GB  <=  the free memory + the memory of the process and its children
+work starts when   360 MB + the estimates of what runs + its estimate + 1 GB  <=  the most memory of the process
 ```
+
+`Kept::new` gets the most memory. The gate counts only these estimates, and not what the process uses at that moment.
+Otherwise the memory that the process keeps, together with a command that never ends, stops the work of all the other
+commands. So the process can use more than this number: for example, the `tsc` of each open project does not count.
 
 | Rule | Why |
 | --- | --- |

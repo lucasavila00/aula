@@ -1,5 +1,5 @@
 // Runs the aula program of this checkout on a project in a temporary folder, for the tests of the program.
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -8,6 +8,7 @@ import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import type { NarrationLanguage } from "aula-engine";
+import { onTestFinished } from "vitest";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 
 import { copiedFixture } from "../copied-fixture.ts";
@@ -106,12 +107,20 @@ export async function cachesWith(
 /** The exit code of a command and all its text. */
 export const said = ({ code, stdout, stderr }: Ran): string => `${stdout}${stderr}exit ${String(code)}\n`;
 
+/** Ends `child` with the test, also when the test fails: a command that stays would use the process that all commands share. */
+function endsWithTest(child: ChildProcess): void {
+  onTestFinished(() => {
+    child.kill();
+  });
+}
+
 /** Starts `aula <args>` in `cwd`, and waits until its stdout has `text`: a test does something while it runs. */
 export async function startAula(
   args: readonly string[],
   { cwd, env, text }: { cwd: string; env: Readonly<Record<string, string>>; text: string },
 ) {
   const child = spawn(AULA, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  endsWithTest(child);
   const closed = once(child, "close");
   const stderr = consumers.text(child.stderr);
   let stdout = "";
@@ -150,6 +159,7 @@ export async function aula(
 ): Promise<Ran> {
   await fs.mkdir(out);
   const child = spawn(program ?? AULA, args, { cwd, env: { ...process.env, ...env } });
+  endsWithTest(child);
   child.stdin.on("error", () => undefined);
   child.stdin.end(input);
   const [stdout, stderr, [code]] = await Promise.all([
