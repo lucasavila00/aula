@@ -20,7 +20,7 @@ import {
   split,
   sub,
 } from "./engine.ts";
-import type { Point, Mobject as RawMobject } from "aula-engine";
+import type { Point, RawMobject } from "aula-engine";
 import { FadeIn, GrowFromCenter, AnimationGroup } from "./animations.ts";
 import { Line } from "./geometry.ts";
 
@@ -36,7 +36,6 @@ export interface PutAtTipOptions {
 export class BraceMobject extends Mobject {
   readonly #tip: number;
 
-  /** @internal */
   constructor(handle: RawMobject, tip: number) {
     super(handle);
     this.#tip = tip;
@@ -156,7 +155,6 @@ export class BraceLabelMobject extends Mobject {
   readonly labelConstructor: LabelConstructor;
   readonly #fontSize: number;
 
-  /** @internal */
   constructor(
     handle: RawMobject,
     parts: { brace: BraceMobject; label: Mobject },

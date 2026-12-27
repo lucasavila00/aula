@@ -25,20 +25,21 @@ cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), {
   filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
 });
 
-// One .d.ts for each module of src/ (tsc, with the `@internal` declarations stripped), and the
-// declarations of aula-engine in dist/engine/, which the "aula-engine" imports name.
+// One .d.ts for each module of src/ (tsc), and the declarations of aula-engine
+// in dist/engine/, which the "aula-engine" imports name.
 execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: PACKAGE, stdio: "inherit" });
 cpSync(join(ENGINE, "dist"), join(DIST, "engine"), { recursive: true });
 for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   if (!file.endsWith(".d.ts")) continue;
   const at = join(DIST, file);
   const body = readFileSync(at, "utf8");
-  const engine = relative(dirname(at), join(DIST, "engine/index.js")).split(sep).join("/");
+  const engine = relative(dirname(at), join(DIST, "engine")).split(sep).join("/");
   const specifier = engine.startsWith(".") ? engine : `./${engine}`;
   writeFileSync(
     at,
     body
-      .replaceAll('from "aula-engine"', `from "${specifier}"`)
+      .replaceAll('from "aula-engine"', `from "${specifier}/index.js"`)
+      .replaceAll('from "aula-engine/types"', `from "${specifier}/types.js"`)
       // tsc keeps the `.ts` of a relative import in a declaration; NodeNext and the package
       // checks load the `.js` next to it. Only a declaration's `from` lines, not its comments.
       .replace(/^(\s*(?:(?:import|export)\b[^\n]*?|\})\s+from\s+["'])(\.{1,2}\/[^"']+)\.ts(["'])/gm, "$1$2.js$3")
@@ -101,7 +102,7 @@ for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   const at = join(DIST, file);
   if (!statSync(at).isFile()) continue;
   const body = readFileSync(at, "utf8");
-  if (body.includes('"aula-engine"')) throw new Error(`${file} still imports aula-engine`);
+  if (/"aula-engine["/]/.test(body)) throw new Error(`${file} still imports aula-engine`);
 }
 
 console.log("built @beff/aula into dist/");

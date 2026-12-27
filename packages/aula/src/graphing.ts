@@ -41,7 +41,7 @@ import {
   YELLOW,
   PURE_YELLOW,
 } from "./engine.ts";
-import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
+import { type Color, type Point, type RawMobject } from "aula-engine";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./generated/colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
 import {
@@ -194,7 +194,7 @@ function arange(start: number, stop: number, step: number): number[] {
 }
 
 /** The settings that a NumberLine keeps for its methods. */
-interface LineSettings {
+export interface LineSettings {
   xRange: readonly [number, number, number];
   tickSize: number;
   longerTickMultiple: number;
@@ -214,9 +214,11 @@ interface LineSettings {
 const defaultLabel: LabelConstructor = MathTex;
 
 /** The names of the functions that read the ends of an axis one time, for many points. A symbol: Manim has no such
- * method, and an author does not see it. */
+ * method. */
 const POINTS_NOW = Symbol("aula.pointsNow");
 const NUMBERS_NOW = Symbol("aula.numbersNow");
+// Only their types: a declaration file that names a member of the axes needs them.
+export type { NUMBERS_NOW, POINTS_NOW };
 
 /** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
  * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
@@ -225,7 +227,6 @@ export class NumberLineMobject extends LineMobject {
   readonly #s: LineSettings;
   #labels: Mobject | undefined | null;
 
-  /** @internal */
   constructor(handle: RawMobject, settings: LineSettings) {
     super(handle);
     this.#s = settings;
@@ -261,8 +262,7 @@ export class NumberLineMobject extends LineMobject {
     return this[POINTS_NOW]()(number);
   }
   /** `numberToPoint` for many numbers: it reads the ends of the line one time, now. After the line
-   * moved, call it again.
-   * @internal */
+   * moved, call it again. */
   [POINTS_NOW](): (number: number) => Point {
     const [min, max] = this.#s.xRange;
     const [start, end] = this.getStartAndEnd();
@@ -275,8 +275,7 @@ export class NumberLineMobject extends LineMobject {
   pointToNumber(point: Point): number {
     return this[NUMBERS_NOW]()(point);
   }
-  /** `pointToNumber` for many points, as `POINTS_NOW`.
-   * @internal */
+  /** `pointToNumber` for many points, as `POINTS_NOW`. */
   [NUMBERS_NOW](): (point: Point) => number {
     const [min, max] = this.#s.xRange;
     const [start, end] = this.getStartAndEnd();
@@ -576,13 +575,11 @@ export class PlotMobject extends Mobject {
   readonly underlyingFunction: (x: number) => number;
   /** The point of the curve at `t` (Manim `function`). */
   readonly function: (t: number) => Point;
-  /** `function` for many `t`, with the axes as they are now (`POINTS_NOW` of `NumberLine`).
-   * @internal */
+  /** `function` for many `t`, with the axes as they are now (`POINTS_NOW` of `NumberLine`). */
   readonly [POINTS_NOW]: () => (t: number) => Point;
   readonly tMin: number;
   readonly tMax: number;
 
-  /** @internal */
   constructor(
     handle: RawMobject,
     f: (x: number) => number,
@@ -626,7 +623,6 @@ export abstract class CoordinateSystem extends Mobject {
   /** The labels of `addCoordinates` (Manim `coordinate_labels`). */
   coordinateLabels: Mobject | undefined | null;
 
-  /** @internal */
   constructor(handle: RawMobject, opts: CoordinateSystemOptions) {
     super(handle);
     this.xRange = fullRange(opts.xRange ?? [-7, 7, 1]);
@@ -634,8 +630,7 @@ export abstract class CoordinateSystem extends Mobject {
     this.xLength = opts.xLength;
     this.yLength = opts.yLength;
   }
-  /** `coordsToPoint` for many coordinates, with the axes as they are now (`POINTS_NOW` of `NumberLine`).
-   * @internal */
+  /** `coordsToPoint` for many coordinates, with the axes as they are now (`POINTS_NOW` of `NumberLine`). */
   abstract [POINTS_NOW](): (x: number, y: number) => Point;
   /** The point of the coordinates `(x, y)` (Manim `coords_to_point`). */
   coordsToPoint(x: number, y: number): Point {
@@ -1259,7 +1254,6 @@ export class AxesMobject extends CoordinateSystem {
   /** The y axis (Manim `y_axis`). */
   yAxis: NumberLineMobject;
 
-  /** @internal */
   constructor(handle: RawMobject, axes: [NumberLineMobject, NumberLineMobject], opts: CoordinateSystemOptions) {
     super(handle, opts);
     [this.xAxis, this.yAxis] = axes;
@@ -1277,7 +1271,6 @@ export class AxesMobject extends CoordinateSystem {
   override getYAxis(): NumberLineMobject {
     return this.yAxis;
   }
-  /** @internal */
   override [POINTS_NOW](): (x: number, y: number) => Point {
     const [xPoint, yPoint] = [this.xAxis[POINTS_NOW](), this.yAxis[POINTS_NOW]()];
     const origin = xPoint(this.xAxis.scaling.function(originShift(this.xRange)));
@@ -1636,7 +1629,6 @@ function fraction(x: number, max: number): [number, number] {
 export class PolarPlaneMobject extends AxesMobject {
   readonly #p: PolarSettings;
 
-  /** @internal */
   constructor(
     handle: RawMobject,
     axes: [NumberLineMobject, NumberLineMobject],
@@ -1739,7 +1731,7 @@ export class PolarPlaneMobject extends AxesMobject {
   }
 }
 
-type PolarSettings = Required<
+export type PolarSettings = Required<
   Pick<
     PolarPlaneOptions,
     | "azimuthStep"

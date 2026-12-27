@@ -40,22 +40,7 @@ export {
   resolveVideo,
   resolveVideos,
 } from "./video.ts";
-export type {
-  AulaLibraryFields,
-  AulaPlaylistFields,
-  AulaVideoFields,
-  AulaVideoFieldsOf,
-  FontFile,
-  LazyVideo,
-  Music,
-  ResolvedMusic,
-  ResolvedRoot,
-  ResolvedPlaylist,
-  ResolvedVideo,
-  VideoInputs,
-} from "./video.ts";
 export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
-export type { Lazy } from "./thumbnail.ts";
 export {
   checkChapter,
   checkFonts,
@@ -68,133 +53,36 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
-export type { RunCapabilities } from "./run-engine.ts";
-export type {
-  Either,
-  Assets,
-  AssetsCapability,
-  CoreModule,
-  EngineClient,
-  FileUrl,
-  Glyph,
-  Highlight,
-  HighlightCapability,
-  HighlightedCode,
-  SourceCode,
-  RunStorage,
-  RunStorageCapability,
-  LazyScope,
-  PinnedFile,
-  SceneFile,
-  ScenePicture,
-  TexCapability,
-  TexClient,
-} from "aula-engine";
-export type { Asset } from "aula-engine";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";
-export type { NarrationLanguage } from "aula-engine";
-export type {
-  AutoZoomOptions,
-  Camera,
-  CameraAreaSettings,
-  CameraEffectAnimate,
-  CameraEffectAnimation,
-  CameraFocus,
-  CameraFocusSettings,
-  CameraFrame,
-  CameraFrameAnimation,
-  CameraLight,
-  CameraLightSettings,
-  FrameSize,
-  ZoomedCamera,
-  ZoomedDisplayMobject,
-  Card,
-  AulaChapterFields,
-  ChapterRun,
-  Heading,
-  AmbientMotion,
-  ParagraphOptions,
-  OpenMove,
-  Leaf,
-  Pronounce,
-  SceneRun,
-  Untimed,
-  EmbedOptions,
-  TimelineItem,
-  TimelineItemData,
-  SayTimelineItem,
-  ITEM,
-  PRONOUNCE,
-  SAY,
-} from "./engine.ts";
-export type {
-  ChapterFacts,
-  Hooks,
-  NoOptions,
-  Notes,
-  ObjectFact,
-  OptionsOf,
-  ParagraphFacts,
-  Report,
-  Rule,
-  RuleOptions,
-  RuleOptionsOf,
-  RuleSetting,
-  RuleSeverity,
-  Stage,
-  TimedChapter,
-  VideoFacts,
-} from "./rules.ts";
-export type {
-  ArrowFact,
-  CameraFact,
-  PictureFact,
-  SceneWeight,
-  LineWeight,
-  RegionFact,
-  ProjectFacts,
-  ProjectFile,
-  ProjectImport,
-  ProjectModule,
-  ProjectVideo,
-  Rect,
-  TextFact,
-  TimedMove,
-  TimedParagraph,
-} from "aula-engine";
 export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
-export type { ChapterResult, Host, StackFrame } from "aula-engine";
-export type {
-  ChapterClip,
-  ChapterText,
-  CuePlace,
-  Diagnostic,
-  DrawnTimeline,
-  Embed,
-  EmbedKind,
-  Frame,
-  MediaSource,
-  Move,
-  Narration,
-  NarrationCue,
-  NarrationSentence,
-  NarrationWord,
-  Note,
-  Pace,
-  PaceParagraph,
-  PaceStretch,
-  ParagraphText,
-  ParagraphView,
-  Piece,
-  Related,
-  Say,
-  SayPart,
-  Severity,
-  Still,
-  StillEmbed,
-} from "aula-engine";
-export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
-export type { Lexicon, Reading } from "aula-engine";
 export { checkThemePart, themePartProblems } from "./theme.ts";
-export type { Captions, Theme, ThemePart, Track } from "./theme.ts";
+
+// All the types, also those of aula-engine. A new type needs no line here: only a new module does. When two
+// modules have a type with the same name, the compiler reports it: give one of them another name.
+export type * from "./animations.ts";
+export type * from "./braces.ts";
+export type * from "./card.ts";
+export type * from "./chapter-run.ts";
+export type * from "./colors.ts";
+export type * from "./engine.ts";
+export type * from "./geometry.ts";
+export type * from "./graph.ts";
+export type * from "./graphing.ts";
+export type * from "./logo.ts";
+export type * from "./mobjects.ts";
+export type * from "./pointcloud.ts";
+export type * from "./rates.ts";
+export type * from "./rules.ts";
+export type * from "./run-engine.ts";
+export type * from "./tables.ts";
+export type * from "./text-layouts.ts";
+export type * from "./theme.ts";
+export type * from "./thumbnail.ts";
+export type * from "./utils.ts";
+export type * from "./vector-field.ts";
+export type * from "./video.ts";
+export type * from "aula-engine/types";
+// aula-engine has a value with the name of this type, and pointcloud.ts has a function with the name of the type `Point`.
+export type { Lazy } from "./thumbnail.ts";
+export type { Point } from "aula-engine/types";

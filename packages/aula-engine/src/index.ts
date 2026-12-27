@@ -12,112 +12,14 @@ export {
   ownModule,
   resolveAsset,
 } from "./asset.ts";
-export type { Asset, AssetPlace, AssetUse, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
 export { AulaError, Problems, fault, parseJson, settled } from "./errors.ts";
-export type { Either } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
-export type { Listing, Playlist, Video } from "./site.ts";
-export type {
-  Animation,
-  Chapter,
-  Mobject,
-  Tracker,
-  ArrowFact,
-  CameraFact,
-  CapStyle,
-  CaptionBlock,
-  ChapterClip,
-  CuePlace,
-  DrawnTimeline,
-  ClipFile,
-  FaceStyle,
-  FontDefaults,
-  Glyph,
-  GraphLayout,
-  JointType,
-  LoadedFont,
-  Narration,
-  HighlightedCode,
-  NarrationCue,
-  NarrationSentence,
-  NarrationWord,
-  NumberSettings,
-  Pace,
-  Piece,
-  PaceParagraph,
-  PaceStretch,
-  ParagraphView,
-  PictureFact,
-  Rate,
-  RateName,
-  CameraEffect,
-  CameraEffectChange,
-  Rect,
-  RegionFact,
-  Result,
-  RoleFont,
-  SayPart,
-  StageFacts,
-  Still,
-  StillEmbed,
-  TextFact,
-  TextRole,
-  TextSlant,
-  TimedMove,
-  TimedParagraph,
-  TimedVideo,
-  Time,
-  VideoChapter,
-  VideoClip,
-} from "./generated/interfaces/aula-engine-engine.js";
-export type {
-  ChapterText,
-  Color,
-  Diagnostic,
-  Embed,
-  EmbedKind,
-  Frame,
-  Location,
-  Move,
-  Note,
-  ParagraphText,
-  Point,
-  Related,
-  Say,
-  Severity,
-} from "./generated/interfaces/aula-engine-types.js";
 export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
-export type { Lexicon, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
-export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
-export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export { getEngine, getEngineMemoized } from "./load.ts";
-export type { CoreModule, EngineClient } from "./load.ts";
-export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
-export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
-export type {
-  ChapterDrawn,
-  ListedProject,
-  LoadedVideo,
-  LoadStep,
-  SceneDrawn,
-  PreviewDrawn,
-  ProjectStep,
-  ProjectFacts,
-  ProjectFile,
-  ProjectImport,
-  ProjectModule,
-  ProjectVideo,
-  RuleFindings,
-  RulesStep,
-  ThumbnailDrawn,
-} from "./generated/check.ts";
-export type { ViewName } from "./generated/interfaces/aula-engine-site.js";
-export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
-export type { BedMix, HostedFile, NarrationLanguage, PinnedFile, SiteList } from "./generated/site.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
@@ -132,18 +34,8 @@ export {
   propertyOf,
   stackFrames,
 } from "./run.ts";
-export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
-export type { VideoPiece } from "./saved-video.ts";
-export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export { readScene } from "./scene.ts";
-export type {
-  LineWeight,
-  SceneFile,
-  SceneLayer,
-  ScenePicture,
-  SceneWeight,
-} from "./generated/interfaces/aula-engine-engine.js";
 export {
   BLACK,
   CLIP_TYPES,
@@ -178,6 +70,6 @@ export {
   WHITE,
 } from "./generated/constants.ts";
 export { getTexMemoized, texClientOf } from "./tex.ts";
-export type { TexCapability, TexClient } from "./tex.ts";
 export { estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
+export type * from "./types.ts";

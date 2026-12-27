@@ -39,7 +39,7 @@ import { problemOf, type SavedTimeline, savedTimeline, SavedVideo, stage } from 
 export const { OP } = engineConstants;
 
 /** One picture of a scene: its size in pixels. */
-interface PictureInfo {
+export interface PictureInfo {
   width: number;
   height: number;
 }
@@ -226,7 +226,7 @@ export class SceneSampler implements Disposable {
     geometryLength: 0,
   };
 
-  /** @internal Made by `SamplerModule.load`. */
+  /** Made by `SamplerModule.load`. */
   constructor(exports: SamplerExports, handle: number, pictures: readonly ScenePicture[]) {
     this.#exports = exports;
     this.#handle = handle;

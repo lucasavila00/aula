@@ -3,7 +3,7 @@
 // circle, so they are the same on every run.
 import { engine } from "./run-engine.ts";
 import { type ShapeStyle, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
-import type { Color, GraphLayout, Point, Mobject as RawMobject } from "aula-engine";
+import type { Color, GraphLayout, Point, RawMobject } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
 
 /** A vertex name. */
@@ -187,7 +187,6 @@ export class GraphMobject extends Mobject {
 
   /** Sets up a new graph: the defaults, the vertices, the layout and the edges (Manim
    * `GenericGraph.__init__`). */
-  /** @internal */
   constructor(
     handle: RawMobject,
     vertices: readonly Vertex[],

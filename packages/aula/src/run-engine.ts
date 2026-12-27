@@ -23,14 +23,14 @@ export type RunCapabilities = Capabilities<
 >;
 
 /** One pass over the code of a chapter or of a thumbnail. */
-interface Pass {
+export interface Pass {
   /** The numbers of `randomColor` (seed 0): each pass has its own, so a chapter gets the same colours with and without
    * the other chapters. */
   readonly random: SeededRandom;
 }
 
 /** The open run: its bag, its engine, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
-interface OpenRun {
+export interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
   pass: Pass | undefined | null;

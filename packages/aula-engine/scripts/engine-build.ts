@@ -377,6 +377,27 @@ function cargo(args: string[], what: string): void {
   if (run.status !== 0) throw new Error(`cargo could not ${what} (see the errors above)`);
 }
 
+/** `generated/component-types.ts`: the types that the interfaces of the component declare, with no function. The
+ * functions have the names of functions of `@beff/aula` (`ink`, `polyline`). A resource is a class: it gets `Raw`
+ * before its name, because `@beff/aula` has a class with the same name on it (`Mobject`, `Animation`). */
+function componentTypesSource(interfaces: ReadonlyMap<string, string>): string {
+  const lines = [...interfaces].flatMap(([file, text]) => {
+    const names = [...text.matchAll(/^export (class|interface|type) (\w+)\b(?! = import\()/gm)].map(
+      ([, kind, name = ""]) => (kind === "class" ? `${name} as Raw${name}` : name),
+    );
+    return names.length === 0
+      ? []
+      : [`export type { ${names.join(", ")} } from "./${file.replace(/\.d\.ts$/, ".js")}";`];
+  });
+  return [
+    "// Written by scripts/engine-build.ts from the declarations of the engine component.",
+    "// Do not edit: `pnpm build:engine` replaces it.",
+    "",
+    ...lines,
+    "",
+  ].join("\n");
+}
+
 /** Builds the engine component and its JS bindings. */
 async function buildEngine(): Promise<void> {
   // jco is a development dependency: only a checkout builds the component. The cache key of the
@@ -410,6 +431,7 @@ async function buildEngine(): Promise<void> {
     runtimeProfile: "checked",
   });
   rmSync(ENGINE, { recursive: true, force: true });
+  const interfaces = new Map<string, string>();
   for (const [name, bytes] of Object.entries(files)) {
     const path = join(ENGINE, name);
     mkdirSync(dirname(path), { recursive: true });
@@ -421,11 +443,14 @@ async function buildEngine(): Promise<void> {
         .replace(/^"use components";\r?\n/, "");
       writeFileSync(path, name === "aula.js" ? editGlue(text) : text);
     } else if (name.endsWith(".d.ts")) {
-      writeFileSync(path, widenOptions(Buffer.from(bytes).toString("utf8")));
+      const text = widenOptions(Buffer.from(bytes).toString("utf8"));
+      writeFileSync(path, text);
+      if (name.startsWith("interfaces/")) interfaces.set(name, text);
     } else {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
   }
+  writeFileSync(join(ENGINE, "component-types.ts"), componentTypesSource(interfaces));
 }
 
 /** Builds each core module into the engine's folder (after the engine, which clears that folder), and its TypeScript

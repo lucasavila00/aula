@@ -14,7 +14,7 @@ import type {
   ArrowFact,
   CameraFact,
   Rect,
-  Chapter as RawChapter,
+  RawChapter,
   Pace,
   PictureFact,
   RegionFact,
@@ -355,7 +355,6 @@ export class OrderRules {
   readonly #handle: RawChapter;
   readonly #plays: boolean;
 
-  /** @internal */
   constructor(
     rules: Readonly<Record<string, Rule>>,
     handle: RawChapter,

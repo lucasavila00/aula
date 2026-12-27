@@ -6,10 +6,10 @@
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist",
-    "stripInternal": true,
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "aula-engine": ["../aula-engine/dist/index.d.ts"]
+      "aula-engine": ["../aula-engine/dist/index.d.ts"],
+      "aula-engine/types": ["../aula-engine/dist/types.d.ts"]
     }
   },
   "include": ["src/*.ts"],
