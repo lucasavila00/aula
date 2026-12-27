@@ -1,6 +1,6 @@
 //! What a check takes and gives.
 
-use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
+use aula_contract::{ItemKind, NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::Cue;
 use aula_narration::unclear::{UnclearKind, UnclearWord};
@@ -382,20 +382,9 @@ pub struct SnapshotLook {
     /// Its notice.
     pub notice: Option<String>,
     /// The captions of its theme.
-    pub captions: SnapshotCaptions,
+    pub captions: ThemeCaptions,
     /// Its music.
     pub music: Option<SnapshotMusic>,
-}
-
-/// The captions of a theme (`theme.captions`).
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct SnapshotCaptions {
-    /// Whether they are on.
-    pub on: bool,
-    /// Their size.
-    pub size: CaptionSize,
-    /// Their colours.
-    pub colors: CaptionColors,
 }
 
 /// The music of a video.

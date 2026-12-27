@@ -1,5 +1,4 @@
-//! The files of a site: the list of every file of `aula build`, with its media type
-//! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
+//! The files of a site: the list of every file of `aula build`, with where its bytes come from, and the HTML of each page. The shell reads the built page, gives
 //! it here with what its project says, and writes each file of the list.
 //!
 //! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
@@ -35,13 +34,11 @@ pub enum SiteContent {
     Saved(String),
 }
 
-/// A file of a site: its path from the site root, its media type and its content.
+/// A file of a site: its path from the site root and its content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteFile {
     /// The path from the site root, the ids as written.
     pub path: String,
-    /// The media type that a server sends.
-    pub content_type: String,
     /// Its content.
     pub content: SiteContent,
 }
@@ -319,19 +316,6 @@ pub struct PageData {
     pub videos: BTreeMap<String, Value>,
 }
 
-/// What the data of a page is made from (`page_data`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PlayerPageData {
-    /// The URL of the site list, from the site root or absolute.
-    pub list: String,
-    /// The language of the page.
-    pub language: NarrationLanguage,
-    /// The weight file of the voice that the browser speaks. None: the page is prebuilt.
-    pub live: Option<HostedFile>,
-    /// The `player` of each video, by its id.
-    pub videos: BTreeMap<String, Value>,
-}
-
 /// The version of the site of a page: a hash of the template `template` of its player, which names
 /// the files of the player, and of the URL `list` of its site list, whose name is the hash of a
 /// text that names each file of the site. The player compares it with the server (ADR 43).
@@ -353,7 +337,7 @@ fn without(template: &str, start: &str) -> Result<String, Diagnostic> {
 }
 
 /// The loading screen of `page`: the skeleton of its view.
-fn loading_screen(page: &PlayerPage) -> &'static str {
+fn loading_screen(page: &HtmlPage<'_>) -> &'static str {
     match &page.video {
         None => "list",
         Some((_, View::Video)) => "video",
@@ -362,64 +346,43 @@ fn loading_screen(page: &PlayerPage) -> &'static str {
     }
 }
 
-/// The JSON of the `PageData` of `page`, for a page of the template `template`.
-fn page_data(page: &PlayerPage, template: &str) -> String {
-    let data = &page.data;
-    json(&PageData {
-        list: data.list.clone(),
-        language: data.language,
-        live: data.live.clone(),
-        version: site_version(template, &data.list),
-        files: MIX_FOLDER.to_owned(),
-        videos: data.videos.clone(),
-    })
+/// A page of a site: its path, its title, the video that it plays with its view (its root element has
+/// `VIDEO_PAGE_MARK`; none: a page of the list), its `<base href>`, which is the site root, and the tags of its head
+/// after the title.
+struct HtmlPage<'a> {
+    path: &'a str,
+    title: &'a str,
+    video: Option<(&'a str, View)>,
+    base: Option<&'a str>,
+    head: String,
 }
 
-/// A page of a player: its title, the video that it plays, its base (none: no `<base href>`),
-/// the tags of its head after the title and its data.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PlayerPage {
-    /// The title of the page.
-    pub title: String,
-    /// The id of the video that the page plays, and the view that it shows: its root element has `VIDEO_PAGE_MARK`.
-    /// None: a page of the list.
-    pub video: Option<(String, View)>,
-    /// The `<base href>` of the page: the site root.
-    pub base: Option<String>,
-    /// The tags of the head after the title.
-    pub head: String,
-    /// The data of the page.
-    pub data: PlayerPageData,
-}
-
-/// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
+/// The HTML of `page` with the data `data`: the template `template` (the `index.html` of a player, with its slots
 /// `{{aula:<name>}}`) with every slot filled. `aula build` writes each page of a static host
 /// with it. Only a page whose browser speaks has the `VOICE_SCRIPT`. Each
 /// page has one loading screen (`loading_screen`). An error
 /// when the template is not one of this version.
-fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
-    let data = page_data(page, template);
+fn player_page(template: &str, page: &HtmlPage<'_>, data: &PageData) -> Result<String, Diagnostic> {
     let mut html = template.to_owned();
-    if page.data.live.is_none() {
+    if data.live.is_none() {
         html = without(&html, VOICE_SCRIPT)?;
     }
     let shown = loading_screen(page);
     for screen in SCREENS.into_iter().filter(|screen| *screen != shown) {
         html = without(&html, &format!("<section id=\"splash\" data-aula-screen=\"{screen}\">"))?;
     }
-    Ok(Template::new(&html, &data)?.page(
-        page.data.language.tag(),
-        &page.title,
+    Ok(Template::new(&html, &json(data))?.page(
+        data.language.tag(),
+        page.title,
         page.video.is_some(),
-        page.base.as_deref(),
+        page.base,
         &page.head,
     ))
 }
 
-/// A file of a site at `path`, with the media type of its extension.
+/// A file of a site at `path`.
 fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
-    let path = path.into();
-    SiteFile { content_type: content_type(&path).to_owned(), path, content }
+    SiteFile { path: path.into(), content }
 }
 
 /// A view of a video: a page of the site that shows it.
@@ -486,16 +449,6 @@ fn listed_playlists(
             })
         })
         .collect()
-}
-
-/// A page of a site before the site list has its name: its path, its title, the video that it
-/// plays with its view, its base and the tags of its head after the title.
-struct HtmlPage<'a> {
-    path: &'a str,
-    title: &'a str,
-    video: Option<(&'a str, View)>,
-    base: Option<&'a str>,
-    head: String,
 }
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) and the files `player_files` of
@@ -615,18 +568,16 @@ pub fn site_files(
     });
     let list_file = list_name(&list);
     files.push(file(list_file.as_str(), SiteContent::Text(list)));
-    let data = PlayerPageData { list: list_file, language, live, videos: options.saved.players() };
+    let data = PageData {
+        version: site_version(page, &list_file),
+        list: list_file,
+        language,
+        live,
+        files: MIX_FOLDER.to_owned(),
+        videos: options.saved.players(),
+    };
     for one in pages {
-        let html = player_page(
-            page,
-            &PlayerPage {
-                title: one.title.to_owned(),
-                video: one.video.map(|(video, view)| (video.to_owned(), view)),
-                base: one.base.map(str::to_owned),
-                head: one.head,
-                data: data.clone(),
-            },
-        )?;
+        let html = player_page(page, &one, &data)?;
         files.push(file(one.path, SiteContent::Text(html)));
     }
     Ok(files)
@@ -709,16 +660,6 @@ mod tests {
         "    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
 
-    fn live() -> HostedFile {
-        HostedFile {
-            path: "ab/w".into(),
-            url: "https://host.example/w".into(),
-            key: "w".into(),
-            bytes: 3,
-            sha256: "ab".into(),
-        }
-    }
-
     fn video(id: &str, full: bool) -> SiteSourceVideo {
         SiteSourceVideo {
             id: id.into(),
@@ -796,7 +737,7 @@ mod tests {
         out
     }
 
-    /// One line for each file: its path, its media type and the kind of its content.
+    /// One line for each file: its path and the kind of its content.
     fn listing(files: &[SiteFile]) -> String {
         files
             .iter()
@@ -807,7 +748,7 @@ mod tests {
                     SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
                     SiteContent::Saved(name) => format!("saved {name}"),
                 };
-                format!("{} | {} | {kind}\n", file.path, file.content_type)
+                format!("{} | {kind}\n", file.path)
             })
             .collect()
     }
@@ -853,24 +794,24 @@ mod tests {
         assert_eq!(
             masked(&listing(&files)),
             concat!(
-                "aula-npm/assets/index-<hash>.js | text/javascript | page aula-npm/assets/index-<hash>.js\n",
-                "llms.txt | text/plain; charset=utf-8 | text\n",
-                "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
-                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
-                "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
-                "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
-                "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
-                "aula-mix/ab | application/octet-stream | saved ab\n",
-                "aula-mix/cd.svg | image/svg+xml | saved cd.svg\n",
-                "aula-mix/ef.png | image/png | saved ef.png\n",
-                "site-<hash>.json | application/json | text\n",
-                "index.html | text/html; charset=utf-8 | text\n",
-                "start-here/index.html | text/html; charset=utf-8 | text\n",
-                "start-here/article/index.html | text/html; charset=utf-8 | text\n",
-                "start-here/slides/index.html | text/html; charset=utf-8 | text\n",
-                "next/index.html | text/html; charset=utf-8 | text\n",
-                "next/article/index.html | text/html; charset=utf-8 | text\n",
-                "next/slides/index.html | text/html; charset=utf-8 | text\n",
+                "aula-npm/assets/index-<hash>.js | page aula-npm/assets/index-<hash>.js\n",
+                "llms.txt | text\n",
+                "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
+                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
+                "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
+                "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
+                "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
+                "aula-mix/ab | saved ab\n",
+                "aula-mix/cd.svg | saved cd.svg\n",
+                "aula-mix/ef.png | saved ef.png\n",
+                "site-<hash>.json | text\n",
+                "index.html | text\n",
+                "start-here/index.html | text\n",
+                "start-here/article/index.html | text\n",
+                "start-here/slides/index.html | text\n",
+                "next/index.html | text\n",
+                "next/article/index.html | text\n",
+                "next/slides/index.html | text\n",
             )
         );
         assert_eq!(
@@ -927,47 +868,28 @@ mod tests {
     }
 
     #[test]
-    fn a_player_page_fills_every_slot() {
-        let page = PlayerPage {
-            title: "Finance".into(),
-            video: None,
-            base: Some("/players/0.34.0/".into()),
-            head: String::new(),
-            data: PlayerPageData {
-                list: "/v/k3j9/site.json".into(),
-                language: NarrationLanguage::En,
-                live: Some(live()),
-                videos: saved().players(),
-            },
-        };
-        let html = player_page(PAGE, &page).unwrap();
-        assert!(!html.contains("{{aula:"), "{html}");
-        assert!(html.contains("<base href=\"/players/0.34.0/\" />"), "{html}");
-        assert!(html.contains("{\"list\":\"/v/k3j9/site.json\","), "{html}");
+    fn a_page_has_its_base() {
+        let options = SiteFilesOptions { base: Some("/players/".into()), ..options() };
+        let videos = [video("start-here", false)];
+        let files = site_files(&videos, &source(), PAGE, &player_files(), &options).unwrap();
+        for page in ["index.html", "start-here/article/index.html"] {
+            let html = text(&files, page);
+            assert!(!html.contains("{{aula:"), "{html}");
+            assert!(html.contains("<base href=\"/players/\" />"), "{html}");
+        }
     }
 
     #[test]
     fn a_page_has_the_skeleton_of_its_view() {
-        for (view, name) in [
-            (None, "list"),
-            (Some(View::Video), "video"),
-            (Some(View::Article), "article"),
-            (Some(View::Slides), "slides"),
+        let videos = [video("start-here", false), video("next", false)];
+        let files = site_files(&videos, &source(), PAGE, &player_files(), &options()).unwrap();
+        for (page, name) in [
+            ("index.html", "list"),
+            ("next/index.html", "video"),
+            ("next/article/index.html", "article"),
+            ("next/slides/index.html", "slides"),
         ] {
-            let page = PlayerPage {
-                title: "A".into(),
-                video: view.map(|view| ("a".into(), view)),
-                base: None,
-                head: String::new(),
-                data: PlayerPageData {
-                    list: "site-1.json".into(),
-                    language: NarrationLanguage::En,
-                    live: None,
-                    videos: saved().players(),
-                },
-            };
-            let html = player_page(PAGE, &page).unwrap();
-            let screens = html.split("data-aula-screen=\"").skip(1);
+            let screens = text(&files, page).split("data-aula-screen=\"").skip(1);
             let screens: Vec<_> = screens.map(|rest| rest.split('"').next().unwrap()).collect();
             assert_eq!(screens, [name]);
         }
@@ -975,25 +897,16 @@ mod tests {
 
     #[test]
     fn the_version_of_a_page_is_of_its_player_and_its_list() {
-        let page = |list: &str, title: &str| PlayerPage {
-            title: title.into(),
-            video: None,
-            base: None,
-            head: String::new(),
-            data: PlayerPageData {
-                list: list.into(),
-                language: NarrationLanguage::En,
-                live: Some(live()),
-                videos: saved().players(),
-            },
+        let version = |template: &str, videos: &[SiteSourceVideo], page: &str| {
+            let files =
+                site_files(videos, &source(), template, &player_files(), &options()).unwrap();
+            text(&files, page).split("\"version\":").nth(1).unwrap()[..66].to_owned()
         };
-        let version = |template: &str, list: &str, title: &str| {
-            let html = player_page(template, &page(list, title)).unwrap();
-            html.split("\"version\":").nth(1).unwrap()[..66].to_owned()
-        };
-        let first = version(PAGE, "site-1.json", "A");
-        assert_eq!(first, version(PAGE, "site-1.json", "B"));
-        assert_ne!(first, version(PAGE, "site-2.json", "A"));
-        assert_ne!(first, version(&PAGE.replace("</body>", " </body>"), "site-1.json", "A"));
+        let videos = [video("start-here", false), video("next", false)];
+        let first = version(PAGE, &videos, "index.html");
+        assert_eq!(first, version(PAGE, &videos, "next/index.html"));
+        assert_ne!(first, version(PAGE, &videos[..1], "index.html"));
+        let other = PAGE.replace("</body>", " </body>");
+        assert_ne!(first, version(&other, &videos, "index.html"));
     }
 }

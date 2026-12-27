@@ -322,7 +322,7 @@ async fn ranged(
 }
 
 /// The bytes of `object` as an answer: a stream.
-fn body(Object { size, body }: Object) -> Response {
+pub fn body(Object { size, body }: Object) -> Response {
     let mut answer = Body::from_stream(ReaderStream::new(body.into_async_read())).into_response();
     put(&mut answer, [(header::CONTENT_LENGTH, HeaderValue::from(size))]);
     answer

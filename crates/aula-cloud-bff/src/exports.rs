@@ -1,0 +1,353 @@
+//! The MP4 files of the videos: the requests of people and agents, and the state of each one. Each function only writes rows,
+//! and the queue of the git + build server makes the files. `docs/contracts/stored-data.md` has the table `exports`.
+
+use aula_cloud_contract::{BuildState, Captions, DownloadState, DownloadsQuery, PageAfter};
+use aula_cloud_store::activity::{Action, Actor, OnExport, record};
+use aula_cloud_store::exports::ExportId;
+use aula_cloud_store::iso;
+use aula_cloud_store::jobs::{self, JobId, JobKind, tell_end};
+use aula_cloud_store::log::{self, Log, QUEUE};
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
+use aula_cloud_store::records::{Build, StateColumn};
+use aula_contract::{Finding, SiteVideo};
+use chrono::{DateTime, Utc};
+
+use crate::answer::Failure;
+use crate::pages::downloads::file_href;
+use crate::paging::{Asked, asked, page_after};
+use crate::server::Server;
+
+/// The most files of a page of their list.
+const EXPORTS_OF_PAGE: usize = 20;
+
+/// The options of a file.
+pub struct Options {
+    /// The id of the voice.
+    pub narrator: String,
+    /// The lines of the picture.
+    pub height: i64,
+    /// The frames of a second.
+    pub fps: i64,
+    pub captions: Captions,
+}
+
+impl Options {
+    /// The options for a person: `George, 1080p, 60 fps`.
+    pub fn text(&self) -> String {
+        let Self { narrator, height, fps, captions } = self;
+        let captions = match captions {
+            Captions::Track => "",
+            Captions::Picture => ", captions in the picture",
+            Captions::Off => ", no captions",
+        };
+        format!("{}, {height}p, {fps} fps{captions}", voice_name(narrator))
+    }
+}
+
+/// The name of the voice `aula/george` for a person: `George`.
+fn voice_name(id: &str) -> String {
+    let name = id.rsplit('/').next().unwrap_or(id);
+    let mut letters = name.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+}
+
+/// A size for a person: `84 MB`, or `0.4 MB` for a small file.
+pub fn size_text(bytes: i64) -> String {
+    // The smallest size is 0.1 MB.
+    let tenths = (bytes / 100_000).max(1);
+    if tenths < 100 {
+        format!("{}.{} MB", tenths / 10, tenths % 10)
+    } else {
+        format!("{} MB", bytes / 1_000_000)
+    }
+}
+
+/// A row of `exports`, and that of its job.
+pub struct Export {
+    pub id: ExportId,
+    job: JobId,
+    pub project: ProjectId,
+    /// The id of the video.
+    pub video: String,
+    pub commit: String,
+    /// `v12`, or the name of the draft.
+    pub version: String,
+    /// The hash of the site file of its build.
+    pub site: String,
+    pub options: Options,
+    state: BuildState,
+    place: Option<i64>,
+    percent: Option<i64>,
+    error: Option<String>,
+    /// The email of the person who asked for it.
+    pub person: String,
+    /// The column `platform`.
+    pub platform: String,
+    pub asked_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub ended_at: Option<DateTime<Utc>>,
+    stopped_by: Option<String>,
+    /// The bytes of the file, and the end of its time.
+    pub made: Option<(i64, DateTime<Utc>)>,
+}
+
+/// The exports of the end of a query. The column `place` has the order of `take` of the queue.
+macro_rules! exports {
+    ($end:literal $(, $value:expr)* $(,)?) => {
+        sqlx::query!(
+            r#"SELECT exports.id AS "id: ExportId", exports.job AS "job: JobId", jobs.project AS "project: ProjectId", video,
+                 builds."commit", COALESCE(
+                   (SELECT 'v' || number FROM versions WHERE versions.project = jobs.project
+                     AND versions."commit" = builds."commit" AND builds.branch = 'main'),
+                   (SELECT name FROM drafts WHERE drafts.project = jobs.project AND drafts.branch = builds.branch),
+                   builds.branch) AS "version!", site AS "site!", narrator, height, fps, captions,
+                 state AS "state: StateColumn",
+                 CASE WHEN state = 'queued' THEN (SELECT place FROM (
+                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
+                   FROM jobs WHERE state = 'queued'
+                 ) AS waiting WHERE waiting.id = jobs.id) END AS place, percent, error,
+                 (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
+                 platform, asked_at, started_at, ended_at,
+                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by, size, expires_at
+               FROM exports JOIN jobs ON jobs.id = exports.job JOIN builds ON builds.job = exports.build "# + $end
+            $(, $value)*
+        )
+        .map(|row| Export {
+            id: row.id,
+            job: row.job,
+            project: row.project,
+            video: row.video,
+            commit: row.commit,
+            version: row.version,
+            site: row.site,
+            options: Options {
+                narrator: row.narrator,
+                height: row.height,
+                fps: row.fps,
+                captions: captions_of(&row.captions),
+            },
+            state: row.state.into(),
+            place: row.place,
+            percent: row.percent,
+            error: row.error,
+            person: row.person,
+            platform: row.platform,
+            asked_at: row.asked_at,
+            started_at: row.started_at,
+            ended_at: row.ended_at,
+            stopped_by: row.stopped_by,
+            made: row.size.zip(row.expires_at),
+        })
+    };
+}
+
+/// The text of the column `captions`.
+const fn column(captions: Captions) -> &'static str {
+    match captions {
+        Captions::Track => "track",
+        Captions::Picture => "picture",
+        Captions::Off => "off",
+    }
+}
+
+/// The captions of the column `captions`.
+fn captions_of(column: &str) -> Captions {
+    match column {
+        "picture" => Captions::Picture,
+        "off" => Captions::Off,
+        _ => Captions::Track,
+    }
+}
+
+impl Server {
+    /// Asks for the MP4 file of `video` of the build `build`, which passed: the id of the request.
+    pub async fn export(
+        &self,
+        project: &Unarchived<Project>,
+        build: &Build,
+        video: &SiteVideo,
+        options: &Options,
+        by: Actor<'_>,
+    ) -> Result<ExportId, Failure> {
+        let (id, job) = (ExportId::new(), JobId::of_export());
+        let Options { narrator, height, fps, captions } = options;
+        let mut change = self.store.database.begin().await?;
+        sqlx::query!(
+            "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at)
+             VALUES ($1, $2, $3, $4, $5, 'queued', now(), now())",
+            job.key(),
+            JobKind::Export as JobKind,
+            project.id.key(),
+            by.person.key(),
+            by.column(),
+        )
+        .execute(&mut *change)
+        .await?;
+        sqlx::query!(
+            "INSERT INTO exports (id, job, build, video, narrator, height, fps, captions, asked_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())",
+            id.as_str(),
+            job.key(),
+            build.id.key(),
+            video.id,
+            narrator,
+            height,
+            fps,
+            column(*captions),
+        )
+        .execute(&mut *change)
+        .await?;
+        let export = exports!("WHERE exports.id = $1", id.as_str()).fetch_one(&mut *change).await?;
+        let action = Action::ExportRequested(export.named(project, &video.title));
+        record(&mut change, by, &action).await?;
+        let mut log = Log::new();
+        log.step(QUEUE);
+        log::write(&mut change, &job, log.news().lines()).await?;
+        change.commit().await?;
+        Ok(id)
+    }
+
+    /// The export with the id `id` of any project.
+    pub async fn export_of(&self, id: &str) -> sqlx::Result<Option<Export>> {
+        exports!("WHERE exports.id = $1", id).fetch_optional(&self.store.database).await
+    }
+
+    /// The page at `cursor` of the exports of a project that `query` keeps, newest first, or why there is none.
+    pub async fn exports(
+        &self,
+        project: &ProjectId,
+        query: &DownloadsQuery,
+        cursor: Option<&str>,
+    ) -> Result<Result<PageAfter<Export>, String>, Failure> {
+        let (project, video, file) = (project.key(), query.video.as_deref(), query.file.as_deref());
+        let after = match asked::<String>(cursor) {
+            Ok(Asked::First) => None,
+            Ok(Asked::After(export)) => Some(export),
+            // The export that is right before that page. `None`: it is the first page.
+            Ok(Asked::Before(export)) => {
+                sqlx::query_scalar!(
+                    "SELECT exports.id FROM exports JOIN jobs ON jobs.id = job
+                     WHERE project = $1 AND ($2::TEXT IS NULL OR video = $2) AND ($3::TEXT IS NULL OR exports.id = $3)
+                       AND (asked_at, exports.id) > (SELECT asked_at, id FROM exports WHERE id = $4)
+                     ORDER BY asked_at, exports.id LIMIT 1 OFFSET $5",
+                    project,
+                    video,
+                    file,
+                    export,
+                    i64::try_from(EXPORTS_OF_PAGE)?,
+                )
+                .fetch_optional(&self.store.database)
+                .await?
+            }
+            Err(why) => return Ok(Err(why)),
+        };
+        let items = exports!(
+            "WHERE jobs.project = $1 AND ($2::TEXT IS NULL OR video = $2) AND ($3::TEXT IS NULL OR exports.id = $3)
+               AND ($4::TEXT IS NULL
+                 OR (asked_at, exports.id) < (SELECT asked_at, id FROM exports WHERE id = $4))
+             ORDER BY asked_at DESC, exports.id DESC LIMIT $5",
+            project,
+            video,
+            file,
+            after,
+            i64::try_from(EXPORTS_OF_PAGE + 1)?,
+        )
+        .fetch_all(&self.store.database)
+        .await?;
+        let key = |export: &Export| export.id.as_str().to_owned();
+        Ok(Ok(page_after(items, EXPORTS_OF_PAGE, after.as_ref(), key)))
+    }
+
+    /// The state of the file of `export`, which is of `project`.
+    pub async fn state_of(
+        &self,
+        project: &Project,
+        export: &Export,
+    ) -> Result<DownloadState, Failure> {
+        Ok(match export.state {
+            BuildState::Queued => DownloadState::Waits { place: export.place.unwrap_or(1) },
+            BuildState::Running => DownloadState::Runs { percent: export.percent },
+            BuildState::Passed => match export.made {
+                // The bucket deletes the file. The clock of the bucket is not the clock of the database.
+                Some((size, until))
+                    if until > Utc::now() && self.store.bucket.has(&export.id.file()).await? =>
+                {
+                    DownloadState::Ready {
+                        size: size_text(size),
+                        until: iso(until),
+                        href: file_href(&project.address, &export.id),
+                    }
+                }
+                _ => DownloadState::Expired,
+            },
+            BuildState::Failed | BuildState::Refused | BuildState::Stopped => {
+                DownloadState::Failed { error: export.failure().unwrap_or_default() }
+            }
+        })
+    }
+
+    /// The title of the video of `export`.
+    pub async fn title_of(&self, export: &Export) -> Result<String, Failure> {
+        let site = self.site(&export.site).await?;
+        let title = site.as_ref().and_then(|site| site.video(&export.video));
+        Ok(title.map_or_else(|| export.video.clone(), |video| video.title.clone()))
+    }
+
+    /// Stops the work on `export`, when it waits or runs.
+    pub async fn stop_export(&self, export: &Export, by: Actor<'_>) -> Result<(), Failure> {
+        let error = Finding::text("a person stopped the export");
+        let mut change = self.store.database.begin().await?;
+        if jobs::stop(&mut change, &export.job, by, &error.to_string()).await? {
+            let mut log = Log::open(&mut *change, &export.job).await?;
+            log.errors(&error.to_string());
+            log::write(&mut change, &export.job, log.news().lines()).await?;
+            change.commit().await?;
+            tell_end(JobKind::Export, &export.job, BuildState::Stopped, &[error], &[]);
+        }
+        Ok(())
+    }
+
+    /// Puts `export` at the top of the queue, when it waits.
+    pub async fn move_export_to_top(&self, export: &Export) -> Result<(), Failure> {
+        let mut change = self.store.database.begin().await?;
+        jobs::move_to_top(&mut change, &export.job).await?;
+        change.commit().await?;
+        Ok(())
+    }
+
+    /// Writes that `by` downloads the file of `export`, with `size` bytes.
+    pub async fn record_download(
+        &self,
+        project: &Project,
+        export: &Export,
+        size: i64,
+        by: Actor<'_>,
+    ) -> Result<(), Failure> {
+        let on = export.named(project, &self.title_of(export).await?);
+        let mut change = self.store.database.begin().await?;
+        record(&mut change, by, &Action::ExportDownloaded { on, size }).await?;
+        change.commit().await?;
+        Ok(())
+    }
+}
+
+impl Export {
+    /// Why the work ended with no file, in one line.
+    pub fn failure(&self) -> Option<String> {
+        let stopped = self.stopped_by.as_ref().map(|person| format!("stopped by {person}"));
+        stopped.or_else(|| self.error.clone())
+    }
+
+    /// The export in the activity, with the names that `project` and its video have now.
+    fn named(&self, project: &Project, title: &str) -> OnExport {
+        OnExport {
+            project: project.id.key().to_owned(),
+            project_name: project.name.clone(),
+            video: self.video.clone(),
+            video_title: title.to_owned(),
+            version: self.version.clone(),
+            options: self.options.text(),
+            export: self.id.as_str().to_owned(),
+        }
+    }
+}

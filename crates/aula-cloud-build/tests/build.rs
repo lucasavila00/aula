@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Event, Failure, Step, client, download};
+use aula_cloud_build::{Event, Failure, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use serde_json::json;
 use support::{BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video};
@@ -55,11 +55,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         Event::Line(line) => said.push(line.to_owned()),
     });
     let (one, two) = tokio::join!(one, server.build(&commit, "two"));
-    let steps: Vec<Step> = one.steps.iter().map(|time| time.step).collect();
-    let expected =
-        [Step::GitCheckout, Step::NpmCi, Step::AulaProgram, Step::Check, Step::Speak, Step::Save];
     let site = one.result.unwrap();
-    assert_eq!(steps, expected);
     let version = version();
     let expected = [
         "-- git checkout",

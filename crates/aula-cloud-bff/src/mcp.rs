@@ -9,15 +9,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_contract::{
-    BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT, MCP,
-    NarrationUrls, ProjectComments, Right, Visibility,
+    BuildErrors, BuildState, BuildWarnings, Captions, Comment, DoneBy, DownloadState, DraftThreads,
+    FilePath, GIT, MCP, NarrationUrls, ProjectComments, Right, Visibility,
 };
 use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
-    Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
+    Build, DraftRow, ShownBuild, VersionRow, build_name, current, open_threads,
 };
 use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
 use aula_contract::{ChangeState, ServerVoice, SiteVideo};
@@ -42,10 +42,12 @@ use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
 use crate::comments::{CommentText, Named, NewComment, paragraph, voice_of};
+use crate::exports::Options;
 use crate::git::remote;
 use crate::levels::Allowed;
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
+use crate::pages::downloads::download_href;
 use crate::pages::video::VideoAt;
 use crate::pages::view::Passed;
 use crate::paging::page;
@@ -147,6 +149,27 @@ struct WarningsInput {
     rule: Option<String>,
     /// The nextCursor of the answer before, with the same build, video and rule. With no cursor, the first page.
     cursor: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ExportInput {
+    /// The address of the project, as list gives it.
+    address: String,
+    /// The id of a file, as the first answer of export gave it: gives the state of that file, and asks for no new one. Give id alone with the address.
+    id: Option<String>,
+    /// For a new file: the id of the video, as list gives it.
+    video: Option<String>,
+    /// The whole id of the commit, as list gives it. With no commit, the published version.
+    commit: Option<String>,
+    /// The id of the voice: one of theme.narration.prebuiltVoices of the video. With no narrator, the first narrator of the video.
+    narrator: Option<String>,
+    /// The height of the picture: 1080 (default) or 720.
+    #[schemars(with = "Option<u32>")]
+    height: Option<Value>,
+    /// The frames of a second: 60 (default) or 30.
+    fps: Option<i64>,
+    /// The captions: track (default) is a track that the viewer turns on and off, picture is always in the picture, off is none.
+    captions: Option<Captions>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -276,6 +299,7 @@ impl ServerHandler for Tools {
             tool::<RetryInput>("retry", include_str!("mcp/retry.txt")),
             tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<BuildErrors>(),
             tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<BuildWarnings>(),
+            tool::<ExportInput>("export", include_str!("mcp/export.txt")),
             tool::<CommentsInput>("comments", include_str!("mcp/comments.txt")).with_output_schema::<ProjectComments>(),
             tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
             tool::<ThreadsInput>("threads", include_str!("mcp/threads.txt")).with_output_schema::<DraftThreads>(),
@@ -362,6 +386,10 @@ impl ServerHandler for Tools {
             },
             "warnings" => match read(input) {
                 Ok(input) => keep(self.warnings(person, input).await, "warnings", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
+            "export" => match read(input) {
+                Ok(input) => self.export(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "comments" => match read(input) {
@@ -769,6 +797,109 @@ impl Tools {
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
+    /// Asks for the MP4 file of a video, or gives the state of a file.
+    async fn export(&self, person: &Person, input: ExportInput) -> Answer {
+        let refused = |why: String| Ok(Err(format!("export refused: {why}")));
+        let ExportInput { address, id, video, commit, narrator, height, fps, captions } = input;
+        let video = match (id, video) {
+            (Some(id), None) => {
+                return match self.readable(person, &address).await? {
+                    Ok(project) => self.export_state(&project, &id).await,
+                    Err(reason) => refused(reason),
+                };
+            }
+            (None, Some(video)) => video,
+            _ => {
+                return refused(
+                    "give video for a new file, or id for the state of a file, one of the two"
+                        .to_owned(),
+                );
+            }
+        };
+        let height = match height_of(height.as_ref()) {
+            Ok(height) => height,
+            Err(why) => return Ok(Err(why)),
+        };
+        let fps = fps.unwrap_or(60);
+        if ![30, 60].contains(&fps) {
+            return refused(format!("fps is 30 or 60, not {fps}"));
+        }
+        let project = match self.unarchived(person, &address).await? {
+            Ok(project) => project,
+            Err(reason) => return refused(reason),
+        };
+        let commit = match commit {
+            Some(commit) => commit,
+            None => match self.server.latest(&project.id).await? {
+                Some(version) => version.commit.to_string(),
+                None => {
+                    return refused(format!(
+                        "{address} has no published version: give the commit of a draft, as list gives it"
+                    ));
+                }
+            },
+        };
+        let builds = self.server.store.builds_of(&project.id, &commit).await?;
+        let Some(passed) = self.server.passed(current(&builds)).await? else {
+            return refused(format!(
+                "{address}@{commit} has no build that passed: call list, and export it when it shows links"
+            ));
+        };
+        let Some(found) = passed.site.video(&video) else {
+            let videos: Vec<_> = passed.site.videos.iter().map(|video| &*video.id).collect();
+            return refused(format!(
+                "{address}@{commit} has no video {video}. Its videos: {}",
+                videos.join(", ")
+            ));
+        };
+        let narrator = narrator.unwrap_or_else(|| found.narrator.clone());
+        if !found.voices.contains(&narrator) {
+            return refused(format!(
+                "the video {video} has no audio of the voice {narrator}. Its voices: {}. To add one, change theme.narration.prebuiltVoices and push",
+                found.voices.join(", ")
+            ));
+        }
+        let captions = captions.unwrap_or(Captions::Track);
+        let options = Options { narrator, height, fps, captions };
+        let by = Actor::agent(&person.id);
+        let id = self.server.export(&project, &passed.build, found, &options, by).await?;
+        self.export_state(&project, id.as_str()).await
+    }
+
+    /// The state of the MP4 file `id` of a project, and what to do next.
+    async fn export_state(&self, project: &Project, id: &str) -> Answer {
+        let export = self.server.export_of(id).await?;
+        let Some(export) = export.filter(|export| export.project == project.id) else {
+            return Ok(Err(format!("export refused: {} has no file {id}", project.address)));
+        };
+        let title = self.server.title_of(&export).await?;
+        let of =
+            format!("the file {id} (\"{title}\", {}, {})", export.version, export.options.text());
+        let again = format!(
+            "For its state, call export after about 30 seconds with only the address {} and the id {id}.",
+            project.address
+        );
+        let link =
+            format!("{}{}", self.server.settings.app_url.url, download_href(&project.address, id));
+        Ok(match self.server.state_of(project, &export).await? {
+            DownloadState::Waits { place } => {
+                Ok(format!("waits: {of} has the place {place} in the queue. {again}\n{link}"))
+            }
+            DownloadState::Runs { percent } => {
+                let percent = percent.unwrap_or_default();
+                Ok(format!("runs, {percent}%: {of}. {again}\n{link}"))
+            }
+            DownloadState::Ready { size, until, .. } => Ok(format!(
+                "ready, {size}: {of}. Give the person this link. They sign in and download the file, until {} UTC.\n{link}",
+                until.replace('T', " ").get(..16).unwrap_or(&until)
+            )),
+            DownloadState::Expired => Err(format!(
+                "expired: {of} is not there any more. For a new one, call export with the video and no id."
+            )),
+            DownloadState::Failed { error } => Err(format!("failed: {of}: {error}")),
+        })
+    }
+
     /// A page of the open comments of a project.
     async fn comments(&self, person: &Person, input: CommentsInput) -> Answer<card::Told> {
         let project = match self.readable(person, &input.address).await? {
@@ -1094,6 +1225,21 @@ impl Tools {
              In aula.json of the project, set \"cloud\": \"{app}\": aula then downloads its files from this app."
         )?;
         Ok(Ok(text))
+    }
+}
+
+/// What a height over 1080 gives.
+const NO_4K: &str = "aula-cloud does not export 4K. Run `aula export` on your computer. For a cloud voice, it needs a narration URL: only an admin can make one.";
+
+/// The height of the picture that `asked` gives, or why there is none. An agent can write `4K`.
+fn height_of(asked: Option<&Value>) -> Result<i64, String> {
+    let Some(asked) = asked else { return Ok(1080) };
+    let text = asked.as_str().map_or_else(|| asked.to_string(), str::to_lowercase);
+    match text.trim_end_matches('p') {
+        "720" => Ok(720),
+        "1080" => Ok(1080),
+        "1440" | "2160" | "4k" | "2k" => Err(NO_4K.to_owned()),
+        _ => Err(format!("export refused: height is 720 or 1080, not {asked}")),
     }
 }
 

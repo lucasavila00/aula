@@ -9,12 +9,12 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use aula_check::steps::{ProjectStep, SceneTimeline, SlideTextsStep};
-use aula_check::types::{SnapshotCaptions, SnapshotMusic};
+use aula_check::types::SnapshotMusic;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     NarrationLanguage, ParagraphTimes, PlayerVideo, SavedFile, SavedScene, ServerVoice,
-    SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoMusic,
-    VideoSample, VideoTimes, file_name, speech_hash,
+    SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, VideoMusic, VideoSample,
+    VideoTimes, file_name, speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
@@ -406,8 +406,6 @@ impl Checking {
         let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
         let markdown =
             aula_stage::markdown::video(&loaded.title, &chapters, look.notice.as_deref());
-        let SnapshotCaptions { on, size, colors } = look.captions;
-        let captions = ThemeCaptions { on, size, colors };
         let bed = match (speech, &look.music) {
             (Speech::Stored(..), Some(music)) => Some(self.bed(music)?),
             _ => None,
@@ -477,7 +475,7 @@ impl Checking {
             let file = to_vec(&VideoTimes {
                 language,
                 notice: look.notice.clone(),
-                captions,
+                captions: look.captions,
                 markdown: markdown.clone(),
                 outlines: timed.outlines,
                 music: music.clone(),
