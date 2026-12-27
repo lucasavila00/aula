@@ -22,6 +22,8 @@ pnpm install
 - Write a type or a constant that Rust and TypeScript both use one time, in Rust. `pnpm install` writes the TypeScript ([`crates/aula-typescript`](crates/aula-typescript)).
 - Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli` are public; split code by role, not by what npm publishes.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. `kit` is only an example of one: add to it only what the videos and fixtures need.
+- A new part of the authoring API has the form of Manim ([ADR 69](docs/adr/69-the-authoring-api-has-the-form-of-manim.md)). What is not an object in the picture is only set, never read ([ADR 70](docs/adr/70-a-chapter-sets-the-camera-and-never-reads-it.md)).
+- An object is in world space or in screen space ([ADR 71](docs/adr/71-the-camera-changes-the-world.md)). An effect is a part of the engine, and a video gives no shader ([ADR 72](docs/adr/72-canvas-2d-and-a-fixed-set-of-effects.md)).
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - All React code of aula has one rule set and one build with the React Compiler ([ADR 35](docs/adr/35-one-react-approach.md)).
 - In aula-cloud, the player only plays the video. A feature of aula-cloud is in the web app: the player sends it an event ([ADR 53](docs/adr/53-the-player-plays-the-web-app-does-the-rest.md)).
