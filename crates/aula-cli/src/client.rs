@@ -170,16 +170,14 @@ impl SharedDaemon {
     }
 
     /// The error of a daemon that ended, with the last lines of its log.
-    fn ended(&self, what: &str) -> String {
+    fn ended(&self, what: &str, fix: &str) -> String {
         let log = fs::read(&self.place.log).unwrap_or_default();
         let log = String::from_utf8_lossy(&log);
         let lines: Vec<_> = log.lines().collect();
         let last = &lines[lines.len().saturating_sub(LOG_LINES)..];
         let last: String = last.iter().map(|line| format!("    {line}\n")).collect();
         let log = self.place.log.display();
-        format!(
-            "error: {what}\n  the log: {log}\n{last}  fix: run the command again. It starts a new one."
-        )
+        format!("error: {what}\n  the log: {log}\n{last}  fix: {fix}")
     }
 }
 
@@ -198,8 +196,14 @@ impl Runner for SharedDaemon {
 
     fn error(&self, why: Failed) -> String {
         match why {
-            Failed::NotStarted => self.ended("the aula daemon ended two times at its start"),
-            Failed::Ended => self.ended("the aula daemon ended while it ran this command"),
+            Failed::NotStarted => self.ended(
+                "the aula daemon ended two times at its start",
+                "add --isolation process to the command. It then runs in a process of its own, and starts slower.",
+            ),
+            Failed::Ended => self.ended(
+                "the aula daemon ended while it ran this command",
+                "run the command again. It starts a new one.",
+            ),
             Failed::OtherSystem => self.cannot_use(
                 "this command runs in a sandbox or a container, and the background process is outside it",
             ),

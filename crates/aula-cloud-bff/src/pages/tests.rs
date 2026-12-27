@@ -1747,6 +1747,16 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     assert_eq!(times(json!(null)).await, [3.0, 7.5]);
     assert_eq!(times(json!("dora")).await, [1.5, 3.75]);
     assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
+
+    // Ana closes the comment of her agent with an answer: the agent cannot hide it.
+    let closed = comments().await[0]["id"].as_str().unwrap().to_owned();
+    let body =
+        json!({ "address": "finance", "comment": closed, "text": "It is right.", "back": video });
+    assert_eq!(install.act("comment/close", body).await.0, StatusCode::SEE_OTHER);
+    let why = format!(
+        "archive refused: a person closed the comment {closed} with an answer: the comment stays, with its answer"
+    );
+    assert_eq!(archive("ana", &closed).await, why);
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
