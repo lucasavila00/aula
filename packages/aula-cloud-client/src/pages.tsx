@@ -78,7 +78,7 @@ import type {
 } from "./generated/contract.ts";
 import {
   actorOf,
-  codeUrl,
+  codeLink,
   dayName,
   dayTime,
   hour,
@@ -107,7 +107,7 @@ import { DeletedVideoComments, VideoComments } from "./comments.tsx";
 import { useWayBack } from "./way-back.tsx";
 import { DraftComments, DraftCommentsLine } from "./draft-comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
-import { follow, pageLink, visitHref } from "./links.ts";
+import { follow } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
@@ -316,7 +316,7 @@ function Shell({
       <TopBar
         capabilities={capabilities}
         data={bar}
-        onNavigate={(href) => visitHref(capabilities, href)}
+        onNavigate={(href) => navigate(capabilities, { href })}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
         onShowArchivedChange={(on) => showArchived(capabilities, on, url)}
@@ -1406,7 +1406,7 @@ export function Commit({
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
   const build = commit.builds[0];
   const { hash, parent } = commit;
-  const files = codeUrl(address, { ref: hash });
+  const files = cloudApp.href(codeLink(address, { ref: hash }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
@@ -1558,7 +1558,7 @@ function ActivityItem({
       ) : (
         <InertiaLink
           capabilities={capabilities}
-          {...pageLink(row.href)}
+          href={row.href}
           className={`${box} hover:bg-kumo-tint ${FOCUS_INSIDE}`}
         >
           {content}
@@ -1936,7 +1936,7 @@ function BuiltVideos({
                 <Link
                   variant="plain"
                   className="font-medium"
-                  render={<InertiaLink capabilities={capabilities} {...pageLink(link)} />}
+                  render={<InertiaLink capabilities={capabilities} href={link} />}
                 >
                   {title}
                 </Link>
@@ -2154,7 +2154,7 @@ export function Playlist({
         videos={videos.map((video) => videoOfList(video, false))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         actions={share != null && <Share title={title} share={share} large />}
-        onPlay={(video) => visitHref(capabilities, video.href)}
+        onPlay={(video) => navigate(capabilities, { href: video.href })}
       />
     </Shell>
   );
@@ -2201,7 +2201,7 @@ export function ListedPlaylist({
         stacked
         videos={videos.map((video) => videoOfList(video, true))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
-        onPlay={(video) => visitHref(capabilities, video.href)}
+        onPlay={(video) => navigate(capabilities, { href: video.href })}
       />
     </Shell>
   );
@@ -2246,7 +2246,7 @@ export function Video({
           full
           data={bar}
           playlist={playlist}
-          onNavigate={(href) => visitHref(capabilities, href)}
+          onNavigate={(href) => navigate(capabilities, { href })}
           onSignOut={() => signOut(capabilities)}
           onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
           onShowArchivedChange={(on) => showArchived(capabilities, on, url)}
@@ -2614,7 +2614,7 @@ export function Watch({
           data={bar}
           playlist={playlist}
           next={next}
-          onNavigate={(href) => visitHref(capabilities, href)}
+          onNavigate={(href) => navigate(capabilities, { href })}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         />
         <main className="grid min-h-0 flex-1">
@@ -2651,7 +2651,7 @@ export function VideoDiff({
         below={
           <p className="m-0 text-kumo-subtle">
             {from.kind === "draft" ? "from the draft" : "in"}{" "}
-            <Link variant="plain" render={<InertiaLink capabilities={capabilities} {...pageLink(from.href)} />}>
+            <Link variant="plain" render={<InertiaLink capabilities={capabilities} href={from.href} />}>
               {from.name}
             </Link>
           </p>

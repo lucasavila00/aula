@@ -13,7 +13,6 @@ import { clockOf } from "./clock.ts";
 import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
-import { pageLink } from "./links.ts";
 
 /** An id of code mode: a video id or a chapter id. */
 export function CodeId({ children }: { readonly children: string }) {
@@ -26,7 +25,7 @@ function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudIn
   return (
     <Link
       capabilities={capabilities}
-      {...pageLink(video.link)}
+      href={video.link}
       aria-label={`Watch ${video.title}`}
       className="relative block aspect-video w-[224px] shrink-0 self-start overflow-hidden rounded-lg bg-stage"
     >
@@ -61,7 +60,7 @@ function VideoItem({
       <Thumbnail capabilities={capabilities} video={video} />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-2">
-          <Link capabilities={capabilities} {...pageLink(video.link)} className="font-semibold text-kumo-strong">
+          <Link capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
             {video.title}
           </Link>
           {codeMode && <CodeId>{video.id}</CodeId>}
@@ -76,7 +75,7 @@ function VideoItem({
                 <li key={chapter.id} className="border-t border-kumo-hairline">
                   <Link
                     capabilities={capabilities}
-                    {...pageLink(chapter.link)}
+                    href={chapter.link}
                     className="flex min-h-11 items-center gap-3 text-kumo-default"
                   >
                     <span className="w-4 text-kumo-subtle tabular-nums">{at + 1}</span>

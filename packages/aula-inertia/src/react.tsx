@@ -14,10 +14,21 @@ export type RouterOptions = VisitOptions;
 /** The options of a post, as Inertia's router takes them. */
 export type PostOptions = VisitHelperOptions;
 
+/** A link that a server gave as text. */
+interface ServerLink {
+  readonly href: string;
+  readonly to?: null | undefined;
+  readonly params?: null | undefined;
+  readonly search?: null | undefined;
+}
+
+/** What `Link` and `navigate` take: a link that the web app makes, or one of the server, which stays as it is. */
+type Target<D extends Decl> = (LinkOf<D> & { readonly href?: null | undefined }) | ServerLink;
+
 /** The visits and the actions of the app `D`. */
 export interface Inertia<D extends Decl> {
   href(link: LinkOf<D>): string;
-  visit(link: LinkOf<D>, options?: RouterOptions | null | undefined): void;
+  visit(url: string, options?: RouterOptions | null | undefined): void;
   /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
@@ -42,8 +53,8 @@ function payloadOf(body: unknown): RequestPayload {
 export function inertia<D extends Decl>(app: App<D>, router: Router): Inertia<D> {
   return {
     href: (link) => href(app, link),
-    visit: (link, options) => {
-      router.visit(href(app, link), options ?? {});
+    visit: (url, options) => {
+      router.visit(url, options ?? {});
     },
     post: (action, body, options) =>
       new Promise<void>((finished) => {
@@ -62,7 +73,7 @@ type LinkProps<D extends Decl> = {
   readonly capabilities: Capabilities<InertiaCapability<D>>;
   readonly children?: ReactNode | null | undefined;
   readonly onClick?: ((event: MouseEvent<HTMLAnchorElement>) => void) | null | undefined;
-} & LinkOf<D> &
+} & Target<D> &
   Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick" | "children">;
 
 function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -76,19 +87,23 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
-/** An `<a>` with the `href` of the link. A plain click visits the page. The props are the link:
- * `href` reads only `to`, `params` and `search`. */
+function urlOf<D extends Decl>(capabilities: Capabilities<InertiaCapability<D>>, target: Target<D>): string {
+  return target.href == null ? capabilities.inertia.href(target) : target.href;
+}
+
+/** An `<a>` with the URL of the link. A plain click visits the page. The props are the link. */
 export function Link<D extends Decl>(props: LinkProps<D>) {
-  const { capabilities, children, onClick, to: _to, params: _params, search: _search, ...anchor } = props;
+  const { capabilities, children, onClick, href: _href, to: _to, params: _params, search: _search, ...anchor } = props;
+  const url = urlOf(capabilities, props);
   return (
     <a
       {...anchor}
-      href={capabilities.inertia.href(props)}
+      href={url}
       onClick={(event) => {
         onClick?.(event);
         if (!plainClick(event) || anchor.target === "_blank") return;
         event.preventDefault();
-        capabilities.inertia.visit(props);
+        capabilities.inertia.visit(url);
       }}
     >
       {children}
@@ -118,10 +133,10 @@ export function useAction<D extends Decl, Path extends keyof D["actions"] & stri
 /** A visit from code. */
 export function navigate<D extends Decl>(
   capabilities: Capabilities<InertiaCapability<D>>,
-  link: LinkOf<D>,
+  target: Target<D>,
   options?: RouterOptions | null | undefined,
 ): void {
-  capabilities.inertia.visit(link, options);
+  capabilities.inertia.visit(urlOf(capabilities, target), options);
 }
 
 /** A page gets the bag of its web app: the Inertia capability, and the other capabilities `Other`. */

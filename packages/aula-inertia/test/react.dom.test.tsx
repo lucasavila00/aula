@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
-import type { BodyOf, Link as LinkOf } from "../src/index.ts";
+import type { BodyOf } from "../src/index.ts";
 import { type Inertia, type InertiaCapability, inertia, Link, resolve, type Router, useAction } from "../src/react.tsx";
 
 import { app } from "./app.ts";
@@ -16,17 +16,17 @@ type Bag = Capabilities<InertiaCapability<AppDecl>>;
 
 function fakeBag(): {
   readonly capabilities: Bag;
-  readonly visits: LinkOf<AppDecl>[];
+  readonly visits: string[];
   readonly posts: { action: string; body: unknown }[];
   readonly finish: () => void;
 } {
-  const visits: LinkOf<AppDecl>[] = [];
+  const visits: string[] = [];
   const posts: { action: string; body: unknown }[] = [];
   let release: (() => void) | null | undefined;
   const capability: Inertia<AppDecl> = {
     href: (link) => app.href(link),
-    visit: (link) => {
-      visits.push(link);
+    visit: (url) => {
+      visits.push(url);
     },
     post: async (action, body) => {
       posts.push({ action, body });
@@ -70,7 +70,26 @@ test("Link has the href of the link, and a plain click is one visit", () => {
     anchor?.dispatchEvent(click);
   });
   expect(click.defaultPrevented).toBe(true);
-  expect(fake.visits.map((link) => fake.capabilities.inertia.href(link))).toEqual(["/projects/maths/drafts/feat/x"]);
+  expect(fake.visits).toEqual(["/projects/maths/drafts/feat/x"]);
+  root.unmount();
+  box.remove();
+});
+
+test("Link follows a link of the server as it is", () => {
+  const fake = fakeBag();
+  const box = document.createElement("div");
+  document.body.append(box);
+  const root = createRoot(box);
+  const link = "/projects/maths/jobs/@abc/a%20b/3?at=%40one";
+  flushSync(() => {
+    root.render(createElement(Link<AppDecl>, { capabilities: fake.capabilities, href: link }, "Job"));
+  });
+  const anchor = box.querySelector("a");
+  expect(anchor?.getAttribute("href")).toBe(link);
+  flushSync(() => {
+    anchor?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+  });
+  expect(fake.visits).toEqual([link]);
   root.unmount();
   box.remove();
 });

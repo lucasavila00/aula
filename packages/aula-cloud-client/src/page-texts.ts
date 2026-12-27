@@ -1,11 +1,13 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
-import { cloudApp } from "./app.ts";
+import type { Link } from "aula-inertia";
+
+import type { CloudDecl } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
 import type { BuildRow, ChapterChange, Comment, Finding, Platform, VideoChange } from "./generated/contract.ts";
 
-/** What the code URL reads of a place in the code browser. */
+/** What the link reads of a place in the code browser. */
 type LinkLocation = {
   readonly view?: string | null | undefined;
   readonly ref?: string | null | undefined;
@@ -14,23 +16,22 @@ type LinkLocation = {
   readonly path?: string | null | undefined;
 };
 
-/** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
- * the path. The tab Commits has the URL of the page of the commits of a branch. */
-export const codeUrl = (address: string, location: LinkLocation): string => {
-  if (location.view === "create") return cloudApp.href({ to: "/projects/{address}", params: { address } });
+/** The link of the code browser at a place: the tree and blob paths of GitHub, with the ref before
+ * the path. The tab Commits has the link of the page of the commits of a branch. */
+export const codeLink = (address: string, location: LinkLocation): Link<CloudDecl> => {
+  if (location.view === "create") return { to: "/projects/{address}", params: { address } };
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
-  const tree = { to: "/projects/{address}/tree/{...path}", params: { address, path: ref } } as const;
   if (location.tab === "commits") {
-    return cloudApp.href({ to: "/projects/{address}/commits/{...branch}", params: { address, branch: ref } });
+    return { to: "/projects/{address}/commits/{...branch}", params: { address, branch: ref } };
   }
   if (location.file != null && location.file !== "") {
-    return cloudApp.href({
-      to: "/projects/{address}/blob/{...path}",
-      params: { address, path: `${ref}/${location.file}` },
-    });
+    return { to: "/projects/{address}/blob/{...path}", params: { address, path: `${ref}/${location.file}` } };
   }
   const path = location.path ?? "";
-  return cloudApp.href(path === "" ? tree : { ...tree, params: { address, path: `${ref}/${path}` } });
+  return {
+    to: "/projects/{address}/tree/{...path}",
+    params: { address, path: path === "" ? ref : `${ref}/${path}` },
+  };
 };
 
 /** A time in milliseconds as GitHub writes it: `4s`, `1m 4s`, `1h 2m 3s`. */

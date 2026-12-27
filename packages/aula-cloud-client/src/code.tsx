@@ -18,8 +18,7 @@ import {
   type ArtifactsProps,
   type ArtifactsRepoLocation,
 } from "./kumo/artifacts/artifacts.tsx";
-import { pageLink } from "./links.ts";
-import { codeUrl } from "./page-texts.ts";
+import { codeLink } from "./page-texts.ts";
 
 /** A changed file as the block takes it. */
 function diffFile({ path, oldPath, status, oldMode, newMode, diff }: ChangedFile): ArtifactsDiffFile {
@@ -135,11 +134,11 @@ export function CodeBrowser({
     commitsTab: branches.some(({ name }) => name === location.ref),
     onLocationChange: (next, details) => {
       if (next == null) return;
-      navigate(capabilities, pageLink(codeUrl(address, next)), { preserveState: true, replace: details.replace });
+      navigate(capabilities, codeLink(address, next), { preserveState: true, replace: details.replace });
     },
     getHref: (next) => {
       if (next == null) return cloudApp.href({ to: "/projects/{address}", params: { address } });
-      return codeUrl(address, next);
+      return cloudApp.href(codeLink(address, next));
     },
   };
   // The block has no prop for the layout of one repository: the provider takes the props and

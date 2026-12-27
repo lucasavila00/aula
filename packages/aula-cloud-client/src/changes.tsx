@@ -12,7 +12,6 @@ import { clockOf } from "./clock.ts";
 import { plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
-import { pageLink } from "./links.ts";
 
 const STATE: { readonly [State in VideoChange["state"]]: string } = {
   new: "new",
@@ -54,7 +53,7 @@ export function Watch({ capabilities, link }: { capabilities: Capabilities<Cloud
     <Link
       variant="plain"
       className="text-sm pointer-coarse:min-h-10"
-      render={<InertiaLink capabilities={capabilities} {...pageLink(link)} />}
+      render={<InertiaLink capabilities={capabilities} href={link} />}
     >
       Watch
     </Link>
@@ -97,11 +96,7 @@ function Paragraph({
   return (
     <p className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 text-[14px] leading-5">
       {paragraph.link != null ? (
-        <InertiaLink
-          capabilities={capabilities}
-          {...pageLink(paragraph.link)}
-          className="text-kumo-subtle hover:underline"
-        >
+        <InertiaLink capabilities={capabilities} href={paragraph.link} className="text-kumo-subtle hover:underline">
           {time}
         </InertiaLink>
       ) : (
@@ -224,7 +219,7 @@ function Chapter({
         <Link
           variant="plain"
           className="ml-auto text-sm"
-          render={<InertiaLink capabilities={capabilities} {...pageLink(chapter.link)} />}
+          render={<InertiaLink capabilities={capabilities} href={chapter.link} />}
         >
           Watch the chapter
         </Link>
@@ -314,7 +309,7 @@ function VideoRow({
       <Link
         variant="plain"
         className="font-medium"
-        render={<InertiaLink capabilities={capabilities} {...pageLink(video.href)} />}
+        render={<InertiaLink capabilities={capabilities} href={video.href} />}
       >
         {video.title}
       </Link>
