@@ -5,6 +5,7 @@
 import {
   checkFonts,
   checkLexicon,
+  isAulaThumbnail,
   type LazyVideo,
   noticeText,
   projectFindings,
@@ -30,6 +31,7 @@ import {
   type Location,
   Problems,
   type ProjectStep,
+  propertyOf,
   type RuleFindings,
   type RulesStep,
   type RunStorageCapability,
@@ -83,6 +85,13 @@ function valueOf<T>(one: Either<readonly Diagnostic[], T>): T {
 const placeOf = (definition: { readonly call: Error }, host: Host): Location => {
   const { file, line, col } = definedAt(definition, host);
   return { file, line, col };
+};
+
+/** The module whose code made `video`. The `AulaVideo` call can be in a function of a kit: the frame that started all the
+ * others is of this module. */
+const moduleOf = (video: LazyVideo, host: Host): string => {
+  const started = host.frames(video.call).findLast(({ file }) => host.name(file) != null);
+  return started?.file ?? placeOf(video, host).file;
 };
 
 /** The findings of `project` that no chapter gives: those of its fonts and its lexicon. */
@@ -149,6 +158,8 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
           linkId: each.linkId,
           playlist: each.playlist,
           place: placeOf(each, host),
+          module: moduleOf(each, host),
+          entryTheme: each.entryTheme,
           chapters: each.chapters.length,
           narrator,
           prebuiltVoices,
@@ -188,7 +199,9 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     const scene = module._tag === "Left" ? module : thumbnailScene(each, module.right, host);
     if (scene._tag === "Left") return { value: { _tag: "Right", right: { diagnostics: scene.left, pictures: [] } } };
     const { pictures, bytes } = sceneBytes(scene.right);
-    return { value: { _tag: "Right", right: { diagnostics: [], pictures } }, bytes };
+    const drawn = module._tag === "Right" ? propertyOf(module.right, "default") : null;
+    const file = isAulaThumbnail(drawn) ? placeOf(drawn, host).file : null;
+    return { value: { _tag: "Right", right: { diagnostics: [], pictures, module: file } }, bytes };
   };
 
   const rules = async ({ videos: checked, facts }: RulesStep): Promise<RuleFindings> => {

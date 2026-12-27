@@ -380,6 +380,8 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   readonly warningsAreErrors: boolean;
   /** The id of its playlist. A single video is its own playlist: its id. */
   readonly playlist: string;
+  /** Whether its playlist or its library gives it a part of its theme. */
+  readonly entryTheme: boolean;
 }
 
 /** One video of a run with its chapters loaded (`resolveChapters`): the chapter runs take it. */
@@ -563,6 +565,7 @@ function resolved(video: AulaVideo, playlist: string, parts: readonly ThemePart[
     language: inputs.language,
     warningsAreErrors: inputs.warningsAreErrors,
     playlist,
+    entryTheme: parts.length > 0,
   };
 }
 

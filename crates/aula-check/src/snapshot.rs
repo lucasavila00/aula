@@ -70,9 +70,8 @@ fn hash_script(hash: &mut Sha256, cues: &[Cue]) {
 }
 
 /// The SHA-256 of each file, sorted and unique, added to `hash`.
-fn hash_files(hash: &mut Sha256, files: &[Vec<u8>]) {
-    let mut digests: Vec<[u8; 32]> =
-        files.iter().map(|bytes| Sha256::digest(bytes).into()).collect();
+fn hash_files(hash: &mut Sha256, files: &[[u8; 32]]) {
+    let mut digests = files.to_vec();
     digests.sort_unstable();
     digests.dedup();
     hash_u32(hash, digests.len() as u32);
@@ -200,7 +199,7 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
 
 /// The picture hash of a chapter: the SHA-256 of its scene and of each file that it shows,
 /// without the narration and without the times that come from the narration.
-fn chapter_picture(scene: &[u8], files: &[Vec<u8>]) -> String {
+fn chapter_picture(scene: &[u8], files: &[[u8; 32]]) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"picture");
     hash_picture_scene(&mut hash, scene);

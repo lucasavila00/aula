@@ -68,7 +68,7 @@ pub enum DrawKeeps {
     Timeline,
     /// The scene with its pictures, for a narration that has its sound.
     Scene,
-    /// The scene, and the bytes of the pictures and the clips that it shows.
+    /// The scene, and the names of the pictures and the clips that it shows.
     Files,
     /// The scene with its pictures, and the stills of the chapter.
     Pictures,

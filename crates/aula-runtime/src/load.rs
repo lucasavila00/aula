@@ -30,7 +30,7 @@ use serde_json::json;
 use crate::Files;
 use crate::imports::{Attributes, How, Place, Written, imports, place_in};
 use form::{only_types, required, wrong_form};
-pub use graph::{Import, LazyGraph, Node};
+pub use graph::{FullGraph, Hash, Import, LazyGraph, Modules, Node};
 pub use tree::Named;
 use tree::{Tree, common_js};
 
@@ -66,7 +66,7 @@ pub struct Converted {
 
 /// The modules of the project of a run.
 pub struct Loader {
-    pub graph: LazyGraph,
+    pub graph: Arc<LazyGraph>,
     /// The files that an import loaded. The check of the types reads more.
     loaded: Mutex<BTreeSet<String>>,
 }
@@ -83,7 +83,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Loader {
     pub fn new(files: Arc<dyn Files>, input: Input) -> Self {
-        Self { graph: LazyGraph::new(Tree::new(files, input)), loaded: Mutex::default() }
+        Self { graph: Arc::new(LazyGraph::new(Tree::new(files, input))), loaded: Mutex::default() }
     }
 
     pub fn input(&self) -> &Input {
@@ -247,19 +247,17 @@ fn error_of(importer: &str, Import { written, to }: &Import) -> Option<Diagnosti
     problem.map(|problem| placed(problem, importer, written))
 }
 
-/// What V8 gets for the file `path`. `found` gets the imports in its text.
-fn convert(tree: &Tree, path: &str, found: &mut Vec<Written>) -> Result<Converted, Diagnostic> {
-    if is_asset_file(path) {
-        // `assetModule` of `aula-engine` gives the same object.
-        let file = json!(path);
-        let code = format!(
-            "export default Object.freeze({{ file: {file}, [Symbol.for(\"aula.asset\")]: true }});\n"
-        );
-        return Ok(Converted { code, map: Vec::new() });
-    }
-    let text = tree.read(path);
-    let text =
-        text.map_err(|error| module_error(format!("cannot read {path}: {error}"), path, None))?;
+/// What V8 gets for the picture, the clip or the font `path`: `assetModule` of `aula-engine` gives the same object.
+fn asset(path: &str) -> Converted {
+    let file = json!(path);
+    let code = format!(
+        "export default Object.freeze({{ file: {file}, [Symbol.for(\"aula.asset\")]: true }});\n"
+    );
+    Converted { code, map: Vec::new() }
+}
+
+/// What V8 gets for the file `path` with the text `text`: code or JSON. `found` gets its imports.
+fn convert(path: &str, text: &str, found: &mut Vec<Written>) -> Result<Converted, Diagnostic> {
     if extension(path) == "json" {
         let text = text.trim_start_matches('\u{feff}');
         serde_json::from_str::<IgnoredAny>(text).map_err(|error| {
@@ -270,7 +268,7 @@ fn convert(tree: &Tree, path: &str, found: &mut Vec<Written>) -> Result<Converte
         let code = format!("export default JSON.parse({});\n", json!(text));
         return Ok(Converted { code, map: Vec::new() });
     }
-    javascript(path, &text, found)
+    javascript(path, text, found)
 }
 
 /// `problem` with a place: when it has none, that of the import `one` of the module `importer`.
