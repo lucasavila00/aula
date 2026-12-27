@@ -27,7 +27,7 @@ use crate::hosted::wait;
 use crate::limits::Own;
 use crate::network::{Request, Response};
 use crate::outside::{First, on_thread};
-use crate::run::{State, settle};
+use crate::run::State;
 use crate::voice::{Narrator, VoiceCall};
 
 /// The sentences that the speech server of a host speaks at the same time for a build.
@@ -183,7 +183,7 @@ fn last_line(made: usize, count: usize) -> String {
 fn begin(
     scope: &mut v8::PinScope<'_, '_>,
     command: &Command,
-) -> Result<(Vec<MissingSpeech>, impl FnOnce(First) -> Narrating + Send + 'static), Failed> {
+) -> Result<(Vec<MissingSpeech>, Narrating), Failed> {
     let state = State::of(scope);
     let place = |at: usize| command.positional.get(at).map_or("", String::as_str);
     let server = command.narrator_url.as_deref().ok_or_else(|| {
@@ -207,7 +207,7 @@ fn begin(
     };
     let (files, own) = (Arc::clone(&state.files), state.own.clone());
     let out = resolve(&env.cwd, place(1));
-    Ok((list, move |first| Narrating { first, files, own, narrators, server, out, most }))
+    Ok((list, Narrating { first: First::of(state), files, own, narrators, server, out, most }))
 }
 
 /// Runs `command`, `aula narrate`: the exit code.
@@ -217,18 +217,7 @@ pub fn run(scope: &mut v8::PinScope<'_, '_>, command: &Command) -> Result<i32, S
         Err(failed) => Err(failed),
         Ok((list, narrating)) => {
             let count = list.len();
-            let (send, got) = channel();
-            let promise = on_thread(
-                scope,
-                move |first| guarded(|| narrating(first).all(&list)),
-                move |scope, promise, made| {
-                    let _ = send.send(made);
-                    let nothing = v8::undefined(scope).into();
-                    v8::Local::new(scope, promise).resolve(scope, nothing);
-                },
-            );
-            settle(scope, promise.ok_or("V8 gives no promise")?)?;
-            let made = got.recv().map_err(|error| error.to_string())?;
+            let made = on_thread(scope, move || guarded(|| narrating.all(&list)))?;
             made.map(|made| last_line(made, count))
         }
     };

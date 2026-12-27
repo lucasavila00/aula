@@ -134,7 +134,7 @@ impl Steps {
     }
 }
 
-fn is_error(problem: &Diagnostic) -> bool {
+pub fn is_error(problem: &Diagnostic) -> bool {
     matches!(problem.severity, Severity::Error)
 }
 

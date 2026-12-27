@@ -14,11 +14,11 @@ use crate::limits::{LOOK, Own};
 use crate::network::{Client, certificates};
 use crate::platform;
 use crate::proxy::Proxies;
-use crate::run::{State, string, text_of};
+use crate::run::{State, settle, string, text_of};
 use crate::{Files, Host};
 
 /// A promise that is not settled.
-pub type Promise = v8::Global<v8::PromiseResolver>;
+type Promise = v8::Global<v8::PromiseResolver>;
 
 /// The way back to the thread of a run, for other threads.
 #[derive(Clone)]
@@ -54,21 +54,6 @@ impl RunThread {
     /// Calls `work` on the thread of the run. After the run, it does nothing.
     fn call(&self, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
         self.going.hold(|| platform::post_call(self.isolate, work));
-    }
-
-    /// Settles the kept promise `id` with `then`, which gets what the work `made`.
-    fn settle<T: Send + 'static>(
-        &self,
-        id: u32,
-        made: T,
-        then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, T) + Send + 'static,
-    ) {
-        self.call(move |scope| {
-            let outside = &mut State::of(scope).outside;
-            if let Some(promise) = outside.promises.remove(&id) {
-                then(scope, promise, made);
-            }
-        });
     }
 }
 
@@ -186,6 +171,11 @@ pub struct First {
 }
 
 impl First {
+    /// The isolate of `state`.
+    pub fn of(state: &State) -> Self {
+        Self { thread: state.outside.thread.clone(), own: state.own.clone() }
+    }
+
     /// Does `work` in the isolate, later.
     pub fn tell(&self, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
         self.thread.call(work);
@@ -280,20 +270,30 @@ fn step_failed(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     end_step(scope, id, Err(error));
 }
 
-/// Does `work` on a thread of its own: a promise that `then` settles with what the work gave. The work ends by itself when
+/// Does `work` on a thread of its own, and runs the isolate until the work ends: what it gave. The work ends by itself when
 /// the run ends.
-pub fn on_thread<'s, T: Send + 'static>(
-    scope: &mut v8::PinScope<'s, '_>,
-    work: impl FnOnce(First) -> T + Send + 'static,
-    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, T) + Send + 'static,
-) -> Option<v8::Local<'s, v8::Promise>> {
-    let promise = v8::PromiseResolver::new(scope)?;
+pub fn on_thread<T: Send + 'static>(
+    scope: &mut v8::PinScope<'_, '_>,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    let promise = v8::PromiseResolver::new(scope).ok_or("V8 gives no promise")?;
     let kept = v8::Global::new(scope, promise);
-    let State { outside, own, .. } = State::of(scope);
+    let outside = &mut State::of(scope).outside;
     let (id, thread) = (outside.keep(kept), outside.thread.clone());
-    let first = First { thread: thread.clone(), own: own.clone() };
-    std::thread::spawn(move || thread.settle(id, work(first), then));
-    Some(promise.get_promise(scope))
+    let (send, got) = channel();
+    std::thread::spawn(move || {
+        let made = work();
+        thread.call(move |scope| {
+            let _ = send.send(made);
+            if let Some(promise) = State::of(scope).outside.promises.remove(&id) {
+                let nothing = v8::undefined(scope).into();
+                v8::Local::new(scope, promise).resolve(scope, nothing);
+            }
+        });
+    });
+    let ended = promise.get_promise(scope);
+    settle(scope, ended)?;
+    got.recv().map_err(|error| error.to_string())
 }
 
 /// Starts `work` with the client of the run. The run does not wait for it. Without a client, it does nothing.

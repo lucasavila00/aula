@@ -27,11 +27,11 @@ use aula_stage::mix::{ChapterMix, Part, Sound, join};
 use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
 
-use super::{Checking, ended, say, text_of};
+use super::{Checking, ended, made_of, say, text_of};
 use crate::Files;
-use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, of_json};
+use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::{Encoder, Scene, clip, make_folder};
-use crate::ffmpeg::{Ran, Stop, cannot_run};
+use crate::ffmpeg::{Ran, cannot_run};
 use crate::host::{Failure, read, remove};
 use crate::hosted::{self, Got};
 use crate::run::State;
@@ -95,21 +95,16 @@ impl Checking {
         Ok(command)
     }
 
-    /// What stops the ffmpeg of the run.
-    fn stop(&self) -> Result<Arc<Stop>, Failed> {
-        self.first.ask(|scope| State::of(scope).jobs.stop()).ok_or_else(ended)
-    }
-
     /// Runs ffmpeg with `args`, and gives an error when it fails.
     fn run_ffmpeg(&self, args: &[String]) -> Result<(), Failed> {
         let mut command = self.ffmpeg(&QUIET)?;
         command.args(args);
-        Ok(started(self.stop()?.run(command, None)?)?.passed()?)
+        Ok(started(self.stop.run(command, None)?)?.passed()?)
     }
 
     /// What ffmpeg says about the media file `file`. With no output file, it always ends with an error.
     fn probed(&self, file: &str) -> Result<Ran, Failed> {
-        started(self.stop()?.run(self.ffmpeg(&["-i", file])?, None)?)
+        started(self.stop.run(self.ffmpeg(&["-i", file])?, None)?)
     }
 
     pub(super) fn write(&self, file: &str, bytes: &[u8]) -> Result<(), Failure> {
@@ -118,10 +113,9 @@ impl Checking {
     }
 
     pub(super) fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
-        let temp = self.first.ask(|scope| State::of(scope).host.env().temp).ok_or_else(ended)?;
         let mut random = [0; 8];
         getrandom::fill(&mut random).map_err(|error| Failure::from(error.to_string()))?;
-        let path = Path::new(&temp).join(format!("aula-{:016x}", u64::from_ne_bytes(random)));
+        let path = Path::new(&self.temp).join(format!("aula-{:016x}", u64::from_ne_bytes(random)));
         make_folder(&*self.files, &path)?;
         Ok(WorkFolder { files: &*self.files, path })
     }
@@ -134,12 +128,9 @@ impl Checking {
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
         let warnings_are_errors = video.warnings_are_errors;
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
-        let made = checked(&steps, &self.narrator.another(), video.passes());
+        let made = made_of(&steps, &self.narrator.another(), video);
         self.print(steps.printed());
-        let Checked { chapters, drawn, .. } = made?;
-        let cues = chapters.script.cues.clone();
-        let drawn = drawn.into_iter().map(super::drawing).collect::<Result<Vec<_>, _>>()?;
-        let (model, _) = video.model(chapters, drawn)?;
+        let ((model, _), _, cues, _) = made?;
         let end = end(CheckRun {
             label: id.to_owned(),
             videos: vec![VideoOutcome::Checked { model: Box::new(model) }],
@@ -196,12 +187,6 @@ impl Checking {
         Ok(if failed { Err(problems) } else { Ok(drawn) })
     }
 
-    /// The aula-cloud install that the hosted files of the command come from.
-    pub(super) fn cloud(&self) -> Result<Option<String>, Failed> {
-        let project = Arc::clone(&self.project);
-        self.first.ask(move |scope| cloud_of(State::of(scope), &project)).ok_or_else(ended)
-    }
-
     /// The bytes of each of `files`, which come to the asset cache first.
     pub(super) fn hosted(&self, files: Vec<HostedFile>) -> Result<Vec<Vec<u8>>, Failed> {
         let begun = self.first.ask(move |scope| {
@@ -225,8 +210,7 @@ impl Checking {
     /// The bed of the music of the video.
     pub(super) fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Bed, Failed> {
         let files = stems::pick(track, seed).map_err(no_music)?.files;
-        let cloud = self.cloud()?;
-        let hosted = files.iter().map(|file| hosted_file(file, cloud.as_deref())).collect();
+        let hosted = files.iter().map(|file| hosted_file(file, self.cloud.as_deref())).collect();
         let stems = self.hosted(hosted)?.into_iter().zip(&files);
         let stems = stems.map(|(wav, file)| stems::samples(&wav, &file.name).map_err(no_music));
         let stems = stems.collect::<Result<_, _>>()?;
@@ -323,9 +307,8 @@ impl Checking {
         );
         self.write(&plan.audio, &sound)?;
         let size = (format.width as u16, format.height as u16);
-        let stop = self.stop()?;
         let videos = plan.chapters.iter().zip(&scenes).map(|(chapter, scene)| {
-            let stop = &stop;
+            let stop = &self.stop;
             move || {
                 let mut ffmpeg = self.ffmpeg(&QUIET)?;
                 ffmpeg.args(&chapter.ffmpeg);

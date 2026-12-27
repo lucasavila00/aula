@@ -8,19 +8,15 @@ use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
 use aula_check::targets::{preview_jobs, preview_targets};
 use aula_check::types::CheckEnd;
 use aula_command::Command;
-use aula_diagnostic::{Diagnostic, Severity, report};
+use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
 use aula_site::paths::resolve;
 use aula_stage::ChapterText;
 
 use super::Checking;
-use crate::chapters::{Checked, Failed, Steps, checked, of_json};
+use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
 use crate::draw::{Pictures, Scene, make_folder, pictures, write};
 use crate::host::{Failure, remove};
-
-fn is_error(problem: &Diagnostic) -> bool {
-    matches!(problem.severity, Severity::Error)
-}
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
