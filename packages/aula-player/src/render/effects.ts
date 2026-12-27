@@ -170,7 +170,8 @@ function around<P extends PathLike, I>(
 
 /** Makes `to` (`width`×`height`) the mean of two copies of `image`: one moved by `x` and `y` pixels of `to`, and one to
  * the other side. One copy has only 4 pixels of a larger picture for each new one, and a thin line would then flicker
- * when it moves. */
+ * when it moves. It adds two halves: a half that goes over a full copy loses a little light each time, because the browser
+ * rounds down. The halves are 128 and 127 steps of a channel, so their sum is 1. */
 function mean<P extends PathLike, I>(
   { context }: Scratch<P, I>,
   image: I,
@@ -180,31 +181,38 @@ function mean<P extends PathLike, I>(
   x: number,
   y: number,
 ): void {
-  put(context, image, from, { x, y, width, height }, 1, "copy");
-  put(context, image, from, { x: -x, y: -y, width, height }, 0.5, "source-over");
-  borders(context, image, from, width, height, 1, "destination-over");
+  put(context, image, from, { x, y, width, height }, 128 / 255, "copy");
+  put(context, image, from, { x: -x, y: -y, width, height }, 127 / 255, "lighter");
+  borders(context, image, from, width, height);
 }
 
-/** Draws the borders of `image`, 2 pixels of `context` (`width`×`height`) wide. Copies that are moved do not cover them. */
+/** Fills the borders of `context` (`width`×`height`) with `image`, 2 pixels wide. Copies that are moved do not cover them. */
 function borders<P extends PathLike, I>(
   context: ContextLike<P, I>,
   image: I,
   from: Box,
   width: number,
   height: number,
-  opacity: number,
-  how: GlobalCompositeOperation,
 ): void {
   const across = from.width / width;
   const down = from.height / height;
   const border = (x: number, y: number, w: number, h: number): void => {
     const part = { x: x * across, y: y * down, width: w * across, height: h * down };
-    put(context, image, part, { x, y, width: w, height: h }, opacity, how);
+    put(context, image, part, { x, y, width: w, height: h }, 1, "destination-over");
   };
   border(0, 0, width, 2);
   border(0, height - 2, width, 2);
   border(0, 0, 2, height);
   border(width - 2, 0, 2, height);
+}
+
+/** Takes `part` of all that is on a canvas of `width`×`height` pixels away. */
+function fade<P extends PathLike, I>(context: ContextLike<P, I>, part: number, width: number, height: number): void {
+  if (part === 0) return;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = part;
+  context.globalCompositeOperation = "destination-out";
+  context.fillRect(0, 0, width, height);
 }
 
 /** Blurs the picture `picture` where `mask` is 0, with the standard deviation `size`, in pixels of the picture. The
@@ -225,15 +233,16 @@ export function focus<P extends PathLike, I>(effects: Effects<P, I>, picture: I,
   const reach = clamp((left - HALF) / PASSES);
   mean(passed, smaller.image, half, half.width, half.height, -reach, -reach);
   mean(smaller, passed.image, half, half.width, half.height, reach, -reach);
-  const part = clamp(left / HALF) / 2;
-  borders(copy.context, smaller.image, half, w, h, 2 * part, "source-over");
-  put(copy.context, smaller.image, half, { x: -1, y: -1, width: w, height: h }, part / (1 - part), "source-over");
-  put(copy.context, smaller.image, half, { x: 1, y: 1, width: w, height: h }, part, "source-over");
+  // The shares are whole steps of a channel, and their sum is 1: the browser rounds each one, and a flat colour stays.
+  const steps = Math.round(255 * clamp(left / HALF));
+  const part = steps / 255;
+  const first = Math.ceil(steps / 2) / 255;
+  fade(copy.context, part, w, h);
+  put(copy.context, smaller.image, half, { x: -1, y: -1, width: w, height: h }, first, "lighter");
+  put(copy.context, smaller.image, half, { x: 1, y: 1, width: w, height: h }, part - first, "lighter");
+  borders(copy.context, smaller.image, half, w, h);
   // A size below that of the small copy shows only a part of it.
-  copy.context.setTransform(1, 0, 0, 1, 0, 0);
-  copy.context.globalAlpha = 1 - clamp(variance / OWN);
-  copy.context.globalCompositeOperation = "destination-out";
-  copy.context.fillRect(0, 0, w, h);
+  fade(copy.context, 1 - clamp(variance / OWN), w, h);
   put(copy.context, mask.image, mask.box, mask.box, 1, "destination-out");
 }
 
