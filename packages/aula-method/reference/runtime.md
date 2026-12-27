@@ -33,11 +33,37 @@ The code uses standard ES modules: `import` and `export`.
 | Import | Example |
 | --- | --- |
 | A module of the project | `import { road } from "../shared/road.ts";` |
-| Data | `import rates from "./rates.json";` |
-| A picture, a clip or a font ([Files](./api.md#files)) | `import photo from "./photo.png";` |
+| Data | `import rates from "./rates.json" with { type: "json" };` |
+| A picture, a clip, a sound or a font ([Files](./api.md#files)) | `import photo from "./photo.png";` |
 | A package in `node_modules` | `import { theme } from "our-kit";` |
 
-An import cannot leave the folder of `aula.json` ([Project layout](./cli.md#project-layout)). A package must have ES modules: a CommonJS package is the error `module-error`.
+An import cannot leave the folder of `aula.json` ([Project layout](./cli.md#project-layout)).
+
+### Data, pictures and clips
+
+- JSON needs `with { type: "json" }`, and has one value: write `rates.eur`, and not `import { eur }`. The types come from the file.
+- An import of a picture, a clip, a sound, a font or a module takes no `with`.
+- `import type` of JSON takes no `with`.
+- The rule is the same in a package.
+
+### Packages
+
+A package works when it has ES modules and needs only JavaScript: no browser and no Node. aula finds its files with [oxc_resolver](https://github.com/oxc-project/oxc-resolver), by the [rules of Node](https://nodejs.org/api/esm.html#resolution-algorithm-specification) for ES modules. The check of the types uses the same files.
+
+| Option of `oxc_resolver` | Value |
+| --- | --- |
+| The conditions of `exports` and `imports` | `browser`, `import` and `default`, in the order of the package |
+| The fields of a package with no `exports` | `module`, or else `main` |
+| The extensions that an import in a package can leave out | `.js`, `.mjs`, `.ts`, `.mts` |
+
+| Import | aula |
+| --- | --- |
+| A name in `exports`, also with a wildcard (`"./icons/*"`) | Loads it |
+| A private name of a package (`#name`, in the field `imports`) | Loads it |
+| A file of a package that has no `exports` | Loads it |
+| A file that `exports` does not list | An error |
+| CommonJS (`require`), a module of Node (`node:fs`), CSS | An error |
+| Only types, from a package with no module or with CommonJS | Works, with `import type` |
 
 ## `console`
 

@@ -5,6 +5,7 @@
     "types": [],
     "module": "esnext",
     "moduleResolution": "bundler",
+    "customConditions": ["browser"],
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,
     "allowJs": true,

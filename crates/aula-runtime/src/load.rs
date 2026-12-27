@@ -3,29 +3,35 @@
 //!
 //! All the isolates of a run have one loader: it reads each file one time, so they all run the same text.
 
+mod form;
+mod packages;
 mod tree;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{extension, is_asset_file};
-use aula_site::modules::{ModuleGraph, ModuleImport, ModuleImports, ModulePart, in_package};
+use aula_site::modules::{
+    ModuleGraph, ModuleImport, ModuleImports, ModulePart, in_package, is_relative,
+};
 use aula_site::project::ENTRY;
 use oxc::allocator::Allocator;
 use oxc::ast::ast::TaggedTemplateExpression;
 use oxc::ast_visit::{VisitMut, walk_mut};
 use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::diagnostics::OxcDiagnostic;
-use oxc::parser::Parser;
+use oxc::parser::{ParseOptions, Parser};
 use oxc::semantic::SemanticBuilder;
 use oxc::span::{SPAN, SourceType};
 use oxc::transformer::{TransformOptions, Transformer};
-use serde_json::{Value, json};
+use serde::de::IgnoredAny;
+use serde_json::json;
 
 use crate::Files;
-use crate::imports::{How, Place, Written, imports, imports_of, place_in};
+use crate::imports::{Attributes, How, Place, Written, imports, imports_of, place_in};
+use form::wrong_form;
 pub use tree::Named;
 use tree::{Tree, common_js};
 
@@ -60,6 +66,8 @@ pub struct Converted {
     map: Vec<(Place, Place)>,
     /// The imports in the file, also those of types.
     imports: Vec<Written>,
+    /// The places of the statements that import when the code runs: not those whose names are all types.
+    runs: HashSet<Place>,
 }
 
 /// The modules of the project of a run.
@@ -97,6 +105,110 @@ impl Loader {
         found.clone().map_err(|problem| self.at_import(problem, importer, specifier))
     }
 
+    /// What `import(specifier)` names in the module `importer`, with the attributes `with`, or the error, at the import.
+    pub fn resolve_call(
+        &self,
+        importer: &str,
+        specifier: &str,
+        with: Attributes,
+    ) -> Result<Named, Diagnostic> {
+        let imports = self.imports(importer);
+        let calls =
+            || imports.iter().filter(|one| one.how == How::Lazy && one.specifier == specifier);
+        let same = calls().find(|one| one.with.as_ref() == Some(&with));
+        let mut one = match same.or_else(|| calls().next()) {
+            Some(one) => one.clone(),
+            None => Written::computed(specifier),
+        };
+        one.with = Some(with);
+        self.error_of(importer, &one).map_or_else(|| self.resolve(importer, specifier), Err)
+    }
+
+    /// Whether the imports of the module `path` that run with it are right. The module loaded.
+    pub fn check_imports(&self, path: &str) -> Result<(), Diagnostic> {
+        let Some(Ok(module)) = lock(&self.modules).get(path).cloned() else { return Ok(()) };
+        let runs = |one: &&Written| one.how == How::Import && module.runs.contains(&one.at);
+        let problem = module.imports.iter().filter(runs).find_map(|one| self.error_of(path, one));
+        problem.map_or(Ok(()), Err)
+    }
+
+    /// The error of the import `one` of the module `importer`, at the import. The program loads the file of an `import()`
+    /// later, and that of a type never: their errors are here too. TypeScript finds the types of a package with no module.
+    pub fn problem(&self, importer: &str, one: &Written) -> Option<Diagnostic> {
+        match one.how {
+            How::Require => None,
+            How::Lazy => self.error_of(importer, one).or_else(|| self.common_js(importer, one)),
+            _ if self.has_only_types(importer, &one.specifier) => None,
+            _ => self.error_of(importer, one),
+        }
+    }
+
+    /// The error of the name or of the form of the import `one` of the module `importer`.
+    fn error_of(&self, importer: &str, one: &Written) -> Option<Diagnostic> {
+        let problem = match self.resolve(importer, &one.specifier) {
+            Ok(Named::File(path)) => wrong_form(&path, one),
+            Ok(Named::Provided) => wrong_form(&one.specifier, one),
+            Err(problem) => Some(problem),
+        };
+        problem.map(|problem| placed(problem, importer, one))
+    }
+
+    /// The error of the import `one` of the module `importer`, when it is of a CommonJS module.
+    fn common_js(&self, importer: &str, one: &Written) -> Option<Diagnostic> {
+        let Ok(Named::File(path)) = self.resolve(importer, &one.specifier) else { return None };
+        if !matches!(extension(&path).as_str(), "js" | "mjs") {
+            return None;
+        }
+        // An error in the text of the file has a place: it comes when the file loads.
+        let problem = self.convert(&path).err().filter(|problem| problem.location.is_none());
+        problem.map(|problem| placed(problem, importer, one))
+    }
+
+    /// Whether `specifier` names a package in the module `importer` that has types, and no module for the program.
+    fn has_only_types(&self, importer: &str, specifier: &str) -> bool {
+        !is_relative(specifier)
+            && self.resolve(importer, specifier).is_err()
+            && self.tree.packages.types(importer, specifier).is_some()
+    }
+
+    /// The file on the disk that TypeScript reads for `specifier` in the module `importer`, when the program loads `path`:
+    /// the types of the package or next to the file, and else the file. `None`: it has no types.
+    pub fn types_of(&self, importer: &str, specifier: &str, path: &str) -> Option<PathBuf> {
+        let packages = &self.tree.packages;
+        let declared = |specifier: &str| {
+            packages.types(importer, specifier).filter(|found| is_declaration(found))
+        };
+        let file = packages.on_disk(path);
+        let package = in_package(path);
+        match extension(path).as_str() {
+            "json" => Some(file),
+            "js" | "mjs" => {
+                let beside = || declared(file.to_str()?);
+                let named = || if package { declared(specifier) } else { None };
+                // TypeScript does not know the field `module`: it takes the types next to `main`.
+                let types = if package && packages.is_plain(importer, specifier) {
+                    beside().or_else(named)
+                } else {
+                    named().or_else(beside)
+                };
+                types.or_else(|| (!package).then_some(file.clone()))
+            }
+            "ts" | "mts" if package => Some(declared(specifier).unwrap_or(file)),
+            "ts" | "mts" => Some(file),
+            _ => None,
+        }
+    }
+
+    /// The path of `path` on the disk, with no link of a package in it.
+    pub fn on_disk(&self, path: &str) -> PathBuf {
+        self.tree.packages.on_disk(path)
+    }
+
+    /// The folder on the disk of the package that has the file `path`.
+    pub fn package_folder(&self, path: &str) -> Option<PathBuf> {
+        self.tree.packages.folder(path)
+    }
+
     /// `problem` with a place: when it has none, that of the import of `specifier` in the module `importer`.
     pub fn at_import(
         &self,
@@ -126,7 +238,7 @@ impl Loader {
     /// The path on the disk of the picture, the clip or the font `path`. `None`: no import of this run loaded it.
     pub fn asset(&self, path: &str) -> Option<PathBuf> {
         let loaded = is_asset_file(path) && lock(&self.modules).contains_key(path);
-        loaded.then(|| self.tree.on_disk(path))
+        loaded.then(|| self.on_disk(path))
     }
 
     /// The pictures, the clips and the fonts that this run loaded.
@@ -155,17 +267,14 @@ impl Loader {
         let text =
             text.map_err(|error| module_error(format!("cannot read {path}: {error}"), path, None))?;
         if extension(path) == "json" {
-            serde_json::from_str::<Value>(&text).map_err(|error| {
-                module_error(
-                    error.to_string(),
-                    path,
-                    Some((error.line() as u32, error.column() as u32)),
-                )
+            let text = text.trim_start_matches('\u{feff}');
+            serde_json::from_str::<IgnoredAny>(text).map_err(|error| {
+                let place = (error.line() as u32, error.column() as u32);
+                module_error(error.to_string(), path, Some(place))
             })?;
-            return Ok(Converted {
-                code: format!("export default {text};\n"),
-                ..Converted::default()
-            });
+            // As a part of the code, a key `__proto__` is another thing.
+            let code = format!("export default JSON.parse({});\n", json!(text));
+            return Ok(Converted { code, ..Converted::default() });
         }
         javascript(path, &text)
     }
@@ -231,6 +340,22 @@ impl Loader {
     }
 }
 
+/// `problem` with a place: when it has none, that of the import `one` of the module `importer`.
+fn placed(mut problem: Diagnostic, importer: &str, one: &Written) -> Diagnostic {
+    problem.code.get_or_insert_with(|| ERROR.to_owned());
+    // An import with a computed name has no place.
+    if problem.location.is_none() && one.at != (0, 0) {
+        problem.location = Some(Location::new(importer, one.at.0, one.at.1));
+    }
+    problem
+}
+
+/// Whether the file `path` has only types.
+pub fn is_declaration(path: &Path) -> bool {
+    let name = path.to_string_lossy();
+    [".d.ts", ".d.mts", ".d.cts"].iter().any(|end| name.ends_with(end))
+}
+
 /// The JavaScript of the module `path` with the text `text`.
 fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
     let is_javascript = matches!(extension(path).as_str(), "js" | "mjs");
@@ -240,7 +365,8 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
         module_error(one.to_string(), path, place)
     };
     let allocator = Allocator::default();
-    let parsed = Parser::new(&allocator, text, kind).parse();
+    let options = ParseOptions { build_module_record: true, ..ParseOptions::default() };
+    let parsed = Parser::new(&allocator, text, kind).with_options(options).parse();
     if let Some(one) = parsed.diagnostics.errors().next() {
         return Err(failed(one));
     }
@@ -264,6 +390,11 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
     if let Some(one) = changed.diagnostics.errors().next() {
         return Err(failed(one));
     }
+    // The names that are only types are gone.
+    let runs = imports(&program, text)
+        .into_iter()
+        .filter_map(|one| (one.how == How::Import).then_some(one.at))
+        .collect();
     let options =
         CodegenOptions { source_map_path: Some(PathBuf::from(path)), ..CodegenOptions::default() };
     let printed =
@@ -274,7 +405,7 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
             ((one.get_dst_line(), one.get_dst_col()), (one.get_src_line(), one.get_src_col()))
         })
         .collect();
-    Ok(Converted { code: printed.code, map, imports: found })
+    Ok(Converted { code: printed.code, map, imports: found, runs })
 }
 
 /// Removes the place of the template of each tagged template. V8 gives the place of the template to the frame of
