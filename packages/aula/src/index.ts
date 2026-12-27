@@ -106,6 +106,7 @@ export type {
   Camera,
   CameraFrame,
   CameraFrameAnimation,
+  FrameSize,
   ZoomedCamera,
   ZoomedDisplayMobject,
   Card,
