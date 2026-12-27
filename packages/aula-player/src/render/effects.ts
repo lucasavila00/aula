@@ -8,7 +8,7 @@
 // light alone is one flat colour there, and it reads and stretches nothing.
 //
 // There is no `filter`: Safari does not have it. The canvas of the picture gets only rectangles and copies of another
-// canvas. No shape is drawn on it, so it can be as large as the screen (docs/adr/68-the-picture-is-drawn-in-strips.md).
+// canvas. No shape is drawn on it, so it can be as large as the screen (docs/adr/73-a-slow-computer-gets-fewer-pixels.md).
 
 import type { ContextLike, PathLike, Scratch } from "./paint.ts";
 

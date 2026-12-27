@@ -1,4 +1,4 @@
-// Every file of a project is in the folder of its `aula.json`, or below it (ADR 58): `aula check` and
+// Every file of a project is in the folder of its `aula.json`, or below it (ADR 24): `aula check` and
 // `aula build` refuse an import with a path that leaves the folder. The rule does not touch a package.
 import * as fs from "node:fs/promises";
 

@@ -61,7 +61,7 @@ interface HostedRow {
 | `aula-ost/stems/` | The music stems. |
 | `aula-voice/models/<voice>/` | The weights of the aula voices. |
 
-Below a prefix are also the license texts and the notices of its files. A new text is a new file, and the old one stays. The `license` of a file gives its text: see [the licenses](../adr/38-asset-host.md#the-licenses).
+Below a prefix are also the license texts and the notices of its files. A new text is a new file, and the old one stays. The `license` of a file gives its text: see [the licenses](../../crates/aula-cdn/README.md#the-licenses).
 
 ## The URL of a file
 
@@ -88,7 +88,7 @@ The origin returns the following response for a file.
 | Cloud mirror | The mirror permits cross-origin reads. A key with a `<hash>` has the same `Cache-Control` as on the origin. Clients cannot depend on the mirror sending the manifest's MIME type. See [public URLs](public-urls.md). |
 | Site with copied files | The site supplies the bytes. Its web server sets the headers. |
 
-[ADR 38](../adr/38-asset-host.md) describes the manifest, checks and upload procedure.
+[The README of `aula-cdn`](../../crates/aula-cdn/README.md) has the checks and the upload.
 
 ## The rules
 

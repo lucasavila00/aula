@@ -1,33 +1,19 @@
-# ADR 45: The CLI reads the disk; aula-cloud reads only its folders
+# ADR 45: A person trusts their own project, and aula-cloud trusts none
 
-The code of aula and of the videos runs in V8 isolates of the runtime ([`crates/aula-runtime`](../../crates/aula-runtime)). An isolate has no global that reaches a file. Native code reads and writes the files. An isolate gets only the modules that it imports, and the pictures, clips and fonts that an import loaded.
+The projects of an install come from other people, and its server has the files of all of them. On a computer, the person runs their own project.
 
-The program that starts the isolates chooses the files, the same for each isolate:
-
-| Program | Files | Value |
+| | A command on a computer | A command in aula-cloud (`--isolation sandbox`) |
 | --- | --- | --- |
-| The `aula` command, and the background process that runs it ([ADR 67](67-one-aula-process-stays-open.md)) | All the files of the disk that the person can read or write | `Disk`, with the umask of the command |
-| The same with `--isolation sandbox`, as [aula-cloud starts it](../contracts/build-play.md#the-sandbox) | Only the current folder and a new temporary folder, and the asset cache to read. aula itself writes the asset cache. | `Folders` |
+| The files | All that the person can read or write | The current folder and a new temporary folder. The asset cache, only to read. |
+| A link that leaves the project | Works: npm and pnpm make such links | An error |
+| The addresses | All | One: that of the install |
 
-## The CLI
+- The code of a project has no function that reaches a file or an address. Native code outside the isolates does it ([the runtime](../../crates/aula-runtime/README.md)), so the code cannot change the rule.
+- Only aula writes the asset cache: the files that it downloads and checks, and the speech and the times that it makes.
 
-The files of aula itself (its JavaScript, its WebAssembly and the player) are in the program ([`crates/aula-cli`](../../crates/aula-cli)). It gives them from its memory, at a path that no disk can have. All the other paths are those of the disk.
+## The speech server
 
-Links that leave the project work: `npm link`, the store of pnpm and absolute links.
+The code of a project cannot reach the speech server.
 
-Why: the person trusts their own project, and a command must work in each folder where Node and the package managers work.
-
-## aula-cloud
-
-A path that leaves the folders is an error. This is also so for a link: its target must be a relative path, and must stay in the same folder of the server. An absolute link is an error, also when its target is in the folder.
-
-The code in the sandbox reads the asset cache. Only aula itself writes it: the files that it downloads, after the check of their SHA-256, and the speech and the times that it makes. So the asset cache and the folders that the code writes are separate, and no one of them is in another. Else the command ends with an error.
-
-Why: the projects come from other people, and the server holds the files of all the projects.
-
-`Folders` is native code outside the isolates: the code of a video cannot change it.
-
-## What follows
-
-- The two values have the same functions, and an error has the code and the message that Node gives: `ENOENT: no such file or directory, open '/a/b'`. A path that leaves the folders has the code `EACCES`.
-- A project that has a link to a folder outside its checkout builds on a computer. It does not build in aula-cloud if the build reads that link. The error names the path.
+- `aula narrate` runs no code of a project. It gets the speech from a port that is open only while it runs.
+- `aula build` and `aula mix` run the code of the project, in the sandbox. This is why aula-cloud has one command for each step ([ADR 63](63-aula-build-and-aula-cloud-share-each-step.md)).

@@ -48,7 +48,7 @@ The cloud voices are all the voices of the catalogue in the language of the inst
 | `aula/george` | `aula narrate`, in the build. |
 | `phonon/<speaker>`, for example `phonon/zoey` | The speech server. |
 
-- These are the English voices: an install is only in English for now ([ADR 47](../adr/47-cloud-one-language.md)).
+- These are the English voices: an install is only in English for now ([ADR 46](../adr/46-cloud-server.md#one-language)).
 - The finished audio of `aula/george` is the same as in the browser, rounded to 16 bits. For one video and one voice, a player uses one source for all the sentences.
 - The MCP tool `voices` gives these voices, with the name and the description of the catalogue.
 - The speech server has its own list of its voices. A new voice in the catalogue needs a server that speaks it first.

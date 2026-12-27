@@ -75,7 +75,7 @@ pub fn missing_file(specifier: &str, looked: &str) -> Diagnostic {
         )
 }
 
-/// The error of the import of `specifier`, which is absolute or goes out of the folder of `aula.json` (ADR 58).
+/// The error of the import of `specifier`, which is absolute or goes out of the folder of `aula.json` (ADR 24).
 #[must_use]
 pub fn outside_file(specifier: &str) -> Diagnostic {
     let (what, hint) = if specifier.starts_with('/') {
@@ -184,7 +184,7 @@ pub fn is_relative(specifier: &str) -> bool {
 }
 
 /// The error of the import of `specifier` in the module `importer`, when it is a path that leaves the folder
-/// `folder` of `aula.json` (ADR 58). It reads the path as written: a symbolic link in the folder is a file of
+/// `folder` of `aula.json` (ADR 24). It reads the path as written: a symbolic link in the folder is a file of
 /// the folder. A module of a package and the name of a package give none: the loader checks the file that
 /// they find.
 #[must_use]

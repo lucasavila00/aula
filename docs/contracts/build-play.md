@@ -2,7 +2,7 @@
 
 The host runs the CLI that the project pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
-The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
+The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 61](../adr/61-the-api-can-break-a-built-video-plays.md).
 
 The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). [What can change](#what-can-change) has the rule from aula v1. The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 
@@ -237,7 +237,7 @@ Each packet has the same size, so a time gives a byte with no index. For example
 
 An Opus decoder continues from the packets before. To start in the middle, a player decodes the 10 packets before the first one that it needs, and drops their samples. In the tests, each sample then differs by at most 0.001 of the full scale from a decode from the start.
 
-The encoder is a part of the WebAssembly engine, so the same samples give the same file on each computer. If two computers made different bytes, a host would only keep a second file: the times name the file of their own build.
+The encoder is native code of the `aula` program. It uses the vector instructions of the processor, so two kinds of processor can give different bytes for the same samples. A host then only keeps a second file: the times name the file of their own build.
 
 #### In a site of `aula build`
 
@@ -343,7 +343,7 @@ For example, this is a block of one line with the words "A B":
 
 #### Range requests
 
-A prebuilt player loads a final sound in parts of at most 10 seconds ([ADR 06](../adr/06-player-buffer.md#a-prebuilt-player)). So a host of a prebuilt site, also a static one, must answer a range request for a final sound:
+A prebuilt player loads a final sound in parts of at most 10 seconds ([ADR 06](../adr/06-player-buffer.md#a-prebuilt-sound)). So a host of a prebuilt site, also a static one, must answer a range request for a final sound:
 
 | | |
 | --- | --- |

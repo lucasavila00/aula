@@ -1,7 +1,7 @@
 //! Reads `hosted.tsv`, the manifest of aula's host, into two tables: the files that a registry
 //! names (the rows of the role `engine`: each key is `aula-cdn/<prefix><name>-<hash>.<ext>`, where
 //! the hash is the first 8 hex digits of the SHA-256 of the file), and the SHA-256 of each key. It
-//! fails on a bad manifest: a header that is not the one of `docs/adr/38-asset-host.md`, a row with
+//! fails on a bad manifest: a header that is not the one of `docs/contracts/cdn.md`, a row with
 //! another number of columns, a bad SHA-256, size or role, a row of the role `engine` with another
 //! key, two rows with one key, rows that are not sorted by key, and two files of the first table
 //! with one SHA-256.
