@@ -243,11 +243,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     install.create("other").await;
     let on_draft = json!({ "address": "finance", "branch": DRAFT });
     let of_project = json!({ "address": "finance" });
-    let comments = install.tool("comments", of_project.clone()).await;
-    let comment = comments["structuredContent"]["comments"]["items"][0]["id"].clone();
+    let issues = install.tool("issues", of_project.clone()).await;
+    let issue = issues["structuredContent"]["issues"]["items"][0]["id"].clone();
     let threads = install.tool("threads", on_draft.clone()).await;
     let thread = threads["structuredContent"]["threads"]["items"][0]["id"].clone();
-    assert!(comment.is_string() && thread.is_string(), "{comments} {threads}");
+    assert!(issue.is_string() && thread.is_string(), "{issues} {threads}");
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
     let build = format!("finance@{}/1", finance.draft);
@@ -264,7 +264,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let reads = [
         ("show", json!({ "links": links })),
         ("watch", json!({ "link": links[0] })),
-        ("comments", of_project.clone()),
+        ("issues", of_project.clone()),
         ("threads", on_draft.clone()),
         ("errors", json!({ "build": build })),
         ("warnings", json!({ "build": build })),
@@ -294,7 +294,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             assert_eq!(json!([card["draft"], card["page"]]), json!([null, links[1]]));
         }
         if tool == "watch" {
-            assert_eq!(read["structuredContent"]["start"]["comment"], false, "{read}");
+            assert_eq!(read["structuredContent"]["start"]["takes"], json!(null), "{read}");
         }
     }
 
@@ -305,11 +305,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("remote", of_project.clone()),
         ("retry", json!({ "build": build })),
         ("export", json!({ "address": "finance", "video": "bonds" })),
-        ("fixes", with(json!({ "comments": [comment] }))),
+        ("fixes", with(json!({ "issues": [issue] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
         ("start_thread", with(json!({ "text": "Say it again." }))),
-        ("write_comment", json!({ "link": links[0], "text": "Slow.", "seconds": 3 })),
-        ("archive", json!({ "address": "finance", "id": comment })),
+        ("write_issue", json!({ "link": links[0], "text": "Slow.", "seconds": 3 })),
+        ("archive", json!({ "address": "finance", "id": issue })),
     ];
     for (tool, input) in writes {
         let refused = install.tool(tool, input.clone()).await;
@@ -342,13 +342,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("draft/publish", with(json!({ "commit": draft, "base": main }))),
         ("draft/close", with(json!({ "commit": draft }))),
         (
-            "comment/write",
+            "issue/write",
             json!({ "address": "finance", "video": "bonds", "commit": main, "back": video,
             "chapter": "one", "number": 1, "text": "Slow." }),
         ),
         (
-            "comment/close",
-            json!({ "address": "finance", "comment": comment, "text": "No.", "back": video }),
+            "issue/close",
+            json!({ "address": "finance", "issue": issue, "text": "No.", "back": video }),
         ),
         ("thread/start", with(json!({ "text": "Say it again.", "back": "/" }))),
         (
@@ -360,7 +360,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     ];
     let others = [
         "project/create",
-        "comments/closed",
+        "issues/closed",
         "commits/show",
         "build/warnings",
         // The two work on a build of an archived project, which has a place in the queue.

@@ -101,6 +101,7 @@ impl Examples<'_> {
             Name::VERSION_VIDEO => {
                 page!(VERSION_VIDEO, VersionVideoPath { address, version: 1, video })
             }
+            Name::ISSUES => page!(ISSUES, ProjectPath { address }),
             Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { address }),
             Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { address }),
             Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { address }),
@@ -126,11 +127,11 @@ impl Examples<'_> {
             Name::RENAME_DRAFT => action!(RENAME_DRAFT),
             Name::PUBLISH_DRAFT => action!(PUBLISH_DRAFT),
             Name::CLOSE_DRAFT => action!(CLOSE_DRAFT),
-            Name::WRITE_COMMENT => action!(WRITE_COMMENT),
-            Name::CLOSE_COMMENT => action!(CLOSE_COMMENT),
+            Name::WRITE_ISSUE => action!(WRITE_ISSUE),
+            Name::CLOSE_ISSUE => action!(CLOSE_ISSUE),
             Name::START_THREAD => action!(START_THREAD),
             Name::WRITE_MESSAGE => action!(WRITE_MESSAGE),
-            Name::SHOW_CLOSED_COMMENTS => action!(SHOW_CLOSED_COMMENTS),
+            Name::SHOW_CLOSED_ISSUES => action!(SHOW_CLOSED_ISSUES),
             Name::SHOW_COMMITS => action!(SHOW_COMMITS),
             Name::SHOW_BUILDS => action!(SHOW_BUILDS),
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
@@ -143,6 +144,7 @@ impl Examples<'_> {
             Name::STOP_BUILD => action!(STOP_BUILD),
             Name::RESTART_BUILD => action!(RESTART_BUILD),
             Name::MOVE_BUILD_TO_TOP => action!(MOVE_BUILD_TO_TOP),
+            Name::SHOW_ISSUES => action!(SHOW_ISSUES),
             Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
             Name::STOP_DOWNLOAD => action!(STOP_DOWNLOAD),
             Name::MOVE_DOWNLOAD_TO_TOP => action!(MOVE_DOWNLOAD_TO_TOP),

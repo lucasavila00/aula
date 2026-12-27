@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT video, \"commit\" FROM comments WHERE id = $1 AND project = $2",
+  "query": "SELECT video, \"commit\" FROM issues WHERE id = $1 AND project = $2",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "video"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "commit"
           }
         }
@@ -37,5 +37,5 @@
       false
     ]
   },
-  "hash": "39726e3cb8a72e885c97ecb6cc222d7687f07d474e8778ee04185bb0adc3a890"
+  "hash": "54238b29e3e67ab425d1a394136f9ed8bf12c20f8a990f7b36a292851e4b464a"
 }

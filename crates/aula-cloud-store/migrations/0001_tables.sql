@@ -209,8 +209,8 @@ CREATE TABLE versions (
   FOREIGN KEY (project, draft) REFERENCES drafts (project, branch)
 );
 
--- The comments on the videos. An open comment has closed_at NULL.
-CREATE TABLE comments (
+-- The issues on the videos. An open issue has closed_at NULL.
+CREATE TABLE issues (
   -- A UUID.
   id TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects (id),
@@ -231,25 +231,25 @@ CREATE TABLE comments (
   closed_text TEXT,
   closed_in TEXT,
   closed_at TIMESTAMPTZ,
-  -- NULL for a comment that is not archived. No list shows an archived comment.
+  -- NULL for an issue that is not archived. No list shows an archived issue.
   archived_at TIMESTAMPTZ,
-  -- For the reference of `fixes`: a draft fixes only comments of its project.
+  -- For the reference of `fixes`: a draft fixes only issues of its project.
   UNIQUE (id, project),
   FOREIGN KEY (project, closed_in) REFERENCES versions (project, "commit"),
-  -- A closed comment has a person or a version, and a person gives a text.
+  -- A closed issue has a person or a version, and a person gives a text.
   CHECK (num_nonnulls(closed_by, closed_in) = num_nonnulls(closed_at)),
   CHECK ((closed_by IS NULL) = (closed_text IS NULL))
 );
-CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL AND archived_at IS NULL;
+CREATE INDEX issues_open ON issues (project) WHERE closed_at IS NULL AND archived_at IS NULL;
 
--- The comments that each draft fixes: its publish closes them.
+-- The issues that each draft fixes: its publish closes them.
 CREATE TABLE fixes (
   project TEXT NOT NULL,
   branch TEXT NOT NULL,
-  comment TEXT NOT NULL,
-  PRIMARY KEY (project, branch, comment),
+  issue TEXT NOT NULL,
+  PRIMARY KEY (project, branch, issue),
   FOREIGN KEY (project, branch) REFERENCES drafts (project, branch),
-  FOREIGN KEY (comment, project) REFERENCES comments (id, project)
+  FOREIGN KEY (issue, project) REFERENCES issues (id, project)
 );
 
 -- The threads of the drafts. An open thread stops the publish of its draft.

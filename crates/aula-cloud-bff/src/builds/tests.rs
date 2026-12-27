@@ -1204,12 +1204,12 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(open["draft"], json!({ "name": "One", "state": "open" }));
     assert_eq!(open["page"], format!("{app}{DRAFT}"));
 
-    // The player of an open draft and of a published video has the comment button, not that of a published draft.
-    let comment = async |link: &str| {
+    // The player of an open draft and of a published video has the write button, not that of a published draft.
+    let takes = async |link: &str| {
         let watched = crate::card::watch(server, &chat, link).await.unwrap().ok().unwrap();
-        watched.data["start"]["comment"].clone()
+        watched.data["start"]["takes"].clone()
     };
-    assert_eq!(comment(&link).await, json!(true));
+    assert_eq!(takes(&link).await, json!("comment"));
 
     // Publish starts no build: the commit of main has the site of the draft.
     assert!(install.get(&format!("{app}{LINK}"), &[SESSION]).await.0 == StatusCode::NOT_FOUND);
@@ -1234,8 +1234,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, page) = install.act("draft/publish", draft).await;
     let why = "Publish refused: the draft is published as version 1";
     assert_eq!(page["props"]["refused"], why);
-    assert_eq!(comment(&link).await, json!(false));
-    assert_eq!(comment(&published).await, json!(true));
+    assert_eq!(takes(&link).await, json!(null));
+    assert_eq!(takes(&published).await, json!("issue"));
 
     // A crash after git moved main: the next start gives main its version and its build.
     install.sql("DELETE FROM versions; DELETE FROM jobs USING builds WHERE job = id AND branch = 'main'").await;

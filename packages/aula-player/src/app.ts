@@ -29,7 +29,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
-import type { Paragraph } from "aula-engine/contract";
+import type { Paragraph, Writing } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { createPlayer } from "./player.ts";
@@ -272,12 +272,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const { webApp, card } = capabilities.page;
   const around = webApp ?? card;
   if (around != null) {
-    const takesComment = (): void =>
-      page.takesComment(() => {
-        void comment(around.commented);
+    const takes = (what: Writing): void =>
+      page.takes(what, () => {
+        void write(around.pressed);
       });
-    if (webApp == null) takesComment();
-    else webApp.onTakesComment(takesComment);
+    if (webApp != null) webApp.onTakes(takes);
+    else if (card != null) takes(card.takes);
     /** The voice of the last message. */
     let told: string | null | undefined;
     page.ui.store.subscribe((shown: UiState) => {
@@ -288,12 +288,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       around.narrated(narrator);
     });
   }
-  /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
-  const comment = async (commented: (at: Paragraph) => void): Promise<void> => {
+  /** The write button: the player pauses and leaves full screen, then the web app or the card gets the place. */
+  const write = async (pressed: (at: Paragraph) => void): Promise<void> => {
     const at = player.paragraph();
     player.pause();
     if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
-    if (at != null) commented(at);
+    if (at != null) pressed(at);
   };
   page.wire(player, (level) => {
     capabilities.audio.volume(level);

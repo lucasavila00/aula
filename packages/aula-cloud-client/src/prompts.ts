@@ -1,16 +1,8 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about a comment, about a thread of a draft, about a build that failed, about an MP4 file, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about an issue, about a thread of a draft, about a build that failed, about an MP4 file, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
 
-import type {
-  BranchProps,
-  BuildRow,
-  Comment,
-  DownloadRow,
-  Finding,
-  NarrationUrl,
-  Thread,
-} from "./generated/contract.ts";
-import { findingFile, findingPlace } from "./page-texts.ts";
+import type { BranchProps, BuildRow, DownloadRow, Finding, NarrationUrl, Thread } from "./generated/contract.ts";
+import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -115,26 +107,26 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
   },
 ];
 
-/** The prompt about an open comment: in the draft `branch`, or in a new draft when the page is not of a draft. */
-export const commentPrompt = (
+/** The prompt about an open issue: in the draft `branch`, or in a new draft when the page is not of a draft. */
+export const issuePrompt = (
   { address, branch }: { readonly address: string; readonly branch?: string | null | undefined },
-  { id, video, text, paragraph }: Comment,
-  /** Whether the video still has the paragraph of the comment. */
+  { id, video, text, paragraph }: Issue,
+  /** Whether the video still has the paragraph of the issue. */
   said: "in the video" | "gone",
 ): PromptText => {
   const where = `on the sentence ${quoted(paragraph)}${said === "gone" ? ", which the video does not have any more" : ""}`;
-  const about = `The comment is ${quoted(text)}, ${where}.`;
+  const about = `The issue is ${quoted(text)}, ${where}.`;
   const project = `In the aula-cloud project with the address ${address}`;
-  const list = "with the tool fixes. Keep the comments that the list already has.";
+  const list = "with the tool fixes. Keep the issues that the list already has.";
   return branch == null
     ? {
-        title: "Ask your agent about this comment",
-        text: `${project}, do what the comment ${id} on the video ${video} asks. ${about} Make the change in a draft. Then add the comment to the list of the draft ${list} Show me the draft.`,
+        title: "Ask your agent about this issue",
+        text: `${project}, do what the issue ${id} on the video ${video} asks. ${about} Make the change in a draft. Then add the issue to the list of the draft ${list} Show me the draft.`,
       }
     : {
-        title: "Ask your agent about this comment",
-        description: "Your agent looks if the draft does what the comment asks. Copy this and give it to your agent.",
-        text: `${project}, look at the comment ${id} and the draft ${branch}. ${about} Look if the draft does what the comment asks. If it does not, correct the draft and push it. Then add the comment to the list of the draft ${list}`,
+        title: "Ask your agent about this issue",
+        description: "Your agent looks if the draft does what the issue asks. Copy this and give it to your agent.",
+        text: `${project}, look at the issue ${id} and the draft ${branch}. ${about} Look if the draft does what the issue asks. If it does not, correct the draft and push it. Then add the issue to the list of the draft ${list}`,
       };
 };
 

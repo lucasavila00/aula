@@ -171,9 +171,9 @@ impl Finance {
         };
         let draft_site = install.edits_site(&draft, edit).await;
 
-        let comment = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/projects/finance",
+        let issue = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/projects/finance",
             "chapter": "one", "number": 1, "text": "Too fast." });
-        assert_eq!(install.act("comment/write", comment).await.0, StatusCode::SEE_OTHER);
+        assert_eq!(install.act("issue/write", issue).await.0, StatusCode::SEE_OTHER);
         let thread = json!({ "address": "finance", "branch": "ana/more-bonds", "text": "Say who speaks.",
             "back": "/projects/finance/drafts/ana/more-bonds" });
         assert_eq!(install.act("thread/start", thread).await.0, StatusCode::SEE_OTHER);
@@ -795,11 +795,11 @@ async fn each_link_opens_for_who_the_contract_says() {
         finance.set(visibility).await;
         let (public, listed) = (visibility != "private", visibility == "public-listed");
 
-        // The published video: a person gets the page of the app, with the comments.
+        // The published video: a person gets the page of the app, with the issues.
         for person in ["ana", "bruno"] {
             let (component, props) = install.page_of(person, &video).await;
             assert_eq!(component, "Video", "{visibility}");
-            assert_eq!(props["comments"][0]["text"], "Too fast.", "{visibility}");
+            assert_eq!(props["issues"][0]["text"], "Too fast.", "{visibility}");
             assert_eq!(props["bar"]["up"]["project"], "finance", "{visibility}");
             assert_eq!(props["playlist"]["title"], "Money", "{visibility}");
             assert_eq!(props["share"]["link"], format!("http://app.test{video}"), "{visibility}");

@@ -1,15 +1,15 @@
-//! The comments on the videos. A comment has the paragraph that the narrator said, not a time: each page
+//! The issues on the videos. An issue has the paragraph that the narrator said, not a time: each page
 //! finds the paragraph in the version that it shows. `docs/contracts/stored-data.md` has the rules.
 //!
-//! A comment closes in two ways: a person closes it and writes why, or the publish of a draft that has it in
-//! its list. An agent can also take back a comment that it wrote (`undo.rs`): no list then has it.
+//! An issue closes in two ways: a person closes it and writes why, or the publish of a draft that has it in
+//! its list. An agent can also take back an issue that it wrote (`undo.rs`): no list then has it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 use aula_cloud_contract::{
-    ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
-    DraftState, OpenComment, Page, VideoParagraph,
+    ClosedIssue, ClosedIssues, ClosingDraft, DraftIssue, DraftSays, DraftState, Issue, IssueAnswer,
+    IssueAt, IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, Page, VideoParagraph,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
@@ -18,7 +18,7 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
-use aula_contract::{SiteVideo, SnapshotVideo, Starts};
+use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
 use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
@@ -26,12 +26,13 @@ use uuid::Uuid;
 
 use crate::answer::Failure;
 use crate::pages::changes::Before;
+use crate::pages::video::watch_href;
 use crate::pages::view::video_at;
 use crate::paging::page;
 use crate::server::Server;
 use crate::sites::Said;
 
-/// A row of `comments`.
+/// A row of `issues`.
 struct Row {
     id: String,
     video: String,
@@ -52,31 +53,38 @@ impl Row {
         find_paragraph(video, &self.chapter, number, &self.paragraph)
     }
 
-    /// The comment, with its place in `said`, which is its video, and its time with the voice `narrator`. No name: the first
+    /// The issue, with its place in `said`, which is its video, and its time with the voice `narrator`. No name: the first
     /// narrator.
-    fn placed(self, said: Option<&Said>, narrator: Option<&str>) -> OpenComment {
+    fn placed(self, said: Option<&Said>, narrator: Option<&str>) -> OpenIssue {
         let place = || {
             let said = said?;
             let place = self.find(&said.video)?;
             let times = voice_of(said, narrator).ok();
-            Some(CommentPlace {
+            Some(IssuePlace {
                 chapter: said.video.chapters[place.chapter].id.clone(),
                 number: place.number,
                 seconds: times
                     .map(|(_, starts)| starts.paragraphs[place.chapter][place.number - 1]),
             })
         };
-        OpenComment { place: place(), comment: self.into() }
+        OpenIssue { place: place(), issue: self.into() }
     }
 }
 
-/// The videos of `site` that have one of the comments `rows`.
-fn with_comments<'a>(site: Option<&'a SiteFile>, rows: &[Row]) -> Vec<&'a SiteVideo> {
+/// A closed row of `issues`, with what closed it and when.
+struct Closed {
+    row: Row,
+    answer: IssueAnswer,
+    time: String,
+}
+
+/// The videos of `site` that have one of the issues `rows`.
+fn with_issues<'a>(site: Option<&'a SiteFile>, rows: &[Row]) -> Vec<&'a SiteVideo> {
     let videos = site.into_iter().flat_map(|site| &site.videos);
     videos.filter(|video| rows.iter().any(|row| row.video == video.id)).collect()
 }
 
-impl From<Row> for Comment {
+impl From<Row> for Issue {
     fn from(row: Row) -> Self {
         let Row { id, video, chapter, paragraph, text, person, created_at, .. } = row;
         let platform = platform(&row.platform);
@@ -84,14 +92,14 @@ impl From<Row> for Comment {
     }
 }
 
-/// The rows of `comments` of the end of a query.
-macro_rules! comments {
+/// The rows of `issues` of the end of a query.
+macro_rules! issues {
     ($end:literal, $($value:expr),+ $(,)?) => {
         sqlx::query_as!(
             Row,
             r#"SELECT id, video, chapter, number, paragraph, text,
                  (SELECT email FROM people WHERE people.id = created_by) AS "person!",
-                 platform, created_at FROM comments "#
+                 platform, created_at FROM issues "#
                 + $end,
             $($value),+
         )
@@ -100,8 +108,8 @@ macro_rules! comments {
 
 /// What a person can write on a video.
 pub enum Takes {
-    /// A comment: it is the published video.
-    Comment,
+    /// An issue: it is the published video.
+    Issue,
     /// A thread: it is a video of an open draft.
     Thread,
     /// Nothing, and why.
@@ -109,9 +117,13 @@ pub enum Takes {
 }
 
 impl Takes {
-    /// Whether a person can write on the video.
-    pub const fn writes(&self) -> bool {
-        !matches!(self, Self::Nothing(_))
+    /// What the write button of the player writes.
+    pub const fn writing(&self) -> Option<Writing> {
+        match self {
+            Self::Issue => Some(Writing::Issue),
+            Self::Thread => Some(Writing::Comment),
+            Self::Nothing(_) => None,
+        }
     }
 }
 
@@ -121,7 +133,7 @@ pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
         return Takes::Nothing("the project is archived: nobody writes on it");
     }
     match draft.map(DraftRow::state) {
-        None => Takes::Comment,
+        None => Takes::Issue,
         Some(DraftState::Open) => Takes::Thread,
         Some(DraftState::Published) => {
             Takes::Nothing("the draft is published: nobody writes on it")
@@ -132,11 +144,11 @@ pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
     }
 }
 
-/// The text of a comment, of a message on a draft, or of the close of a comment: not empty, and 10,000 characters or
+/// The text of an issue, of a message on a draft, or of the close of an issue: not empty, and 10,000 characters or
 /// less.
-pub struct CommentText(String);
+pub struct WrittenText(String);
 
-impl CommentText {
+impl WrittenText {
     /// The text of `text` with no space around it, or why it is wrong. `empty` says that there is no text.
     pub fn parse(text: &str, empty: &'static str) -> std::result::Result<Self, &'static str> {
         let text = text.trim();
@@ -154,27 +166,19 @@ impl CommentText {
     }
 }
 
-/// A comment to write.
-pub struct NewComment<'a> {
+/// An issue to write.
+pub struct NewIssue<'a> {
     pub commit: &'a CommitId,
     pub chapter: &'a str,
     pub number: usize,
-    pub text: &'a CommentText,
+    pub text: &'a WrittenText,
     pub by: Actor<'a>,
 }
 
-/// The most closed comments of a page.
-const CLOSED_OF_PAGE: usize = 50;
+/// The most issues of a page of the web app.
+const ISSUES_OF_PAGE: usize = 50;
 
-/// The videos of a list of closed comments.
-#[derive(Clone, Copy)]
-pub enum ClosedOf<'a> {
-    Video(&'a Said),
-    /// The videos that the published version does not have. `None`: there is no version, and no comment.
-    DeletedVideos(Option<&'a SiteFile>),
-}
-
-/// The page of the closed comments that a person asks for. No cursor: the first one.
+/// The page of the closed issues that a person asks for. No cursor: the first one.
 #[derive(Clone, Copy)]
 pub struct ClosedPage<'a> {
     pub cursor: Option<&'a str>,
@@ -300,7 +304,7 @@ pub fn paragraphs_of(video: &Said) -> Vec<VideoParagraph> {
 
 impl Server {
     async fn open_rows(&self, project: &ProjectId) -> Result<Vec<Row>> {
-        let rows = comments!(
+        let rows = issues!(
             "WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL
              ORDER BY created_at, id",
             project.key(),
@@ -308,16 +312,16 @@ impl Server {
         rows.fetch_all(&self.store.database).await
     }
 
-    /// The open comments of a project, the oldest first, with their places in `site`, and their times with the voice
+    /// The open issues of a project, the oldest first, with their places in `site`, and their times with the voice
     /// `narrator`. No name: the first narrator of each video.
-    pub async fn open_comments(
+    pub async fn open_issues(
         &self,
         project: &ProjectId,
         site: Option<&SiteFile>,
         narrator: Option<&str>,
-    ) -> Result<Vec<OpenComment>, Failure> {
+    ) -> Result<Vec<OpenIssue>, Failure> {
         let rows = self.open_rows(project).await?;
-        let said = self.said_of(&with_comments(site, &rows)).await?;
+        let said = self.said_of(&with_issues(site, &rows)).await?;
         let placed = rows.into_iter().map(|row| {
             let said = said.get(&row.video);
             row.placed(said, narrator)
@@ -325,88 +329,87 @@ impl Server {
         Ok(placed.collect())
     }
 
-    /// The open comments of the video that says `said`, in the order of the video. Those whose paragraph is not in it are first.
-    pub async fn comments_of_video(
+    /// The open issues of the video that says `said`, in the order of the video. Those whose paragraph is not in it are first.
+    pub async fn issues_of_video(
         &self,
         project: &ProjectId,
         said: &Said,
-    ) -> Result<Vec<OpenComment>> {
+    ) -> Result<Vec<OpenIssue>> {
         let mut rows = self.open_rows(project).await?;
         rows.retain(|row| row.video == said.video.id);
-        let mut comments: Vec<_> =
-            rows.into_iter().map(|row| row.placed(Some(said), None)).collect();
-        comments.sort_by_key(|one| {
+        let mut issues: Vec<_> = rows.into_iter().map(|row| row.placed(Some(said), None)).collect();
+        issues.sort_by_key(|one| {
             let place = one.place.as_ref()?;
             let chapter = said.video.chapters.iter().position(|one| one.id == place.chapter);
             Some((chapter, place.number))
         });
-        Ok(comments)
+        Ok(issues)
     }
 
-    /// The closed comments of the videos `of`: their number, and with `shown` the page that it asks for. A comment that its agent took back is not one of them.
-    pub async fn closed_comments(
-        &self,
-        project: &Project,
-        of: ClosedOf<'_>,
-        shown: Option<ClosedPage<'_>>,
-    ) -> Result<Result<ClosedComments, String>, Failure> {
-        // The video, or the videos that are not deleted. Two nulls: there is no version, and no comment.
-        let (said, site) = match of {
-            ClosedOf::Video(said) => (Some(said), None),
-            ClosedOf::DeletedVideos(site) => (None, site),
-        };
-        let video = said.map(|said| said.video.id.as_str());
-        let videos: Option<Vec<_>> =
-            site.map(|site| site.videos.iter().map(|video| video.id.clone()).collect());
+    /// The number of the open issues of a project.
+    pub async fn open_issue_count(&self, project: &ProjectId) -> Result<usize> {
         let count = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "count!" FROM comments
-               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
-                 AND (video = $2 OR video <> ALL($3::TEXT[]))"#,
-            project.id.key(),
-            video,
-            videos.as_deref(),
+            r#"SELECT COUNT(*) AS "count!" FROM issues
+               WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL"#,
+            project.key(),
         );
-        let count = usize::try_from(count.fetch_one(&self.store.database).await?)?;
-        let Some(ClosedPage { cursor }) = shown else {
-            return Ok(Ok(ClosedComments { count, page: None }));
-        };
-        let page = match page(cursor, CLOSED_OF_PAGE, count, |_| Vec::new()) {
-            Ok(page) => page,
-            Err(why) => return Ok(Err(why)),
-        };
-        let rows = sqlx::query!(
-            r#"SELECT id, video, chapter, number, paragraph, text,
-                 (SELECT email FROM people WHERE people.id = created_by) AS "person!",
-                 platform, created_at, closed_at AS "closed_at!", closed_in, closed_text,
-                 (SELECT number FROM versions WHERE versions.project = comments.project
-                   AND versions."commit" = closed_in) AS version,
-                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by
-               FROM comments
+        Ok(usize::try_from(count.fetch_one(&self.store.database).await?).unwrap_or_default())
+    }
+
+    /// The number of the closed issues of a project, or only of its video `video`. An issue that its agent took back is
+    /// not one of them.
+    pub async fn closed_issue_count(
+        &self,
+        project: &ProjectId,
+        video: Option<&str>,
+    ) -> Result<usize> {
+        let count = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) AS "count!" FROM issues
                WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
-                 AND (video = $2 OR video <> ALL($3::TEXT[]))
-               ORDER BY closed_at DESC, id LIMIT $4 OFFSET $5"#,
-            project.id.key(),
+                 AND ($2::TEXT IS NULL OR video = $2)"#,
+            project.key(),
             video,
-            videos.as_deref(),
+        );
+        Ok(usize::try_from(count.fetch_one(&self.store.database).await?).unwrap_or_default())
+    }
+
+    /// The rows of the page `page` of these closed issues, the newest close first.
+    async fn closed_rows(
+        &self,
+        project: &ProjectId,
+        video: Option<&str>,
+        page: &Page<()>,
+    ) -> Result<Vec<Closed>, Failure> {
+        let rows = sqlx::query!(
+            r#"SELECT issues.id, video, chapter, issues.number, paragraph, text,
+                 (SELECT email FROM people WHERE people.id = created_by) AS "person!",
+                 platform, created_at, issues.closed_at AS "closed_at!", closed_text,
+                 (SELECT email FROM people WHERE people.id = issues.closed_by) AS closed_by,
+                 versions.number AS "version?", drafts.branch AS "branch?", drafts.name AS "name?"
+               FROM issues
+               LEFT JOIN versions ON versions.project = issues.project AND versions."commit" = closed_in
+               LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft
+               WHERE issues.project = $1 AND issues.closed_at IS NOT NULL AND archived_at IS NULL
+                 AND ($2::TEXT IS NULL OR video = $2)
+               ORDER BY issues.closed_at DESC, issues.id LIMIT $3 OFFSET $4"#,
+            project.key(),
+            video,
             i64::try_from(page.size)?,
             i64::try_from(page.start)?,
         );
         let rows = rows.fetch_all(&self.store.database).await?;
-        let mut items = Vec::new();
-        for row in rows {
-            let answer = match row.closed_in {
-                Some(commit) => {
-                    let number = row.version.ok_or_else(|| {
-                        format!("no version has the commit {commit} of a comment")
-                    })?;
-                    CommentAnswer::Version { number }
+        let closed = rows.into_iter().map(|row| Closed {
+            answer: match (row.version, row.branch, row.name) {
+                (Some(version), Some(branch), Some(name)) => {
+                    IssueAnswer::Draft { branch, name, version }
                 }
-                None => CommentAnswer::Person {
+                _ => IssueAnswer::Person {
                     person: row.closed_by.unwrap_or_default(),
                     text: row.closed_text.unwrap_or_default(),
                 },
-            };
-            let comment = Row {
+            },
+            time: iso(row.closed_at),
+            row: Row {
                 id: row.id,
                 video: row.video,
                 chapter: row.chapter,
@@ -416,34 +419,131 @@ impl Server {
                 person: row.person,
                 platform: row.platform,
                 created_at: row.created_at,
-            };
-            let comment = comment.placed(said, None);
-            items.push(ClosedComment { comment, answer, closed: iso(row.closed_at) });
-        }
-        Ok(Ok(ClosedComments { count, page: Some(Page { items, ..page }) }))
+            },
+        });
+        Ok(closed.collect())
     }
 
-    /// The open comments whose video is not in `published`, the oldest first.
-    pub async fn comments_of_deleted_videos(
+    /// The closed issues of the video that says `said`: their number, and with `shown` the page that it asks for.
+    pub async fn closed_issues(
+        &self,
+        project: &Project,
+        said: &Said,
+        shown: Option<ClosedPage<'_>>,
+    ) -> Result<Result<ClosedIssues, String>, Failure> {
+        let video = Some(said.video.id.as_str());
+        let count = self.closed_issue_count(&project.id, video).await?;
+        let Some(ClosedPage { cursor }) = shown else {
+            return Ok(Ok(ClosedIssues { count, page: None }));
+        };
+        let page = match page(cursor, ISSUES_OF_PAGE, count, |_| Vec::new()) {
+            Ok(page) => page,
+            Err(why) => return Ok(Err(why)),
+        };
+        let rows = self.closed_rows(&project.id, video, &page).await?;
+        let closed = |Closed { row, answer, time }| {
+            let issue = row.placed(Some(said), None);
+            ClosedIssue { issue, answer, closed: time }
+        };
+        let page = page.map(|_| rows.into_iter().map(closed).collect());
+        Ok(Ok(ClosedIssues { count, page: Some(page) }))
+    }
+
+    /// The page at `cursor` of the open or of the closed issues of a project, the newest first. `site` is the published
+    /// version. `Err` says why the cursor is wrong.
+    pub async fn issues_of_project(
         &self,
         project: &ProjectId,
-        published: Option<&SiteFile>,
-    ) -> Result<Vec<Comment>> {
-        let Some(site) = published else { return Ok(Vec::new()) };
-        let mut rows = self.open_rows(project).await?;
-        rows.retain(|row| site.video(&row.video).is_none());
-        Ok(rows.into_iter().map(Comment::from).collect())
+        site: Option<&SiteFile>,
+        view: IssueView,
+        cursor: Option<&str>,
+    ) -> Result<Result<Page<ListedIssue>, String>, Failure> {
+        let total = match view {
+            IssueView::Open => self.open_issue_count(project).await?,
+            IssueView::Closed => self.closed_issue_count(project, None).await?,
+        };
+        let page = match page(cursor, ISSUES_OF_PAGE, total, |_| Vec::new()) {
+            Ok(page) => page,
+            Err(why) => return Ok(Err(why)),
+        };
+        let (rows, states): (Vec<_>, Vec<_>) = match view {
+            IssueView::Open => {
+                let rows = issues!(
+                    "WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL
+                     ORDER BY created_at DESC, id LIMIT $2 OFFSET $3",
+                    project.key(),
+                    i64::try_from(page.size)?,
+                    i64::try_from(page.start)?,
+                );
+                let rows = rows.fetch_all(&self.store.database).await?;
+                let mut drafts = self.closing_drafts(project, &rows).await?;
+                let open = rows.into_iter().map(|row| {
+                    let drafts = drafts.remove(&row.id).unwrap_or_default();
+                    (row, IssueState::Open { drafts })
+                });
+                open.unzip()
+            }
+            IssueView::Closed => {
+                let rows = self.closed_rows(project, None, &page).await?.into_iter();
+                rows.map(|Closed { row, answer, time }| (row, IssueState::Closed { answer, time }))
+                    .unzip()
+            }
+        };
+        let said = self.said_of(&with_issues(site, &rows)).await?;
+        let listed = rows.into_iter().zip(states).map(|(row, state)| {
+            let video = site.and_then(|site| site.video(&row.video));
+            let title = video.map_or(&row.video, |video| &video.title).clone();
+            let video_id = row.video.clone();
+            let OpenIssue { issue, place } = row.placed(said.get(&video_id), None);
+            let at = match (video, place) {
+                (None, _) => IssueAt::NoVideo,
+                (Some(_), None) => IssueAt::NoSentence,
+                (Some(video), Some(IssuePlace { chapter, number, seconds })) => IssueAt::Sentence {
+                    link: video_at(&watch_href(&video.link_id), &chapter, Some(number)),
+                    seconds,
+                },
+            };
+            ListedIssue { issue, title, at, state }
+        });
+        let listed = listed.collect();
+        Ok(Ok(page.map(|_| listed)))
     }
 
-    /// How many open comments of each video have a paragraph that is not in `site`.
-    pub async fn lost_comments(
+    /// The open drafts whose publish closes each of the issues `rows`, by the id of the issue: the one with the newest
+    /// push first.
+    async fn closing_drafts(
+        &self,
+        project: &ProjectId,
+        rows: &[Row],
+    ) -> Result<HashMap<String, Vec<ClosingDraft>>> {
+        let ids: Vec<_> = rows.iter().map(|row| row.id.clone()).collect();
+        let drafts = sqlx::query!(
+            "SELECT issue, drafts.branch, drafts.name FROM fixes
+             JOIN drafts ON drafts.project = fixes.project AND drafts.branch = fixes.branch
+             WHERE fixes.project = $1 AND issue = ANY($2) AND drafts.closed_at IS NULL
+               AND NOT EXISTS (SELECT FROM versions
+                 WHERE versions.project = drafts.project AND versions.draft = drafts.branch)
+             ORDER BY pushed_at DESC, drafts.branch",
+            project.key(),
+            &ids,
+        );
+        let mut closing = HashMap::<_, Vec<_>>::new();
+        for draft in drafts.fetch_all(&self.store.database).await? {
+            let of_issue = closing.entry(draft.issue).or_default();
+            of_issue.push(ClosingDraft { branch: draft.branch, name: draft.name });
+        }
+        Ok(closing)
+    }
+
+    /// How many open issues of each video have a paragraph that is not in `site`.
+    pub async fn lost_issues(
         &self,
         project: &ProjectId,
         site: &SiteFile,
     ) -> Result<HashMap<String, usize>, Failure> {
         let mut lost = HashMap::new();
         let rows = self.open_rows(project).await?;
-        let texts = self.texts_of(&with_comments(Some(site), &rows)).await?;
+        let texts = self.texts_of(&with_issues(Some(site), &rows)).await?;
         for row in rows {
             if texts.get(&row.video).and_then(|video| row.find(video)).is_none() {
                 *lost.entry(row.video).or_default() += 1;
@@ -452,27 +552,27 @@ impl Server {
         Ok(lost)
     }
 
-    /// The comments that the draft `branch` fixes.
-    pub async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Comment>> {
-        let rows = comments!(
-            "WHERE id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)
+    /// The issues that the draft `branch` fixes.
+    pub async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Issue>> {
+        let rows = issues!(
+            "WHERE id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)
                AND archived_at IS NULL
              ORDER BY created_at, id",
             project.key(),
             branch,
         );
         let rows = rows.fetch_all(&self.store.database).await?;
-        Ok(rows.into_iter().map(Comment::from).collect())
+        Ok(rows.into_iter().map(Issue::from).collect())
     }
 
-    /// The open comments that the open draft `branch` does not fix, and whose paragraph is in the published
+    /// The open issues that the open draft `branch` does not fix, and whose paragraph is in the published
     /// version and not in `site`, of its newest commit. None when one of the two has no build that passed.
-    pub async fn removed_comments(
+    pub async fn removed_issues(
         &self,
         project: &Project,
         branch: &str,
         site: Option<&SiteFile>,
-    ) -> Result<Vec<Comment>, Failure> {
+    ) -> Result<Vec<Issue>, Failure> {
         let Some(draft) = site else { return Ok(Vec::new()) };
         let rows = self.other_rows(project, branch).await?;
         if rows.is_empty() {
@@ -480,10 +580,10 @@ impl Server {
         }
         let Some(published) = self.published(&project.id).await? else { return Ok(Vec::new()) };
         let rows = self.lost(rows, &published.site, draft).await?;
-        Ok(rows.into_iter().map(Comment::from).collect())
+        Ok(rows.into_iter().map(Issue::from).collect())
     }
 
-    /// Those of the comments `rows` whose paragraph is in `published` and not in `draft`.
+    /// Those of the issues `rows` whose paragraph is in `published` and not in `draft`.
     async fn lost(
         &self,
         mut rows: Vec<Row>,
@@ -495,8 +595,8 @@ impl Server {
             let [was, is] = [published, draft].map(|site| site.video(&row.video));
             was.map(|video| &video.text) != is.map(|video| &video.text)
         });
-        let was = self.texts_of(&with_comments(Some(published), &rows)).await?;
-        let is = self.texts_of(&with_comments(Some(draft), &rows)).await?;
+        let was = self.texts_of(&with_issues(Some(published), &rows)).await?;
+        let is = self.texts_of(&with_issues(Some(draft), &rows)).await?;
         let has = |texts: &BTreeMap<String, SnapshotVideo>, row: &Row| {
             texts.get(&row.video).and_then(|video| row.find(video)).is_some()
         };
@@ -504,7 +604,7 @@ impl Server {
         Ok(rows)
     }
 
-    /// The open comments that the draft `branch` does not fix.
+    /// The open issues that the draft `branch` does not fix.
     async fn other_rows(&self, project: &Project, branch: &str) -> Result<Vec<Row>> {
         let mut rows = self.open_rows(&project.id).await?;
         let fixes = self.fixes(&project.id, branch).await?;
@@ -512,23 +612,23 @@ impl Server {
         Ok(rows)
     }
 
-    /// The comments on the published videos, for the pages of the draft `of`: those that its publish closes or
+    /// The issues on the published videos, for the pages of the draft `of`: those that its publish closes or
     /// closed, then other open ones. The page of the draft has the ones whose paragraph the draft does not have. The
     /// page of its video `video` has all of that video. Each part is in the order of the videos and of their
     /// paragraphs.
-    pub async fn draft_comments(
+    pub async fn draft_issues(
         &self,
         project: &Project,
         of: &DraftSaid<'_>,
         video: Option<&str>,
-    ) -> Result<Vec<DraftComment>, Failure> {
+    ) -> Result<Vec<DraftIssue>, Failure> {
         let &DraftSaid { branch, commit, version, site, before } = of;
         let version = version.map(CommitId::as_str);
-        // A comment that a person or another draft closed is not about this draft any more. The page of a video has
-        // the closed ones in `closed_comments`.
+        // An issue that a person or another draft closed is not about this draft any more. The page of a video has
+        // the closed ones in `closed_issues`.
         let closed_in = version.filter(|_| video.is_none());
-        let fixed = comments!(
-            "WHERE id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)
+        let fixed = issues!(
+            "WHERE id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)
                AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = $3)
              ORDER BY created_at, id",
             project.id.key(),
@@ -599,24 +699,24 @@ impl Server {
                     let place = draft.get(&row.video).and_then(|video| row.find(video));
                     let place = place.map(|Place { chapter, number, .. }| (chapter, number));
                     let order = (at.unwrap_or(usize::MAX), place);
-                    (order, DraftComment { title, closes, says, comment: row.into() })
+                    (order, DraftIssue { title, closes, says, issue: row.into() })
                 })
                 .collect();
             part.sort_by_key(|(order, _)| *order);
-            part.into_iter().map(|(_, comment)| comment)
+            part.into_iter().map(|(_, issue)| issue)
         };
         Ok(part(fixed, true).chain(part(others, false)).collect())
     }
 
-    /// Writes a comment on a paragraph of the video that says `said`, of the build of a commit, and gives its id. `None` when
+    /// Writes an issue on a paragraph of the video that says `said`, of the build of a commit, and gives its id. `None` when
     /// the video has no such paragraph.
-    pub async fn write_comment(
+    pub async fn write_issue(
         &self,
         project: &Unarchived<Project>,
         said: &Said,
-        comment: NewComment<'_>,
+        issue: NewIssue<'_>,
     ) -> Result<Option<String>, Failure> {
-        let NewComment { commit, chapter, number, text, by } = comment;
+        let NewIssue { commit, chapter, number, text, by } = issue;
         let commit = commit.as_str();
         let Some(paragraph) = paragraph_at(&said.video, chapter, number) else { return Ok(None) };
         let (video, video_title) = (said.video.id.as_str(), said.video.title.clone());
@@ -624,7 +724,7 @@ impl Server {
         let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
         let mut change = self.store.database.begin().await?;
         sqlx::query!(
-            r#"INSERT INTO comments
+            r#"INSERT INTO issues
                  (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())"#,
             id,
@@ -640,32 +740,32 @@ impl Server {
         )
         .execute(&mut *change)
         .await?;
-        let created = Action::CommentCreated(on_video(project, video, video_title, &id));
+        let created = Action::IssueCreated(on_video(project, video, video_title, &id));
         record(&mut change, by, &created).await?;
         change.commit().await?;
         Ok(Some(id))
     }
 
-    /// Closes a comment of a project. `text` is why `person` closes it. A comment that is closed does not change.
-    pub async fn close_comment(
+    /// Closes an issue of a project. `text` is why `person` closes it. An issue that is closed does not change.
+    pub async fn close_issue(
         &self,
         project: &Unarchived<Project>,
         id: &str,
-        text: &CommentText,
+        text: &WrittenText,
         person: &PersonId,
     ) -> Result<(), Failure> {
-        let comment = sqlx::query!(
-            r#"SELECT video, "commit" FROM comments WHERE id = $1 AND project = $2"#,
+        let issue = sqlx::query!(
+            r#"SELECT video, "commit" FROM issues WHERE id = $1 AND project = $2"#,
             id,
             project.id.key(),
         );
-        let Some(comment) = comment.fetch_optional(&self.store.database).await? else {
+        let Some(issue) = issue.fetch_optional(&self.store.database).await? else {
             return Ok(());
         };
-        let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
+        let on = self.on_issue(project, id, &issue.video, &issue.commit).await?;
         let mut change = self.store.database.begin().await?;
         let closed = sqlx::query!(
-            "UPDATE comments SET closed_by = $1, closed_text = $2, closed_at = now()
+            "UPDATE issues SET closed_by = $1, closed_text = $2, closed_at = now()
              WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
             person.key(),
             text.as_str(),
@@ -675,15 +775,15 @@ impl Server {
         .execute(&mut *change)
         .await?;
         if closed.rows_affected() > 0 {
-            let closed = Action::CommentClosed { on, closed_text: text.as_str().to_owned() };
+            let closed = Action::IssueClosed { on, closed_text: text.as_str().to_owned() };
             record(&mut change, Actor::web(person), &closed).await?;
         }
         change.commit().await?;
         Ok(())
     }
 
-    /// The comment `id` of an action, with the title that its video had in `commit`.
-    pub async fn on_comment(
+    /// The issue `id` of an action, with the title that its video had in `commit`.
+    pub async fn on_issue(
         &self,
         project: &Project,
         id: &str,
@@ -697,7 +797,7 @@ impl Server {
         Ok(on_video(project, video, title, id))
     }
 
-    /// Gives the draft `branch` the list `ids`: the draft, or why not. The first id that is not a comment of the project
+    /// Gives the draft `branch` the list `ids`: the draft, or why not. The first id that is not an issue of the project
     /// stops it: the list then does not change.
     pub async fn set_fixes(
         &self,
@@ -718,11 +818,11 @@ impl Server {
         match draft.state() {
             DraftState::Open => {}
             DraftState::Published => {
-                return refused("the draft is published: its list of comments does not change");
+                return refused("the draft is published: its list of issues does not change");
             }
             DraftState::Closed => {
                 return refused(
-                    "the draft is closed: its list of comments does not change. A push opens the draft again",
+                    "the draft is closed: its list of issues does not change. A push opens the draft again",
                 );
             }
         }
@@ -732,7 +832,7 @@ impl Server {
         for id in ids {
             if !add_fix(&mut change, project, branch, id).await? {
                 return Ok(Err(format!(
-                    "the project has no comment {id}: give the ids that comments gives. The list did not change"
+                    "the project has no issue {id}: give the ids that issues gives. The list did not change"
                 )));
             }
         }
@@ -741,18 +841,18 @@ impl Server {
     }
 }
 
-/// The comment `id` of an action, with the names that its project and its video have.
+/// The issue `id` of an action, with the names that its project and its video have.
 fn on_video(project: &Project, video: &str, video_title: String, id: &str) -> OnVideo {
     OnVideo {
         project: project.id.key().to_owned(),
         project_name: project.name.clone(),
         video: video.to_owned(),
         video_title,
-        comment: id.to_owned(),
+        issue: id.to_owned(),
     }
 }
 
-/// Adds a comment of the project to the list of a draft. `false` when the project has no such comment, or
+/// Adds an issue of the project to the list of a draft. `false` when the project has no such issue, or
 /// the list has it.
 async fn add_fix(
     database: &mut PgConnection,
@@ -761,8 +861,8 @@ async fn add_fix(
     id: &str,
 ) -> Result<bool> {
     let added = sqlx::query!(
-        "INSERT INTO fixes (project, branch, comment)
-         SELECT $1, $2, id FROM comments
+        "INSERT INTO fixes (project, branch, issue)
+         SELECT $1, $2, id FROM issues
            WHERE id = $3 AND project = $1 AND archived_at IS NULL ON CONFLICT DO NOTHING",
         project.key(),
         branch,

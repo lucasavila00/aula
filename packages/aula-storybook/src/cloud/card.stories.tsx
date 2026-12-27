@@ -1,4 +1,4 @@
-// The MCP card of the tool show in the chat: each state of a draft, long texts, and the text box of a comment. The
+// The MCP card of the tool show in the chat: each state of a draft, long texts, and the text box of an issue or of a comment. The
 // card of a published video, and its empty text box, are in the aula-cloud happy path. Look at each one in a card
 // of 320, 480 and 720 px (the viewports "Card in a chat").
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -36,7 +36,7 @@ export const BuildFailed: Story = { args: { cards: [cardDraft], video: "failed" 
 
 /** Writes the comment in the text box of the first card. */
 const write: Play = async ({ canvas, userEvent }) => {
-  const [box] = await canvas.findAllByRole("textbox", { name: "Comment" });
+  const [box] = await canvas.findAllByRole("textbox", { name: /^(Comment|What must change\?)$/ });
   if (box != null) await userEvent.type(box, COMMENT);
 };
 const send: Play = async (context) => {
@@ -59,5 +59,8 @@ export const CommentSending: Story = { args: { cards: [cardDraft], chat: "waits"
 export const CommentRefused: Story = { args: { cards: [cardDraft], chat: "refuses", second: PLAYING }, play: send };
 /** The chat has the comment: the row says it for four seconds. */
 export const CommentSent: Story = { args: { cards: [cardDraft], chat: "takes", second: PLAYING }, play: send };
+/** An issue on a published video. */
+export const IssueOpen: Story = { args: { cards: [card], second: PLAYING } };
+export const IssueWithText: Story = { args: { cards: [card], second: PLAYING }, play: write };
 /** Two cards of one answer, each with its text box. */
 export const TwoCards: Story = { args: { cards: [card, otherCard], second: PLAYING }, play: write };

@@ -209,7 +209,7 @@ async fn video_page(
     Played { aula, player }: Played,
 ) -> Result<Response, Failure> {
     let app = server.settings.app_url.url.clone();
-    let start = Start { files: format!("{app}{folder}"), app, player, comment: None, fills: None };
+    let start = Start { files: format!("{app}{folder}"), app, player, takes: None, fills: None };
     let full = players::player(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, &start).await?;
     let mut answer = html.into_response();

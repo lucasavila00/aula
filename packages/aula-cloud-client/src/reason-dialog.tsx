@@ -1,5 +1,5 @@
-// The dialog with a text box: a person writes a comment on a video or starts a thread of a draft from the
-// player, or says why they close a comment, or close a thread or open it again. The server refuses an empty
+// The dialog with a text box: a person writes an issue on a video or starts a thread of a draft from the
+// player, or says why they close an issue, or close a thread or open it again. The server refuses an empty
 // text, and the reason shows at the field.
 import { InputArea, LayerDialog } from "@cloudflare/kumo";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
@@ -21,12 +21,12 @@ export interface Sent {
   readonly onError: (refused: Record<string, string>) => void;
 }
 
-/** The options of a post from the page of a video. It reads only the comments again: a new `frame` starts the
+/** The options of a post from the page of a video. It reads only the issues again: a new `frame` starts the
  * video again. */
-export const ONLY_COMMENTS = { only: ["comments", "draftComments"], preserveScroll: true, preserveState: true };
+export const ONLY_ISSUES = { only: ["issues", "draftIssues"], preserveScroll: true, preserveState: true };
 /** The options of a post about a thread of a draft, from the page of the draft or of its video. An open thread
  * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video does not have it. */
-export const ONLY_THREADS = { ...ONLY_COMMENTS, only: ["threads", "notPublishable"] };
+export const ONLY_THREADS = { ...ONLY_ISSUES, only: ["threads", "notPublishable"] };
 
 export function ReasonDialog({
   title,

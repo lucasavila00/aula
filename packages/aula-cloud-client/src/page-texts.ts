@@ -5,7 +5,10 @@ import type { Link } from "aula-inertia";
 import type { CloudDecl } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
-import type { BuildRow, ChapterChange, Comment, Finding, Platform, VideoChange } from "./generated/contract.ts";
+import type { BuildRow, ChapterChange, Finding, OpenIssue, Platform, VideoChange } from "./generated/contract.ts";
+
+/** An issue, in each list of issues. */
+export type Issue = Omit<OpenIssue, "place">;
 
 /** What the link reads of a place in the code browser. */
 type LinkLocation = {
@@ -132,4 +135,4 @@ export const actorOf = ({ person, platform }: { readonly person: string; readonl
   platform === "mcp" ? `${person}'s agent` : person;
 
 /** The paragraph that the video does not have any more. */
-export const oldParagraph = ({ paragraph }: Pick<Comment, "paragraph">): string => `The sentence was: “${paragraph}”`;
+export const oldParagraph = ({ paragraph }: Pick<Issue, "paragraph">): string => `The sentence was: “${paragraph}”`;

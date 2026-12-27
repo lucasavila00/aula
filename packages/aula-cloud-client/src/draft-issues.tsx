@@ -1,0 +1,265 @@
+// The issues on the published videos that a draft is about: those that its publish closes, then the open ones whose
+// sentence it changes or removes. The page of the draft has them in a tab. The page of a video of the draft has them
+// below the comments on the draft, with all the open issues on that video.
+import type { Capabilities } from "@beff/diy";
+import { Badge, Button, Empty, LayerCard } from "@cloudflare/kumo";
+import { CheckIcon } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
+
+import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import { Watch } from "./changes.tsx";
+import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
+import type { BranchProps, DraftIssue, VideoProps } from "./generated/contract.ts";
+import { useClosing } from "./issues.tsx";
+import { BELOW, ITEM, MessageAction, MessageText } from "./message.tsx";
+import { plural } from "./page-texts.ts";
+import { AskAgent } from "./prompt-dialog.tsx";
+import { issuePrompt } from "./prompts.ts";
+import { type BelowVideo, GoTo } from "./way-back.tsx";
+
+/** What the publish of a draft does to the issues on the published video, in one line below the title of the draft.
+ * It goes to the tab **Issues**. */
+export function DraftIssuesLine({
+  issues,
+  onIssues,
+}: {
+  readonly issues: readonly DraftIssue[];
+  /** Shows the tab. */
+  readonly onIssues: () => void;
+}) {
+  const closes = issues.filter((one) => one.closes).length;
+  const others = issues.length - closes;
+  const other = closes === 0 ? "" : "other ";
+  const parts = [
+    ...(closes === 0 ? [] : [`Publishing closes ${plural(closes, "issue", "issues")}.`]),
+    ...(others === 0
+      ? []
+      : [plural(others, `${other}issue is on a part that changes.`, `${other}issues are on parts that change.`)]),
+  ];
+  if (parts.length === 0) return null;
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="mt-1 h-auto min-h-6.5 w-auto self-start text-left pointer-coarse:min-h-10"
+      onClick={onIssues}
+    >
+      {parts.join(" ")}
+    </Button>
+  );
+}
+
+/** What the draft does to an issue on the published video, or to its paragraph. */
+function doesTo({ closes, says }: DraftIssue, { closed, archived }: { closed: boolean; archived: boolean }): string {
+  if (closed) return "closed by this version";
+  // Nobody publishes a draft of an archived project.
+  if (closes) return archived ? "fixed by this draft" : "closes when you publish";
+  if (says == null) return "an older version said this part";
+  if (says.kind === "same") return "the draft keeps this part";
+  return says.kind === "changed" ? "the draft changes this part" : "the draft removes this part";
+}
+
+/** What an issue on the published video is about: what the draft does to it, its paragraph, and what the draft says
+ * in the place of the paragraph. */
+function OnPublished({
+  does,
+  issue: { title, paragraph, says },
+  video,
+  play,
+}: {
+  /** What the draft does to the issue. */
+  readonly does: string;
+  readonly issue: DraftIssue;
+  readonly video: BelowVideo | null | undefined;
+  /** What plays the draft from the paragraph. */
+  readonly play: ReactNode | null | undefined;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="m-0">
+        On the published video{video == null ? ` “${title}”` : ""} · {does}
+      </p>
+      <div className={`flex flex-col items-start gap-1 ${BELOW}`}>
+        {says?.kind === "changed" ? (
+          <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
+            <dt>Before</dt>
+            <dd className="m-0">“{paragraph}”</dd>
+            <dt>After</dt>
+            <dd className="m-0 text-kumo-default">“{says.text}”</dd>
+          </dl>
+        ) : (
+          <p className="m-0">“{paragraph}”</p>
+        )}
+        {says?.kind === "gone" && <p className="m-0 text-kumo-default">The draft does not say this any more.</p>}
+        {play}
+      </div>
+    </div>
+  );
+}
+
+/** The draft of a list. */
+type DraftOf = Pick<BranchProps, "address" | "branch" | "state" | "issues">;
+
+/** One issue of the list. */
+function DraftIssueRow({
+  capabilities,
+  codeMode,
+  draft: { address, branch, state },
+  archived,
+  issue,
+  video,
+  onClose,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly codeMode: boolean;
+  readonly draft: DraftOf;
+  readonly archived: boolean;
+  readonly issue: DraftIssue;
+  readonly video?: BelowVideo | null | undefined;
+  /** Closes the issue. Null: the list has no such button. */
+  readonly onClose?: (() => void) | null | undefined;
+}) {
+  const { says } = issue;
+  const done = issue.closes && state === "published";
+  const at = says == null || says.kind === "gone" ? null : says;
+  const asks = state === "open" && (video != null || !issue.closes);
+  return (
+    <li className={`px-4 py-3 ${ITEM}`}>
+      <MessageText
+        text={issue.text}
+        said={issue}
+        id={codeMode ? issue.id : null}
+        mark={done ? <Badge variant="secondary">Closed</Badge> : null}
+        below={
+          <OnPublished
+            does={doesTo(issue, { closed: done, archived })}
+            issue={issue}
+            video={video}
+            play={
+              at == null ? null : video == null ? (
+                <Watch capabilities={capabilities} link={at.link} />
+              ) : (
+                <GoTo place={at} video={video} />
+              )
+            }
+          />
+        }
+        actions={
+          archived || done ? null : (
+            <>
+              {asks && (
+                <AskAgent
+                  capabilities={capabilities}
+                  prompt={issuePrompt({ address, branch }, issue, says?.kind === "same" ? "in the video" : "gone")}
+                />
+              )}
+              {onClose != null && <MessageAction icon={CheckIcon} name="Close" onClick={onClose} />}
+            </>
+          )
+        }
+      />
+    </li>
+  );
+}
+
+/** The tab **Issues** of a draft. */
+export function DraftIssues({
+  capabilities,
+  codeMode,
+  draft,
+  archived,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly codeMode: boolean;
+  readonly draft: DraftOf;
+  /** The project is archived: nobody closes an issue. */
+  readonly archived: boolean;
+}) {
+  return (
+    <section aria-label="Issues" className="max-w-[880px]">
+      {draft.issues.length === 0 ? (
+        <Empty
+          title={draft.state === "published" ? "This draft closed no issue" : "This draft closes no issue"}
+          {...(draft.state === "open" && !archived
+            ? { description: "When the draft does what an issue asks, your agent puts the issue here." }
+            : {})}
+        />
+      ) : (
+        <LayerCard render={<ul />}>
+          {draft.issues.map((issue) => (
+            <DraftIssueRow
+              key={issue.id}
+              draft={draft}
+              issue={issue}
+              capabilities={capabilities}
+              codeMode={codeMode}
+              archived={archived}
+            />
+          ))}
+        </LayerCard>
+      )}
+    </section>
+  );
+}
+
+/** The issues on the published video, below the video of a draft. A button shows the closed ones, after the others. */
+export function DraftVideoIssues({
+  capabilities,
+  codeMode,
+  draft,
+  archived,
+  closed,
+  video,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly codeMode: boolean;
+  readonly draft: DraftOf;
+  /** The project is archived: nobody closes an issue. */
+  readonly archived: boolean;
+  readonly closed: VideoProps["closed"];
+  readonly video: BelowVideo;
+}) {
+  const list = useClosedList(capabilities, video.link, closed);
+  const { close, dialog } = useClosing(capabilities, draft.address, list.hide);
+  return (
+    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
+      <ListHead name="Issues" count={draft.issues.length} closed={list.button}>
+        {video.way.button}
+      </ListHead>
+      {draft.issues.length + list.items.length === 0 ? (
+        <Empty title="No open issue" />
+      ) : (
+        <LayerCard render={<ul />}>
+          {draft.issues.map((issue) => (
+            <DraftIssueRow
+              key={issue.id}
+              capabilities={capabilities}
+              codeMode={codeMode}
+              draft={draft}
+              archived={archived}
+              issue={issue}
+              video={video}
+              onClose={() => {
+                video.way.forget();
+                close(issue);
+              }}
+            />
+          ))}
+          {list.items.map((issue) => (
+            <li key={issue.id} className={`px-4 py-3 ${ITEM}`}>
+              <ClosedRow
+                capabilities={capabilities}
+                codeMode={codeMode}
+                address={draft.address}
+                issue={issue}
+                video={video}
+              />
+            </li>
+          ))}
+        </LayerCard>
+      )}
+      {list.controls}
+      {dialog}
+    </section>
+  );
+}

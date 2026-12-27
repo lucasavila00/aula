@@ -41,12 +41,12 @@ test("only a message of the origin of the web app counts, from the start of the 
   from("https://app.test", go);
   from("https://app.test", { ...dark, mode: "light" });
   expect(heard).toEqual(["dark", at, "light"]);
-  // Only the message of the web app gives the comment button.
-  from("https://other.test", { type: "aula-takes-comment" });
-  app.onTakesComment(() => heard.push("comment"));
+  // Only the message of the web app gives the write button.
+  from("https://other.test", { type: "aula-takes", what: "comment" });
+  app.onTakes((what) => heard.push(what));
   expect(heard).toHaveLength(3);
-  from("https://app.test", { type: "aula-takes-comment" });
-  expect(heard.at(-1)).toBe("comment");
+  from("https://app.test", { type: "aula-takes", what: "issue" });
+  expect(heard.at(-1)).toBe("issue");
 });
 
 test("the player has a voice for the page when the video is known: the kept voice, or the initial one", () => {

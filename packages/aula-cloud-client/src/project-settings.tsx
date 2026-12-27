@@ -172,7 +172,7 @@ function WhoCanWatch({
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>{ASKS[asked]?.title(name)}</LayerDialog.Title>
           <LayerDialog.Description>{MEANS[asked]}</LayerDialog.Description>
-          <LayerDialog.Body>Its drafts and its comments stay private.</LayerDialog.Body>
+          <LayerDialog.Body>Its drafts, its issues and its comments stay private.</LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">
             <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set(asked)}>
               {ASKS[asked]?.button}

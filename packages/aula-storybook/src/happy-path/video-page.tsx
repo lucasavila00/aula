@@ -26,18 +26,18 @@ export function VideoPage({
 
 /** The second of the story Playing. */
 export const PLAYING = 225;
-/** The press of the comment button of the player at `second`. */
+/** The press of the write button of the player at `second`. */
 export function pressedAt(second: number): PlayerMessage {
   const at = PARAGRAPHS.findLast(({ starts }) => (starts[NARRATOR] ?? 0) <= second);
   if (at == null) throw new Error("the video has no paragraph");
   return {
-    type: "aula-comment",
+    type: "aula-write",
     at: { chapterNumber: at.chapterNumber, number: at.number },
   };
 }
 
-/** Opens the dialog of the comment button: the page gets the message that the player sends. */
-export async function openComment(page: HTMLElement): Promise<HTMLElement> {
+/** Opens the dialog of the write button: the page gets the message that the player sends. */
+export async function openWriting(page: HTMLElement): Promise<HTMLElement> {
   const frame = playerFrame(page.ownerDocument);
   if (frame == null) throw new Error("the page has no player");
   window.dispatchEvent(

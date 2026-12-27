@@ -5,7 +5,7 @@
 | Owner | Data |
 | --- | --- |
 | **Git** | The commits and the files. The head of each draft. That a draft is published or closed. Each version, with its title, source and publisher. All that the code of a video says, its narrators too. |
-| **Postgres** | What people write or do in aula-cloud: the name of a draft, the comments, the threads, the people, the settings and the activity. Also the [builds](39-cloud-build-states.md) and their results. |
+| **Postgres** | What people write or do in aula-cloud: the name of a draft, the issues, the threads, the people, the settings and the activity. Also the [builds](39-cloud-build-states.md) and their results. |
 
 ## What git keeps
 

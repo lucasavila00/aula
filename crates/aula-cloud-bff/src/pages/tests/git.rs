@@ -188,6 +188,6 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
     assert_eq!(install.get("/health").await.0, StatusCode::OK);
     assert_eq!(install.page("/projects/finance/drafts").await.0, "Branches");
     assert_eq!(install.page("/projects/finance/history").await.0, "History");
-    let comments = install.tool("comments", json!({ "address": "finance" })).await;
-    assert_ne!(comments["isError"], true, "{comments}");
+    let issues = install.tool("issues", json!({ "address": "finance" })).await;
+    assert_ne!(issues["isError"], true, "{issues}");
 }

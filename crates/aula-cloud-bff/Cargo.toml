@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-bff"
-description = "The frontend server of aula-cloud: the web app, the sign-in, MCP, the videos and the comments."
+description = "The frontend server of aula-cloud: the web app, the sign-in, MCP, the videos and the issues."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

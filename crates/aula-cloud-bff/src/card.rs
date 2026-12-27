@@ -9,13 +9,13 @@ use aula_cloud_contract::{
     Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
 use aula_cloud_store::records::{ShownBuild, newest};
-use aula_contract::Start;
+use aula_contract::{Start, Writing};
 use serde_json::Value;
 use url::Url;
 
 use crate::answer::Failure;
-use crate::comments::{Takes, paragraphs_of, takes};
 use crate::grants::card_url;
+use crate::issues::{paragraphs_of, takes};
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
 use crate::pages::view::Passed;
@@ -87,7 +87,7 @@ pub async fn watch(
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
     };
-    let comment = takes_comment(server, &linked).await?;
+    let takes = takes_of(server, &linked).await?;
     let (Passed { id, site, .. }, paragraphs) = match linked.state {
         State::Ready { passed, paragraphs } => (*passed, paragraphs),
         State::Loading => {
@@ -107,24 +107,21 @@ pub async fn watch(
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
     let files = card_url(server, person.sign_in, &id, &format!("{video}/"))?;
     let text = format!("{files}\n{page}");
-    let start = Start { app, files, player, comment: Some(comment), fills: None };
+    let start = Start { app, files, player, takes, fills: None };
     let ready = Watched::Ready { player: page, start: Box::new(start), paragraphs };
     Ok(Ok(Told { text, data: serde_json::to_value(ready)? }))
 }
 
-/// Whether the player of a card has the comment button.
-async fn takes_comment(server: &Server, linked: &Linked) -> sqlx::Result<bool> {
+/// What a person can write in a card.
+async fn takes_of(server: &Server, linked: &Linked) -> sqlx::Result<Option<Writing>> {
     let Linked { at: VideoAt { project, commit, .. }, branch, .. } = linked;
     let draft = match branch {
         Some(branch) if commit.is_some() => server.store.draft(&project.id, branch).await?,
         _ => None,
     };
-    Ok(match takes(project, draft.as_ref()) {
-        // The tool write_comment takes only the link of the published video, not that of a commit.
-        Takes::Comment => commit.is_none(),
-        Takes::Thread => true,
-        Takes::Nothing(_) => false,
-    })
+    let takes = takes(project, draft.as_ref()).writing();
+    // The tool write_issue takes only the link of the published video, not that of a commit.
+    Ok(takes.filter(|writing| *writing != Writing::Issue || commit.is_none()))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed, or that has no build, is one:

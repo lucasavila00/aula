@@ -103,7 +103,7 @@ impl GitBuild {
     }
 
     /// Writes the row of `version`, and gives its commit of `main` the newest build of the draft that passed, because the two
-    /// commits have the same tree. It also takes the link ids and closes the comments that the draft fixes. `false`: the commit
+    /// commits have the same tree. It also takes the link ids and closes the issues that the draft fixes. `false`: the commit
     /// has its build already. It gives why it cannot: the draft has no build that passed, nobody has the email of the publisher,
     /// or [`take_link_ids`]. The caller then drops what it wrote.
     async fn write_version(
@@ -214,7 +214,7 @@ async fn site_before(
     Ok(before.fetch_optional(change).await?)
 }
 
-/// Closes the open comments in the list of the draft that the commit `version` of `main` published.
+/// Closes the open issues in the list of the draft that the commit `version` of `main` published.
 async fn close_fixed(
     database: &mut PgConnection,
     project: &ProjectId,
@@ -222,9 +222,9 @@ async fn close_fixed(
     version: &str,
 ) -> Result<()> {
     sqlx::query!(
-        "UPDATE comments SET closed_in = $3, closed_at = now()
+        "UPDATE issues SET closed_in = $3, closed_at = now()
          WHERE closed_at IS NULL AND archived_at IS NULL
-           AND id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)",
+           AND id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)",
         project.key(),
         draft,
         version,

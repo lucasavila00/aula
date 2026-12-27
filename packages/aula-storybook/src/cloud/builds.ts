@@ -949,7 +949,7 @@ const draftPage = (at: Place): BranchProps => {
     changes: isPassed ? changesOf(draft, commit.hash) : null,
     codeChanges: codeOf(at, "version"),
     base: baseOf(draft),
-    comments: [],
+    issues: [],
     threads: [],
     takesComment: true,
     notPublishable: notPublishable(check),

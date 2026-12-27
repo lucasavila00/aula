@@ -61,7 +61,7 @@ export const DraftPage: Story = {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },
 };
-/** The server sends no `share`. The frame is the player of another story, so it has the comment button. */
+/** The server sends no `share`. The frame is the player of another story, so it has the write button. */
 export const VideoOfProject: Story = {
   render: (_, { globals }) => (
     <VideoPage of={(frame) => ({ ...archived(video(frame)), share: null })} mode={modeOf(globals)} />
