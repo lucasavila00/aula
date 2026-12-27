@@ -15,6 +15,8 @@ Each release has the two images, with the same version.
 
 To try it on your own computer first, with one command, refer to [Test aula-cloud on one computer](compose.md).
 
+To install all of it on one VM for some friends, with one Compose file, refer to [Install aula-cloud on one VM](one-vm.md).
+
 ## What you need
 
 | Part | What it must be |
