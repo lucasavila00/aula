@@ -404,6 +404,8 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         ("show", json!({ "links": [link, commit] })),
         ("watch", json!({ "link": link })),
         ("retry", json!({ "build": build })),
+        ("stop", json!({ "id": build })),
+        ("stop", json!({ "id": two.film })),
         ("errors", json!({ "build": build })),
         ("warnings", json!({ "build": build })),
         ("export", json!({ "address": "acme/finance", "id": two.film })),

@@ -42,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::exports::Options;
+use crate::exports::{Export, Options};
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, download_url};
 use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
@@ -130,6 +130,12 @@ struct WatchInput {
 struct RetryInput {
     /// The build id from list.
     build: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct StopInput {
+    /// The build id, as list and retry give it: acme/finance@<commit>/<n>. Or the id of an MP4 file, as export gives it.
+    id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -298,6 +304,7 @@ impl ServerHandler for Tools {
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
             tool::<RetryInput>("retry", include_str!("mcp/retry.txt")),
+            tool::<StopInput>("stop", include_str!("mcp/stop.txt")),
             tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<BuildErrors>(),
             tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<BuildWarnings>(),
             tool::<ExportInput>("export", include_str!("mcp/export.txt")),
@@ -379,6 +386,10 @@ impl ServerHandler for Tools {
             },
             "retry" => match read(input) {
                 Ok(input) => self.retry(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "stop" => match read(input) {
+                Ok(input) => self.stop(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "errors" => match read(input) {
@@ -699,7 +710,7 @@ impl Tools {
         let site = server.passed(Some(shown)).await?.map(|Passed { site, .. }| site);
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
-            building(shown)
+            format!("{} ({id})", building(shown))
         } else if let Some(site) = &site {
             let links: Vec<_> = if draft {
                 self.commit_links(project, commit, site)
@@ -812,8 +823,47 @@ impl Tools {
             .to_owned()))
     }
 
-    /// The name and the row of the ended build `name`. `tool` reads it.
-    async fn ended(&self, person: &Person, name: &str, tool: &str) -> Answer<(String, Build)> {
+    /// Stops the build or the MP4 file with the id `input.id`, when it waits or runs.
+    async fn stop(&self, person: &Person, input: StopInput) -> Answer {
+        let (server, id) = (&self.server, input.id.trim());
+        let by = Actor::agent(&person.id);
+        if id.contains('@') {
+            let (name, build) = match self.build(person, id).await? {
+                Ok(found) => found,
+                Err(reason) => return Ok(Err(reason)),
+            };
+            if builds::stop(server, &build, by).await? {
+                return Ok(Ok(format!(
+                    "stopped: the build {name}. To build the commit again, call retry with this build id"
+                )));
+            }
+            // It can have its end from after the read.
+            let build = server.store.build(&build.id).await?.unwrap_or(build);
+            let person = build.stopped_by.as_ref().map(|person| format!(" by {person}"));
+            return Ok(Ok(format!(
+                "nothing changed: the build {name} ended before, with the state {}{}",
+                state_name(&build),
+                person.unwrap_or_default()
+            )));
+        }
+        let none = || Ok(Err(format!("there is no build and no file {id}")));
+        let Some(export) = server.export_of(id).await? else { return none() };
+        let mut project = None;
+        for member in server.memberships(person).await? {
+            let mut readable = server.readable_projects(&member.in_chat()).await?.into_iter();
+            project = project.or_else(|| readable.find(|one| one.id == export.project));
+        }
+        let Some(project) = project else { return none() };
+        if server.stop_export(&export, by).await? {
+            let of = self.file_text(&export).await?;
+            return Ok(Ok(format!("stopped: {of}. {}", new_file(&project, &export))));
+        }
+        let (Ok(state) | Err(state)) = self.export_state(&project, id).await?;
+        Ok(Ok(format!("nothing changed: the work on this file ended before. {state}")))
+    }
+
+    /// The name and the row of the build `name`.
+    async fn build(&self, person: &Person, name: &str) -> Answer<(String, Build)> {
         let name = name.trim();
         let none = || Ok(Err(format!("there is no build {name}")));
         let Some((address, commit, n)) = builds::parts(name) else { return none() };
@@ -823,7 +873,15 @@ impl Tools {
         };
         let id = JobId::of_build(&project.id, commit, n);
         let Some(build) = self.server.store.build(&id).await? else { return none() };
-        let id = build.name(&project.path());
+        Ok(Ok((build.name(&project.path()), build)))
+    }
+
+    /// The name and the row of the ended build `name`. `tool` reads it.
+    async fn ended(&self, person: &Person, name: &str, tool: &str) -> Answer<(String, Build)> {
+        let (id, build) = match self.build(person, name).await? {
+            Ok(found) => found,
+            Err(reason) => return Ok(Err(reason)),
+        };
         if build.is_active() {
             return Ok(Err(format!(
                 "the build {id} has not ended: call list, and call {tool} when it ends"
@@ -937,23 +995,23 @@ impl Tools {
         self.export_state(&project, id.as_str()).await
     }
 
+    /// The MP4 file of `export`, for the agent: its id, its video, its version and its options.
+    async fn file_text(&self, export: &Export) -> Result<String, Failure> {
+        let title = self.server.title_of(export).await?;
+        let Export { id, version, options, .. } = export;
+        Ok(format!("the file {} (\"{title}\", {version}, {})", id.as_str(), options.text()))
+    }
+
     /// The state of the MP4 file `id` of a project, and what to do next.
     async fn export_state(&self, project: &Project, id: &str) -> Answer {
         let export = self.server.export_of(id).await?;
         let Some(export) = export.filter(|export| export.project == project.id) else {
             return Ok(Err(format!("export refused: {} has no file {id}", project.path())));
         };
-        let title = self.server.title_of(&export).await?;
-        let of =
-            format!("the file {id} (\"{title}\", {}, {})", export.version, export.options.text());
+        let of = self.file_text(&export).await?;
         let call = format!("call export with only the address {} and the id {id}", project.path());
         let again = format!("For its state, {call}, after about 30 seconds.");
-        let new = format!(
-            "For a new file, call export with the address {}, the video {}, the commit {} and the same options, and no id.",
-            project.path(),
-            export.video,
-            export.commit
-        );
+        let new = new_file(project, &export);
         Ok(match self.server.state_of(project, &export).await? {
             DownloadState::Waits { place } => {
                 Ok(format!("waits: {of} has the place {place} in the queue. {again}"))
@@ -1340,6 +1398,16 @@ fn height_of(asked: Option<&Value>) -> Result<i64, String> {
 /// The link of a video for the agent: a link of a published video does not say which video it is.
 fn named(video: &str, link: &str) -> String {
     format!("{video}: {link}")
+}
+
+/// How to ask again for the MP4 file of `export`, which has none.
+fn new_file(project: &Project, export: &Export) -> String {
+    format!(
+        "For a new file, call export with the address {}, the video {}, the commit {} and the same options, and no id.",
+        project.path(),
+        export.video,
+        export.commit
+    )
 }
 
 /// What a build that is not ended does, and the seconds since its push.

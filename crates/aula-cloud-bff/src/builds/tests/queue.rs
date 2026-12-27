@@ -1,7 +1,9 @@
 //! The queue with real builds. `builds/tests.rs` has the install.
 
 use std::env;
-use std::fs;
+use std::ffi::OsStr;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::Mutex;
@@ -12,13 +14,13 @@ use aula_cloud_git_build::queue::start;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::records::Build;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 use url::Url;
 
 use super::support::{BUILT, SOON, processes, until, video};
-use super::{Install, git_settings, limits};
+use super::{Install, Limits, git_settings, limits};
 use crate::builds::{move_to_top, restart, stop};
 use crate::pages::tests::ana;
 
@@ -26,6 +28,13 @@ use crate::pages::tests::ana;
 const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
 /// The code of a video that has no end.
 pub const SLOW: &str = "let count = 0; while (count >= 0) count++;";
+
+/// An `ffmpeg` that starts, and then hangs with a program that it started.
+const HANGS: &str = "#!/bin/sh
+[ \"$1\" = -version ] && exit
+sleep 60 &
+wait
+";
 
 /// A second process on the volumes of an install: its git + build server.
 struct Other(Child);
@@ -54,6 +63,11 @@ impl Drop for Other {
 impl Install {
     /// Another git + build server. The one of the test gives it the lock of `data`, and then its queue must not run.
     fn other_server(&self) -> Other {
+        self.other_server_with(&env::var_os("PATH").unwrap())
+    }
+
+    /// `other_server` with the variable `PATH` `path`.
+    fn other_server_with(&self, path: &OsStr) -> Other {
         self.git_build._data_lock.unlock().unwrap();
         let port = self.server.settings.app_url.root.port().unwrap();
         let database = self.databases.url("052");
@@ -62,7 +76,7 @@ impl Install {
         let mut other = Command::new(env::current_exe().unwrap());
         let test = "builds::tests::of_queue::a_server_to_stop";
         other.args(["--exact", test, "--ignored", "--nocapture"]);
-        other.env(INSTALL, serde_json::to_string(&install).unwrap());
+        other.env("PATH", path).env(INSTALL, serde_json::to_string(&install).unwrap());
         Other(other.spawn().unwrap())
     }
 
@@ -107,6 +121,12 @@ impl Install {
                 && !processes(&self.work()).is_empty()
         })
         .await;
+    }
+
+    /// The agent of Ana calls the tool `name`: the text of the answer.
+    async fn agent(&self, name: &str, input: Value) -> String {
+        let (_, answer) = self.tool(name, input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
     }
 
     /// The row of the build `n` of `commit`.
@@ -466,4 +486,70 @@ async fn a_person_stops_and_restarts_a_build() {
         "buildStopped",
     ];
     assert_eq!(kinds, expected);
+}
+
+/// Stop ends the programs of a job, also those that a program of it started, and the next job starts.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_stops_a_job_that_hangs_and_retries_it() {
+    let calls = 20.try_into().unwrap();
+    let mut install =
+        Install::with(Limits { mcp_tool_calls_per_person_per_hour: calls, ..limits(4) }).await;
+    install.sign_in().await;
+    let good = install.push().await;
+    let (state, error) = install.ended(&install.build(&good, 1).await).await;
+    assert_eq!(state, "Passed", "{error}");
+    install.stop_queue().await;
+
+    let programs = install.fakes.at("hangs");
+    fs::create_dir(&programs).unwrap();
+    fs::write(programs.join("ffmpeg"), HANGS).unwrap();
+    fs::set_permissions(programs.join("ffmpeg"), Permissions::from_mode(0o755)).unwrap();
+    let path = env::var_os("PATH").unwrap();
+    let path = env::join_paths([programs].into_iter().chain(env::split_paths(&path))).unwrap();
+    let other = install.other_server_with(&path);
+
+    // The export: `aula`, its `ffmpeg`, and the program that `ffmpeg` started.
+    let options = json!({ "address": "acme/finance", "video": "one", "commit": good });
+    let asked = install.agent("export", options.clone()).await;
+    let file = asked.split_once("the file ").unwrap().1.split(' ').next().unwrap().to_owned();
+    let name = |process: &String| fs::read_to_string(format!("/proc/{process}/comm"));
+    until(BUILT, "an ffmpeg that hangs", async || {
+        let names: Vec<_> =
+            processes(&install.work()).iter().filter_map(|one| name(one).ok()).collect();
+        ["aula\n", "ffmpeg\n", "sleep\n"].iter().all(|one| names.iter().any(|name| name == one))
+    })
+    .await;
+    let of_export = processes(&install.work());
+    install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
+    let slow = install.push().await;
+    let said = install.agent("stop", json!({ "id": file })).await;
+    assert!(said.starts_with(&format!("stopped: the file {file} (")), "{said}");
+
+    // The next job starts: a build, whose code has no end.
+    install.runs(&slow, 1).await;
+    assert!(of_export.iter().all(|process| !fs::exists(format!("/proc/{process}")).unwrap()));
+    let build = |n: i64| json!({ "id": format!("acme/finance@{slow}/{n}") });
+    let said = install.agent("stop", build(1)).await;
+    assert!(said.starts_with(&format!("stopped: the build acme/finance@{slow}/1.")), "{said}");
+    let said = install.agent("stop", build(1)).await;
+    let ended = "ended before, with the state stopped by ana@acme.com";
+    assert_eq!(said, format!("nothing changed: the build acme/finance@{slow}/1 {ended}"));
+
+    // Retry works after the stop, and so does a new request for the file. Retry answers at the end of the build.
+    let retry = install.agent("retry", json!({ "build": format!("acme/finance@{slow}/1") }));
+    let stop = async {
+        until(SOON, "the row of the next build", async || install.states().await.len() == 3).await;
+        install.runs(&slow, 2).await;
+        install.agent("stop", build(2)).await
+    };
+    let (retried, _) = tokio::join!(retry, stop);
+    assert!(retried.contains("was stopped by ana@acme.com"), "{retried}");
+    until(SOON, "the end of the processes", async || processes(&install.work()).is_empty()).await;
+    install.terminate(other).await;
+    let asked = install.agent("export", options).await;
+    assert!(asked.starts_with("waits: the file ") && !asked.contains(&file), "{asked}");
+    let activity = install.activity().await;
+    let stops = activity.iter().filter(|(_, _, kind)| kind == "buildStopped");
+    let by_agent = stops.map(|(person, platform, _)| (&**person, &**platform)).collect::<Vec<_>>();
+    assert_eq!(by_agent, [("ana", "mcp"); 2]);
 }

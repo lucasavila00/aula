@@ -76,7 +76,7 @@ remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 
 | Line | For | When it is absent |
 | --- | --- | --- |
-| The build, with the id that the MCP tools `list`, `retry` and `warnings` use | The agent | The push started no build. |
+| The build, with the id that the MCP tools `list`, `retry`, `stop` and `warnings` use | The agent | The push started no build. |
 | The draft page | The person | The work that follows the push failed (the log of the server has the error), or a person archived the project at the same time. Then the line of the build is absent too. |
 
 A refused push has none of these lines. A client that does not ask for the side band gets none.

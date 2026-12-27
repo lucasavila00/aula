@@ -584,5 +584,5 @@ The column `state` of `jobs` is a [`BuildState`](../../crates/aula-cloud-contrac
 | `running` | No | It has a place. | |
 | `passed` | Yes | The job made what the person asked for: a build made its site, or an export made its file. | |
 | `failed` | Yes | The video or the project is wrong. | A new commit fixes it. |
-| `stopped` | Yes | A person stopped the job (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the job came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next job starts by itself. |
+| `stopped` | Yes | A person or their agent stopped the job (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the job came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next job starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |

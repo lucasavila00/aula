@@ -367,18 +367,19 @@ impl Server {
         Ok(title.map_or_else(|| export.video.clone(), |video| video.title.clone()))
     }
 
-    /// Stops the work on `export`, when it waits or runs.
-    pub async fn stop_export(&self, export: &Export, by: Actor<'_>) -> Result<(), Failure> {
+    /// Stops the work on `export`, when it waits or runs. It gives whether it did: an ended export does not change.
+    pub async fn stop_export(&self, export: &Export, by: Actor<'_>) -> Result<bool, Failure> {
         let error = Finding::text("a person stopped the export");
         let mut change = self.store.database.begin().await?;
-        if jobs::stop(&mut change, &export.job, by, &error.to_string()).await? {
+        let stopped = jobs::stop(&mut change, &export.job, by, &error.to_string()).await?;
+        if stopped {
             let mut log = Log::open(&mut *change, &export.job).await?;
             log.errors(&error.to_string());
             log::write(&mut change, &export.job, log.news().lines()).await?;
             change.commit().await?;
             tell_end(JobKind::Export, &export.job, BuildState::Stopped, &[error], &[]);
         }
-        Ok(())
+        Ok(stopped)
     }
 
     /// Puts `export` at the top of the queue, when it waits.

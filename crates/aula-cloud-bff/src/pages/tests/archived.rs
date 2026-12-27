@@ -251,6 +251,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
     let build = format!("acme/finance@{}/1", finance.draft);
+    let film = finance.film().await;
     let video = &*install.video("finance", "bonds").await;
     let links = [
         format!("http://app.test{video}"),
@@ -268,6 +269,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("threads", on_draft.clone()),
         ("errors", json!({ "build": build })),
         ("warnings", json!({ "build": build })),
+        // The web app stops the work of an archived project too.
+        ("stop", json!({ "id": build })),
     ];
     install.archive().await;
 
@@ -299,6 +302,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             assert_eq!(read["structuredContent"]["start"]["takes"], json!(null), "{read}");
         }
     }
+
+    // The id of a file has no address.
+    let stop = json!({ "id": film });
+    let ended = install.tool("stop", stop.clone()).await;
+    assert!(text_of(&ended).starts_with("nothing changed: "), "{ended}");
+    let of_bruno = install.tool_of("bruno", "stop", stop).await;
+    assert_eq!(text_of(&of_bruno), format!("there is no build and no file {film}"));
 
     // No tool writes.
     install.show_archived(true).await;

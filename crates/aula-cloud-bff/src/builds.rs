@@ -123,16 +123,17 @@ pub async fn retry(
     if started { Ok(Ok(next)) } else { old() }
 }
 
-/// Stops `build`, when it waits or runs.
-pub async fn stop(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), Failure> {
+/// Stops `build`, when it waits or runs. It gives whether it did: an ended build does not change.
+pub async fn stop(server: &Server, build: &Build, by: Actor<'_>) -> Result<bool, Failure> {
     let result = stopped_result();
     let kept = result.keep(&server.store.bucket).await?;
     let mut change = server.store.database.begin().await?;
-    if stop_row(&mut change, build, by, &result, &kept).await? {
+    let stopped = stop_row(&mut change, build, by, &result, &kept).await?;
+    if stopped {
         change.commit().await?;
         tell_end(JobKind::Build, &build.id, BuildState::Stopped, &result.errors, &result.steps);
     }
-    Ok(())
+    Ok(stopped)
 }
 
 /// Stops `build` of `project`, when it waits or runs, and starts the next one: its id, or why nothing changed. The next one

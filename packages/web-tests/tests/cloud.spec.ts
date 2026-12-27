@@ -774,7 +774,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The server puts the build in the queue when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
-        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
+        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s \(acme\/finance@[0-9a-f]{40}\/1\)\n {4}draft page: \S+$/,
       );
     },
   );
@@ -1011,7 +1011,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that is not ended gives its step ("in the queue" before it has a place, "starting" before
     // its first step) and the seconds since the push.
     for (const line of building)
-      expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
+      expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(acme\/[a-z]+@[0-9a-f]{40}\/\d+\))?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
       `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · check \\d+ s · speak \\d+ s · save \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,

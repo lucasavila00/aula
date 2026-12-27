@@ -57,9 +57,9 @@ One server has the queue ([ADR 46](46-cloud-server.md)). So a job that is `runni
 
 ## The stop by a person
 
-Each signed-in person can stop or restart a build that waits or runs, and can stop an export.
+Each member of the organization of a project can stop or restart a build that waits or runs, and can stop an export.
 
 - A stop is always a kill. **Restart** also puts a new build in the queue, for the person who asks.
-- An agent has no tool for this.
+- The agent of a member has the tools `stop` and `retry`. The build and the file show the person of the agent as the one who stopped them.
 
 `git` and aula each lead a process group. The server kills the group at each end of a job, so no process stays.

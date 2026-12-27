@@ -406,6 +406,24 @@ async fn the_files_are_jobs_of_the_queue() {
         format!(": stopped by {ANA}. For a new file, call export with the address acme/finance,");
     assert!(text(&failed).contains(&says), "{failed}");
 
+    // The agent stops the other file. A second stop changes nothing.
+    let third = install.asks_for(json!({ "captions": "off" })).await;
+    let of = format!("the file {third} (\"Bonds\", v1, Nova, 1080p, 60 fps, no captions)");
+    let new = format!(
+        "For a new file, call export with the address acme/finance, the video bonds, the commit {} and the same options, and no id.",
+        finance.main
+    );
+    let stop = || install.tool("stop", json!({ "id": third }));
+    assert_eq!(text(&stop().await), format!("stopped: {of}. {new}"));
+    assert_eq!(states().await, [stopped.clone(), stopped.clone(), waits(1)]);
+    let again = format!(
+        "nothing changed: the work on this file ended before. failed: {of}: stopped by {ANA}. {new}"
+    );
+    assert_eq!(text(&stop().await), again);
+    let none = install.tool("stop", json!({ "id": "a" })).await;
+    let says = (&none["isError"], text(&none));
+    assert_eq!(says, (&json!(true), "there is no build and no file a"));
+
     // A server stopped in the middle of the work: the same file has a new job. A file of its video is not in the bucket.
     install
         .sql("UPDATE jobs SET state = 'running', started_at = now(), percent = 40 WHERE kind = 'export' AND state = 'queued'")
@@ -432,7 +450,7 @@ async fn the_files_are_jobs_of_the_queue() {
     let jobs = "SELECT state FROM jobs WHERE kind = 'export' ORDER BY created_at, queued_at";
     let jobs: Vec<String> =
         sqlx::query_scalar(jobs).fetch_all(&install.server.store.database).await.unwrap();
-    assert_eq!(jobs, ["stopped", "stopped", "stopped"]);
+    assert_eq!(jobs, ["stopped", "stopped", "stopped", "stopped"]);
     let files = install.files(&format!("?file={first}")).await;
     let error = "the work stopped: the bucket has no file gone.wav";
     assert_eq!(files[0]["state"], json!({ "kind": "failed", "error": error }));
