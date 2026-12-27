@@ -32,6 +32,7 @@ pub mod shapes;
 pub mod svg;
 pub mod tables;
 pub mod text;
+pub mod zoomed;
 
 pub use anim::{Anim, Animation, Stage};
 pub use color::Color;

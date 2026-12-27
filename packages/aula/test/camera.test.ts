@@ -1,5 +1,5 @@
-// The camera of a chapter (`s.camera`): the scene shows each move of its frame as the plays drew it, and the checks
-// read where it is.
+// The camera of a chapter (`s.camera`), and `s.zoomedCamera` with `s.zoomedDisplay`: the scene shows each move
+// of their frames as the plays drew it, and the checks read where the camera is.
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
 
@@ -19,9 +19,10 @@ import { KEY_ERROR, sceneOf } from "./scene.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 /** What `aula check` finds in a chapter whose moves are `moves`: the codes and the hints of the errors, and after
- * each play the centre and the width of what the camera shows, to 0.001. */
+ * each play the centre and the width of what the camera shows, and the widths of the regions, to 0.001. */
 async function checked(...moves: ((s: m.Scene) => void)[]) {
   const views: [number, number, number][] = [];
+  const regions: number[][] = [];
   const seen: Rule = {
     summary: "Where the camera is.",
     options: {},
@@ -31,6 +32,7 @@ async function checked(...moves: ((s: m.Scene) => void)[]) {
         const view = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, high[0] - low[0]] as const;
         const [x, y, width] = view.map((v) => Math.round(v * 1000) / 1000 + 0);
         views.push([x ?? 0, y ?? 0, width ?? 0]);
+        regions.push(stage.regions.map(({ box }) => Math.round((box.high[0] - box.low[0]) * 1000) / 1000));
       },
     }),
   };
@@ -59,7 +61,7 @@ async function checked(...moves: ((s: m.Scene) => void)[]) {
   );
   const { diagnostics } = checkChapter(project, 1, {});
   const errors = diagnostics.filter((d) => d.severity === "error").map((d) => [d.code, d.hint]);
-  return { views, errors };
+  return { views, regions, errors };
 }
 
 test("each way to move the camera frame is on the screen as the plays drew it", async () => {
@@ -157,4 +159,94 @@ test("the camera frame is only set: a read is a type error", async () => {
     frame.addUpdater((f) => f.moveTo(f.getCenter()));
   });
   expect(errors).toEqual([]);
+});
+
+test("the zoomed display shows each move of the small frame and of itself as the plays drew it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const ways: ((s: m.Scene, dot: m.Mobject) => void)[] = [
+    (s) => {
+      s.activateZooming({ animate: true });
+      s.play(s.zoomedCamera.frame.animate.moveTo([1, 0.5]).stretchToFitWidth(1), s.camera.frame.animate.scale(0.8));
+      s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame));
+    },
+    // The scene has the box of the small frame, also when it turns or follows an object.
+    (s, dot) => {
+      const { frame } = s.zoomedCamera;
+      s.activateZooming();
+      s.play(m.Rotate(frame, m.PI / 4), s.zoomedDisplay.animate.rotate(m.PI / 8).shift([-2, -1]));
+      frame.addUpdater((f) => f.moveTo(dot));
+      s.play(dot.animate.shift([-3, 0]));
+      s.play(m.Create(s.zoomedDisplay));
+      s.play(s.getZoomInAnimation({ pathArc: m.PI / 2, runTime: 0.5 }));
+    },
+  ];
+  for (const way of ways) {
+    const { error } = await sceneOf((s) => {
+      const dot = m.Square({ sideLength: 0.2 }).moveTo([2, 1]);
+      s.add(dot);
+      s.zoomedCamera.frame.moveTo(dot);
+      s.wait(0.2);
+      way(s, dot);
+      s.wait(0.2);
+    });
+    // The zoomed display shows an error of the picture as many times larger as the part.
+    expect(error).toBeLessThan(KEY_ERROR / 0.15);
+  }
+});
+
+test("the zoomed camera has the sizes of Manim, and its small frame is no region", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { errors, regions } = await checked((s) => {
+    const { zoomedDisplay, zoomedCamera } = s;
+    expect(s.zoomedDisplay).toBe(zoomedDisplay);
+    expect(s.zoomedCamera.frame).toBe(zoomedCamera.frame);
+    expect(s.getZoomFactor()).toBeCloseTo(0.15);
+    expect(zoomedCamera.frame.getCenter()).toEqual([0, 0]);
+    expect(zoomedDisplay.displayFrame.getStrokeWidth()).toBe(3);
+    expect(zoomedDisplay.getCorner(m.UR)).toEqual(m.Square().toCorner(m.UR, { buff: 0.5 }).getCorner(m.UR));
+    s.activateZooming({ animate: true });
+    s.add(m.Dot());
+    s.play(m.FadeOut(zoomedDisplay, zoomedCamera.frame));
+  });
+  expect(errors).toEqual([]);
+  // The display and its border, and in the last plays the dot too.
+  expect(regions).toEqual([[], [3, 3], [0.16]]);
+});
+
+test("autoZoom of the zoomed camera keeps the proportions of its frame", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { errors } = await checked((s) => {
+    const { frame } = s.zoomedCamera;
+    const sizes = () => [...frame.getCenter(), frame.width, frame.height].map((n) => Math.round(n * 1000) / 1000);
+    s.zoomedCamera.autoZoom(wide(), { animate: false });
+    expect(sizes()).toEqual([3, 1, 4, 4]);
+    s.zoomedDisplay.stretchToFitWidth(4);
+    frame.replace(s.zoomedDisplay, { stretch: true }).scale(0.3);
+    s.play(s.zoomedCamera.autoZoom([high()], { margin: 1 }));
+    expect(sizes()).toEqual([-5, 2, 4, 3]);
+    s.activateZooming();
+    s.play(s.zoomedCamera.autoZoom([high(), wide()], { onlyMobjectsInFrame: true }));
+    expect(sizes()).toEqual([-5, 2, 2.667, 2]);
+  });
+  expect(errors).toEqual([]);
+});
+
+test("the height of the camera frame sets its width", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { views } = await checked((s) => {
+    s.play(s.camera.frame.animate.set({ height: 4 }));
+    s.camera.frame.set({ height: m.FRAME_HEIGHT });
+    s.play(m.FadeIn(m.Dot()));
+  });
+  expect(views).toEqual([
+    [0, 0, 7.111],
+    [0, 0, 14.222],
+  ]);
+});
+
+test("the zoomed display cannot be in screen space", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const fixed = ["zoomed-display-fixed", "add it with s.activateZooming()"];
+  for (const own of [(s: m.Scene) => s.zoomedCamera.frame, (s: m.Scene) => m.VGroup(s.zoomedDisplay)])
+    expect((await checked((s) => s.addFixedInFrameMobjects(own(s)))).errors).toEqual([fixed]);
 });

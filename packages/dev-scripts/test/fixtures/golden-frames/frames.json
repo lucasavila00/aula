@@ -50,6 +50,13 @@
     "shows": "large SVG pictures that overlap, one turned and two partly outside the frame, each between two mip levels, with the ambient motion breathe"
   },
   {
+    "name": "zoomed-camera",
+    "example": "zoomed-camera",
+    "chapter": 1,
+    "frame": 780,
+    "shows": "the zoomed display on a part with a picture file, a text and a circle that its edge cuts, with the camera close and the ambient motion breathe"
+  },
+  {
     "name": "ambient-motion",
     "example": "first-video",
     "chapter": 1,

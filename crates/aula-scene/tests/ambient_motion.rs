@@ -65,7 +65,7 @@ fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion });
     let logo = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let logo = if late { aula_mobject::Mob::group([logo]) } else { logo };
-    s.add_fixed_in_frame(std::slice::from_ref(&logo));
+    s.add_fixed_in_frame(std::slice::from_ref(&logo)).unwrap();
     if late {
         logo.add(&rectangle(0.6, 0.3).set_fill(WHITE, 1.0).shift([-2.8, 3.4]));
     }

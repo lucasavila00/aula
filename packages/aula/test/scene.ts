@@ -53,12 +53,14 @@ function places(frame: FrameCommands): number[] {
       out.push(...floats.subarray(i + 2, i + 8));
       i += OP_WORDS.PICTURE;
     } else if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
+    else if (op === OP.UNCLIP) i += OP_WORDS.UNCLIP;
     else {
       const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
       const outlines = words[i + 1] === 0 ? frame.geometry : frame.scene;
       for (const [x, y] of outlinePoints(words, floats, outlines + (words[i + 2] ?? 0)))
         out.push(a * x + c * y + e, b * x + d * y + f);
-      i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
+      if (op === OP.CLIP) i += OP_WORDS.CLIP;
+      else i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
     }
   }
   return out;

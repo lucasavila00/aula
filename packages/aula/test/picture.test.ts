@@ -110,8 +110,8 @@ async function check(given: string): Promise<string[]> {
 }
 
 /** The pixels of each side in the export of the pictures of the stage that a rule sees, after
- * each play of a chapter whose move scales the SVG logo by `scale`. */
-async function sized(scale: number): Promise<string[]> {
+ * each play of a chapter whose move is `move`, with the SVG logo on the stage. */
+async function sized(move: (s: m.Scene, logo: m.Mobject) => void): Promise<string[]> {
   const seen: string[] = [];
   const pixels: Rule = {
     summary: "A picture reports its pixels.",
@@ -129,7 +129,7 @@ async function sized(scale: number): Promise<string[]> {
     show`the picture grows``25%`((s) => {
       const logo = m.Image(fileAsset("pictures/logo.svg"));
       s.add(logo);
-      s.play(logo.animate.scale(scale));
+      move(s, logo);
     }),
   ];
   const chapter = AulaChapter({
@@ -190,7 +190,15 @@ describe("aula check", () => {
     await using _run = await videoRun(await pageEngine());
     // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.02 for
     // the most zoom of the ambient motion. The rule picture-too-large of @beff/aula-method reads them.
-    expect(await sized(30)).toEqual(["pictures/logo.svg: 11025×5512"]);
+    expect(await sized((s, logo) => s.play(logo.animate.scale(30)))).toEqual(["pictures/logo.svg: 11025×5512"]);
+    // The zoomed display shows 0.5 units of the picture on 3 units.
+    const seen = await sized((s) => {
+      s.zoomedCamera.frame.stretchToFitWidth(0.5).stretchToFitHeight(0.5);
+      s.activateZooming();
+      s.play(m.FadeIn(m.Dot([-5, 0])));
+      s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame));
+    });
+    expect(seen).toEqual(["pictures/logo.svg: 2205×1102", "pictures/logo.svg: 367×184"]);
   });
 
   test("a picture made where no chapter runs is an error", async () => {
