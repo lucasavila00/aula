@@ -1,6 +1,6 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres and one S3 bucket. A speech server is optional: it adds voices.
+This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres and one S3 bucket. It has one or more [spaces](#the-spaces): a space has its projects and its people. A speech server is optional: it adds voices.
 
 | | The frontend server | The git + build server |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [all that the builds make, and the files of the web app](#the-s3-bucket). |
-| An OIDC issuer | The sign-in of your company, for example Keycloak. |
+| An OIDC issuer | The sign-in of your company, for example Keycloak. Each space names one. |
 | [A speech server](#the-speech-server) | Optional. It speaks more voices than `aula/george`, the voice of aula. |
 
 The servers must reach these addresses:
@@ -44,8 +44,8 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings).
-4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
+3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings). Choose the address of [the space](#the-spaces) with care: it is in each link, and it never changes. Write your email in `forcedAdminEmail` ([the levels](#the-levels)).
+4. Put the secret of the client in the environment variable that `clientSecretVariable` names (`ACME_OIDC_CLIENT_SECRET` in the example), the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
@@ -57,8 +57,8 @@ The servers must reach these addresses:
      ghcr.io/lucasavila00/aula-cloud-git-build:<version>
    docker run --detach --name aula-cloud-bff --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 \
-     --env OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
-     --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY --env FORCED_ADMIN_EMAIL \
+     --env ACME_OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
+     --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
      --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      ghcr.io/lucasavila00/aula-cloud-bff:<version>
    ```
@@ -83,22 +83,50 @@ To check that GitHub built an image from this repository:
 gh attestation verify oci://ghcr.io/lucasavila00/aula-cloud-bff:<version> --repo lucasavila00/aula
 ```
 
-To connect Claude Code, use the URL of the app and `/mcp`. Another MCP client takes the same URL:
+To connect Claude Code, use the URL of the space and `/mcp`. Another MCP client takes the same URL:
 
 ```bash
-claude mcp add --transport http aula-cloud https://videos.example.com/mcp
+claude mcp add --transport http aula-cloud https://videos.example.com/acme/mcp
 ```
+
+## The spaces
+
+A space has its projects and its people. Nobody sees a thing of a space in which they are not. Each URL starts with the address of its space: `https://videos.example.com/acme/projects/finance`. With one space, `<app>/` goes to it.
+
+The setting `spaceManager` has the spaces of the install:
+
+| Setting of a space | What it is |
+| --- | --- |
+| `address` | The first part of each URL of the space: 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL with no space, for example `app`: the server then does not start. |
+| `name` | The name that people read. |
+| `forcedAdminEmail` | The person who is always an admin of the space ([the levels](#the-levels)). |
+| `sso.issuerUrl` | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
+| `sso.clientId` | The client of the app at the issuer. |
+| `sso.clientSecretVariable` | The name of the environment variable that has the secret of the client. |
+
+Each person who signs in with the provider of a space is a member of it. The provider is the issuer and the client together. When two spaces have the same one, a person uses both with one sign-in and one account. When they have different ones, the person signs in to each space.
+
+| Change in the file | Result |
+| --- | --- |
+| A new space | The server makes it when it starts. |
+| Another `name` or `forcedAdminEmail` | It changes when the server starts. |
+| Another `clientId` of the same issuer | People sign in again. They keep their account and their level when the issuer gives the same subject to each client, as Keycloak does. When it gives another one, for example with pairwise subjects, they get new accounts. |
+| Another `issuerUrl` | People get new accounts, with the level `Write`. The old ones stay for the history. |
+| A space is removed | Its URLs give 404. Its data stays, and comes back with the entry. |
+| Another `address` | **Never do this.** It is a new space with no projects, and each link of the old one gives 404. |
+
+The language, the limits, the speech server and the queue of the builds are of the whole install.
 
 ## The OIDC issuer
 
-The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. [The levels](#the-levels) decide what a person can do.
+The issuer is only the sign-in. The web app and the MCP clients of a space sign in with one client at the issuer. The issuer decides who can sign in. [The levels](#the-levels) decide what a person can do.
 
 | Setting of the client | Value |
 | --- | --- |
-| Its id | The setting `oidcClientId` |
-| Its secret | `OIDC_CLIENT_SECRET` |
+| Its id | The setting `sso.clientId` of the space |
+| Its secret | The environment variable that `sso.clientSecretVariable` names |
 | Flow | The authorization code, with PKCE (`S256`) |
-| Redirect URI | `<app>/callback` |
+| Redirect URI | `<app>/callback`, for each space |
 | Scopes | `openid`, `email` and `offline_access` |
 | Refresh tokens | On, for the scope `offline_access`. With no refresh token, nobody can sign in. |
 | ID token | Its claim `email` has the email of the person. With no email, the person cannot sign in. |
@@ -115,7 +143,7 @@ These settings of the refresh token say when a person signs in again:
 
 After 90 days with no use of aula-cloud, a person signs in again, also when the refresh token still works.
 
-In Keycloak, make one client in the realm of `oidcIssuerUrl`:
+In Keycloak, make one client in the realm of `sso.issuerUrl`:
 
 | Setting | Value |
 | --- | --- |
@@ -135,9 +163,9 @@ Each person who signs in can use each page and each tool, but not those of an ad
 | `Write` | No | No | No | No | No |
 | `Admin` | Yes | Yes | Yes | Yes | Yes |
 
-A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
+A level is for one space: an admin of a space is not an admin of another one. A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
-The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody can change that. So an install has an admin from its first sign-in. Capital letters make no difference. To change this person, start the frontend server with another email.
+The person with the email of `forcedAdminEmail` is always an admin of the space, and nobody can change that. So a space has an admin from its first sign-in. Capital letters make no difference. To change this person, write another email in the settings, and start the frontend server again.
 
 ## The settings
 
@@ -145,7 +173,7 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 
 | Setting | Which server uses it | What it is |
 | --- | --- | --- |
-| `appUrl` | The two | The URL of the app. The MCP server is at `<app>/mcp`. |
+| `appUrl` | The two | The URL of the app. |
 | `videoLanguage` | The two | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
 | `databaseUrl` | The two | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
 | `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
@@ -153,8 +181,7 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.bucketName` | The two | The name of the bucket. |
 | `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. An export of an MP4 file is not. |
 | `limits.buildsAtOnce` | The two | The builds and the exports of MP4 files that run at the same time. The next one waits. |
-| `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
-| `oidcClientId` | The frontend server | The client of the app at the issuer. |
+| `spaceManager` | The frontend server | [The spaces](#the-spaces). `kind` is `static`: the file has each space. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
@@ -178,11 +205,10 @@ The secrets are not in the file. A server reads them from its environment variab
 | --- | --- | --- |
 | `DATABASE_PASSWORD` | The two | The password of Postgres |
 | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
-| `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
+| The name in `sso.clientSecretVariable` of each space | The frontend server | The secret of the client at the issuer |
 | `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from it. |
-| `FORCED_ADMIN_EMAIL` | The frontend server | The email of the person who is always an admin ([the levels](#the-levels)) |
 
-Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new `OIDC_CLIENT_SECRET` signs nobody out.
+Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new secret of a client at the issuer signs nobody out.
 
 The two servers know each other by a token in the database. They make it and read it themselves: you set nothing.
 
@@ -439,11 +465,11 @@ The folder `data` does not change, so its backup continues to work. Write the ne
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. An admin can read it: turn on **Show archived projects** in the profile menu. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your settings, and `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. An admin can read it: turn on **Show archived projects** in the profile menu. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your settings, `<space>` is the address of the space, and `<address>` is an address of the project:
 
 ```bash
 docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
-  "UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses WHERE address = '<address>')"
+  "UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses JOIN spaces ON spaces.id = space WHERE spaces.address = '<space>' AND project_addresses.address = '<address>')"
 ```
 
 ## Update to a new version

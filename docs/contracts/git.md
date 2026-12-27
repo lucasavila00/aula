@@ -18,10 +18,10 @@ aula-cloud keeps the source of each project in one git repository. People and ag
 
 | Item | Value |
 | --- | --- |
-| URL | `<app>/git/<address>.git` |
+| URL | `<app>/<space address>/git/<address>.git` |
 | Protocol | git smart HTTP |
 | Token | The MCP tool `remote` gives it. It can read and write. It expires after 1 hour, and when the MCP client that asked for it is signed out. |
-| Header | `Authorization: Bearer <token>`. Send it only on the `/git/` paths. Send one `Authorization` header in each request. |
+| Header | `Authorization: Bearer <token>`. Send it only on the `/git/` paths of the space. Send one `Authorization` header in each request. |
 
 ## The refs
 
@@ -71,7 +71,7 @@ After a push that passes, the server sends lines in side band 2, and git shows t
 ```text
 remote: Build finance@3f2a…/1 started. Call list until it shows links or errors.
 remote: Draft page, for the person to review when the build passed:
-remote:   https://videos.example.com/projects/finance/drafts/leverage-ratio
+remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 ```
 
 | Line | For | When it is absent |

@@ -15,8 +15,8 @@ What a host and aula give each other. A host is a program that builds a project 
 | The web app | The pages of aula-cloud. The page of a video shows the full player in a frame. | |
 | The card | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame. | |
 | The app origin | The origin of the web app | `https://videos.example.com` |
-| `<page>` | The URL of the page of a video. It ends with `/`. | `https://videos.example.com/s/5d1c…/first-week/` |
-| `<files>` | The URL of the folder of the files of a video. It ends with `/`. | `https://videos.example.com/s/5d1c…/first-week/` |
+| `<page>` | The URL of the page of a video. It ends with `/`. | `https://videos.example.com/acme/s/5d1c…/first-week/` |
+| `<files>` | The URL of the folder of the files of a video. It ends with `/`. | `https://videos.example.com/acme/s/5d1c…/first-week/` |
 
 ## Build
 
@@ -219,7 +219,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 ```json
 {
   "app": "https://videos.example.com",
-  "files": "https://videos.example.com/s/5d1c…/first-week/",
+  "files": "https://videos.example.com/acme/s/5d1c…/first-week/",
   "player": { "id": "first-week", "title": "The first week", "…": "…" }
 }
 ```

@@ -12,12 +12,11 @@
 //!
 //! # Run it
 //!
-//! `aula-cloud-bff <settings file>`, with the secret of the client at the issuer in
-//! `OIDC_CLIENT_SECRET`, the secret of the install in `TOKEN_SIGNING_SECRET` (32 characters or more: make it with
-//! `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, the access key of the bucket in
-//! `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the email of the person who is
-//! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18, and its bucket is
-//! one of any S3 server.
+//! `aula-cloud-bff <settings file>`, with the secret of the install in `TOKEN_SIGNING_SECRET` (32 characters or more:
+//! make it with `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, the access key of the
+//! bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the secret of the client of each space at its issuer in
+//! the variable that `clientSecretVariable` of the space names. Its database is Postgres 18, and its bucket is one of any
+//! S3 server.
 //! The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from
 //! `TOKEN_SIGNING_SECRET`. After a change of it, each person signs in again and each MCP client connects again.
 //! It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
@@ -47,7 +46,10 @@
 //! `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a
 //! project, a draft, Publish, Retry, Stop and Restart. Publish makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 //!
-//! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
+//! `src/sign_in.rs` says who has a sign-in with a provider (authentication), and `src/spaces.rs` what this account is in a
+//! space (authorization). Only the guard in `src/levels.rs` asks the two: `docs/adr/77-a-space-names-its-provider.md`.
+//!
+//! `src/people.rs` has the members of a space, and `src/levels.rs` what the level of a person lets them do.
 //!
 //! `src/narration_urls.rs` has the narration URLs that an admin makes with their agent.
 //!

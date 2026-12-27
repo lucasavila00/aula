@@ -1,6 +1,6 @@
 # ADR 25: Who can see a project of aula-cloud
 
-A person who signs in to an install has access to all its projects. A new project is private: each of its links needs a sign-in. An admin can make it [public](#a-public-project).
+A member of a [space](77-a-space-names-its-provider.md) has access to all its projects, and to nothing of another space. A new project is private: each of its links needs a sign-in. An admin can make it [public](#a-public-project).
 
 [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path. A path is closed to a person with no sign-in, unless the scope of its row opens it. [The contract of the URLs](../contracts/public-urls.md#who-can-open-what) has the answers.
 
@@ -18,7 +18,7 @@ The files of a site need an access check, also when the caller knows the id of t
 
 A person with no sign-in gets only the home page, what a public project opens, and the MP4 file of [a link that an agent gave](../contracts/public-urls.md#the-link-of-an-mp4-file).
 
-- The home page shows the listed projects. When there are none, it tells nothing of the other ones.
+- The home page of a space shows its listed projects. When there are none, it tells nothing of the other ones.
 - A request with no sign-in writes nothing of a project, and starts no build.
 - The link of an MP4 file works for 15 minutes, because a chat can show it to other people. It is a path of `<app>`: the bucket can be in a private network.
 - A closed page gives the same sign-in when nothing is there. So it does not tell that a video or a project exists.
@@ -27,13 +27,13 @@ A person with no sign-in gets only the home page, what a public project opens, a
 
 | Visibility | Who can watch |
 | --- | --- |
-| **Private** | Only people who sign in |
+| **Private** | Only the members of the space |
 | **Public, unlisted** | Anyone with the link of a published video. Nothing lists the videos. |
 | **Public, listed** | Anyone. The home page and the pages of the project list the published videos. |
 
 - Only an [admin](65-two-access-levels.md) changes it, in the web app. No MCP tool does.
-- A published video has the same link for each visibility and each person: `<app>/v/<link id>` ([ADR 66](66-the-link-of-a-video-is-in-its-code.md)).
-- A link id opens one video of the published version, and nothing else. In an unlisted project, its page names no project and no other video.
+- A published video has the same link for each visibility and each person: `<app>/<space>/v/<link id>` ([ADR 66](66-the-link-of-a-video-is-in-its-code.md)).
+- In a space, a link id opens one video of the published version, and nothing else. In an unlisted project, its page names no project and no other video.
 - A search engine can find only the pages of a listed project, and the home page when it lists one.
 - A change works at the next request.
 

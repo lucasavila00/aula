@@ -72,7 +72,7 @@ curl http://localhost:8080/speech -o speech.wav \
 
 ## The security
 
-aula sends no key. So the server must be in a private network, or its URL must have a secret in the path: `https://videos.example.com/speech/<secret>`. aula never shows the path of the URL.
+aula sends no key. So the server must be in a private network, or its URL must have a secret in the path: `https://videos.example.com/acme/speech/<secret>`. aula never shows the path of the URL.
 
 The server must refuse a `POST /speech` with another content type than JSON, with `415`: then a web page cannot use a server on the computer of its reader.
 
@@ -83,7 +83,7 @@ Only the git + build server of aula-cloud asks the server of `speechServerUrl`. 
 | Who asks | The URL of the speech server |
 | --- | --- |
 | A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
-| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
+| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<space address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
 
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server one time. It does not ask again after a `429`: aula does that.
 - Each other answer of the server goes back with its status, its text and its `Retry-After`. The status is `502` when the server gives no answer, and `404` when its list does not have the voice.
@@ -93,8 +93,8 @@ A narration URL that does not work gives one of these answers. The text is for a
 
 | Status | Text |
 | --- | --- |
-| `410` | This narration URL expired on 3 January. Ask an admin of the install for a new one. |
-| `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new one. |
+| `410` | This narration URL expired on 3 January. Ask an admin of the space for a new one. |
+| `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the space for a new one. |
 
 ## The speech that is kept
 

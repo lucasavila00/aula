@@ -1,8 +1,10 @@
 # ADR 28: aula-cloud is the OAuth server of its MCP clients, and the issuer is only the sign-in
 
-An MCP client, for example Claude Code, connects with the URL of the install only.
+An MCP client, for example Claude Code, connects with the URL of the MCP server of a [space](77-a-space-names-its-provider.md) only: `<app>/<space>/mcp`.
 
-- aula-cloud registers the MCP clients, asks the person for the consent, and gives the tokens for `/mcp`.
+Each space is an OAuth server for its MCP server, with the issuer `<app>/<space>`. A client signs in to one space, and its tokens work only there. A client finds the server from the answer of `/mcp`, and the two documents have the space at the end of their path (RFC 9728 and RFC 8414).
+
+- aula-cloud registers the MCP clients, asks the person for the consent, and gives the tokens for the MCP server of the space.
 - Each client uses PKCE, also one with a secret.
 - The ID token of the issuer says who signed in. With no email in it, there is no sign-in.
 

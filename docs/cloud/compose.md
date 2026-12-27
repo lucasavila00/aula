@@ -39,14 +39,14 @@ Open the link of a video, and sign in:
 | `alice` | `alice` |
 | `bob` | `bob` |
 
-`alice` is an admin of the app, and `bob` is not ([the levels](install.md#the-levels)).
+`alice` is an admin of the space `acme`, and `bob` is not ([the levels](install.md#the-levels)).
 
-All the projects are at `http://localhost:8787`.
+All the projects are at `http://localhost:8787/acme`.
 
 ## 3. Connect Claude Code
 
 ```bash
-claude mcp add --transport http --scope user aula-cloud-local http://localhost:8787/mcp
+claude mcp add --transport http --scope user aula-cloud-local http://localhost:8787/acme/mcp
 ```
 
 Then sign in:
