@@ -1,9 +1,8 @@
 //! The stills of a drawn chapter: its card frame, its review stills and the view of each
 //! paragraph (`drawn-timeline`).
 
-use aula_script::storyboard::paragraph_frames;
 use aula_stage::timeline::ChapterTimeline;
-use aula_stage::{Chapter, ChapterText};
+use aula_stage::{Chapter, ChapterText, Narration};
 
 use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
@@ -156,6 +155,17 @@ fn still_frame(
         None => to - 1,
     };
     last.max(0)
+}
+
+/// The frame where each paragraph of a chapter (`text`, against its `narration`) starts: its
+/// cue start, from the chapter start on the engine's frame grid, in order, up to the last
+/// narrated one. The frame where each move starts is the drawing's (`Chapter::move_starts`).
+fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
+    let clock = narration.clock();
+    let at = |sample: i64| clock.frame(sample);
+    (0..text.paragraphs.len())
+        .map_while(|n| narration.cues.get(n + 1).map(|cue| at(cue.start_frame)))
+        .collect()
 }
 
 #[cfg(test)]

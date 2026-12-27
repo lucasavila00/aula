@@ -7,15 +7,15 @@ use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::chapters::CheckedPasses;
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
-use aula_script::storyboard::{self, TimelineEntry};
+use aula_stage::ChapterText;
 use aula_stage::chapter::FPS;
 use aula_stage::text::Move;
 use aula_stage::timeline::{self, ChapterTimeline, Timed};
-use aula_stage::{ChapterText, Clock};
 
+use crate::items::{self, TimelineEntry};
 use crate::types::{
-    ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedTimeline,
-    CheckedVideo, ItemClip, Pace, VideoLength, WordNote,
+    ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo, Pace,
+    VideoLength, WordNote,
 };
 
 impl ChapterFindings {
@@ -146,38 +146,24 @@ pub(crate) fn note_place(note: &WordNote) -> Option<(&str, u32)> {
 fn still_name(item: &TimelineEntry) -> Option<String> {
     let line = item.place.as_ref().map_or(0, |p| p.line);
     match item.kind {
-        storyboard::ItemKind::Show | storyboard::ItemKind::Open => Some(format!("L{line:04}")),
-        storyboard::ItemKind::Embed => Some(format!("E{line:04}")),
+        ItemKind::Show | ItemKind::Open => Some(format!("L{line:04}")),
+        ItemKind::Embed => Some(format!("E{line:04}")),
         _ => None,
-    }
-}
-
-/// The kind of a timeline item, as the JSON gives it.
-fn item_kind(kind: storyboard::ItemKind) -> ItemKind {
-    match kind {
-        storyboard::ItemKind::Paragraph => ItemKind::Paragraph,
-        storyboard::ItemKind::Say => ItemKind::Say,
-        storyboard::ItemKind::Show => ItemKind::Show,
-        storyboard::ItemKind::Open => ItemKind::Open,
-        storyboard::ItemKind::Embed => ItemKind::Embed,
     }
 }
 
 /// The model item of a timeline item, with no findings yet.
 fn checked_item(item: &TimelineEntry) -> CheckedItem {
-    let is_move = matches!(item.kind, storyboard::ItemKind::Show | storyboard::ItemKind::Open);
+    let is_move = matches!(item.kind, ItemKind::Show | ItemKind::Open);
     CheckedItem {
-        kind: item_kind(item.kind),
+        kind: item.kind,
         line: item.place.as_ref().map_or(0, |p| p.line),
         col: item.place.as_ref().map_or(0, |p| p.col),
         seconds: item.seconds,
         text: item.text.clone(),
         timing: is_move.then(|| item.timing.clone()),
-        notes: matches!(item.kind, storyboard::ItemKind::Paragraph).then(|| item.notes.clone()),
-        clip: item
-            .clip
-            .as_ref()
-            .map(|c| ItemClip { path: c.path.clone(), length: c.length.clone() }),
+        notes: matches!(item.kind, ItemKind::Paragraph).then(|| item.notes.clone()),
+        clip: item.clip.clone(),
         still: still_name(item),
         findings: vec![],
         unclear: vec![],
@@ -199,22 +185,9 @@ fn paragraph_items(items: &[CheckedItem], cue: u32) -> Vec<CheckedItem> {
         .collect()
 }
 
-/// The timeline `drawn` for the clock of the video, which gives only the places of the chapters: it has no cues and no clips.
-fn timeline_of(drawn: &CheckedTimeline) -> ChapterTimeline {
-    ChapterTimeline {
-        clock: Clock { rate: drawn.sample_rate, fps: FPS },
-        samples: drawn.samples.into(),
-        frames: drawn.frames.into(),
-        narration: drawn.narration.clone(),
-        cues: vec![],
-        clips: vec![],
-        moves: vec![],
-    }
-}
-
 /// The length of a drawn chapter in seconds, on the frame grid of the video.
-fn chapter_seconds(drawn: &CheckedTimeline) -> f64 {
-    let timed = Timed::Drawn(timeline_of(drawn));
+fn chapter_seconds(drawn: &ChapterTimeline) -> f64 {
+    let timed = Timed::Drawn(drawn.clone());
     timeline::video(&[timed], FPS).end.seconds
 }
 
@@ -226,7 +199,7 @@ fn whole_video(chapters: &[CheckedChapter], o: &CheckOptions) -> Option<timeline
     }
     let timed = std::iter::once(o.title_timeline.as_ref())
         .chain(chapters.iter().map(|c| c.timeline.as_ref()))
-        .map(|t| t.map(|t| Timed::Drawn(timeline_of(t))))
+        .map(|t| t.map(|t| Timed::Drawn(t.clone())))
         .collect::<Option<Vec<_>>>()?;
     Some(timeline::video(&timed, FPS))
 }
@@ -329,9 +302,8 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
     for (i, c) in chapters.iter().enumerate() {
         let items = c.text.as_ref().map_or(vec![], |text| {
             let drawn = c.timeline.as_ref();
-            let starts: Vec<i64> =
-                drawn.map_or(vec![], |d| d.moves.iter().copied().map(i64::from).collect());
-            storyboard::timeline(drawn.map(|d| &d.narration), text, &starts)
+            let starts = drawn.map_or(&[][..], |d| &d.moves);
+            items::timeline(drawn.map(|d| &d.narration), text, starts)
         });
         let text = c.text.as_ref();
         let mut chapter = ChapterCheck {
@@ -345,7 +317,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             findings: vec![],
             notes: vec![],
             items: items.iter().map(checked_item).collect(),
-            pace: c.pace.clone(),
+            pace: c.pace.as_ref().map(Pace::from),
             line: None,
         };
         let findings = chapter_findings(c, o.open_moves_are_errors);
@@ -367,7 +339,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
                     return Some(&mut chapter.notes);
                 }
                 let at = items.iter().position(|r| {
-                    matches!(r.kind, storyboard::ItemKind::Paragraph)
+                    matches!(r.kind, ItemKind::Paragraph)
                         && r.place.as_ref().is_some_and(|p| p.file == file && p.line == line)
                 })?;
                 Some(&mut chapter.items[at].unclear)
@@ -378,20 +350,23 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             None => video.notes.push(note),
         }
     }
+    let mut paces: Vec<aula_stage::Pace> = vec![];
     for target in &o.targets {
         let Some((chapter, _, _)) = built.get(target.chapter as usize) else { continue };
-        match (target.line, target.cue, &chapters[target.chapter as usize].text) {
+        let of = &chapters[target.chapter as usize];
+        match (target.line, target.cue, &of.text) {
             (Some(line), Some(cue), Some(_)) => video.chapters.push(ChapterCheck {
                 items: paragraph_items(&chapter.items, cue),
                 pace: None,
                 line: Some(line),
                 ..chapter.clone()
             }),
-            _ => video.chapters.push(chapter.clone()),
+            _ => {
+                video.chapters.push(chapter.clone());
+                paces.extend(of.pace.clone());
+            }
         }
     }
-    let paces: Vec<aula_stage::Pace> =
-        video.chapters.iter().filter_map(|c| c.pace.as_ref()).map(aula_stage::Pace::from).collect();
     video.video = (!paces.is_empty()).then(|| Pace::from(&aula_stage::Pace::video(&paces)));
     video.errors = errors;
     video.warnings = warnings;

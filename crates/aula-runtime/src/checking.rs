@@ -17,7 +17,7 @@ use std::thread;
 use aula_check::modules::{
     PlacedVideo, ProjectInfo, part_findings, repository_facts, static_chapters,
 };
-use aula_check::run::{check_error_json, end, timeline_json};
+use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot;
 use aula_check::steps::{
     ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep,
@@ -195,12 +195,6 @@ pub fn problems(failed: Failed) -> Vec<Diagnostic> {
 /// The name of a folder.
 fn base_name(folder: &str) -> &str {
     folder.rsplit('/').next().unwrap_or(folder)
-}
-
-/// The names of the chapters before their modules load: their numbers, the title card first.
-fn numbers(video: Option<&ListedVideo>) -> Vec<String> {
-    let count = video.map_or(0, |video| video.chapters);
-    (0..=count).map(|chapter| chapter.to_string()).collect()
 }
 
 /// `problems` as the metadata file of a build has them. `chapter` is that of a problem that names none.
@@ -400,11 +394,10 @@ impl Checking {
     /// `aula timeline`: the text, and whether it has no error.
     fn timeline(&self, command: &Command) -> Result<CheckEnd, Failed> {
         let selected = self.select(command.name, command.video.as_deref(), true)?;
-        let plan = run_targets(&numbers(selected.videos().next()), &command.positional)?;
-        let chapters = plan.chapters.clone();
+        let count = selected.videos().next().map_or(0, |video| video.chapters);
+        let plan = run_targets(count, &command.positional)?;
         let id = selected.one()?;
-        let loaded = self.load_one(id, chapters)?;
-        let plan = run_targets(&loaded.names, &command.positional)?;
+        let loaded = self.load_one(id, plan.chapters.clone())?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
         let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
         let made = made_of(&steps, &self.narrator, video);
@@ -563,7 +556,8 @@ impl Checking {
             }
         }
         // Chapters need one video. A wrong one fails its check, and not the command.
-        let plan = run_targets(&numbers(selected.videos().next()), given);
+        let chapters = selected.videos().next().map_or(0, |video| video.chapters);
+        let plan = run_targets(chapters, given);
         let (loaded, (thumbnails, stopped)) = match plan {
             Err(problem) => (vec![Err(vec![problem])], Default::default()),
             Ok(plan) => {
@@ -594,7 +588,7 @@ impl Checking {
             let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
             let steps = Steps::new(Arc::clone(&self.pool), id.clone(), Some(working));
             let made = guarded(|| {
-                let plan = run_targets(&loaded.names, given)?;
+                let plan = run_targets(loaded.last_chapter(), given)?;
                 let snapshot = build.is_some_and(|build| build.snapshot);
                 let keeps = if snapshot { DrawKeeps::Files } else { DrawKeeps::Timeline };
                 let kept = build.map(|_| loaded.clone());
@@ -718,7 +712,7 @@ pub fn run(
     let (text, code, message) = match made {
         Ok(CheckEnd { lines, ok }) => (text_of(&lines), i32::from(!ok), false),
         Err(problems) if command.json => {
-            (format!("{}\n", check_error_json(base_name(&folder), problems)), 1, false)
+            (format!("{}\n", findings_json(base_name(&folder), problems)), 1, false)
         }
         Err(problems) => (report::text(&problems), 1, true),
     };

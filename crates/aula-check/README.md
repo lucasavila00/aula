@@ -13,6 +13,7 @@ pace. `aula check` and `aula timeline` print it.
 | `video` | The check of one video |
 | `types` | What a check takes and gives |
 | `model` | The model: each finding on its item, on its chapter or on the video, and the counts |
+| `items` | The items of a chapter, with their times |
 | `text` | The lines of `aula check` and the view of `aula timeline` |
 | `run` | The end of a check of videos, and the JSON of the commands |
 | `preview` | The last lines of `aula preview`, which have the same counts |

@@ -2,10 +2,10 @@
 
 use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::chapters::CheckedChapters;
 use aula_narration::script::Cue;
 use aula_narration::unclear::{UnclearKind, UnclearWord};
-use aula_stage::{ChapterText, Narration};
+use aula_stage::ChapterText;
+use aula_stage::timeline::{ChapterTimeline, Clip};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -24,25 +24,6 @@ pub struct ChapterFindings {
     pub unspoken: Vec<Diagnostic>,
 }
 
-/// The part of the timeline of a drawn chapter that the check reads.
-#[derive(Clone, Debug, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckedTimeline {
-    /// The samples of the chapter in one second.
-    pub sample_rate: f64,
-    /// The samples of the chapter.
-    pub samples: u32,
-    /// The frames of its scene.
-    pub frames: u32,
-    /// The narration on the clock of the picture.
-    #[ts(type = "Narration")]
-    pub narration: Narration,
-    /// The frame where each move started, in order.
-    pub moves: Vec<u32>,
-    /// Its clips.
-    pub clips: Vec<SnapshotClip>,
-}
-
 /// What the drawing of a chapter gives to a check. After an error it has only the findings.
 #[derive(Clone, Debug, Default, Deserialize, TS)]
 pub struct ChapterDrawn {
@@ -50,11 +31,11 @@ pub struct ChapterDrawn {
     #[ts(type = "Array<Diagnostic>")]
     pub diagnostics: Vec<Diagnostic>,
     /// The timeline.
-    #[ts(optional = nullable)]
-    pub timeline: Option<CheckedTimeline>,
+    #[ts(type = "TimelineJson | null", optional = nullable)]
+    pub timeline: Option<ChapterTimeline>,
     /// The pace.
-    #[ts(optional = nullable)]
-    pub pace: Option<Pace>,
+    #[ts(type = "Pace | null", optional = nullable)]
+    pub pace: Option<aula_stage::Pace>,
 }
 
 /// One chapter of a check, as its runs give it.
@@ -69,9 +50,9 @@ pub struct CheckedChapter {
     /// What its passes gave.
     pub findings: ChapterFindings,
     /// The timeline of its timed run, or none.
-    pub timeline: Option<CheckedTimeline>,
+    pub timeline: Option<ChapterTimeline>,
     /// The pace of its timed run, or none.
-    pub pace: Option<Pace>,
+    pub pace: Option<aula_stage::Pace>,
 }
 
 /// A target of a check: a chapter, whole, or only one of its paragraphs.
@@ -101,7 +82,7 @@ pub struct CheckOptions {
     /// What the passes of the title card gave. They are findings of the video too.
     pub title_card: ChapterFindings,
     /// The timeline of the title card: none when it is not timed.
-    pub title_timeline: Option<CheckedTimeline>,
+    pub title_timeline: Option<ChapterTimeline>,
     /// The targets.
     pub targets: Vec<CheckTarget>,
     /// The narration script, the title card first.
@@ -220,7 +201,7 @@ pub struct CheckedItem {
 }
 
 /// The clip of an `embed`.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ItemClip {
     /// Its file, as written.
     pub path: String,
@@ -245,7 +226,7 @@ pub struct WordNote {
 }
 
 /// The pace of a chapter or of a video, with the numbers that come from the others.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Pace {
     /// The length in seconds.
@@ -260,15 +241,12 @@ pub struct Pace {
     pub silence_share: f64,
     /// The paragraph that speaks the most words.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub longest_paragraph: Option<PaceParagraph>,
     /// The longest silence.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub longest_silence: Option<PaceStretch>,
     /// The longest time with no move start.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub longest_still: Option<PaceStretch>,
     /// The number of shots.
     pub shots: u32,
@@ -276,7 +254,6 @@ pub struct Pace {
     pub shot_seconds: f64,
     /// The mean length of a shot.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub mean_shot: Option<f64>,
     /// The number of waits of the narration for a move.
     pub waits: u32,
@@ -285,7 +262,7 @@ pub struct Pace {
 }
 
 /// The paragraph that speaks the most words.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 pub struct PaceParagraph {
     /// Its words.
     pub words: u32,
@@ -293,12 +270,11 @@ pub struct PaceParagraph {
     pub seconds: f64,
     /// Its place.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable, type = "Location | null")]
     pub place: Option<Location>,
 }
 
 /// A stretch of a chapter.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 pub struct PaceStretch {
     /// Its length in seconds.
     pub seconds: f64,
@@ -306,7 +282,6 @@ pub struct PaceStretch {
     pub at: f64,
     /// The item where it starts.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable, type = "Location | null")]
     pub place: Option<Location>,
 }
 
@@ -334,34 +309,6 @@ impl From<&aula_stage::Pace> for Pace {
             shot_seconds: pace.shot_seconds,
             mean_shot: pace.mean_shot(),
             waits: pace.waits as u32,
-            wait_seconds: pace.wait_seconds,
-        }
-    }
-}
-
-impl From<&Pace> for aula_stage::Pace {
-    fn from(pace: &Pace) -> Self {
-        let stretch = |s: &PaceStretch| aula_stage::pace::Stretch {
-            seconds: s.seconds,
-            at: s.at,
-            place: s.place.clone(),
-        };
-        Self {
-            seconds: pace.seconds,
-            words: pace.words as usize,
-            silence: pace.silence,
-            longest_paragraph: pace.longest_paragraph.as_ref().map(|p| {
-                aula_stage::pace::Paragraph {
-                    words: p.words as usize,
-                    seconds: p.seconds,
-                    place: p.place.clone(),
-                }
-            }),
-            longest_silence: pace.longest_silence.as_ref().map(stretch),
-            longest_still: pace.longest_still.as_ref().map(stretch),
-            shots: pace.shots as usize,
-            shot_seconds: pace.shot_seconds,
-            waits: pace.waits as usize,
             wait_seconds: pace.wait_seconds,
         }
     }
@@ -408,17 +355,6 @@ pub struct CheckEnd {
     pub lines: Vec<String>,
     /// Whether it found no error.
     pub ok: bool,
-}
-
-/// What a preview checked before its end.
-#[derive(Clone, Debug)]
-pub struct PreviewCheck {
-    /// The id of the video.
-    pub name: String,
-    /// The findings of the video that no chapter gives.
-    pub findings: Vec<Diagnostic>,
-    /// Its checked chapters.
-    pub checked: CheckedChapters,
 }
 
 /// One checked video of a snapshot. Its bytes are a [`SnapshotBytes`].
@@ -477,21 +413,7 @@ pub struct SnapshotChapter {
     /// Its narration script.
     pub script: Vec<Cue>,
     /// Its clips.
-    pub clips: Vec<SnapshotClip>,
-}
-
-/// The place of a clip in its chapter.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct SnapshotClip {
-    /// Its file, as written.
-    pub path: String,
-    /// The picture of a sound.
-    #[ts(optional = nullable)]
-    pub image: Option<String>,
-    /// The sample of the chapter where it starts.
-    pub at: u32,
-    /// The samples that it covers.
-    pub samples: u32,
+    pub clips: Vec<Clip>,
 }
 
 /// The bytes of a video of a snapshot.

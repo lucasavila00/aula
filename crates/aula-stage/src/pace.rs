@@ -14,11 +14,13 @@
 //!   The chapter start (its card) counts as a change of the picture.
 //! - A **shot** is the time between the starts of two moves that follow each other.
 
+use serde::Deserialize;
+
 use crate::chapter::Chapter;
 use crate::text::Place;
 
 /// The length of a stretch of a chapter, where it starts and its chapter line.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Stretch {
     /// Its length in seconds.
     pub seconds: f64,
@@ -31,7 +33,7 @@ pub struct Stretch {
 }
 
 /// The paragraph that speaks the most words.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Paragraph {
     /// The words that the narrator spoke.
     pub words: usize,
@@ -42,7 +44,8 @@ pub struct Paragraph {
 }
 
 /// The pace of one chapter, or of a video ([`Pace::video`]).
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Pace {
     /// The length in seconds: the speech, the pauses and the waits.
     pub seconds: f64,

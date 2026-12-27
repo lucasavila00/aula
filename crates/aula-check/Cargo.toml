@@ -15,7 +15,6 @@ aula-diagnostic.workspace = true
 aula-mobject.workspace = true
 aula-narration.workspace = true
 aula-scene.workspace = true
-aula-script.workspace = true
 aula-site.workspace = true
 aula-stage.workspace = true
 aula-typescript.workspace = true
@@ -23,6 +22,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 ts-rs = "12"
+
+[dev-dependencies]
+aula-script.workspace = true
+aula-stage = { path = "../aula-stage", features = ["test-support"] }
 
 [lints]
 workspace = true

@@ -8,7 +8,7 @@ use std::thread;
 
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::chapters::{
-    ChapterCheck, ChapterDrawing, ChapterRead, ChapterStep, CheckedChapters, CheckedPasses,
+    ChapterDrawing, ChapterRead, ChapterStep, ChaptersToCheck, CheckedChapters, CheckedPasses,
     StepWork,
 };
 use aula_narration::cue::CueTime;
@@ -141,7 +141,7 @@ fn is_error(problem: &Diagnostic) -> bool {
 /// What the check of a video gives.
 pub struct Checked {
     pub chapters: CheckedChapters,
-    /// The drawing of each chapter of `ChapterCheck::draws`: none when the chapters have no times.
+    /// The drawing of each chapter of `ChaptersToCheck::draws`: none when the chapters have no times.
     pub drawn: Vec<Drawn>,
     /// The text of the video. A chapter that did not load or is not checked has none.
     pub text: VideoText,
@@ -198,8 +198,12 @@ fn passes_of(
 /// 2. With no error in the texts, it runs each chapter in order with no clock. At the same time, `narrator` gives the times of
 ///    the cues of the chapters to draw.
 /// 3. With no error in the video, it draws those chapters.
-pub fn checked(steps: &Steps, narrator: &Narrator, call: ChapterCheck) -> Result<Checked, Failed> {
-    let ChapterCheck { mut text, count, chapters, draws, keeps, failed, .. } = call;
+pub fn checked(
+    steps: &Steps,
+    narrator: &Narrator,
+    call: ChaptersToCheck,
+) -> Result<Checked, Failed> {
+    let ChaptersToCheck { mut text, count, chapters, draws, keeps, failed } = call;
     let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
     let reads = steps.read(&read)?;
     text.chapters = vec![ChapterText::default(); count as usize];
