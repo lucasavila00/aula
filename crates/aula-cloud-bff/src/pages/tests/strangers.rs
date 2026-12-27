@@ -780,7 +780,7 @@ async fn each_link_opens_for_who_the_contract_says() {
     let (link_id, main) = (finance.link_id("bonds").await, &finance.main);
     let video = format!("/v/{link_id}");
     let (embed, file) =
-        (format!("/embed/{link_id}"), format!("/v/{link_id}/{}/bonds/", &finance.site));
+        (format!("/embed/{link_id}"), format!("/v/{link_id}/{}/bonds/", finance.site));
     let (project, playlist) = ("/projects/finance", "/projects/finance/playlists/money");
     let others = finance.closed();
     let others = others.iter().filter(|path| ![project, playlist].contains(&&***path));

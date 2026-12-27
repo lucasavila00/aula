@@ -542,7 +542,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let video = json!({
         "video": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7.0,
         "link": format!("http://app.test{video_link}"),
-        "still": format!("/s/{}/bonds/{PICTURE}", install.site_of(&main).await), "lostComments": 0,
+        "still": format!("/s/{}/bonds/{PICTURE}", install.site_of(main).await), "lostComments": 0,
     });
     let playlists = json!([
         { "title": "Money", "link": "/projects/finance/playlists/money", "videos": [video] },
@@ -660,7 +660,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page(&video_link).await;
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
-    assert_eq!(frame, format!("http://app.test/s/{}/bonds/", install.site_of(&main).await));
+    assert_eq!(frame, format!("http://app.test/s/{}/bonds/", install.site_of(main).await));
     let one =
         install.page(&format!("/projects/finance/commit/{second}/videos/bonds")).await.1["frame"]
             .take();
@@ -737,7 +737,7 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The pictures.
     assert_eq!(install.stores("png").await, PICTURE);
-    let still = format!("/s/{}/bonds/{PICTURE}", install.site_of(&main).await);
+    let still = format!("/s/{}/bonds/{PICTURE}", install.site_of(main).await);
     assert_eq!(install.get(&still).await, (StatusCode::OK, b"png".to_vec()));
     assert_eq!(install.get("/s/none/bonds/none").await.0, StatusCode::NOT_FOUND);
 

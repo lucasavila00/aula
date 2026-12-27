@@ -68,7 +68,8 @@ pub async fn start(
 ) -> Result<bool, Failure> {
     let id = order.id();
     let mut change = store.database.begin().await?;
-    let Some(queued) = insert(&store.bucket, &mut change, order, subject, by, cause, most).await? else {
+    let Some(queued) = insert(&store.bucket, &mut change, order, subject, by, cause, most).await?
+    else {
         return Ok(false);
     };
     change.commit().await?;
