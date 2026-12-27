@@ -131,35 +131,38 @@ const hidden: typeof hiddenCanvas = () => {
 test.each([
   { effects: false, most: MOST },
   { effects: true, most: MOST_WITH_EFFECTS },
-])("the painter makes few objects for a picture of a video that plays, with effects: $effects", async ({ effects, most }) => {
-  const module = await getSamplerMemoized(tested);
-  using sampler = module.load(await movingScene(effects));
-  const { info } = sampler;
-  // The pictures have five levels, as those of the player.
-  const textures = info.pictures.map(() => ({
-    levels: Array.from({ length: 5 }, () => image),
-    width: 1024,
-    height: 1024,
-  }));
-  const scene = { info, paths: new Map<number, Path2D>(), textures };
-  const fit = fitOf(info.width, info.height, 3840, 2160);
-  for (const strips of [1, 4]) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake: the painter gives it back to the context
-    const tools = { newPath: () => new Counter() as unknown as Path2D, pick: module.pick.bind(module) };
-    const paintStage = stagePainter((3840 * 2160) / strips, tools, hidden);
-    const play = (): number => {
-      const before = v8.getHeapStatistics().total_allocated_bytes;
-      for (let k = 0; k < FRAMES; k++) {
-        const seconds = (info.seconds * k) / FRAMES;
-        paintStage(context, sampler.frame(seconds, seconds), scene, fit, null);
-      }
-      return (v8.getHeapStatistics().total_allocated_bytes - before) / FRAMES;
-    };
-    // V8 compiles the painter while it plays, so some plays allocate more.
-    const plays = Array.from({ length: 20 }, play);
-    expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
-  }
-  // The chapter has a shape that changes, and pictures that blend two levels.
-  expect(counter.calls.path).toBeGreaterThan(counter.calls.blend);
-  expect(counter.calls.blend).toBeGreaterThan(0);
-});
+])(
+  "the painter makes few objects for a picture of a video that plays, with effects: $effects",
+  async ({ effects, most }) => {
+    const module = await getSamplerMemoized(tested);
+    using sampler = module.load(await movingScene(effects));
+    const { info } = sampler;
+    // The pictures have five levels, as those of the player.
+    const textures = info.pictures.map(() => ({
+      levels: Array.from({ length: 5 }, () => image),
+      width: 1024,
+      height: 1024,
+    }));
+    const scene = { info, paths: new Map<number, Path2D>(), textures };
+    const fit = fitOf(info.width, info.height, 3840, 2160);
+    for (const strips of [1, 4]) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake: the painter gives it back to the context
+      const tools = { newPath: () => new Counter() as unknown as Path2D, pick: module.pick.bind(module) };
+      const paintStage = stagePainter((3840 * 2160) / strips, tools, hidden);
+      const play = (): number => {
+        const before = v8.getHeapStatistics().total_allocated_bytes;
+        for (let k = 0; k < FRAMES; k++) {
+          const seconds = (info.seconds * k) / FRAMES;
+          paintStage(context, sampler.frame(seconds, seconds), scene, fit, null);
+        }
+        return (v8.getHeapStatistics().total_allocated_bytes - before) / FRAMES;
+      };
+      // V8 compiles the painter while it plays, so some plays allocate more.
+      const plays = Array.from({ length: 20 }, play);
+      expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
+    }
+    // The chapter has a shape that changes, and pictures that blend two levels.
+    expect(counter.calls.path).toBeGreaterThan(counter.calls.blend);
+    expect(counter.calls.blend).toBeGreaterThan(0);
+  },
+);
