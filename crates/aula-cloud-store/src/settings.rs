@@ -5,7 +5,7 @@ use std::fs;
 use std::num::{NonZeroU16, NonZeroU32};
 use std::path::{Path, PathBuf};
 
-use aula_contract::settings_file;
+use aula_contract::{MaxMemoryGigabytes, settings_file};
 use aula_results::CacheLimits;
 use aula_site::catalog::NarrationLanguage;
 use serde::Deserialize;
@@ -84,6 +84,8 @@ pub struct Limits {
     pub builds_per_person_per_hour: NonZeroU32,
     /// The builds that run at the same time. The next one waits.
     pub builds_at_once: NonZeroU32,
+    /// The most memory of one build, and of one export of an MP4 file.
+    pub max_memory_gigabytes: MaxMemoryGigabytes,
     /// The sentences that the whole install asks of the speech server at the same time. The next one waits.
     pub speech_requests_at_once: NonZeroU32,
     /// The days that people can download an MP4 file.

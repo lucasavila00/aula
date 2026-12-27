@@ -3,12 +3,11 @@
 //! all the runs of the process use the same weights. Each call that runs at the same time as another one has a work space of
 //! its own.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
@@ -26,14 +25,19 @@ use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 
-use crate::host::{Failure, read, write_whole};
-use crate::hosted::{self, Failed, Got, get_alone};
-use crate::jobs;
+use crate::chapters::Failed;
+use crate::host::{Failure, read};
+use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
-use crate::limits::Own;
+use crate::results::{Claim, Found, claim, free};
 use crate::run::State;
+use crate::runner::{Runner, in_order};
 use crate::{Files, Host};
+
+/// The memory of the voice for one sentence, or for a part of the script: the models are there already.
+pub const SENTENCE_MEMORY: u64 = 56 << 20;
 
 /// The models of a process.
 #[derive(Default)]
@@ -165,19 +169,18 @@ impl VoiceCall {
 }
 
 /// The live voice of a language, for a thread.
-#[derive(Clone)]
 pub struct Voice {
-    language: NarrationLanguage,
+    pub language: NarrationLanguage,
     /// The paths of the model files of the G2P and of the voice.
-    g2p: PathBuf,
-    weights: PathBuf,
+    pub g2p: PathBuf,
+    pub weights: PathBuf,
     /// The asset cache.
-    cache: PathBuf,
+    pub cache: PathBuf,
     /// The version of aula.
-    version: Arc<str>,
-    kept: Arc<Kept>,
+    pub version: Arc<str>,
+    pub kept: Arc<Kept>,
     /// Those of the asset cache.
-    files: Arc<dyn Files>,
+    pub files: Arc<dyn Files>,
 }
 
 fn problem(failure: Failure) -> Diagnostic {
@@ -212,16 +215,27 @@ impl Voice {
         }
     }
 
-    /// Writes `made` to the file `path`, and gives it as the file has it: the first run and the next ones have the same
-    /// value.
-    fn keep<T: Stored>(&self, path: &Path, made: &T) -> Result<T, Diagnostic> {
-        let bytes = made.to_bytes();
-        write_whole(&*self.files, path, &bytes).map_err(problem)?;
-        T::from_bytes(&bytes)
+    /// The value of the file `path`, which `make` gives when the file is not there. It is always as the file has it: the
+    /// first run and the next ones have the same value.
+    fn one_time<T: Stored>(
+        &self,
+        path: &Path,
+        make: impl FnOnce() -> Result<T, Diagnostic>,
+    ) -> Result<Found<T>, Diagnostic> {
+        let bytes = match claim(&self.files, path).map_err(problem)? {
+            Claim::Here(bytes) => bytes,
+            Claim::Own(making) => {
+                let bytes = make()?.to_bytes();
+                making.keep(&bytes).map_err(problem)?;
+                bytes
+            }
+            Claim::Taken => return Ok(Found::Taken),
+        };
+        T::from_bytes(&bytes).map(Found::Here)
     }
 
     /// Does `work` with the G2P of the language.
-    fn reads<T>(
+    pub fn reads<T>(
         &self,
         work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
@@ -246,7 +260,7 @@ impl Voice {
     }
 
     /// The speech of `sentence`, which the model speaks.
-    fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
+    pub fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
         let model = |tokens: &[u32]| {
             self.runs(|engine| {
                 let spoken = engine.speak(tokens, &Options::default());
@@ -260,149 +274,104 @@ impl Voice {
         self.reads(|reader| speech::speak(reader, sentence, model))
     }
 
-    /// The speech of `sentence`: the kept one, or that of the model.
-    fn kept_speech(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
-        let file = self.cache().speech(sentence);
-        match self.kept(&file)? {
-            Some(kept) => Ok(kept),
-            None => self.keep(&file, &self.speech(sentence)?.speech),
-        }
-    }
-
-    /// The predicted time of `sentence`: the kept one, or that of the model.
+    /// The predicted time of `sentence`, which the model gives.
     fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let file = self.cache().time(sentence);
-        if let Some(kept) = self.kept(&file)? {
-            return Ok(kept);
-        }
         let model = |tokens: &[u32]| {
             self.runs(|engine| {
                 let frames = engine.durations(tokens, &Options::default());
                 frames.map(<[u32]>::to_vec).map_err(|error| failed(&error))
             })
         };
-        let made = self.reads(|reader| speech::predict(reader, sentence, model))?;
-        self.keep(&file, &made)
+        self.reads(|reader| speech::predict(reader, sentence, model))
     }
 }
 
 /// The error of a model file that could not be had.
-fn no_file(failed: &Failed) -> Diagnostic {
+fn no_file(failed: &hosted::Failed) -> Diagnostic {
     failed.diagnostic().code("voice-download")
 }
 
-/// The voice of a run for a thread that is not that of an isolate.
+/// The voice of a run, for the future of its command.
+#[derive(Clone)]
 pub struct Narrator {
-    voice: Voice,
-    own: Own,
-    /// No one waits for the times.
-    stopped: AtomicBool,
-    g2p: Arc<Arrival>,
-    weights: Arc<Arrival>,
-}
-
-/// A model file that can still be on its way, and what came of it.
-struct Arrival(Mutex<(Receiver<Got>, Option<Got>)>);
-
-impl Arrival {
-    fn new(got: Receiver<Got>) -> Arc<Self> {
-        Arc::new(Self(Mutex::new((got, None))))
-    }
-}
-
-/// The error of work that the end of the run stopped.
-fn ended() -> Diagnostic {
-    Diagnostic::error("the run ended")
+    voice: Arc<Voice>,
+    runner: Runner,
+    g2p: Arrival,
+    weights: Arrival,
 }
 
 impl Narrator {
     /// Starts to get the model files that are not there.
     pub fn new(state: &mut State, call: &VoiceCall) -> Result<Self, Failure> {
         Ok(Self {
-            voice: Voice::new(state, call),
-            own: state.own.clone(),
-            stopped: AtomicBool::new(false),
-            g2p: Arrival::new(hosted::begin(state, call.g2p())?),
-            weights: Arrival::new(hosted::begin(state, call.weights())?),
+            voice: Arc::new(Voice::new(state, call)),
+            runner: Runner::new(&state.kept, state.own.run),
+            g2p: hosted::begin(state, call.g2p())?,
+            weights: hosted::begin(state, call.weights())?,
         })
     }
 
-    /// The same voice, for the work on another video.
-    pub fn another(&self) -> Self {
-        Self {
-            voice: self.voice.clone(),
-            own: self.own.clone(),
-            stopped: AtomicBool::new(false),
-            g2p: Arc::clone(&self.g2p),
-            weights: Arc::clone(&self.weights),
-        }
-    }
-
-    fn ended(&self) -> bool {
-        self.stopped.load(Ordering::Relaxed) || self.own.ended()
-    }
-
-    /// Ends the work of another thread: its value has no use.
-    pub fn stop(&self) {
-        self.stopped.store(true, Ordering::Relaxed);
-        self.voice.kept.jobs.wake();
-    }
-
-    /// Waits for a model file.
-    fn wait(&self, Arrival(file): &Arrival) -> Result<Got, Diagnostic> {
-        let (file, kept) = &mut *lock(file);
-        if let Some(got) = kept {
-            return Ok(got.clone());
-        }
-        let got = hosted::wait(file, || self.ended()).ok_or_else(ended)?;
-        Ok(kept.insert(got).clone())
-    }
-
-    /// Does `pieces` at the same time, at most `most`, as far as the cores hold them.
-    fn at_once<T: Send>(
+    /// Does `work` on a sentence or on a part of the script.
+    async fn run<T: Send + 'static>(
         &self,
-        most: usize,
-        pieces: Vec<impl FnOnce() -> Result<T, Diagnostic> + Send>,
-    ) -> Result<Vec<T>, Diagnostic> {
-        let made = jobs::at_once(&self.voice.kept, self.own.run, most, || self.ended(), pieces);
-        made.ok_or_else(ended)?.into_iter().collect()
+        work: impl FnOnce(&Voice) -> Result<T, Diagnostic> + Send + 'static,
+    ) -> Result<T, Failed> {
+        let voice = Arc::clone(&self.voice);
+        self.runner.run(SENTENCE_MEMORY, move || Ok(work(&voice)?)).await
     }
 
     /// The narration script of `text`. The title and the chapters are read at the same time.
-    pub fn script(&self, text: &VideoText) -> Result<Script, Diagnostic> {
-        self.wait(&self.g2p)?.map_err(|failed| no_file(&failed))?;
-        let (lexicon, voice) = (Lexicon::default(), &self.voice);
+    pub async fn script(&self, text: &Arc<VideoText>) -> Result<Script, Failed> {
+        self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
+        let lexicon = Arc::new(Lexicon::default());
         let read = |part| {
-            let lexicon = &lexicon;
-            move || voice.reads(|reader| Ok(text.read(part, lexicon, reader)))
+            let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
+            self.run(move |voice| voice.reads(|reader| Ok(text.read(part, &lexicon, reader))))
         };
-        let parts = self.at_once(text.parts(), (0..text.parts()).map(read).collect())?;
-        Ok(text.script(parts, &lexicon, FrontEnd::of(voice.language)))
+        let parts = in_order((0..text.parts()).map(read)).await?;
+        Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
     }
 
     /// Waits for the model files of the speech.
-    fn ready(&self) -> Result<(), Diagnostic> {
-        self.wait(&self.g2p)?.map_err(|failed| no_file(&failed))?;
-        self.wait(&self.weights)?.map_err(|failed| no_file(&failed))
+    async fn ready(&self) -> Result<(), Diagnostic> {
+        self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
+        self.weights.clone().await.map_err(|failed| no_file(&failed))
     }
 
     /// The speech of `sentence`. It is in the asset cache after the first call.
-    pub fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
-        self.ready()?;
-        let jobs = &self.voice.kept.jobs;
-        let _place = jobs.enter(self.own.run, || self.ended()).ok_or_else(ended)?;
-        self.voice.kept_speech(sentence)
+    pub async fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Failed> {
+        self.ready().await?;
+        let file = self.voice.cache().speech(sentence);
+        let sentence = sentence.clone();
+        self.one_time(file, move |voice| Ok(voice.speech(&sentence)?.speech)).await
     }
 
-    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. At most `most` sentences run at the
-    /// same time. `done` gets the number of the sentences that ended, and of those that are not in the cache.
-    pub fn measure(
+    /// The value of the file `path`, which `make` gives when the file is not there. While another one makes it, this waits
+    /// with no place.
+    async fn one_time<T: Stored + Send + 'static>(
+        &self,
+        path: PathBuf,
+        make: impl Fn(&Voice) -> Result<T, Diagnostic> + Send + Sync + 'static,
+    ) -> Result<T, Failed> {
+        let work = Arc::new((path, make));
+        loop {
+            let own = Arc::clone(&work);
+            let found = self.run(move |voice| voice.one_time(&own.0, || (own.1)(voice))).await?;
+            match found {
+                Found::Here(value) => return Ok(value),
+                Found::Taken => free(&self.voice.files, &work.0).await?,
+            }
+        }
+    }
+
+    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `done` gets the number of the
+    /// sentences that ended, and of those that are not in the cache.
+    pub async fn measure(
         &self,
         cues: &[&Cue],
-        most: usize,
-        done: impl Fn(usize, usize) + Sync,
-    ) -> Result<Vec<MeasuredCue>, Diagnostic> {
-        self.ready()?;
+        done: impl Fn(usize, usize),
+    ) -> Result<Vec<MeasuredCue>, Failed> {
+        self.ready().await?;
         let voice = &self.voice;
         let kept = |cue: &&Cue| {
             let sentences = cue.spoken_sentences()?;
@@ -412,48 +381,73 @@ impl Narrator {
         };
         let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
         let new = all.iter().filter(|(.., kept)| kept.is_none());
-        let new: Vec<_> = new.flat_map(|(_, sentences, ..)| sentences).collect();
-        let ends = AtomicUsize::new(0);
-        let count = new.len();
-        let speech = |sentence: &SpokenSentence| {
-            let speech = voice.speech(sentence)?;
-            done(ends.fetch_add(1, Ordering::Relaxed) + 1, count);
-            Ok(speech)
+        let count = new.map(|(_, sentences, ..)| sentences.len()).sum();
+        let ends = Cell::new(0);
+        let ended = |sentences: usize| {
+            ends.set(ends.get() + sentences);
+            done(ends.get(), count);
         };
-        let speech = self.at_once(most, new.into_iter().map(|one| || speech(one)).collect())?;
-        let mut speech = speech.into_iter();
-        let cue = |(pause, sentences, file, kept): (f64, Vec<_>, PathBuf, _)| match kept {
-            Some(kept) => Ok(kept),
-            None => {
-                let own = speech.by_ref().take(sentences.len()).collect();
-                voice.keep(&file, &measured(own, pause))
+        // A cue has its lock while its sentences wait for a place. So only as many cues as places start at the same time.
+        let turns = Semaphore::new(voice.kept.gate.places());
+        let cue = async |(pause, sentences, file, kept): (f64, Vec<SpokenSentence>, PathBuf, _)| {
+            if let Some(kept) = kept {
+                return Ok(kept);
+            }
+            loop {
+                let turn = turns.acquire().await.map_err(|error| failed(&error))?;
+                let making = match claim(&voice.files, &file)? {
+                    Claim::Here(bytes) => {
+                        ended(sentences.len());
+                        return Ok(MeasuredCue::from_bytes(&bytes)?);
+                    }
+                    Claim::Own(making) => making,
+                    Claim::Taken => {
+                        drop(turn);
+                        free(&voice.files, &file).await?;
+                        continue;
+                    }
+                };
+                let speech = in_order(sentences.iter().map(async |sentence| {
+                    let sentence = sentence.clone();
+                    let speech = self.run(move |voice| voice.speech(&sentence)).await?;
+                    ended(1);
+                    Ok(speech)
+                }));
+                let bytes = measured(speech.await?, pause).to_bytes();
+                making.keep(&bytes)?;
+                return Ok(MeasuredCue::from_bytes(&bytes)?);
             }
         };
-        all.into_iter().map(cue).collect()
+        in_order(all.into_iter().map(cue)).await
     }
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset
     /// cache after the first call. `place` is that of an error of the voice file. `done` gets the number of the cues that have
     /// their time.
-    pub fn times(
+    pub async fn times(
         &self,
         cues: &[&Cue],
         place: &Location,
-        done: impl Fn(usize) + Sync,
-    ) -> Result<Vec<Option<CueTime>>, Diagnostic> {
+        done: impl Fn(usize),
+    ) -> Result<Vec<Option<CueTime>>, Failed> {
         if cues.is_empty() {
             return Ok(Vec::new());
         }
-        let got = self.wait(&self.weights)?;
+        let got = self.weights.clone().await;
         got.map_err(|failed| no_file(&failed).at(place.clone()))?;
-        let ends = AtomicUsize::new(0);
-        let time_of = |cue: &Cue| {
-            let sentences = cue.spoken_sentences()?.into_iter();
-            let times = sentences.map(|one| self.voice.time(&one)).collect::<Result<_, _>>()?;
-            done(ends.fetch_add(1, Ordering::Relaxed) + 1);
-            Ok(time(times, cue.sentence_pause))
-        };
-        self.at_once(cues.len(), cues.iter().map(|cue| || time_of(cue)).collect())
+        let ends = Cell::new(0);
+        let times = cues.iter().map(async |cue| {
+            let (sentences, pause) = (cue.spoken_sentences()?, cue.sentence_pause);
+            let times = in_order(sentences.into_iter().map(|sentence| {
+                let file = self.voice.cache().time(&sentence);
+                self.one_time(file, move |voice| voice.time(&sentence))
+            }));
+            let time = time(times.await?, pause);
+            ends.set(ends.get() + 1);
+            done(ends.get());
+            Ok(time)
+        });
+        in_order(times).await
     }
 }
 

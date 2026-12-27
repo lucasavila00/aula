@@ -4,11 +4,13 @@ use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
+use aula_diagnostic::Diagnostic;
 use nix::sys::signal::Signal;
 
+use crate::chapters::Failed;
 use crate::host::Failure;
 
 /// How ffmpeg ended.
@@ -16,24 +18,32 @@ pub struct Ran {
     /// Its exit code: none after a signal.
     pub code: Option<i32>,
     /// The signal that ended it.
-    pub signal: Option<&'static str>,
+    pub signal: Option<Signal>,
     /// Its error output.
     pub stderr: String,
 }
 
 impl Ran {
     /// An error when it failed.
-    pub fn passed(&self) -> Result<(), Failure> {
+    pub fn passed(&self) -> Result<(), Failed> {
         let Self { code, signal, stderr } = self;
         if *code == Some(0) {
             return Ok(());
         }
+        // aula itself kills an ffmpeg only when its run ended: nothing shows that error.
+        if *signal == Some(Signal::SIGKILL) {
+            let error =
+                "the system stopped ffmpeg. This is almost always because the memory was full.";
+            let fix =
+                "close other programs, use a lower --resolution, or give the container more memory";
+            return Err(Diagnostic::error(error).code("ffmpeg-stopped").hint(fix).into());
+        }
         let why = match (stderr.trim(), signal, code) {
-            ("", Some(signal), _) => (*signal).to_owned(),
+            ("", Some(signal), _) => signal.as_str().to_owned(),
             ("", None, code) => format!("exit status: {}", code.unwrap_or_default()),
             (said, ..) => said.to_owned(),
         };
-        Err(format!("ffmpeg failed: {why}").into())
+        Err(Failure::from(format!("ffmpeg failed: {why}")).into())
     }
 
     /// Whether it reads the file of its `-i`: `Input #0, wav, from …`.
@@ -66,6 +76,16 @@ impl Ran {
 
 /// Writes the input of ffmpeg.
 type Feed<'a> = &'a mut dyn FnMut(&mut ChildStdin) -> Result<(), Failure>;
+
+/// The `Stop` of a run. The drop stops its processes.
+#[derive(Default)]
+pub struct Programs(pub Arc<Stop>);
+
+impl Drop for Programs {
+    fn drop(&mut self) {
+        self.0.end();
+    }
+}
 
 /// Whether the run ended, and the processes of its jobs.
 #[derive(Default)]
@@ -143,7 +163,7 @@ impl Stop {
         let status = child.wait().map_err(|error| cannot_run(&error))?;
         fed?;
         let signal = status.signal().and_then(|signal| Signal::try_from(signal).ok());
-        Ok(Some(Ran { code: status.code(), signal: signal.map(Signal::as_str), stderr }))
+        Ok(Some(Ran { code: status.code(), signal, stderr }))
     }
 }
 

@@ -122,6 +122,16 @@ mod tests {
                 "npmjs.org/npm",
                 "npmRegistryUrl is https://registry.npmjs.org/npm, but",
             ),
+            (
+                "\"maxMemoryGigabytes\"",
+                "// \"maxMemoryGigabytes\"",
+                "missing field `maxMemoryGigabytes`",
+            ),
+            (
+                "Gigabytes\": 2,",
+                "Gigabytes\": 0.5,",
+                "limits.maxMemoryGigabytes: it is 0.5, but it must be 1 or more",
+            ),
             ("10,", "0,", "cache.speech.maxGigabytes is 0, but it must be larger than 0"),
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),
             ("90 }", "2 }", "cache.speech.unusedDays is 2, but it must be 3 or more"),

@@ -30,6 +30,7 @@ mod frame;
 mod place;
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 
 use aula_command::{BuildStep, Command};
 use serde::{Deserialize, Serialize};
@@ -75,6 +76,10 @@ pub struct Run {
     pub sandbox: bool,
     /// The origin of `--cloud`: the server of the hosted files.
     pub cloud: Option<String>,
+    /// The most memory that the process can use, in bytes.
+    pub max_memory: u64,
+    /// The sentences that the command asks of the speech server at the same time.
+    pub speech_requests_at_once: NonZeroU32,
 }
 
 /// A message of the daemon.

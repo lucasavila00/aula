@@ -7,6 +7,7 @@ use std::net::Shutdown;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
@@ -54,6 +55,8 @@ fn file_id(path: &Path) -> io::Result<FileId> {
 struct Shared {
     daemon: Daemon,
     kept: Arc<Kept>,
+    /// The most memory of the process in bytes: `Run::max_memory` of the last command. With no command yet, no limit.
+    max_memory: Arc<AtomicU64>,
     /// The program file and the file of the socket at the start.
     program: FileId,
     socket: FileId,
@@ -110,6 +113,10 @@ impl Client {
     }
 }
 
+fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+    value.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl Daemon {
     /// Runs the commands of the clients that connect to `listener`, the socket at `place`, until the daemon ends. Its
     /// lines go to `log`.
@@ -118,8 +125,12 @@ impl Daemon {
     ///
     /// The program file or the socket is not there, or the system starts no thread.
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
+        let max_memory = Arc::new(AtomicU64::new(u64::MAX));
+        let limit = Arc::clone(&max_memory);
+        let memory = machine::memory(move || limit.load(Ordering::Relaxed));
         let shared = Arc::new(Shared {
-            kept: Arc::new(Kept::new(machine::cores()?)),
+            kept: Arc::new(Kept::new(machine::cores()?, memory)),
+            max_memory,
             program: file_id(&self.commands.program)?,
             socket: file_id(&self.place.socket)?,
             daemon: self,
@@ -149,7 +160,7 @@ impl Daemon {
 
 impl Shared {
     fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.state)
     }
 
     /// Whether the file at the path of the program is another one now, or is gone.
@@ -252,7 +263,7 @@ fn accept(shared: &Arc<Shared>, listener: &UnixListener) {
 /// Cleans the results in the asset cache `cache` now and then every 10 minutes, on a thread of its own, from the first command
 /// that uses it until the end of the process. `config` is the settings file of the person.
 fn keep_clean(shared: &Arc<Shared>, cache: PathBuf, config: PathBuf) {
-    if !shared.cleaned.lock().unwrap_or_else(PoisonError::into_inner).insert(cache.clone()) {
+    if !lock(&shared.cleaned).insert(cache.clone()) {
         return;
     }
     let of_job = Arc::clone(shared);
@@ -321,6 +332,7 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
+    shared.max_memory.store(run.max_memory, Ordering::Relaxed);
     let config = Config::path(&run.home, &run.variables);
     keep_clean(shared, asset_cache(&run.home, &run.variables), config);
     let start = Instant::now();

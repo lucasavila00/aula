@@ -19,7 +19,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 
 | Part | What it must be |
 | --- | --- |
-| A computer | Linux x64 with Docker. Each build can use 4 GiB of memory, in the git + build server. |
+| A computer | Linux x64 with Docker. [`limits.maxMemoryGigabytes` and `limits.buildsAtOnce`](#the-memory-of-the-server) say how much memory it needs. |
 | A host name | For the app, for example `videos.example.com`. |
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
@@ -182,6 +182,7 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.bucketName` | The two | The name of the bucket. |
 | `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. An export of an MP4 file is not. |
 | `limits.buildsAtOnce` | The two | The builds and the exports of MP4 files that run at the same time. The next one waits. |
+| `limits.maxMemoryGigabytes` | The git + build server | The most memory of one build, and of one export of an MP4 file, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of [the speech server](#the-speech-server) at the same time. The next one waits. |
 | `limits.exportDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
@@ -202,7 +203,28 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 
-Each limit of `limits` is a whole number of 1 or more. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
+Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
+
+### The memory of the server
+
+The builds and the exports together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB for them:
+
+| The memory of the server | `limits.maxMemoryGigabytes` | `limits.buildsAtOnce` |
+| --- | --- | --- |
+| 8 GiB | 2 | 2 |
+| 16 GiB | 2 | 4 |
+
+A run with less memory does less at the same time, so it is slower. These are measurements with 4 cores: a build of 27 short videos with no speech in the cache, and an export of a video of 8 minutes at 1080p and 60 fps.
+
+| `limits.maxMemoryGigabytes` | The build | Its most memory | The export | Its most memory |
+| --- | --- | --- | --- | --- |
+| 1 | 98 seconds | 0.7 GiB | 10.7 minutes | 0.4 GiB |
+| 2 | 40 seconds | 1.0 GiB | 5.6 minutes | 0.6 GiB |
+| 4 | 30 seconds | 1.5 GiB | 5.6 minutes | 1.0 GiB |
+
+aula ends a run that uses more than the limit, and the error names the setting. It looks every 5 seconds, so a run can use more for a short time.
+
+### The names of the data
 
 `repositoriesFolderName` is one name, with no `/`, and not `..`. The servers make the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 
@@ -328,7 +350,7 @@ A rented computer for this needs:
 | Memory | 1 GB for each thread, and 8 GB or more |
 | Programs | `ffmpeg` with `libx264` on the `PATH`, and [the Node version of aula](../../packages/aula-method/METHOD.md#set-up-a-project) |
 
-The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, with about 600 MB at 4K. More threads thus need more memory. A longer video needs more time, not more memory.
+The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, and can take 1.3 GB at 4K. aula starts a chapter only when 1.6 GB for it and 1 GB more are free, so with less memory it makes fewer chapters at the same time. A longer video needs more time, not more memory.
 
 These are measurements at 4K and 30 fps, on an AMD Ryzen 7 5700 (16 threads) with other work running. The speech was there already.
 

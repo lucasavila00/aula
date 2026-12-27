@@ -9,6 +9,8 @@ use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{BUILD_JSON, PLAYER_LIST, PlayerList};
+use rustix::process::Signal;
+use serde_json::json;
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
 use url::Url;
@@ -40,15 +42,8 @@ pub async fn build(
     say: Say<'_>,
 ) -> Result<(PathBuf, Read), BuildFailure> {
     let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
-    // The home folder of the program is `temp`: this is its settings file.
-    let config = temp.join(".config/aula");
-    let at_once = install.speech_requests_at_once;
-    let settings = format!(r#"{{ "limits": {{ "speechRequestsAtOnce": {at_once} }} }}"#);
-    let written = move || {
-        fs::create_dir_all(&config)?;
-        Ok(fs::write(config.join("config.jsonc"), settings)?)
-    };
-    work.blocking(written).await?;
+    let made = temp.clone();
+    work.blocking(move || Ok(fs::create_dir(made)?)).await?;
     let app = install.app.origin().ascii_serialization();
     let speech = speech.into_iter().flat_map(|url| ["--speech-server".into(), url.as_str().into()]);
     let args = [
@@ -60,13 +55,7 @@ pub async fn build(
         app.into(),
     ];
     let args = args.into_iter().chain(speech);
-    let run = Run {
-        name: "aula build-cloud",
-        program,
-        folder: project,
-        temp: &temp,
-        cache: &install.cache,
-    };
+    let run = Run { name: "aula build-cloud", program, folder: project, temp: &temp, install };
     run.aula(&[work], args, say).await?;
     let file = out.join(BUILD_JSON);
     let read = work.blocking(move || Read::parse(&fs::read(file).map_err(Read::none)?)).await?;
@@ -83,8 +72,7 @@ pub async fn player(
 ) -> Result<PlayerList, BuildFailure> {
     let temp = work.path().join(TEMP);
     let out = folder.path().to_owned();
-    let run =
-        Run { name: "aula player", program, folder: &temp, temp: &temp, cache: &install.cache };
+    let run = Run { name: "aula player", program, folder: &temp, temp: &temp, install };
     let args = ["player".into(), out.clone().into_os_string()];
     run.aula(&[work, folder], args, say).await?;
     folder
@@ -118,13 +106,7 @@ pub async fn export(
         ["--captions", options.captions],
     ];
     let options = options.as_flattened().iter().map(OsString::from);
-    let run = Run {
-        name: "aula export-cloud",
-        program,
-        folder: &temp,
-        temp: &temp,
-        cache: &install.cache,
-    };
+    let run = Run { name: "aula export-cloud", program, folder: &temp, temp: &temp, install };
     run.aula(&[work], args.into_iter().chain(options), say).await?;
     Ok(file)
 }
@@ -137,7 +119,7 @@ struct Run<'a> {
     /// The current folder.
     folder: &'a Path,
     temp: &'a Path,
-    cache: &'a Path,
+    install: &'a Install,
 }
 
 impl Run<'_> {
@@ -149,6 +131,16 @@ impl Run<'_> {
         say: Say<'_>,
     ) -> Result<(), BuildFailure> {
         let failed = |error: &dyn Display| BuildFailure::failed(error.to_string());
+        // The home folder of the program is `temp`: this is its settings file.
+        let folder = self.temp.join(".config/aula");
+        let Install { max_memory, speech_requests_at_once, .. } = self.install;
+        let limits = json!({ "maxMemoryGigabytes": max_memory, "speechRequestsAtOnce": speech_requests_at_once });
+        let settings = json!({ "limits": limits }).to_string();
+        let written = move || {
+            fs::create_dir_all(&folder)?;
+            Ok(fs::write(folder.join("config.jsonc"), settings)?)
+        };
+        works[0].blocking(written).await?;
         // Its arguments have the folders and the addresses of the server.
         say(&format!("$ {}", self.name));
         let mut command = Command::new(self.program);
@@ -158,13 +150,20 @@ impl Run<'_> {
             .env_clear()
             .env("HOME", self.temp)
             .env("TMPDIR", self.temp)
-            .env("AULA_CACHE", self.cache)
+            .env("AULA_CACHE", &self.install.cache)
             // `aula export-cloud` finds ffmpeg there.
             .envs(env::var_os("PATH").map(|path| ("PATH", path)));
         let group = Group::start(&mut command, works).await.map_err(|error| failed(&error))?;
         let (status, errors) = group.end(say).await.map_err(|error| failed(&error))?;
         if status.success() {
             return Ok(());
+        }
+        // The server itself kills a program only when nobody waits for its end.
+        if status.signal() == Some(Signal::KILL.as_raw()) {
+            let why = "the system stopped the program. This is almost always because the memory was full.";
+            let fix =
+                "close other programs, use a lower resolution, or give the container more memory";
+            return Err(failed(&format!("{errors}\n{why}\nfix: {fix}").trim_start()));
         }
         if errors.is_empty() || status.signal().is_some() {
             return Err(failed(&format!("{errors}\nthe program ended with {status}").trim_start()));

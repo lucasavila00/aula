@@ -192,6 +192,7 @@ impl Watch {
                 // Again until the run is over: code that a callback calls after the first end runs.
                 if watched.own.ended() {
                     watched.isolate.terminate_execution();
+                    watched.own.types.wake();
                     if !woken {
                         // The thread of the isolate can wait for work that does not come: it looks at `ended` again.
                         platform::post_call(address, |_| {});

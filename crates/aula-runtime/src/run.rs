@@ -8,10 +8,10 @@ use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain, report};
 use v8::script_compiler::CompileOptions;
 
+use crate::ffmpeg::Programs;
 use crate::host::Failure;
 use crate::hosted::Hosted;
 use crate::isolates::Isolates;
-use crate::jobs::Jobs;
 use crate::kept::Kept;
 use crate::limits::{Own, StepClock, Watch};
 use crate::modules::{self, Modules};
@@ -46,7 +46,8 @@ pub struct State {
     pub wrong: Option<Wrong>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
-    pub jobs: Jobs,
+    /// The programs that the native work of the run started.
+    pub programs: Programs,
     /// The other isolates of the run. `None` in one of them: it starts no isolate.
     pub isolates: Option<Isolates>,
     /// What the code of another isolate wrote: the run takes it. In the first isolate, what the code wrote before the videos
@@ -79,11 +80,6 @@ pub struct State {
 impl State {
     pub fn of(isolate: &mut v8::Isolate) -> &mut Self {
         isolate.get_slot_mut().expect("the isolate of a run has its state")
-    }
-
-    /// The free memory of the computer now, in bytes.
-    pub fn free_memory(&self) -> u64 {
-        (self.host.free_memory())()
     }
 
     /// Calls a function of the host that can wait for a person or for another program. The time does not count for the
@@ -239,7 +235,6 @@ pub fn in_isolate<T>(
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
         let Start { host, modules, project, isolates, wrong, kept, version } = start;
-        let env = host.env();
         isolate.set_slot(State {
             address,
             own: own.clone(),
@@ -247,7 +242,7 @@ pub fn in_isolate<T>(
             types: None,
             wrong,
             files: host.files(),
-            jobs: Jobs::new(env.cores, Arc::clone(&kept)),
+            programs: Programs::default(),
             isolates,
             printed: Vec::new(),
             kept,

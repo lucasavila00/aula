@@ -8,6 +8,7 @@ use std::process::Child;
 use std::{env, fs, process};
 
 use aula_command::{BuildStep, Command, CommandName};
+use aula_daemon::Config;
 use aula_daemon_contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
 use aula_runtime::Env;
 use rustix::fs::Mode;
@@ -46,14 +47,15 @@ pub enum Failed {
 }
 
 /// Runs `command` in `runner`, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the origin
-/// of `--cloud`.
+/// of `--cloud`, and `config` has the settings of the computer.
 pub fn run(
     command: Command,
     args: Vec<String>,
     cloud: Option<String>,
+    config: &Config,
     runner: &dyn Runner,
 ) -> Result<i32, Box<dyn Error>> {
-    let request = Request::Run(Box::new(message(command, args, cloud, environment()?)?));
+    let request = Request::Run(Box::new(message(command, args, cloud, config, environment()?)?));
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
@@ -82,6 +84,7 @@ pub fn message(
     command: Command,
     args: Vec<String>,
     cloud: Option<String>,
+    config: &Config,
     env: Env,
 ) -> io::Result<Run> {
     let reads = command.name == CommandName::Draw;
@@ -97,6 +100,8 @@ pub fn message(
         stdin: if reads { Some(read_stdin()?) } else { None },
         sandbox: false,
         cloud,
+        max_memory: config.max_memory(),
+        speech_requests_at_once: config.speech_requests_at_once(),
     })
 }
 

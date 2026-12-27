@@ -382,6 +382,7 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     speechLimit('{ "maxGigabytes": 0, "unusedDays": 90 }'),
     speechLimit('{ "maxGigabytes": 20, "unusedDays": 2 }'),
     '{ "limits": { "speechRequestsAtOnce": 0 } }',
+    '{ "limits": { "maxMemoryGigabytes": 0.5 } }',
   ];
   const said: string[] = [];
   for (const text of errors) {
@@ -403,6 +404,8 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     error: the settings file <file> is wrong: cache.speech.unusedDays is 2, but it must be 3 or more: a file that was used in the last 2 days always stays
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: limits.speechRequestsAtOnce: invalid value: integer \`0\`, expected a nonzero u32 on line 1 column 39
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: limits.maxMemoryGigabytes: it is 0.5, but it must be 1 or more on line 1 column 13
       fix: correct the file, or remove it
     "
   `);

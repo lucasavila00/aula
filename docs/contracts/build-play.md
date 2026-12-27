@@ -40,7 +40,7 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 | `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache) |
 | `TMPDIR` | A folder of this build, for the temporary files |
-| `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` of [its own settings](../cloud/install.md#the-settings). |
+| `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` and `limits.maxMemoryGigabytes` of [its own settings](../cloud/install.md#the-settings). |
 
 | Step | What it does |
 | --- | --- |
@@ -128,14 +128,14 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 
 | Limit | Value |
 | --- | --- |
-| The memory of the process | 4 GB |
+| The memory of the process | 4 GB, or `limits.maxMemoryGigabytes` of the settings file in `HOME` |
 | The time of the check, and the time of the save | 15 minutes each |
 
 The program ends a run that goes over a limit, with an exit code that is not `0`. The speech has no limit: the host has one for the whole build. aula-cloud gives a build 60 minutes.
 
 ### The asset cache
 
-`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech and the times of the words. The host keeps it between the builds, and reads nothing in it. It can remove a file that nobody used in the last 2 days: aula-cloud [removes old speech and times](stored-data.md#the-size-of-the-asset-cache). Several builds can use it at the same time. When it is lost, the next build makes its files again.
+`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech and the times of the words. The host keeps it between the builds, and reads nothing in it. It can remove a file that nobody used in the last 2 days: aula-cloud [removes old speech and times](stored-data.md#the-size-of-the-asset-cache). Several builds can use it at the same time: each sentence is made one time, and the other builds wait for it. For this, the file system of the folder must have locks (`flock`). When it is lost, the next build makes its files again.
 
 ### The player of a version
 

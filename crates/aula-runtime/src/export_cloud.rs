@@ -15,16 +15,18 @@ use aula_diagnostic::Diagnostic;
 use aula_site::paths::resolve;
 use aula_stage::mix::{Part, join};
 use aula_stage::sound::decode;
+use futures_util::future::{FutureExt, ready};
 use serde::de::DeserializeOwned;
 
 use crate::Files;
-use crate::chapters::{Failed, guarded};
-use crate::checking::problems;
+use crate::chapters::Failed;
+use crate::checking::{mix_memory, problems};
 use crate::draw::Scene;
-use crate::host::read;
-use crate::jobs::Jobs;
+use crate::host::{Failure, read};
 use crate::kept::Kept;
-use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, Works};
+use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
+use crate::outside::new_runtime;
+use crate::runner::{Runner, guarded, in_order};
 
 /// The time between two lines of the progress of the drawing.
 const QUIET: Duration = Duration::from_secs(5);
@@ -33,26 +35,25 @@ const QUIET: Duration = Duration::from_secs(5);
 const HEIGHT: u32 = 1080;
 
 /// What `aula export-cloud` gets from its process.
-pub struct ExportCloud<'a> {
+pub struct ExportCloud {
     /// The files of the disk.
-    pub files: &'a dyn Files,
+    pub files: Arc<dyn Files>,
     /// The current folder.
     pub cwd: String,
     /// The folder of the temporary files.
     pub temp: String,
-    /// The number of cores that it can use.
-    pub cores: u32,
-    /// The free memory in bytes.
-    pub free: u64,
+    /// Its cores and its memory.
+    pub kept: Arc<Kept>,
     /// Gives the command that starts ffmpeg, with no argument.
-    pub ffmpeg: &'a (dyn Fn() -> process::Command + Sync),
+    pub ffmpeg: fn() -> process::Command,
     /// Prints a line of the progress, or the result.
-    pub say: &'a (dyn Fn(&str) + Sync),
+    pub say: fn(&str),
 }
 
 /// The folder of the saved files of a video.
-struct Folder<'a> {
-    files: &'a dyn Files,
+#[derive(Clone)]
+struct Folder {
+    files: Arc<dyn Files>,
     path: PathBuf,
 }
 
@@ -61,23 +62,23 @@ fn wrong_file(name: &str, why: impl std::fmt::Display) -> Failed {
     error.hint("use the files and the program of the version of aula that built the video").into()
 }
 
-impl Folder<'_> {
+impl Folder {
     fn path(&self, name: &str) -> String {
         self.path.join(name).to_string_lossy().into_owned()
     }
 
     fn json<T: DeserializeOwned>(&self, name: &str) -> Result<T, Failed> {
-        let bytes = read(self.files, &self.path(name))?;
+        let bytes = read(&*self.files, &self.path(name))?;
         serde_json::from_slice(&bytes).map_err(|error| wrong_file(name, error))
     }
 
     fn scene(&self, SavedScene { scene, pictures }: &SavedScene) -> Result<Scene, Failed> {
-        let bytes = aula_scene::gunzip(&read(self.files, &self.path(&scene.name))?)
+        let bytes = aula_scene::gunzip(&read(&*self.files, &self.path(&scene.name))?)
             .map_err(|error| wrong_file(&scene.name, error))?;
         // A scene names each picture by the SHA-256 of its bytes, which is the name of the file.
         let pictures = pictures
             .iter()
-            .map(|one| Ok((one.name.clone(), read(self.files, &self.path(&one.name))?)));
+            .map(|one| Ok((one.name.clone(), read(&*self.files, &self.path(&one.name))?)));
         Ok(Scene { bytes, pictures: pictures.collect::<Result<_, Failed>>()? })
     }
 
@@ -88,18 +89,18 @@ impl Folder<'_> {
             return Err(error.code("api-error").hint("build it with prebuilt sound").into());
         };
         let samples = (chapter.samples + tail) as usize;
-        decode(&read(self.files, &self.path(file))?, samples).map_err(|why| wrong_file(file, why))
+        decode(&read(&*self.files, &self.path(file))?, samples).map_err(|why| wrong_file(file, why))
     }
 }
 
 /// The frames that are drawn, and the time of the last line about them.
-struct Drawing<'a> {
+struct Drawing {
     count: usize,
     now: Mutex<(usize, Instant)>,
-    say: &'a (dyn Fn(&str) + Sync),
+    say: fn(&str),
 }
 
-impl Drawing<'_> {
+impl Drawing {
     fn did(&self, did: Did) {
         match did {
             Did::Frame => {
@@ -121,15 +122,20 @@ impl Drawing<'_> {
 /// # Errors
 ///
 /// An argument is wrong, a saved file is not there or is not right, or ffmpeg fails.
-pub fn export_cloud(command: &Command, with: &ExportCloud<'_>) -> Result<(), Vec<Diagnostic>> {
-    guarded(|| export(command, with)).map_err(problems)
+pub fn export_cloud(command: &Command, with: &ExportCloud) -> Result<(), Vec<Diagnostic>> {
+    let failed = |failure: Failure| problems(failure.into());
+    // Its drop waits for the native work that runs.
+    let runtime = new_runtime().map_err(failed)?;
+    runtime.block_on(guarded(export(command, with))).map_err(problems)
 }
 
-fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
-    let ExportCloud { files, cwd, temp, cores, free, ffmpeg, say } = with;
+async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
+    let ExportCloud { files, cwd, temp, kept, ffmpeg, say } = with;
+    let format = VideoFormat::new(Some(command.resolution.unwrap_or(HEIGHT)), command.fps);
+    holds_clip(kept, format)?;
     let place = |at: usize| command.positional.get(at).map_or("", String::as_str);
     let out = mp4_file(cwd, place(1))?;
-    let folder = Folder { files: *files, path: resolve(cwd, place(0)).into() };
+    let folder = Folder { files: Arc::clone(files), path: resolve(cwd, place(0)).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
     let voice = command.narrator.as_ref().unwrap_or(&video.narrator);
     let times = video.times.get(voice).ok_or_else(|| {
@@ -138,26 +144,27 @@ fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
             .code("wrong-argument")
             .hint(format!("give one of its voices: {}", voices.join(", ")))
     })?;
-    let kept = Arc::new(Kept::new(*cores));
-    let jobs = Jobs::new(*cores, Arc::clone(&kept));
-    let (stop, command_of) = (jobs.stop(), || Ok(ffmpeg()));
-    let ffmpeg = Ffmpeg { command: &command_of, stop: &stop };
-    ffmpeg.starts()?;
+    let command_of = || ready(Ok(ffmpeg())).boxed_local();
+    let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::default() };
+    ffmpeg.starts().await?;
 
     say("reading the saved files");
     let times: VideoTimes = folder.json(times)?;
+    let times = Arc::new(times);
     let chapters = &times.chapters;
-    let ended = Box::new(|| false);
-    let works = Works { kept: &kept, run: 0, most: jobs.at_once(*free) as usize, ended };
-    let sounds = works.at_once(chapters.iter().map(|one| || folder.sound(one)).collect())?;
+    let runner = Runner::new(kept, kept.new_run());
+    let sounds = chapters.iter().enumerate().map(|(at, one)| {
+        let (folder, times) = (folder.clone(), Arc::clone(&times));
+        runner.run(mix_memory(one.samples), move || folder.sound(&times.chapters[at]))
+    });
+    let sounds = in_order(sounds).await?;
     let parts = sounds.iter().zip(chapters);
     let parts: Vec<_> = parts.map(|(samples, one)| Part { samples, length: one.samples }).collect();
     let sound = join(&parts);
-    let scenes = chapters.iter().map(|one| folder.scene(&one.scene));
+    let scenes = chapters.iter().map(|one| folder.scene(&one.scene).map(Arc::new));
     let scenes = scenes.collect::<Result<Vec<_>, _>>()?;
-    let frames = scenes.iter().map(Scene::frames).collect::<Result<Vec<_>, _>>()?;
+    let frames = scenes.iter().map(|scene| scene.frames()).collect::<Result<Vec<_>, _>>()?;
 
-    let format = VideoFormat::new(Some(command.resolution.unwrap_or(HEIGHT)), command.fps);
     let all = saved_video(&times, &frames, format.fps);
     let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips);
     let clips = clips.map(|one| {
@@ -183,10 +190,11 @@ fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
     };
     let count = all.video.chapters.iter().map(|one| one.frames.len()).sum();
     let drawing = Drawing { count, now: Mutex::new((0, Instant::now())), say: *say };
+    let did: Arc<dyn Fn(Did) + Send + Sync> = Arc::new(move |did| drawing.did(did));
     let file = Mp4 { out: &out, format, captions: command.captions };
-    let work = WorkFolder::new(*files, temp)?;
-    let Made { seconds, .. } =
-        file.write(film, *files, &work, &ffmpeg, &works, &|did| drawing.did(did))?;
+    let work = WorkFolder::new(&**files, temp)?;
+    let written = file.write(film, &**files, &work, &ffmpeg, &runner, &did);
+    let Made { seconds, .. } = written.await?;
     say(&result_line(&out, seconds, Some(voice), None));
     Ok(())
 }

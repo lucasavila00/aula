@@ -5,7 +5,7 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::Diagnostic;
 
-use crate::limits::{LOOK, Own};
+use crate::limits::Own;
 
 /// Why a run ends: its type errors, or the text of a check that failed.
 pub type Wrong = Result<Vec<Diagnostic>, String>;
@@ -59,13 +59,19 @@ impl Verdict {
         self.state().wrong.take()
     }
 
-    /// Waits until each question has its answer: whether the types are correct. The caller of a run can stop the wait.
+    /// Wakes the thread that waits: the run ended.
+    pub fn wake(&self) {
+        // With the lock, the thread is not between its look at the end and its wait.
+        drop(self.state());
+        self.changed.notify_all();
+    }
+
+    /// Waits until each question has its answer: whether the types are correct. The caller of a run can stop the
+    /// wait: the thread that looks at the isolate then calls `wake`.
     pub fn passes(&self, own: &Own) -> bool {
-        let mut state = self.state();
-        while state.wrong.is_none() && state.open > 0 && !own.stopped() {
-            state =
-                self.changed.wait_timeout(state, LOOK).unwrap_or_else(PoisonError::into_inner).0;
-        }
+        let wait = |state: &mut Said| state.wrong.is_none() && state.open > 0 && !own.stopped();
+        let state =
+            self.changed.wait_while(self.state(), wait).unwrap_or_else(PoisonError::into_inner);
         state.wrong.is_none() && !own.stopped()
     }
 }
