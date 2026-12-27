@@ -19,7 +19,7 @@ pub mod questions;
 mod reader;
 pub mod verdict;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 use std::{fs, iter};
@@ -32,8 +32,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::host::Failure;
-use crate::imports::{How, Place, Written};
-use crate::load::{Named, is_declaration};
+use crate::imports::{How, Place};
+use crate::load::{Import, Node, is_declaration};
 use crate::project;
 use crate::{Files, TSCONFIG};
 use client::{Base, Open, Tsc};
@@ -120,7 +120,7 @@ struct Source {
     path: String,
     /// Its path from the root of the tree.
     name: String,
-    imports: Vec<Written>,
+    node: Arc<Node>,
 }
 
 /// What a check looks for: the errors of the entry and of all the lazy parts that loaded, without those that an earlier
@@ -129,17 +129,6 @@ pub struct Question {
     /// The lazy parts that load now.
     pub parts: Vec<String>,
     pub videos: TypesVideos,
-}
-
-/// The files of the author that a question has, and what their imports name.
-#[derive(Default)]
-struct Walk {
-    /// Each file with its imports.
-    files: BTreeMap<String, Vec<Written>>,
-    /// Those whose errors count: a statement imports them, and not only the name of a type (`import("…").Name`).
-    counted: HashSet<String>,
-    /// Each file that they import but not with `import()`, also one of a package.
-    named: HashSet<String>,
 }
 
 /// The check of a project.
@@ -157,8 +146,6 @@ pub struct Check {
     seen: HashSet<String>,
     /// What finds the file of an import when the code runs.
     project: Arc<project::Project>,
-    /// The file of the project that each file of a package is, when the package is a link into the project.
-    linked: HashMap<String, Option<String>>,
 }
 
 /// The check of the types of `project`, with its `tsc` in `open`, or a new one of the program `tsc` (`Host::tsc`).
@@ -192,7 +179,6 @@ pub fn start(
         parts: HashSet::new(),
         seen: HashSet::new(),
         project,
-        linked: HashMap::new(),
     })
 }
 
@@ -254,26 +240,35 @@ impl Check {
         let Question { parts, videos: TypesVideos { used, unused } } = question;
         let parts: HashSet<String> = parts.into_iter().collect();
         self.parts.extend(parts.iter().cloned());
-        let mut walk = Walk::default();
-        let of_command = self.parts.iter().cloned().chain(used).collect();
-        self.walk(of_command, &HashSet::new(), &mut walk);
+        let project = Arc::clone(&self.project);
+        let graph = &project.loader.graph;
+        // A package is not the author's.
+        let next = |from: &str, one: &Import| {
+            let how = one.written.how;
+            let follows = matches!(how, How::Import | How::Types | How::TypeName);
+            if follows && !in_package(from) { self.target(one) } else { None }
+        };
+        let used: Vec<String> = self.parts.iter().cloned().chain(used).collect();
         let unused: HashSet<String> = unused.into_iter().collect();
-        self.walk(vec![ENTRY.to_owned()], &unused, &mut walk);
-        let resolutions = self.resolutions(&walk);
+        let files = graph.of_command(used.clone(), &unused, next);
+        // The errors of a file count when a statement imports it, and not only the name of a type (`import("…").Name`).
+        let counted = graph.walk(used.into_iter().chain([ENTRY.to_owned()]), |from, one| {
+            next(from, one).filter(|to| one.written.how != How::TypeName && files.contains(to))
+        });
+        let own = files.iter().filter(|name| !in_package(name) && is_code(name));
+        let own: BTreeMap<&String, Arc<Node>> = own.map(|name| (name, graph.node(name))).collect();
+        let resolutions = self.resolutions(&own, &files);
 
         // A file with the `import()` of a part that loads now has a new type there.
         let mut asked = Vec::new();
-        for (name, imports) in &walk.files {
+        for (&name, node) in &own {
             // aula wrote the entry.
-            if name == ENTRY || !walk.counted.contains(name) {
+            if name == ENTRY || !counted.contains(name) {
                 continue;
             }
             let new = self.seen.insert(name.clone());
-            let mut lazy = imports.iter().filter(|one| one.how == How::Lazy);
-            let loads = |one: &Written| {
-                self.target(name, &one.specifier).is_some_and(|target| parts.contains(&target))
-            };
-            if new || lazy.any(loads) {
+            let mut lazy = node.imports.iter().filter(|one| one.written.how == How::Lazy);
+            if new || lazy.any(|one| self.target(one).is_some_and(|to| parts.contains(&to))) {
                 asked.push(name.clone());
             }
         }
@@ -281,101 +276,70 @@ impl Check {
             .chain(asked.iter().map(String::as_str))
             .filter(|name| is_checked(name));
         let roots: Vec<PathBuf> = roots.map(|name| self.root.join(name)).collect();
-        let project = self.program(&roots, &resolutions)?;
+        let program = self.program(&roots, &resolutions)?;
         let known: HashSet<String> = self.ask(
             "getSourceFileNames",
-            &json!({ "snapshot": project.snapshot, "project": project.handle }),
+            &json!({ "snapshot": program.snapshot, "project": program.handle }),
         )?;
         let sources: Vec<Source> = asked
             .into_iter()
             .filter_map(|name| {
                 let path = self.root.join(&name).to_string_lossy().into_owned();
-                let imports = walk.files.remove(&name)?;
-                known.contains(&path).then_some(Source { path, name, imports })
+                let node = Arc::clone(&own[&name]);
+                known.contains(&path).then_some(Source { path, name, node })
             })
             .collect();
-        let mut errors = self.errors_of(&project, &sources)?;
-        let _: Value = self.ask("release", &json!({ "snapshot": project.snapshot }))?;
+        let mut errors = self.errors_of(&program, &sources)?;
+        let _: Value = self.ask("release", &json!({ "snapshot": program.snapshot }))?;
         let _: Value =
-            self.ask("releaseModuleResolver", &json!({ "resolver": project.resolver }))?;
+            self.ask("releaseModuleResolver", &json!({ "resolver": program.resolver }))?;
         // Each file has its errors together, in the order of its lines.
         errors.sort_by(|a, b| a.location.cmp(&b.location));
         Ok(errors.into_iter().map(|one| self.project.named(one)).collect())
     }
 
-    /// The file that `specifier` names in the module `importer`: one of the project when a package is a link to it.
-    fn target(&mut self, importer: &str, specifier: &str) -> Option<String> {
-        let Ok(Named::File(path)) = self.project.loader.resolve(importer, specifier) else {
-            return None;
+    /// The file that `one` names: one of the project when a package is a link to it.
+    fn target(&self, one: &Import) -> Option<String> {
+        let path = one.file()?;
+        let loader = &self.project.loader;
+        let linked = || {
+            let real = loader.on_disk(path);
+            let name = real.strip_prefix(&self.root).ok()?.to_string_lossy().into_owned();
+            (in_folder(&loader.input().folder, &name) && !in_package(&name)).then_some(name)
         };
-        if !in_package(&path) {
-            return Some(path);
-        }
-        let Self { linked, root, project, .. } = self;
-        let found = linked.entry(path.clone()).or_insert_with(|| {
-            let real = project.loader.on_disk(&path);
-            let name = real.strip_prefix(root).ok()?.to_string_lossy().into_owned();
-            (in_folder(&project.loader.input().folder, &name) && !in_package(&name)).then_some(name)
-        });
-        Some(found.clone().unwrap_or(path))
+        let linked = if in_package(path) { linked() } else { None };
+        Some(linked.unwrap_or_else(|| path.clone()))
     }
 
-    /// Adds `files`, and the files that they import with a statement, but no file of `unused` that is not in `walk`.
-    fn walk(&mut self, files: Vec<String>, unused: &HashSet<String>, walk: &mut Walk) {
-        let mut waiting: Vec<_> = files.into_iter().map(|name| (name, true)).collect();
-        while let Some((name, counts)) = waiting.pop() {
-            // A package is not the author's.
-            if in_package(&name) || !is_code(&name) {
-                continue;
-            }
-            let counts_now = counts && walk.counted.insert(name.clone());
-            if !counts_now && walk.files.contains_key(&name) {
-                continue;
-            }
-            let imports = self.project.loader.imports(&name);
-            for one in &imports {
-                if matches!(one.how, How::Lazy | How::Computed | How::Require) {
-                    continue;
-                }
-                let Some(target) = self.target(&name, &one.specifier) else { continue };
-                if unused.contains(&target) && !walk.files.contains_key(&target) {
-                    continue;
-                }
-                walk.named.insert(target.clone());
-                waiting.push((target, counts && one.how != How::TypeName));
-            }
-            walk.files.insert(name, imports);
-        }
-    }
-
-    /// What the imports of the files of `walk` name: TypeScript finds only the packages of aula by itself. An import with an
-    /// error of aula has no file: what comes from it is `any`.
-    fn resolutions(&mut self, walk: &Walk) -> Vec<Value> {
+    /// What the imports of the files `own` name: TypeScript finds only the packages of aula by itself. An import with an
+    /// error of aula has no file: what comes from it is `any`. `files` are those that the question has.
+    fn resolutions(
+        &mut self,
+        own: &BTreeMap<&String, Arc<Node>>,
+        files: &BTreeSet<String>,
+    ) -> Vec<Value> {
         let project = Arc::clone(&self.project);
         let loader = &project.loader;
         let part = part_in(self.reader.language());
         let mut found = BTreeMap::new();
-        for (name, imports) in &walk.files {
-            for one in imports {
-                let Written { specifier, how, .. } = one;
-                if *how == How::Computed {
+        for (name, node) in own {
+            for one in &node.imports {
+                let (specifier, how) = (&one.written.specifier, one.written.how);
+                if how == How::Computed {
                     continue;
                 }
                 let file = if loader.problem(name, one).is_some() {
                     None
                 } else {
-                    let Some(target) = self.target(name, specifier) else { continue };
-                    let has = walk.files.contains_key(&target)
-                        || walk.named.contains(&target)
-                        || self.parts.contains(&target);
-                    if has {
+                    let Some(target) = self.target(one) else { continue };
+                    if files.contains(&target) {
                         if let Some(package) = loader.package_folder(&target) {
                             self.reader.allow(package);
                         }
                         let types = loader.types_of(name, specifier, &target);
                         types.map(|types| self.reader.real(&types))
                     } else {
-                        (*how == How::Lazy).then(|| part.clone())
+                        (how == How::Lazy).then(|| part.clone())
                     }
                 };
                 let result =
@@ -431,10 +395,10 @@ impl Check {
         // The text of each import that has an error of aula. TypeScript has more errors there.
         let mut wrong: HashMap<&str, Vec<(Place, Place)>> = HashMap::new();
         for source in sources {
-            for one in &source.imports {
+            for one in &source.node.imports {
                 if let Some(problem) = self.project.loader.problem(&source.name, one) {
                     errors.push(problem);
-                    wrong.entry(&source.path).or_default().push(one.span);
+                    wrong.entry(&source.path).or_default().push(one.written.span);
                 }
             }
         }
@@ -492,7 +456,7 @@ impl Check {
 /// and so is a file that only the loader finds.
 fn is_no_error(source: &Source, error: &TypeError) -> bool {
     let at = place_of(error);
-    let import = || source.imports.iter().any(|one| one.at == at);
+    let import = || source.node.imports.iter().any(|one| one.written.at == at);
     error.code == NO_TYPES || (NO_MODULE.contains(&error.code) && import())
 }
 

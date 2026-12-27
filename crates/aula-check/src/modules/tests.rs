@@ -1,43 +1,4 @@
 use super::*;
-use aula_site::modules::{ModuleImports, ModulePart};
-
-fn at(file: &str, line: u32) -> Location {
-    Location { file: file.into(), line, col: 1 }
-}
-
-fn part(module: Option<&str>, loads: &[&str]) -> ModulePart {
-    ModulePart { module: module.map(Into::into), loads: loads.iter().map(|&s| s.into()).collect() }
-}
-
-fn imports(module: &str, of: &[&str]) -> ModuleImports {
-    ModuleImports {
-        module: module.into(),
-        package_module: false,
-        imports: of
-            .iter()
-            .map(|&target| ModuleImport { module: target.into(), place: at(module, 1) })
-            .collect(),
-    }
-}
-
-#[test]
-fn a_chapter_part_that_loads_another_chapter_is_no_finding() {
-    let graph = ModuleGraph {
-        parts: vec![
-            part(None, &["index.ts"]),
-            part(Some("one.ts"), &["one.ts", "two.ts"]),
-            part(Some("two.ts"), &["two.ts"]),
-        ],
-        imports: vec![imports("one.ts", &["two.ts"])],
-    };
-    let video = PlacedVideo {
-        id: "demo".into(),
-        place: at("index.ts", 1),
-        chapters: vec![at("one.ts", 1), at("two.ts", 1)],
-    };
-    let found = static_chapters(&graph, &[video]);
-    assert!(found.len() == 1 && found[0].is_empty(), "{found:?}");
-}
 
 #[test]
 fn the_path_of_a_chapter_from_its_video() {

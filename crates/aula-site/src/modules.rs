@@ -7,24 +7,6 @@
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{FileUse, extension, is_asset_file};
 
-/// The modules that a run loaded.
-#[derive(Debug)]
-pub struct ModuleGraph {
-    /// The entry, and each module that an `import()` loaded.
-    pub parts: Vec<ModulePart>,
-    /// The `import` statements of each module.
-    pub imports: Vec<ModuleImports>,
-}
-
-/// A module that loads by itself, with the modules that its `import` statements load.
-#[derive(Debug)]
-pub struct ModulePart {
-    /// The module of the `import()`; none for the entry.
-    pub module: Option<String>,
-    /// The modules that load with it.
-    pub loads: Vec<String>,
-}
-
 /// The `import` statements of a module.
 #[derive(Debug)]
 pub struct ModuleImports {
