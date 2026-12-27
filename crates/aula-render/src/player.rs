@@ -452,6 +452,8 @@ fn draw<'a>(
                 let (width, height) = (usize::from(pixmap.width()), usize::from(pixmap.height()));
                 let pixels = pixmap.data_as_u8_slice_mut().as_chunks_mut::<4>().0;
                 effects.start(width, height, f64::from(scene.height()) * scale(transform));
+                // The focus is before the light. A light with no focus goes directly on the picture.
+                let mut blurred = false;
                 while c.get(i) == Some(&op::AREA) {
                     let mut areas: Vec<Area> = Vec::new();
                     while c[i] == op::AREA {
@@ -470,14 +472,21 @@ fn draw<'a>(
                         let size = f(i + 1) * scale(transform);
                         effects.blur(pixels, size);
                         effects.mix(&What::Blur, effects.blur_share(size));
+                        blurred = true;
                         i += op::FOCUS_WORDS as usize;
                     } else {
                         let color = [1, 2, 3].map(|k| (f(i + k) * 255.0).round() as u8);
-                        effects.mix(&What::Color(color), f(i + 4));
+                        if blurred {
+                            effects.mix(&What::Color(color), f(i + 4));
+                        } else {
+                            effects.light(pixels, color, f(i + 4));
+                        }
                         i += op::LIGHT_WORDS as usize;
                     }
                 }
-                effects.lay(pixels);
+                if blurred {
+                    effects.lay(pixels);
+                }
             }
             op::CLEAR => {
                 let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));

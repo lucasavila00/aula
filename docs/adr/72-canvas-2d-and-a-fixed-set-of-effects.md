@@ -4,13 +4,11 @@
 
 **The player draws with Canvas 2D as long as Canvas 2D can do the job.** WebGL comes for a thing that Canvas 2D cannot do, such as real 3D.
 
-**An effect on the picture is a part of the engine.** The set is small: the light, the blur of the focus, bloom, film grain and vignette.
+**An effect on the picture is a part of the engine.** The set is small: the light, and the blur of the focus.
 
 - A video sets the strength of an effect. It never gives a shader.
 - aula has each effect two times: in the browser for the player, and in Rust for the stills and the export. A golden frame compares the two.
 - A person who needs another effect adds it to the engine, or makes a fork.
-
-The light and the blur of the focus are built. The other effects are not built yet: [#3380](https://github.com/lucasavila00/aula/issues/3380).
 
 ## Why
 
@@ -21,7 +19,7 @@ The light and the blur of the focus are built. The other effects are not built y
 ## Consequences
 
 - We write and maintain each effect two times.
-- With no graphics card, an effect is fast only on a small copy of the picture, so the blur is an approximation. At 2560 × 1440, the blur can still be too slow there for 60 pictures each second.
+- With no graphics card, an effect is fast only on a small copy of the picture. So the blur is an approximation.
 - An author cannot make a look that the set does not have.
 - Real 3D opens this decision again, for the browser and for Rust.
 
