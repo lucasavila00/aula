@@ -1,18 +1,21 @@
-//! The readings, the script and the problems of a text with the real models of the G2P. The files (11 MB for each
-//! language) come from the asset cache. A file that is not there is downloaded one time.
+//! The readings, the script and the problems of a text with the real models of the G2P, and the level of the music under
+//! the real voice (`music`). The files come from the asset cache. A file that is not there is downloaded one time.
+
+mod music;
 
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
 use std::{env, fs, process};
 
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, PinnedFile};
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::token_batches;
 use aula_narration::text::Reader;
 use aula_narration::unclear::UnclearWord;
+use aula_site::text_models::text_model;
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::tokens;
 use serde_json::{Value, json};
@@ -22,14 +25,13 @@ const EN: NarrationLanguage = NarrationLanguage::En;
 const PT: NarrationLanguage = NarrationLanguage::PtBr;
 const ES: NarrationLanguage = NarrationLanguage::Es;
 
-/// The model file of the G2P of `language`. A file at its place in the cache was checked. The tests run at the same time:
-/// one of them downloads the file, and the others wait for it.
-fn model_file(language: NarrationLanguage) -> Vec<u8> {
+/// The bytes of `file`. A file at its place in the cache was checked. The tests run at the same time: one of them downloads
+/// the file, and the others wait for it.
+fn cached(file: &PinnedFile) -> Vec<u8> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap();
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
-    let file = &aula_site::text_models::text_model(language)[0];
     let place = cache.join(&file.sha256).join(&file.name);
     if let Ok(bytes) = fs::read(&place) {
         return bytes;
@@ -55,7 +57,7 @@ struct Model {
 impl Model {
     fn of(language: NarrationLanguage) -> Model {
         let front_end = FrontEnd::of(language);
-        let g2p = NeuralG2p::new(front_end.language(), &model_file(language)).unwrap();
+        let g2p = NeuralG2p::new(front_end.language(), &cached(&text_model(language)[0])).unwrap();
         Model { front_end, g2p }
     }
 
@@ -178,7 +180,7 @@ fn python(data: &str, changed: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let mut en = Model::of(EN);
     let json = |text: &str| text.split(|c: char| !c.is_alphanumeric()).any(|word| word == "json");
-    let rows = python(include_str!("../../aula-voice-g2p/tests/data/neural_en.tsv"), json);
+    let rows = python(include_str!("../../../aula-voice-g2p/tests/data/neural_en.tsv"), json);
     assert_eq!(rows.len(), 1098);
     for (text, phonemes) in rows {
         assert_eq!(en.reader().phonemes(text).unwrap(), phonemes, "{text}");
@@ -201,13 +203,13 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    let data = include_str!("../../aula-voice-g2p/tests/data/neural_pt.tsv");
+    let data = include_str!("../../../aula-voice-g2p/tests/data/neural_pt.tsv");
     has_the_tokens_of_python(PT, data, 397);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    let data = include_str!("../../aula-voice-g2p/tests/data/neural_es.tsv");
+    let data = include_str!("../../../aula-voice-g2p/tests/data/neural_es.tsv");
     has_the_tokens_of_python(ES, data, 363);
 }
 

@@ -1,4 +1,3 @@
-// aula-music: the music bed: the pick of a bed, the stems, the mix, and the music rule of a video.
-export { chapterMixer, loadMusicBed, musicStems, pickBed, stemSamples } from "./music.ts";
-export type { ChapterMixer, InstrumentName, LoadedBed, MusicMix } from "./music.ts";
+// aula-music: the music bed: the pick of a bed, and the music rule of a video.
+export type { InstrumentName, MusicMix } from "./music.ts";
 export { playlistChecks } from "./video-music.ts";

@@ -288,7 +288,7 @@ pub enum ChapterSound {
     Spoken {
         /// The speech of each cue, as in [`ChapterTimes::cues`].
         cues: Vec<SpokenCue>,
-        /// The spans in which the light of the camera is on, in order: the first sample of the chapter, and the sample
+        /// The spans in which the light or the focus of the camera is on, in order: the first sample of the chapter, and the sample
         /// after the last one. The music is quieter there.
         lights: Vec<(u32, u32)>,
     },

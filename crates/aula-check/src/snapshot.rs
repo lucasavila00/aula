@@ -103,8 +103,8 @@ fn chapter_fingerprint(chapter: &SnapshotChapter, bytes: &ChapterBytes) -> Strin
     for clip in &chapter.clips {
         hash_str(&mut hash, &clip.path);
         hash_opt_str(&mut hash, clip.image.as_deref());
-        hash_u32(&mut hash, clip.at);
-        hash_u32(&mut hash, clip.samples);
+        hash_u32(&mut hash, clip.at as u32);
+        hash_u32(&mut hash, clip.samples as u32);
     }
     hash_files(&mut hash, &bytes.files);
     digest_hex(&hash.finalize())

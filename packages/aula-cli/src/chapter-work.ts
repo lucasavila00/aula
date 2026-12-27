@@ -69,20 +69,14 @@ function drawn(
     scene: keeps !== "timeline",
   });
   if (!ok || value == null) return { value: { diagnostics, pictures: [] } };
-  const { timeline, pace, scene } = value;
-  if (keeps === "scene") {
+  const { pace, scene } = value;
+  const timeline = { ...value.timeline, moves: [...value.timeline.moves] };
+  if (keeps === "scene" || keeps === "pictures") {
     const { pictures, bytes } = sceneBytes(scene ?? fault(`no scene of chapter ${String(chapter)}`));
-    return { value: { diagnostics, timeline: { ...timeline, moves: [...timeline.moves] }, pictures }, bytes };
+    return { value: { diagnostics, timeline, pictures }, bytes };
   }
-  if (keeps === "pictures") {
-    const { pictures, bytes } = sceneBytes(scene ?? fault(`no scene of chapter ${String(chapter)}`));
-    const { frames, width, height, stills, paragraphs } = timeline;
-    return { value: { diagnostics, timeline: { frames, width, height, stills, paragraphs }, pictures }, bytes };
-  }
-  const { samples, frames, narration, moves, clips } = timeline;
-  const checked = { sampleRate: timeline.sampleRate, samples, frames, narration, moves: [...moves], clips };
   const files = [...media.values()].map((file) => new Uint8Array(file.read()));
-  return { value: { diagnostics, timeline: checked, pace }, bytes: scene == null ? [] : [scene.bytes, ...files] };
+  return { value: { diagnostics, timeline, pace }, bytes: scene == null ? [] : [scene.bytes, ...files] };
 }
 
 /** Does `step` on its chapter of `project`, whose other chapters need no load. */

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Severity};
-use aula_narration::chapters::{ChapterCheck, CheckedChapters, DrawKeeps};
+use aula_narration::chapters::{ChaptersToCheck, CheckedChapters, DrawKeeps};
 use aula_narration::script::CueKind;
 use aula_site::catalog::default_voice;
 
@@ -66,14 +66,12 @@ impl VideoToCheck {
 
     /// The passes of the chapters that the check needs.
     #[must_use]
-    pub fn passes(&self) -> ChapterCheck {
+    pub fn passes(&self) -> ChaptersToCheck {
         let all = 0..self.loaded.names.len() as u32;
         let own = self.loaded.findings.iter().chain(&self.parts);
-        ChapterCheck {
-            video: self.id.clone(),
-            language: self.language,
+        ChaptersToCheck {
             text: self.loaded.text.clone(),
-            count: all.end.saturating_sub(1),
+            count: self.loaded.last_chapter(),
             chapters: self.plan.chapters.clone().unwrap_or_else(|| all.collect()),
             draws: self.draws(),
             keeps: self.keeps,
@@ -127,7 +125,10 @@ impl VideoToCheck {
             let text = chapters.get(chapter).and_then(|one| one.text.as_ref());
             let line = target.line.filter(|_| text.is_some());
             let cue = match (line, text) {
-                (Some(line), Some(text)) => Some(paragraph_cue(text, &target.name, line)?),
+                (Some(line), Some(text)) => {
+                    let name = loaded.names.get(target.chapter as usize);
+                    Some(paragraph_cue(text, name.map_or("", String::as_str), line)?)
+                }
                 _ => None,
             };
             targets.push(CheckTarget { chapter: chapter as u32, line, cue });

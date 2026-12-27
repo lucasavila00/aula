@@ -143,6 +143,21 @@ pub fn preview_sheets(timeline: &PreviewTimeline, paragraph: Option<u32>) -> Vec
     [sheets("stills", (3, 3), still, stills), sheets("motion", (4, 4), MOTION, motion)].concat()
 }
 
+/// The line of `aula preview` for the chapter folder `folder` and its `sheets`, with a range for more than one sheet:
+/// `<folder>: stills/sheet-00..02.png, motion/sheet-00..10.png`.
+#[must_use]
+pub fn sheets_line(folder: &str, sheets: &[Sheet]) -> String {
+    let entries: Vec<_> = sheets
+        .chunk_by(|a, b| a.folder == b.folder)
+        .map(|own| {
+            let range =
+                if own.len() == 1 { String::new() } else { format!("..{:02}", own.len() - 1) };
+            format!("{}/sheet-00{range}.png", own[0].folder)
+        })
+        .collect();
+    format!("{folder}: {}", entries.join(", "))
+}
+
 /// The sheets of folder `folder`: each `max_cols × max_rows` tiles, in order, make one sheet, with
 /// only the columns and rows that its tiles fill. Each tile has `width × height` pixels. A folder
 /// with no tiles has no sheet.
@@ -212,6 +227,8 @@ mod tests {
                 ("motion", "sheet-00.png", 16, 4, 4)
             ]
         );
+        let line = "/out/a: stills/sheet-00..01.png, motion/sheet-00.png";
+        assert_eq!(sheets_line("/out/a", &pages), line);
         let names: Vec<_> =
             pages[..2].iter().flat_map(|p| p.tiles.iter().map(|t| t.name.clone())).collect();
         assert_eq!(names, tiles("L", 10).into_iter().map(|t| t.name).collect::<Vec<_>>());

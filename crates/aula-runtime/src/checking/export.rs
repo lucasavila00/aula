@@ -129,7 +129,7 @@ impl Checking {
     /// Checks the video `id`, with each open move an error: the end of the check, and the script of each chapter.
     fn before(&self, id: &str, loaded: LoadedVideo) -> Result<(CheckEnd, Vec<Vec<Cue>>), Failed> {
         let parts = self.thumbnail_of(id)?.0.err().unwrap_or_default();
-        let plan = run_targets(&loaded.names, &[])?;
+        let plan = run_targets(loaded.last_chapter(), &[])?;
         let video =
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
         let warnings_are_errors = video.warnings_are_errors;

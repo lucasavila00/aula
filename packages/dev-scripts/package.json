@@ -12,7 +12,6 @@
     "@beff/diy": "^0.0.39",
     "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",
-    "aula-music": "workspace:*",
     "aula-ui": "workspace:*",
     "aula-voice": "workspace:*",
     "es-check": "^9.9.1"

@@ -176,7 +176,7 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
 
   scenes.resolve(undefined);
   await expect(skeleton).toBeHidden({ timeout: 60_000 });
-  await expect(page.locator("main .stage > canvas")).toBeVisible();
+  await expect(page.locator("main .stage > canvas.frame")).toBeVisible();
   await expect(page.locator(".side")).toBeVisible();
   const after = await player.boundingBox();
   // The picture of the fixture is 427×240: its ratio is not 16:9 to the last pixel.
@@ -223,7 +223,7 @@ test("the first picture waits for no file of React, and the files before it keep
   });
   await page.goto(server.url);
   await expect(page.locator("#splash")).toHaveAttribute("data-state", "done", { timeout: 60_000 });
-  await expect(page.locator("main .stage > canvas")).toBeVisible();
+  await expect(page.locator("main .stage > canvas.frame")).toBeVisible();
   await expect.poll(() => held.length).toBe(later.length);
   const sizes = Object.fromEntries(
     [...new Set(asked)].map((name) => {

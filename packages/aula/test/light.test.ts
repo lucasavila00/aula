@@ -110,6 +110,27 @@ test("the focus has its own area and blur, and the light is over it", async () =
   expect(lights.at(-1)?.ops).toContain("LIGHT");
 });
 
+test.each(["light", "focus"] as const)(
+  "a %s on a line of code that goes away in another size keeps one outline in the scene",
+  async (effect) => {
+    await using _run = await videoRun(await pageEngine());
+    const { lights, bytes } = await sceneOf((s) => {
+      const code = m.Code({ codeString: "const moon = Circle();\nplay(moon, path);", language: "typescript" });
+      const [line] = code.codeLines.submobjects;
+      const moon = m.Circle({ radius: 0.2 }).shift([5, 2]);
+      if (line == null) throw new Error("the code has no line");
+      s.add(code, moon);
+      const parts = [line, moon];
+      s.play(effect === "light" ? s.camera.autoLight(parts) : s.camera.autoFocus(parts), { runTime: 0.2 });
+      s.play(m.Restore(s.camera[effect]), code.animate.scale(0.1).moveTo([-4, 1]), { runTime: 0.4 });
+    });
+    const width = (k: number) => lights[k]?.areas[0]?.width ?? 0;
+    // The code goes away from the moon, and the effect is on the two.
+    expect(width(24)).toBeGreaterThan(width(12));
+    expect(bytes).toBeLessThan(200_000);
+  },
+);
+
 test("fadeAll ends the light and the focus", async () => {
   const lights = await lightsOf((s) => {
     const part = box(0);

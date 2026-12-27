@@ -20,10 +20,12 @@ import type { LoadedChapter, PlayedCaption, TimelineChapter, VideoState } from "
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
-import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
+import { type ShapedCaptions, THUMBNAIL, type ToCaption } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { watchRatio } from "./device-size.ts";
+import { type Auto, autoResolution } from "./render/resolution.ts";
+import type { Resolution } from "./settings.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { ReactPart, SideState, Shell } from "./shell.ts";
@@ -212,8 +214,14 @@ export class Page implements View {
   private word = -1;
   /** The latest caption from the player; shown when captions are on. */
   private captionNow: CaptionPlace | null | undefined = null;
-  /** The caption that the paint worker draws now: the key of its message. */
-  private drawnCaption = "";
+  /** The caption that the page asked for last, and the number of these questions: only the newest answer shows. */
+  private askedCaption = "";
+  private captions = 0;
+  /** The place of the caption, in CSS pixels: the top of its picture on the stage, and how far it goes up above the seek
+   * bar, with what that was measured for. */
+  private captionTop = 0;
+  private lift = 0;
+  private lifted = "";
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
   private readonly writes = new Writes();
@@ -231,6 +239,18 @@ export class Page implements View {
   private last = { now: 0, playback: "", time: "" };
   /** The canvas of the pictures, which the paint worker paints. */
   readonly canvas: HTMLCanvasElement;
+  /** The canvas of the caption, over the picture: its picture comes from the paint worker. */
+  readonly captionCanvas: HTMLCanvasElement;
+  /** The share of the width and of the height of the stage that the picture has now. */
+  private pictureShare: Resolution = 1;
+  /** Auto of the Resolution setting, for this video and this size of the stage: null while the viewer has a number. */
+  private auto: Auto | null | undefined = null;
+  /** The size of the stage that the paint worker has, in pixels. */
+  private stageSize = { width: 0, height: 0 };
+  /** The time of the last animation frame. */
+  private frameTime = 0;
+  /** Files load, or the sound is made. */
+  private works = false;
   /** The paint worker, once the canvas is its own. */
   private renderer: RenderLike | null | undefined = null;
   /** The loaded chapters, and the number of the scene of each. */
@@ -401,6 +421,9 @@ export class Page implements View {
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
     this.captionText = find(this.box, ".caption-text", HTMLElement);
+    this.captionCanvas = document.createElement("canvas");
+    this.captionCanvas.className = "caption absolute top-0 left-0 w-full";
+    this.captionCanvas.hidden = true;
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
@@ -459,7 +482,7 @@ export class Page implements View {
     this.canvas = document.createElement("canvas");
     this.canvas.className = "frame absolute inset-0 size-full";
     this.canvas.hidden = true;
-    this.stage.prepend(this.canvas);
+    this.stage.prepend(this.canvas, this.captionCanvas);
     if (renderer) this.startRenderer(renderer());
     new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width ?? 0;
@@ -475,36 +498,68 @@ export class Page implements View {
     }).observe(this.stage);
   }
 
-  /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
+  /** The size of the stage in pixels: its CSS size times the device pixel ratio. */
+  private stagePixels(): { width: number; height: number } {
+    const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
+    const { width, height } = this.stage.getBoundingClientRect();
+    return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
+  }
+
+  /** Tells the paint worker the size of the stage and of the picture, and marks the canvas (`data-textures-ready`, for the
+   * web tests) when the bitmaps are there for the last size. */
+  private async sized(worker: RenderLike, canvas?: OffscreenCanvas | null | undefined): Promise<void> {
+    const { width, height } = this.stagePixels();
+    // Auto measures each size of the stage from the start.
+    if (width !== this.stageSize.width || height !== this.stageSize.height) this.auto = null;
+    this.stageSize = { width, height };
+    const mine = ++this.sizes;
+    delete this.canvas.dataset["texturesReady"];
+    const size = { width, height, share: this.pictureShare };
+    await worker.post(canvas == null ? { kind: "size", ...size } : { kind: "canvas", canvas, ...size });
+    if (mine === this.sizes) this.canvas.dataset["texturesReady"] = "true";
+  }
+
+  /** Gives the picture its size at one animation frame: the size of the Resolution setting while the video plays, and all
+   * the pixels of the stage while it does not. */
+  private fitPicture({ playback, waiting, chapter }: Moment): void {
+    const worker = this.renderer;
+    if (worker == null || this.box.hidden) return;
+    if (this.ui.state.settings.resolution._tag === "viewer") this.auto = null;
+    else {
+      this.auto ??= autoResolution(Math.min(this.stageSize.width, this.stageSize.height));
+      this.auto.frame({
+        time: this.frameTime,
+        pictures: worker.pictures(),
+        plays: playback === "playing" && !waiting,
+        works: this.works || worker.busy(),
+        chapter,
+      });
+    }
+    const resolution = this.auto?.share() ?? 1;
+    if (this.ui.state.videoValues.resolution !== resolution) this.send({ type: "auto resolution", resolution });
+    const share = playback === "playing" ? setting(this.ui.state, "resolution") : 1;
+    if (share === this.pictureShare) return;
+    this.pictureShare = share;
+    void this.sized(worker);
+  }
+
+  /** Gives the canvas to `worker`, and keeps its size in pixels a share of the size of the stage. */
   private startRenderer(worker: RenderLike): void {
-    // The backing size of the canvas: the CSS size of the stage times the device pixel ratio.
-    // The worker plans the bitmaps of the pictures for it, and gets larger ones when it grows.
     const view = this.document.defaultView;
-    const size = (): { width: number; height: number } => {
-      const ratio = view?.devicePixelRatio ?? 1;
-      const { width, height } = this.stage.getBoundingClientRect();
-      return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
-    };
-    const offscreen = this.canvas.transferControlToOffscreen();
-    // `data-textures-ready` on the canvas, for the web tests: the bitmaps are there for the last size.
-    const sized = async (message: Extract<ToRender, { kind: "canvas" | "size" }>): Promise<void> => {
-      const mine = ++this.sizes;
-      delete this.canvas.dataset["texturesReady"];
-      await worker.post(message);
-      if (mine === this.sizes) this.canvas.dataset["texturesReady"] = "true";
-    };
-    void sized({ kind: "canvas", canvas: offscreen, ...size() });
+    void this.sized(worker, this.canvas.transferControlToOffscreen());
     // A hidden stage (another view) has no size: the canvas keeps its size and its picture.
     const resize = (): void => {
-      if (!this.box.hidden) void sized({ kind: "size", ...size() });
+      if (this.box.hidden) return;
+      void this.sized(worker);
+      this.paintCaption();
     };
     new ResizeObserver(resize).observe(this.stage);
     // A change of the device pixel ratio (a zoom of the page, a move to another screen) is a
     // change of the backing size, with no change of the CSS size.
     if (view != null) watchRatio(view, resize);
     this.renderer = worker;
-    // The worker draws the caption from its first message.
-    this.drawnCaption = "";
+    // The page asks this worker for the caption from now.
+    this.askedCaption = "";
   }
 
   /** Marks the canvas with the loaded chapters and the number of each scene ("0:1 1:4"), and the
@@ -524,6 +579,7 @@ export class Page implements View {
 
   /** At the animation frame of time `time`: the seconds until the picture of this frame is on the screen. */
   ahead(time: number): number {
+    this.frameTime = time;
     return this.renderer?.ahead(time) ?? 0;
   }
 
@@ -746,7 +802,8 @@ export class Page implements View {
     this.canvas.hidden = true;
     delete this.canvas.dataset["index"];
     this.captionNow = null;
-    this.stage.replaceChildren(this.canvas, this.captionText, this.waits);
+    this.auto = null;
+    this.stage.replaceChildren(this.canvas, this.captionCanvas, this.captionText, this.waits);
     this.paintCaption();
     this.indicate(null);
     this.timeline = [];
@@ -864,37 +921,79 @@ export class Page implements View {
 
   /** The web tests wait for the end of the work. */
   working(working: boolean): void {
+    this.works = working;
     this.writes.attribute(this.main, "data-working", String(working));
   }
 
-  /** Shows the caption of the latest text and the captions of the UI state: the paint worker
-   * draws it over the frame, as the engine lays it out, and the hidden live region says its text.
-   * With the Highlight spoken word setting on (#1198), the word at the position is marked. While
-   * the controls show, the caption goes up above the seek bar. */
+  /** Shows the caption of the latest text and the captions of the UI state: the paint worker makes its picture, as the
+   * engine lays it out, and the hidden live region says its text. With the Highlight spoken word setting on (#1198), the
+   * word at the position is marked. While the controls show, the caption goes up above the seek bar. The text changes
+   * together with its picture, so the two cost one layout. A new mark costs none. */
   private paintCaption(): void {
     const { on, size } = setting(this.ui.state, "captions");
     const at = on ? this.captionNow : null;
     const lines = at == null ? null : this.transcribed[at.chapter]?.blocks[at.block]?.lines;
-    this.writes.text(this.captionText, lines?.join("\n") ?? "");
-    const mark = at != null && setting(this.ui.state, "captionWords") && at.word >= 0 ? at.word : null;
-    const colors = setting(this.ui.state, "captionColors");
-    const shown = controlsShown(this.ui.state);
-    const index = at?.chapter ?? -1;
-    const block = lines == null ? null : at?.block;
+    const text = lines?.join("\n") ?? "";
     const stage = this.stage.getBoundingClientRect();
-    // A hidden stage has no size: the caption waits until it shows.
-    if (stage.height <= 0) return;
-    const key = JSON.stringify([index, this.loaded.get(index), block, size, colors, mark, shown, stage.height]);
-    if (key === this.drawnCaption) return;
-    this.drawnCaption = key;
-    let lift = 0;
-    if (shown && block != null) {
-      const seek = this.seekBar.getBoundingClientRect();
-      lift = Math.max(0, stage.bottom - seek.top) / stage.height;
+    // A hidden stage has no size: the picture waits until it shows.
+    if (stage.height <= 0) {
+      this.writes.text(this.captionText, text);
+      return;
     }
-    // The worker makes the picture of the block from the shape that came with its scene, at the
-    // CSS height of the stage, so the caption has the same CSS size at each size of the player.
-    this.post({ kind: "caption", index, block, size, colors, mark, lift, height: stage.height });
+    this.liftCaption(stage);
+    if (at == null || lines == null) {
+      this.askedCaption = "";
+      this.captions += 1;
+      this.writes.text(this.captionText, "");
+      this.writes.hidden(this.captionCanvas, true);
+      return;
+    }
+    const mark = setting(this.ui.state, "captionWords") && at.word >= 0 ? at.word : null;
+    const colors = setting(this.ui.state, "captionColors");
+    // The caption has the same CSS size at each size of the player.
+    const pixels = this.stagePixels();
+    const ask = { index: at.chapter, block: at.block, size, colors, mark, ...pixels, cssHeight: stage.height };
+    const key = JSON.stringify([ask, this.loaded.get(at.chapter)]);
+    if (key === this.askedCaption) return;
+    this.askedCaption = key;
+    void this.showCaption(ask, text);
+  }
+
+  /** Asks the paint worker for the caption `ask`, and shows it with its text `text`. It is as sharp as the screen, whatever the pixels of the
+   * picture. */
+  private async showCaption(ask: ToCaption, text: string): Promise<void> {
+    const mine = ++this.captions;
+    const caption = await this.renderer?.caption(ask);
+    if (mine !== this.captions) return;
+    this.writes.text(this.captionText, text);
+    this.writes.hidden(this.captionCanvas, caption == null);
+    if (caption == null) return;
+    const { image, top } = caption;
+    const pixel = ask.cssHeight / ask.height;
+    this.captionTop = top * pixel;
+    this.placeCaption();
+    this.writes.style(this.captionCanvas, "height", `${String(image.height * pixel)}px`);
+    // A write of the same size costs a layout too.
+    if (this.captionCanvas.width !== image.width) this.captionCanvas.width = image.width;
+    if (this.captionCanvas.height !== image.height) this.captionCanvas.height = image.height;
+    this.captionCanvas.getContext("bitmaprenderer")?.transferFromImageBitmap(image);
+  }
+
+  /** Moves the caption above the seek bar while the controls show, in whole pixels of the screen. */
+  private liftCaption(stage: DOMRect): void {
+    const shown = controlsShown(this.ui.state);
+    const key = JSON.stringify([shown, stage.height]);
+    if (key === this.lifted) return;
+    this.lifted = key;
+    const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
+    const lift = shown ? Math.max(0, stage.bottom - this.seekBar.getBoundingClientRect().top) : 0;
+    this.lift = Math.round(lift * ratio) / ratio;
+    this.placeCaption();
+  }
+
+  /** Puts the caption at its place. A transform costs no layout. */
+  private placeCaption(): void {
+    this.writes.style(this.captionCanvas, "transform", `translateY(${String(this.captionTop - this.lift)}px)`);
   }
 
   /** The caption of this frame (`captionAt`), or null. */
@@ -932,6 +1031,7 @@ export class Page implements View {
     if (!dragging && (time !== this.last.time || jump || playback !== this.last.playback || playback !== "playing"))
       this.writes.value(this.seekBar, String(now));
     this.last = { now, playback, time };
+    this.fitPicture(moment);
     this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd, this.strings));
     if (!dragging && !this.touching) this.paintBar(duration > 0 ? now / duration : 0);
     this.moment = moment;

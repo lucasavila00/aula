@@ -1,39 +1,15 @@
-//! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
-//! notes of the open moves and of the moves), and the timeline of a chapter on its narration.
-//! The style rules of a storyboard belong to the kit (`@beff/aula-method`); the reviewer
-//! decides whether a storyboard is *good*.
+//! The items of a chapter on its narration: each paragraph, `say`, move and `embed`, with its line and its second.
 
+use aula_contract::ItemKind;
 use aula_stage::narration::sample_at;
 use aula_stage::{ChapterText, Narration, Place};
 
-/// The kind of an item of the timeline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ItemKind {
-    /// The start of a paragraph: its cue.
-    Paragraph,
-    /// A `say` item.
-    Say,
-    /// A move with its function.
-    Show,
-    /// An open move: a `show` with no function.
-    Open,
-    /// An `embed`: a prepared clip between says.
-    Embed,
-}
-
-/// The clip of an `embed` item: its file, as written, and its length (`2.0 s`).
-#[derive(Debug, Clone, PartialEq)]
-pub struct ItemClip {
-    /// The file of the clip, as written, from the project folder.
-    pub path: String,
-    /// The length of the clip (`2.0 s`).
-    pub length: String,
-}
+use crate::types::ItemClip;
 
 /// One item of the timeline of a chapter: a paragraph, a `say`, a move or an `embed`, with its
 /// chapter line and its second.
 #[derive(Debug, Clone, PartialEq)]
-pub struct TimelineEntry {
+pub(crate) struct TimelineEntry {
     /// What the item is.
     pub kind: ItemKind,
     /// The chapter line of the item (a paragraph can have none).
@@ -51,17 +27,6 @@ pub struct TimelineEntry {
     pub clip: Option<ItemClip>,
 }
 
-/// The frame where each paragraph of a chapter (`text`, against its `narration`) starts: its
-/// cue start, from the chapter start on the engine's frame grid, in order, up to the last
-/// narrated one. The frame where each move starts is the drawing's (`Chapter::move_starts`).
-pub fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
-    let clock = narration.clock();
-    let at = |sample: i64| clock.frame(sample);
-    (0..text.paragraphs.len())
-        .map_while(|n| narration.cues.get(n + 1).map(|cue| at(cue.start_frame)))
-        .collect()
-}
-
 /// Seconds on the picture frame grid for audio sample `sample`.
 fn seconds_at(narration: &Narration, sample: i64) -> f64 {
     let clock = narration.clock();
@@ -77,7 +42,7 @@ fn seconds_at(narration: &Narration, sample: i64) -> f64 {
 /// its `say`. A move that is not in it (the drawing stopped before it) gets the second of its
 /// `say`. With a narration, the items stop at the last narrated paragraph; with none (an error
 /// stopped the clock), every item is there with no second.
-pub fn timeline(
+pub(crate) fn timeline(
     narration: Option<&Narration>,
     text: &ChapterText,
     starts: &[i64],
@@ -141,10 +106,14 @@ pub fn timeline(
 
 #[cfg(test)]
 mod tests {
+    use aula_script::narration::Pauses;
     use aula_stage::Clock;
     use aula_stage::chapter::FPS;
 
     const C: Clock = Clock { rate: 1000.0, fps: FPS };
+    /// The defaults of `AulaVideo`.
+    const PAUSES: Pauses = Pauses { paragraphs: 2.0, sentences: 1.0 };
+
     use super::*;
     use aula_stage::{Move, ParagraphText, Say};
 
@@ -184,18 +153,18 @@ mod tests {
 
     /// The estimated narration of the one chapter of `text`.
     fn estimate(text: &ChapterText) -> Narration {
-        use crate::narration::{Pauses, Text, Texts};
+        use aula_script::narration::{Text, Texts};
         let texts = vec![Texts::written(text)];
-        let script = crate::narration::script(Text::written("T"), texts, Pauses::default());
-        crate::narration::estimate(&script[1])
+        let script = aula_script::narration::script(Text::written("T"), texts, PAUSES);
+        aula_script::narration::estimate(&script[1])
     }
 
     /// The narration of `text` where word i of each cue starts at second i, at 1000 samples a
     /// second.
     fn one_word_a_second(text: &ChapterText) -> Narration {
-        use crate::narration::{Pauses, Spoken, Text, Texts, narration, script};
+        use aula_script::narration::{Spoken, Text, Texts, narration, script};
         let texts = vec![Texts::written(text)];
-        let lines = &script(Text::written("T"), texts, Pauses::default())[1];
+        let lines = &script(Text::written("T"), texts, PAUSES)[1];
         let spoken: Vec<Spoken> = lines
             .iter()
             .map(|l| Spoken {
@@ -226,7 +195,6 @@ mod tests {
         let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
         let n = one_word_a_second(&text);
         let start = n.cues[1].speech_start_frame;
-        assert_eq!(paragraph_frames(&n, &text), [C.frame(n.cues[1].start_frame)]);
         let items = timeline(Some(&n), &text, &[]);
         // "Then" is word 4: 4 s after the start of the speech.
         let seconds = C.frame(start + 4000) as f64 / FPS;

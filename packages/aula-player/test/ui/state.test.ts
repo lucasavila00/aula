@@ -60,6 +60,7 @@ const kept = (speed: Choice<Speed>): UiEvent => ({
     speed,
     volume: VIDEO,
     mix: VIDEO,
+    resolution: VIDEO,
     mode: VIDEO,
   },
 });
@@ -84,6 +85,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       speed: VIDEO,
       volume: VIDEO,
       mix: VIDEO,
+      resolution: VIDEO,
       mode: VIDEO,
     },
     language: "en",
@@ -100,6 +102,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       speed: 1,
       volume: { level: 1, muted: false },
       mix: CATALOG.mix,
+      resolution: 1,
       mode: "light",
     },
     dialog: false,
@@ -197,6 +200,7 @@ test("items: none while the menu is closed; the rows of the main panel; the Adva
     "words",
     "colors",
     "mix",
+    "resolution",
     "mode",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "colors" }).state)).toEqual([
@@ -367,6 +371,7 @@ test("the kept settings are the state, and the sound takes the kept volume: the 
       speed: VIDEO,
       volume: viewer({ level: 0.5, muted: false }),
       mix: VIDEO,
+      resolution: VIDEO,
       mode: VIDEO,
     },
   });
@@ -391,6 +396,7 @@ test("the Narrator row shows only when the video has two or more voices, and the
     "back:advanced",
     "words",
     "colors",
+    "resolution",
     "mode",
   ]);
 });

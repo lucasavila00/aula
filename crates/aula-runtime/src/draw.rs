@@ -54,14 +54,14 @@ pub struct Pictures<'a> {
 }
 
 /// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them at the size
-/// that it gives: the path of the sheet. `file_of` gives the path on the disk of the picture of a clip. An error of the
+/// that it gives. `file_of` gives the path on the disk of the picture of a clip. An error of the
 /// drawing writes no file.
 pub fn pictures(
     files: &dyn Files,
     job: Pictures<'_>,
     file_of: impl Fn(&str) -> Result<String, Failure>,
     stop: impl Fn() -> Result<(), Failure>,
-) -> Result<String, Failure> {
+) -> Result<(), Failure> {
     let mut scene = job.scene.player()?;
     let Sheet { folder, file, cols, rows, width, height, tiles } = job.page;
     let mut drawn = Vec::with_capacity(tiles.len());
@@ -84,7 +84,8 @@ pub fn pictures(
         stop()?;
         write(files, &folder.join(format!("{name}.png")), &png(picture))?;
     }
-    write(files, &folder.join(file), &sheet)
+    write(files, &folder.join(file), &sheet)?;
+    Ok(())
 }
 
 /// Writes the file `path`, and gives its path.

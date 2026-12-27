@@ -1566,54 +1566,19 @@ interface tts {
   read-speech: func(bytes: list<u8>) -> result<sentence-speech, diagnostic>;
 }
 
-/// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with
-/// its level from the loudness of the narration and its ducks from the timeline. Only additions,
-/// multiplications, divisions and square roots: the same bits on every machine.
+/// The music bed: looped stems under the narration. The program makes the music (crates/aula-stage/src/music.rs).
 interface music {
   use types.{diagnostic};
-  use engine.{drawn-timeline};
-  use site.{pinned-file, bed-mix};
+  use site.{pinned-file};
 
   /// A bed of the track `track`: its name (`major-125: pulse-2 piano-0 pad-1 bass-1`) and the
   /// file of the take of each instrument, in the order of the instruments of the track.
   record bed-pick { name: string, files: list<pinned-file> }
 
-  /// The stems of one bed.
-  resource music-bed {
-    /// A bed of `stems` (one take of each instrument of the track `track`, in the order of its
-    /// instruments) with the mix `mix`. An error when the track is not in the library, when there
-    /// is not one stem for each instrument, when a stem is empty, or when the loops have different
-    /// lengths.
-    load: static func(track: string, stems: list<list<s16>>, mix: bed-mix) -> result<music-bed, diagnostic>;
-    /// The music of one chapter: its length in samples, and 2 seconds more (the crossfade into
-    /// the next chapter) when it is not the last chapter. Its level comes from the loudness of
-    /// `speeches`, the speech of each cue as `chapter-mix.mix` takes them.
-    chapter: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32) -> result<list<f32>, diagnostic>;
-    /// The mixer of chapter `index` of `count` (0 is the title card) with the music of this bed
-    /// under `speeches` (crates/aula-stage/src/mix.rs).
-    mixer: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32) -> result<chapter-mix, diagnostic>;
-  }
-
-  /// The mixer of one chapter (crates/aula-stage/src/mix.rs): it keeps the music of the chapter,
-  /// and adds the sounds of the cues to it.
-  resource chapter-mix {
-    /// The mixer of a chapter with no music.
-    silent: static func(chapter: drawn-timeline) -> chapter-mix;
-    /// The audio of the chapter at the rate of the narration: its music (or silence), with the speech of
-    /// each spoken cue (`speeches[i]` of cue `i`; none: not spoken) placed by its pieces. It is 2 seconds longer than
-    /// the chapter when the music has a tail. An error when a speech does not have the samples of its place.
-    mix: func(speeches: list<option<list<f32>>>) -> result<list<f32>, diagnostic>;
-  }
-
   /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
   /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the
   /// library.
   pick-bed: func(track: string, seed: string) -> result<bed-pick, diagnostic>;
-
-  /// The samples of the stem file `name` of the music library (crates/aula-media): a mono 16-bit
-  /// PCM WAV file at the rate of the narration with the loop length of its track. An error names
-  /// the stem and says why; a name that no track of the library has is an error.
-  stem-samples: func(wav: list<u8>, name: string) -> result<list<s16>, diagnostic>;
 }
 
 /// The files of a site of `aula build` (crates/aula-site): every file and every path

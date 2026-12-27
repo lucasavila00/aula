@@ -74,7 +74,7 @@ pub struct SceneDrawn {
     #[ts(type = "Array<Diagnostic>")]
     pub diagnostics: Vec<Diagnostic>,
     /// The timeline.
-    #[ts(type = "DrawnTimeline", optional = nullable)]
+    #[ts(type = "TimelineJson | null", optional = nullable)]
     pub timeline: Option<SceneTimeline>,
     /// The name of each picture of the scene.
     pub pictures: Vec<String>,
@@ -180,6 +180,14 @@ pub struct LoadedVideo {
     pub look: SnapshotLook,
     /// The background of its pictures (`#RRGGBB`).
     pub background: String,
+}
+
+impl LoadedVideo {
+    /// The index of its last chapter: the number of its chapters, with no title card.
+    #[must_use]
+    pub fn last_chapter(&self) -> u32 {
+        self.names.len().saturating_sub(1) as u32
+    }
 }
 
 /// The findings of the rules.

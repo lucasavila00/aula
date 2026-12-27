@@ -33,6 +33,8 @@ export function watchThenAsk(stepNames: StepNames) {
   const objectsSun = sun(row.drawnSun.height, "orange").moveTo(row.drawnSun.getCenter());
   const screen = row.screen;
   const screenSun = sun(screen.sun.height, "orange").moveTo(screen.sun.getCenter());
+  // What a change of the Sun does not touch: the page, the plan and the storyboard, each with its name and its tick.
+  const kept = [row.items, row.names, ticks].flatMap((parts) => [...parts.slice(0, 2), ...parts.slice(3, 4)]);
   const glass = magnifier(1).moveTo([4.2, 0]);
   const recapTicks = marks(1);
   const y = -1.15;
@@ -72,13 +74,15 @@ export function watchThenAsk(stepNames: StepNames) {
       s.play(m.FadeIn(glass), { runTime: 0.4 });
       s.play(glass.animate.moveTo([6, 0]), { runTime: 0.9 });
       s.play(m.FadeOut(glass), m.FadeIn(...animationTick), { runTime: 0.5 });
-    },
-    updateLaptop: (s: m.Scene) => {
       const laptopSun = sun(computer.screen.sun.height, "orange").moveTo(computer.screen.sun.getCenter());
-      s.play(m.FadeOut(computer.screen.sun), m.FadeIn(laptopSun), { runTime: 1 });
+      s.play(m.FadeOut(computer.screen.sun), m.FadeIn(laptopSun), { runTime: 0.6 });
       computer.screen.picture.remove(computer.screen.sun).add(laptopSun);
     },
+    lightKeptSteps: (s: m.Scene) => {
+      s.play(s.camera.autoLight(kept));
+    },
     showSteps: (s: m.Scene) => {
+      s.play(m.Restore(s.camera.light), { runTime: 0.5 });
       s.play(m.FadeOut(computer), m.FadeOut(ask), ...ticks.map((tick) => m.FadeOut(tick)), { runTime: 0.6 });
       s.play(row.animate.shift([0, 0.4]), { runTime: 0.8 });
     },

@@ -12,6 +12,7 @@ import {
   type Setting,
   SETTINGS,
   type SettingStore,
+  RESOLUTIONS,
   SPEEDS,
   VIDEO,
   valueOf,
@@ -103,6 +104,7 @@ test("each setting has one key on every site of the origin, and a page of anothe
     speed: viewer(1.5),
     volume: viewer({ level: 0.5, muted: true }),
     mix: viewer({ ...MIX, underVoiceLu: 30 }),
+    resolution: viewer(0.5),
     mode: viewer("dark"),
   };
   keepChoice(origin, "narrator", picked.narrator);
@@ -112,6 +114,7 @@ test("each setting has one key on every site of the origin, and a page of anothe
   keepChoice(origin, "speed", picked.speed);
   keepChoice(origin, "volume", picked.volume);
   keepChoice(origin, "mix", picked.mix);
+  keepChoice(origin, "resolution", picked.resolution);
   keepChoice(origin, "mode", picked.mode);
   expect(readSettings(origin, spokenBy("en"))).toEqual(picked);
   expect([...origin.entries.keys()].toSorted()).toEqual(
@@ -159,6 +162,16 @@ test("the speed parser takes each speed of the menu, and nothing else; a value t
     expect({ text, ...read(SETTINGS.speed, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
+test("the resolution parser takes each size of the menu, and nothing else; a value that does not parse is Auto, and its key stays", () => {
+  for (const resolution of RESOLUTIONS)
+    expect(read(SETTINGS.resolution, JSON.stringify({ resolution }))).toEqual({
+      value: viewer(resolution),
+      kept: true,
+    });
+  for (const text of ["{bad", "0.5", '{"resolution":0.6}', '{"resolution":"0.5"}', "{}"])
+    expect({ text, ...read(SETTINGS.resolution, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
 test("the volume parser takes a level from 0 to 1 and the mute; another value is the video's value, and its key stays", () => {
   for (const volume of [
     { level: 0, muted: false },
@@ -173,7 +186,7 @@ test("the mix parser takes its shape, and ignores the fields that it does not kn
   const loud = { ...MIX, underVoiceLu: 18, ducksDb: { ...MIX.ducksDb, bass: 0 } };
   expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
   // The video's value of the mix is the catalog's mix.
-  expect(videoValues(null, "light", CATALOG, null).mix).toEqual(MIX);
+  expect(videoValues(null, "light", 1, CATALOG, null).mix).toEqual(MIX);
 });
 
 test("the mode parser takes light and dark; a value that does not parse is Auto, and its key stays", () => {
@@ -210,6 +223,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     speed: VIDEO,
     volume: VIDEO,
     mix: VIDEO,
+    resolution: VIDEO,
     mode: VIDEO,
   });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
@@ -239,6 +253,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     speed: viewer(1),
     volume: VIDEO,
     mix: VIDEO,
+    resolution: VIDEO,
     mode: viewer("dark"),
   });
   // The mix keeps its value as it is.
@@ -253,8 +268,8 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its captions (with their colours); the speed, the volume, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
-  expect(videoValues(null, "light", CATALOG, null)).toEqual({
+test("the video's value comes from the theme of the video: its captions (with their colours); the speed, the volume, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the resolution's is the size of Auto; the mode's is the browser's mode", () => {
+  expect(videoValues(null, "light", 1, CATALOG, null)).toEqual({
     narrator: "",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
@@ -262,12 +277,13 @@ test("the video's value comes from the theme of the video: its captions (with th
     speed: 1,
     volume: { level: 1, muted: false },
     mix: MIX,
+    resolution: 1,
     mode: "light",
   });
   const theme = {
     captions: { on: false, size: "large", colors: "yellow-on-dark" },
   } as const;
-  expect(videoValues(theme, "dark", CATALOG, "phonon/maeve")).toEqual({
+  expect(videoValues(theme, "dark", 0.5, CATALOG, "phonon/maeve")).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",
@@ -275,14 +291,17 @@ test("the video's value comes from the theme of the video: its captions (with th
     speed: 1,
     volume: { level: 1, muted: false },
     mix: MIX,
+    resolution: 0.5,
     mode: "dark",
   });
   // The value of a setting: the viewer's value, else the video's value.
-  expect(valueOf(VIDEO, videoValues(theme, "dark", CATALOG, null).captions)).toEqual({ on: false, size: "large" });
-  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", CATALOG, null).captions)).toEqual({
-    on: true,
-    size: "small",
-  });
+  expect(valueOf(VIDEO, videoValues(theme, "dark", 0.5, CATALOG, null).captions)).toEqual({ on: false, size: "large" });
+  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", 0.5, CATALOG, null).captions)).toEqual(
+    {
+      on: true,
+      size: "small",
+    },
+  );
 });
 
 test("an error of the storage goes up", () => {

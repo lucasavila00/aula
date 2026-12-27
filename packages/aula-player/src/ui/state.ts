@@ -19,6 +19,8 @@ import {
   MENU_OPTIONS,
   MENU_ROWS,
   type MenuRowId,
+  type Resolution,
+  RESOLUTION_OPTIONS,
   type SettingName,
   SETTINGS_DEFAULTS,
   type SettingValues,
@@ -158,8 +160,11 @@ type ModeId = `mode:${PageMode}`;
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
 
+/** An item of the Resolution submenu that sets the size of the picture. */
+type ResolutionId = `resolution:${Resolution}`;
+
 /** The item of a submenu that sets its setting to Auto: "Auto: the video's value" (for the mode,
- * "Auto: the browser's mode"). */
+ * "Auto: the browser's mode", and for the resolution, "Auto: for this computer"). */
 type ResetId = `reset:${SettingRow}`;
 
 /** A number field of the Music submenu (#1115): an input in the markup. */
@@ -184,6 +189,7 @@ export type ItemId =
   | WordsId
   | SpeedId
   | FieldId
+  | ResolutionId
   | ModeId;
 
 /** True when `id` is a row of the menu. */
@@ -222,6 +228,7 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
     "mix:delay",
     "mix:release",
   ],
+  resolution: ["back:resolution", "reset:resolution", ...optionItems("resolution")],
   mode: ["back:mode", "reset:mode", ...optionItems("mode")],
 };
 
@@ -277,6 +284,9 @@ const SPEED_PICKS = new Map(SPEED_OPTIONS.map((option) => [option.id, option.val
 /** True when `item` is an item of the Speed submenu. */
 const isSpeedId = (item: ItemId): item is SpeedId => SPEED_OPTIONS.some((option) => option.id === item);
 
+/** The size of the picture of each item of the Resolution submenu. */
+const RESOLUTION_PICKS = new Map<ItemId, Resolution>(RESOLUTION_OPTIONS.map(({ id, value }) => [id, value]));
+
 /** The captions after a click on each item of the Captions submenu: a pick of a size shows them. */
 const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
   "show:on": ({ size }) => ({ on: true, size }),
@@ -298,6 +308,7 @@ export const ITEMS: readonly ItemId[] = [
   ...PANELS.words,
   ...PANELS.speed,
   ...PANELS.mix,
+  ...PANELS.resolution,
   ...PANELS.mode,
 ];
 
@@ -342,6 +353,8 @@ export type UiEvent =
   // The app.
   /** The mode of the browser or of the host (src/page-mode.ts), at the start and at each change. */
   | { type: "scheme"; mode: PageMode }
+  /** The size of the picture that the player chose for this computer (src/render/resolution.ts), at each change. */
+  | { type: "auto resolution"; resolution: Resolution }
   /** The voices of the video that opens, and the kept choice of one of them. */
   | { type: "offer narrators"; offered: Offered; narrator: Choice<string> }
   /** The kept settings, read one time at the start. */
@@ -445,9 +458,10 @@ export function start(
       speed: VIDEO,
       volume: VIDEO,
       mix: VIDEO,
+      resolution: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, null),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, SETTINGS_DEFAULTS.resolution, catalog, null),
     language,
     offered: null,
     hostMode,
@@ -544,7 +558,7 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
 });
 
 /** The settings that a submenu changes, and the volume. */
-type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mix" | "mode";
+type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mix" | "resolution" | "mode";
 
 /** The effect of a change of each of these settings, after it is kept: the player plays at a new
  * speed or volume, and the music at a new mix. */
@@ -555,6 +569,7 @@ const AFTER: Record<Changed, readonly UiEffect[]> = {
   speed: [{ kind: "speed" }],
   volume: [{ kind: "volume" }],
   mix: [{ kind: "mix" }],
+  resolution: [],
   mode: [],
 };
 
@@ -615,6 +630,7 @@ const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   words: (state) => (setting(state, "captionWords") ? "words:on" : "words:off"),
   speed: (state) => `speed:${setting(state, "speed")}`,
   mix: () => "mix:level",
+  resolution: (state) => `resolution:${setting(state, "resolution")}`,
   mode: (state) => `mode:${setting(state, "mode")}`,
   advanced: () => "words",
 };
@@ -630,6 +646,7 @@ const PARENT: Record<Row, Panel> = {
   words: "advanced",
   colors: "advanced",
   mix: "advanced",
+  resolution: "advanced",
   mode: "advanced",
 };
 
@@ -680,6 +697,8 @@ function menuClick(state: UiState, item: ItemId): Step {
   if (isField(item)) return same(state);
   const speed = isSpeedId(item) ? SPEED_PICKS.get(item) : undefined;
   if (speed != null) return change(state, "speed", viewer(speed));
+  const resolution = RESOLUTION_PICKS.get(item);
+  if (resolution != null) return change(state, "resolution", viewer(resolution));
   switch (item) {
     case "narrator":
       return same({ ...state, menu: closedMenu(state), dialog: true });
@@ -690,6 +709,7 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "words":
     case "speed":
     case "mix":
+    case "resolution":
     case "mode":
     case "advanced":
       return submenu(state, item);
@@ -703,6 +723,8 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "speed");
     case "back:mix":
       return back(state, "mix");
+    case "back:resolution":
+      return back(state, "resolution");
     case "back:mode":
       return back(state, "mode");
     case "back:advanced":
@@ -727,6 +749,8 @@ function menuClick(state: UiState, item: ItemId): Step {
       return change(state, "speed", VIDEO);
     case "reset:mix":
       return change(state, "mix", VIDEO);
+    case "reset:resolution":
+      return change(state, "resolution", VIDEO);
     case "reset:mode":
       return change(state, "mode", VIDEO);
     case "mode:light":
@@ -890,6 +914,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
       });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
+    case "auto resolution":
+      return same({ ...state, videoValues: { ...state.videoValues, resolution: event.resolution } });
     case "video":
       // A video whose times did not come keeps the video's values of the last one.
       return same({
@@ -898,7 +924,13 @@ export function reduce(state: UiState, event: UiEvent): Step {
         videoValues:
           event.theme == null
             ? state.videoValues
-            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.offered?.initial),
+            : videoValues(
+                event.theme,
+                state.videoValues.mode,
+                state.videoValues.resolution,
+                state.catalog,
+                state.offered?.initial,
+              ),
         video: { name: event.name, theme: event.theme },
       });
     case "toast expired":

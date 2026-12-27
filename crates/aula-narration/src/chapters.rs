@@ -1,6 +1,5 @@
 //! The work on the chapters of a video, one step at a time. A step takes data and gives data, so any isolate can do it.
 
-use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -76,14 +75,10 @@ pub struct ChapterRead {
 /// The chapters of a video to check: they are read and run in order with no clock, and then drawn on the predicted times of
 /// their narration.
 #[derive(Clone, Debug)]
-pub struct ChapterCheck {
-    /// The id of the video.
-    pub video: String,
-    /// The language of its narration.
-    pub language: NarrationLanguage,
-    /// Its text with no chapter.
+pub struct ChaptersToCheck {
+    /// The text of the video with no chapter.
     pub text: VideoText,
-    /// The number of its chapters, with no title card.
+    /// The number of chapters of the video, with no title card.
     pub count: u32,
     /// The chapters to check.
     pub chapters: Vec<u32>,

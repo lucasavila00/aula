@@ -47,7 +47,7 @@ test.afterAll(async () => {
 const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
 const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
 // The chapter on show: the canvas of the stage names it.
-const shownIndex = () => page.locator(".stage > canvas:not([hidden])").getAttribute("data-index").then(Number);
+const shownIndex = () => page.locator(".stage > canvas.frame:not([hidden])").getAttribute("data-index").then(Number);
 const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");
 
 test("one click plays; a seek into a chapter with no speech speaks and plays it", async () => {

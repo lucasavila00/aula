@@ -50,6 +50,14 @@ export type Speed = (typeof SPEEDS)[number];
 /** True when `speed` is one of the speeds of the player. */
 const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known === speed);
 
+/** The sizes of the picture while the video plays, as a share of the width and of the height of the stage. */
+export const RESOLUTIONS = [1, 0.75, 0.5, 0.25] as const;
+export type Resolution = (typeof RESOLUTIONS)[number];
+
+/** True when `resolution` is one of the sizes of the picture. */
+const isResolution = (resolution: number): resolution is Resolution =>
+  RESOLUTIONS.some((known) => known === resolution);
+
 /** The value of each setting. */
 export interface SettingValues {
   narrator: string;
@@ -61,6 +69,9 @@ export interface SettingValues {
   speed: Speed;
   volume: KeptVolume;
   mix: MusicMix;
+  /** The size of the picture while the video plays. Its "video's value" is the size that the player chooses for this
+   * computer (src/render/resolution.ts): Auto. */
+  resolution: Resolution;
   /** The mode of the page (#1214). Its "video's value" is the browser's (`prefers-color-scheme`):
    * Auto. */
   mode: PageMode;
@@ -126,6 +137,7 @@ const times =
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
  *   (#1115). A distance or a time under 0 is not valid here.
+ * - `aula.resolution`: `{ "resolution": 0.5 }`: one of `RESOLUTIONS`. No key is Auto: the player chooses the size.
  * - `aula.mode`: `{ "mode": "dark" }` (#1214). No key is Auto: the browser's mode. */
 export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
@@ -184,6 +196,16 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (mix) => mix,
     parse: times(Parsers.BedMix),
   },
+  resolution: {
+    key: "aula.resolution",
+    keep: (resolution) => ({ resolution }),
+    parse: (value) => {
+      const parsed = Parsers.KeptResolution.safeParse(value);
+      return parsed.success && isResolution(parsed.data.resolution)
+        ? { success: true, data: parsed.data.resolution }
+        : { success: false };
+    },
+  },
   mode: {
     key: MODE_KEY,
     keep: (mode) => ({ mode }),
@@ -201,20 +223,29 @@ export const SETTINGS_DEFAULTS = {
   captionWords: false,
   speed: 1,
   volume: { level: 1, muted: false },
+  resolution: 1,
   mode: "light",
-} satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mode">;
+} satisfies Omit<SettingValues, "narrator" | "mix">;
 
 /** An option of a setting in the menu: the id of its item, and the value that it picks. Its text is in the
- * strings of the language, under its id. The text of a speed is the same in each language, so its option has it. */
+ * strings of the language, under its id. The text of a speed or a resolution is the same in each language, so its option
+ * has it. */
 export type MenuOption<T> =
   | { id: keyof UiStrings["menu"]["options"]; value: T }
-  | { id: `speed:${Speed}`; value: T; label: string };
+  | { id: `speed:${Speed}` | `resolution:${Resolution}`; value: T; label: string };
 
 /** The option of each speed in the Speed submenu: "1×", "1.25×". */
 export const SPEED_OPTIONS: readonly Extract<MenuOption<Speed>, { label: string }>[] = SPEEDS.map((speed) => ({
   id: `speed:${speed}`,
   value: speed,
   label: `${speed}×`,
+}));
+
+/** The option of each size of the picture in the Resolution submenu: "100%", "75%". */
+export const RESOLUTION_OPTIONS = RESOLUTIONS.map((resolution) => ({
+  id: `resolution:${resolution}` as const,
+  value: resolution,
+  label: `${100 * resolution}%`,
 }));
 
 /** A row of the settings menu: the panel that holds it, and the setting that it shows (none for the
@@ -236,6 +267,7 @@ export const MENU_ROWS = {
   words: { panel: "advanced", setting: "captionWords" },
   colors: { panel: "advanced", setting: "captionColors" },
   mix: { panel: "advanced", setting: "mix" },
+  resolution: { panel: "advanced", setting: "resolution" },
   mode: { panel: "advanced", setting: "mode" },
 } as const satisfies Record<string, MenuRow>;
 
@@ -269,6 +301,7 @@ export const MENU_OPTIONS = {
     ],
   ],
   speed: [SPEED_OPTIONS],
+  resolution: [RESOLUTION_OPTIONS],
   mode: [
     [
       { id: "mode:light", value: "light" },
@@ -280,6 +313,7 @@ export const MENU_OPTIONS = {
   colors: readonly [readonly MenuOption<CaptionColors>[]];
   words: readonly [readonly MenuOption<boolean>[]];
   speed: readonly [readonly MenuOption<Speed>[]];
+  resolution: readonly [readonly MenuOption<Resolution>[]];
   mode: readonly [readonly MenuOption<PageMode>[]];
 };
 
@@ -298,10 +332,11 @@ const NO_MIX: MusicMix = {
 /** The video's value of each setting: the field of `theme` and the catalog's `mix`, or the default of the
  * setting (the captions, and each setting before the build loads the video). The narrator is `initial`, the
  * initial voice of this video ("" before its voices are known). The mode's is `scheme`, the browser's mode
- * (Auto). */
+ * (Auto), and the resolution's is `resolution`, the size that the player chose. */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: PageMode,
+  resolution: Resolution,
   catalog: NarrationCatalog | null | undefined,
   initial: string | null | undefined,
 ): SettingValues => ({
@@ -312,6 +347,7 @@ export const videoValues = (
   speed: SETTINGS_DEFAULTS.speed,
   volume: SETTINGS_DEFAULTS.volume,
   mix: catalog?.mix ?? NO_MIX,
+  resolution,
   mode: scheme,
 });
 
@@ -343,6 +379,7 @@ export const readSettings = (store: SettingStore, voices: readonly string[]): Ch
   speed: readSetting(store, SETTINGS.speed, voices),
   volume: readSetting(store, SETTINGS.volume, voices),
   mix: readSetting(store, SETTINGS.mix, voices),
+  resolution: readSetting(store, SETTINGS.resolution, voices),
   mode: readSetting(store, SETTINGS.mode, voices),
 });
 

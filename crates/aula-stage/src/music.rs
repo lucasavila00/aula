@@ -100,7 +100,7 @@
 //! is the same as the filter on the sum, and the ducks stay exact curves.
 //!
 //! With the library v0.1.0 of aula-ost, the full bed is about 10 LU louder with no duck than under
-//! speech (`packages/dev-scripts/test/music-level.test.ts` measures both).
+//! speech (`crates/aula-narration/tests/with_models/music.rs` measures both).
 //!
 //! `Fade`: the first chapter fades in over [`FADE_IN`] seconds. The last chapter fades out over
 //! [`FADE_OUT`] seconds, and the fade starts after the last word: when the chapter has less than

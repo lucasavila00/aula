@@ -87,7 +87,7 @@ const itemOf = (element: Element | null | undefined): ItemId | null | undefined 
 };
 
 /** True or false when the item `item` is a radio item of a submenu (the Captions, the Caption
- * colours, the Highlight spoken word, the Speed, the Appearance) and is
+ * colours, the Highlight spoken word, the Speed, the Resolution, the Appearance) and is
  * checked in `state`; null for the other items. */
 const checked = (state: UiState, item: ItemId): boolean | null | undefined => {
   const captions = setting(state, "captions");
@@ -99,6 +99,7 @@ const checked = (state: UiState, item: ItemId): boolean | null | undefined => {
   if (item.startsWith("colors:")) return item === `colors:${setting(state, "captionColors")}`;
   if (item === "words:on") return setting(state, "captionWords");
   if (item === "words:off") return !setting(state, "captionWords");
+  if (item.startsWith("resolution:")) return item === `resolution:${setting(state, "resolution")}`;
   if (item.startsWith("mode:")) return item === `mode:${setting(state, "mode")}`;
   return null;
 };
@@ -123,6 +124,7 @@ const texts = (strings: UiStrings, state: UiState): { [K in MenuSetting]: (value
   captionWords: (on) => valueLabel(strings, MENU_OPTIONS.words[0], on),
   speed: (speed) => valueLabel(strings, MENU_OPTIONS.speed[0], speed),
   mix: (value) => mixText(strings, value),
+  resolution: (resolution) => valueLabel(strings, MENU_OPTIONS.resolution[0], resolution),
   mode: (mode) => valueLabel(strings, MENU_OPTIONS.mode[0], mode),
 });
 
@@ -233,7 +235,12 @@ function Note({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
   );
 }
 
-/** The reset ("Auto: …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214);
+/** The text of the reset row of the submenu `id`. */
+const resetText = (id: MenuRowId, { menu }: UiStrings): string =>
+  id === "mode" ? menu.resetBrowser : id === "resolution" ? menu.resetComputer : menu.resetVideo;
+
+/** The reset ("Auto: …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214), and the resolution's is
+ * the size that the player chose for this computer;
  * each other setting's Auto is the video's value. */
 function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
@@ -241,9 +248,7 @@ function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings:
   const shown = videoText(state, entry.setting, strings);
   return (
     <button type="button" role="menuitem" tabIndex={-1} className={MENU_BUTTON} data-item={`reset:${id}`}>
-      {id === "mode"
-        ? fill(strings.menu.resetBrowser, { value: shown })
-        : fill(strings.menu.resetVideo, { value: shown })}
+      {fill(resetText(id, strings), { value: shown })}
     </button>
   );
 }
