@@ -75,7 +75,10 @@ test("the command writes only in its folders", LIMITS, async () => {
   const outside = made.at("outside.png");
   const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
   const drawn = await made.run("sandbox", ["draw", outside], made.cwd, code);
-  expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("the path is outside the folders of the run") });
+  expect(drawn).toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining("the path is outside the folders of the run"),
+  });
   await expect(fs.access(outside)).rejects.toThrow("ENOENT");
 });
 

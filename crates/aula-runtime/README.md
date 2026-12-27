@@ -37,8 +37,7 @@ let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
 ### What the code can use
 
 The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
-`TextDecoder` (UTF-8 and UTF-16), `URL` (read-only), `performance.now`, `setTimeout`,
-`clearTimeout`, `queueMicrotask`, `crypto.getRandomValues` and `crypto.subtle.digest` (SHA-256). An
+`TextDecoder` (only UTF-8), `URL` (only `href`), `setTimeout`, `clearTimeout` and `queueMicrotask`. An
 import finds only the modules of the caller and those of the open project: any other import is an error that names it.
 
 A module is the only code: `eval` and `new Function` throw an error. There is no `SharedArrayBuffer` and no `Atomics`.
