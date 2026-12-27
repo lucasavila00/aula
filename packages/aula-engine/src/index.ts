@@ -72,4 +72,81 @@ export {
 export { getTexMemoized, texClientOf } from "./tex.ts";
 export { estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
-export type * from "./types.ts";
+
+// The types that other packages of this repository import. The build of `@beff/aula` exports all the types.
+export type { Asset, AssetPlace, AssetUse, ResolvedAsset } from "./asset.ts";
+export type { Either } from "./errors.ts";
+export type { Listing, Playlist, Video } from "./site.ts";
+export type {
+  ArrowFact,
+  CameraEffect,
+  CameraEffectChange,
+  CameraFact,
+  CapStyle,
+  CaptionBlock,
+  ChapterText,
+  ClipFile,
+  Color,
+  Diagnostic,
+  DrawnTimeline,
+  FaceStyle,
+  FontDefaults,
+  GraphLayout,
+  JointType,
+  LoadedFont,
+  Location,
+  Narration,
+  NumberSettings,
+  Pace,
+  ParagraphText,
+  PictureFact,
+  Point,
+  Rate,
+  RateName,
+  RawAnimation,
+  RawChapter,
+  RawMobject,
+  RawTracker,
+  Rect,
+  RegionFact,
+  Result,
+  RoleFont,
+  SayPart,
+  SceneFile,
+  SceneLayer,
+  SceneWeight,
+  StageFacts,
+  TextFact,
+  TextRole,
+  TextSlant,
+  Time,
+  TimedMove,
+  TimedParagraph,
+  TimedVideo,
+  VideoChapter,
+  ViewName,
+} from "./generated/component-types.ts";
+export type { Lexicon, Reading } from "./lexicon.ts";
+export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
+export type { CoreModule, EngineClient } from "./load.ts";
+export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability } from "./files.ts";
+export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
+export type {
+  ChapterDrawn,
+  ListedProject,
+  LoadStep,
+  LoadedVideo,
+  PreviewDrawn,
+  ProjectFacts,
+  ProjectStep,
+  RuleFindings,
+  RulesStep,
+  SceneDrawn,
+  ThumbnailDrawn,
+} from "./generated/check.ts";
+export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
+export type { BedMix, HostedFile, NarrationLanguage, SiteList } from "./generated/site.ts";
+export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
+export type { VideoPiece } from "./saved-video.ts";
+export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
+export type { TexCapability, TexClient } from "./tex.ts";

@@ -34,7 +34,7 @@ import { TextMacrosConfiguration } from "mathjax-full/js/input/tex/textmacros/Te
 import { UpgreekConfiguration } from "mathjax-full/js/input/tex/upgreek/UpgreekConfiguration.js";
 
 /** The function that draws formulas: its name starts each error. */
-export type Formula = "MathTex" | "Tex";
+type Formula = "MathTex" | "Tex";
 
 /** The TeX packages that MathTex and Tex know. */
 const PACKAGES: readonly string[] = [

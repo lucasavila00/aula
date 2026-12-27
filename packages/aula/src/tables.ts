@@ -97,7 +97,7 @@ export interface TableOptions {
 }
 
 /** What Table keeps besides its node. */
-export interface TableParts {
+interface TableParts {
   mobTable: Mobject[][];
   elements: Mobject;
   elementsWithoutLabels: Mobject;

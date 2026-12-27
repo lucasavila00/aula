@@ -143,7 +143,7 @@ export type Report = (finding: {
 }) => void;
 
 /** The hooks of a rule. Each is optional: a rule gives only the hooks that it needs. */
-export interface Hooks {
+interface Hooks {
   /** The order pass (`aula check`), no clock: after each animation, with the stage at its end. */
   play?: ((stage: Stage, report: Report) => void) | null | undefined;
   /** The order pass: after the last move of each paragraph. */
@@ -170,7 +170,7 @@ export type RuleSeverity = "off" | "warn" | "error";
 export type NoOptions = { readonly [option: string]: never };
 
 /** The options of the rule `R`, as its definition declares them. */
-export type OptionsOf<R> = R extends Rule<infer Options> ? Options : never;
+type OptionsOf<R> = R extends Rule<infer Options> ? Options : never;
 
 /** The setting of one rule in a theme part: a severity, or `[severity, options]` (an option left
  * out keeps its default). */
