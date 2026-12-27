@@ -44,10 +44,10 @@ use crate::answer::Failure;
 use crate::comments::{CommentText, Named, NewComment, paragraph, voice_of};
 use crate::exports::Options;
 use crate::git::remote;
+use crate::grants::{DOWNLOAD, download_url};
 use crate::levels::Allowed;
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
-use crate::pages::downloads::download_href;
 use crate::pages::video::VideoAt;
 use crate::pages::view::Passed;
 use crate::paging::page;
@@ -875,28 +875,33 @@ impl Tools {
         let title = self.server.title_of(&export).await?;
         let of =
             format!("the file {id} (\"{title}\", {}, {})", export.version, export.options.text());
-        let again = format!(
-            "For its state, call export after about 30 seconds with only the address {} and the id {id}.",
-            project.address
+        let call = format!("call export with only the address {} and the id {id}", project.address);
+        let again = format!("For its state, {call}, after about 30 seconds.");
+        let new = format!(
+            "For a new file, call export with the address {}, the video {}, the commit {} and the same options, and no id.",
+            project.address, export.video, export.commit
         );
-        let link =
-            format!("{}{}", self.server.settings.app_url.url, download_href(&project.address, id));
         Ok(match self.server.state_of(project, &export).await? {
             DownloadState::Waits { place } => {
-                Ok(format!("waits: {of} has the place {place} in the queue. {again}\n{link}"))
+                Ok(format!("waits: {of} has the place {place} in the queue. {again}"))
             }
             DownloadState::Runs { percent } => {
                 let percent = percent.unwrap_or_default();
-                Ok(format!("runs, {percent}%: {of}. {again}\n{link}"))
+                Ok(format!("runs, {percent}%: {of}. {again}"))
             }
-            DownloadState::Ready { size, until, .. } => Ok(format!(
-                "ready, {size}: {of}. Give the person this link. They sign in and download the file, until {} UTC.\n{link}",
-                until.replace('T', " ").get(..16).unwrap_or(&until)
-            )),
-            DownloadState::Expired => Err(format!(
-                "expired: {of} is not there any more. For a new one, call export with the video and no id."
-            )),
-            DownloadState::Failed { error } => Err(format!("failed: {of}: {error}")),
+            DownloadState::Ready { size, until, .. } => {
+                let link = download_url(&self.server, &export.id, Utc::now() + DOWNLOAD)?;
+                let until = until.replace('T', " ");
+                Ok(format!(
+                    "ready, {size}: {of}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, {call}: the file is there until {} UTC.\n{link}",
+                    DOWNLOAD.num_minutes(),
+                    until.get(..16).unwrap_or(&until)
+                ))
+            }
+            DownloadState::Expired => Err(format!("expired: {of} is not there any more. {new}")),
+            DownloadState::Failed { error } => {
+                Err(format!("failed: {of}: {}. {new}", error.trim_end_matches('.')))
+            }
         })
     }
 

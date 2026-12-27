@@ -101,6 +101,7 @@ impl Routes {
             CDN_FILE: endpoint_handler(cdn::file),
             RAW_CODE: endpoint_handler(code::raw),
             DOWNLOAD: endpoint_handler(downloads::file),
+            DOWNLOAD_LINK: endpoint_handler(downloads::file_of_link),
             BUILD_LOG: endpoint_handler(build_log::lines),
             RAW_BUILD_LOG: endpoint_handler(build_log::raw),
             LOGIN: endpoint_handler(session::login),
@@ -270,6 +271,7 @@ impl Lets<who::CredentialHolder> for WebApp {
             Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
             | Credential::CardToken
+            | Credential::DownloadToken
             | Credential::NarrationUrl
             | Credential::Bearer
             | Credential::ClientSecret

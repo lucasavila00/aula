@@ -1,8 +1,8 @@
 //! The Downloads tab of a project: the MP4 files that people asked for, and the download of a file.
 
 use aula_cloud_contract::{
-    DOWNLOAD, DOWNLOADS, DownloadAction, DownloadPath, DownloadRow, DownloadState, DownloadsProps,
-    DownloadsQuery, ProjectPath, ShowDownloads,
+    DOWNLOAD, DOWNLOADS, DownloadAction, DownloadLinkPath, DownloadPath, DownloadRow,
+    DownloadsProps, DownloadsQuery, ProjectPath, ShowDownloads,
 };
 use aula_cloud_store::activity::{Actor, platform};
 use aula_cloud_store::exports::ExportId;
@@ -10,20 +10,25 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Project};
 use aula_inertia::{Reply, Request, failure, page_at, redirect};
 use axum::extract;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use super::WebApp;
 use super::actions::page_of;
 use super::view::{View, head, missing, path_of, relative_time};
-use crate::answer::Failure;
+use crate::answer::{Failure, text};
 use crate::exports::Export;
-use crate::media::{body, put};
+use crate::grants::{self, Download};
+use crate::media::{put, ranged};
 use crate::server::Server;
 
 /// How many files the page looks for at the same time.
 const AT_ONCE: usize = 16;
+/// What a person reads when the link of an agent worked before.
+const ENDED: &str = "This link is no longer valid. Ask for a new one in the chat.";
+/// What a person reads when a part of the link of an agent is not there.
+const NOT_VALID: &str = "This link is not valid. Ask for a new one in the chat.";
 
 /// The link of an MP4 file.
 pub fn file_href(address: &Address, id: &ExportId) -> String {
@@ -141,7 +146,7 @@ pub async fn move_to_top(
     Ok(redirect(back))
 }
 
-/// The bytes of an MP4 file. Each download gets a row in the activity.
+/// The bytes of an MP4 file, for a person who is signed in. Each download gets a row in the activity.
 pub async fn file(
     app: WebApp,
     view: View,
@@ -149,35 +154,64 @@ pub async fn file(
     path: DownloadPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
-    app.answer_of(&parts, file_of(&view, &path).await).await
+    app.answer_of(&parts, file_of(&view, &parts.headers, &path).await).await
 }
 
-async fn file_of(view: &View, path: &DownloadPath) -> Result<Response, Reply> {
+async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Result<Response, Reply> {
     let project = view.project(&path.address).await?;
     let export = found(view, &project, &path.file).await?;
+    if export.made.is_none() {
+        return Err(missing("this file is not ready"));
+    }
     let server = &view.server;
-    let object = match server.state_of(&project, &export).await? {
-        DownloadState::Ready { .. } => {
-            server.store.bucket.get(&export.id.file(), None).await.map_err(Failure::from)?
-        }
-        DownloadState::Expired => None,
-        DownloadState::Waits { .. } | DownloadState::Runs { .. } | DownloadState::Failed { .. } => {
-            return Err(missing("this file is not ready"));
-        }
-    };
-    let object = object
+    let (answer, size) = film(server, headers, &export)
+        .await?
         .ok_or_else(|| missing("this file is expired: ask your agent to export the video again"))?;
-    let by = Actor::web(&view.person.id);
-    let size = i64::try_from(object.size).map_err(Failure::from)?;
-    server.record_download(&project, &export, size, by).await?;
-    let mut answer = body(object);
+    // The other parts of a download, and a file that the browser has, are not one more download.
+    if answer.status() == StatusCode::OK {
+        server.record_download(&project, &export, size, Actor::web(&view.person.id)).await?;
+    }
+    Ok(answer)
+}
+
+/// The bytes of an MP4 file, for anyone with the link that an agent gave.
+pub async fn file_of_link(
+    app: WebApp,
+    (): (),
+    request: extract::Request,
+    DownloadLinkPath { token }: DownloadLinkPath,
+) -> Result<Response, Failure> {
+    let (parts, _) = request.into_parts();
+    let server = &app.server;
+    let export = match grants::download(server, &token)? {
+        Download::File(id) => server.export_of(&id).await?,
+        Download::Ended => None,
+        Download::Unknown => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
+    };
+    let film = match export {
+        Some(export) => film(server, &parts.headers, &export).await?,
+        None => None,
+    };
+    Ok(film.map_or_else(|| text(StatusCode::GONE, ENDED), |(answer, _)| answer))
+}
+
+/// The answer with the file of `export`, or with the part of it that the request asks for, and the size of the file. `None`: the
+/// file is expired.
+async fn film(
+    server: &Server,
+    headers: &HeaderMap,
+    export: &Export,
+) -> Result<Option<(Response, i64)>, Failure> {
+    let Some((size, _)) = server.ready(export).await? else { return Ok(None) };
+    let (bucket, file) = (&server.store.bucket, export.id.file());
+    let mut answer = ranged(bucket, headers, &file, &file, size.try_into()?).await?;
     let name = format!("attachment; filename=\"{}.mp4\"", export.video);
     put(
         &mut answer,
         [
             (header::CONTENT_TYPE, HeaderValue::from_static("video/mp4")),
-            (header::CONTENT_DISPOSITION, HeaderValue::from_str(&name).map_err(Failure::from)?),
+            (header::CONTENT_DISPOSITION, HeaderValue::from_str(&name)?),
         ],
     );
-    Ok(answer)
+    Ok(Some((answer, size)))
 }

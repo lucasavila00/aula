@@ -158,6 +158,7 @@ impl Examples<'_> {
             Name::DOWNLOAD => {
                 endpoint!(DOWNLOAD, DownloadPath { address, file: self.film.to_owned() })
             }
+            Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { token }),
             Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1 }),
             Name::RAW_BUILD_LOG => {
                 endpoint!(RAW_BUILD_LOG, BuildPath { address, commit, n: 1 })
@@ -262,7 +263,9 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
         Who::CredentialHolder(Credential::LinkId) => [open(public); 3],
         Who::CredentialHolder(Credential::Session) => [NO, passed, passed],
         Who::CredentialHolder(Credential::CardToken) => [NO; 3],
-        Who::CredentialHolder(Credential::NarrationUrl) => [StatusCode::NOT_FOUND; 3],
+        Who::CredentialHolder(Credential::NarrationUrl | Credential::DownloadToken) => {
+            [StatusCode::NOT_FOUND; 3]
+        }
         Who::CredentialHolder(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
         // Git reads the refusal in the body.
         Who::CredentialHolder(Credential::GitToken) => [StatusCode::OK; 3],

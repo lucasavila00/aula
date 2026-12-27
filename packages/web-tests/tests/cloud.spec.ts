@@ -3000,9 +3000,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const small = { address: "onboarding", video: "two-columns-short", height: 720, fps: 30 };
     const answer = await tool(bearer, "export", small);
     expect(answer.refused, answer.text).toBe(false);
-    const link = answer.text.split("\n").at(-1) ?? "";
-    const id = new URL(link).searchParams.get("file");
-    await page.goto(link);
+    const id = /^\w.*: the file (\S+) /.exec(answer.text)?.[1] ?? "";
+    await page.goto(`${APP}/projects/onboarding/downloads?file=${id}`);
     const row = page.getByRole("row", { name: /Your First Week/ });
     // The page loads its rows again while the work runs.
     await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
@@ -3012,6 +3011,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(row).toContainText("alice@example.com's agent");
     const state = await tool(bearer, "export", { address: "onboarding", id });
     expect(state.text).toMatch(/^ready, /);
+    // The link of the agent needs no sign-in: this request has no cookie.
+    const film = await fetch(state.text.split("\n").at(-1) ?? "");
+    expect(film.status).toBe(200);
+    expect(film.headers.get("content-disposition")).toBe('attachment; filename="two-columns-short.mp4"');
+    const linked = join(temp.path, `${id}.mp4`);
+    await writeFile(linked, Buffer.from(await film.arrayBuffer()));
+    expect(streamsOf(linked)).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
     const downloads = page.waitForEvent("download");
     await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
     const download = await downloads;
