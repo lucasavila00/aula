@@ -110,9 +110,11 @@ A cue is a [`BuildCue`](../../crates/aula-contract/src/lib.rs). A speech that th
 The hash is the SHA-256, in lowercase hexadecimal, of the serde JSON of `key`. The bytes are important here: the fields are in the order of the type, with no space between them. This is also the canonical JSON of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785). For example:
 
 ```text
-{"cache":3,"language":"en","sentence":{"plain":"A bank owes deposits.","words":["A","bank","owes","deposits."]},"voice":"aula/george"}
-e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3
+{"language":"en","sentence":{"plain":"A bank owes deposits.","words":["A","bank","owes","deposits."]},"version":"11","voice":"aula/george"}
+f14edf2294599658bf0e35cc995182994c7e41c1bbc0caf033fb150f2e92b5b5
 ```
+
+`version` is the version of the voice. For a voice of aula, `BuildBuilt.versions` has it. For each other voice, [the list of the speech server](speech-server.md#the-voices) has it.
 
 The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
@@ -126,14 +128,14 @@ The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with
 aula narrate missing.json out --narrator-url http://narration --cloud <origin>
 ```
 
-The CLI checks every requested hash. The [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
+The CLI checks every requested hash. The [family of the voice](voices.md#the-voice-id) gives what it does then:
 
 | Voice | What the CLI does |
 | --- | --- |
 | The live voice of the language | It speaks the sentence itself. |
 | Each other voice | It asks the host for the speech of each sentence, and adds the word times. |
 
-For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
+For the speech of a sentence, the CLI sends [`POST /speech`](speech-server.md#the-speech) at the base URL of `--narrator-url`. The text of the sentence is its `plain`. The host sends the request to its speech server, and gives the answer back with no change. It can refuse a sentence that is not in the array with `403`.
 
 The CLI writes one speech to `out/<hash>` for each entry. It writes the file under another name and then moves it, so a file with the name `<hash>` is complete. The host can store it while the command runs, and also when the command fails. A failed command or a missing output fails the build.
 
@@ -158,7 +160,7 @@ aula mix <speech> <out> --isolation sandbox --cloud <origin>
 
 | Argument | Meaning |
 | --- | --- |
-| `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the videos by each prebuilt voice of its video: `<speech>/<hash>` |
+| `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the videos by each prebuilt voice of its video: `<speech>/<hash>`. When a voice is not of aula, the folder also has `voices.json`, the list of the speech server ([`ServerVoices`](speech-server.md#the-voices)) |
 | `<out>` | The folder where the command writes the files below |
 
 The command runs the code of the videos, so it needs [the sandbox](#the-sandbox). The two folders are in the project, because the code reaches no other folder of the host. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a project that `aula build` accepted.

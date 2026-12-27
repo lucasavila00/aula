@@ -58,11 +58,10 @@ pub async fn make(
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
-    speech::check(&site.metadata, server.settings.video_language)
-        .map_err(|error| Failure::check(vec![error]))?;
+    let voices = speech::voices(server, &site.metadata).await?;
     check_links(&site.metadata)?;
     sites::check_titles(&site.metadata)?;
-    let speech = site.speech()?;
+    let speech = site.speech(&voices)?;
 
     steps.next("store");
     players::store(server, &site, &mut |line| steps.log.line(line))
@@ -92,8 +91,9 @@ pub async fn make(
     let stored = move |name: &str| {
         files.read(&speech_file(name))?.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
     };
-    let mixed =
-        mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
+    let mixed = mix(&server.install, &site, &voices, stored, &mut |line| steps.log.line(line))
+        .await
+        .result?;
     starts::check(&site.metadata.snapshot, &mixed)?;
     let id = sites::id(order.id().key());
     let new = sites::send_mix(server, &work, id.clone(), site.metadata, mixed).await?;

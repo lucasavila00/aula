@@ -89,7 +89,7 @@ test("each field comes from the video, else its playlist, else the library, else
     title: "Root",
     theme: {
       picture: { background: "#101010", card },
-      narration: { narrator: "phonon/maeve", paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
+      narration: { narrator: "acme/maeve", paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     },
     playlists: [
       AulaPlaylist({
@@ -97,7 +97,7 @@ test("each field comes from the video, else its playlist, else the library, else
         title: "Outer",
         videos: [
           video("plain", {}),
-          video("own", { theme: { narration: { narrator: "phonon/hugh", paragraphPauseSeconds: 0 } } }),
+          video("own", { theme: { narration: { narrator: "acme/hugh", paragraphPauseSeconds: 0 } } }),
         ],
       }),
       AulaPlaylist({
@@ -112,14 +112,14 @@ test("each field comes from the video, else its playlist, else the library, else
   expect(plain.picture).toEqual({ ...m.theme.picture, background: "#101010", card });
   expect(plain.narration).toEqual({
     ...m.theme.narration,
-    narrator: "phonon/maeve",
+    narrator: "acme/maeve",
     paragraphPauseSeconds: 3,
     sentencePauseSeconds: 0.5,
   });
   expect(plain.captions).toEqual(m.theme.captions);
   const ownTheme = of(entry, "own", EN).theme;
   expect(ownTheme.narration).toMatchObject({
-    narrator: "phonon/hugh",
+    narrator: "acme/hugh",
     paragraphPauseSeconds: 0,
     sentencePauseSeconds: 0.5,
   });
@@ -259,7 +259,7 @@ test("a video has no other field than its own", async () => {
 test("a video alone has its own part over m.theme, and no part of a playlist", async () => {
   await using _run = await videoRun(await pageEngine());
   const alone = video("alone", { theme: { picture: { background: "#202020" } } });
-  AulaPlaylist({ id: "root", title: "Root", theme: { narration: { narrator: "phonon/maeve" } }, videos: [alone] });
+  AulaPlaylist({ id: "root", title: "Root", theme: { narration: { narrator: "acme/maeve" } }, videos: [alone] });
   const [only] = resolveVideos(alone, EN).videos;
   // The video alone keeps only its own theme part (#1461).
   expect(only?.playlist).toBe("alone");

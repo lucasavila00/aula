@@ -45,7 +45,7 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 /** The voices of a video that starts with Maeve, with the kept choice `narrator`. */
 const offerMaeve = (narrator: Choice<string>): UiEvent => ({
   type: "offer narrators",
-  offered: { initial: "phonon/maeve", voices: voices(spokenBy("en")) },
+  offered: { initial: "acme/maeve", voices: voices(spokenBy("en")) },
   narrator,
 });
 
@@ -385,7 +385,7 @@ test("the Narrator row shows only when the video has two or more voices, and the
   expect(rowShown(onMaeve(VIDEO), "narrator")).toBe(true);
   const one = reduce(onMaeve(VIDEO), {
     type: "offer narrators",
-    offered: { initial: "phonon/maeve", voices: voices(["phonon/maeve"]) },
+    offered: { initial: "acme/maeve", voices: voices(["acme/maeve"]) },
     narrator: VIDEO,
   }).state;
   expect(rowShown(one, "narrator")).toBe(false);
@@ -412,33 +412,33 @@ test("on a page of a host with the setting of the mode, the page has the mode of
 });
 
 test("the player lite has a Narrator row, as the player full", () => {
-  const lite = after(startOn("en", "lite", false, true), offerMaeve(viewer("phonon/zoey"))).state;
-  expect(shownVoice(lite)).toBe("phonon/zoey");
+  const lite = after(startOn("en", "lite", false, true), offerMaeve(viewer("acme/zoey"))).state;
+  expect(shownVoice(lite)).toBe("acme/zoey");
   expect(items(reduce(lite, { type: "settings click" }).state)).toContain("narrator");
 });
 
 test("a pick of a voice waits for it, is kept and plays; 'Use initial' is the initial voice of the video, and its key goes", () => {
-  const hugh = after(onMaeve(VIDEO), { type: "voice click", picked: "phonon/hugh" });
+  const hugh = after(onMaeve(VIDEO), { type: "voice click", picked: "acme/hugh" });
   expect(hugh.effects).toEqual([
-    [{ kind: "expect", voice: "phonon/hugh" }, KEEP_NARRATOR, { kind: "use voice", voice: "phonon/hugh" }],
+    [{ kind: "expect", voice: "acme/hugh" }, KEEP_NARRATOR, { kind: "use voice", voice: "acme/hugh" }],
   ]);
-  expect(shownVoice(hugh.state)).toBe("phonon/hugh");
+  expect(shownVoice(hugh.state)).toBe("acme/hugh");
   const initial = after(hugh.state, { type: "voice click", picked: null });
   expect(initial.effects).toEqual([
-    [{ kind: "expect", voice: "phonon/maeve" }, KEEP_NARRATOR, { kind: "use voice", voice: "phonon/maeve" }],
+    [{ kind: "expect", voice: "acme/maeve" }, KEEP_NARRATOR, { kind: "use voice", voice: "acme/maeve" }],
   ]);
   expect(initial.state.settings.narrator).toEqual(VIDEO);
 });
 
 test("a kept voice stays the voice of a video that starts with another voice (#2823)", () => {
   const { state } = after(onMaeve(viewer("aula/george")), { type: "video", name: "intro", theme: THEME });
-  expect(state.videoValues.narrator).toBe("phonon/maeve");
+  expect(state.videoValues.narrator).toBe("acme/maeve");
   expect(shownVoice(state)).toBe("aula/george");
 });
 
 test("a video that the build has not loaded keeps the initial voice of the page", () => {
   expect(after(onMaeve(VIDEO), { type: "video", name: "x", theme: null }).state.videoValues.narrator).toBe(
-    "phonon/maeve",
+    "acme/maeve",
   );
 });
 
@@ -458,7 +458,7 @@ test("reduce does not change the state that it gets", () => {
     { type: "settings click" },
     { type: "mute click" },
     { type: "volume", value: 0.2 },
-    { type: "voice click", picked: "phonon/hugh" },
+    { type: "voice click", picked: "acme/hugh" },
   ] as const)
     reduce(state, event);
   expect(state).toEqual(copy);

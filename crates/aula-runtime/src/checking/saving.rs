@@ -15,8 +15,9 @@ use aula_command::Command;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     MIX_FILE, NarrationLanguage, ParagraphTimes, PlayerVideo, SPEECH_FOLDER, SavedFile, SavedScene,
-    SiteMix, SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoMix,
-    VideoMusic, VideoSample, VideoTimes, file_name,
+    ServerVoice, SiteMix, SpeechClock, SpeechKey, SpeechPiece, SpokenCue, SpokenSentence, Starts,
+    ThemeCaptions, VOICES_FILE, VideoMix, VideoMusic, VideoSample, VideoTimes, file_name,
+    speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
@@ -47,9 +48,9 @@ const TEXT_SECONDS: f64 = 0.1;
 
 /// Where the speech of the videos comes from.
 enum Speech<'a> {
-    /// The folder with the stored speech of each sentence. The final sound of each chapter is then a file: the speech with the
-    /// music, as in the video of `aula export`.
-    Stored(&'a dyn Files, &'a Path),
+    /// The folder with the stored speech of each sentence, by the voices of the list. The final sound of each chapter is then a
+    /// file: the speech with the music, as in the video of `aula export`.
+    Stored(&'a dyn Files, &'a Path, &'a [ServerVoice]),
     /// The browser speaks. The voice of this computer speaks each sentence one time, to measure it.
     Browser,
 }
@@ -58,21 +59,27 @@ enum Speech<'a> {
 struct Voice<'a> {
     files: &'a dyn Files,
     folder: &'a Path,
-    id: &'a str,
+    voice: &'a ServerVoice,
     language: NarrationLanguage,
 }
 
 impl Voice<'_> {
     /// The file of the speech of `sentence`.
     fn file(&self, sentence: &SpokenSentence) -> Result<Vec<u8>, Diagnostic> {
-        let path = self.folder.join(stored::hash(self.id, self.language, sentence)?);
+        let ServerVoice { voice, version } = self.voice;
+        let path = self.folder.join(speech_hash(&SpeechKey {
+            language: self.language,
+            sentence: sentence.clone(),
+            version: version.clone(),
+            voice: voice.id.clone(),
+        }));
         self.files.read(&path).map_err(|error| {
             if error.kind() != ErrorKind::NotFound {
                 let failure = Failure::of_file(&error, &format!("read {}", path.display()));
                 return Diagnostic::error(failure.message).code("thrown");
             }
             let folder = self.folder.display();
-            let (text, voice) = (&sentence.plain, self.id);
+            let (text, voice) = (&sentence.plain, &voice.id);
             Diagnostic::error(format!("{folder} has no speech of \"{text}\" by {voice}"))
                 .code("api-error")
                 .hint("make it with aula narrate")
@@ -466,6 +473,11 @@ impl Checking {
             (Speech::Stored(..), _) => (voices, &look.narrator, None),
             (Speech::Browser, music) => (&live[..], &live[0], music.as_ref()),
         };
+        let mut known = match speech {
+            Speech::Stored(_, _, known) => known.to_vec(),
+            Speech::Browser => catalog::cloud_voices(language, vec![]),
+        };
+        known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {
             let stems = stems::pick(track, seed).map_err(no_music)?.files;
             Ok::<_, Failed>(VideoMusic { track: track.clone(), stems })
@@ -473,10 +485,10 @@ impl Checking {
         let music = music.transpose()?;
 
         let (mut times, mut all_starts) = (BTreeMap::new(), BTreeMap::new());
-        for voice in voices {
+        for voice in &known {
             let (timelines, scenes, sounds) = match *speech {
-                Speech::Stored(files, folder) => {
-                    self.voiced(video, &Voice { files, folder, id: voice, language }, bed.as_ref())?
+                Speech::Stored(files, folder, _) => {
+                    self.voiced(video, &Voice { files, folder, voice, language }, bed.as_ref())?
                 }
                 Speech::Browser => self.measured(video)?,
             };
@@ -528,20 +540,20 @@ impl Checking {
                 chapters,
             });
             let file = file.map_err(|error| Failed::Isolate(error.to_string()))?;
-            times.insert(voice.clone(), folder.add(&file)?.name);
-            all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
+            let id = &voice.voice.id;
+            times.insert(id.clone(), folder.add(&file)?.name);
+            all_starts.insert(id.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
         let picture = thumbnail.list_picture()?;
         let picture = folder.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = folder.scene(thumbnail)?;
-        let known = catalog::voices().iter().filter(|one| voices.iter().any(|id| id == one.id));
         let player = serde_json::to_value(PlayerVideo {
             id: id.clone(),
             title: loaded.title.clone(),
             language,
             narrator: narrator.clone(),
-            voices: known.map(catalog::Voice::for_player).collect(),
+            voices: known.into_iter().map(|one| one.voice).collect(),
             thumbnail,
             times,
         });
@@ -595,16 +607,26 @@ impl Checking {
             (Arc::clone(&hosted.files), hosted.folder.join(SPEECH_FOLDER))
         });
         let (files, folder) = cache.ok_or_else(ended)?;
-        self.save(videos, &Speech::Stored(&*files, &folder), out)
+        let voices = catalog::cloud_voices(self.project.declared.json.language, vec![]);
+        self.save(videos, &Speech::Stored(&*files, &folder, &voices), out)
     }
 
     /// `aula mix <speech> <out>`: the saved files of the videos with their final sounds, and the record of them for the host.
-    /// The folder `speech` has the speech of each sentence, as `aula narrate` writes it. It checks no video: `aula build` did.
+    /// The folder `speech` has the speech of each sentence, as `aula narrate` writes it, and the voices of the
+    /// speech server, if the videos have one. It checks no video: `aula build` did.
     pub(super) fn mix(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let place = |at: usize| resolve(cwd, command.positional.get(at).map_or("", String::as_str));
         let (speech, out) = (place(0), place(1));
         let videos = self.written(command)?;
-        let speech = Speech::Stored(&*self.files, Path::new(&speech));
+        let server = match self.files.read(&Path::new(&speech).join(VOICES_FILE)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(vec![]),
+            Err(error) => Err(error.to_string()),
+            Ok(json) => catalog::server_voices(&json),
+        };
+        let server =
+            server.map_err(|why| Diagnostic::error(format!("{VOICES_FILE} is wrong: {why}")))?;
+        let voices = catalog::cloud_voices(self.project.declared.json.language, server);
+        let speech = Speech::Stored(&*self.files, Path::new(&speech), &voices);
         let SavedVideos { files, mix } = self.save(&videos, &speech, Path::new(&out))?;
         let mut record = to_vec(&mix).map_err(|error| Failed::Isolate(error.to_string()))?;
         record.push(b'\n');

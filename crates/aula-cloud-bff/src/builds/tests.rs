@@ -21,7 +21,7 @@ use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived}
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Limits, Origin};
 use aula_cloud_store::stored::BuildResult;
-use aula_contract::{NarrationLanguage, PlayerList};
+use aula_contract::{NarrationLanguage, PlayerList, SpeechRequest};
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
@@ -53,7 +53,7 @@ const ANA: &str = "ana@acme.com";
 const CHAT: i64 = 2;
 /// The cookie of the browser of Ana.
 const SESSION: (&str, &str) = ("cookie", "aula-session=ana");
-const VOICE: &str = "phonon/zoey";
+const VOICE: &str = "acme/zoey";
 /// The link of the video of the project, when it is published.
 const LINK: &str = "/v/b25lLW9uZS1vbmUtb25lLQ";
 
@@ -119,7 +119,7 @@ pub fn git_settings(
         repositories: folder.join(format!("data/repositories-{names}")),
         builds_folder: folder.join("builds"),
         video_language: NarrationLanguage::En,
-        speech_server_url: fakes.clone(),
+        speech_server_url: Some(fakes.clone()),
         limits: limits(hourly),
         npm_registry_url: fakes.join("registry/").unwrap(),
         narrated: Duration::from_secs(4),
@@ -198,6 +198,7 @@ impl Install {
             video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
             git_build_url: url,
+            speech_server_url: Some(app.clone()),
             limits: limits(hourly),
             cdn_url: app.clone(),
         };
@@ -333,8 +334,8 @@ impl Install {
         let requests = self.fakes.shared.requests.lock().unwrap();
         let mut speech: Vec<_> = requests
             .iter()
-            .filter_map(|request| request.strip_prefix("POST /speech?voice=phonon%2Fzoey "))
-            .map(str::to_owned)
+            .filter_map(|request| request.strip_prefix("POST /speech "))
+            .map(|body| serde_json::from_str::<SpeechRequest>(body).unwrap().text)
             .collect();
         speech.sort();
         speech
@@ -479,10 +480,9 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
             "aula mix",
         ]
     );
-    let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
-        request.starts_with(&format!("POST /speech?voice={} ", VOICE.replace('/', "%2F")))
-    });
-    assert!(speech, "the speech server gets the id of the voice");
+    let speech = support::asked("Vello draws a square.");
+    let requests = install.fakes.shared.requests.lock().unwrap().clone();
+    assert!(requests.contains(&speech), "{requests:?}");
     let site = result["site"].as_str().unwrap();
 
     // Only a person who signed in to the app opens the page of the video and its files.
@@ -515,8 +515,8 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let start: Value = serde_json::from_str(start).unwrap();
     let video = &start["player"];
     let name = video["times"][VOICE].as_str().unwrap().to_owned();
-    let voice = json!({ "id": VOICE, "name": video["voices"][0]["name"], "locale": "en-US",
-        "gender": video["voices"][0]["gender"], "description": video["voices"][0]["description"] });
+    // The page needs no list of the speech server.
+    let voice = serde_json::to_value(&support::voices().voices[0].voice).unwrap();
     let player = json!({
         "id": "one", "title": "The first video", "language": "en", "narrator": VOICE, "voices": [voice],
         "times": video["times"], "thumbnail": video["thumbnail"],
@@ -662,6 +662,53 @@ async fn only_a_new_sentence_is_spoken() {
     fs::set_permissions(&kept, fs::Permissions::from_mode(0o755)).unwrap();
     install.fakes.package("@beff/aula-cli", &json!({ "version": next }));
     assert_eq!(install.spoken().await, [""; 0]);
+
+    // Another version of the voice: each sentence is spoken again, one time.
+    install.fakes.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".into();
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let all = [
+        "A circle.",
+        "A square.",
+        "The first video.",
+        "Vello draws a blue square.",
+        "Vello draws a circle.",
+    ];
+    assert_eq!(install.spoken().await, all);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_says_who_corrects_an_error_of_a_voice() {
+    let mut install = Install::new(10).await;
+    let shared = install.fakes.shared.clone();
+    let asked = || {
+        let requests = shared.requests.lock().unwrap();
+        requests.iter().any(|request| request.starts_with("POST /speech"))
+    };
+    // The person who runs the install: the speech server does not answer.
+    let voices = shared.voices.lock().unwrap().take();
+    let id = install.build(&install.push().await, 1).await;
+    let (state, error) = install.ended(&id).await;
+    let says = "the speech server gave no list of its voices: HTTP 503: closed for today";
+    assert!(state == "Stopped" && error.contains(says), "{state} {error}");
+
+    // The author: the install does not have the voice. No sentence is spoken.
+    *shared.voices.lock().unwrap() = voices;
+    install.narrator("acme/nobody");
+    let id = install.build(&install.push().await, 1).await;
+    let (state, error) = install.ended(&id).await;
+    let says = "prebuilt voice acme/nobody, but aula-cloud does not make this voice";
+    assert!(state == "Failed" && error.contains(says), "{state} {error}");
+    assert!(!asked());
+
+    // The author: the provider refuses the sentence.
+    install.narrator(VOICE);
+    let refused = Some(("Vello", Some(StatusCode::UNPROCESSABLE_ENTITY)));
+    shared.unspoken.send_replace(refused);
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let id = install.build(&install.push().await, 1).await;
+    let (state, error) = install.ended(&id).await;
+    let says = "refuses the sentence \"Vello draws a square.\": closed for today";
+    assert!(state == "Failed" && error.contains(says), "{state} {error}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -694,7 +741,8 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     install.start("052").await;
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
     let failed = install.build(&commit, 2).await;
-    assert_eq!(install.ended(&failed).await.0, "Failed");
+    let (state, error) = install.ended(&failed).await;
+    assert!(state == "Stopped" && error.contains("HTTP 503: closed for today"), "{state} {error}");
     assert_eq!(count(), 2);
     shared.unspoken.send_replace(None);
     let passed = install.retry(&commit).await.unwrap();
@@ -703,7 +751,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
         let log = install.log(id).await;
         assert!(log.contains("3 sentences: 1 to make, 2 on the server"), "{log}");
     }
-    let last = format!("POST /speech?voice=phonon%2Fzoey {LAST}");
+    let last = support::asked(LAST);
     assert_eq!((asked(), count()), (vec![last.clone(), last], 3));
 }
 
@@ -719,7 +767,14 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let george = json!({
         "id": GEORGE, "name": "George", "description": "aula's own voice.", "languages": ["en"],
     });
-    assert_eq!((of(GEORGE), of(VOICE).len()), (vec![&george], 1));
+    let zoey = json!({
+        "id": VOICE, "name": "Zoey", "description": "A clear voice.", "languages": ["en"],
+    });
+    assert_eq!((of(GEORGE), of(VOICE)), (vec![&george], vec![&zoey]));
+    install.fakes.shared.voices.lock().unwrap().take();
+    let (_, answer) = install.tool("voices", json!({})).await;
+    let text = answer["content"][0]["text"].as_str().unwrap();
+    assert!(answer["isError"] == true && text.contains("closed for today"), "{text}");
 
     // The pause between two sentences is a part of the times, and not of the speech.
     let theme = "export default { narration: { sentencePauseSeconds: 5 } };";

@@ -41,8 +41,8 @@ pub struct File {
     pub repositories_folder_name: String,
     /// For the git + build server: the volume of what only the builds use, and can make again.
     pub builds_folder: PathBuf,
-    /// For the git + build server: the speech server.
-    pub speech_server_url: Url,
+    /// The speech server, which speaks each voice that is not of aula. With none, the install has only the voices of aula.
+    pub speech_server_url: Option<Url>,
     /// The limits of the install.
     pub limits: Limits,
     /// The origin of aula's CDN. Only the tests give one.

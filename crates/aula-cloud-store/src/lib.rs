@@ -60,6 +60,7 @@ pub mod records;
 mod secrets;
 pub mod settings;
 pub mod sites;
+pub mod speech_server;
 pub mod stored;
 mod time;
 

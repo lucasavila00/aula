@@ -22,11 +22,11 @@ use crate::speech::{SentenceSpeech, SentenceTime};
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
 
-/// The name of the speech of `sentence` by `voice` in `language`.
+/// The name of the speech of `sentence` by `voice`, a voice of aula, in `language`.
 ///
 /// # Errors
 ///
-/// `voice-unknown`: `voice` is not a voice.
+/// `voice-unknown`: `voice` is not a voice of aula.
 pub fn hash(
     voice: &str,
     language: NarrationLanguage,
@@ -34,29 +34,29 @@ pub fn hash(
 ) -> Result<String, Diagnostic> {
     let voice = known_voice(voice)?;
     Ok(speech_hash(&SpeechKey {
-        cache: voice.cache,
         language,
         sentence: sentence.clone(),
+        version: voice.version.to_owned(),
         voice: voice.id.to_owned(),
     }))
 }
 
-/// The speech that a site needs, with the cache numbers of the catalogue ([`aula_contract::site_speech`]).
+/// The speech that a site with only voices of aula needs, with the versions of the catalogue ([`aula_contract::site_speech`]).
 ///
 /// # Errors
 ///
-/// `voice-unknown`: one of `prebuilt_voices` is not a voice. Or a cue has a video that is not one of them.
+/// `voice-unknown`: one of `prebuilt_voices` is not a voice of aula. Or a cue has a video that is not one of them.
 pub fn site_speech(
     language: NarrationLanguage,
     prebuilt_voices: &[(String, Vec<String>)],
     cues: &[(String, Vec<SpokenSentence>)],
 ) -> Result<Vec<MissingSpeech>, Diagnostic> {
     let ids = prebuilt_voices.iter().flat_map(|(_, voices)| voices);
-    let number = |id: &String| Ok((id.clone(), known_voice(id)?.cache));
-    let numbers = ids.map(number).collect::<Result<BTreeMap<_, _>, Diagnostic>>()?;
+    let version = |id: &String| Ok((id.clone(), known_voice(id)?.version.to_owned()));
+    let versions = ids.map(version).collect::<Result<BTreeMap<_, _>, Diagnostic>>()?;
     let voices = prebuilt_voices.iter().map(|(video, voices)| (&**video, &**voices)).collect();
     let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
-    aula_contract::site_speech(language, &numbers, &voices, cues).map_err(Diagnostic::error)
+    aula_contract::site_speech(language, &versions, &voices, cues).map_err(Diagnostic::error)
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].

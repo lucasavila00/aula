@@ -65,28 +65,22 @@ test("the default voice is the default voice of the language", async () => {
 test("the catalog has the facts of each voice", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
-  expect(catalogVoice(catalog, "phonon/hugh")).toMatchObject({
-    locale: "en-GB",
-    name: "Hugh",
-    gender: "male",
-  });
-  expect(catalogVoice(catalog, "phonon/zoey")).toMatchObject({ locale: "en-US" });
-  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ locale: "en-GB", name: "George" });
+  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ locale: "en-GB", name: "George", gender: "male" });
   expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ locale: "pt-BR", name: "Dora" });
   expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ locale: "es-419", name: "Dora" });
 });
 
-test("every id is <family>/<speaker>", async () => {
+test("every id is aula/<speaker>", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
   for (const voice of catalog.voices) {
-    expect(voice.id).toMatch(/^(aula|phonon)\/[a-z0-9-]+$/);
+    expect(voice.id).toMatch(/^aula\/[a-z0-9-]+$/);
   }
 });
 
 test("a theme part with any narrator is written with no run, as a module does at import", () => {
-  const kit: m.ThemePart = { narration: { narrator: "phonon/maeve" } };
-  expect(m.mergeTheme(kit, { captions: { on: false } }).narration?.narrator).toBe("phonon/maeve");
+  const kit: m.ThemePart = { narration: { narrator: "acme/maeve" } };
+  expect(m.mergeTheme(kit, { captions: { on: false } }).narration?.narrator).toBe("acme/maeve");
   expect(m.mergeTheme(kit, { narration: { narrator: "nope" } }).narration?.narrator).toBe("nope");
 });
 

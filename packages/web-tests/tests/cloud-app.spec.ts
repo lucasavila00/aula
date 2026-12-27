@@ -1009,15 +1009,15 @@ test("no action on the page of a video loads the player again", async ({ page })
   await same(1);
   // The times are those of the voice that the player told the page.
   const timed = comments.getByRole("button", { name: /^Go to / }).first();
-  expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
+  expect(timeWith("aula/george")).not.toBe(timeWith("acme/zoey"));
   await expect(timed).toHaveAccessibleName(`Go to ${timeWith(PREBUILT)}`);
   // The dialog of a new comment is beside the list, and its time changes too.
   const place = { chapterNumber: COMMENTED?.chapterNumber, number: COMMENTED?.number };
   await says({ type: "aula-comment", at: place });
   const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
-    ["phonon/zoey", timeWith("phonon/zoey")],
-    ["phonon/maeve", "Ch. 2"],
+    ["acme/zoey", timeWith("acme/zoey")],
+    ["acme/maeve", "Ch. 2"],
     ["aula/george", timeWith("aula/george")],
   ] as const) {
     await says({ type: "aula-narrator", narrator });

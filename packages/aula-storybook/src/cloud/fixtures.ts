@@ -1164,7 +1164,7 @@ export const projectCodeModeOff: ProjectProps = {
   ],
 };
 
-/** The paragraphs of a video, with their seconds with aula/george. The voice phonon/zoey needs 0.8 of them. */
+/** The paragraphs of a video, with their seconds with aula/george. The voice acme/zoey needs 0.8 of them. */
 const spoken = (chapters: readonly (readonly [string, string, readonly (readonly [number, string])[]])[]) =>
   chapters.flatMap(([chapter, title, paragraphs], at) =>
     paragraphs.map(([seconds, text], index): VideoParagraph => ({
@@ -1172,7 +1172,7 @@ const spoken = (chapters: readonly (readonly [string, string, readonly (readonly
       chapterNumber: at + 1,
       title,
       number: index + 1,
-      starts: { "aula/george": seconds, "phonon/zoey": seconds * 0.8 },
+      starts: { "aula/george": seconds, "acme/zoey": seconds * 0.8 },
       text,
     })),
   );

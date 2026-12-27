@@ -71,6 +71,8 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// - The PNG file of a thumbnail, `<hash>.png`: the picture of the video in a list. The player paints the scene.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
+/// The file with the [`ServerVoices`] of the videos, in the folder of the speech that `aula mix` reads.
+pub const VOICES_FILE: &str = "voices.json";
 /// The file of the [`SiteMix`], in the folder that `aula mix` writes. Each other file there is one of [`MIX_FOLDER`].
 pub const MIX_FILE: &str = "mix.json";
 /// The first bytes of the stored speech of a sentence. After them:
@@ -468,8 +470,9 @@ pub struct BuildBuilt {
     pub videos: Vec<BuildVideo>,
     /// The narration language of the project.
     pub language: NarrationLanguage,
-    /// The cache number of each prebuilt voice, by its id.
-    pub cache_numbers: BTreeMap<String, u32>,
+    /// The version of each prebuilt voice that is of aula, by its id. The speech server gives that of each other one
+    /// ([`ServerVoice`]).
+    pub versions: BTreeMap<String, String>,
     /// The cues of each video, in the order of the video.
     pub cues: Vec<BuildCue>,
     /// What each chapter says and shows.
@@ -655,12 +658,12 @@ pub struct SpokenSentence {
 /// [ADR 59]: ../../docs/adr/59-speech-is-one-sentence.md
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SpeechKey {
-    /// The cache number of the voice: `cacheNumbers` of the metadata.
-    pub cache: u32,
     /// `language` of the metadata.
     pub language: NarrationLanguage,
     /// The sentence.
     pub sentence: SpokenSentence,
+    /// The version of the voice. Another text gives all the speech of the voice a new name, so it is made again.
+    pub version: String,
     /// The id of the voice.
     pub voice: String,
 }
@@ -682,17 +685,17 @@ pub fn speech_hash(key: &SpeechKey) -> String {
 }
 
 impl MissingSpeech {
-    /// `sentence` in `language` by `voice`. None when `cache_numbers` has no number of the voice.
+    /// `sentence` in `language` by `voice`. None when `versions` has no version of the voice.
     fn of(
         language: NarrationLanguage,
-        cache_numbers: &BTreeMap<String, u32>,
+        versions: &BTreeMap<String, String>,
         voice: &str,
         sentence: &SpokenSentence,
     ) -> Option<Self> {
         let key = SpeechKey {
-            cache: *cache_numbers.get(voice)?,
             language,
             sentence: sentence.clone(),
+            version: versions.get(voice)?.clone(),
             voice: voice.to_owned(),
         };
         Some(Self { hash: speech_hash(&key), key })
@@ -708,10 +711,10 @@ impl MissingSpeech {
 ///
 /// # Errors
 ///
-/// A cue is of a video that is not there, or a voice has no cache number.
+/// A cue is of a video that is not there, or a voice has no version.
 pub fn site_speech<'a>(
     language: NarrationLanguage,
-    cache_numbers: &BTreeMap<String, u32>,
+    versions: &BTreeMap<String, String>,
     prebuilt_voices: &BTreeMap<&str, &[String]>,
     cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
 ) -> Result<Vec<MissingSpeech>, String> {
@@ -720,8 +723,8 @@ pub fn site_speech<'a>(
         let voices = prebuilt_voices.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
         for sentence in sentences {
             for voice in *voices {
-                let one = MissingSpeech::of(language, cache_numbers, voice, sentence)
-                    .ok_or_else(|| format!("the build has no cache number of {voice}"))?;
+                let one = MissingSpeech::of(language, versions, voice, sentence)
+                    .ok_or_else(|| format!("the build has no version of {voice}"))?;
                 if hashes.insert(one.hash.clone()) {
                     speech.push(one);
                 }
@@ -908,6 +911,34 @@ pub struct PlayerVoice {
     pub gender: Gender,
     /// One line about it.
     pub description: String,
+}
+
+/// The answer of a speech server to `GET /voices` ([the contract]).
+///
+/// [the contract]: ../../docs/contracts/speech-server.md
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ServerVoices {
+    /// The voices that it speaks.
+    pub voices: Vec<ServerVoice>,
+}
+
+/// A voice of a speech server. Its id never starts with `aula/`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerVoice {
+    /// What a player shows of it.
+    #[serde(flatten)]
+    pub voice: PlayerVoice,
+    /// Its version, any text. With another text, all the speech of the voice is made again.
+    pub version: String,
+}
+
+/// The body of `POST /speech` of a speech server: one sentence.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SpeechRequest {
+    /// The id of the voice.
+    pub voice: String,
+    /// The sentence.
+    pub text: String,
 }
 
 /// The gender of a voice.

@@ -679,7 +679,7 @@ describe("the player", () => {
     publish([4, 4], [captioned("A"), captioned("B")]);
     const second = ["# S1 @4", "4-5.5 B one @4,5", "6-8 B two @6,7"];
     expect(transcripts.at(-1)).toEqual(["# S0 @0", "0-1.5 A one @0,1", "2-4 A two @2,3", ...second]);
-    publish([5, 4], [captioned("A"), captioned("B")], { voice: "phonon/hugh" });
+    publish([5, 4], [captioned("A"), captioned("B")], { voice: "acme/hugh" });
     expect(transcripts.at(-1)?.slice(3)).toEqual(["# S1 @5", "5-6.5 B one @5,6", "7-9 B two @7,8"]);
   });
 
@@ -941,13 +941,13 @@ describe("the player", () => {
     publish([4, 6], [null, said(3)]);
     expect(player.tick(0, 0)).toMatchObject({ now: 7, playback: "paused" });
     expect(seeks.at(-1)).toEqual({ chapter: 1, seconds: 3 });
-    publish([3.5, 6], [done(3.5), said(3)], { voice: "phonon/hugh" });
+    publish([3.5, 6], [done(3.5), said(3)], { voice: "acme/hugh" });
     expect(player.tick(0, 0)).toMatchObject({ now: 6.5, playback: "paused" });
     publish([3.5, 6], [done(3.5), said(2)], { voice: "aula/george" });
     expect(player.tick(0, 0)).toMatchObject({ now: 5.5, playback: "paused" });
     // The place of a seek is in its chapter: it moves only with the chapter.
     player.seek(6);
-    publish([4, 6], [done(4), said(3)], { voice: "phonon/hugh" });
+    publish([4, 6], [done(4), said(3)], { voice: "acme/hugh" });
     expect(player.tick(0, 0)).toMatchObject({ now: 6.5, playback: "paused" });
   });
 
@@ -1116,7 +1116,7 @@ describe("the player", () => {
   test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, audio, shown } = setup();
-    const voice = "phonon/hugh";
+    const voice = "acme/hugh";
     const picture = { waiting: true, loading: true, wait: { kind: "picture", chapter: 0 } };
     player.choose("a", true);
     publish([4, 4], [done(4), done(4)]);

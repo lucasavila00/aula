@@ -293,7 +293,7 @@ async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Inst
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stopped_server_keeps_the_sentences_that_the_speech_server_makes() {
-    let stored = stopped_narration("phonon/zoey", 10, async |install| {
+    let stored = stopped_narration("acme/zoey", 10, async |install| {
         let unspoken = install.fakes.shared.unspoken.clone();
         unspoken.send_replace(Some(("", None)));
         // The program asks for 8 sentences at the same time.

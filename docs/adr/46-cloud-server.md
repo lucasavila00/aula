@@ -93,7 +93,9 @@ When two changes meet, one of them fails, and the server does not try again. Use
 
 A build runs in the container of the git + build server.
 
-The speech server is another program, with its URL in the settings. It can be of any maker: it gets a text and answers with a WAV file, and [aula finds the times of the words](59-speech-is-one-sentence.md#one-sentence-for-each-call).
+The speech server is another program, with its URL in the settings. It can be of any maker: it has [the API of aula](../contracts/speech-server.md), and it can call a provider that you pay. aula-cloud knows no provider and has no key of one.
+
+The server gives the list of its voices and the sound of a sentence, and [aula finds the times of the words](59-speech-is-one-sentence.md#one-sentence-for-each-call).
 
 ## One language
 
