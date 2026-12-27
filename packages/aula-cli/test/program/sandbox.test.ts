@@ -106,9 +106,9 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
     code: 1,
     stderr: expect.stringContaining("the path is outside the folders of the run"),
   });
-  expect(await run(["timeline"], cache)).toMatchObject({ code: 0, stderr: "" });
+  expect(await run(["build", path.join(made.cwd, "site")], cache)).toMatchObject({ code: 0, stderr: "" });
   const kept = (await fs.readdir(cache)).filter((name) => !hosted.includes(name));
-  expect(kept).toContain("aula-times");
+  expect(kept).toContain("aula-measured");
   const inside = await run(["check"], path.join(made.cwd, "cache"));
   expect(inside).toMatchObject({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
 });

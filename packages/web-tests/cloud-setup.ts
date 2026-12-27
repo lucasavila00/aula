@@ -236,7 +236,6 @@ export async function installImages(
     buildsFolder: "/builds",
     cache: {
       speech: { maxGigabytes: 10, unusedDays: 90 },
-      times: { maxGigabytes: 0.5, unusedDays: 30 },
       measured: { maxGigabytes: 0.5, unusedDays: 30 },
     },
     speechServerUrl: fakes?.speech,

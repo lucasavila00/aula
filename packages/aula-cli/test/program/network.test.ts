@@ -198,10 +198,8 @@ test("two builds at the same time ask for each sentence one time", { tags: ["pro
   const asked = made.server.taken().filter((request) => request.startsWith("POST /speech "));
   expect(asked.length).toBeGreaterThan(1);
   expect(asked).toEqual([...new Set(asked)]);
-  for (const folder of ["aula-speech", "aula-times"]) {
-    const files = await fs.readdir(path.join(made.cache, folder), { recursive: true });
-    expect(files.filter((file) => file.endsWith(".part"))).toEqual([]);
-  }
+  const files = await fs.readdir(path.join(made.cache, "aula-speech"));
+  expect(files.filter((file) => file.endsWith(".part"))).toEqual([]);
 });
 
 test("a build makes the speech of a build that was killed", { tags: ["program"], timeout: 20_000 }, async () => {

@@ -54,13 +54,22 @@ export async function programSpeech(language: NarrationLanguage, cues: readonly 
   };
 }
 
-/** A sentence that `aula build` measures and saves for the voice of a page, with the time that it predicted before. */
-interface SavedSentence extends SpeechSentence {
-  predicted: { samples: number; words: readonly number[] };
+/** The second where each word of each of `texts` starts, as `aula timeline` predicts it. Each text is one sentence. Each word
+ * has its own `say`, and the timeline gives the frame where it starts. */
+export async function predictedWords(language: NarrationLanguage, texts: readonly string[]): Promise<number[][]> {
+  await using temp = await temporary();
+  const words = texts.map((text) => text.split(" "));
+  await writeFiles(temp.at("project"), project(language, words.flat()));
+  const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env: NO_PROGRAMS };
+  const { code, stdout, stderr } = await aula(["timeline", "--json"], options);
+  if (code !== 0) throw new Error(stderr);
+  const { chapters }: { chapters: { items: { kind: string; seconds: number }[] }[] } = JSON.parse(stdout);
+  const says = chapters.flatMap(({ items }) => items.filter(({ kind }) => kind === "say"));
+  return words.map(({ length }) => says.splice(0, length).map(({ seconds }) => seconds));
 }
 
 /** The sentences `texts` as `aula build` saves them. */
-export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SavedSentence[]> {
+export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SpeechSentence[]> {
   await using temp = await temporary();
   await writeFiles(temp.at("project"), project(language, texts));
   const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
@@ -76,17 +85,6 @@ export async function savedSentences(language: NarrationLanguage, texts: readonl
   const sentences = chapters.flatMap(({ sound }) =>
     sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],
   );
-  const [version] = await fs.readdir(temp.at("cache", "aula-times"));
   // The first sentence is the heading.
-  const saved = sentences.slice(-texts.length).entries();
-  // `await`: the folder closes when this function returns.
-  return await Promise.all(
-    Array.from(saved, async ([i, sentence]) => {
-      const plain = texts[i] ?? "";
-      const name = speechName(language, { words: plain.split(" "), plain });
-      const file = temp.at("cache", "aula-times", version ?? "", `${name}.json`);
-      const time: { spoken: SavedSentence["predicted"] } = JSON.parse(await fs.readFile(file, "utf8"));
-      return { ...sentence, predicted: time.spoken };
-    }),
-  );
+  return sentences.slice(-texts.length);
 }
