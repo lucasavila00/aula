@@ -10,13 +10,11 @@ import type { Capabilities } from "@beff/diy";
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
-import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import { type EngineHost, engineHost } from "./host.ts";
 import { CORE } from "./core-files.ts";
 import { diagnosticErrors, EngineStop } from "./engine-errors.ts";
-import { AulaError, fault, parseJson } from "./errors.ts";
+import { AulaError, fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
-import type { NarrationCatalog } from "./generated/site.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
@@ -43,8 +41,7 @@ interface CoreMemory {
   readonly buffer: ArrayBuffer;
 }
 
-/** The engine component: its functions (`engine`), the text and the times of the speech (`tts`,
- * `speech.rs` of the crate of the engine) and the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
+/** The engine component: its functions (`engine`) and the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
   /** Keeps `f`, a callback, for the engine: the id that a call of the engine takes. */
@@ -61,10 +58,7 @@ export interface EngineClient {
     ends(thrown: unknown): boolean;
     at(placed: Diagnostic): Error;
   };
-  readonly tts: typeof TtsExports;
-  readonly site: Omit<typeof SiteExports, "catalog">;
-  /** The narration languages, the voices, the music library and the shared numbers. */
-  readonly catalog: NarrationCatalog;
+  readonly site: typeof SiteExports;
   /** True when `value` is the error of the `diagnostic` that a WIT `result` of this engine
    * returned: each call of the engine throws that diagnostic as an AulaError. */
   isEngineError(value: unknown): value is Error & { readonly diagnostic: Diagnostic };
@@ -124,18 +118,12 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
   // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives
   const stop = new EngineStop(host, bytes, () => root._util.stop());
   const surface = diagnosticErrors(thrown, stop, host);
-  const { catalog: catalogJson, ...site } = surface(root.site);
-  const catalog = parseJson(catalogJson());
-  if (catalog._tag === "Left") throw catalog.left;
   return {
     engine: surface(root.engine),
     register: (f) => host.register(f),
     report: reporter.engine,
     stop,
-    tts: surface(root.tts),
-    site,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this engine wrote it from the Rust type that the TypeScript type comes from
-    catalog: catalog.right as NarrationCatalog,
+    site: surface(root.site),
     isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
     memoryBytes: bytes,
   };

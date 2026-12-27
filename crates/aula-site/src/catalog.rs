@@ -1,8 +1,7 @@
 //! The rules on the registry of the narration languages and of the voices (`voices.rs`): which voice speaks
 //! which language, the live voice of a language and its files, the errors of the voices of a video, and those of a
-//! voice that a run cannot make (`voice-not-live`, `voice-not-on-cloud`). A voice that is not of aula is of a speech server
-//! (docs/contracts/speech-server.md), which has the only list of its voices. The engine gives the registry through WIT (`catalog` of
-//! the `site` interface); TypeScript has no copy.
+//! voice that a run cannot make (`voice-not-live`, `voice-not-on-server`). A voice that is not of aula is of a speech server
+//! (docs/contracts/speech-server.md), which has the only list of its voices.
 
 use std::collections::HashSet;
 
@@ -16,15 +15,6 @@ use aula_contract::{Gender, PinnedFile, PlayerVoice, ServerVoice, ServerVoices};
 
 /// The samples a second of each voice and of the mix (`aula-voice-tts`).
 pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;
-
-/// The frames a second of a chapter (`aula-stage`).
-pub const FPS: u32 = aula_stage::chapter::FPS as u32;
-
-/// The seconds of one frame of a chapter.
-pub fn frame_seconds() -> f64 {
-    aula_stage::Clock { rate: f64::from(SAMPLE_RATE), fps: aula_stage::chapter::FPS }
-        .frame_seconds(1)
-}
 
 /// The most words of one sentence, for each voice (ADR 22). The model of a speech server can have a limit, for example 200
 /// tokens, with 9 tokens for the longest word. A voice of aula has none.
@@ -66,8 +56,6 @@ pub struct Voice {
     pub gender: Gender,
     /// One line for the dialog of the voices.
     pub description: &'static str,
-    /// The license of its model.
-    pub license: &'static str,
     /// The files with which the engine speaks it, in a browser and in the `aula` program: its weight file.
     pub files: &'static [Pin],
     /// Its version, a part of the name of each speech of the voice in each store. Add 1 by hand when
@@ -81,11 +69,6 @@ pub struct Voice {
 /// The row of `language`.
 pub fn info(language: NarrationLanguage) -> &'static Language {
     &LANGUAGES[language as usize]
-}
-
-/// The narration languages, in the order of [`NarrationLanguage`].
-pub fn languages() -> &'static [Language] {
-    &LANGUAGES
 }
 
 /// The voices of aula.
@@ -134,22 +117,15 @@ pub fn cloud_voices(language: NarrationLanguage, server: Vec<ServerVoice>) -> Ve
     own.chain(server).filter(|one| speaks(&one.voice.locale, language)).collect()
 }
 
-/// `voice-not-on-cloud`: the first voice of `prebuilt_voices` of the video `video` that is not one of `voices`, those that
-/// the install makes ([`cloud_voices`]).
-pub fn not_on_cloud(
-    video: &str,
-    prebuilt_voices: &[String],
-    voices: &[ServerVoice],
-) -> Option<Diagnostic> {
-    let id = prebuilt_voices.iter().find(|id| voices.iter().all(|one| one.voice.id != **id))?;
-    let message = format!(
-        "the video {video} has the prebuilt voice {id}, but aula-cloud does not make this voice"
-    );
+/// `voice-not-on-server`: the first of `ids`, the voices of the video `video`, that is not one of `voices`, those that a run
+/// with a speech server can speak ([`cloud_voices`]).
+pub fn not_on_server(video: &str, ids: &[String], voices: &[ServerVoice]) -> Option<Diagnostic> {
+    let id = ids.iter().find(|id| voices.iter().all(|one| one.voice.id != **id))?;
+    let message =
+        format!("the video {video} has the voice {id}, but the speech server does not have it");
     let ids: Vec<_> = voices.iter().map(|one| &*one.voice.id).collect();
-    Some(Diagnostic::error(message).code("voice-not-on-cloud").hint(format!(
-        "name only these voices in theme.narration.narrator and prebuiltVoices: {}",
-        ids.join(", ")
-    )))
+    let hint = format!("give one of these voices: {}", ids.join(", "));
+    Some(Diagnostic::error(message).code("voice-not-on-server").hint(hint))
 }
 
 /// Whether one of `ids` is not a voice of aula: only the speech server has its version and its name.
@@ -157,14 +133,14 @@ pub fn needs_speech_server<'a>(ids: impl IntoIterator<Item = &'a String>) -> boo
     ids.into_iter().any(|id| !of_aula(id))
 }
 
-/// The voice of aula `id`, or `voice-unknown`.
-pub fn known_voice(id: &str) -> Result<&'static Voice, Diagnostic> {
-    voice(id).ok_or_else(|| unknown(id))
-}
-
 /// The default voice of `language`, from its row in the registry: its live voice.
 pub fn default_voice(language: NarrationLanguage) -> &'static str {
     info(language).default_voice
+}
+
+/// The live voice of `language`.
+pub fn live_voice(language: NarrationLanguage) -> &'static Voice {
+    voice(default_voice(language)).expect("the registry has the default voice of each language")
 }
 
 /// The voice `id`, when it is one of aula.
@@ -237,7 +213,7 @@ pub fn voice_problems(
 
 /// The files of the live voice of `language`.
 pub fn voice_files(language: NarrationLanguage) -> Vec<PinnedFile> {
-    voice(default_voice(language)).map(Voice::pinned_files).unwrap_or_default()
+    live_voice(language).pinned_files()
 }
 
 /// `voice-not-live`: the first of `voices` that is not of aula, for a run with no speech server that makes the speech of a
@@ -257,7 +233,7 @@ mod tests {
 
     use super::*;
     use crate::stems;
-    use crate::text_models;
+    use crate::text_models::text_model;
 
     #[test]
     fn a_language_a_voice_a_text_model_or_a_track_names_each_file_of_the_role_engine() {
@@ -265,8 +241,8 @@ mod tests {
         for voice in voices() {
             named.extend(voice.pinned_files().into_iter().map(|file| file.sha256));
         }
-        for (_, files) in text_models::text_models() {
-            named.extend(files.into_iter().map(|file| file.sha256));
+        for language in LANGUAGES {
+            named.extend(text_model(language.language).into_iter().map(|file| file.sha256));
         }
         for track in stems::tracks() {
             for instrument in track.instruments {
@@ -289,7 +265,7 @@ mod tests {
         for (index, language) in LANGUAGES.iter().enumerate() {
             assert_eq!(language.language as usize, index);
         }
-        let tags: Vec<_> = languages().iter().map(|row| row.language.tag()).collect();
+        let tags: Vec<_> = LANGUAGES.iter().map(|row| row.language.tag()).collect();
         assert_eq!(tags, ["en", "pt-BR", "es"]);
     }
 
@@ -301,7 +277,7 @@ mod tests {
         }
         let ids: Vec<_> = voices().iter().map(|voice| voice.id).collect();
         assert_eq!(ids, ["aula/george", "aula/dora-pt", "aula/dora-es"]);
-        for (row, id) in languages().iter().zip(ids) {
+        for (row, id) in LANGUAGES.iter().zip(ids) {
             assert_eq!(default_voice(row.language), id);
             assert!(speaks(voice(id).unwrap().locale, row.language), "{}", row.language.tag());
             assert_eq!(voice_files(row.language).len(), 1);
@@ -374,18 +350,16 @@ mod tests {
         let ids = |language| of(language).into_iter().map(|one| one.voice.id).collect::<Vec<_>>();
         assert_eq!(ids(En), ["aula/george", "acme/zoey"]);
         assert_eq!(ids(PtBr), ["aula/dora-pt", "acme/lia"]);
-        let of_video = |id: &str| not_on_cloud("one", &["aula/george".into(), id.into()], &of(En));
+        let of_video = |id: &str| not_on_server("one", &["aula/george".into(), id.into()], &of(En));
         assert_eq!(of_video("acme/zoey"), None);
         for id in ["acme/lia", "acme/nobody"] {
             let error = of_video(id).unwrap();
-            assert_eq!(error.code.as_deref(), Some("voice-not-on-cloud"));
+            assert_eq!(error.code.as_deref(), Some("voice-not-on-server"));
             assert_eq!(
                 error.message,
-                format!(
-                    "the video one has the prebuilt voice {id}, but aula-cloud does not make this voice"
-                )
+                format!("the video one has the voice {id}, but the speech server does not have it")
             );
-            assert!(error.hint.unwrap().ends_with(" prebuiltVoices: aula/george, acme/zoey"));
+            assert!(error.hint.unwrap().ends_with(" voices: aula/george, acme/zoey"));
         }
     }
 

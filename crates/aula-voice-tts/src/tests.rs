@@ -237,7 +237,7 @@ fn the_same_bytes_on_reuse() {
     assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
     // The memory does not grow on the same input, and a failed call changes nothing.
     let memory = e.memory_bytes();
-    let huge = Options { durations: Some(&[1 << 23, 1]), ..Options::default() };
+    let huge = Options { durations: Some(&[1 << 23, 1]) };
     assert!(e.speak(&[1, 2], &huge).is_err());
     e.speak(&long, &Options::default()).unwrap();
     assert_eq!(e.speak(&IDS, &Options::default()).unwrap(), short);
@@ -248,8 +248,7 @@ fn the_same_bytes_on_reuse() {
 fn given_durations_give_audio_of_that_length() {
     let mut e = engine();
     let durations: Vec<u32> = (0..9).map(|i| 1 + i % 5).collect();
-    let out =
-        e.speak(&IDS, &Options { durations: Some(&durations), ..Options::default() }).unwrap();
+    let out = e.speak(&IDS, &Options { durations: Some(&durations) }).unwrap();
     assert_eq!(out.audio.len(), durations.iter().sum::<u32>() as usize * e.hop());
     assert_eq!(out.durations, durations);
     assert!(out.audio.iter().all(|x| x.is_finite()) && out.audio.iter().any(|&x| x != 0.0));
@@ -261,7 +260,7 @@ fn given_durations_give_audio_of_that_length() {
 fn the_predicted_durations_give_the_same_samples_when_they_are_given() {
     let first = engine();
     let predicted = first.another().speak(&IDS, &Options::default()).unwrap();
-    let options = Options { durations: Some(&predicted.durations), ..Options::default() };
+    let options = Options { durations: Some(&predicted.durations) };
     let given = first.another().speak(&IDS, &options).unwrap();
     assert_eq!(given.durations, predicted.durations);
     assert!(
@@ -298,9 +297,8 @@ fn bad_inputs_give_errors() {
     };
     fails(&mut s, &[], Options::default(), "no tokens");
     fails(&mut s, &[178], Options::default(), "a token out of range");
-    fails(&mut s, &IDS, Options { voice: Some(2), ..Options::default() }, "a voice out of range");
     let huge = [u32::MAX; 9];
-    fails(&mut s, &IDS, Options { durations: Some(&huge), ..Options::default() }, "huge durations");
+    fails(&mut s, &IDS, Options { durations: Some(&huge) }, "huge durations");
     fails(
         &mut s,
         &IDS,

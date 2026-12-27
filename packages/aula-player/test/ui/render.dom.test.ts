@@ -7,7 +7,7 @@ import { type Choices, viewer } from "../../src/settings.ts";
 import { Writes } from "../../src/writes.ts";
 import { listen, render, type UiDom, uiDom } from "../../src/ui/render.ts";
 import type { UiEvent, UiState } from "../../src/ui/state.ts";
-import { started as start } from "../fixtures/catalog.ts";
+import { started as start } from "../fixtures/voices.ts";
 
 // The hand-written render of the player island (render.ts): the bar, the captions button and
 // line, the toast, the context menu and the controls. The settings menu, the dialog

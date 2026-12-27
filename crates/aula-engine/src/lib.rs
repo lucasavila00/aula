@@ -15,7 +15,6 @@ mod plan;
 mod scene;
 mod site;
 mod text;
-mod tts;
 
 pub use mobject::constants;
 

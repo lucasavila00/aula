@@ -703,7 +703,7 @@ async fn a_build_says_who_corrects_an_error_of_a_voice() {
     install.narrator("acme/nobody");
     let id = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(&id).await;
-    let says = "prebuilt voice acme/nobody, but aula-cloud does not make this voice";
+    let says = "voice acme/nobody, but the speech server does not have it";
     assert!(state == "Failed" && error.contains(says), "{state} {error}");
     assert!(!asked());
 

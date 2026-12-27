@@ -7,7 +7,7 @@ import { link, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 
 import { getEngine } from "aula-engine";
-import { ASSET_CACHE, pageEngine } from "aula-engine/test";
+import { ASSET_CACHE, pageEngine, silentSpeech, storedSpeech } from "aula-engine/test";
 
 import { installedProject } from "../aula-cli/test/copied-fixture.ts";
 import { serverVoices, speechWav } from "../aula-cli/test/fixtures/speech-wav.ts";
@@ -44,7 +44,7 @@ export async function buildHosted(
   seconds: number,
   aula: Aula,
 ): Promise<string | null | undefined> {
-  const { catalog, site: hosts, tts } = getEngine(await pageEngine());
+  const { site: hosts } = getEngine(await pageEngine());
   await rm(site, { recursive: true, force: true });
   const project = join(site, "project");
   await installedProject(fixtures, project);
@@ -61,12 +61,10 @@ export async function buildHosted(
   };
   const failure = await build();
   if (failure != null) return failure;
-  const word = Math.round(catalog.sampleRate * seconds);
   const speech = join(cache, "aula-speech");
   for (const name of await readdir(speech)) {
-    const { length } = tts.readSpeech(await readFile(join(speech, name))).words;
-    const words = Uint32Array.from({ length }, (_, i) => i * word);
-    await writeFile(join(speech, name), tts.speechBytes({ samples: new Float32Array(length * word), words }));
+    const { words } = storedSpeech(await readFile(join(speech, name)));
+    await writeFile(join(speech, name), silentSpeech(words.length, seconds));
   }
   return (await build()) ?? (await aula(project, ["player", join(site, "aula-npm")]));
 }

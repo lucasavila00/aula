@@ -1,10 +1,9 @@
 // The narrator of the theme (#934, #1157): the voice of a run that gives none. One of the voices
-// of the engine's catalog, and the default voice of the language when no part gives it. A theme with another id is
+// of aula, and the default voice of the language when no part gives it. A theme with another id is
 // written with no run (at import); the recommendation is data of the video, and `aula check`
 // reports it with `voice-unknown` at the AulaVideo call.
 import { expect, test } from "vitest";
 
-import { catalogVoice, getCatalogMemoized } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
 import { m, resolveVideo, videoRun } from "../src/index.ts";
@@ -14,8 +13,6 @@ import { pageEngine } from "aula-engine/test";
 
 test("the default voice is the default voice of the language", async () => {
   await using _run = await videoRun(await pageEngine());
-  const catalog = await getCatalogMemoized(await pageEngine());
-  const voices = catalog.voices.map((voice) => voice.id);
   expect(
     (
       await resolvedVideo(
@@ -29,7 +26,6 @@ test("the default voice is the default voice of the language", async () => {
       )
     ).theme.narration.narrator,
   ).toBe("aula/george");
-  expect(voices).toContain("aula/george");
   expect(
     (
       await resolvedVideo(
@@ -44,7 +40,7 @@ test("the default voice is the default voice of the language", async () => {
       )
     ).theme.narration.narrator,
   ).toBe("aula/dora-pt");
-  for (const voice of voices) {
+  for (const voice of ["aula/george", "aula/dora-pt", "aula/dora-es"]) {
     expect(
       (
         await resolvedVideo(
@@ -59,22 +55,6 @@ test("the default voice is the default voice of the language", async () => {
         )
       ).theme.narration.narrator,
     ).toBe(voice);
-  }
-});
-
-test("the catalog has the facts of each voice", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const catalog = await getCatalogMemoized(await pageEngine());
-  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ locale: "en-GB", name: "George", gender: "male" });
-  expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ locale: "pt-BR", name: "Dora" });
-  expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ locale: "es-419", name: "Dora" });
-});
-
-test("every id is aula/<speaker>", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const catalog = await getCatalogMemoized(await pageEngine());
-  for (const voice of catalog.voices) {
-    expect(voice.id).toMatch(/^aula\/[a-z0-9-]+$/);
   }
 });
 

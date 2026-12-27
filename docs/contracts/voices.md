@@ -27,8 +27,8 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 
 | Who | Speaks or offers a voice when |
 | --- | --- |
-| `aula export` | The voice is live, and it is the narrator of the video or the value of `--narrator`. |
-| `aula build --prebuilt` | Each prebuilt voice of the video is live. |
+| `aula export` | The voice is the narrator of the video or the value of `--narrator`. It is live, or the speech server has it. |
+| `aula build --prebuilt` | Each prebuilt voice of the video is live, or the speech server has it. |
 | The page of a site of `aula build` | The voice is the live voice of the language. The page has no choice of a narrator, and it has this voice also when the video names a voice of the speech server. |
 | The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing: the page loads no code and no model of a voice. |
 | An install of aula-cloud | The voice speaks the language of the install. |
@@ -63,9 +63,9 @@ interface Narration {
 
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
-| aula-cloud | The cloud voices. | The build of the install gives `voice-not-on-cloud`. |
+| aula-cloud | The cloud voices. | The build of the install gives `voice-not-on-server`. |
 | `aula export`, `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`. |
-| `aula export`, `aula build --prebuilt`, with `--speech-server <url>` | The live voice of the language, and the voices of [the speech server](speech-server.md). | `aula export` gives `wrong-argument`, and `aula build` gives `voice-not-on-cloud`. |
+| `aula export`, `aula build --prebuilt`, with `--speech-server <url>` | The live voice of the language, and the voices of [the speech server](speech-server.md). | The error `voice-not-on-server`. |
 | `aula build` | The live voice of the language, and each voice that is not of aula. | None: the browser speaks with the live voice. |
 
 An id of the family `aula` that is not in the catalogue, and an id with another form than `<family>/<speaker>`, are the error `voice-unknown`. A voice of aula in another language is the error `voice-language`. `aula check` needs no speech server: it gives no finding for a voice of another family.

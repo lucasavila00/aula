@@ -126,7 +126,6 @@ mod tests {
                 duck_reference_db: -10.0,
                 enter: 0.0,
             }],
-            RATE,
             Mix::DEFAULT,
         )
         .unwrap()

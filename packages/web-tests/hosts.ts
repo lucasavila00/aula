@@ -1,51 +1,23 @@
 // The files that the page loads from aula's hosts on a site with no copy (#956): aula-voice's
-// weight files (the hosts of the engine's catalog), and the stems. The web tests
+// weight files and the stems. The web tests
 // never download from the internet (#1530): each site of the tests is built with
 // `aula build --copy-cdn` (build-sites.ts), so it serves them from its own `aula-cdn/`. The build fills the asset cache with the product's
 // download, and the page loads each file with its own code.
 
-import type { Capabilities } from "@beff/diy";
-import {
-  catalogLanguage,
-  catalogVoice,
-  getEngine,
-  type PinnedFile,
-  memoryStorage,
-  type RunStorageCapability,
-  texClientOf,
-} from "aula-engine";
-import { texClient } from "aula-engine/mathjax";
-import { diskFiles, highlight } from "aula-engine/test";
-import { videoRun } from "../aula/src/run-engine.ts";
-
-const bag = {
-  runStorage: memoryStorage(),
-  assets: {
-    ...diskFiles,
-    hosted: (file: PinnedFile) =>
-      Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
-  },
-  tex: (capabilities: Capabilities<RunStorageCapability>) => texClientOf(capabilities, texClient()),
-  highlight,
-};
-await using _run = await videoRun(bag);
-
-/** The engine's catalog: the narration languages and the voices. */
-export const CATALOG = getEngine(bag).catalog;
+import { getEngine } from "aula-engine";
+import { pageEngine, voiceFiles } from "aula-engine/test";
 
 /** The origin of aula's host, from the engine. */
-export const HOSTED_ORIGIN = getEngine(bag).site.hostedOrigin();
+export const HOSTED_ORIGIN = getEngine(await pageEngine()).site.hostedOrigin();
 
-/** The English default aula voice's weight file: the sites of the tests are English. */
-const englishWeights = catalogVoice(CATALOG, catalogLanguage(CATALOG, "en").defaultVoice).files[0];
-if (englishWeights == null) throw new Error("the English default voice has no weight file");
-export const ENGLISH_WEIGHTS = englishWeights;
+/** The weight file of the English voice: the sites of the tests are English. */
+export const ENGLISH_WEIGHTS = voiceFiles("en").weights;
 
 /** The path of aula-voice's weight file on a site, from the site root. */
-export const SITE_WEIGHTS = `${englishWeights.host}${englishWeights.name}`.slice(HOSTED_ORIGIN.length + 1);
+export const SITE_WEIGHTS = `${ENGLISH_WEIGHTS.host}${ENGLISH_WEIGHTS.name}`.slice(HOSTED_ORIGIN.length + 1);
 
-/** The files of the English G2P. */
-const ENGLISH_G2P = CATALOG.textModels.filter((one) => one.language === "en").flatMap((one) => one.files);
+/** The stems of the music of a video: pulse, piano, pad and bass. */
+export const STEMS = 4;
 
 /** Whether `path` is the model file of the English G2P. No page asks for it. */
 export const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safetensors$/.test(path);
@@ -53,9 +25,5 @@ export const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safet
 /** Whether `url` is aula-voice's weight file of a site. */
 export const isSiteWeights = (url: string): boolean => new URL(url).pathname.endsWith(`/${SITE_WEIGHTS}`);
 
-/** Whether `url` is on a host of aula, outside the site. */
-const STEM_HOST = CATALOG.tracks[0]?.instruments[0]?.takes[0]?.host ?? "";
-
-export const isHosted = (url: string): boolean =>
-  [...ENGLISH_G2P, ...CATALOG.voices.flatMap((voice) => voice.files)].some((file) => url.startsWith(file.host)) ||
-  (STEM_HOST !== "" && url.startsWith(STEM_HOST));
+/** Whether `url` is on the host of aula, outside the site. */
+export const isHosted = (url: string): boolean => url.startsWith(`${HOSTED_ORIGIN}/`);
