@@ -181,6 +181,7 @@ Open the picture with your image tool.
 
 ## export
 
+- [Share](../METHOD.md#share) says when to use this command, and when the MCP tool `export` of aula-cloud makes the file.
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The voice part is there only with `--narrator`, and the music part only when the video has a music bed.
