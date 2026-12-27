@@ -167,9 +167,12 @@ impl Checking {
         chapters: impl Iterator<Item = (Vec<Cue>, Vec<CueTime>)>,
         drew: impl Fn(usize, bool),
     ) -> Result<Result<Drawn, Vec<Diagnostic>>, Failed> {
-        let drawing = |(cues, times)| ChapterDrawing { cues, times, keeps: DrawKeeps::Scene };
+        let drawing = |(chapter, (cues, times)): (u32, (Vec<Cue>, _))| {
+            Ok((chapter, ChapterDrawing::new(&cues, times, DrawKeeps::Scene)?))
+        };
+        let drawings = (0..).zip(chapters).map(drawing).collect::<Result<_, Diagnostic>>()?;
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
-        let made = steps.draw((0..).zip(chapters.map(drawing)).collect());
+        let made = steps.draw(drawings);
         self.print(steps.printed());
         let (mut drawn, mut problems, mut failed) = (Vec::new(), Vec::new(), false);
         for (at, (value, bytes)) in made?.into_iter().enumerate() {
@@ -222,7 +225,7 @@ impl Checking {
     pub(super) fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let selected = self.select(command.name, command.video.as_deref(), true)?;
         let id = selected.one()?;
-        let loaded = self.load_one(id, None)?;
+        let loaded = self.load_one(&selected, None)?;
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
         let language = self.project.declared.json.language;
         let narrator = std::slice::from_ref(&loaded.look.narrator);

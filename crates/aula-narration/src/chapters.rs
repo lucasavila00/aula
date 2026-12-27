@@ -1,12 +1,14 @@
 //! The work on the chapters of a video, one step at a time. A step takes data and gives data, so any isolate can do it.
 
 use aula_diagnostic::Diagnostic;
+use aula_stage::Narration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
 use crate::cue::CueTime;
-use crate::script::{Cue, Script, VideoText};
+use crate::script::{Cue, Script, VideoText, narration};
+use crate::speech::RATE;
 
 /// A step of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card.
 #[derive(Clone, Debug, Serialize, TS)]
@@ -39,12 +41,23 @@ pub enum StepWork {
 /// The narration of a chapter, and what its drawing gives.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ChapterDrawing {
-    /// The cues of the chapter.
-    pub cues: Vec<Cue>,
-    /// The time of each of `cues`.
-    pub times: Vec<CueTime>,
+    /// The narration.
+    #[ts(type = "Narration")]
+    pub narration: Narration,
     /// What the drawing gives next to its timeline.
     pub keeps: DrawKeeps,
+}
+
+impl ChapterDrawing {
+    /// The drawing of the chapter that says `cues` at `times`, the time of each of them.
+    ///
+    /// # Errors
+    ///
+    /// `times` are not those of `cues`: a defect of aula.
+    pub fn new(cues: &[Cue], times: Vec<CueTime>, keeps: DrawKeeps) -> Result<Self, Diagnostic> {
+        let spoken: Vec<_> = times.into_iter().map(Into::into).collect();
+        Ok(Self { narration: narration(cues, &spoken, RATE)?, keeps })
+    }
 }
 
 /// What a drawing gives next to its timeline.

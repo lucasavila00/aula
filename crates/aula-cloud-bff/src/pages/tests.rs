@@ -1058,7 +1058,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
                DELETE FROM builds WHERE branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
         )
         .await;
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
@@ -2064,7 +2064,7 @@ async fn the_activity_of_all_projects() {
     let mut commit = String::new();
     for text in ["Intro", "second", "third"] {
         commit = install.push("intro", text);
-        install.git_build.follow_git().await.unwrap();
+        install.git_build.follow_git(None).await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
         crate::builds::ended(&install.server, &build).await.unwrap();
     }

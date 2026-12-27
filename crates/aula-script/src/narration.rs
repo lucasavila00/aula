@@ -6,6 +6,7 @@ use aula_stage::narration::{Cue, Narration, Sentence, Word};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_stage::{ChapterText, Clock};
+use serde::Deserialize;
 
 /// What a cue of the narration script is: it sets the pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,7 +203,7 @@ fn set_pauses(lines: &mut [Line], pauses: Pauses) {
 
 /// What the narrator spoke for one cue: the length of the speech and the start of each word, in
 /// samples from the start of the speech.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Spoken {
     /// Audio samples of the speech: [`LEAD_MARGIN`] before its first sound and [`TRAIL_MARGIN`]
     /// after its last sound.

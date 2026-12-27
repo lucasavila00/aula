@@ -1,6 +1,7 @@
 //! The speech and the times of a cue from those of its sentences, with the pauses between them.
 
 use aula_contract::SpeechSentence;
+use aula_script::narration::Spoken;
 use aula_script::pace::{self, SentenceClock};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -18,6 +19,18 @@ pub struct CueTime {
     pub sentences: Vec<u32>,
     /// The number of words that the narrator speaks: a number is its words. `None`: that of the words.
     pub spoken: Option<u32>,
+}
+
+impl From<CueTime> for Spoken {
+    fn from(CueTime { samples, words, sentences, spoken }: CueTime) -> Self {
+        let starts = |starts: Vec<u32>| Some(starts.into_iter().map(i64::from).collect());
+        Spoken {
+            samples: samples.into(),
+            words: starts(words),
+            sentences: starts(sentences),
+            spoken: spoken.map(|count| count as usize),
+        }
+    }
 }
 
 /// The speech of a cue with no samples, measured in its audio.

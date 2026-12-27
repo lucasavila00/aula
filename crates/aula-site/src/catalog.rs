@@ -1,9 +1,11 @@
 //! The rules on the registry of the narration languages and of the voices (`voices.rs`): which voice speaks
-//! which language, the live voice of a language and its files, and the errors of a voice that a run cannot
-//! make (`voice-not-live`, `voice-not-on-cloud`). The engine gives the registry through WIT (`catalog` of
+//! which language, the live voice of a language and its files, the errors of the voices of a video, and those of a
+//! voice that a run cannot make (`voice-not-live`, `voice-not-on-cloud`). The engine gives the registry through WIT (`catalog` of
 //! the `site` interface); TypeScript has no copy.
 
-use aula_diagnostic::Diagnostic;
+use std::collections::HashSet;
+
+use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -173,6 +175,43 @@ fn unknown(id: &str) -> Diagnostic {
         .hint(format!("give one of the voices: {}", ids(VOICES.iter())))
 }
 
+/// The errors of the voices of a video in `language`, at its `AulaVideo` call `place`: `narrator` is not one of
+/// `prebuilt_voices` (`narrator-not-prebuilt`), and each voice that is not a voice of aula (`voice-unknown`) or
+/// that speaks another language (`voice-language`).
+pub fn voice_problems(
+    narrator: &str,
+    prebuilt_voices: Option<&[String]>,
+    language: NarrationLanguage,
+    place: &Location,
+) -> Vec<Diagnostic> {
+    let prebuilt = prebuilt_voices.unwrap_or_default();
+    let mut problems = Vec::new();
+    if prebuilt_voices.is_some() && prebuilt.iter().all(|id| id != narrator) {
+        let message =
+            format!("AulaVideo: theme.narration.prebuiltVoices must include \"{narrator}\"");
+        let problem = Diagnostic::error(message).code("narrator-not-prebuilt");
+        problems.push(problem.hint("include the initial narrator or omit prebuiltVoices"));
+    }
+    let mut seen = HashSet::new();
+    let all = std::iter::once(narrator).chain(prebuilt.iter().map(String::as_str));
+    for id in all.filter(|id| seen.insert(*id)) {
+        let mut problem = match voice(id) {
+            None => unknown(id),
+            Some(voice) if !voice.speaks(language) => {
+                let tag = language.tag();
+                Diagnostic::error(format!("\"{id}\" cannot speak a {tag} video"))
+                    .code("voice-language")
+                    .hint(format!("give a voice of {tag}: {}", ids(cloud_voices(language))))
+            }
+            Some(_) => continue,
+        };
+        let field = if id == narrator { "narrator" } else { "prebuiltVoices" };
+        problem.message = format!("AulaVideo: theme.narration.{field}: {}", problem.message);
+        problems.push(problem);
+    }
+    problems.into_iter().map(|problem| problem.at(place.clone())).collect()
+}
+
 /// The files of the live voice of `language`.
 pub fn voice_files(language: NarrationLanguage) -> Vec<PinnedFile> {
     voice(default_voice(language)).map(Voice::pinned_files).unwrap_or_default()
@@ -270,6 +309,50 @@ mod tests {
         assert_eq!(
             error.hint.unwrap(),
             "push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices"
+        );
+    }
+
+    #[test]
+    fn a_voice_of_a_video_is_a_voice_of_its_language_and_the_narrator_is_prebuilt() {
+        use NarrationLanguage::{En, PtBr};
+        let place = Location { file: "index.ts".into(), line: 2, col: 3 };
+        let of = |narrator: &str, prebuilt: Option<&[&str]>, language| {
+            let prebuilt: Option<Vec<String>> =
+                prebuilt.map(|ids| ids.iter().map(ToString::to_string).collect());
+            let found = voice_problems(narrator, prebuilt.as_deref(), language, &place);
+            assert!(found.iter().all(|one| one.location.as_ref() == Some(&place)));
+            found.into_iter().map(|one| (one.code.unwrap(), one.message)).collect::<Vec<_>>()
+        };
+        let error = |code: &str, message: &str| (code.to_owned(), format!("AulaVideo: {message}"));
+        let zoey = "phonon/zoey";
+        assert_eq!(of("aula/george", None, En), []);
+        assert_eq!(of(zoey, Some(&[zoey, "aula/george"]), En), []);
+        assert_eq!(
+            of(zoey, Some(&["aula/george"]), En),
+            [error(
+                "narrator-not-prebuilt",
+                "theme.narration.prebuiltVoices must include \"phonon/zoey\""
+            )]
+        );
+        assert_eq!(
+            of(zoey, Some(&[zoey, "zoey", "aula/dora-pt", "zoey"]), En),
+            [
+                error(
+                    "voice-unknown",
+                    "theme.narration.prebuiltVoices: \"zoey\" is not a voice of aula"
+                ),
+                error(
+                    "voice-language",
+                    "theme.narration.prebuiltVoices: \"aula/dora-pt\" cannot speak a en video"
+                ),
+            ]
+        );
+        assert_eq!(
+            of("aula/george", None, PtBr),
+            [error(
+                "voice-language",
+                "theme.narration.narrator: \"aula/george\" cannot speak a pt-BR video"
+            )]
         );
     }
 

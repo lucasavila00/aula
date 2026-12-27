@@ -33,9 +33,10 @@ and the old data stays.
 ## The code
 
 `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
-that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `queue.rs` runs the
-builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its
-files, puts them in the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
+that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
+compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
+runs the builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds
+of its files, puts them in the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
 settings has its URL.
 
 ## Change a query

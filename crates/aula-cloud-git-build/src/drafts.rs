@@ -21,7 +21,7 @@ pub enum By<'a> {
     /// The person closed the draft: there is no build.
     Close(&'a PersonId),
     /// Only git knows it: a new head is of the person who has the email that git has, and the build of the person of
-    /// the head.
+    /// the head. A closed draft gets no build.
     Git,
 }
 
@@ -150,9 +150,9 @@ impl GitBuild {
         Ok(Ok(()))
     }
 
-    /// Starts the build of the head of a draft, when the head has none. `subject` is the first line of the
-    /// message of the head. `new`: the draft had no row. It gives whether it
-    /// did it, and does not wait for the build. A second call, also at the same time, does nothing.
+    /// Starts the build of the head of a draft, when the head has none. `subject` is the first line of the message of the
+    /// head. `new`: the draft had no row. It gives whether it did it, or why the head waits, and does not wait for the
+    /// build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
         project: &Unarchived<Project>,
@@ -160,28 +160,25 @@ impl GitBuild {
         subject: &str,
         new: bool,
         by: By<'_>,
-    ) -> Result<bool, Failure> {
+    ) -> Result<Result<bool, String>, Failure> {
         if !self.store.builds_of(&project.id, draft.head.as_str()).await?.is_empty() {
-            return Ok(false);
+            return Ok(Ok(false));
         }
         let pushed = if new { Cause::Created } else { Cause::Moved };
         let of_git;
         let (by, cause) = match by {
             By::Push(person) => (Actor::agent(person), pushed),
             By::Retry(actor) => (actor, Cause::Retried),
-            By::Close(_) => return Ok(false),
+            By::Close(_) => return Ok(Ok(false)),
+            By::Git if draft.closed.is_some() => return Ok(Ok(false)),
             By::Git => {
                 let person = match &draft.pushed_by {
                     Some(email) => person_with(&self.store.database, email).await?,
                     None => None,
                 };
                 let Some(person) = person else {
-                    eprintln!(
-                        "aula-cloud error: the commit {} of {} has no build: nobody has the email of its person. A \
-                         person can retry it",
-                        draft.head, project.address,
-                    );
-                    return Ok(false);
+                    let why = "nobody has the email of its person. A person can retry it";
+                    return Ok(Err(why.to_owned()));
                 };
                 of_git = person;
                 (Actor::agent(&of_git), pushed)
@@ -194,6 +191,6 @@ impl GitBuild {
             n: 1,
         };
         let most = self.settings.limits.builds_per_person_per_hour;
-        start(&self.store, order, subject, by, cause, most).await
+        Ok(Ok(start(&self.store, order, subject, by, cause, most).await?))
     }
 }

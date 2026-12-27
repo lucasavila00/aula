@@ -1162,7 +1162,7 @@ interface engine {
     spoken: option<u32>,
     sentences: list<narration-sentence>,
   }
-  /// The narration of one chapter (`chapter-narration`), or its estimate
+  /// The narration of one chapter (crates/aula-narration makes it), or its estimate
   /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
   /// its audio (`end-frame`, after the pause of the last cue). A prefix has only the first cues.
   record narration {
@@ -1454,41 +1454,12 @@ interface engine {
   read-scene: func(scene: list<u8>) -> result<scene-parts, diagnostic>;
 
   // text rules (pure)
-  /// What a cue of the narration script is: it sets the pauses.
-  enum cue-kind { title, heading, paragraph }
-  /// One cue of the narration script (`Script` of `aula-narration`): its text as written, the words that the narrator speaks
-  /// (`words`: one for each word of the written text, with each `pronounce` word and each word
-  /// of the project lexicon in the inline form), its kind, the chapter line (`file:line`)
-  /// of its heading or paragraph (none for the title), and the seconds of silence after it
-  /// (`pause`, from its last sound to the next first sound: the last cue of a chapter has the gap
-  /// between chapters, the video's last cue has none). No cue has silence before it: a chapter
-  /// starts with its first sound. The narrator speaks every cue at one speed, with no silence
-  /// before its first sound or after its last sound, and `sentence-pause` seconds of silence
-  /// from the last sound of each sentence to the first sound of the next.
-  ///
-  /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
-  /// `say` reading, else the written word, after the rules of aula's lexicon (a unit, a
-  /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
-  /// voice speaks each sentence in its own call.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32>, sentence-pause: f64 }
-  /// The clock of the speech of one cue, in samples from its start: its length, the start of
-  /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
-  /// of the samples of each sentence (before its first sound, with its margin), and the number of
-  /// words that the narrator speaks after its text normalization ("1,024" is four words; only the
-  /// predicted clock has it).
-  record spoken-cue { samples: u32, words: option<list<u32>>, sentences: option<list<u32>>, spoken: option<u32> }
   /// The timeline of a video of `chapters` at `fps` video frames a second
   /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration.
   video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> timed-video;
-  /// The narration of a chapter from its script cues and the speech of its first cues
-  /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
-  /// speech and its pause. The caller puts the samples of each speech at its
-  /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
-  /// an error.
-  chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
   /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
   estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
@@ -1531,19 +1502,19 @@ interface engine {
 interface tts {
   use types.{diagnostic, narration-language};
 
-  /// All that a voice gets for one sentence: its words (a part of `script-cue.words`), and its text for
-  /// a voice that reads text (the same part of `script-cue.plain`, with one space).
+  /// All that a voice gets for one sentence: its words (a part of the words of its cue), and its text for
+  /// a voice that reads text (the same part of the plain words, with one space).
   record sentence { words: list<string>, plain: string }
   /// The speech of one sentence: its samples, with a short margin before and after its sound, and the
   /// sample where each of its words starts.
   record sentence-speech { samples: list<f32>, words: list<u32> }
   /// The speech of a cue: its samples, the samples a second, its length in seconds, and the sample where
-  /// each word and the samples of each sentence start (`spoken-cue`).
+  /// each word and the samples of each sentence start.
   record cue-speech { samples: list<f32>, sample-rate: f64, seconds: f64, words: list<u32>, sentences: list<u32> }
-  /// The sentences of a cue: its `words`, its `plain` and its `sentences` (`script-cue`).
+  /// The sentences of a cue: its words, its plain words and the first word of each sentence.
   cue-sentences: func(words: list<string>, plain: list<string>, sentences: list<u32>) -> result<list<sentence>, diagnostic>;
   /// The speech of a cue from the speech of each of its sentences, with `pause` seconds from the last
-  /// sound of a sentence to the first sound of the next (`script-cue.sentence-pause`). No other
+  /// sound of a sentence to the first sound of the next (`pause`). No other
   /// function puts a pause in speech.
   join-speech: func(sentences: list<sentence-speech>, pause: f64) -> cue-speech;
   /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
@@ -1561,21 +1532,6 @@ interface tts {
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.
   read-speech: func(bytes: list<u8>) -> result<sentence-speech, diagnostic>;
-}
-
-/// The music bed: looped stems under the narration. The program makes the music (crates/aula-stage/src/music.rs).
-interface music {
-  use types.{diagnostic};
-  use site.{pinned-file};
-
-  /// A bed of the track `track`: its name (`major-125: pulse-2 piano-0 pad-1 bass-1`) and the
-  /// file of the take of each instrument, in the order of the instruments of the track.
-  record bed-pick { name: string, files: list<pinned-file> }
-
-  /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
-  /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the
-  /// library.
-  pick-bed: func(track: string, seed: string) -> result<bed-pick, diagnostic>;
 }
 
 /// The files of a site of `aula build` (crates/aula-site): every file and every path
@@ -1636,6 +1592,5 @@ world aula {
   import host;
   export engine;
   export tts;
-  export music;
   export site;
 }

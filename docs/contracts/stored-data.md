@@ -214,7 +214,7 @@ From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absen
 
 ### `drafts`
 
-One row for each draft. A push and a close change the row right after git. `head` and `closed_at` are a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). Only a new `head` changes `pushed_by` and `pushed_at`.
+One row for each draft. A push and a close change the row right after git. When one of them could not, [the check of each minute](../adr/46-cloud-server.md#the-check-of-each-minute) does it. `head` and `closed_at` are a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). Only a new `head` changes `pushed_by` and `pushed_at`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -222,10 +222,10 @@ One row for each draft. A push and a close change the row right after git. `head
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft that people read. The first one is the subject of the first commit of the draft. |
 | `head` | `TEXT` | No | The newest `<commit>` of the draft. |
-| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed that commit. When the server stopped before it wrote the row of the push, it is the person who had the email of the commit at the next start, or null when nobody had it. |
-| `pushed_at` | `TIMESTAMPTZ` | No | The time of the push of that commit. When the server stopped before it wrote the row of the push, it is the date of the commit. |
+| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed that commit. When the push could not write the row, it is the person who had the email of the commit at the repair, or null when nobody had it. |
+| `pushed_at` | `TIMESTAMPTZ` | No | The time of the push of that commit. When the push could not write the row, it is the date of the commit. |
 | `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. A push makes it null. |
-| `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the close. It is null when `closed_at` is null, and when the server stopped before it wrote the row of the close. |
+| `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the close. It is null when `closed_at` is null, and when the close could not write the row. |
 
 The primary key is (`project`, `branch`). The state of a draft is the first of these that is true:
 
@@ -237,7 +237,7 @@ The primary key is (`project`, `branch`). The state of a draft is the first of t
 
 ### `versions`
 
-One row for each published version: a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). The transaction of the publish writes it, together with the build of `main`. A row never changes. The next publish of the project, a Retry of `main` and a start of the server add each version of the repository that has no row, in the order of the numbers.
+One row for each published version: a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). The transaction of the publish writes it, together with the build of `main`. A row never changes. The next publish of the project, a Retry of `main` and [the check of each minute](../adr/46-cloud-server.md#the-check-of-each-minute) add each version of the repository that has no row, in the order of the numbers.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
