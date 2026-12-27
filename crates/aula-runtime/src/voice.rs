@@ -31,6 +31,7 @@ use crate::chapters::Failed;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
+use crate::order::Order;
 use crate::results::{Claim, Found, claim, free};
 use crate::run::State;
 use crate::runner::{Runner, in_order};
@@ -298,6 +299,9 @@ pub struct Narrator {
     runner: Runner,
     g2p: Arrival,
     weights: Arrival,
+    /// The cues that are measured at the same time. A cue has its lock while its sentences wait for a place, so only as many
+    /// cues as places start.
+    turns: Arc<Semaphore>,
 }
 
 impl Narrator {
@@ -308,25 +312,30 @@ impl Narrator {
             runner: Runner::new(&state.kept, state.own.run),
             g2p: hosted::begin(state, call.g2p())?,
             weights: hosted::begin(state, call.weights())?,
+            turns: Arc::new(Semaphore::new(state.kept.gate.places())),
         })
     }
 
     /// Does `work` on a sentence or on a part of the script.
     async fn run<T: Send + 'static>(
         &self,
+        order: Order,
         work: impl FnOnce(&Voice) -> Result<T, Diagnostic> + Send + 'static,
     ) -> Result<T, Failed> {
         let voice = Arc::clone(&self.voice);
-        self.runner.run(SENTENCE_MEMORY, move || Ok(work(&voice)?)).await
+        self.runner.run(order, SENTENCE_MEMORY, move || Ok(work(&voice)?)).await
     }
 
-    /// The narration script of `text`. The title and the chapters are read at the same time.
-    pub async fn script(&self, text: &Arc<VideoText>) -> Result<Script, Failed> {
+    /// The narration script of `text`. The title and the chapters are read at the same time. `order` is that of the video.
+    pub async fn script(&self, order: Order, text: &Arc<VideoText>) -> Result<Script, Failed> {
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
         let lexicon = Arc::new(Lexicon::default());
         let read = |part| {
             let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
-            self.run(move |voice| voice.reads(|reader| Ok(text.read(part, &lexicon, reader))))
+            let order = Order { chapter: part, ..order };
+            self.run(order, move |voice| {
+                voice.reads(|reader| Ok(text.read(part, &lexicon, reader)))
+            })
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
@@ -339,24 +348,30 @@ impl Narrator {
     }
 
     /// The speech of `sentence`. It is in the asset cache after the first call.
-    pub async fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Failed> {
+    pub async fn sentence(
+        &self,
+        order: Order,
+        sentence: &SpokenSentence,
+    ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
         let file = self.voice.cache().speech(sentence);
         let sentence = sentence.clone();
-        self.one_time(file, move |voice| Ok(voice.speech(&sentence)?.speech)).await
+        self.one_time(order, file, move |voice| Ok(voice.speech(&sentence)?.speech)).await
     }
 
     /// The value of the file `path`, which `make` gives when the file is not there. While another one makes it, this waits
     /// with no place.
     async fn one_time<T: Stored + Send + 'static>(
         &self,
+        order: Order,
         path: PathBuf,
         make: impl Fn(&Voice) -> Result<T, Diagnostic> + Send + Sync + 'static,
     ) -> Result<T, Failed> {
         let work = Arc::new((path, make));
         loop {
             let own = Arc::clone(&work);
-            let found = self.run(move |voice| voice.one_time(&own.0, || (own.1)(voice))).await?;
+            let found =
+                self.run(order, move |voice| voice.one_time(&own.0, || (own.1)(voice))).await?;
             match found {
                 Found::Here(value) => return Ok(value),
                 Found::Taken => free(&self.voice.files, &work.0).await?,
@@ -364,68 +379,68 @@ impl Narrator {
         }
     }
 
-    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `done` gets the number of the
-    /// sentences that ended, and of those that are not in the cache.
+    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `new` gets the number of the
+    /// sentences that are not in the cache, and `done` that of the sentences that ended after its last call. `order` is that of the chapter.
     pub async fn measure(
         &self,
-        cues: &[&Cue],
-        done: impl Fn(usize, usize),
+        order: Order,
+        cues: &[Cue],
+        new: impl Fn(usize),
+        done: impl Fn(usize),
     ) -> Result<Vec<MeasuredCue>, Failed> {
         self.ready().await?;
         let voice = &self.voice;
-        let kept = |cue: &&Cue| {
+        let kept = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
             let file = voice.cache().measured(&sentences, cue.sentence_pause);
             let kept = voice.kept::<MeasuredCue>(&file)?;
             Ok((cue.sentence_pause, sentences, file, kept))
         };
         let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
-        let new = all.iter().filter(|(.., kept)| kept.is_none());
-        let count = new.map(|(_, sentences, ..)| sentences.len()).sum();
-        let ends = Cell::new(0);
-        let ended = |sentences: usize| {
-            ends.set(ends.get() + sentences);
-            done(ends.get(), count);
-        };
-        // A cue has its lock while its sentences wait for a place. So only as many cues as places start at the same time.
-        let turns = Semaphore::new(voice.kept.gate.places());
-        let cue = async |(pause, sentences, file, kept): (f64, Vec<SpokenSentence>, PathBuf, _)| {
-            if let Some(kept) = kept {
-                return Ok(kept);
-            }
-            loop {
-                let turn = turns.acquire().await.map_err(|error| failed(&error))?;
-                let making = match claim(&voice.files, &file)? {
-                    Claim::Here(bytes) => {
-                        ended(sentences.len());
-                        return Ok(MeasuredCue::from_bytes(&bytes)?);
-                    }
-                    Claim::Own(making) => making,
-                    Claim::Taken => {
-                        drop(turn);
-                        free(&voice.files, &file).await?;
-                        continue;
-                    }
-                };
-                let speech = in_order(sentences.iter().map(async |sentence| {
-                    let sentence = sentence.clone();
-                    let speech = self.run(move |voice| voice.speech(&sentence)).await?;
-                    ended(1);
-                    Ok(speech)
-                }));
-                let bytes = measured(speech.await?, pause).to_bytes();
-                making.keep(&bytes)?;
-                return Ok(MeasuredCue::from_bytes(&bytes)?);
-            }
-        };
-        in_order(all.into_iter().map(cue)).await
+        let missing = all.iter().filter(|(.., kept)| kept.is_none());
+        new(missing.map(|(_, sentences, ..)| sentences.len()).sum());
+        let cue =
+            async |(at, (pause, sentences, file, kept)): (usize, (f64, Vec<_>, PathBuf, _))| {
+                let order = Order { sentence: at, ..order };
+                if let Some(kept) = kept {
+                    return Ok(kept);
+                }
+                loop {
+                    let turn = self.turns.acquire().await.map_err(|error| failed(&error))?;
+                    let making = match claim(&voice.files, &file)? {
+                        Claim::Here(bytes) => {
+                            done(sentences.len());
+                            return Ok(MeasuredCue::from_bytes(&bytes)?);
+                        }
+                        Claim::Own(making) => making,
+                        Claim::Taken => {
+                            drop(turn);
+                            free(&voice.files, &file).await?;
+                            continue;
+                        }
+                    };
+                    let speech =
+                        in_order(sentences.iter().map(async |sentence: &SpokenSentence| {
+                            let sentence = sentence.clone();
+                            let speech =
+                                self.run(order, move |voice| voice.speech(&sentence)).await?;
+                            done(1);
+                            Ok(speech)
+                        }));
+                    let bytes = measured(speech.await?, pause).to_bytes();
+                    making.keep(&bytes)?;
+                    return Ok(MeasuredCue::from_bytes(&bytes)?);
+                }
+            };
+        in_order(all.into_iter().enumerate().map(cue)).await
     }
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset
     /// cache after the first call. `place` is that of an error of the voice file. `done` gets the number of the cues that have
-    /// their time.
+    /// their time. `order` is that of the video.
     pub async fn times(
         &self,
+        order: Order,
         cues: &[&Cue],
         place: &Location,
         done: impl Fn(usize),
@@ -436,11 +451,12 @@ impl Narrator {
         let got = self.weights.clone().await;
         got.map_err(|failed| no_file(&failed).at(place.clone()))?;
         let ends = Cell::new(0);
-        let times = cues.iter().map(async |cue| {
+        let times = cues.iter().enumerate().map(async |(at, cue)| {
             let (sentences, pause) = (cue.spoken_sentences()?, cue.sentence_pause);
+            let order = Order { sentence: at, ..order };
             let times = in_order(sentences.into_iter().map(|sentence| {
                 let file = self.voice.cache().time(&sentence);
-                self.one_time(file, move |voice| voice.time(&sentence))
+                self.one_time(order, file, move |voice| voice.time(&sentence))
             }));
             let time = time(times.await?, pause);
             ends.set(ends.get() + 1);

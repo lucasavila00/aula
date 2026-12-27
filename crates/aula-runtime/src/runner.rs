@@ -20,6 +20,7 @@ use tokio::task::{JoinHandle, spawn_blocking};
 use crate::chapters::Failed;
 use crate::gate::Gate;
 use crate::kept::Kept;
+use crate::order::Order;
 
 /// Starts the native work of a run.
 #[derive(Clone)]
@@ -34,16 +35,18 @@ impl Runner {
         Self { gate: Arc::clone(&kept.gate), run }
     }
 
-    /// Does `work`, which needs `memory` bytes, on a thread of its own, when the gate lets it start. A panic is its error.
+    /// Does `work`, which needs `memory` bytes, on a thread of its own, when the gate lets it start. `order` is its place in the
+    /// command. A panic is its error.
     ///
     /// The work has no place before this call. So all that it waits for, such as a download or the result of other work, is an
     /// `await` before the call.
     pub async fn run<T: Send + 'static>(
         &self,
+        order: Order,
         memory: u64,
         work: impl FnOnce() -> Result<T, Failed> + Send + 'static,
     ) -> Result<T, Failed> {
-        let place = self.gate.enter(self.run, memory).await;
+        let place = self.gate.enter(self.run, order, memory).await;
         let made = joined(spawn_blocking(move || {
             let made = catch_unwind(AssertUnwindSafe(work));
             (made.unwrap_or_else(|panic| Err(Failed::Isolate(defect(&*panic)))), place)
@@ -140,8 +143,10 @@ mod tests {
 
     use super::*;
     use crate::gate::MemoryNow;
+    use crate::order::Layer;
     use crate::outside::new_runtime;
 
+    const ANY: Order = Order::first(Layer::Check);
     const MB: u64 = 1 << 20;
     /// The most time of a wait of a test.
     const MOST: Duration = Duration::from_secs(5);
@@ -188,7 +193,7 @@ mod tests {
         ends("the end of the next work", async {
             let first = {
                 let log = log.clone();
-                runner.run(MB, move || {
+                runner.run(ANY, MB, move || {
                     let _ = starts.send(());
                     end.recv_timeout(MOST).expect("the test ends the first work");
                     log.add("the first work ends");
@@ -197,7 +202,7 @@ mod tests {
             };
             let waits = || {
                 let log = log.clone();
-                runner.run(MB, move || {
+                runner.run(ANY, MB, move || {
                     log.add("work that waited starts");
                     Ok(())
                 })
@@ -208,7 +213,7 @@ mod tests {
             let stopped = select(command.boxed_local(), started).await;
             assert!(matches!(stopped, Either::Right(_)), "the first work does not end");
             drop(stopped);
-            let next = runner.run(MB, {
+            let next = runner.run(ANY, MB, {
                 let log = log.clone();
                 move || {
                     log.add("the next work starts");
@@ -236,7 +241,7 @@ mod tests {
             let (runner, log) = (&runner, log.clone());
             let (fails, failed) = (fails.clone(), failed.take());
             async move {
-                let made = runner.run(MB, move || match chapter {
+                let made = runner.run(ANY, MB, move || match chapter {
                     1 => {
                         let failed = failed.expect("the chapter 1 has it");
                         failed.recv_timeout(MOST).expect("the chapter 3 fails");
@@ -268,8 +273,8 @@ mod tests {
     fn a_panic_is_the_error_of_its_work_and_gives_the_place_back() {
         let runner = runner(1);
         let (made, next) = ends("the next work", async {
-            let made = runner.run(MB, || -> Result<(), Failed> { panic!("no chapter {}", 7) });
-            (made.await, runner.run(MB, || Ok(1)).await)
+            let made = runner.run(ANY, MB, || -> Result<(), Failed> { panic!("no chapter {}", 7) });
+            (made.await, runner.run(ANY, MB, || Ok(1)).await)
         });
         assert_eq!(text(made), "a defect of aula: no chapter 7");
         assert!(matches!(next, Ok(1)));

@@ -24,6 +24,7 @@ use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
 use crate::host::Failure;
+use crate::order::{Layer, Order};
 use crate::results::{Claim, Making, claim, free};
 use crate::run::State;
 use crate::runner::{in_order, joined};
@@ -158,14 +159,15 @@ impl Checking {
         let sentences = plural(count, "sentence", "sentences");
         self.told(format!("speaking {sentences}"), false);
         let done = Cell::new(0);
-        let spoken = in_order(missing.into_iter().map(async |(hash, key)| {
+        let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (hash, key))| {
+            let order = Order { sentence: at, ..Order::first(Layer::Speech) };
             if key.voice == default_voice(language) {
-                self.narrator.sentence(&key.sentence).await?;
+                self.narrator.sentence(order, &key.sentence).await?;
             } else {
                 let server = server.ok_or_else(|| {
                     Failed::Isolate(format!("this computer cannot speak {}", key.voice))
                 })?;
-                self.ask(server, cache, hash, key).await?;
+                self.ask(server, cache, order, hash, key).await?;
             }
             done.set(done.get() + 1);
             self.told(narrated_line(done.get(), count), false);
@@ -185,6 +187,7 @@ impl Checking {
         &self,
         server: &Arc<SpeechServer>,
         cache: &Arc<SpeechCache>,
+        order: Order,
         hash: String,
         key: SpeechKey,
     ) -> Result<(), Failed> {
@@ -202,7 +205,7 @@ impl Checking {
             }
         };
         let (server, narrator) = (Arc::clone(server), self.narrator.clone());
-        let mut one = Asked { making, turn, server, narrator, key };
+        let mut one = Asked { making, turn, server, narrator, order, key };
         let mut busy = Duration::ZERO;
         loop {
             // A task of its own: it goes on to its end also when an error of another sentence drops this future.
@@ -226,6 +229,7 @@ struct Asked {
     turn: Turn,
     server: Arc<SpeechServer>,
     narrator: Narrator,
+    order: Order,
     key: SpeechKey,
 }
 
@@ -238,7 +242,7 @@ impl Asked {
             Answer::Sound(sound) => sound,
             Answer::Later(later) => return Ok(Some((self, later))),
         };
-        let own = self.narrator.sentence(sentence).await?;
+        let own = self.narrator.sentence(self.order, sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
         self.making.keep(&bytes(&speech))?;
         // The sentence has its turn until its speech is there.

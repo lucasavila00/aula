@@ -25,6 +25,7 @@ use crate::draw::Scene;
 use crate::host::{Failure, read};
 use crate::kept::Kept;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
+use crate::order::{Layer, Order};
 use crate::outside::new_runtime;
 use crate::runner::{Runner, guarded, in_order};
 
@@ -155,7 +156,8 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let runner = Runner::new(kept, kept.new_run());
     let sounds = chapters.iter().enumerate().map(|(at, one)| {
         let (folder, times) = (folder.clone(), Arc::clone(&times));
-        runner.run(mix_memory(one.samples), move || folder.sound(&times.chapters[at]))
+        let order = Order { chapter: at, ..Order::first(Layer::Mix) };
+        runner.run(order, mix_memory(one.samples), move || folder.sound(&times.chapters[at]))
     });
     let sounds = in_order(sounds).await?;
     let parts = sounds.iter().zip(chapters);

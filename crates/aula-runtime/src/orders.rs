@@ -1,0 +1,237 @@
+//! The order in which the work of a build starts changes none of its files and texts: a project of two videos and two voices,
+//! built in many orders, with the JavaScript of the release (`pnpm build:bare`).
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+use std::{env, fs, thread};
+
+use aula_command::{BuildStep, Line, read};
+use aula_media::float_wav;
+
+use crate::gate::MemoryNow;
+use crate::{
+    Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, asset_cache, compile,
+};
+
+/// The number of start orders.
+const ORDERS: u64 = 50;
+
+const VOICES: &str = r#"{"voices":[{"id":"acme/maeve","name":"Maeve","gender":"female","locale":"en-US","description":"A clear voice.","version":"1"}]}"#;
+
+/// Starts a speech server with the voice `acme/maeve`, which says each sentence as a tone: its URL.
+fn speech_server() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let url = format!("http://{}", listener.local_addr().expect("an address"));
+    thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            thread::spawn(move || {
+                let mut request = BufReader::new(&client);
+                let mut head = Vec::new();
+                for line in request.by_ref().lines().map_while(Result::ok) {
+                    if line.is_empty() {
+                        break;
+                    }
+                    head.push(line.to_lowercase());
+                }
+                let length = head.iter().find_map(|line| line.strip_prefix("content-length: "));
+                let mut asked = vec![0; length.map_or(0, |length| length.parse().unwrap())];
+                request.read_exact(&mut asked).unwrap();
+                let body = if head[0].contains("/voices") {
+                    VOICES.as_bytes().to_vec()
+                } else {
+                    let tone = |at: usize| (at as f32 / 17.0).sin() / 4.0;
+                    let samples: Vec<_> = (0..asked.len() * 600).map(tone).collect();
+                    float_wav(&samples, 24_000)
+                };
+                let length = body.len();
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n"
+                );
+                let _ = (&client).write_all(&[head.as_bytes(), &body].concat());
+            });
+        }
+    });
+    url
+}
+
+/// The host of a build: its output is in memory.
+struct InMemory {
+    env: Env,
+    stdout: Rc<RefCell<String>>,
+    stderr: Rc<RefCell<String>>,
+}
+
+impl Host for InMemory {
+    fn env(&self) -> Env {
+        self.env.clone()
+    }
+    fn stdout(&mut self, text: &str) -> io::Result<()> {
+        self.stdout.borrow_mut().push_str(text);
+        Ok(())
+    }
+    fn stderr(&mut self, text: &str) -> io::Result<()> {
+        self.stderr.borrow_mut().push_str(text);
+        Ok(())
+    }
+    fn stdin(&mut self) -> io::Result<String> {
+        Ok(String::new())
+    }
+    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
+        Ok(())
+    }
+    fn files(&self) -> Arc<dyn Files> {
+        Arc::new(Disk { umask: 0o022 })
+    }
+    fn may_fetch(&self) -> MayFetch {
+        Arc::new(|_| Ok(()))
+    }
+    fn ffmpeg(&self) -> io::Result<Command> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+    fn tsc(&self) -> io::Result<PathBuf> {
+        // The types of the project are not of this test.
+        Ok(root().join("crates/aula-runtime/tests/support/no-errors-tsc.sh"))
+    }
+}
+
+fn root() -> PathBuf {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    root.canonicalize().expect("the checkout is there")
+}
+
+/// Writes a project with the videos `short-dot` and `short-formula` of the fixtures into `folder`. Its chapters write a line
+/// each time that they run.
+fn project(folder: &Path) {
+    let write = |file: &str, text: &str| fs::write(folder.join(file), text).expect("a file");
+    fs::create_dir(folder).expect("a new folder");
+    write("aula.json", r#"{"entry":"./index.ts","theme":"./theme.ts","language":"en"}"#);
+    write(
+        "theme.ts",
+        r#"export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george", "acme/maeve"] } };"#,
+    );
+    write(
+        "index.ts",
+        r#"import { AulaPlaylist } from "@beff/aula";
+import dot from "./short-dot/index.ts";
+import formula from "./short-formula/index.ts";
+export default AulaPlaylist({ id: "short", title: "Short", description: "Two videos.", videos: [dot, formula] });
+"#,
+    );
+    for video in ["short-dot", "short-formula"] {
+        let from = root().join("fixtures/short").join(video);
+        fs::create_dir(folder.join(video)).expect("a new folder");
+        for file in fs::read_dir(from).expect("the fixture") {
+            let file = file.expect("a file").path();
+            let text = fs::read_to_string(&file).expect("a text");
+            let chapter = format!("timeline: () => (console.log(\"{video}\"), [");
+            let text = match text.contains("AulaChapter({") {
+                true => text.replace("timeline: () => [", &chapter).replace("\n  ],", "\n  ]),"),
+                false => text,
+            };
+            let name = file.file_name().expect("a name").to_string_lossy();
+            write(&format!("{video}/{name}"), &text);
+        }
+    }
+}
+
+/// The bytes of each file in `folder`, by its path.
+fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut all = BTreeMap::new();
+    for entry in fs::read_dir(folder).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            all.extend(files_in(&path));
+        } else {
+            all.insert(path.clone(), fs::read(&path).expect("a file"));
+        }
+    }
+    all
+}
+
+#[test]
+fn each_start_order_gives_the_same_files_and_texts() {
+    let temp = tempfile::tempdir().expect("a folder");
+    let temp = temp.path().canonicalize().expect("the folder is there");
+    let (cwd, out, cache) = (temp.join("project"), temp.join("out"), temp.join("cache"));
+    project(&cwd);
+    // The models of this computer, and no speech.
+    fs::create_dir(&cache).expect("a new folder");
+    let own = asset_cache(&env::var("HOME").expect("a home folder"), &env::vars().collect());
+    for entry in fs::read_dir(own).expect("the asset cache").map_while(Result::ok) {
+        if !entry.file_name().to_string_lossy().starts_with("aula-") {
+            symlink(entry.path(), cache.join(entry.file_name())).expect("a new link");
+        }
+    }
+
+    let entry = root().join("crates/aula-cli/dist/dist/src/run.js");
+    let text = fs::read_to_string(&entry).expect("pnpm build:bare made it");
+    let entry = entry.to_string_lossy();
+    let code = Some(compile(&text).expect("it has no syntax error").into());
+    let modules = BTreeMap::from([(entry.to_string(), Module { text: text.into(), code })]);
+    let now = Box::new(|| MemoryNow { all: 16 << 30, free: 16 << 30, own: 0 });
+    let kept = Arc::new(Kept::new(2, now));
+    let url = speech_server();
+    let args = ["build-cloud", &out.to_string_lossy(), "--speech-server", &url, "--language", "en"];
+    let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };
+
+    let build = |seed| {
+        for speech in ["aula-speech", "aula-times", "aula-measured"] {
+            let _ = fs::remove_dir_all(cache.join(speech));
+        }
+        kept.gate.shuffle.store(seed, Ordering::Relaxed);
+        let (stdout, stderr) = <(Rc<RefCell<String>>, Rc<RefCell<String>>)>::default();
+        let host = InMemory {
+            env: Env {
+                cwd: cwd.to_string_lossy().into_owned(),
+                home: temp.to_string_lossy().into_owned(),
+                temp: temp.to_string_lossy().into_owned(),
+                variables: [("AULA_CACHE".to_owned(), cache.to_string_lossy().into_owned())].into(),
+                ..Env::default()
+            },
+            stdout: Rc::clone(&stdout),
+            stderr: Rc::clone(&stderr),
+        };
+        let program = Program {
+            modules: &modules,
+            entry: &entry,
+            version: "1.0.0",
+            memory: 16 << 30,
+            step: Duration::from_secs(60),
+            speech_requests_at_once: 8.try_into().expect("not 0"),
+            kept: Arc::clone(&kept),
+            stop: RunStop::default(),
+        };
+        let ran = program.run(&command, host);
+        assert_eq!(ran, Ok(0), "{}{}", stdout.take(), stderr.take());
+        let files = files_in(&out);
+        fs::remove_dir_all(&out).expect("the files of the build");
+        // The other lines are the progress, which also says that a slow computer still works. `build.json` has the rest.
+        let printed = |line: &&str| ["short-dot", "short-formula"].contains(line);
+        let text: Vec<_> = stdout.take().lines().filter(printed).map(str::to_owned).collect();
+        (text, files)
+    };
+    // The order of the commands.
+    let (text, files) = build(0);
+    assert_eq!(
+        text.len(),
+        10,
+        "each chapter runs 3 times for the check and one time for each voice"
+    );
+    assert!(files.len() > 10, "{:?}", files.keys());
+    for seed in 1..=ORDERS {
+        let (other_text, other_files) = build(seed);
+        assert_eq!(other_text, text, "the order {seed}");
+        assert!(files.keys().eq(other_files.keys()), "the order {seed}");
+        let changed = files.iter().find(|(name, bytes)| other_files[*name] != **bytes);
+        assert!(changed.is_none(), "the order {seed}: {:?}", changed.map(|(name, _)| name));
+    }
+}
