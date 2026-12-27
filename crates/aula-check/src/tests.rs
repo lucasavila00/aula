@@ -5,10 +5,11 @@ use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::chapters::{CheckedChapters, CheckedPasses};
 use aula_narration::script::{Cue, CueKind, Script};
 use aula_narration::unclear::UnclearKind;
-use aula_script::storyboard::{self, TimelineEntry};
 use aula_stage::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
-use aula_stage::{ChapterText, Narration};
+use aula_stage::timeline::{ChapterTimeline, Clip};
+use aula_stage::{ChapterText, Clock, Narration};
 
+use crate::items::TimelineEntry;
 use crate::model::*;
 use crate::preview::preview_end;
 use crate::run::*;
@@ -75,6 +76,11 @@ fn pace() -> Pace {
         waits: 1,
         wait_seconds: 0.4,
     }
+}
+
+/// The pace of a chapter, as its drawing gives it.
+fn measured() -> aula_stage::Pace {
+    serde_json::to_value(pace()).and_then(serde_json::from_value).expect("a pace")
 }
 
 fn model() -> CheckedVideo {
@@ -177,7 +183,7 @@ v: 1 error, 1 warning, 0 open moves, 2 notes
 #[test]
 fn a_finding_goes_to_the_last_item_at_or_before_its_line() {
     let entry = |line: u32| TimelineEntry {
-        kind: storyboard::ItemKind::Say,
+        kind: ItemKind::Say,
         place: Some(at("a.ts", line, 1)),
         seconds: None,
         text: String::new(),
@@ -303,7 +309,7 @@ fn a_check_counts_the_findings_and_the_open_moves() {
 #[test]
 fn the_length_of_a_video_needs_the_time_of_each_chapter() {
     let timed = || CheckedChapter {
-        timeline: Some(CheckedTimeline { samples: 24_000, ..title_timeline() }),
+        timeline: Some(ChapterTimeline { samples: 24_000, ..title_timeline() }),
         ..chapter_with_moves(vec![])
     };
     let of = |chapters, scope| {
@@ -363,11 +369,15 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
         title_script: vec![cue.clone()],
         chapters: vec![SnapshotChapter {
             script: vec![cue],
-            clips: vec![SnapshotClip {
+            clips: vec![Clip {
                 path: "tone.wav".into(),
                 image: None,
+                kind: EmbedKind::Sound,
                 at: 100,
                 samples: 200,
+                frame: 0,
+                frames: 1,
+                seconds: 1.0 / 60.0,
             }],
         }],
     };
@@ -383,14 +393,16 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
 }
 
 /// The timeline of a title card of 2.5 s.
-fn title_timeline() -> CheckedTimeline {
-    CheckedTimeline {
-        sample_rate: 24_000.0,
+fn title_timeline() -> ChapterTimeline {
+    ChapterTimeline {
+        clock: Clock { rate: 24_000.0, fps: 60.0 },
         samples: 60_000,
         frames: 150,
         narration: Narration { sample_rate: 24_000.0, end_frame: 60_000, cues: vec![] },
+        cues: vec![],
         moves: vec![],
         clips: vec![],
+        lights: vec![],
     }
 }
 
@@ -557,21 +569,17 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
         order: Some(order),
         unspoken: vec![],
     };
-    let check = |chapters: Vec<CheckedPasses>| PreviewCheck {
-        name: "v".into(),
-        findings: vec![],
-        checked: CheckedChapters {
-            chapters,
-            script: Script { cues: vec![], lexicon: vec![], texts: vec![], unclear: vec![] },
-            timed: false,
-        },
+    let check = |chapters: Vec<CheckedPasses>| CheckedChapters {
+        chapters,
+        script: Script { cues: vec![], lexicon: vec![], texts: vec![], unclear: vec![] },
+        timed: false,
     };
     let checked = check(vec![
         chapter(0, vec![error("card")]),
         chapter(1, vec![error("first")]),
         chapter(2, vec![error("second")]),
     ]);
-    let end = preview_end(checked, HashMap::new(), vec![], None).unwrap();
+    let end = preview_end("v", vec![], checked, HashMap::new(), vec![]).unwrap();
     assert!(!end.ok);
     assert!(!end.lines.is_empty());
     assert_eq!(
@@ -582,14 +590,15 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
     assert!(body.contains("card") && body.contains("first") && body.contains("second"));
 
     let end = preview_end(
+        "v",
+        vec![],
         check(vec![chapter(0, vec![]), chapter(1, vec![])]),
         HashMap::new(),
-        vec!["/out/a/stills/sheet-00.png".into(), "/out/a/stills/sheet-01.png".into()],
-        Some("/out/thumbnail.png".into()),
+        vec!["/out/a: stills/sheet-00.png".into(), "/out/thumbnail.png".into()],
     )
     .unwrap();
     assert!(end.ok);
-    assert_eq!(end.lines, ["/out/a: stills/sheet-00..01.png", "/out/thumbnail.png"]);
+    assert_eq!(end.lines, ["/out/a: stills/sheet-00.png", "/out/thumbnail.png"]);
 }
 
 /// A chapter with two paragraphs: each has notes, a `say` and a move.
@@ -642,7 +651,7 @@ fn chapter_of(
     name: &str,
     text: ChapterText,
     found: &[Diagnostic],
-    pace: Option<Pace>,
+    pace: Option<aula_stage::Pace>,
 ) -> CheckedChapter {
     CheckedChapter {
         name: name.into(),
@@ -737,7 +746,8 @@ fn a_part_of_a_chapter_has_the_items_of_its_paragraph_and_no_pace() {
         targets: vec![CheckTarget { chapter: 0, line: Some(21), cue: Some(2) }],
         ..options(false)
     };
-    let video = video_check(vec![chapter_of("01-a", sample_text(), &[], Some(pace()))], options);
+    let video =
+        video_check(vec![chapter_of("01-a", sample_text(), &[], Some(measured()))], options);
     assert_eq!(video.chapters[0].line, Some(21));
     let lines: Vec<_> = video.chapters[0].items.iter().map(|item| item.line).collect();
     assert_eq!(lines, [20, 21, 22]);
@@ -789,7 +799,7 @@ fn an_embed_has_its_clip_and_the_name_of_its_still() {
 
 #[test]
 fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
-    let chapter = |name| chapter_of(name, sample_text(), &[], Some(pace()));
+    let chapter = |name| chapter_of(name, sample_text(), &[], Some(measured()));
     let video = check(vec![chapter("01-a"), chapter("02-b")], vec![]);
     let json: serde_json::Value = serde_json::from_str(&timeline_json(&video)).unwrap();
     assert_eq!(json["chapters"][1]["ambientMotion"], "drift");

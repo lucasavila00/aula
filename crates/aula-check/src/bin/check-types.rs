@@ -23,6 +23,9 @@ fn main() {
     let imports = "\nimport type { BuildRoot } from \"./contract.ts\";
 import type { VideoText } from \"./narration.ts\";
 import type { Diagnostic, Location } from \"./interfaces/aula-engine-types.js\";
-import type { DrawnTimeline, Narration } from \"./interfaces/aula-engine-engine.js\";\n";
+import type { DrawnTimeline, Pace } from \"./interfaces/aula-engine-engine.js\";
+
+/** The timeline of a drawn chapter as JSON, which has no typed array. */
+type TimelineJson = Omit<DrawnTimeline, \"moves\"> & { moves: ReadonlyArray<number> };\n";
     print!("{}", file.text("aula-check", imports));
 }

@@ -23,12 +23,8 @@ pub struct VideoRun {
 pub struct RunTarget {
     /// The index of the chapter.
     pub chapter: u32,
-    /// Its name.
-    pub name: String,
     /// The line of a paragraph.
     pub line: Option<u32>,
-    /// The folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
-    folder: String,
 }
 
 /// The targets of a command.
@@ -49,17 +45,6 @@ pub struct PreviewJob {
     pub folder: String,
     /// The paragraph to draw (1 is the first one): the whole chapter when none.
     pub cue: Option<u32>,
-}
-
-/// The targets of `aula preview`, before the text of each chapter is read.
-#[derive(Clone, Debug)]
-pub struct PreviewTargetPlan {
-    /// The chapters that they need: every chapter when none.
-    pub chapters: Option<Vec<u32>>,
-    /// Whether it draws the thumbnail.
-    pub thumbnail: bool,
-    /// Whether it draws only the thumbnail.
-    pub thumbnail_only: bool,
 }
 
 /// The error of a wrong argument.
@@ -104,106 +89,74 @@ pub fn run_videos(run: VideoRun, videos: Vec<String>) -> Result<Vec<String>, Dia
 /// The target of `preview` that draws the thumbnail of the video: `<out>/thumbnail.png`.
 const THUMBNAIL: &str = "thumbnail";
 
-/// The targets of a command, the chapters that they need, and, for `preview`, whether it draws
-/// the thumbnail. With `preview` and only `thumbnail` given, there is no chapter target and no
-/// chapter.
-fn plan_targets(
-    names: &[String],
-    given: &[String],
-    preview: bool,
-) -> Result<(Vec<RunTarget>, Option<Vec<u32>>, bool), Diagnostic> {
-    let chapters: Vec<&String> =
-        given.iter().filter(|target| !preview || target.as_str() != THUMBNAIL).collect();
-    let thumbnail = preview && (given.is_empty() || chapters.len() < given.len());
-    if chapters.is_empty() {
-        let targets = if given.is_empty() {
-            names
-                .iter()
-                .enumerate()
-                .map(|(i, name)| RunTarget {
-                    chapter: i as u32,
-                    name: name.clone(),
-                    line: None,
-                    folder: name.clone(),
-                })
-                .collect()
-        } else {
-            vec![]
-        };
-        let indexes = (!given.is_empty()).then(Vec::new);
-        return Ok((targets, indexes, thumbnail));
+/// The targets `given` (`<chapter>`, `<chapter>:<line>`) of `check` and `timeline`, for a video of `count` chapters, with no
+/// title card: every chapter and the title card when none is given.
+///
+/// # Errors
+///
+/// A chapter is not a number of the video.
+pub fn run_targets(count: u32, given: &[String]) -> Result<RunPlan, Diagnostic> {
+    if given.is_empty() {
+        let targets = (0..=count).map(|chapter| RunTarget { chapter, line: None }).collect();
+        return Ok(RunPlan { targets, chapters: None });
     }
-    let count = names.len().saturating_sub(1);
-    let targets = chapters
-        .iter()
-        .map(|target| {
-            let (chapter, line) = split_line(target);
-            let index = chapter_index(count, chapter)?;
-            let name = names[index].clone();
-            let folder = match line {
-                Some(line) => format!("{name}-L{line}"),
-                None => name.clone(),
-            };
-            Ok(RunTarget { chapter: index as u32, name, line, folder })
-        })
-        .collect::<Result<Vec<_>, Diagnostic>>()?;
-    let mut indexes: Vec<u32> = vec![];
-    for t in &targets {
-        if !indexes.contains(&t.chapter) {
-            indexes.push(t.chapter);
+    plan_of(count, given.iter())
+}
+
+/// The plan of the targets `given`.
+fn plan_of<'a>(count: u32, given: impl Iterator<Item = &'a String>) -> Result<RunPlan, Diagnostic> {
+    let mut targets = vec![];
+    let mut chapters: Vec<u32> = vec![];
+    for target in given {
+        let (chapter, line) = split_line(target);
+        let chapter = chapter_index(count, chapter)?;
+        targets.push(RunTarget { chapter, line });
+        if !chapters.contains(&chapter) {
+            chapters.push(chapter);
         }
     }
-    Ok((targets, Some(indexes), thumbnail))
+    Ok(RunPlan { targets, chapters: Some(chapters) })
 }
 
-/// The targets `given` (`<chapter>`, `<chapter>:<line>`) of `check` and `timeline`, for a video whose chapters have the
-/// names `names`, the title card first: every chapter when none is given.
+/// The targets `given` (`<chapter>`, `<chapter>:<line>`, `thumbnail`) of `aula preview`, and whether it draws the thumbnail.
+/// With only `thumbnail` given, there is no target and no chapter.
 ///
 /// # Errors
 ///
 /// A chapter is not a number of the video.
-pub fn run_targets(names: &[String], given: &[String]) -> Result<RunPlan, Diagnostic> {
-    let (targets, chapters, _) = plan_targets(names, given, false)?;
-    Ok(RunPlan { targets, chapters })
+pub fn preview_targets(count: u32, given: &[String]) -> Result<(RunPlan, bool), Diagnostic> {
+    if given.is_empty() {
+        return Ok((run_targets(count, given)?, true));
+    }
+    let plan = plan_of(count, given.iter().filter(|target| *target != THUMBNAIL))?;
+    Ok((plan, given.iter().any(|target| target == THUMBNAIL)))
 }
 
-/// The targets `given` (`<chapter>`, `<chapter>:<line>`, `thumbnail`) of `aula preview`.
+/// The jobs of `aula preview`: each of `targets` with its folder and the cue of its paragraph. `names` has the name of each
+/// chapter, the title card first, and `text` gives the text of a chapter.
 ///
 /// # Errors
 ///
-/// A chapter is not a number of the video.
-pub fn preview_targets(
-    names: &[String],
-    given: &[String],
-) -> Result<PreviewTargetPlan, Diagnostic> {
-    let (targets, chapters, thumbnail) = plan_targets(names, given, true)?;
-    Ok(PreviewTargetPlan { chapters, thumbnail, thumbnail_only: targets.is_empty() && thumbnail })
-}
-
-/// The jobs of `aula preview`: each target with the cue of its paragraph. `text` gives the text of a chapter.
-///
-/// # Errors
-///
-/// A chapter is not a number of the video, or a line is in no paragraph.
+/// A line is in no paragraph.
 pub fn preview_jobs(
+    targets: &[RunTarget],
     names: &[String],
-    given: &[String],
     text: impl Fn(u32) -> Option<ChapterText>,
 ) -> Result<Vec<PreviewJob>, Diagnostic> {
-    let (targets, ..) = plan_targets(names, given, true)?;
-    let mut jobs = Vec::with_capacity(targets.len());
-    for target in targets {
-        let cue = match (target.chapter, target.line) {
-            (0, _) | (_, None) => None,
-            (chapter, Some(line)) => {
+    let job = |&RunTarget { chapter, line }: &RunTarget| {
+        let name = names.get(chapter as usize).map_or("", String::as_str);
+        let cue = match line.filter(|_| chapter > 0) {
+            None => None,
+            Some(line) => {
                 let text = text(chapter)
-                    .ok_or_else(|| wrong_argument(format!("no text of chapter {}", target.name)))?;
-                Some(paragraph_cue(&text, &target.name, line)?)
+                    .ok_or_else(|| wrong_argument(format!("no text of chapter {name}")))?;
+                Some(paragraph_cue(&text, name, line)?)
             }
         };
-        jobs.push(PreviewJob { chapter: target.chapter, folder: target.folder, cue });
-    }
-    Ok(jobs)
+        let folder = line.map_or_else(|| name.to_owned(), |line| format!("{name}-L{line}"));
+        Ok(PreviewJob { chapter, folder, cue })
+    };
+    targets.iter().map(job).collect()
 }
 
 /// A target `<chapter>:<line>` as its chapter and its line; any other target as a chapter.
@@ -221,10 +174,10 @@ fn split_line(target: &str) -> (&str, Option<u32>) {
 
 /// The chapter index of `name` in a video of `count` chapters: the number of its row in the
 /// chapter list of the page, 0 for the title card and `k` for chapter `k`.
-fn chapter_index(count: usize, name: &str) -> Result<usize, Diagnostic> {
+fn chapter_index(count: u32, name: &str) -> Result<u32, Diagnostic> {
     let number = (name == "0" || (!name.starts_with('0') && !name.is_empty()))
         && name.bytes().all(|b| b.is_ascii_digit());
-    match name.parse::<usize>() {
+    match name.parse::<u32>() {
         Ok(at) if number && at <= count => Ok(at),
         _ => Err(wrong_argument(format!(
             "no chapter '{name}': give the number of the chapter, from 1 to {count} (0 is the title card)"
@@ -273,48 +226,32 @@ mod tests {
         targets.iter().map(|t| t.to_string()).collect()
     }
 
-    fn plan(targets: &[&str]) -> RunPlan {
-        run_targets(&names(), &given(targets)).unwrap()
-    }
+    /// The chapters and the lines of the targets of a plan, and the chapters that it needs.
+    type Planned = (Vec<(u32, Option<u32>)>, Option<Vec<u32>>);
 
-    fn folders(plan: &RunPlan) -> Vec<(u32, &str, Option<u32>)> {
-        plan.targets.iter().map(|t| (t.chapter, t.folder.as_str(), t.line)).collect()
-    }
-
-    #[test]
-    fn no_target_is_every_chapter() {
-        let all = plan(&[]);
-        assert_eq!(folders(&all), [(0, "title", None), (1, "intro", None), (2, "middle", None)]);
-        assert_eq!(all.chapters, None);
+    fn planned(plan: RunPlan) -> Planned {
+        (plan.targets.iter().map(|t| (t.chapter, t.line)).collect(), plan.chapters)
     }
 
     #[test]
     fn a_target_is_a_chapter_or_the_paragraph_of_a_line() {
-        let some = plan(&["2:14", "1", "2"]);
-        assert_eq!(
-            folders(&some),
-            [(2, "middle-L14", Some(14)), (1, "intro", None), (2, "middle", None)]
-        );
-        assert_eq!(some.chapters, Some(vec![2, 1]));
-        let with = plan(&["0"]);
-        assert_eq!(folders(&with), vec![(0, "title", None)]);
-        assert_eq!(with.chapters, Some(vec![0]));
+        let plan = |targets: &[&str]| planned(run_targets(2, &given(targets)).unwrap());
+        assert_eq!(plan(&[]), (vec![(0, None), (1, None), (2, None)], None));
+        let some = vec![(2, Some(14)), (1, None), (2, None)];
+        assert_eq!(plan(&["2:14", "1", "2"]), (some, Some(vec![2, 1])));
+        assert_eq!(plan(&["0"]), (vec![(0, None)], Some(vec![0])));
     }
 
     #[test]
-    fn preview_has_thumbnail_and_no_chapter_jobs() {
-        let only = preview_targets(&names(), &given(&["thumbnail"])).unwrap();
-        assert_eq!(
-            (only.chapters, only.thumbnail, only.thumbnail_only),
-            (Some(vec![]), true, true)
-        );
-        let all = preview_targets(&names(), &given(&[])).unwrap();
-        assert_eq!((all.chapters, all.thumbnail, all.thumbnail_only), (None, true, false));
-        let with = preview_targets(&names(), &given(&["thumbnail", "0"])).unwrap();
-        assert_eq!(
-            (with.chapters, with.thumbnail, with.thumbnail_only),
-            (Some(vec![0]), true, false)
-        );
+    fn preview_can_have_the_thumbnail_and_no_chapter() {
+        let plan = |targets: &[&str]| {
+            let (plan, thumbnail) = preview_targets(2, &given(targets)).unwrap();
+            (planned(plan), thumbnail)
+        };
+        assert_eq!(plan(&["thumbnail"]), ((vec![], Some(vec![])), true));
+        assert_eq!(plan(&[]), ((vec![(0, None), (1, None), (2, None)], None), true));
+        assert_eq!(plan(&["thumbnail", "0"]), ((vec![(0, None)], Some(vec![0])), true));
+        assert_eq!(plan(&["1"]), ((vec![(1, None)], Some(vec![1])), false));
     }
 
     #[test]
@@ -333,8 +270,8 @@ mod tests {
                 embeds: vec![],
             }],
         };
-        let run =
-            preview_jobs(&names(), &given(&["2:5", "0", "1"]), |_| Some(chapter.clone())).unwrap();
+        let plan = run_targets(2, &given(&["2:5", "0", "1"])).unwrap();
+        let run = preview_jobs(&plan.targets, &names(), |_| Some(chapter.clone())).unwrap();
         let jobs: Vec<_> = run.iter().map(|j| (j.chapter, j.folder.as_str(), j.cue)).collect();
         assert_eq!(jobs, [(2, "middle-L5", Some(1)), (0, "title", None), (1, "intro", None)]);
     }
@@ -342,7 +279,7 @@ mod tests {
     #[test]
     fn a_chapter_that_is_not_a_number_of_the_video_is_an_error() {
         for wrong in ["3", "intro", "01", "-1", "", "thumbnail"] {
-            let d = run_targets(&names(), &given(&[wrong])).unwrap_err();
+            let d = run_targets(2, &given(&[wrong])).unwrap_err();
             assert_eq!(d.code.as_deref(), Some("wrong-argument"));
             assert_eq!(
                 d.message,
@@ -358,11 +295,10 @@ mod tests {
             );
         }
         assert_eq!(
-            run_targets(&names(), &given(&["x:3"])).unwrap_err().message.split(':').next(),
+            run_targets(2, &given(&["x:3"])).unwrap_err().message.split(':').next(),
             Some("no chapter 'x'")
         );
-        assert_eq!(preview_jobs(&names(), &given(&["thumbnail"]), |_| None).unwrap().len(), 0);
-        assert!(preview_targets(&names(), &given(&["x:3"])).is_err());
+        assert!(preview_targets(2, &given(&["x:3"])).is_err());
     }
 
     #[test]

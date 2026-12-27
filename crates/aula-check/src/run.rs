@@ -40,16 +40,11 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     }
 }
 
-/// The JSON object of a check with no chapters and `findings`, without its last newline.
-fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
-    check_json(&findings_model(name, findings)).trim_end().to_string()
-}
-
-/// `aula check --json` for an error that stops the command: one JSON object with the findings
-/// `findings` of the video `name`.
+/// The JSON object of `aula check --json` with `findings` and no chapters, without its last newline: for the checks of the
+/// project, and for an error that stops the command.
 #[must_use]
-pub fn check_error_json(name: &str, findings: Vec<Diagnostic>) -> String {
-    findings_json(name, findings)
+pub fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
+    check_json(&findings_model(name, findings)).trim_end().to_string()
 }
 
 /// The report of `run`, in the order of its videos, and whether the check passed.

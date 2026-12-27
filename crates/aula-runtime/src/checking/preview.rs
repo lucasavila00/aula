@@ -4,16 +4,16 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use aula_check::preview::preview_end;
-use aula_check::sheets::{PreviewDrawn, preview_sheets};
+use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
 use aula_check::targets::{preview_jobs, preview_targets};
-use aula_check::types::{CheckEnd, PreviewCheck};
+use aula_check::types::CheckEnd;
 use aula_command::Command;
 use aula_diagnostic::{Diagnostic, Severity, report};
-use aula_narration::chapters::{ChapterCheck, DrawKeeps};
+use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
 use aula_site::paths::resolve;
 use aula_stage::ChapterText;
 
-use super::{Checking, numbers};
+use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, of_json};
 use crate::draw::{Pictures, Scene, make_folder, pictures, write};
 use crate::host::{Failure, remove};
@@ -53,23 +53,19 @@ impl Checking {
         let (out, given) =
             command.positional.split_first().map_or(("", &[][..]), |(out, given)| (out, given));
         let (id, out) = (&listed.id, resolve(cwd, out));
-        // The names of the chapters are in their modules.
-        let targets = preview_targets(&numbers(Some(listed)), given)?;
-        if targets.thumbnail_only {
+        let (plan, with_thumbnail) = preview_targets(listed.chapters, given)?;
+        if plan.targets.is_empty() {
             return Ok(match self.thumbnail(id, &out)? {
                 Ok(file) => CheckEnd { lines: vec![file], ok: true },
                 Err(problems) => stopped(problems),
             });
         }
-        let loaded = self.load_one(id, targets.chapters.clone())?;
-        let names = loaded.names;
-        let count = names.len() as u32;
-        let chapters = targets.chapters.unwrap_or_else(|| (0..count).collect());
-        let check = ChapterCheck {
-            video: id.clone(),
-            language: self.project.declared.json.language,
+        let loaded = self.load_one(id, plan.chapters.clone())?;
+        let count = loaded.last_chapter();
+        let chapters = plan.chapters.unwrap_or_else(|| (0..=count).collect());
+        let check = ChaptersToCheck {
             text: loaded.text,
-            count: count.saturating_sub(1),
+            count,
             chapters: chapters.clone(),
             draws: chapters.clone(),
             keeps: DrawKeeps::Pictures,
@@ -101,9 +97,10 @@ impl Checking {
                 texts.insert(one.chapter, text);
             }
         }
-        let (mut written, mut thumbnail) = (Vec::new(), None);
+        let mut written = Vec::new();
         if passes.timed {
-            let jobs = preview_jobs(&names, given, |chapter| texts.get(&chapter).cloned())?;
+            let jobs =
+                preview_jobs(&plan.targets, &loaded.names, |chapter| texts.get(&chapter).cloned())?;
             self.may_change()?;
             let mut pages = Vec::new();
             for job in &jobs {
@@ -111,6 +108,9 @@ impl Checking {
                 remove(&*self.files, Path::new(&folder))?;
                 let Some((timeline, scene)) = scenes.get(&job.chapter) else { continue };
                 let sheets = preview_sheets(timeline, job.cue);
+                if !sheets.is_empty() {
+                    written.push(sheets_line(&folder, &sheets));
+                }
                 pages.extend(sheets.into_iter().map(|page| (scene, folder.clone(), page)));
             }
             let guides = !command.no_guides;
@@ -122,16 +122,15 @@ impl Checking {
                     Ok(pictures(&*self.files, job, file_of, || self.goes_on())?)
                 }
             });
-            written = self.at_once(draws.collect())?;
-            if targets.thumbnail {
+            self.at_once(draws.collect())?;
+            if with_thumbnail {
                 match self.thumbnail(id, &out)? {
-                    Ok(file) => thumbnail = Some(file),
+                    Ok(file) => written.push(file),
                     Err(problems) => return Ok(stopped(problems)),
                 }
             }
         }
-        let check = PreviewCheck { name: id.clone(), findings: loaded.findings, checked: passes };
-        preview_end(check, timing, written, thumbnail)
+        preview_end(id, loaded.findings, passes, timing, written)
             .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
     }
 
