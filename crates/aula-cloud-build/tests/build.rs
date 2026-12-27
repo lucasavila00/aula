@@ -476,6 +476,14 @@ async fn no_process_of_a_build_stays() {
     })
     .await;
 
+    // The system stops the program, as it does when the memory is full.
+    leaves("kill -9 $$");
+    let errors = server.build(&commit, "work").await.result.unwrap_err().to_string();
+    assert!(
+        errors.contains("the system stopped the program. This is almost always because the memory was full.\nfix: close other programs"),
+        "{errors}"
+    );
+
     // The caller drops the build while the two processes run.
     leaves("sleep 300");
     let (started, mut starts) = tokio::sync::mpsc::unbounded_channel();

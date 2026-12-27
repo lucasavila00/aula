@@ -1,0 +1,278 @@
+//! The largest memory of each kind of work, measured. An estimate that is too low can fill the memory of a computer, and one
+//! that is too high leaves its cores with no work. The memory of a process keeps what earlier work used, so each kind runs
+//! alone in a new process.
+
+use std::hint::black_box;
+use std::path::Path;
+use std::process::Command;
+use std::sync::Arc;
+use std::{env, fs};
+
+use aula_check::export::{ExportChapter, VideoFormat, clip_args};
+use aula_check::sheets::{Sheet, Tile};
+use aula_contract::NarrationLanguage;
+use aula_mobject::shapes::square;
+use aula_narration::script::{Lexicon, VideoText};
+use aula_scene::Recording;
+use aula_site::catalog::voice_files;
+use aula_site::hosted_file;
+use aula_site::text_models::text_model;
+use aula_stage::mix::{ChapterMix, Sound};
+use aula_stage::music::{self, Bed, Chapter, Ducks, Mix};
+use aula_stage::sound::encode;
+use nix::sys::resource::{UsageWho, getrusage};
+use serde_json::json;
+
+use crate::checking::mix_memory;
+use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
+use crate::ffmpeg::Stop;
+use crate::gate::{Memory, MemoryNow, NO_WORK};
+use crate::isolates::ISOLATE_MEMORY;
+use crate::mp4::{Ffmpeg, PROBE_MEMORY};
+use crate::voice::{SENTENCE_MEMORY, Voice};
+use crate::{Disk, Env, Kept, asset_cache};
+
+/// The allocator of the program.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+/// The variable with the kind of work of a new process.
+const KIND: &str = "AULA_TEST_PEAK";
+/// What a new process prints before its number.
+const PEAK: &str = "peak: ";
+
+/// The samples of a minute.
+const MINUTE: u32 = 60 * music::RATE as u32;
+
+fn format_of(height: u32) -> VideoFormat {
+    VideoFormat::new(Some(height), Some(30))
+}
+
+/// The estimate of each kind of work.
+fn kinds() -> Vec<(String, u64)> {
+    let mixes = [1, 10].map(|minutes| (format!("mix {minutes}"), mix_memory(minutes * MINUTE)));
+    let clips = [720, 1080, 1440, 2160]
+        .map(|height| (format!("clip {height}"), clip_memory(format_of(height))));
+    let others =
+        [("sentence", SENTENCE_MEMORY), ("pictures", PICTURES_MEMORY), ("probe", PROBE_MEMORY)];
+    others
+        .map(|(kind, memory)| (kind.to_owned(), memory))
+        .into_iter()
+        .chain(mixes)
+        .chain(clips)
+        .collect()
+}
+
+/// A number of `/proc/self/status`, in bytes.
+fn status(name: &str) -> u64 {
+    let status = fs::read_to_string("/proc/self/status").expect("Linux has the file");
+    let line = status.lines().find_map(|line| line.strip_prefix(name)).expect("Linux has the line");
+    let number = line.trim_start_matches(':').trim().trim_end_matches(" kB");
+    number.parse::<u64>().expect("a number") << 10
+}
+
+/// The most memory of `work` in this process, with that of its largest `ffmpeg`.
+fn peak<T>(work: impl FnOnce() -> T) -> u64 {
+    let before = status("VmRSS");
+    // The start of the test can have used more: this sets `VmHWM` to the memory of now.
+    fs::write("/proc/self/clear_refs", "5").expect("a process can write its own file");
+    black_box(work());
+    let ffmpeg = getrusage(UsageWho::RUSAGE_CHILDREN).expect("the system says it").max_rss();
+    status("VmHWM") - before + ((ffmpeg as u64) << 10)
+}
+
+/// A square for ten seconds.
+fn scene() -> Scene {
+    let mut recording = Recording::default();
+    for frame in 0..600 {
+        recording.frame(&[square(1.0 + f64::from(frame) / 600.0)]);
+    }
+    Scene { bytes: recording.scene([0.0; 3]).to_bytes(), pictures: vec![] }
+}
+
+/// A new sentence of 22 words, the most of one sentence. The models are there, and no work space: another sentence can use
+/// it at that moment.
+fn sentence() -> u64 {
+    let language = NarrationLanguage::En;
+    let env = Env {
+        home: env::var("HOME").expect("a home folder"),
+        variables: env::vars().collect(),
+        ..Env::default()
+    };
+    let cache = asset_cache(&env);
+    let now = Box::new(|| MemoryNow { free: 0, own: 0 });
+    let file = |file| {
+        let hosted = hosted_file(&file, None);
+        cache.join(&hosted.path)
+    };
+    let voice = Voice {
+        language,
+        g2p: file(text_model(language).swap_remove(0)),
+        weights: file(voice_files(language).swap_remove(0)),
+        version: "".into(),
+        kept: Arc::new(Kept::new(1, Memory { all: 0, now })),
+        files: Arc::new(Disk::default()),
+        cache: cache.clone(),
+    };
+    let sentence = |text: &str| {
+        let place = json!({ "file": "a.ts", "line": 1, "col": 1 });
+        let text = json!({
+            "title": { "place": place, "parts": [{ "text": text }] },
+            "lexicon": { "place": place, "entries": [] },
+            "paragraphPauseSeconds": 1, "sentencePauseSeconds": 1, "chapters": [],
+        });
+        let text: VideoText = serde_json::from_value(text).expect("a text");
+        let lexicon = Lexicon::default();
+        let part =
+            voice.reads(|reader| Ok(text.read(0, &lexicon, reader))).expect("the G2P is there");
+        let script =
+            text.script(vec![part], &lexicon, aula_narration::lexicon::FrontEnd::of(language));
+        script.cues[0][0].spoken_sentences().expect("sentences").swap_remove(0)
+    };
+    let short = sentence("A short one.");
+    let long = "The international organization immediately published seventeen extraordinarily detailed photographs of \
+        the northern mountains, while seven thousand visitors waited patiently beside the television station.";
+    voice.speech(&short).expect("the voice is there");
+    voice.kept.trim();
+    peak(|| voice.speech(&sentence(long)).expect("it speaks").speech)
+}
+
+/// The final sound of a chapter with music and speech.
+fn mix(minutes: u32) -> u64 {
+    let track = music::track("major-125").expect("a track");
+    let stem = |_: &_| (0..20 * music::RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect();
+    let stems = track.instruments.iter().map(stem).collect();
+    let bed = Bed::of(track.id, stems, Mix::DEFAULT, &Ducks::DEFAULT).expect("a bed");
+    let length = minutes * MINUTE;
+    peak(|| {
+        let speech: Vec<f32> = (0..length).map(|i| (i % 997) as f32 / 997.0).collect();
+        let chapter = Chapter {
+            sample_rate: music::RATE,
+            length,
+            index: 1,
+            count: 3,
+            spans: vec![],
+            lights: vec![],
+            voices: vec![],
+        };
+        let mix = ChapterMix::new(&bed, &chapter).expect("a mix");
+        let sound = mix.mix(&[Sound { at: 0, samples: &speech }]).expect("a sound");
+        encode(&sound).expect("a file")
+    })
+}
+
+/// A contact sheet of 16 pictures.
+fn sheet() -> u64 {
+    let scene = scene();
+    let out = tempfile::tempdir().expect("a folder");
+    let tile = |at: u32| Tile { name: at.to_string(), frame: at * 30, embed: None };
+    let page = Sheet {
+        folder: "sheet".to_owned(),
+        file: "sheet.png".to_owned(),
+        cols: 4,
+        rows: 4,
+        width: 854,
+        height: 480,
+        tiles: (0..16).map(tile).collect(),
+    };
+    let out = out.path().to_string_lossy();
+    let job = Pictures { scene: &scene, out: &out, page, guides: true };
+    let made = peak(|| pictures(&Disk::default(), job, |_| Ok(String::new()), || Ok(())).is_ok());
+    assert!(Path::new(&*out).join("sheet/sheet.png").exists());
+    made
+}
+
+/// What ffmpeg says about a clip.
+fn probe() -> u64 {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip/clips/demo.mp4");
+    let ffmpeg = Ffmpeg { command: &|| Ok(Command::new("ffmpeg")), stop: &Stop::default() };
+    peak(|| assert!(ffmpeg.heard(&file.to_string_lossy()).is_ok()))
+}
+
+/// Four seconds of a file with the height `height`.
+fn film(height: u32) -> u64 {
+    let (scene, format) = (scene(), format_of(height));
+    let out = tempfile::tempdir().expect("a folder");
+    let video = out.path().join("a.mp4").to_string_lossy().into_owned();
+    let ffmpeg = clip_args(&format, &video);
+    let frames = (0..120).map(|frame| frame * 5).collect();
+    let chapter = ExportChapter { video, frames, captions: vec![], ffmpeg };
+    peak(|| {
+        let mut command = Command::new("ffmpeg");
+        command.args(["-hide_banner", "-loglevel", "error", "-y"]).args(&chapter.ffmpeg);
+        let encoder = Encoder { ffmpeg: command, stop: &Stop::default() };
+        let size = (format.width as u16, format.height as u16);
+        let ran =
+            clip(&scene, &chapter, size, encoder, &|| {}).ok().flatten().expect("ffmpeg runs");
+        assert!(ran.passed().is_ok(), "{}", ran.stderr);
+    })
+}
+
+#[test]
+#[ignore = "`the_estimates_hold` runs it in a new process for each kind"]
+fn one_kind() {
+    let kind = env::var(KIND).expect("a kind");
+    let (name, number) = kind.split_once(' ').unwrap_or((&kind, "0"));
+    let number = number.parse().expect("a number");
+    let peak = match name {
+        "sentence" => sentence(),
+        "mix" => mix(number),
+        "pictures" => sheet(),
+        "probe" => probe(),
+        _ => film(number),
+    };
+    println!("{PEAK}{peak}");
+}
+
+/// The most memory of the kind of work `kind`.
+fn measured(kind: &str) -> u64 {
+    let this = env::current_exe().expect("the test program");
+    let mut command = Command::new(this);
+    command.args(["--exact", "peaks::one_kind", "--ignored", "--nocapture"]).env(KIND, kind);
+    let ran = command.output().expect("the test program starts");
+    let text = String::from_utf8_lossy(&ran.stdout);
+    let peak = text.lines().find_map(|line| line.split_once(PEAK)?.1.parse().ok());
+    peak.unwrap_or_else(|| panic!("{kind}: {text}\n{}", String::from_utf8_lossy(&ran.stderr)))
+}
+
+/// The most memory of the process of `aula check` for all the fixtures, one step at a time in one isolate.
+fn checked() -> u64 {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let program = root.join("target/aula");
+    let mut command = Command::new("taskset");
+    // The first core that this process can use.
+    let cores = fs::read_to_string("/proc/self/status").expect("Linux has the file");
+    let cores = cores.lines().find_map(|line| line.strip_prefix("Cpus_allowed_list:"));
+    let core = cores.expect("Linux has the line").trim().split([',', '-']).next().expect("a core");
+    command.args(["-c", core]).arg(program).args(["check", "--isolation", "process"]);
+    let ran = command.current_dir(root.join("fixtures")).output().expect("pnpm build:aula made it");
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stdout));
+    (getrusage(UsageWho::RUSAGE_CHILDREN).expect("the system says it").max_rss() as u64) << 10
+}
+
+#[test]
+fn the_estimates_hold() {
+    let check = ("a check with one isolate".to_owned(), NO_WORK + ISOLATE_MEMORY, checked());
+    let others = kinds().into_iter().map(|(kind, estimate)| {
+        let peak = measured(&kind);
+        (kind, estimate, peak)
+    });
+    let mut wrong = Vec::new();
+    for (kind, estimate, peak) in [check].into_iter().chain(others) {
+        let line = format!(
+            "{kind}: the peak is {} MB, and the estimate {} MB",
+            peak >> 20,
+            estimate >> 20
+        );
+        println!("{line}");
+        if peak > estimate || estimate * 2 > peak * 3 {
+            wrong.push(line);
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "an estimate is under the peak, or over 1.5 times the peak:\n{}",
+        wrong.join("\n")
+    );
+}

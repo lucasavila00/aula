@@ -158,7 +158,7 @@ impl Checking {
         // After an error, the sentences that run end, and no other one starts.
         let work = || work().inspect_err(|_| next.store(count, Ordering::Relaxed));
         let own = |(_, key): &(String, SpeechKey)| key.voice == default_voice(language);
-        let most = if missing.iter().all(own) { self.most()? } else { AT_ONCE };
+        let most = if missing.iter().all(own) { self.kept.gate.places() } else { AT_ONCE };
         thread::scope(|scope| {
             let threads: Vec<_> =
                 (0..most.min(count)).map(|_| scope.spawn(|| guarded(work))).collect();

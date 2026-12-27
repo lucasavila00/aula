@@ -191,6 +191,12 @@ test.each([
     script: '#!/bin/sh\nfor arg; do [ "$arg" = -version ] && exit 0; done\necho "no codec" >&2\nexit 3\n',
     error: /ffmpeg failed: no codec/,
   },
+  {
+    name: "an ffmpeg that the system stops",
+    script: '#!/bin/sh\nfor arg; do [ "$arg" = -version ] && exit 0; done\nkill -9 $$\n',
+    error:
+      /^error\[ffmpeg-stopped\]: the system stopped ffmpeg\. .* the memory was full\.\nfix: close other programs, use a lower --resolution, or give the container more memory$/m,
+  },
 ])("$name is an error", { tags: ["program"], timeout: 10_000 }, async ({ script, error }) => {
   await using temp = await temporary();
   await fs.mkdir(temp.at("bin"));

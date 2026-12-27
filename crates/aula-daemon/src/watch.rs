@@ -84,7 +84,7 @@ fn until_over(
 }
 
 /// The resident memory of the process `parent` and of its children together, in bytes.
-fn resident(system: &mut System, parent: u32) -> io::Result<u64> {
+pub fn resident(system: &mut System, parent: u32) -> io::Result<u64> {
     let mut run = children(parent)?;
     run.push(parent);
     let run: Vec<Pid> = run.into_iter().map(Pid::from_u32).collect();

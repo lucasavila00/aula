@@ -10,6 +10,8 @@ mod preview;
 mod saving;
 mod speaking;
 
+pub use self::export::mix_memory;
+
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -44,13 +46,11 @@ use aula_site::stems;
 use serde::de::DeserializeOwned;
 
 use self::cloud::Out;
-use crate::chapters::{
-    Checked, Failed, Steps, checked, cloud_of, guarded, narrator, of_json, pool_of,
-};
+use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, guarded, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
-use crate::isolates::{Pool, Stepped};
+use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
 use crate::limits::Own;
 use crate::mp4::Works;
 use crate::outside::{First, keep_function, on_thread};
@@ -231,7 +231,7 @@ impl Checking {
         let steps = keep_function(scope, steps);
         let state = State::of(scope);
         let closed = || "no project is open".to_owned();
-        let pool = pool_of(state).ok_or_else(closed)?;
+        let pool = state.isolates.as_ref().map(|one| Arc::clone(&one.0)).ok_or_else(closed)?;
         let project = state.project.get().cloned().ok_or_else(closed)?;
         Ok(Self {
             first: First::of(state),
@@ -367,27 +367,10 @@ impl Checking {
         if passes == Some(true) { Ok(()) } else { Err(ended()) }
     }
 
-    /// How many works of the drawing or of the voice run at the same time, as far as the cores and the free memory hold them.
-    fn most(&self) -> Result<usize, Failed> {
-        let most = self.first.ask(|scope| {
-            let state = State::of(scope);
-            state.jobs.at_once(state.free_memory())
-        });
-        Ok(most.ok_or_else(ended)? as usize)
-    }
-
     /// Where the works of the drawing run.
-    fn works(&self) -> Result<Works<'_>, Failed> {
+    fn works(&self) -> Works<'_> {
         let ended = Box::new(|| self.own.ended());
-        Ok(Works { kept: &self.kept, run: self.own.run, most: self.most()?, ended })
-    }
-
-    /// Does `works` at the same time (`most`): what each one gave, in their order.
-    fn at_once<T: Send>(
-        &self,
-        works: Vec<impl FnOnce() -> Result<T, Failed> + Send>,
-    ) -> Result<Vec<T>, Failed> {
-        self.works()?.at_once(works)
+        Works { kept: &self.kept, run: self.own.run, ended }
     }
 
     /// What the code of the chapters wrote since the last call.
@@ -691,6 +674,10 @@ impl Checking {
         command: &Command,
         cloud: Option<Out>,
     ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
+        let fix = "give the computer or the container more memory";
+        if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, fix) {
+            return (Err(problem.into()), vec![]);
+        }
         if let Some(out) = cloud {
             let made = guarded(|| self.build_cloud(command, out));
             return (made, self.take_printed());

@@ -9,6 +9,7 @@ use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{BUILD_JSON, PLAYER_LIST, PlayerList};
+use rustix::process::Signal;
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
 use url::Url;
@@ -157,6 +158,13 @@ impl Run<'_> {
         let (status, errors) = group.end(say).await.map_err(|error| failed(&error))?;
         if status.success() {
             return Ok(());
+        }
+        // The server itself kills a program only when nobody waits for its end.
+        if status.signal() == Some(Signal::KILL.as_raw()) {
+            let why = "the system stopped the program. This is almost always because the memory was full.";
+            let fix =
+                "close other programs, use a lower resolution, or give the container more memory";
+            return Err(failed(&format!("{errors}\n{why}\nfix: {fix}").trim_start()));
         }
         if errors.is_empty() || status.signal().is_some() {
             return Err(failed(&format!("{errors}\nthe program ended with {status}").trim_start()));
