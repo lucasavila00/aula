@@ -182,18 +182,29 @@ function mean<P extends PathLike, I>(
 ): void {
   put(context, image, from, { x, y, width, height }, 1, "copy");
   put(context, image, from, { x: -x, y: -y, width, height }, 0.5, "source-over");
-  // The moved copies do not cover the borders: there, the copy that is not moved is under them.
+  borders(context, image, from, width, height, 1, "destination-over");
+}
+
+/** Draws the borders of `image`, 2 pixels of `context` (`width`×`height`) wide. Copies that are moved do not cover them. */
+function borders<P extends PathLike, I>(
+  context: ContextLike<P, I>,
+  image: I,
+  from: Box,
+  width: number,
+  height: number,
+  opacity: number,
+  how: GlobalCompositeOperation,
+): void {
   const across = from.width / width;
   const down = from.height / height;
-  const under = (left: number, top: number, w: number, h: number): void => {
-    const onto = { x: left, y: top, width: w, height: h };
-    const part = { x: left * across, y: top * down, width: w * across, height: h * down };
-    put(context, image, part, onto, 1, "destination-over");
+  const border = (x: number, y: number, w: number, h: number): void => {
+    const part = { x: x * across, y: y * down, width: w * across, height: h * down };
+    put(context, image, part, { x, y, width: w, height: h }, opacity, how);
   };
-  under(0, 0, width, 2);
-  under(0, height - 2, width, 2);
-  under(0, 0, 2, height);
-  under(width - 2, 0, 2, height);
+  border(0, 0, width, 2);
+  border(0, height - 2, width, 2);
+  border(0, 0, 2, height);
+  border(width - 2, 0, 2, height);
 }
 
 /** Blurs the picture `picture` where `mask` is 0, with the standard deviation `size`, in pixels of the picture. The
@@ -215,6 +226,7 @@ export function focus<P extends PathLike, I>(effects: Effects<P, I>, picture: I,
   mean(passed, smaller.image, half, half.width, half.height, -reach, -reach);
   mean(smaller, passed.image, half, half.width, half.height, reach, -reach);
   const part = clamp(left / HALF) / 2;
+  borders(copy.context, smaller.image, half, w, h, 2 * part, "source-over");
   put(copy.context, smaller.image, half, { x: -1, y: -1, width: w, height: h }, part / (1 - part), "source-over");
   put(copy.context, smaller.image, half, { x: 1, y: 1, width: w, height: h }, part, "source-over");
   // A size below that of the small copy shows only a part of it.

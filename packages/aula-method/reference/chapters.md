@@ -194,21 +194,14 @@ show`the light goes back``20%`((s) => {
 
 ### The focus
 
-The camera has a focus. `s.camera.autoFocus(parts)` keeps the parts sharp, and the rest of the picture is blurred. It is not in Manim.
+`s.camera.autoFocus(parts)` keeps the parts sharp, and the rest of the picture is blurred.
 
-```ts
-show`the focus goes to the valve``25%`((s) => {
-  s.play(s.camera.autoFocus([valve, valveLabel]));
-}),
-show`all of the picture is sharp again``20%`((s) => {
-  s.play(m.Restore(s.camera.focus));
-}),
-```
+| You want | You write |
+| --- | --- |
+| The focus on parts, or on the next parts | `s.play(s.camera.autoFocus([valve]))` |
+| All of the picture sharp again | `s.play(m.Restore(s.camera.focus))` |
 
-- The focus has the same area and follows the same rules as [the light](#the-light). The two can be on together.
-- The viewer cannot read a blurred text. When the viewer must read a text of the rest, use the light.
-- For a smaller blur, the types of `s.camera.focus.set` have `blur`, from 0 to 1.
-- `autoFocus([])`, or parts that have no size, is the error `bad-argument`.
+- A blurred text cannot be read: put it in the parts, or use the light.
 
 ### The active colour
 

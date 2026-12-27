@@ -413,6 +413,11 @@ impl Effects {
         doubled(level, &self.smaller, 0, now);
         for (y, line) in self.copy.pixels.chunks_exact_mut(w).enumerate() {
             doubled(level, &self.smaller, y as isize + 1, below);
+            // The columns at the two borders have no pixel on one side: the nearest one is there.
+            for x in [0, w - 1] {
+                let (a, b) = (above[x.max(1) - 1], below[(x + 1).min(w - 1)]);
+                mean_row(level, &mut line[x], &a, &b, first);
+            }
             let line = &mut line.as_flattened_mut()[4..4 * (w - 1)];
             let (a, b) = (&above.as_flattened()[..line.len()], &below.as_flattened()[8..]);
             mean_row(level, line, a, b, first);

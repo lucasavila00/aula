@@ -102,13 +102,14 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, the `s
    | A part that moves, changes or is new | None: the change shows where to look. If the viewer can miss it, give the move more time. | | |
    | A cause that goes through two or more parts in order: the key pushes the lever, and the lever throws the hammer | **The active colour**: each part gets it at the moment that the cause reaches it. | "the active colour goes from the key to the lever to the hammer" | One play for each part: `part.animate.setColor(ACTIVE)` |
    | One part or one process that stands still, and is large enough to read | **The light**: the rest of the picture gets darker, and stays readable. | "the light comes on the valve" | `s.camera.autoLight([valve])` |
+   | The same, in a photo or a drawing whose darker rest still takes the eye, and the rest has no text | **The focus**: the rest of the picture is blurred. | "the focus comes on the valve" | `s.camera.autoFocus([valve])` |
    | A part that is too small to read, and the viewer needs only this part | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve])` |
    | A part that is too small to read, and the viewer must also see its place in the full picture | **The zoomed camera** shows the part a second time, larger, and the full picture stays. | "the zoomed display shows the valve larger" | `s.zoomedCamera`, `s.activateZooming()` |
 
    - End it. When the narration goes to the next part, the light, the colour or the camera goes there. When the narration goes back to the full picture, the light and the camera go back (`m.Restore`), the small frame and the zoomed display fade out, and each part gets its own colour back.
    - Light a whole process with its label, not a small detail.
    - The narrator does not say a text that is not lit. [check: `unlit-text`]
-   - The camera also has a focus: `s.camera.autoFocus([valve])` makes the rest blurred, and `m.Restore(s.camera.focus)` ends it. Use it only when the rest has no text that the viewer must read: the viewer can read a darker text, and cannot read a blurred text. The light is the usual choice.
+   - A blurred text cannot be read: use the light when the viewer needs a text outside the part.
    - The active colour is one colour of the video. The `storyboard` header names it (Storyboards 5).
    - The light and the camera move can go together: the camera goes close, and the part is lit.
    - A camera move takes a small share of its `say`: give its `show` a short timing, or the camera moves during all the words.

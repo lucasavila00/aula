@@ -3,7 +3,8 @@
 // caption over them. So no canvas with shapes has more than `LIMITS.surfacePixels` pixels, at each size of the screen.
 //
 // An effect of the camera needs the pixels around each pixel, so it runs on the stage, when all the strips are there: an
-// effect draws only copies of small canvases. The things in screen space come after it, in strips again.
+// effect draws only rectangles and copies of small canvases. The zoomed display and the things in screen space come
+// after it, in strips again.
 import type { FrameCommands } from "aula-engine";
 
 import { clearBars, type Fit, paint, type PaintedScene, partsOf, type Scratch, type Tools } from "./paint.ts";
