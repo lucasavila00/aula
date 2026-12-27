@@ -69,6 +69,7 @@ impl SpeechServer {
             Ok(to) if to.origin() == origin => Ok(()),
             _ => Err("the speech server sends the request to another server".to_owned()),
         });
+        // The client trusts the certificates of Mozilla, as for the CDN. The empty store is for more of them.
         let client = Client::new(may_fetch, RootCertStore::empty(), vec![])?;
         Ok(Self { url, client, first, own })
     }
