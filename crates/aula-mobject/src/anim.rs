@@ -32,7 +32,7 @@ use std::rc::Rc;
 
 use crate::camera_effect::CameraEffects;
 use crate::color::Color;
-use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
+use crate::declare::{DeclaredKind, Outbox, Window, drawable, same_ends, same_form};
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
@@ -610,7 +610,7 @@ impl Morph {
                 continue;
             }
             let (a, b) = lag(k, count, self.lag_ratio);
-            let kind = Declared::Morph {
+            let kind = DeclaredKind::Morph {
                 start: sp.clone(),
                 end: tp.clone(),
                 from: *ss,
@@ -969,7 +969,7 @@ impl Animation for Partial {
                 let token = match clock {
                     Some(clock) if drawable(&m, &path) => {
                         let kind =
-                            Declared::Partial { path: path.clone(), style: m.style(), window };
+                            DeclaredKind::Partial { path: path.clone(), style: m.style(), window };
                         let (a, b) = lag(i, count, self.lag_ratio);
                         stage.outbox.segment(&m, (clock, a, b), &self.rate, kind)
                     }

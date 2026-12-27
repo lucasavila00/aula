@@ -15,7 +15,7 @@ use aula_mobject::{Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, P, PIXEL_HEIGHT, SCALE
 
 use crate::ambient_motion::SAFE_AREA;
 use crate::chapter::Chapter;
-use crate::text::Place;
+use aula_diagnostic::Location;
 
 /// The default height in pixels of the frames of `aula export`: the size of a picture in the export plans for it.
 pub const EXPORT_HEIGHT: u32 = 720;
@@ -89,7 +89,7 @@ pub struct Object {
     /// The Manim class of the object (`"Text"`, `"Paragraph"`, `"Square"`).
     pub kind: &'static str,
     /// The chapter line of the call that first showed it.
-    pub place: Place,
+    pub place: Location,
     /// Its bounds: of the family for a text, an arrow and a picture; of its own path for a region.
     pub bounds: Bounds,
     /// Its bounds on the screen: `bounds` as the camera frame shows it ([`Camera`]). The two are equal
@@ -177,7 +177,7 @@ pub struct Camera {
 #[derive(Clone, Debug, Default)]
 pub struct StageFacts {
     /// The chapter line of the call that the facts follow.
-    pub place: Place,
+    pub place: Location,
     /// The number of moves (each `show` and `open`) so far: 0 before the first.
     pub moves: usize,
     /// The frame of the picture: the screen, and world space in the full picture.

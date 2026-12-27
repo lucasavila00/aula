@@ -378,12 +378,11 @@ function cargo(args: string[], what: string): void {
 }
 
 /** `generated/component-types.ts`: the types that the interfaces of the component declare, with no function. The
- * functions have the names of functions of `@beff/aula` (`ink`, `polyline`). A resource is a class: it gets `Raw`
- * before its name, because `@beff/aula` has a class with the same name on it (`Mobject`, `Animation`). */
+ * functions have the names of functions of `@beff/aula` (`ink`, `polyline`). */
 function componentTypesSource(interfaces: ReadonlyMap<string, string>): string {
   const lines = [...interfaces].flatMap(([file, text]) => {
-    const names = [...text.matchAll(/^export (class|interface|type) (\w+)\b(?! = import\()/gm)].map(
-      ([, kind, name = ""]) => (kind === "class" ? `${name} as Raw${name}` : name),
+    const names = [...text.matchAll(/^export (?:class|interface|type) (\w+)\b(?! = import\()/gm)].map(
+      ([, name = ""]) => name,
     );
     return names.length === 0
       ? []

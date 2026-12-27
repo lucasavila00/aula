@@ -28,7 +28,7 @@ const WORD: f64 = 0.35;
 /// The place of a call: this file and line.
 macro_rules! here {
     () => {
-        aula_stage::Place::new(file!(), line!(), column!())
+        aula_stage::Location::new(file!(), line!(), column!())
     };
 }
 

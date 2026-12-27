@@ -65,7 +65,7 @@ impl Animation for Rotation {
                     Some(_) if path.is_empty() => 0,
                     Some(_) if tokens.contains_key(&m.id()) => tokens[&m.id()],
                     Some(clock) if crate::declare::same_form(&m, &path, &path) => {
-                        let kind = crate::declare::Kind::Rotate {
+                        let kind = crate::declare::DeclaredKind::Rotate {
                             path: path.clone(),
                             style: m.style(),
                             about: self.about,
@@ -205,7 +205,7 @@ impl MoveAlong {
         stage.outbox.follow(&self.route);
         let centre = self.mob.get_center();
         for leaf in leaves {
-            let kind = crate::declare::Kind::Along {
+            let kind = crate::declare::DeclaredKind::Along {
                 path: leaf.node().path.clone(),
                 style: leaf.style(),
                 route: route.clone(),

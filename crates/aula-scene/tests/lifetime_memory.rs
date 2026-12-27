@@ -63,7 +63,7 @@ static ALLOCATOR: Counting = Counting;
 
 macro_rules! here {
     () => {
-        aula_stage::Place::new(file!(), line!(), column!())
+        aula_stage::Location::new(file!(), line!(), column!())
     };
 }
 

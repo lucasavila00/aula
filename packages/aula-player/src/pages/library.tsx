@@ -8,7 +8,7 @@
 //
 // The head, the box and the rows are the components of aula-ui (#2155): the same look as the web app
 // of aula-cloud. The player gives them the links of its routes and the picture of each thumbnail, a file of the
-// site (`Video.thumbnail`). A plain click on a video plays it there; a click with a
+// site (`SiteListVideo.thumbnail`). A plain click on a video plays it there; a click with a
 // key or another button is the browser's. A row scrolls sideways only when its playlist has more
 // videos than fit: then an arrow on its edge moves it. A phone has no arrow: the row moves
 // with the finger.
@@ -18,7 +18,7 @@ import { useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { useRef } from "react";
 
-import type { Listing, Playlist, Video } from "aula-engine";
+import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 import { type PlaylistRow, Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist-page";
 
@@ -50,7 +50,7 @@ function playlistStrings(strings: UiStrings): PlaylistStrings {
 }
 
 /** A video of the list as the shared playlist takes it, with its link and its thumbnail. */
-const playlistVideo = (video: Video, href: (video: string) => string): PlaylistPageVideo => ({
+const playlistVideo = (video: SiteListVideo, href: (video: string) => string): PlaylistPageVideo => ({
   id: video.id,
   title: video.title,
   description: video.description,
@@ -61,7 +61,7 @@ const playlistVideo = (video: Video, href: (video: string) => string): PlaylistP
 
 /** The playlists of the list as the shared component takes them, with the link of each playlist and
  * video. */
-function playlistRows(playlists: readonly Playlist[], href: (video: string) => string): PlaylistRow[] {
+function playlistRows(playlists: readonly SiteListPlaylist[], href: (video: string) => string): PlaylistRow[] {
   return playlists.map((one) => ({
     id: one.id,
     title: one.title,
@@ -146,7 +146,7 @@ function PageOfPlaylist({
 }: {
   shell: Pick<Shell, ListPageShell>;
   listing: Listing;
-  playlist: Playlist;
+  playlist: SiteListPlaylist;
 }) {
   const settles = useSettles(shell);
   const router = useRouter();

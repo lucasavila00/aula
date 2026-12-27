@@ -2,7 +2,8 @@
 // Manim-style API, like Vitest's `vi`. Classes, animations, constants, rate functions, vector
 // helpers, the scene of a move (`m.Scene`), and the types (`m.Mobject`,
 // `m.Point`, …).
-import { callableMobject, type Mobject as MobjectClass } from "./engine.ts";
+import type * as engine from "./engine.ts";
+import { callableMobject } from "./engine.ts";
 
 export type { Card, Heading, Notice } from "./engine.ts";
 export type { Color, Location } from "aula-engine";
@@ -15,7 +16,7 @@ export type {
   StyleSettings,
   VMobjectOptions,
   BackgroundRectangleOptions,
-  ArrangeInGridOptions as GridOptions,
+  GridOptions,
   ImageOptions,
   MobjectAttributes,
   MobjectOptions,
@@ -36,7 +37,7 @@ export type {
   Mobjects,
   Points,
   RateFunc,
-  ShapeStyle as StyleOptions,
+  StyleOptions,
   TexOptions,
   TextOptions,
   DashedVMobjectOptions,
@@ -137,7 +138,7 @@ export {
   Scene,
 } from "./engine.ts";
 /** One node of the picture tree (Manim `Mobject`). */
-export type Mobject = MobjectClass;
+export type Mobject = engine.Mobject;
 /** `m.Mobject(opts)` makes an empty Mobject, as Manim's `Mobject()`. `instanceof m.Mobject`
  * is true for every node. */
 export const Mobject = callableMobject;
@@ -147,7 +148,7 @@ export type {
   AddTipOptions,
   Buff,
   AngleMobject,
-  AngleShapeOptions as AngleOptions,
+  AngleOptions,
   AnnularSectorOptions,
   ArcBetweenPointsOptions,
   ArcMobject,

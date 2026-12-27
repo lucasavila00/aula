@@ -38,12 +38,12 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, BarChartLayoutInfo, BooleanOp, CameraEffect, CameraEffectChange,
-    CircumscribeFrame, CircumscribeSettings, CodeSettings, ExpandDirection, FieldRange,
-    FlashSettings, Glyph, GraphLayout, Guest, GuestAnimation, HighlightedCode, InputSampleType,
-    LayoutOptions, MarkedText, Mismatches, PolarLabel, PolarPlaneSettings, Rate, RateName,
-    RiemannRectangle, RiemannSamples, SecantSettings, StreamLine as StreamLineRecord, StyleOptions,
-    TableGridOptions, TextSettings,
+    AnimationHandle, AnimationHandleBorrow, BarChartLayoutInfo, BooleanOp, CameraEffect,
+    CameraEffectChange, CircumscribeFrame, CircumscribeSettings, CodeSettings, ExpandDirection,
+    FieldRange, FlashSettings, Glyph, GraphLayout, Guest, GuestAnimationHandle, HighlightedCode,
+    InputSampleType, LayoutOptions, MarkedText, Mismatches, MobjectHandle, MobjectHandleBorrow,
+    PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
+    SecantSettings, ShapeStyle, StreamLine, TableGridOptions, TextSettings,
 };
 
 /// The component.
@@ -267,8 +267,8 @@ fn triple(c: [f64; 3]) -> (f64, f64, f64) {
 pub(crate) struct AnimationRes(RefCell<Option<Anim>>, RefCell<aula_mobject::Stage>);
 
 impl AnimationRes {
-    pub(crate) fn handle(a: Anim) -> bindings::exports::aula::engine::engine::Animation {
-        bindings::exports::aula::engine::engine::Animation::new(AnimationRes(
+    pub(crate) fn handle(a: Anim) -> AnimationHandle {
+        AnimationHandle::new(AnimationRes(
             RefCell::new(Some(a)),
             RefCell::new(aula_mobject::Stage::default()),
         ))
@@ -308,7 +308,7 @@ fn take(a: &AnimationRes, label: &str, what: &str) -> Result<Anim, Diagnostic> {
 /// The animations of a list, each taken.
 pub(crate) fn take_all(
     label: &str,
-    anims: &[AnimationBorrow<'_>],
+    anims: &[AnimationHandleBorrow<'_>],
 ) -> Result<Vec<Anim>, Diagnostic> {
     anims
         .iter()
@@ -319,7 +319,7 @@ pub(crate) fn take_all(
 
 /// The animations of a group or a succession `label`, when the group is not nested deeper than
 /// the limit ([`aula_mobject::limits::ANIMATION_DEPTH`]).
-fn nested(label: &str, anims: &[AnimationBorrow<'_>]) -> Result<Vec<Anim>, Diagnostic> {
+fn nested(label: &str, anims: &[AnimationHandleBorrow<'_>]) -> Result<Vec<Anim>, Diagnostic> {
     let anims = take_all(label, anims)?;
     aula_mobject::limits::animation_depth(&anims).map_err(crate::convert::breach)?;
     Ok(anims)
@@ -399,7 +399,7 @@ fn with_rate(a: Anim, r: Rate) -> Anim {
     a.rate(rate_of(r))
 }
 
-impl GuestAnimation for AnimationRes {
+impl GuestAnimationHandle for AnimationRes {
     fn used(&self) -> bool {
         self.0.borrow().is_none()
     }
@@ -475,7 +475,7 @@ impl GuestAnimation for AnimationRes {
 }
 
 fn grouped(
-    handles: Vec<mobject::Borrow<'_>>,
+    handles: Vec<MobjectHandleBorrow<'_>>,
     lengths: &[u32],
 ) -> Result<Vec<Vec<Mob>>, Diagnostic> {
     let total: usize = lengths.iter().map(|&n| n as usize).sum();
@@ -512,8 +512,8 @@ fn wit_grid_options(
     o: TableGridOptions,
     h_buff: f64,
     v_buff: f64,
-) -> aula_mobject::tables::GridOptions {
-    aula_mobject::tables::GridOptions {
+) -> aula_mobject::tables::TableGridOptions {
+    aula_mobject::tables::TableGridOptions {
         cell_alignment: o.cell_alignment.map_or(aula_mobject::ORIGIN, |p| [p.0, p.1]),
         row_alignments: o.row_alignments,
         col_alignments: o.col_alignments,
@@ -525,13 +525,13 @@ fn wit_grid_options(
 }
 
 impl Guest for Component {
-    type Mobject = mobject::MobjectRes;
-    type Animation = AnimationRes;
-    type Tracker = mobject::TrackerRes;
-    type Chapter = chapter::ChapterRes;
+    type MobjectHandle = mobject::MobjectRes;
+    type AnimationHandle = AnimationRes;
+    type TrackerHandle = mobject::TrackerRes;
+    type ChapterHandle = chapter::ChapterRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
-    fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
+    fn text(content: String, settings: TextSettings) -> Result<MobjectHandle, Diagnostic> {
         mobject::text(content, settings)
     }
     fn set_fonts(
@@ -578,7 +578,7 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::ShapedText, Diagnostic> {
         mobject::shape_text(content, face)
     }
-    fn image(path: String, bytes: Vec<u8>) -> Result<mobject::Handle, Diagnostic> {
+    fn image(path: String, bytes: Vec<u8>) -> Result<MobjectHandle, Diagnostic> {
         let picture = aula_media::probe_picture(&bytes).map_err(|problem| {
             convert::err_code(format!("m.Image: {path:?} {problem}"), None, "asset-file")
         })?;
@@ -630,27 +630,27 @@ impl Guest for Component {
     fn expand_tabs(code: String, width: u32) -> String {
         aula_mobject::code::expand_tabs(&code, width as usize)
     }
-    fn code(code: HighlightedCode, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
+    fn code(code: HighlightedCode, settings: CodeSettings) -> Result<MobjectHandle, Diagnostic> {
         mobject::code(code, settings)
     }
     fn tex(
         name: String,
         parts: Vec<Vec<Glyph>>,
         c: Option<String>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         mobject::tex(name, parts, c)
     }
-    fn v_group(children: Vec<mobject::Borrow<'_>>) -> Result<mobject::Handle, Diagnostic> {
+    fn v_group(children: Vec<MobjectHandleBorrow<'_>>) -> Result<MobjectHandle, Diagnostic> {
         let children: Vec<Mob> = children.iter().map(mobject::of).collect();
         aula_mobject::limits::group_depth("VGroup", &children).map_err(crate::convert::breach)?;
         Ok(mobject::wrap(Mob::group(children)))
     }
-    fn polygon(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
+    fn polygon(points: Vec<(f64, f64)>) -> Result<MobjectHandle, Diagnostic> {
         let m = aula_mobject::shapes::polygon(&pts("Polygon", "vertices", &points)?);
         aula_mobject::limits::curves(&m, "Polygon").map_err(crate::convert::breach)?;
         Ok(mobject::wrap(m))
     }
-    fn polygram(groups: Vec<Vec<(f64, f64)>>) -> Result<mobject::Handle, Diagnostic> {
+    fn polygram(groups: Vec<Vec<(f64, f64)>>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Polygram";
         let groups = groups
             .iter()
@@ -661,7 +661,7 @@ impl Guest for Component {
         aula_mobject::limits::curves(&m, l).map_err(crate::convert::breach)?;
         Ok(mobject::wrap(m))
     }
-    fn polyline(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
+    fn polyline(points: Vec<(f64, f64)>) -> Result<MobjectHandle, Diagnostic> {
         let m = aula_mobject::shapes::polyline(&pts("Polyline", "points", &points)?);
         aula_mobject::limits::curves(&m, "Polyline").map_err(crate::convert::breach)?;
         Ok(mobject::wrap(m))
@@ -882,7 +882,7 @@ impl Guest for Component {
     fn change_speed_warp(speedinfo: Vec<(f64, f64)>, t: f64) -> f64 {
         aula_mobject::anim::speed_warp(&raw_points(&speedinfo), t)
     }
-    fn shape_key(m: mobject::Borrow<'_>) -> String {
+    fn shape_key(m: MobjectHandleBorrow<'_>) -> String {
         aula_mobject::anim::shape_key(&mobject::of(&m))
     }
     fn svg_path(d: String) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
@@ -901,7 +901,7 @@ impl Guest for Component {
         layout: GraphLayout,
         o: LayoutOptions,
     ) -> Result<Vec<(f64, f64)>, Diagnostic> {
-        use aula_mobject::graph::{Layout, LayoutOptions as Options, positions};
+        use aula_mobject::graph::{self, Layout, positions};
         let l = "Graph";
         let layout = match layout {
             GraphLayout::Circular => Layout::Circular,
@@ -922,7 +922,7 @@ impl Guest for Component {
             Some(s) => sets(s),
             None => vec![(0..n).collect()],
         };
-        let options = Options {
+        let options = graph::LayoutOptions {
             scale: num_or(l, "layoutScale", o.scale, 2.0)?,
             shells,
             rotate: o.rotate.map(|r| num(l, "rotate", r)).transpose()?,
@@ -1060,7 +1060,7 @@ impl Guest for Component {
             .map(|p| (p[0], p[1]))
             .collect())
     }
-    fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<mobject::Handle, Diagnostic> {
+    fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<MobjectHandle, Diagnostic> {
         let l = "PMobject";
         let side = num(l, "strokeWidth", side)?;
         Ok(mobject::wrap(aula_mobject::shapes::point_squares(&pts(l, "points", &points)?, side)))
@@ -1074,7 +1074,7 @@ impl Guest for Component {
     fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<(f64, f64)> {
         points(aula_mobject::effects::point_cloud_dot_points(epsilon, radius))
     }
-    fn rectangle(w: Option<f64>, h: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+    fn rectangle(w: Option<f64>, h: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Rectangle";
         let w = num_or(l, "width", w, 4.0)?;
         let h = num_or(l, "height", h, 2.0)?;
@@ -1084,14 +1084,14 @@ impl Guest for Component {
         w: Option<f64>,
         h: Option<f64>,
         r: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "RoundedRectangle";
         let w = num_or(l, "width", w, 4.0)?;
         let h = num_or(l, "height", h, 2.0)?;
         let r = num_or(l, "cornerRadius", r, 0.5)?;
         Ok(mobject::wrap(aula_mobject::shapes::rounded_rectangle(w, h, r)))
     }
-    fn square(side: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+    fn square(side: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Square";
         let side = num_or(l, "sideLength", side, 2.0)?;
         Ok(mobject::wrap(aula_mobject::shapes::square(side)))
@@ -1101,7 +1101,7 @@ impl Guest for Component {
         start: Option<f64>,
         angle: Option<f64>,
         n: Option<u32>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Arc";
         let n = n.unwrap_or(aula_mobject::shapes::ARC_COMPONENTS as u32) as usize;
         Ok(mobject::wrap(aula_mobject::shapes::arc(
@@ -1111,12 +1111,12 @@ impl Guest for Component {
             n,
         )))
     }
-    fn circle(r: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+    fn circle(r: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Circle";
         let r = num_or(l, "radius", r, 1.0)?;
         Ok(mobject::wrap(aula_mobject::shapes::circle(r)))
     }
-    fn dot(p: (f64, f64), r: Option<f64>, c: String) -> Result<mobject::Handle, Diagnostic> {
+    fn dot(p: (f64, f64), r: Option<f64>, c: String) -> Result<MobjectHandle, Diagnostic> {
         let l = "Dot";
         Ok(mobject::wrap(aula_mobject::shapes::dot(
             pt(l, "point", p)?,
@@ -1124,7 +1124,7 @@ impl Guest for Component {
             color(l, "color", &c)?,
         )))
     }
-    fn ellipse(w: Option<f64>, h: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+    fn ellipse(w: Option<f64>, h: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Ellipse";
         let w = num_or(l, "width", w, 2.0)?;
         let h = num_or(l, "height", h, 1.0)?;
@@ -1135,7 +1135,7 @@ impl Guest for Component {
         outer: Option<f64>,
         angle: Option<f64>,
         start: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "AnnularSector";
         let inner = num_or(l, "innerRadius", inner, 1.0)?;
         let outer = num_or(l, "outerRadius", outer, 2.0)?;
@@ -1147,7 +1147,7 @@ impl Guest for Component {
         n: u32,
         radius: Option<f64>,
         start_angle: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "RegularPolygon";
         if n < 3 {
             return Err(wrong(l, "n", "a whole number >= 3", format!("the number {n}")));
@@ -1160,7 +1160,7 @@ impl Guest for Component {
     fn triangle(
         radius: Option<f64>,
         start_angle: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Triangle";
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let radius = num_or(l, "radius", radius, 1.0)?;
@@ -1172,7 +1172,7 @@ impl Guest for Component {
         inner: Option<f64>,
         density: Option<f64>,
         start_angle: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Star";
         if n < 2 {
             return Err(wrong(l, "n", "a whole number >= 2", format!("the number {n}")));
@@ -1190,7 +1190,7 @@ impl Guest for Component {
         end: (f64, f64),
         buff: Option<f64>,
         path_arc: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Line";
         Ok(mobject::wrap(aula_mobject::shapes::line_with(
             pt(l, "start", start)?,
@@ -1204,7 +1204,7 @@ impl Guest for Component {
         h1: (f64, f64),
         h2: (f64, f64),
         e: (f64, f64),
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "CubicBezier";
         Ok(mobject::wrap(aula_mobject::shapes::cubic_bezier(
             pt(l, "startAnchor", s)?,
@@ -1214,12 +1214,12 @@ impl Guest for Component {
         )))
     }
     fn dashed(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         n: Option<u32>,
         ratio: Option<f64>,
         offset: Option<f64>,
         equal_lengths: Option<bool>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "DashedVMobject";
         Ok(mobject::wrap(aula_mobject::shapes::dashed_pattern(
             &mobject::of(&m),
@@ -1233,7 +1233,7 @@ impl Guest for Component {
         s: (f64, f64),
         e: (f64, f64),
         o: bindings::exports::aula::engine::engine::ArrowOptions,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Arrow";
         Ok(mobject::wrap(aula_mobject::shapes::arrow(
             pt(l, "start", s)?,
@@ -1245,7 +1245,7 @@ impl Guest for Component {
         s: (f64, f64),
         e: (f64, f64),
         o: bindings::exports::aula::engine::engine::ArrowOptions,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "DoubleArrow";
         Ok(mobject::wrap(aula_mobject::shapes::double_arrow(
             pt(l, "start", s)?,
@@ -1254,11 +1254,11 @@ impl Guest for Component {
         )))
     }
     fn background_rectangle(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         c: Option<String>,
         opacity: Option<f64>,
         buff: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "BackgroundRectangle";
         let c = match c {
             Some(c) => color(l, "color", &c)?,
@@ -1272,10 +1272,10 @@ impl Guest for Component {
         )))
     }
     fn surrounding_rectangle(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         c: Option<String>,
         buff: Option<f64>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "SurroundingRectangle";
         Ok(mobject::wrap(aula_mobject::shapes::surrounding_rectangle(
             &mobject::of(&m),
@@ -1310,8 +1310,8 @@ impl Guest for Component {
         })
     }
     fn tangential_arc(
-        line1: mobject::Borrow<'_>,
-        line2: mobject::Borrow<'_>,
+        line1: MobjectHandleBorrow<'_>,
+        line2: MobjectHandleBorrow<'_>,
         radius: f64,
         corner: Option<(f64, f64)>,
         num_components: u32,
@@ -1334,8 +1334,8 @@ impl Guest for Component {
         Ok(bindings::exports::aula::engine::engine::ArcShape { mobject: mobject::wrap(m), angle })
     }
     fn surround(
-        m: mobject::Borrow<'_>,
-        other: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
+        other: MobjectHandleBorrow<'_>,
         dim: Option<u32>,
         stretch: Option<bool>,
         buffer_factor: Option<f64>,
@@ -1360,7 +1360,7 @@ impl Guest for Component {
         );
         Ok(())
     }
-    fn point_at_angle(m: mobject::Borrow<'_>, angle: f64) -> Result<(f64, f64), Diagnostic> {
+    fn point_at_angle(m: MobjectHandleBorrow<'_>, angle: f64) -> Result<(f64, f64), Diagnostic> {
         let l = "Mobject.pointFromProportion";
         let m = mobject::of(&m);
         if !m.has_points() {
@@ -1372,17 +1372,17 @@ impl Guest for Component {
         Ok(point(aula_mobject::geometry::point_at_angle(&m, angle)))
     }
     fn arc_polygon_from_arcs(
-        arcs: Vec<mobject::Borrow<'_>>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+        arcs: Vec<MobjectHandleBorrow<'_>>,
+    ) -> Result<MobjectHandle, Diagnostic> {
         let arcs: Vec<Mob> = arcs.iter().map(mobject::of).collect();
         let m = aula_mobject::shapes::arc_polygon_from_arcs(&arcs);
         aula_mobject::limits::curves(&m, m.class_name()).map_err(crate::convert::breach)?;
         Ok(mobject::wrap(m))
     }
     fn angle(
-        line1: mobject::Borrow<'_>,
-        line2: mobject::Borrow<'_>,
-        options: bindings::exports::aula::engine::engine::AngleOptions,
+        line1: MobjectHandleBorrow<'_>,
+        line2: MobjectHandleBorrow<'_>,
+        options: bindings::exports::aula::engine::engine::AngleSettings,
     ) -> Result<bindings::exports::aula::engine::engine::AngleShape, Diagnostic> {
         let l = "Angle";
         let a = mobject::of(&line1);
@@ -1421,7 +1421,7 @@ impl Guest for Component {
         Ok(bindings::exports::aula::engine::engine::AngleShape { mobject: mobject::wrap(m), value })
     }
     fn round_corners(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         radii: Option<Vec<f64>>,
         evenly_distribute_anchors: Option<bool>,
         components_per_rounded_corner: Option<u32>,
@@ -1467,7 +1467,7 @@ impl Guest for Component {
         Ok(groups.into_iter().map(points).collect())
     }
     fn add_grid(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         width: f64,
         height: f64,
         grid_xstep: Option<f64>,
@@ -1487,9 +1487,9 @@ impl Guest for Component {
         Ok(())
     }
     fn outline(
-        mobjects: Vec<mobject::Borrow<'_>>,
+        mobjects: Vec<MobjectHandleBorrow<'_>>,
         buff: f64,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let buff = convert::at_least_0("Outline", "buff", buff)?;
         let mobjects: Vec<Mob> = mobjects.iter().map(mobject::of).collect();
         aula_mobject::outline::outline(&mobjects, buff)
@@ -1497,7 +1497,7 @@ impl Guest for Component {
             .ok_or_else(|| convert::no_size("Outline"))
     }
     fn box_around(
-        mobjects: Vec<mobject::Borrow<'_>>,
+        mobjects: Vec<MobjectHandleBorrow<'_>>,
         buff: (f64, f64),
         corner_radius: f64,
     ) -> Result<Vec<(f64, f64)>, Diagnostic> {
@@ -1505,7 +1505,7 @@ impl Guest for Component {
         Ok(points(aula_mobject::shapes::box_around(&mobjects, [buff.0, buff.1], corner_radius)))
     }
     fn brace(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         direction: (f64, f64),
         buff: Option<f64>,
         sharpness: Option<f64>,
@@ -1522,7 +1522,7 @@ impl Guest for Component {
         })
     }
     fn arc_brace(
-        arc: Option<mobject::Borrow<'_>>,
+        arc: Option<MobjectHandleBorrow<'_>>,
         direction: (f64, f64),
         buff: Option<f64>,
         sharpness: Option<f64>,
@@ -1552,12 +1552,12 @@ impl Guest for Component {
     fn decimal_number(
         value: f64,
         settings: bindings::exports::aula::engine::engine::NumberSettings,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         mobject::decimal_number(value, settings)
     }
     fn number_line(
         settings: bindings::exports::aula::engine::engine::NumberLineSettings,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         mobject::number_line(settings)
     }
     fn number_line_point_to_number(
@@ -1584,7 +1584,7 @@ impl Guest for Component {
         (p[0], p[1])
     }
     fn color_scale_graph(
-        graph: mobject::Borrow<'_>,
+        graph: MobjectHandleBorrow<'_>,
         colors: Vec<String>,
         pivots: Option<Vec<f64>>,
         axis_range: (f64, f64),
@@ -1606,7 +1606,7 @@ impl Guest for Component {
     }
     fn input_to_graph_point(
         x: f64,
-        graph: mobject::Borrow<'_>,
+        graph: MobjectHandleBorrow<'_>,
         alpha_x: u32,
         point_x: u32,
     ) -> Result<(f64, f64), Diagnostic> {
@@ -1659,7 +1659,7 @@ impl Guest for Component {
         stroke_width: Option<f64>,
         fill_opacity: Option<f64>,
         blend: Option<bool>,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "getRiemannRectangles";
         let colors = colors.unwrap_or_else(|| vec!["#58C4DD".into(), "#83C167".into()]);
         let colors =
@@ -1706,10 +1706,10 @@ impl Guest for Component {
         p1: (f64, f64),
         p2: (f64, f64),
         dx: f64,
-        dx_label: Option<mobject::Borrow<'_>>,
-        dy_label: Option<mobject::Borrow<'_>>,
+        dx_label: Option<MobjectHandleBorrow<'_>>,
+        dy_label: Option<MobjectHandleBorrow<'_>>,
         settings: SecantSettings,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "getSecantSlopeGroup";
         let p1 = pt(l, "p1", p1)?;
         let p2 = pt(l, "p2", p2)?;
@@ -1785,10 +1785,10 @@ impl Guest for Component {
         .collect()
     }
     fn polar_plane(
-        x_axis: mobject::Borrow<'_>,
-        y_axis: mobject::Borrow<'_>,
+        x_axis: MobjectHandleBorrow<'_>,
+        y_axis: MobjectHandleBorrow<'_>,
         settings: PolarPlaneSettings,
-    ) -> Result<mobject::Handle, Diagnostic> {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let l = "PolarPlane";
         let o = aula_mobject::graphing::PolarPlaneSettings {
             radius_max: num(l, "radiusMax", settings.radius_max)?,
@@ -1828,26 +1828,18 @@ impl Guest for Component {
         })
     }
     fn table(
-        mob_table: Vec<mobject::Borrow<'_>>,
+        mob_table: Vec<MobjectHandleBorrow<'_>>,
         row_lengths: Vec<u32>,
         original_row_lengths: Vec<u32>,
-        without_labels: Vec<mobject::Borrow<'_>>,
+        without_labels: Vec<MobjectHandleBorrow<'_>>,
         h_buff: Option<f64>,
         v_buff: Option<f64>,
         grid: TableGridOptions,
         include_outer_lines: Option<bool>,
         include_inner_lines: Option<bool>,
-        line_style: StyleOptions,
+        line_style: ShapeStyle,
     ) -> Result<
-        (
-            mobject::Handle,
-            mobject::Handle,
-            mobject::Handle,
-            mobject::Handle,
-            mobject::Handle,
-            f64,
-            f64,
-        ),
+        (MobjectHandle, MobjectHandle, MobjectHandle, MobjectHandle, MobjectHandle, f64, f64),
         Diagnostic,
     > {
         let l = "Table";
@@ -1880,7 +1872,7 @@ impl Guest for Component {
         ))
     }
     fn table_cell(
-        cells: Vec<mobject::Borrow<'_>>,
+        cells: Vec<MobjectHandleBorrow<'_>>,
         row_lengths: Vec<u32>,
         pos: (f64, f64),
         h_buff: f64,
@@ -1898,12 +1890,12 @@ impl Guest for Component {
         Ok(points(ps))
     }
     fn matrix_arrange(
-        entries: Vec<mobject::Borrow<'_>>,
+        entries: Vec<MobjectHandleBorrow<'_>>,
         row_lengths: Vec<u32>,
         h_buff: Option<f64>,
         v_buff: Option<f64>,
         alignment: Option<(f64, f64)>,
-    ) -> Result<(mobject::Handle, f64, u32), Diagnostic> {
+    ) -> Result<(MobjectHandle, f64, u32), Diagnostic> {
         let l = "Matrix";
         let rows = grouped(entries, &row_lengths)?;
         let (elements, height, n) = aula_mobject::tables::matrix_arrange(
@@ -1915,15 +1907,15 @@ impl Guest for Component {
         Ok((mobject::wrap(elements), height, n))
     }
     fn matrix_brackets(
-        elements: mobject::Borrow<'_>,
-        left: mobject::Borrow<'_>,
-        right: mobject::Borrow<'_>,
-        brackets: mobject::Borrow<'_>,
+        elements: MobjectHandleBorrow<'_>,
+        left: MobjectHandleBorrow<'_>,
+        right: MobjectHandleBorrow<'_>,
+        brackets: MobjectHandleBorrow<'_>,
         height: f64,
         stretch: Option<bool>,
         bracket_v_buff: Option<f64>,
         bracket_h_buff: Option<f64>,
-    ) -> mobject::Handle {
+    ) -> MobjectHandle {
         let root = aula_mobject::tables::matrix_brackets(
             &mobject::of(&elements),
             &mobject::of(&left),
@@ -1936,27 +1928,30 @@ impl Guest for Component {
         );
         mobject::wrap(root)
     }
-    fn always_redraw(make: u32) -> Result<mobject::Handle, Diagnostic> {
+    fn always_redraw(make: u32) -> Result<MobjectHandle, Diagnostic> {
         run(|| Ok(mobject::wrap(mobject::always_redraw(make))))
     }
-    fn redrawn(m: mobject::Borrow<'_>) {
+    fn redrawn(m: MobjectHandleBorrow<'_>) {
         REDRAWN.with(|r| *r.borrow_mut() = Some(mobject::of(&m)));
     }
 
     // animations
-    fn animate_to(m: mobject::Borrow<'_>, target: mobject::Borrow<'_>) -> mobject::AnimHandle {
+    fn animate_to(m: MobjectHandleBorrow<'_>, target: MobjectHandleBorrow<'_>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::animate_to(&mobject::of(&m), mobject::of(&target)))
     }
-    fn transform(m: mobject::Borrow<'_>, t: mobject::Borrow<'_>) -> mobject::AnimHandle {
+    fn transform(m: MobjectHandleBorrow<'_>, t: MobjectHandleBorrow<'_>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::transform(&mobject::of(&m), &mobject::of(&t)))
     }
-    fn transform_from_copy(s: mobject::Borrow<'_>, t: mobject::Borrow<'_>) -> mobject::AnimHandle {
+    fn transform_from_copy(
+        s: MobjectHandleBorrow<'_>,
+        t: MobjectHandleBorrow<'_>,
+    ) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::transform_from_copy(
             &mobject::of(&s),
             &mobject::of(&t),
         ))
     }
-    fn move_to_target(m: mobject::Borrow<'_>) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn move_to_target(m: MobjectHandleBorrow<'_>) -> Result<AnimationHandle, Diagnostic> {
         aula_mobject::anim::move_to_target(&mobject::of(&m)).map(AnimationRes::handle).ok_or_else(
             || {
                 crate::convert::err_code(
@@ -1967,7 +1962,7 @@ impl Guest for Component {
             },
         )
     }
-    fn restore(m: mobject::Borrow<'_>) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn restore(m: MobjectHandleBorrow<'_>) -> Result<AnimationHandle, Diagnostic> {
         aula_mobject::anim::restore(&mobject::of(&m))
             .map(AnimationRes::handle)
             .ok_or_else(|| mobject::no_saved_state("Restore"))
@@ -1975,15 +1970,15 @@ impl Guest for Component {
     fn change_camera_effect(
         effect: CameraEffect,
         change: CameraEffectChange<'_>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let effect = convert::camera_effect(effect);
         let change = convert::camera_effect_change(effect, &change)?;
         Ok(AnimationRes::handle(aula_mobject::camera_effect::change(effect, change)))
     }
     fn auto_camera_effect(
         effect: CameraEffect,
-        mobs: Vec<mobject::Borrow<'_>>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        mobs: Vec<MobjectHandleBorrow<'_>>,
+    ) -> Result<AnimationHandle, Diagnostic> {
         let name = match effect {
             CameraEffect::Light => "s.camera.autoLight",
             CameraEffect::Focus => "s.camera.autoFocus",
@@ -1993,12 +1988,12 @@ impl Guest for Component {
             .map(AnimationRes::handle)
             .ok_or_else(|| convert::no_size(name))
     }
-    fn restore_camera_effect(effect: CameraEffect) -> mobject::AnimHandle {
+    fn restore_camera_effect(effect: CameraEffect) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::camera_effect::restore(convert::camera_effect(effect)))
     }
     fn auto_zoom(
-        frame: mobject::Borrow<'_>,
-        mobs: Vec<mobject::Borrow<'_>>,
+        frame: MobjectHandleBorrow<'_>,
+        mobs: Vec<MobjectHandleBorrow<'_>>,
         margin: f64,
         only_in_frame: bool,
     ) -> Result<((f64, f64), f64), Diagnostic> {
@@ -2016,22 +2011,22 @@ impl Guest for Component {
             })
     }
     fn replacement_transform(
-        m: mobject::Borrow<'_>,
-        t: mobject::Borrow<'_>,
-    ) -> mobject::AnimHandle {
+        m: MobjectHandleBorrow<'_>,
+        t: MobjectHandleBorrow<'_>,
+    ) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::replacement_transform(
             &mobject::of(&m),
             &mobject::of(&t),
         ))
     }
     fn transform_matching(
-        source: mobject::Borrow<'_>,
-        target: mobject::Borrow<'_>,
+        source: MobjectHandleBorrow<'_>,
+        target: MobjectHandleBorrow<'_>,
         source_keys: Vec<String>,
         target_keys: Vec<String>,
         key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let (s, t) = (mobject::of(&source), mobject::of(&target));
         let key_map = key_map.unwrap_or_default();
         for (param, m, keys) in [("source", &s, &source_keys), ("target", &t, &target_keys)] {
@@ -2054,25 +2049,25 @@ impl Guest for Component {
             mismatches_of(mismatches),
         )))
     }
-    fn fade_in(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+    fn fade_in(m: MobjectHandleBorrow<'_>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::fade_in(&mobject::of(&m)))
     }
-    fn fade_out(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+    fn fade_out(m: MobjectHandleBorrow<'_>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::fade_out(&mobject::of(&m)))
     }
     fn fade_out_to(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         p: (f64, f64),
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let p = pt("FadeOut", "targetPosition", p)?;
         Ok(AnimationRes::handle(aula_mobject::motion::fade_out_to(&mobject::of(&m), p)))
     }
     fn fade_transform(
-        a: mobject::Borrow<'_>,
-        b: mobject::Borrow<'_>,
+        a: MobjectHandleBorrow<'_>,
+        b: MobjectHandleBorrow<'_>,
         stretch: Option<bool>,
         dim: Option<u32>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
         if dim > 1 {
             return Err(wrong(
@@ -2090,11 +2085,11 @@ impl Guest for Component {
         )))
     }
     fn fade_transform_pieces(
-        a: mobject::Borrow<'_>,
-        b: mobject::Borrow<'_>,
+        a: MobjectHandleBorrow<'_>,
+        b: MobjectHandleBorrow<'_>,
         stretch: Option<bool>,
         dim: Option<u32>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
         if dim > 1 {
             return Err(wrong(
@@ -2111,13 +2106,13 @@ impl Guest for Component {
             dim as usize,
         )))
     }
-    fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+    fn create(m: MobjectHandleBorrow<'_>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::create(&mobject::of(&m)))
     }
     fn uncreate(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         reverse_rate_function: Option<bool>,
-    ) -> mobject::AnimHandle {
+    ) -> AnimationHandle {
         let m = mobject::of(&m);
         let a = if reverse_rate_function.unwrap_or(true) {
             aula_mobject::anim::uncreate(&m)
@@ -2126,24 +2121,24 @@ impl Guest for Component {
         };
         AnimationRes::handle(a)
     }
-    fn write(m: mobject::Borrow<'_>, reverse: Option<bool>) -> mobject::AnimHandle {
+    fn write(m: MobjectHandleBorrow<'_>, reverse: Option<bool>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::effects::write(
             &mobject::of(&m),
             reverse.unwrap_or(false),
         ))
     }
-    fn unwrite(m: mobject::Borrow<'_>, reverse: Option<bool>) -> mobject::AnimHandle {
+    fn unwrite(m: MobjectHandleBorrow<'_>, reverse: Option<bool>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::effects::unwrite(
             &mobject::of(&m),
             reverse.unwrap_or(true),
         ))
     }
     fn transform_matching_shapes(
-        source: mobject::Borrow<'_>,
-        target: mobject::Borrow<'_>,
+        source: MobjectHandleBorrow<'_>,
+        target: MobjectHandleBorrow<'_>,
         key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
-    ) -> mobject::AnimHandle {
+    ) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::transform_matching_shapes(
             &mobject::of(&source),
             &mobject::of(&target),
@@ -2167,10 +2162,10 @@ impl Guest for Component {
         if reverse_rate_function { 1.0 - t } else { t }
     }
     fn draw_border_then_fill(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         stroke_width: Option<f64>,
         stroke_color: Option<String>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let l = "DrawBorderThenFill";
         let w = stroke_width.map(|w| num(l, "strokeWidth", w)).transpose()?;
         let c = stroke_color.map(|c| color(l, "strokeColor", &c)).transpose()?;
@@ -2181,42 +2176,42 @@ impl Guest for Component {
         )))
     }
     fn grow_from_point(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         p: (f64, f64),
         point_color: Option<String>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let p = pt("GrowFromPoint", "point", p)?;
         let c = point_color.map(|c| color("GrowFromPoint", "pointColor", &c)).transpose()?;
         Ok(AnimationRes::handle(aula_mobject::anim::grow_from_point(&mobject::of(&m), p, c)))
     }
     fn grow_from_edge(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         e: (f64, f64),
         point_color: Option<String>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let e = pt("GrowFromEdge", "edge", e)?;
         let c = point_color.map(|c| color("GrowFromEdge", "pointColor", &c)).transpose()?;
         Ok(AnimationRes::handle(aula_mobject::anim::grow_from_edge(&mobject::of(&m), e, c)))
     }
     fn grow_from_center(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         point_color: Option<String>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let c = point_color.map(|c| color("GrowFromCenter", "pointColor", &c)).transpose()?;
         Ok(AnimationRes::handle(aula_mobject::anim::grow_from_center(&mobject::of(&m), c)))
     }
     fn grow_arrow(
-        a: mobject::Borrow<'_>,
+        a: MobjectHandleBorrow<'_>,
         point_color: Option<String>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let c = point_color.map(|c| color("GrowArrow", "pointColor", &c)).transpose()?;
         Ok(AnimationRes::handle(aula_mobject::anim::grow_arrow(&mobject::of(&a), c)))
     }
     fn indicate(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         scale_factor: Option<f64>,
         c: Option<String>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let l = "Indicate";
         let k = num(l, "scaleFactor", scale_factor.unwrap_or(1.2))?;
         let c = match c {
@@ -2226,9 +2221,9 @@ impl Guest for Component {
         Ok(AnimationRes::handle(aula_mobject::anim::indicate(&mobject::of(&m), k, c)))
     }
     fn circumscribe(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         o: CircumscribeSettings,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         use aula_mobject::effects::{CircumscribeOpts, Frame};
         let l = "Circumscribe";
         let o = CircumscribeOpts {
@@ -2252,7 +2247,7 @@ impl Guest for Component {
         };
         Ok(AnimationRes::handle(aula_mobject::effects::circumscribe(&mobject::of(&m), o)))
     }
-    fn flash(p: (f64, f64), o: FlashSettings) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn flash(p: (f64, f64), o: FlashSettings) -> Result<AnimationHandle, Diagnostic> {
         let l = "Flash";
         let c = match o.color {
             Some(c) => color(l, "color", &c)?,
@@ -2269,19 +2264,19 @@ impl Guest for Component {
         )))
     }
     fn rotate(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         angle: f64,
         about: (f64, f64),
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let (angle, about) = (num("Rotate", "angle", angle)?, pt("Rotate", "aboutPoint", about)?);
         Ok(AnimationRes::handle(aula_mobject::motion::rotate(&mobject::of(&m), angle, about)))
     }
     fn rotating(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         angle: f64,
         about: Option<(f64, f64)>,
         edge: (f64, f64),
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         use aula_mobject::motion::{Pivot, rotating};
         let l = "Rotating";
         let pivot = match about {
@@ -2291,26 +2286,26 @@ impl Guest for Component {
         Ok(AnimationRes::handle(rotating(&mobject::of(&m), num(l, "angle", angle)?, pivot)))
     }
     fn move_along_path(
-        m: mobject::Borrow<'_>,
-        path: mobject::Borrow<'_>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        m: MobjectHandleBorrow<'_>,
+        path: MobjectHandleBorrow<'_>,
+    ) -> Result<AnimationHandle, Diagnostic> {
         let route = mobject::of(&path);
         mobject::points_of_its_own(&route, "MoveAlongPath")?;
         Ok(AnimationRes::handle(aula_mobject::motion::move_along_path(&mobject::of(&m), &route)))
     }
-    fn looped(a: AnimationBorrow<'_>, start_at: f64) -> Result<mobject::Handle, Diagnostic> {
+    fn looped(a: AnimationHandleBorrow<'_>, start_at: f64) -> Result<MobjectHandle, Diagnostic> {
         mobject::loop_checks(start_at)?;
         let anim = take(a.get::<AnimationRes>(), "Loop", "this animation")?;
         let made = mobject::looped(anim, start_at)?;
         Ok(mobject::wrap(made))
     }
     fn driven(
-        m: Option<mobject::Borrow<'_>>,
+        m: Option<MobjectHandleBorrow<'_>>,
         begin: u32,
         step: u32,
         finish: u32,
         run_time: f64,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let run_time =
             chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
         fn call(cb: &Callback, alpha: f64) {
@@ -2325,30 +2320,32 @@ impl Guest for Component {
             run_time,
         )))
     }
-    fn animation_group(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn animation_group(
+        anims: Vec<AnimationHandleBorrow<'_>>,
+    ) -> Result<AnimationHandle, Diagnostic> {
         Ok(AnimationRes::handle(aula_mobject::anim::group(nested("AnimationGroup", &anims)?)))
     }
     fn lagged_start(
-        anims: Vec<AnimationBorrow<'_>>,
+        anims: Vec<AnimationHandleBorrow<'_>>,
         lag: Option<f64>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let lag = num("LaggedStart", "lagRatio", lag.unwrap_or(0.05))?;
         Ok(AnimationRes::handle(aula_mobject::anim::lagged_start(
             nested("LaggedStart", &anims)?,
             lag,
         )))
     }
-    fn succession(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn succession(anims: Vec<AnimationHandleBorrow<'_>>) -> Result<AnimationHandle, Diagnostic> {
         Ok(AnimationRes::handle(aula_mobject::anim::succession(nested("Succession", &anims)?)))
     }
-    fn wait() -> mobject::AnimHandle {
+    fn wait() -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::wait())
     }
     fn spiral_in(
-        shapes: mobject::Borrow<'_>,
+        shapes: MobjectHandleBorrow<'_>,
         scale_factor: Option<f64>,
         fade_in_fraction: Option<f64>,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let l = "SpiralIn";
         Ok(AnimationRes::handle(aula_mobject::anim::spiral_in(
             &mobject::of(&shapes),
@@ -2357,13 +2354,13 @@ impl Guest for Component {
         )))
     }
     fn apply_wave(
-        m: mobject::Borrow<'_>,
+        m: MobjectHandleBorrow<'_>,
         direction: Option<(f64, f64)>,
         amplitude: Option<f64>,
         wave_func: Option<Rate>,
         time_width: Option<f64>,
         ripples: Option<f64>,
-    ) -> mobject::AnimHandle {
+    ) -> AnimationHandle {
         let direction = direction.unwrap_or((0.0, 1.0));
         let wave_func = match wave_func {
             Some(wave_func) => rate_of(wave_func),
@@ -2395,22 +2392,22 @@ impl Guest for Component {
         point(aula_mobject::motion::phase_flow_point([p.0, p.1], [v.0, v.1], dt))
     }
     fn banner_expand(
-        banner: mobject::Borrow<'_>,
-        m: mobject::Borrow<'_>,
-        anim: mobject::Borrow<'_>,
-        shapes: mobject::Borrow<'_>,
-        square: mobject::Borrow<'_>,
+        banner: MobjectHandleBorrow<'_>,
+        m: MobjectHandleBorrow<'_>,
+        anim: MobjectHandleBorrow<'_>,
+        shapes: MobjectHandleBorrow<'_>,
+        square: MobjectHandleBorrow<'_>,
         scale_factor: f64,
         run_time: f64,
         direction: ExpandDirection,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
-        use aula_mobject::effects::ExpandDirection as BannerDirection;
+    ) -> Result<AnimationHandle, Diagnostic> {
+        use aula_mobject::effects;
         let run_time =
             chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
         let direction = match direction {
-            ExpandDirection::Left => BannerDirection::Left,
-            ExpandDirection::Right => BannerDirection::Right,
-            ExpandDirection::Center => BannerDirection::Center,
+            ExpandDirection::Left => effects::ExpandDirection::Left,
+            ExpandDirection::Right => effects::ExpandDirection::Right,
+            ExpandDirection::Center => effects::ExpandDirection::Center,
         };
         Ok(AnimationRes::handle(aula_mobject::effects::banner_expand(
             &mobject::of(&banner),
@@ -2424,9 +2421,9 @@ impl Guest for Component {
         )))
     }
     fn banner_spiral_in(
-        shapes: mobject::Borrow<'_>,
+        shapes: MobjectHandleBorrow<'_>,
         run_time: f64,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    ) -> Result<AnimationHandle, Diagnostic> {
         let run_time =
             chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
         Ok(AnimationRes::handle(aula_mobject::effects::banner_spiral_in(
@@ -2486,7 +2483,7 @@ impl Guest for Component {
         virtual_time: Option<f64>,
         max_anchors_per_line: Option<u32>,
         padding: Option<f64>,
-    ) -> Result<(Vec<StreamLineRecord>, f64), Diagnostic> {
+    ) -> Result<(Vec<StreamLine>, f64), Diagnostic> {
         let l = "StreamLines";
         let dt = chapter::seconds(l, "dt", dt.unwrap_or(0.05), f64::MIN_POSITIVE, "a number > 0")?;
         let virtual_time = num_or(l, "virtualTime", virtual_time, 3.0)?;
@@ -2510,9 +2507,9 @@ impl Guest for Component {
                 max_anchors_per_line,
                 padding,
             );
-            let records: Vec<StreamLineRecord> = lines
+            let records: Vec<StreamLine> = lines
                 .into_iter()
-                .map(|l| StreamLineRecord {
+                .map(|l| StreamLine {
                     anchors: l.anchors.into_iter().map(point).collect(),
                     middle: point(l.middle),
                 })

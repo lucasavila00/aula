@@ -51,6 +51,6 @@ pub use facts::{ArrowFact, Bounds, Camera, Object, PictureFact, RegionFact, Stag
 pub use narration::Narration;
 pub use pace::Pace;
 pub use text::{
-    ChapterText, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart, has_inline_form, words,
+    ChapterText, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form, words,
 };
 pub use trace::Trace;

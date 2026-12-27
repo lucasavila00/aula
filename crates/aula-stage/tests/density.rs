@@ -5,7 +5,7 @@
 
 use aula_mobject::color::BLACK;
 use aula_stage::narration::{Cue, Word};
-use aula_stage::{Chapter, Header, Narration, Options, Place, TimedParagraph};
+use aula_stage::{Chapter, Header, Location, Narration, Options, TimedParagraph};
 
 /// A sentence of `n` words.
 fn sentence(n: usize) -> String {
@@ -40,11 +40,11 @@ fn drawn(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Chapter {
         ],
     };
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
-    let place = Place::new("chapter.ts", 3, 1);
+    let place = Location::new("chapter.ts", 3, 1);
     s.header(&place, Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph(&Place::new("chapter.ts", 7, 1), vec![]).unwrap();
-    s.say(&Place::new("chapter.ts", 8, 1), &text).unwrap();
-    s.open(&Place::new("chapter.ts", 9, 1), "a word appears", Some("25%")).unwrap();
+    s.paragraph(&Location::new("chapter.ts", 7, 1), vec![]).unwrap();
+    s.say(&Location::new("chapter.ts", 8, 1), &text).unwrap();
+    s.open(&Location::new("chapter.ts", 9, 1), "a word appears", Some("25%")).unwrap();
     s.finish().unwrap();
     s
 }
@@ -111,13 +111,13 @@ fn held(speech: f64) -> TimedParagraph {
     };
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
     s.header(
-        &Place::new("chapter.ts", 3, 1),
+        &Location::new("chapter.ts", 3, 1),
         Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
     );
-    s.paragraph(&Place::new("chapter.ts", 7, 1), vec![]).unwrap();
-    s.say(&Place::new("chapter.ts", 8, 1), "One square.").unwrap();
-    s.open(&Place::new("chapter.ts", 9, 1), "a square appears", Some("25%")).unwrap();
-    s.say(&Place::new("chapter.ts", 10, 1), "It stays.").unwrap();
+    s.paragraph(&Location::new("chapter.ts", 7, 1), vec![]).unwrap();
+    s.say(&Location::new("chapter.ts", 8, 1), "One square.").unwrap();
+    s.open(&Location::new("chapter.ts", 9, 1), "a square appears", Some("25%")).unwrap();
+    s.say(&Location::new("chapter.ts", 10, 1), "It stays.").unwrap();
     s.finish().unwrap();
     s.timed_paragraphs().remove(0)
 }

@@ -3,18 +3,18 @@
 // each playlist at `<site>/<playlist>/`. A video is at `<site>/<video>/` in each project. The number of a
 // video is its place in its playlist. Pure functions of the `Listing`: `aula build` and the app read the same.
 
-import type { Listing, Playlist, Video } from "aula-engine";
+import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 
 /** Every video of `listing`, in order: the order of its playlists, then of their videos. */
-export const listedVideos = (listing: Pick<Listing, "playlists">): Video[] =>
+export const listedVideos = (listing: Pick<Listing, "playlists">): SiteListVideo[] =>
   listing.playlists.flatMap((playlist) => playlist.videos);
 
 /** What a path of a site shows: the landing page of a library, the page of a playlist, or a video
  * (the player or another view of it) with its playlist and its place in it (0 first). */
 export type Shown =
   | { kind: "landing" }
-  | { kind: "playlist"; playlist: Playlist }
-  | { kind: "video"; video: Video; playlist: Playlist; index: number };
+  | { kind: "playlist"; playlist: SiteListPlaylist }
+  | { kind: "video"; video: SiteListVideo; playlist: SiteListPlaylist; index: number };
 
 /** What the path of `id` shows on the site of `listing` (`id` null: the root), or null when the
  * site has no page there. */

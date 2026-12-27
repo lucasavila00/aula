@@ -1,14 +1,14 @@
 // What a site lists (`Listing` of aula-engine), for the tests: a video, a playlist, and a site whose
 // root is one playlist (the shape of a project that exports an `AulaPlaylist`) or a library of playlists.
 
-import type { Listing, Playlist, Video } from "aula-engine";
+import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 
 /** The video `id` titled `title`, with 2 chapters and no description unless given. */
 export const video = (
   id: string,
   title: string,
-  more?: Partial<Pick<Video, "chapters" | "description">> | null | undefined,
-): Video => ({
+  more?: Partial<Pick<SiteListVideo, "chapters" | "description">> | null | undefined,
+): SiteListVideo => ({
   id,
   title,
   description: null,
@@ -21,9 +21,9 @@ export const video = (
 export const playlist = (
   id: string,
   title: string,
-  videos: Video[],
+  videos: SiteListVideo[],
   description?: string | null | undefined,
-): Playlist => ({
+): SiteListPlaylist => ({
   id,
   title,
   description,
@@ -31,7 +31,7 @@ export const playlist = (
 });
 
 /** A site whose root is one playlist titled `title` (its id `course`), with `videos`. */
-export const playlistListing = (title: string, videos: Video[]): Listing => ({
+export const playlistListing = (title: string, videos: SiteListVideo[]): Listing => ({
   root: "playlist",
   title,
   description: null,
@@ -39,7 +39,7 @@ export const playlistListing = (title: string, videos: Video[]): Listing => ({
 });
 
 /** A site whose root is a library titled `title`, with `all` its playlists. */
-export const library = (title: string, all: Playlist[], description?: string | null | undefined): Listing => ({
+export const library = (title: string, all: SiteListPlaylist[], description?: string | null | undefined): Listing => ({
   root: "library",
   title,
   description,

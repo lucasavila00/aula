@@ -12,7 +12,7 @@ use aula_stage::{Chapter, Diagnostic, EmbedKind, FrameSink, Header, Narration, O
 
 macro_rules! here {
     () => {
-        aula_stage::Place::new(file!(), line!(), column!())
+        aula_stage::Location::new(file!(), line!(), column!())
     };
 }
 

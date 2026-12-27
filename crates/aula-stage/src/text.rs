@@ -3,16 +3,14 @@
 //! of a chapter collects it with no timing. It is the chapter's part of the narration
 //! script and of the storyboard, and every entry knows its `chapter.js` line.
 
-/// A place in a chapter file: `packages/aula/…/chapter.js:42:9` (the column of the
-/// call). It displays as `file:line`.
-pub use aula_diagnostic::Location as Place;
+use aula_diagnostic::Location;
 use serde::{Deserialize, Deserializer};
 
 /// One `say` line: the next words of the narration.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Say {
     /// Where it is.
-    pub place: Place,
+    pub place: Location,
     /// The words as written: the screen, the word times and the script show them.
     pub text: String,
     /// The parts of `text`: the narrator reads them.
@@ -22,7 +20,7 @@ pub struct Say {
 impl Say {
     /// A say with no `pronounce`: it is spoken as it is written.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn plain(place: Place, text: &str) -> Say {
+    pub fn plain(place: Location, text: &str) -> Say {
         Say { place, text: text.to_string(), parts: vec![SayPart::plain(text)] }
     }
 }
@@ -103,7 +101,7 @@ pub(crate) fn word_spans(text: &str) -> Vec<(usize, &str)> {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Move {
     /// Where it is.
-    pub place: Place,
+    pub place: Location,
     /// The storyboard note: what changes on screen.
     pub note: String,
     /// The timing text after the note: a share of its say (`25%`) or seconds (`3s`).
@@ -129,7 +127,7 @@ pub enum EmbedKind {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Embed {
     /// Where it is.
-    pub place: Place,
+    pub place: Location,
     /// The storyboard note: what the clip shows.
     pub note: String,
     /// The path of the file, from the project folder, as written.
@@ -162,7 +160,7 @@ fn notes<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<(String, Vec<String>)
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
-    pub place: Option<Place>,
+    pub place: Option<Location>,
     /// The notes of its `paragraph` item: each key with its values, in order.
     #[serde(deserialize_with = "notes")]
     pub notes: Vec<(String, Vec<String>)>,
@@ -207,7 +205,7 @@ impl ParagraphText {
 #[serde(rename_all = "camelCase")]
 pub struct ChapterText {
     /// Where its `chapter` call is.
-    pub place: Option<Place>,
+    pub place: Option<Location>,
     /// The `##` heading, as written: the cards and the script show it.
     pub heading: String,
     /// The parts of `heading`: the narrator reads them.
@@ -230,8 +228,8 @@ impl ChapterText {
 mod tests {
     use super::*;
 
-    fn at() -> Place {
-        Place::new("chapter.js", 3, 5)
+    fn at() -> Location {
+        Location::new("chapter.js", 3, 5)
     }
 
     fn say(text: &str) -> Say {
