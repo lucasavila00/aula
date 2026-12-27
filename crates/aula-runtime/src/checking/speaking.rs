@@ -24,6 +24,7 @@ use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
 use crate::host::{Failure, write_first};
+use crate::order::{Layer, Order};
 use crate::run::State;
 use crate::runner::{in_order, joined};
 use crate::speech_server::{Answer, Later, SpeechServer, Turn};
@@ -157,14 +158,15 @@ impl Checking {
         let sentences = plural(count, "sentence", "sentences");
         self.told(format!("speaking {sentences}"), false);
         let done = Cell::new(0);
-        let spoken = in_order(missing.into_iter().map(async |(hash, key)| {
+        let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (hash, key))| {
+            let order = Order { sentence: at, ..Order::first(Layer::Speech) };
             if key.voice == default_voice(language) {
-                self.narrator.sentence(&key.sentence).await?;
+                self.narrator.sentence(order, &key.sentence).await?;
             } else {
                 let server = server.ok_or_else(|| {
                     Failed::Isolate(format!("this computer cannot speak {}", key.voice))
                 })?;
-                self.ask(server, cache, hash, key).await?;
+                self.ask(server, cache, order, hash, key).await?;
             }
             done.set(done.get() + 1);
             self.told(narrated_line(done.get(), count), false);
@@ -184,6 +186,7 @@ impl Checking {
         &self,
         server: &Arc<SpeechServer>,
         cache: &Arc<SpeechCache>,
+        order: Order,
         hash: String,
         key: SpeechKey,
     ) -> Result<(), Failed> {
@@ -192,6 +195,7 @@ impl Checking {
             server: Arc::clone(server),
             narrator: self.narrator.clone(),
             cache: Arc::clone(cache),
+            order,
             hash,
             key,
         });
@@ -218,6 +222,7 @@ struct Asked {
     server: Arc<SpeechServer>,
     narrator: Narrator,
     cache: Arc<SpeechCache>,
+    order: Order,
     hash: String,
     key: SpeechKey,
 }
@@ -226,13 +231,13 @@ impl Asked {
     /// Asks for the sound one time, and saves the speech. With a `Later`, ask again. `busy` is that of the last one. The sound
     /// has no word times: they come from the speech of the voice of this computer.
     async fn save(self: Arc<Self>, busy: Duration) -> Result<Option<Later>, Failed> {
-        let Self { server, narrator, cache, hash, key, .. } = &*self;
+        let Self { server, narrator, cache, order, hash, key, .. } = &*self;
         let SpeechKey { sentence, voice, .. } = key;
         let sound = match server.sound(voice, &sentence.plain, busy).await? {
             Answer::Sound(sound) => sound,
             Answer::Later(later) => return Ok(Some(later)),
         };
-        let own = narrator.sentence(sentence).await?;
+        let own = narrator.sentence(*order, sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
         write_first(&*cache.files, &cache.folder.join(hash), &bytes(&speech))?;
         Ok(None)

@@ -7,6 +7,7 @@ mod building;
 mod cloud;
 mod export;
 mod preview;
+mod running;
 mod saving;
 mod speaking;
 
@@ -46,12 +47,14 @@ use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 
 use self::cloud::Out;
+use self::running::Ran;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
 use crate::load::{FullGraph, Hash, Modules};
+use crate::order::{Layer, Order};
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
@@ -410,7 +413,7 @@ impl Checking {
         let id = selected.one()?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
-        let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
+        let steps = Steps::new(&self.pool, &video.id, Order::first(Layer::Check), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), ..) = made?;
@@ -609,54 +612,57 @@ impl Checking {
             vec![vec![]; loaded.len()]
         };
         let count = selected.ids.len();
-        let one = async |id: &String, loaded: Loaded, parts, thumbnail: Option<ThumbnailScene>| {
-            let loaded = match loaded {
-                Ok(loaded) => loaded,
-                Err(problems) => return (Err(problems), Vec::new()),
-            };
-            let (first, video) = (self.first.clone(), id.clone());
-            let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
-            let steps = Steps::new(Arc::clone(&self.pool), id.clone(), Some(working));
-            let made = guarded(async {
-                let plan = run_targets(loaded.last_chapter(), given)?;
-                let keeps = match build {
-                    Some(BuildCheck::Cloud) => DrawKeeps::Files,
-                    _ => DrawKeeps::Timeline,
+        let one =
+            async |at, id: &String, loaded: Loaded, parts, thumbnail: Option<ThumbnailScene>| {
+                let order = Order { video: at, ..Order::first(Layer::Check) };
+                let loaded = match loaded {
+                    Ok(loaded) => loaded,
+                    Err(problems) => return (Err(problems), Vec::new()),
                 };
-                let kept = build.map(|_| loaded.clone());
-                let listed = selected.videos().find(|video| video.id == *id).cloned();
-                let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
-                let ((model, snapshot), text, cues) =
-                    made_of(&steps, &self.narrator, video).await?;
-                // Only the hashes stay: the scenes and the files of all the videos together are large.
-                let written = listed.zip(kept).zip(thumbnail);
-                let said = snapshot.zip(written.as_ref());
-                let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
-                    bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
-                    let module = thumbnail.module.as_ref();
-                    let files = self.shown(&selected.project, listed, loaded, module, &video)?;
-                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
-                        chapter.files = files;
-                    }
-                    Ok::<_, Failed>(snapshot_video(&video, &bytes))
+                let (first, video) = (self.first.clone(), id.clone());
+                let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
+                let steps = Steps::new(&self.pool, id, order, Some(working));
+                let made = guarded(async {
+                    let plan = run_targets(loaded.last_chapter(), given)?;
+                    let keeps = match build {
+                        Some(BuildCheck::Cloud) => DrawKeeps::Files,
+                        _ => DrawKeeps::Timeline,
+                    };
+                    let kept = build.map(|_| loaded.clone());
+                    let listed = selected.videos().find(|video| video.id == *id).cloned();
+                    let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
+                    let ((model, snapshot), text, cues) =
+                        made_of(&steps, &self.narrator, video).await?;
+                    // Only the hashes stay: the scenes and the files of all the videos together are large.
+                    let written = listed.zip(kept).zip(thumbnail);
+                    let said = snapshot.zip(written.as_ref());
+                    let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
+                        bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
+                        let module = thumbnail.module.as_ref();
+                        let files =
+                            self.shown(&selected.project, listed, loaded, module, &video)?;
+                        for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
+                            chapter.files = files;
+                        }
+                        Ok::<_, Failed>(snapshot_video(&video, &bytes))
+                    });
+                    let said = said.transpose()?;
+                    let written = written.map(|((listed, loaded), thumbnail)| Written {
+                        listed,
+                        loaded,
+                        text,
+                        cues: Arc::new(cues),
+                        thumbnail: thumbnail.scene,
+                    });
+                    Ok((model, said, written))
                 });
-                let said = said.transpose()?;
-                let written = written.map(|((listed, loaded), thumbnail)| Written {
-                    listed,
-                    loaded,
-                    text,
-                    cues: Arc::new(cues),
-                    thumbnail: thumbnail.scene,
-                });
-                Ok((model, said, written))
-            });
-            (made.await.map_err(problems), steps.printed())
-        };
+                (made.await.map_err(problems), steps.printed())
+            };
         let scenes = thumbnails.into_iter().map(Result::ok).chain(std::iter::repeat_with(|| None));
         let of_videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes);
         let running = (1..).zip(of_videos).map(|(at, (((id, loaded), parts), thumbnail))| {
             self.told(format!("checking {at}/{count} {id}"), false);
-            one(id, loaded, parts, thumbnail)
+            one(at, id, loaded, parts, thumbnail)
         });
         let mut running: FuturesOrdered<_> = running.collect();
         let mut ends = Vec::with_capacity(count);
@@ -729,11 +735,12 @@ impl Checking {
                 CommandName::Preview => self.preview(cwd, command).await,
                 CommandName::Export => self.export(cwd, command).await,
                 CommandName::Build => self.build(cwd, command).await,
-                _ => {
-                    let only = command.video.as_deref();
-                    let scope = Scope { given: &command.positional, only, build: None };
-                    Ok(self.project(&scope, command.json).await?.end)
-                }
+                _ => match self.run(command, None).await? {
+                    Ran::Refused(problems) | Ran::Unspoken(_, problems) => {
+                        Err(Failed::Problems(problems))
+                    }
+                    Ran::Checked(checked) | Ran::Saved(checked, _) => Ok(checked.end),
+                },
             }
         });
         (made.await, self.take_printed())

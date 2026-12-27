@@ -9,6 +9,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use aula_diagnostic::Diagnostic;
 use tokio::sync::oneshot::{Receiver, Sender, channel};
 
+use crate::order::Order;
+
 /// The memory that stays free for the other programs, and for a wrong estimate.
 const RESERVE: u64 = 1 << 30;
 
@@ -48,6 +50,9 @@ pub struct Gate {
     state: Mutex<State>,
     /// `state` changed: for the threads with an isolate.
     changed: Condvar,
+    /// Another start order for each number that is not 0.
+    #[cfg(test)]
+    pub shuffle: std::sync::atomic::AtomicU64,
 }
 
 #[derive(Default)]
@@ -79,6 +84,7 @@ struct Of {
 struct Waiting {
     ticket: u64,
     run: u64,
+    order: Order,
     need: Need,
     /// Tells native work that it starts.
     starts: Option<Sender<()>>,
@@ -123,16 +129,43 @@ impl State {
         self.runs.get(&run).map_or(0, |of| of.places)
     }
 
-    fn add(&mut self, run: u64, need: Need, starts: Option<Sender<()>>) -> u64 {
+    fn add(&mut self, run: u64, order: Order, need: Need, starts: Option<Sender<()>>) -> u64 {
         self.last_ticket += 1;
-        self.waiting.push(Waiting { ticket: self.last_ticket, run, need, starts, passed: None });
-        self.last_ticket
+        let ticket = self.last_ticket;
+        self.waiting.push(Waiting { ticket, run, order, need, starts, passed: None });
+        ticket
     }
 }
 
 impl Gate {
     pub fn new(places: usize, memory: Memory, isolate: u64) -> Self {
-        Self { places, memory, isolate, state: Mutex::default(), changed: Condvar::new() }
+        Self {
+            places,
+            memory,
+            isolate,
+            state: Mutex::default(),
+            changed: Condvar::new(),
+            #[cfg(test)]
+            shuffle: Default::default(),
+        }
+    }
+
+    /// The turn of a piece of work among those of its run that are not passed over: the least one is next. `number` counts
+    /// the pieces in the order of their arrival.
+    pub fn turn(&self, order: Order, number: u64) -> (u64, Order, u64) {
+        #[cfg(not(test))]
+        let shuffled = 0;
+        #[cfg(test)]
+        let shuffled = match self.shuffle.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => 0,
+            seed => {
+                use std::hash::{DefaultHasher, Hash, Hasher};
+                let mut hasher = DefaultHasher::new();
+                (seed, number).hash(&mut hasher);
+                hasher.finish()
+            }
+        };
+        (shuffled, order, number)
     }
 
     /// The number of places.
@@ -158,17 +191,17 @@ impl Gate {
     }
 
     /// Native work of the run `run` that needs `memory` is ready. The receiver gets a message when it starts.
-    fn ready(self: &Arc<Self>, run: u64, memory: u64) -> (Place, Receiver<()>) {
+    fn ready(self: &Arc<Self>, run: u64, order: Order, memory: u64) -> (Place, Receiver<()>) {
         let (starts, started) = channel();
         let mut state = self.state();
-        let ticket = state.add(run, Need::Memory(memory), Some(starts));
+        let ticket = state.add(run, order, Need::Memory(memory), Some(starts));
         self.look(&mut state);
         (Place { gate: Arc::clone(self), ticket, run, memory }, started)
     }
 
     /// Waits until native work of the run `run` that needs `memory` can start.
-    pub async fn enter(self: &Arc<Self>, run: u64, memory: u64) -> Place {
-        let (place, started) = self.ready(run, memory);
+    pub async fn enter(self: &Arc<Self>, run: u64, order: Order, memory: u64) -> Place {
+        let (place, started) = self.ready(run, order, memory);
         // The gate has the sender until then.
         let _ = started.await;
         place
@@ -176,9 +209,9 @@ impl Gate {
 
     /// Adds a step of the run `run`. It starts in an isolate of the run (`Isolate::next_step`) or in a new one
     /// (`new_isolate`).
-    pub fn add_step(&self, run: u64) {
+    pub fn add_step(&self, run: u64, order: Order) {
         let mut state = self.state();
-        state.add(run, Need::Step, None);
+        state.add(run, order, Need::Step, None);
         self.look(&mut state);
     }
 
@@ -241,7 +274,7 @@ impl Gate {
     /// 1. The work that other work was started in place of. It goes before all the work that came after that moment, so it
     ///    waits only for work that has an end.
     /// 2. The run with the fewest places.
-    /// 3. The work that waits longest.
+    /// 3. Its first work ([`Order`]), and with the same order the work that waits longest.
     ///
     /// A run with no place does not wait for one, and it can use `RESERVE`. When no work runs, the first one always starts.
     /// `now` is empty until the memory decides: a look at it takes time.
@@ -257,7 +290,8 @@ impl Gate {
         let mut order: Vec<_> =
             state.waiting.iter().enumerate().filter(|(_, one)| can(one)).collect();
         order.sort_by_key(|(_, one)| {
-            (one.passed.unwrap_or(u64::MAX), state.places(one.run), one.ticket)
+            let turn = self.turn(one.order, one.ticket);
+            (one.passed.unwrap_or(u64::MAX), state.places(one.run), turn)
         });
         let starts = |(_, one): &(usize, &Waiting)| {
             let reserve = if state.places(one.run) == 0 { 0 } else { RESERVE };
@@ -374,7 +408,9 @@ mod tests {
     use super::*;
     use crate::draw::clip_memory;
     use crate::isolates::ISOLATE_MEMORY;
+    use crate::order::Layer;
 
+    const ANY: Order = Order::first(Layer::Check);
     const MB: u64 = 1 << 20;
     const GB: u64 = 1 << 30;
 
@@ -422,7 +458,7 @@ mod tests {
     impl Tickets for Arc<Gate> {
         /// Native work of the run `run` becomes ready: its ticket.
         fn waits(&self, run: u64, memory: u64) -> u64 {
-            let (place, _) = self.ready(run, memory);
+            let (place, _) = self.ready(run, ANY, memory);
             let ticket = place.ticket;
             // `ends` gives it back.
             std::mem::forget(place);
@@ -463,6 +499,34 @@ mod tests {
         gate.ends(2, MB);
         assert!(gate.state().runs.is_empty());
         assert_eq!(gate.state().reserved, 0);
+    }
+
+    /// One place, and work that comes in the wrong order. The order of a run is not that of another run.
+    #[test]
+    fn a_run_starts_its_checks_then_its_last_layer() {
+        let gate = Computer::with_free(40 * GB).gate(1);
+        let first = Order::first;
+        let mut order = [
+            first(Layer::Check),
+            first(Layer::Save),
+            Order { chapter: 1, ..first(Layer::Save) },
+            Order { voice: 1, ..first(Layer::Save) },
+            Order { video: 1, ..first(Layer::Save) },
+            first(Layer::Draw),
+            first(Layer::Speech),
+            Order { sentence: 1, ..first(Layer::Speech) },
+        ];
+        let running = gate.ready(1, ANY, MB);
+        order.reverse();
+        let mut waiting: Vec<_> =
+            order.into_iter().map(|one| (one, gate.ready(1, one, MB))).collect();
+        drop(running);
+        order.reverse();
+        for next in order {
+            let started = |(_, (place, _)): &(Order, (Place, _))| gate.started(place.ticket);
+            let at = waiting.iter().position(started).expect("one starts");
+            assert_eq!(waiting.remove(at).0, next);
+        }
     }
 
     /// The chapters of an export that run at the same time on 8 cores, by the height of the file and the free memory. The
@@ -569,9 +633,9 @@ mod tests {
         let (done, does) = std::sync::mpsc::channel();
         let of_thread = Arc::clone(&gate);
         std::thread::spawn(move || {
-            of_thread.add_step(1);
+            of_thread.add_step(1, ANY);
             let isolate = of_thread.new_isolate(1, || false).unwrap();
-            of_thread.add_step(1);
+            of_thread.add_step(1, ANY);
             let next = isolate.next_step(|| false);
             drop(isolate);
             done.send(next).unwrap();
@@ -591,14 +655,14 @@ mod tests {
             gate.waits(1, memory);
         }
         assert_eq!(gate.count(), 8);
-        gate.add_step(2);
+        gate.add_step(2, ANY);
         assert!(gate.new_isolate(2, || true).is_some());
     }
 
     #[test]
     fn an_isolate_with_no_step_ends_when_work_needs_its_memory() {
         let gate = Computer::with_free(2 * GB).gate(4);
-        gate.add_step(1);
+        gate.add_step(1, ANY);
         let isolate = gate.new_isolate(1, || true).expect("the step starts");
         let native = gate.waits(2, GB);
         assert!(gate.started(native), "a run with no place can use the reserve");
@@ -613,7 +677,7 @@ mod tests {
     #[test]
     fn a_step_gets_the_isolate_of_its_run_that_has_no_step() {
         let gate = Computer::with_free(GB).gate(4);
-        (0..3).for_each(|_| gate.add_step(1));
+        (0..3).for_each(|_| gate.add_step(1, ANY));
         let isolate = gate.new_isolate(1, || true).expect("the step starts");
         assert!(gate.new_isolate(1, || true).is_none(), "the memory holds one isolate");
         assert!(isolate.next_step(|| false) && isolate.next_step(|| false));

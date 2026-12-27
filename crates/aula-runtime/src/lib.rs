@@ -266,7 +266,7 @@
 //! | Rule | Why |
 //! | --- | --- |
 //! | At most one piece runs for each core that `Kept::new` got. | |
-//! | The next piece is that of the run with the fewest pieces, then the one that waits longest. | |
+//! | The next piece is that of the run with the fewest pieces. In a run, it is the first one of [the order of the work](#the-order-of-the-work). | |
 //! | A run with no work that runs waits for no core, and can use the 1 GB. | `aula check <chapter>` does not wait for the end of a render. |
 //! | When nothing runs, the next piece always starts. | A computer with little memory does the work too, one piece at a time. |
 //! | A small piece starts in place of a large one that does not fit. No piece that becomes ready later goes before the large one, but the first of a run that has none. When the run of the large one has no work that runs, no piece at all goes before it. | The large piece always starts. |
@@ -277,6 +277,17 @@
 //!
 //! A command is one future (`src/runner.rs`). A piece of native work is one call of `Runner::run`, and what the piece takes is an
 //! `await` before that call. A piece that waits for other work, for a download or for the speech server has no place.
+//!
+//! `aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
+//! the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
+//! writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`src/order.rs`):
+//!
+//! 1. The checks.
+//! 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
+//!    pictures wait in memory.
+//! 3. The order of the videos, the voices, the chapters and the sentences.
+//!
+//! The order changes no file and no text: `src/orders.rs` builds a project in 50 other orders.
 //!
 //! | Event | What happens |
 //! | --- | --- |
@@ -304,7 +315,7 @@
 //!
 //! ## Work on this crate
 //!
-//! `pnpm test rust` runs the tests. It needs `pnpm install`. The test of the voice is
+//! `pnpm test rust` runs the tests. It needs `pnpm install` and `pnpm build:aula`. The test of the voice is
 //! `packages/tts-tests/test/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
@@ -329,6 +340,9 @@ mod load;
 mod modules;
 mod mp4;
 mod network;
+mod order;
+#[cfg(test)]
+mod orders;
 mod outside;
 #[cfg(all(test, target_os = "linux"))]
 mod peaks;

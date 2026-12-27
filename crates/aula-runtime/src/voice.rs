@@ -30,6 +30,7 @@ use crate::chapters::Failed;
 use crate::host::{Failure, read, write_whole};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
+use crate::order::Order;
 use crate::run::State;
 use crate::runner::{Runner, in_order};
 use crate::{Files, Host};
@@ -315,19 +316,23 @@ impl Narrator {
     /// Does `work` on a sentence or on a part of the script.
     async fn run<T: Send + 'static>(
         &self,
+        order: Order,
         work: impl FnOnce(&Voice) -> Result<T, Diagnostic> + Send + 'static,
     ) -> Result<T, Failed> {
         let voice = Arc::clone(&self.voice);
-        self.runner.run(SENTENCE_MEMORY, move || Ok(work(&voice)?)).await
+        self.runner.run(order, SENTENCE_MEMORY, move || Ok(work(&voice)?)).await
     }
 
-    /// The narration script of `text`. The title and the chapters are read at the same time.
-    pub async fn script(&self, text: &Arc<VideoText>) -> Result<Script, Failed> {
+    /// The narration script of `text`. The title and the chapters are read at the same time. `order` is that of the video.
+    pub async fn script(&self, order: Order, text: &Arc<VideoText>) -> Result<Script, Failed> {
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
         let lexicon = Arc::new(Lexicon::default());
         let read = |part| {
             let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
-            self.run(move |voice| voice.reads(|reader| Ok(text.read(part, &lexicon, reader))))
+            let order = Order { chapter: part, ..order };
+            self.run(order, move |voice| {
+                voice.reads(|reader| Ok(text.read(part, &lexicon, reader)))
+            })
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
@@ -340,39 +345,44 @@ impl Narrator {
     }
 
     /// The speech of `sentence`. It is in the asset cache after the first call.
-    pub async fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Failed> {
+    pub async fn sentence(
+        &self,
+        order: Order,
+        sentence: &SpokenSentence,
+    ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
         let sentence = sentence.clone();
-        self.run(move |voice| voice.kept_speech(&sentence)).await
+        self.run(order, move |voice| voice.kept_speech(&sentence)).await
     }
 
-    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `done` gets the number of the
-    /// sentences that ended, and of those that are not in the cache.
+    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `new` gets the number of the
+    /// sentences that are not in the cache, and `done` is called at the end of each one. `order` is that of the chapter.
     pub async fn measure(
         &self,
-        cues: &[&Cue],
-        done: impl Fn(usize, usize),
+        order: Order,
+        cues: &[Cue],
+        new: impl Fn(usize),
+        done: impl Fn(),
     ) -> Result<Vec<MeasuredCue>, Failed> {
         self.ready().await?;
         let voice = &self.voice;
-        let kept = |cue: &&Cue| {
+        let kept = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
             let file = voice.cache().measured(&sentences, cue.sentence_pause);
             let kept = voice.kept::<MeasuredCue>(&file)?;
             Ok((cue.sentence_pause, sentences, file, kept))
         };
         let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
-        let new = all.iter().filter(|(.., kept)| kept.is_none());
-        let new: Vec<_> = new.flat_map(|(_, sentences, ..)| sentences).collect();
-        let (ends, count) = (Cell::new(0), new.len());
-        let speech = in_order(new.into_iter().map(async |sentence| {
-            let sentence = sentence.clone();
-            let speech = self.run(move |voice| voice.speech(&sentence)).await?;
-            ends.set(ends.get() + 1);
-            done(ends.get(), count);
+        let missing = all.iter().filter(|(.., kept)| kept.is_none());
+        let missing: Vec<_> = missing.flat_map(|(_, sentences, ..)| sentences).collect();
+        new(missing.len());
+        let speech = missing.into_iter().enumerate().map(async |(at, sentence)| {
+            let (order, sentence) = (Order { sentence: at, ..order }, sentence.clone());
+            let speech = self.run(order, move |voice| voice.speech(&sentence)).await?;
+            done();
             Ok(speech)
-        }));
-        let mut speech = speech.await?.into_iter();
+        });
+        let mut speech = in_order(speech).await?.into_iter();
         let cue = |(pause, sentences, file, kept): (f64, Vec<_>, PathBuf, _)| match kept {
             Some(kept) => Ok(kept),
             None => {
@@ -385,9 +395,10 @@ impl Narrator {
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset
     /// cache after the first call. `place` is that of an error of the voice file. `done` gets the number of the cues that have
-    /// their time.
+    /// their time. `order` is that of the video.
     pub async fn times(
         &self,
+        order: Order,
         cues: &[&Cue],
         place: &Location,
         done: impl Fn(usize),
@@ -398,9 +409,9 @@ impl Narrator {
         let got = self.weights.clone().await;
         got.map_err(|failed| no_file(&failed).at(place.clone()))?;
         let ends = Cell::new(0);
-        let times = cues.iter().map(async |cue| {
+        let times = cues.iter().enumerate().map(async |(at, cue)| {
             let (sentences, pause) = (cue.spoken_sentences()?, cue.sentence_pause);
-            let time = self.run(move |voice| {
+            let time = self.run(Order { sentence: at, ..order }, move |voice| {
                 let times = sentences.iter().map(|one| voice.time(one));
                 Ok(time(times.collect::<Result<_, _>>()?, pause))
             });
