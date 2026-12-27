@@ -134,7 +134,7 @@ struct RetryInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct StopInput {
-    /// The build id, as list and retry give it: acme/finance@<commit>/<n>. Or the id of an MP4 file, as export gives it.
+    /// The build id, as list and retry give it. Or the id of an MP4 file, as export gives it.
     id: String,
 }
 
