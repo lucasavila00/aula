@@ -25,14 +25,16 @@ const PACKAGES = {
   "fixture-videos": "fixtures",
 };
 
+/** Copies the folder `source` of this repository to `to`, with no `node_modules`. */
+const copy = (source: string, to: string): Promise<void> =>
+  fs.cp(path.join(ROOT, source), to, {
+    recursive: true,
+    filter: (file) => path.basename(file) !== "node_modules",
+  });
+
 /** Copies the project in the folder `from` of this repository to `folder`, with its packages in `node_modules`. In the
  * repository they are links to other folders, and the sandbox of `aula build-cloud` reads only the project. */
 export async function installedProject(from: string, folder: string): Promise<void> {
-  const copy = (source: string, to: string) =>
-    fs.cp(path.join(ROOT, source), to, {
-      recursive: true,
-      filter: (file) => path.basename(file) !== "node_modules",
-    });
   await copy(from, folder);
   for (const [name, source] of Object.entries(PACKAGES)) await copy(source, path.join(folder, "node_modules", name));
 }

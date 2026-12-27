@@ -204,6 +204,13 @@ export default AulaChapter({
 });
 `;
 
+/** How many times a build drew each part: the chapter prints a line each time. */
+const drawn = ({ code, stdout, stderr }: Ran): { move: number; thumbnail: number; text: number } => {
+  expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+  const count = (line: string): number => stdout.split("\n").filter((one) => one === line).length;
+  return { move: count("#move"), thumbnail: count("#thumbnail"), text: count("#timeline") };
+};
+
 // The output of a command is the same when it draws a chapter or reads its text two times, so this test counts
 // (#2970). A command runs the moves one time in order with no clock, and one time for each clock that it needs.
 test(
@@ -225,11 +232,6 @@ export default AulaThumbnail(() => {
 });
 `,
     });
-    const drawn = ({ code, stdout, stderr }: Ran): { move: number; thumbnail: number; text: number } => {
-      expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
-      const count = (line: string): number => stdout.split("\n").filter((one) => one === line).length;
-      return { move: count("#move"), thumbnail: count("#thumbnail"), text: count("#timeline") };
-    };
     const draws = async (...args: string[]) => drawn(await written.run(args));
     // The order, and the predicted clock.
     expect(await draws("check")).toMatchObject({ move: 2, thumbnail: 1 });

@@ -19,7 +19,6 @@ aula-site.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde_json.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
 tempfile = "3"
