@@ -195,7 +195,7 @@
 //! ### The requests
 //!
 //! The code of a project sends no request. The native code sends those for the hosted files of aula, for the latest
-//! version of aula, and for the speech of `aula build-cloud`. A request is HTTP/1.1, and TLS with rustls. An error has the
+//! version of aula, and for the speech of a speech server. A request is HTTP/1.1, and TLS with rustls. An error has the
 //! text of reqwest with its causes. Many requests can run at the same time, and the end of the run ends them.
 //!
 //! `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and

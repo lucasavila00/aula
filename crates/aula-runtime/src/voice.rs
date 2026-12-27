@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, measured, time};
+use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
@@ -465,47 +465,6 @@ impl Narrator {
             Ok(time(times, cue.sentence_pause))
         };
         self.at_once(cues.len(), cues.iter().map(|cue| || time_of(cue)).collect())
-    }
-
-    /// The speech of each of `cues`, of which each one has something to say, after `times`. At most `most` sentences run at the
-    /// same time. The speech of the sentences is in the asset cache after the first call. `speaking` gets the index of each
-    /// cue, in their order, when each cue before it has its speech.
-    pub fn speak(
-        &self,
-        cues: &[&Cue],
-        most: usize,
-        speaking: impl Fn(usize) + Sync,
-    ) -> Result<Vec<CueSpeech>, Diagnostic> {
-        let sentences = cues.iter().map(|cue| cue.spoken_sentences());
-        let sentences = sentences.collect::<Result<Vec<_>, _>>()?;
-        // The number of the sentences of each cue with no speech yet, and the first cue that has one.
-        let open: Vec<_> = sentences.iter().map(Vec::len).collect();
-        let open = Mutex::new((open, 0));
-        speaking(0);
-        let ends = |cue: usize| {
-            let (open, first) = &mut *lock(&open);
-            open[cue] -= 1;
-            while open.get(*first) == Some(&0) {
-                *first += 1;
-                if *first < cues.len() {
-                    speaking(*first);
-                }
-            }
-        };
-        let speech_of = |(cue, sentence): (usize, &SpokenSentence)| {
-            let speech = self.voice.kept_speech(sentence)?;
-            ends(cue);
-            Ok(speech)
-        };
-        let all = sentences.iter().enumerate();
-        let all = all.flat_map(|(cue, own)| own.iter().map(move |sentence| (cue, sentence)));
-        let speech_of = &speech_of;
-        let pieces = all.map(|one| move || speech_of(one)).collect();
-        let mut speech = self.at_once(most, pieces)?.into_iter();
-        let cue = |(cue, own): (&&Cue, &Vec<_>)| {
-            joined(speech.by_ref().take(own.len()).collect(), cue.sentence_pause)
-        };
-        Ok(cues.iter().zip(&sentences).map(cue).collect())
     }
 }
 

@@ -13,7 +13,7 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 | `aula/dora-es` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
 | `<family>/<speaker>` | A voice of an aula-cloud install. The MCP tool `voices` of the install lists its voices. | That of the install | Ask the person who runs the install |
 
-- aula speaks the default voice of each language, in the browser and on your computer. Only aula-cloud makes the speech of each other voice. `aula export` and `aula build --prebuilt` give the error `voice-not-live` for such a voice, and the page of a plain `aula build` speaks with the default voice. `aula export --narrator <voice>` makes the file with the default voice ([export](./cli.md#export)).
+- aula speaks the default voice of each language, in the browser and on your computer. aula-cloud makes the speech of each other voice. `aula export` and `aula build --prebuilt` speak such a voice only with [`--speech-server <url>`](./cli.md#a-voice-that-is-not-of-aula), and the page of a plain `aula build` speaks with the default voice.
 - `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. On aula-cloud and on a site of `aula build --prebuilt`, it must be one of the prebuilt voices, and a viewer can select another one of them.
 - `theme.narration.prebuiltVoices` lists the prebuilt voices: their final sound, with the music, is made before playback, by aula-cloud or by [`aula build --prebuilt`](./cli.md#build). It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-prebuilt`.
 - Each field comes from the video, then its playlist, then the theme of `aula.json`. A host can override both for a built site.

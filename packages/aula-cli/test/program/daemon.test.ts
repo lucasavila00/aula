@@ -219,6 +219,17 @@ test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
   expect(await fs.readFile(old, "utf8")).toContain(` started: pid ${String(first)},`);
 });
 
+test("the daemon keeps no URL of a speech server", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.project("project");
+  const url = "http://127.0.0.1:9/speech/kept-between-two";
+  await daemon.run(cwd, ["export", "a.mp4", "--speech-server", url, "--video", "nosuch"]);
+  const [log = ""] = await daemon.filesOf(".log");
+  const text = await fs.readFile(log, "utf8");
+  expect(text).toContain(": aula export a.mp4 --speech-server <url> --video nosuch\n");
+  expect(text).not.toContain("kept-between-two");
+});
+
 test("a stop ends a command with an error, and a command with no end stops no other", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const [good, bad] = [await daemon.project("good"), await endless(daemon.at("endless"))];

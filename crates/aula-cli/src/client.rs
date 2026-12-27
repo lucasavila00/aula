@@ -87,7 +87,7 @@ pub fn message(
     let reads = command.name == CommandName::Draw;
     Ok(Run {
         command,
-        args,
+        args: shown(args),
         cwd: env.cwd,
         home: env.home,
         temp: env.temp,
@@ -98,6 +98,15 @@ pub fn message(
         sandbox: false,
         cloud,
     })
+}
+
+/// `args` for the status and the log of the daemon: with no URL of a speech server, which can be a secret.
+fn shown(mut args: Vec<String>) -> Vec<String> {
+    let option = args.iter().position(|arg| arg == "--speech-server");
+    if let Some(url) = option.and_then(|at| args.get_mut(at + 1)) {
+        "<url>".clone_into(url);
+    }
+    args
 }
 
 /// The umask of this process. The system gives it only to a process that sets another one.

@@ -43,6 +43,8 @@ pub struct Response {
 pub struct Client {
     http: reqwest::Client,
     may_fetch: MayFetch,
+    /// The certificates and the proxies that it is made with.
+    with: Arc<(RootCertStore, Vec<Proxy>)>,
 }
 
 impl Client {
@@ -52,6 +54,7 @@ impl Client {
         extra: RootCertStore,
         proxies: Vec<Proxy>,
     ) -> Result<Self, Failure> {
+        let with = Arc::new((extra.clone(), proxies.clone()));
         let mut roots = extra;
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let tls = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
@@ -78,7 +81,13 @@ impl Client {
             }));
         let http = proxies.into_iter().fold(http, reqwest::ClientBuilder::proxy);
         let http = http.build().map_err(|error| failure(&error))?;
-        Ok(Self { http, may_fetch })
+        Ok(Self { http, may_fetch, with })
+    }
+
+    /// One with the same certificates and proxies that sends requests only to the URLs of `may_fetch`.
+    pub fn only(&self, may_fetch: MayFetch) -> Result<Self, Failure> {
+        let (extra, proxies) = &*self.with;
+        Self::new(may_fetch, extra.clone(), proxies.clone())
     }
 
     /// Sends `request`: the answer after redirects. The error has the text of reqwest.

@@ -185,7 +185,8 @@ Open the picture with your image tool.
 - It runs `check` first. An error or an open move stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The voice part is there only with `--narrator`, and the music part only when the video has a music bed.
 - It narrates the video in the run, with the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
-- It speaks only the voice of aula of the language ([Voices](./narration.md#voices)), also when `aula.json` has `cloud`. For a video with another narrator, it gives the error `voice-not-live`. `--narrator aula/george` makes the file with this voice and does not change the source. Ask the person before you use this option: the file then has another voice than the video. Another voice in the option is the error `wrong-argument`.
+- It speaks the voice of aula of the language ([Voices](./narration.md#voices)). Each other voice needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
+- `--narrator <voice>` makes the file with this voice and does not change the source, for example `--narrator aula/george`. Ask the person before you use this option: the file then has another voice than the video. A voice that is not there is the error `wrong-argument`.
 - It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video.
 - It needs `ffmpeg` on the `PATH`.
@@ -199,9 +200,23 @@ Open the picture with your image tool.
 - With `--copy-cdn`, the site holds the voice of aula for the language and the music stems that the videos use, each at `aula-cdn/<key>`. With `--prebuilt`, the site holds none of these files.
 - The site has what each chapter draws, saved in `aula-mix/`. The page only paints it: it loads no engine and does not run the code of the video.
 - A plain build has no speech in the site. The command speaks each sentence one time to measure it, and keeps the times in the asset cache: the next build speaks only the new sentences. The browser speaks each sentence to the length that the build saved, and mixes the music.
-- With `--prebuilt`, the site also has the final sound of each chapter, the voice and the music, and the browser only plays it. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices) and mixes the chapters. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no setting of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`.
+- With `--prebuilt`, the site also has the final sound of each chapter, the voice and the music, and the browser only plays it. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices) and mixes the chapters. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no setting of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. A voice that is not of aula needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula). A plain build does not take this option.
 - It copies the clips and the pictures of the `embed` items into `aula-mix/`.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
+
+## A voice that is not of aula
+
+`aula export` and `aula build --prebuilt` speak such a voice with a speech server:
+
+```sh
+aula export video.mp4 --speech-server "https://videos.example.com/speech/<secret>"
+aula build out --prebuilt --speech-server "https://videos.example.com/speech/<secret>"
+```
+
+- For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
+- The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
+- The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again.
+- An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A prebuilt voice that is not in the list of the server is `voice-not-on-cloud`.
 
 ## player
 
@@ -216,13 +231,13 @@ A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a v
 A server that shows the videos, such as aula-cloud, runs `aula build-cloud` in the project. An author does not need it.
 
 ```sh
-aula build-cloud <out> --language <language> --cloud <origin> --narrator-url <url>
+aula build-cloud <out> --language <language> --cloud <origin> --speech-server <url>
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `<out>` | A new or an empty folder outside the project. |
-| `--narrator-url <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
+| `--speech-server <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
 | `--language <language>` | The language of the server. A project in another language is the error `wrong-language`. |
 | `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
 

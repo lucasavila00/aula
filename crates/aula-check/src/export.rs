@@ -348,12 +348,6 @@ pub fn stopped_line(name: &str) -> String {
     format!("export {name}: stopped at check: fix the errors above")
 }
 
-/// The progress of the narration: the cue `spoken` (from 1) of `count` has the text `text`.
-#[must_use]
-pub fn narrating_line(spoken: usize, count: usize, text: &str) -> String {
-    format!("[{spoken}/{count}] Narrating: {}", text.chars().take(70).collect::<String>())
-}
-
 /// The progress of the drawing: the chapter `name`, the `done`th of `total`, is drawn, or failed.
 #[must_use]
 pub fn drawn_line(done: usize, total: usize, name: &str, ok: bool) -> String {
@@ -473,9 +467,6 @@ mod tests {
     #[test]
     fn the_lines_of_an_export() {
         assert_eq!(stopped_line("demo"), "export demo: stopped at check: fix the errors above");
-        assert_eq!(narrating_line(2, 5, "Hello there."), "[2/5] Narrating: Hello there.");
-        let long = "a".repeat(80);
-        assert_eq!(narrating_line(2, 5, &long), format!("[2/5] Narrating: {}", "a".repeat(70)));
         assert_eq!(drawn_line(2, 5, "intro", true), "[2/5] intro: drawn");
         assert_eq!(drawn_line(2, 5, "intro", false), "[2/5] intro: FAILED");
         let music = Some("major-125");
