@@ -860,7 +860,9 @@ export abstract class CoordinateSystem extends Mobject {
     const [x0, x1] = this.xRange;
     const [y0, y1] = this.yRange;
     const point = this[POINTS_NOW]();
-    return ImplicitFunction(func, { ...opts, xRange: [x0, x1], yRange: [y0, y1] }).applyFunction(([x, y]) => point(x, y));
+    return ImplicitFunction(func, { ...opts, xRange: [x0, x1], yRange: [y0, y1] }).applyFunction(([x, y]) =>
+      point(x, y),
+    );
   }
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
   plotParametricCurve(
