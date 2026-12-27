@@ -22,6 +22,7 @@ export const RUST_TESTS: readonly string[] = [
   "--workspace",
   ...["aula-cli", ...CLOUD_CRATES].flatMap((crate) => ["--exclude", crate]),
   "--locked",
+  "--no-fail-fast",
   ...TARGET_ARGS,
 ];
 
@@ -30,6 +31,7 @@ export const RUST_CLOUD_TESTS: readonly string[] = [
   "test",
   ...CLOUD_CRATES.flatMap((crate) => ["--package", crate]),
   "--locked",
+  "--no-fail-fast",
   ...TARGET_ARGS,
 ];
 
