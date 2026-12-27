@@ -1,17 +1,5 @@
 //! Several runs in one process: what the next run finds, and how another thread stops a run.
 
-#[path = "support/empty.rs"]
-mod empty;
-#[path = "support/opened.rs"]
-mod opened;
-#[path = "support/project.rs"]
-mod project;
-#[path = "support/seen.rs"]
-mod seen;
-#[path = "support/steps.rs"]
-mod steps;
-mod support;
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -20,12 +8,13 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::Duration;
 
+use crate::empty::{command, no_files};
+use crate::opened;
+use crate::seen::Seen;
+use crate::steps::modules;
+use crate::support::{TestHost, host, kept as kept_of, new_kept, program};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Disk, Kept, Module, Program, RunError, RunStop};
-use empty::{command, no_files};
-use seen::Seen;
-use steps::modules;
-use support::{TestHost, host, kept as kept_of, new_kept, program};
 
 /// The first run compiles the module, and the next one finds it. A run with another `Kept` does not.
 #[test]

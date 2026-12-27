@@ -1,23 +1,15 @@
 //! The other isolates of a run: what they do at the same time, how they end, and what they cannot do.
 
-#[path = "support/opened.rs"]
-mod opened;
-#[path = "support/project.rs"]
-mod project;
-#[path = "support/steps.rs"]
-mod steps;
-mod support;
-
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::opened::host_in;
+use crate::steps::modules;
+use crate::support::{Output, kept as kept_of, program};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Program, RunError};
-use opened::host_in;
-use steps::modules;
-use support::{Output, kept as kept_of, program};
 
 /// Checks the project `name`, whose code is `main` after that of the steps.
 fn ran(name: &str, main: &str) -> Result<(i32, Output), RunError> {
