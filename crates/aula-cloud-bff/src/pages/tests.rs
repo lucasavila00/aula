@@ -42,6 +42,7 @@ mod archived;
 mod code;
 mod faults;
 mod git;
+mod narration_urls;
 mod routes;
 mod strangers;
 
@@ -2463,6 +2464,7 @@ async fn each_page_has_a_title() {
         ("/", "aula-cloud"),
         ("/activity", "Activity · aula-cloud"),
         ("/people", "People · aula-cloud"),
+        ("/narration-urls", "Narration URLs · aula-cloud"),
         ("/builds", "Builds · aula-cloud"),
         ("/projects/finance", "Finance course · aula-cloud"),
         ("/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),
