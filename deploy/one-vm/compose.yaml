@@ -1,0 +1,136 @@
+# All of aula-cloud on one VM: docs/cloud/one-vm.md has the steps.
+#
+# You change only `.env` and `aula-cloud.jsonc`. An update replaces the other files of this folder.
+name: aula-cloud
+
+services:
+  # The proxy, and the only service with open ports. It gets the certificates of the two host names, and renews them.
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # `always` and not `unless-stopped`: a computer that restarts in the middle of a backup starts each service again.
+    restart: always
+    ports: ["80:80", "443:443"]
+    environment: { HOST_NAME: "${HOST_NAME:?write it in .env}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    networks:
+      # The servers reach the app and the sign-in at their public names, without the network outside the VM.
+      default: { aliases: ["${HOST_NAME}", "auth.${HOST_NAME}"] }
+
+  # The databases of aula-cloud and of Keycloak.
+  postgres:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: always
+    environment: { POSTGRES_USER: aula, POSTGRES_PASSWORD: "${DATABASE_PASSWORD:?write it in .env}" }
+    configs: [{ source: keycloak-database, target: /docker-entrypoint-initdb.d/keycloak.sql }]
+    volumes: ["database:/var/lib/postgresql", "backup:/backup"]
+    healthcheck:
+      # Not the socket: the server that makes the first files listens only there.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=aula"]
+      interval: 2s
+      retries: 60
+
+  # The S3 server of the files that the viewers load. A bucket is a folder of `/data`.
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    restart: always
+    entrypoint: ["sh", "-c", "mkdir -p /data/aula-cloud && exec versitygw --quiet posix /data"]
+    environment: { ROOT_ACCESS_KEY: aula, ROOT_SECRET_KEY: "${S3_PASSWORD:?write it in .env}" }
+    volumes: ["files:/data"]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7070"]
+      interval: 2s
+      retries: 60
+
+  # The sign-in. The first start makes the two realms of the folder `keycloak`; a later start does not read them.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    restart: always
+    command: ["start", "--import-realm"]
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres/keycloak
+      KC_DB_USERNAME: aula
+      KC_DB_PASSWORD: ${DATABASE_PASSWORD}
+      KC_HOSTNAME: https://auth.${HOST_NAME}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # The values of the realms.
+      HOST_NAME: ${HOST_NAME}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?write it in .env}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?write it in .env}
+      SMTP_HOST: ${SMTP_HOST:?write it in .env}
+      SMTP_USER: ${SMTP_USER:?write it in .env}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?write it in .env}
+      SMTP_FROM: ${SMTP_FROM:?write it in .env}
+    volumes: ["./keycloak:/opt/keycloak/data/import:ro"]
+    # Java takes a part of this limit, and of all the memory of the VM without it.
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 2s
+      retries: 150
+
+  # `pnpm version-packages` writes the version of the two images.
+  aula-cloud-bff:
+    image: ghcr.io/lucasavila00/aula-cloud-bff:0.53.1
+    restart: always
+    depends_on: &data
+      postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
+    environment:
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      TOKEN_SIGNING_SECRET: ${TOKEN_SIGNING_SECRET:?write it in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      AWS_ACCESS_KEY_ID: aula
+      AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD}
+    volumes: ["./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro"]
+    stop_grace_period: 30s
+
+  aula-cloud-git-build:
+    image: ghcr.io/lucasavila00/aula-cloud-git-build:0.53.1
+    restart: always
+    depends_on: *data
+    environment:
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      AWS_ACCESS_KEY_ID: aula
+      AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD}
+    volumes: ["./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro", "data:/data", "builds:/builds"]
+    stop_grace_period: 30s
+
+  # The tools of `backup.sh` and `restore.sh`. `docker compose up` does not start it: the profile is only for the two
+  # scripts. rclone reads its two servers from the environment: `files:` is `s3`, and `backup:` is the one of `.env`.
+  rclone:
+    image: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+    profiles: [backup]
+    entrypoint: ["sh", "-euc"]
+    environment:
+      RCLONE_CONFIG_FILES_TYPE: s3
+      RCLONE_CONFIG_FILES_PROVIDER: Other
+      RCLONE_CONFIG_FILES_ENDPOINT: http://s3:7070
+      RCLONE_CONFIG_FILES_ACCESS_KEY_ID: aula
+      RCLONE_CONFIG_FILES_SECRET_ACCESS_KEY: ${S3_PASSWORD}
+      RCLONE_CONFIG_BACKUP_TYPE: s3
+      RCLONE_CONFIG_BACKUP_PROVIDER: Other
+      RCLONE_CONFIG_BACKUP_ENDPOINT: ${BACKUP_S3_ENDPOINT:?write it in .env}
+      RCLONE_CONFIG_BACKUP_REGION: ${BACKUP_S3_REGION:?write it in .env}
+      RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:?write it in .env}
+      RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:?write it in .env}
+      # The key of the backup can be of this bucket only: rclone then cannot ask if the bucket is there.
+      RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET: "true"
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?write it in .env}
+    volumes: ["data:/data", "backup:/backup"]
+
+configs:
+  # aula-cloud makes its own database when it starts. Keycloak does not.
+  keycloak-database: { content: CREATE DATABASE keycloak; }
+
+volumes:
+  # The certificates. Caddy gets new ones when it is lost.
+  caddy:
+  database:
+  files:
+  data:
+  builds:
+  # The files of a backup, before they go to the bucket.
+  backup:

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Makes a backup and sends it to the bucket of `.env`: docs/cloud/one-vm.md. The bucket gets
+# - `days/<date>.tar.gz`: the databases and the git repositories, of the same moment;
+# - `files/`: a copy of the bucket of the install.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+date=$(date -u +%Y-%m-%d-%H%M)
+export_days=$(grep -oP '^\s*"exportDays":\s*\K\d+' aula-cloud.jsonc)
+servers="aula-cloud-git-build aula-cloud-bff"
+
+# Also when a step fails.
+trap 'docker compose start $servers' EXIT
+docker compose stop $servers
+
+# Each database is in the file, with the command that makes it.
+docker compose exec -T postgres sh -euc '
+  databases=$(psql --username aula --dbname postgres --no-align --tuples-only --command \
+    "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> current_database()")
+  for database in $databases; do
+    pg_dump --username aula --create --clean --if-exists "$database"
+  done > /backup/databases.sql'
+docker compose run --rm -T rclone 'tar -czf /backup/backup.tar.gz -C /backup databases.sql -C / data'
+
+docker compose start $servers
+
+# An object never changes, so rclone sends only those that the backup does not have.
+docker compose run --rm -T rclone "
+  rclone copyto /backup/backup.tar.gz backup:\$BACKUP_S3_BUCKET/days/$date.tar.gz
+  rm /backup/*
+  rclone copy --ignore-existing --exclude '/exports/**' files:aula-cloud backup:\$BACKUP_S3_BUCKET/files
+  rclone delete --min-age ${export_days}d --use-server-modtime files:aula-cloud/exports"
+echo "The backup $date is complete."
