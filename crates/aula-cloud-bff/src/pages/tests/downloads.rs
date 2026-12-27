@@ -28,7 +28,7 @@ impl Install {
     }
 
     /// Ends the work on each file as the queue does, and gives the file `id` its bytes.
-    async fn makes(&self, id: &str) {
+    async fn makes_file(&self, id: &str) {
         let id: ExportId = sqlx::query_scalar("SELECT id FROM exports WHERE id = $1")
             .bind(id)
             .fetch_one(&self.server.store.database)
@@ -64,7 +64,7 @@ impl Finance {
     /// A file that is ready: its id.
     pub async fn film(&self) -> String {
         let id = self.install.asks().await;
-        self.install.makes(&id).await;
+        self.install.makes_file(&id).await;
         id
     }
 }
@@ -107,7 +107,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let runs = json!({ "kind": "runs", "percent": 40 });
     assert_eq!(install.files("").await[0]["state"], runs);
 
-    install.makes(&id).await;
+    install.makes_file(&id).await;
     let ready = format!(
         "ready, 84 MB: {of}. Give the person this link. They sign in and download the file, until 2255-01-03 10:00 UTC.\n{link}"
     );
