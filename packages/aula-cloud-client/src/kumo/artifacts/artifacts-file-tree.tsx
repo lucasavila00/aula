@@ -1,5 +1,18 @@
-import { CaretDownIcon, CaretRightIcon, FolderIcon } from "@phosphor-icons/react";
-import { startTransition, useEffect, useId, useMemo, useRef, useState, useCallback, useLayoutEffect } from "react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  FolderIcon,
+} from "@phosphor-icons/react";
+import {
+  startTransition,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+  useLayoutEffect,
+} from "react";
 import { FileTree, indexFileTree, type FileTreeHandle } from "./file-tree";
 import { Button, LayerDialog, Toast, useKumoToastManager, cn } from "@cloudflare/kumo";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
@@ -28,20 +41,38 @@ import {
   SHEET_ROW_CLASSES,
   SKELETON_WIDTHS,
 } from "./artifacts-shared";
-import { baseName, findPaths, isSizeLimitError, joinPath, parentPath, refLabel } from "./artifacts-utils";
+import {
+  baseName,
+  findPaths,
+  isSizeLimitError,
+  joinPath,
+  parentPath,
+  refLabel,
+} from "./artifacts-utils";
 
 const byName = new Intl.Collator(undefined, { numeric: true });
 function folderEntries(entries: readonly ArtifactsTreeEntry[] = []) {
   return entries
     .filter((e) => e.type !== "gitlink")
-    .sort((a, b) => Number(b.type === "tree") - Number(a.type === "tree") || byName.compare(a.name, b.name));
+    .sort(
+      (a, b) =>
+        Number(b.type === "tree") - Number(a.type === "tree") ||
+        byName.compare(a.name, b.name),
+    );
 }
 
 // A failed index and any failed folders share a single local viewport.
 // Register once per failure so dismissing it survives unrelated tree updates.
-function FileListError({ title, resource }: { title: string; resource: ArtifactsResource<unknown> }) {
+function FileListError({
+  title,
+  resource,
+}: {
+  title: string;
+  resource: ArtifactsResource<unknown>;
+}) {
   const id = useId();
-  const { add, close, update } = Toast.useToastManager<ArtifactsResource<unknown>>();
+  const { add, close, update } =
+    Toast.useToastManager<ArtifactsResource<unknown>>();
   useEffect(() => {
     const notification = {
       id,
@@ -91,7 +122,13 @@ function FileTreeToasts() {
               <div className="flex shrink-0 items-center justify-end gap-1.5">
                 <Toast.Close
                   aria-hidden={false}
-                  render={<Button variant="ghost" size="sm" className="pb-px text-kumo-subtle" />}
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="pb-px text-kumo-subtle"
+                    />
+                  }
                 >
                   {labels.dismiss}
                 </Toast.Close>
@@ -126,7 +163,10 @@ export interface ArtifactsFileTreeProps {
 }
 
 /** The desktop tree shares its index, loading and retry state with the phone sheet. */
-export function ArtifactsFileTree({ current, className }: ArtifactsFileTreeProps) {
+export function ArtifactsFileTree({
+  current,
+  className,
+}: ArtifactsFileTreeProps) {
   const { location, labels, sidebarOpen, props } = useArtifactsView();
   const paths = useFileIndex(sidebarOpen);
   if (!location) return null;
@@ -135,7 +175,10 @@ export function ArtifactsFileTree({ current, className }: ArtifactsFileTreeProps
       aria-label={labels.files}
       data-artifacts-part="file-tree"
       aria-busy={(!paths?.data && !paths?.error) || undefined}
-      className={cn("relative flex min-h-0 flex-col overflow-hidden", className)}
+      className={cn(
+        "relative flex min-h-0 flex-col overflow-hidden",
+        className,
+      )}
     >
       <Toast.Provider timeout={0} limit={1}>
         {props.filterTreeOnSearch && paths?.data ? (
@@ -151,16 +194,31 @@ export function ArtifactsFileTree({ current, className }: ArtifactsFileTreeProps
 
 // Only opt-in trees subscribe to keystrokes. Keep the original tree mounted
 // so closing the filter restores its expansion and scroll position.
-function FilteredTree({ paths, current }: { paths: readonly string[]; current: string | undefined }) {
+function FilteredTree({
+  paths,
+  current,
+}: {
+  paths: readonly string[];
+  current: string | undefined;
+}) {
   const { finderQuery, location } = useArtifacts();
   const query = finderQuery.trim();
-  const matches = useMemo(() => (query ? indexFileTree(findPaths(paths, query)) : null), [paths, query]);
+  const matches = useMemo(
+    () => (query ? indexFileTree(findPaths(paths, query)) : null),
+    [paths, query],
+  );
   return (
     <>
       <div hidden={!!matches} className="min-h-0 flex-1">
-        <RepositoryTree key={location?.ref} current={current} hidden={!!matches} />
+        <RepositoryTree
+          key={location?.ref}
+          current={current}
+          hidden={!!matches}
+        />
       </div>
-      {matches && <RepositoryTree key={query} current={current} matches={matches} />}
+      {matches && (
+        <RepositoryTree key={query} current={current} matches={matches} />
+      )}
     </>
   );
 }
@@ -177,14 +235,20 @@ function DirectoryRequest({
   report: (path: string, data: Entries | undefined) => void;
 }) {
   const { sidebarOpen, queries, labels } = useArtifactsView();
-  const resource: ArtifactsResource<Entries> | undefined = useDirectory(path, sidebarOpen);
+  const resource: ArtifactsResource<Entries> | undefined = useDirectory(
+    path,
+    sidebarOpen,
+  );
   const data = resource?.data;
   useLayoutEffect(() => {
     report(path, data);
     return () => report(path, undefined);
   }, [path, data, report]);
   return resource?.error && resource !== queries.tree ? (
-    <FileListError title={path ? labels.openFolderFailed(path) : labels.listFilesFailed} resource={resource} />
+    <FileListError
+      title={path ? labels.openFolderFailed(path) : labels.listFilesFailed}
+      resource={resource}
+    />
   ) : null;
 }
 
@@ -197,8 +261,18 @@ function RepositoryTree({
   matches?: ReturnType<typeof indexFileTree>;
   hidden?: boolean;
 }) {
-  const { location, labels, index, queries, navigate, hrefFor, props, treeRequest, setTreeRequest, sidebarOpen } =
-    useArtifactsView();
+  const {
+    location,
+    labels,
+    index,
+    queries,
+    navigate,
+    hrefFor,
+    props,
+    treeRequest,
+    setTreeRequest,
+    sidebarOpen,
+  } = useArtifactsView();
   const handle = useRef<FileTreeHandle>(null);
   const [loaded, setLoaded] = useState(() => new Map<string, Entries>());
   const [expanded, setExpanded] = useState<readonly string[]>([]);
@@ -225,10 +299,14 @@ function RepositoryTree({
     ref: location.ref,
     file: path,
   });
-  const native = props.getHref && props.location !== undefined && !props.onLocationChange;
+  const native =
+    props.getHref && props.location !== undefined && !props.onLocationChange;
   return (
     <>
-      {fallback && ["", ...expanded].map((path) => <DirectoryRequest key={path} path={path} report={report} />)}
+      {fallback &&
+        ["", ...expanded].map((path) => (
+          <DirectoryRequest key={path} path={path} report={report} />
+        ))}
       {ready ? (
         <FileTree
           ref={handle}
@@ -243,11 +321,19 @@ function RepositoryTree({
           defaultExpandAll={!!matches}
           onExpandedChange={fallback ? setExpanded : undefined}
           getHref={(path) => hrefFor(target(path))}
-          onSelect={native ? undefined : (path) => navigate(target(path), { focus: false })}
-          renderIcon={({ directory, path }) =>
-            directory ? undefined : <ArtifactsFileIcon path={path} className="size-4" />
+          onSelect={
+            native
+              ? undefined
+              : (path) => navigate(target(path), { focus: false })
           }
-          renderLabel={({ directory, label }) => (directory ? undefined : <ArtifactsFileLabel name={label} />)}
+          renderIcon={({ directory, path }) =>
+            directory ? undefined : (
+              <ArtifactsFileIcon path={path} className="size-4" />
+            )
+          }
+          renderLabel={({ directory, label }) =>
+            directory ? undefined : <ArtifactsFileLabel name={label} />
+          }
         />
       ) : !fallback || sidebarOpen ? (
         <div aria-hidden className="grid gap-2 p-3">
@@ -273,7 +359,9 @@ export function ArtifactsFileSheet({ className }: { className?: string }) {
   const [rowsReady, setRowsReady] = useState(false);
   // Picking a file sends focus into it, so closing must not pull it back.
   const picked = useRef(false);
-  const place = location ? `${location.ref}\n${location.file ?? location.path}` : "";
+  const place = location
+    ? `${location.ref}\n${location.file ?? location.path}`
+    : "";
   const [shown, setShown] = useState(place);
   const ref = useCurrentRef();
   if (place !== shown) {
@@ -293,7 +381,13 @@ export function ArtifactsFileSheet({ className }: { className?: string }) {
       <Button
         variant="secondary"
         size="lg"
-        icon={file ? <ArtifactsFileIcon path={file} className="size-5" /> : <FolderIcon />}
+        icon={
+          file ? (
+            <ArtifactsFileIcon path={file} className="size-5" />
+          ) : (
+            <FolderIcon />
+          )
+        }
         data-artifacts-file-sheet=""
         aria-keyshortcuts="/"
         className={cn("min-w-0 justify-start px-3", className)}
@@ -305,7 +399,11 @@ export function ArtifactsFileSheet({ className }: { className?: string }) {
           startTransition(() => setRowsReady(true));
         }}
       >
-        <ArtifactsFileLabel key={name} name={name} className="flex-1 font-medium" />
+        <ArtifactsFileLabel
+          key={name}
+          name={name}
+          className="flex-1 font-medium"
+        />
         <CaretDownIcon className="size-4 shrink-0 text-kumo-subtle" />
       </Button>
       <LayerDialog
@@ -319,7 +417,9 @@ export function ArtifactsFileSheet({ className }: { className?: string }) {
           <LayerDialog.Title>{labels.files}</LayerDialog.Title>
           <LayerDialog.Description>
             <span className="block text-pretty">
-              {count === undefined ? refLabel(ref) : labels.fileSheetDescription(refLabel(ref), count)}
+              {count === undefined
+                ? refLabel(ref)
+                : labels.fileSheetDescription(refLabel(ref), count)}
             </span>
           </LayerDialog.Description>
           <LayerDialog.Body>
@@ -353,7 +453,10 @@ function SheetPath({ base, go }: { base: string; go: (path: string) => void }) {
         const target = crumbs.slice(0, index).join("/");
         const last = index === crumbs.length;
         return (
-          <span key={target} className="flex min-w-0 items-center gap-x-1 wrap-anywhere">
+          <span
+            key={target}
+            className="flex min-w-0 items-center gap-x-1 wrap-anywhere"
+          >
             {index > 0 && <span aria-hidden>/</span>}
             {last ? (
               <span aria-current="location" className="text-kumo-default">
@@ -403,7 +506,9 @@ function FileSheetBody({
         placeholder={labels.findFile}
         onKeyDown={(event) => {
           if (event.key === "Enter" && searching) {
-            rows.current?.querySelector<HTMLElement>("[data-artifacts-row]")?.click();
+            rows.current
+              ?.querySelector<HTMLElement>("[data-artifacts-row]")
+              ?.click();
           }
         }}
       />
@@ -464,7 +569,11 @@ function FileSheetRows({
   const sheetSkeleton = (
     <div className="grid gap-4 py-3">
       {SKELETON_WIDTHS.slice(0, 6).map((width, index) => (
-        <ArtifactsSkeletonText key={index} width={width / 2} delay={index * 0.08} />
+        <ArtifactsSkeletonText
+          key={index}
+          width={width / 2}
+          delay={index * 0.08}
+        />
       ))}
     </div>
   );
@@ -509,9 +618,13 @@ function FileSheetRows({
       </span>
     </ArtifactsLink>
   );
-  const fileRow = (path: string, folderPath: string) => <li key={path}>{fileButton(path, folderPath)}</li>;
+  const fileRow = (path: string, folderPath: string) => (
+    <li key={path}>{fileButton(path, folderPath)}</li>
+  );
 
-  const recent = recentFiles.filter((path) => path !== current && (!known || known.has(path))).slice(0, 3);
+  const recent = recentFiles
+    .filter((path) => path !== current && (!known || known.has(path)))
+    .slice(0, 3);
 
   return (
     <>
@@ -537,7 +650,10 @@ function FileSheetRows({
                 row={(path) => fileRow(path, parentPath(path))}
               />
               {search?.inlineError && (
-                <ArtifactsFileListRetry onRetry={search.retryInline} retrying={search.retrying} />
+                <ArtifactsFileListRetry
+                  onRetry={search.retryInline}
+                  retrying={search.retrying}
+                />
               )}
             </>
           ) : (
@@ -547,13 +663,19 @@ function FileSheetRows({
               </ArtifactsSheetGroup>
               <SheetPath base={base} go={go} />
               {folder?.data?.length === 0 && (
-                <p className="m-0 py-6 text-center text-sm text-kumo-subtle">{labels.emptyFolder}</p>
+                <p className="m-0 py-6 text-center text-sm text-kumo-subtle">
+                  {labels.emptyFolder}
+                </p>
               )}
               <DirectoryRows
                 key={base}
                 className="m-0 list-none p-0"
                 entries={entries}
-                current={current && parentPath(current) === base ? baseName(current) : undefined}
+                current={
+                  current && parentPath(current) === base
+                    ? baseName(current)
+                    : undefined
+                }
                 render={({ name: entry, type }) =>
                   type === "tree" ? (
                     <button
@@ -563,7 +685,10 @@ function FileSheetRows({
                       className={SHEET_ROW_CLASSES}
                       onClick={() => go(joinPath(base, entry))}
                     >
-                      <FolderIcon weight="fill" className="size-5 shrink-0 text-kumo-brand" />
+                      <FolderIcon
+                        weight="fill"
+                        className="size-5 shrink-0 text-kumo-brand"
+                      />
                       <span className="min-w-0 flex-1 truncate">{entry}</span>
                       <CaretRightIcon className="size-4 shrink-0 text-kumo-subtle" />
                     </button>

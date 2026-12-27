@@ -7,10 +7,10 @@ of aula-cloud. The web app of aula-cloud uses it (`cloudApp` of `aula-cloud-clie
 One declaration is the source of each link, each action and each check. A type
 comes from a Beff parser. There is no code generation.
 
-| Entry                       | Contents                                                                           |
-| --------------------------- | ---------------------------------------------------------------------------------- |
-| `.` (`src/index.ts`)        | `defineApp`, `href`, the types. No React.                                          |
-| `./react` (`src/react.tsx`) | `InertiaCapability`, `inertia`, `InertiaLink`, `useAction`, `navigate`, `resolve`. |
+| Entry                        | Contents                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `.` (`src/index.ts`)         | `defineApp`, `href`, the types. No React.                                   |
+| `./react` (`src/react.tsx`)  | `InertiaCapability`, `inertia`, `InertiaLink`, `useAction`, `navigate`, `resolve`. |
 
 ## Work on it
 
