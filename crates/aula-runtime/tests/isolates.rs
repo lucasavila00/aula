@@ -162,7 +162,7 @@ fn with_little_free_memory_one_isolate_does_all_the_steps() {
         });",
     );
     let (host, output) = host_in("memory", &[]);
-    let program = Program { kept: kept_of(4, 1 << 30), ..program(&modules) };
+    let program = Program { kept: kept_of(4, 700 << 20), ..program(&modules) };
     assert_eq!(program.run(&Command::new(CommandName::Check), host), Ok(1));
     let mut counts = values(&output.stdout.take());
     counts.sort_by_key(serde_json::Value::as_u64);
