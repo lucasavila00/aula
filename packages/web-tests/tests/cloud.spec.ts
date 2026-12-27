@@ -40,6 +40,7 @@ import {
   remoteGit,
   tool,
   listening,
+  streamsOf,
 } from "../cloud-setup.ts";
 import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
@@ -2106,7 +2107,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("tab")).toHaveText(["Videos", /^Drafts/, "History", "Code", "Builds", "Settings"]);
+    await expect(tabs.getByRole("tab")).toHaveText(["Videos", /^Drafts/, "History", "Downloads", "Code", "Builds", "Settings"]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
@@ -2906,7 +2907,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: onboarding), export the video “Your First Week” as an MP4 file and give me the file.",
+      "In the aula-cloud project “onboarding” (address: onboarding), make the MP4 file of the video “Your First Week” with the tool export. Give me the link of the file when it is ready.",
     );
     await expect(download.getByRole("listitem")).toHaveCount(4);
     await page.keyboard.press("Escape");
@@ -2986,6 +2987,37 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(report).toMatch(/^## aula bug report\n\n- aula-cloud: \d+\.\d+\.\d+\n/);
     expect(report).toContain(`- page: ${APP}/\n`);
     expect(report).toContain(`\`\`\`text\n${message}\n`);
+  });
+
+  await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
+    const start = Date.now();
+    const small = { address: "onboarding", video: "two-columns-short", height: 720, fps: 30 };
+    const asked = await tool(bearer, "export", small);
+    expect(asked.refused, asked.text).toBe(false);
+    const link = asked.text.split("\n").at(-1) ?? "";
+    const id = new URL(link).searchParams.get("file");
+    await page.goto(link);
+    const row = page.getByRole("row", { name: /Your First Week/ });
+    // The page loads its rows again while the work runs.
+    await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
+    console.log(`the MP4 file took ${String(Date.now() - start)} ms`);
+    await expect(row).toContainText("v1");
+    await expect(row).toContainText("Hugh, 720p, 30 fps");
+    await expect(row).toContainText("alice@example.com's agent");
+    const state = await tool(bearer, "export", { address: "onboarding", id });
+    expect(state.text).toMatch(/^ready, /);
+    const downloads = page.waitForEvent("download");
+    await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
+    const download = await downloads;
+    expect(download.suggestedFilename()).toBe("two-columns-short.mp4");
+    // The picture, the sound and the captions.
+    expect(streamsOf(await download.path())).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
+    // The page of the video has the link to its files.
+    await page.goto(`${APP}/projects/onboarding`);
+    await page.getByRole("link", { name: videoCard("Your First Week") }).click();
+    await page.getByRole("link", { name: "Downloads of this video" }).click();
+    await page.waitForURL(`${APP}/projects/onboarding/downloads?video=two-columns-short`);
+    await expect(row).toHaveCount(1);
   });
 
   await step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {

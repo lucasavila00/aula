@@ -1,7 +1,7 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about a comment, about a thread of a draft, and about a build that failed. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about a comment, about a thread of a draft, about a build that failed, and about an MP4 file. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, BuildRow, Comment, Finding, Thread } from "./generated/contract.ts";
+import type { BranchProps, BuildRow, Comment, DownloadRow, Finding, Thread } from "./generated/contract.ts";
 import { findingFile, findingPlace } from "./page-texts.ts";
 
 /** What a prompt names. */
@@ -90,15 +90,15 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
     item: "Download video",
     title: "Download video",
     description: "Your agent makes the file. Copy this and give it to your agent.",
-    // Each option is one of `aula export`: `--captions picture`, `srt` and `off`, and `--resolution`.
+    // Each option is one of the tool `export`.
     options: [
       "Burned-in subtitles: always in the picture, for social media",
-      "Subtitles in a separate .srt file",
       "No subtitles",
-      "A higher resolution, for example 1080p or 4K",
+      "A smaller file: 720p, or 30 frames a second",
+      "Another voice of the video",
     ],
     text: ({ project, it }) =>
-      `In the aula-cloud project ${project}, export ${it} as an MP4 file and give me the file.`,
+      `In the aula-cloud project ${project}, make the MP4 file of ${it} with the tool export. Give me the link of the file when it is ready.`,
   },
   {
     item: "Remove the video",
@@ -161,4 +161,19 @@ export const buildPrompt = (
       return `\n${place === "" ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\nFix: ${error.fix}`}`;
     }),
   ].join("\n"),
+});
+
+/** The prompt that asks for an MP4 file again: it failed, or it is expired. */
+export const filePrompt = (
+  address: string,
+  { video, commit, narrator, height, fps, captions, state }: DownloadRow,
+): PromptText => ({
+  title: "Ask your agent for this file",
+  description: "Your agent asks for the same file again. Copy this and give it to your agent.",
+  text: [
+    `In the aula-cloud project with the address ${address}, make the MP4 file of the video ${video} again with the tool export.`,
+    `Give it these options: commit ${commit}, narrator ${narrator}, height ${String(height)}, fps ${String(fps)}, captions ${captions}.`,
+    ...(state.kind === "failed" ? [`The last time, it failed: ${quoted(state.error)}. If it fails again, tell me why.`] : []),
+    "Give me the link of the file when it is ready.",
+  ].join(" "),
 });

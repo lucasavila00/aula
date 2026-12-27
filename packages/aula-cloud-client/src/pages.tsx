@@ -1,7 +1,7 @@
 // The pages of the web app: each shows the props that its route of the server gives
 // (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
 // its button New project opens the dialog that creates a project. The page of a project has tabs
-// for its published videos, its drafts, its history (the versions of main) and its settings, and its
+// for its published videos, its drafts, its history (the versions of main), the MP4 files (Downloads) and its settings, and its
 // code and builds with code mode on. A video opens at its published link, in the player of its aula version. code.tsx has the
 // code browser and the changed files. The list of playlists is `Playlists` of aula-ui
 // (#2155), at its small size. Each card shows the thumbnail that the build stored.
@@ -29,7 +29,7 @@ import {
 } from "@cloudflare/kumo";
 import { MODE_FRAME } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
-import { CaretDownIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, DownloadSimpleIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -48,6 +48,7 @@ import type {
   CodeProps,
   CommitProps,
   CommitsProps,
+  DownloadsProps,
   ErrorProps,
   HistoryProps,
   Level,
@@ -91,6 +92,7 @@ import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
+import { DownloadsList } from "./downloads-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import type {
@@ -295,7 +297,7 @@ function HomeTabs({
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type ProjectTab = "videos" | "code" | "branches" | "builds" | "history" | "settings";
+type ProjectTab = "videos" | "code" | "branches" | "builds" | "history" | "downloads" | "settings";
 
 /** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
@@ -327,7 +329,7 @@ function Shell({
   );
 }
 
-/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History,
+/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History, Downloads,
  * then Code and Builds with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
   capabilities,
@@ -354,6 +356,7 @@ function ProjectShell({
       counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
     },
     { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
+    { id: "downloads", link: { to: "/projects/{address}/downloads", params }, label: "Downloads" },
   ];
   const codeTabs: TabItem<ProjectTab>[] = [
     { id: "code", link: { to: "/projects/{address}/tree", params }, label: "Code" },
@@ -2238,6 +2241,11 @@ export function Video({
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const paragraph = paragraphs[at];
+  const downloads = cloudApp.href({
+    to: "/projects/{address}/downloads",
+    params: { address },
+    search: { video: video.video },
+  });
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <PageHead head={head} />
@@ -2253,6 +2261,15 @@ export function Video({
           onShowArchivedChange={(on) => showArchived(capabilities, on, url)}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         >
+          <LinkButton
+            variant="ghost"
+            shape="square"
+            aria-label="Downloads of this video"
+            title="Downloads of this video"
+            icon={<DownloadSimpleIcon size={20} aria-hidden="true" />}
+            href={downloads}
+            onClick={(event) => follow(capabilities, event, downloads)}
+          />
           {share != null && <Share title={title} share={share} />}
         </TopBar>
         <main className="grid min-h-0 flex-1">
@@ -2375,6 +2392,28 @@ export function History({
           ))}
         </LayerCard>
       )}
+    </ProjectShell>
+  );
+}
+
+/** The Downloads tab: the MP4 files that people asked for, newest first. */
+export function Downloads({
+  capabilities,
+  bar,
+  head,
+  project,
+  ...files
+}: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const { url } = usePage();
+  return (
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
+      <DownloadsList
+        capabilities={capabilities}
+        address={project.address}
+        archived={bar.archived}
+        {...files}
+        back={url}
+      />
     </ProjectShell>
   );
 }
@@ -2698,6 +2737,7 @@ export const pages = {
   People,
   Build,
   History,
+  Downloads,
   ProjectSettings,
   Version,
   Video,

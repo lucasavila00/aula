@@ -42,7 +42,7 @@ const LOOKS: { readonly [Name in State | "none"]: Look } = {
 export const stateText = (state: State | "none", place: number | null | undefined): string =>
   place == null ? LOOKS[state].word : `${LOOKS[state].word}, ${ordinal(place)}`;
 
-/** The icon of a state of a build. */
+/** The icon of a state of a build, or of an MP4 file. */
 export function StateIcon({
   state,
   size,
