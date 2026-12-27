@@ -63,6 +63,7 @@ curl http://localhost:8080/speech -o speech.wav \
 | `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with the sample rate in the header | Keeps it |
 | `429` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again, for 2 minutes at most |
 | `422` and a text | The provider refuses this sentence | Stops the build, and shows the sentence and the text to the author |
+| `410` and a text; for `GET /voices`, also `404` | The URL has expired, or the server does not know it | Stops the command, shows the text, and says to ask for a new URL |
 | Each other status, and a text | An error of the server | Stops the command, and shows the text. It is for the person who runs the server. |
 
 - **aula asks again only after a `429`.** After another error, the provider can already have taken the money for the sentence.
