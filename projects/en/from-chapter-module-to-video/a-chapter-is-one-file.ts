@@ -96,25 +96,35 @@ export default AulaChapter({
       paragraph`a chapter has code that draws, below the words that it belongs to, and the file is in the order of time.`(
         { sources: [CH, ENGINE] },
       ),
-      say`Below the words is code, a list of instructions for the computer.`,
-      show`the code tile below that row comes out of the file and stops below the sentence``50%`((s) => {
+      say`Below the words is code,`,
+      show`the code tile below that row comes out of the file and stops below the sentence``80%`((s) => {
         tile.moveTo(file.shows[0].getCenter());
         s.play(tile.animate.scale(2.4).moveTo([-1.4, 0.2]));
       }),
+      say`a list of instructions for the computer.`,
+      show`the sentence and the tile become the code panel with the real lines of the file``60%`((s) => {
+        s.play(m.FadeOut(line), goInto(tile, lines.getCenter()), file.animate.scale(0.5).moveTo([-5.8, 0.9]), {
+          runTime: 0.7,
+        });
+        s.play(m.FadeIn(lines), { runTime: 0.6 });
+      }),
       say`This instruction moves the Moon along its path.`,
-      show`the sentence and the tile become the code panel with the real lines of the file; a small Moon comes out at the right edge of the panel, beside the line with MoveAlongPath, and goes slowly halfway around a small Earth``100%`(
+      show`the light comes on the line with MoveAlongPath; a small Moon comes out at the right edge of the panel, beside this line, and goes slowly halfway around a small Earth, in the light too``100%`(
         (s) => {
-          s.play(m.FadeOut(line), goInto(tile, lines.getCenter()), file.animate.scale(0.5).moveTo([-5.8, 0.9]), {
-            runTime: 0.7,
-          });
-          s.play(m.FadeIn(lines), { runTime: 0.4 });
-          s.play(m.FadeIn(orbit), m.FadeIn(middle), comeOut(small, [lines.right(), around[1]]), { runTime: 0.5 });
+          s.play(
+            m.FadeIn(orbit),
+            m.FadeIn(middle),
+            comeOut(small, [lines.right(), around[1]]),
+            s.camera.autoLight([call, orbit, middle, small]),
+            { runTime: 0.7 },
+          );
           s.play(goAround({ moon: small, orbit }, m.PI, m.PI), { runTime: 2.4 });
         },
       ),
       say`The order in the file is the order in the video.`,
-      show`the code panel and the Moon go back into the file, and the Earth fades out; its rows and tiles leave it one after the other, from top to bottom, and stand in one line from left to right``90%`(
+      show`the light goes back; the code panel and the Moon go back into the file, and the Earth fades out; its rows and tiles leave it one after the other, from top to bottom, and stand in one line from left to right``90%`(
         (s) => {
+          s.play(m.Restore(s.camera.light), { runTime: 0.4 });
           s.play(goInto(lines, file), goInto(small, file), m.FadeOut(orbit), m.FadeOut(middle), { runTime: 0.6 });
           s.play(file.animate.moveTo([-5.2, 1.2]), { runTime: 0.4 });
           const items = file.says.flatMap((row, i) => [row, file.shows[i]]).filter((item) => item != null);

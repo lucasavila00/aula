@@ -32,17 +32,19 @@ export default AulaChapter({
         moves.goBackToStep,
       ),
       say`El agente dibuja ese Sol otra vez, y revisa las imágenes donde aparece.`,
-      show`el Sol del tercer paso se vuelve naranja y su marca vuelve; la marca del quinto paso desaparece, su Sol se vuelve naranja, la lupa pasa sobre el panel, y la marca vuelve``100%`(
+      show`el Sol del tercer paso se vuelve naranja y su marca vuelve; la marca del quinto paso desaparece, su Sol se vuelve naranja, la lupa pasa sobre el panel, y la marca vuelve; después el Sol de la laptop se vuelve naranja``100%`(
         moves.drawSunAgain,
       ),
       say`Los datos, el plan y las palabras quedan como están.`,
-      show`en la laptop, el Sol se vuelve naranja, y nada más se mueve en el cuadro``60%`(moves.updateLaptop),
+      show`la luz va a la página, el plan y el storyboard, cada uno con su nombre y su marca``30%`(
+        moves.lightKeptSteps,
+      ),
 
       paragraph`repaso: cinco pasos revisados, imágenes que siguen la voz, y una petición que lo empieza todo.`({
         sources: [METHOD, CHAPTERS, CLOCKS, START],
       }),
       say`Una petición se convierte en un video en cinco pasos,`,
-      show`la laptop, el globo y las marcas desaparecen, y la fila de los cinco pasos va al medio del cuadro``80%`(
+      show`la luz vuelve a todo el cuadro; la laptop, el globo y las marcas desaparecen, y la fila de los cinco pasos va al medio del cuadro``80%`(
         moves.showSteps,
       ),
       say`y cada uno tiene su revisión.`,
