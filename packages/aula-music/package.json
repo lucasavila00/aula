@@ -1,7 +1,7 @@
 {
   "name": "aula-music",
   "private": true,
-  "description": "The music bed of aula: the pinned stems, the pick of a bed, the mix, and the music rule of a video.",
+  "description": "The music bed of aula: the pick of a bed, and the music rule of a video.",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -10,7 +10,6 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "aula-engine": "workspace:*",
-    "aula-voice": "workspace:*",
     "@beff/diy": "^0.0.39"
   },
   "scripts": {

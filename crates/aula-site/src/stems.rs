@@ -214,3 +214,33 @@ pub fn samples(wav: &[u8], name: &str) -> Result<Vec<i16>, String> {
     let track = stem_track(name).and_then(|track| music::track(track.id));
     aula_media::stem_samples(wav, name, music::RATE as u32, track.map(|track| track.loop_samples))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_seed_picks_one_take_of_each_instrument_of_its_track() {
+        for track in tracks() {
+            let picked = pick(track.id, "my-video").unwrap();
+            assert_eq!(picked.files, pick(track.id, "my-video").unwrap().files);
+            assert_eq!(picked.files.len(), track.instruments.len());
+            for (instrument, file) in track.instruments.iter().zip(&picked.files) {
+                assert!(instrument.takes.iter().any(|take| take.name == file.name));
+            }
+        }
+        assert_eq!(
+            pick(MAJOR_125, "warm-field").unwrap().name,
+            "major-125: pulse-0 piano-0 pad-0 bass-3"
+        );
+        assert_eq!(pick("x", "my-video").unwrap_err(), "the music library has no track x");
+    }
+
+    #[test]
+    fn no_two_takes_of_the_library_are_the_same_file() {
+        let takes = tracks().iter().flat_map(|track| track.instruments).flat_map(|one| one.takes);
+        let names: Vec<_> = takes.map(|take| take.name).collect();
+        assert_eq!(names.len(), 48);
+        assert_eq!(names.iter().collect::<std::collections::HashSet<_>>().len(), names.len());
+    }
+}
