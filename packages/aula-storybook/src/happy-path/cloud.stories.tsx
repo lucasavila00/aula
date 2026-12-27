@@ -11,6 +11,7 @@ import {
   People as PeoplePage,
   Playlist as PlaylistPage,
   History as HistoryPage,
+  Issues as IssuesPage,
   Project as ProjectPage,
   ProjectSettings as SettingsPage,
   Version as VersionPage,
@@ -31,6 +32,7 @@ import {
   noProject,
   playlist,
   project,
+  projectIssues,
   published,
   settings,
   version,
@@ -40,7 +42,7 @@ import { modeOf, Overview as Steps } from "./overview.tsx";
 import { narrationUrls } from "./narration-urls.ts";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
-import { nextParagraph, openComment, PLAYING, VideoPage } from "./video-page.tsx";
+import { nextParagraph, openWriting, PLAYING, VideoPage } from "./video-page.tsx";
 
 const TITLE = "aula-cloud happy path";
 
@@ -69,7 +71,8 @@ export const Overview: Story = {
         Project,
         Playlist,
         Video,
-        NewComment,
+        NewIssue,
+        Issues,
         History,
         Version,
         Settings,
@@ -77,7 +80,7 @@ export const Overview: Story = {
         People,
         NarrationUrls,
         VideoCard,
-        VideoCardComment,
+        VideoCardIssue,
         CodeMode,
       }}
       mode={modeOf(globals)}
@@ -139,19 +142,24 @@ export const Playlist = {
   name: "Playlist",
   render: () => <PageStory component={PlaylistPage} name="Playlist" props={{ ...playlist, ...bag }} />,
 } satisfies Story;
-/** The video with its eight open comments. The first one lost its paragraph. */
+/** The video with its eight open issues. The first one lost its paragraph. */
 export const Video = {
   name: "Video",
   render: (_, { globals }) => <VideoPage of={video} mode={modeOf(globals)} />,
 } satisfies Story;
-/** The dialog of the comment button of the player, after one press of **The next sentence**. */
-export const NewComment = {
-  name: "New comment",
+/** The dialog of the write button of the player, after one press of **The next sentence**. */
+export const NewIssue = {
+  name: "New issue",
   render: (_, { globals }) => <VideoPage of={video} mode={modeOf(globals)} />,
   play: async ({ canvasElement }) => {
-    await openComment(canvasElement);
+    await openWriting(canvasElement);
     await nextParagraph(1);
   },
+} satisfies Story;
+/** The tab Issues: the open issues of all the videos. */
+export const Issues = {
+  name: "Issues",
+  render: () => <PageStory component={IssuesPage} name="Issues" props={{ ...projectIssues, ...bag }} />,
 } satisfies Story;
 export const History = {
   name: "History",
@@ -181,9 +189,9 @@ export const VideoCard = {
   name: "Video card in the chat",
   render: () => <CardFrame cards={[card]} />,
 } satisfies Story;
-/** The text box that the comment button of the player opens in the card. */
-export const VideoCardComment = {
-  name: "Comment in the chat",
+/** The text box that the write button of the player opens in the card. */
+export const VideoCardIssue = {
+  name: "New issue in the chat",
   render: () => <CardFrame cards={[card]} second={PLAYING} />,
 } satisfies Story;
 export const CodeMode = {

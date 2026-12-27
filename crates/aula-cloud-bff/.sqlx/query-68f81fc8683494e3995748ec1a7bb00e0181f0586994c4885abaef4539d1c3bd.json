@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, video, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at FROM comments WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL\n             ORDER BY created_at, id",
+  "query": "SELECT id, video, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at FROM issues WHERE id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)\n               AND archived_at IS NULL\n             ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "video"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "chapter"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "number"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "paragraph"
           }
         }
@@ -64,7 +64,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "text"
           }
         }
@@ -81,7 +81,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "platform"
           }
         }
@@ -92,7 +92,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "created_at"
           }
         }
@@ -100,6 +100,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -115,5 +116,5 @@
       false
     ]
   },
-  "hash": "4049836bffbff658b8b39cabd22131337eca42adc6d35ce4138f4dd0118f7621"
+  "hash": "68f81fc8683494e3995748ec1a7bb00e0181f0586994c4885abaef4539d1c3bd"
 }

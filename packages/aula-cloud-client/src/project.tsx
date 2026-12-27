@@ -13,7 +13,7 @@ import { clockOf } from "./clock.ts";
 import { DoneBy } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { LostComments } from "./comments.tsx";
+import { LostIssues } from "./issues.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
@@ -104,7 +104,7 @@ export function PlaylistRows({
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
-  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostComments]));
+  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostIssues]));
   const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
   return (
     <Playlists
@@ -121,7 +121,7 @@ export function PlaylistRows({
       onPlaylist={({ href }) => {
         if (href != null) navigate(capabilities, { href });
       }}
-      renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
+      renderNote={(video) => <LostIssues count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
         if (archived != null) return null;
         const playlist = `the playlist ${quoted(one.title)}`;

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE comments SET archived_at = now() WHERE id = $1",
+  "query": "UPDATE issues SET archived_at = now() WHERE id = $1",
   "describe": {
     "columns": [],
     "parameters": {
@@ -10,5 +10,5 @@
     },
     "nullable": []
   },
-  "hash": "0e25191fb050a73fa537d192dc5dcefc6bd49a1fb6f4b179aec79921258d7029"
+  "hash": "f07fa0a476f9357611c908a005d751c4210f330a6d71529dd979aef399ec050e"
 }

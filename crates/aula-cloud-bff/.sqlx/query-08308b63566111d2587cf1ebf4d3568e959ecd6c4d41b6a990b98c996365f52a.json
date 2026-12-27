@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, video, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at, closed_at AS \"closed_at!\", closed_in, closed_text,\n                 (SELECT number FROM versions WHERE versions.project = comments.project\n                   AND versions.\"commit\" = closed_in) AS version,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by\n               FROM comments\n               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL\n                 AND (video = $2 OR video <> ALL($3::TEXT[]))\n               ORDER BY closed_at DESC, id LIMIT $4 OFFSET $5",
+  "query": "SELECT issues.id, video, chapter, issues.number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at, issues.closed_at AS \"closed_at!\", closed_text,\n                 (SELECT email FROM people WHERE people.id = issues.closed_by) AS closed_by,\n                 versions.number AS \"version?\", drafts.branch AS \"branch?\", drafts.name AS \"name?\"\n               FROM issues\n               LEFT JOIN versions ON versions.project = issues.project AND versions.\"commit\" = closed_in\n               LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft\n               WHERE issues.project = $1 AND issues.closed_at IS NOT NULL AND archived_at IS NULL\n                 AND ($2::TEXT IS NULL OR video = $2)\n               ORDER BY issues.closed_at DESC, issues.id LIMIT $3 OFFSET $4",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "video"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "chapter"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "number"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "paragraph"
           }
         }
@@ -64,7 +64,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "text"
           }
         }
@@ -81,7 +81,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "platform"
           }
         }
@@ -92,7 +92,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "created_at"
           }
         }
@@ -103,51 +103,66 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "closed_at"
           }
         }
       },
       {
         "ordinal": 10,
-        "name": "closed_in",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "comments",
-            "name": "closed_in"
-          }
-        }
-      },
-      {
-        "ordinal": 11,
         "name": "closed_text",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
+            "table": "issues",
             "name": "closed_text"
           }
         }
       },
       {
-        "ordinal": 12,
-        "name": "version",
-        "type_info": "Int8",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 13,
+        "ordinal": 11,
         "name": "closed_by",
         "type_info": "Text",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "version?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "branch?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "name"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Text",
         "Text",
-        "TextArray",
         "Int8",
         "Int8"
       ]
@@ -164,10 +179,11 @@
       false,
       true,
       true,
-      true,
       null,
-      null
+      false,
+      false,
+      false
     ]
   },
-  "hash": "11c68eff12c7430d8317e669d37b4b93dd439edc506f468615e5168c4fb3e6b2"
+  "hash": "08308b63566111d2587cf1ebf4d3568e959ecd6c4d41b6a990b98c996365f52a"
 }

@@ -44,7 +44,7 @@ From aula v1, a text that a column has never changes: for example the values of 
 
 ### `people`
 
-One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, comments and activity.
+One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, issues, comments and activity.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -249,9 +249,9 @@ The site of a version is that of the build of its commit that passed. The page o
 
 From aula v1, `drafts` and `versions` get only new columns that can be absent.
 
-### `comments`
+### `issues`
 
-One row for each comment on a video. A row is never deleted.
+One row for each issue on a published video. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -265,32 +265,32 @@ One row for each comment on a video. A row is never deleted.
 | `text` | `TEXT` | No | What the person wrote. It is not empty, and has 10,000 characters or less. |
 | `created_by` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
-| `created_at` | `TIMESTAMPTZ` | No | The time of the comment. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the issue. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person who closed it. It is null when a publish closed it. |
-| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment, with the same rule as `text`. It is null when a publish closed it, because the draft is then the answer. |
+| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the issue, with the same rule as `text`. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT`, foreign key of `versions` with `project` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
-| `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the comment is open. |
-| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the comment. It is null for each other comment. |
+| `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the issue is open. |
+| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the issue that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the issue. It is null for each other issue. |
 
-Index `comments_open` on `project`, for the rows where `closed_at` and `archived_at` are null.
+Index `issues_open` on `project`, for the rows where `closed_at` and `archived_at` are null.
 
-The database does not have the place where a comment shows. aula-cloud finds it each time, in the text file of the video in the version that it shows:
+The database does not have the place where an issue shows. aula-cloud finds it each time, in the text file of the video in the version that it shows:
 
 1. It looks for a paragraph with the same text in the chapter `chapter`, then in the other chapters of the video.
 2. If more than one paragraph has the text, it takes the one with the closest number. If two are as close, it takes the first.
-3. If no paragraph has the text, the comment stays open. It is first in the list below the video, with its old paragraph, and the video gets a warning on the page of the project.
+3. If no paragraph has the text, the issue stays open. It is first in the list below the video, with its old paragraph, and the video gets a warning on the page of the project. The tab Issues says that the sentence is gone.
 
 ### `fixes`
 
-One row for each comment in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open comments of its list, in the transaction that writes the build of `main`. Two drafts can have the same comment.
+One row for each issue in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open issues of its list, in the transaction that writes the build of `main`. Two drafts can have the same issue.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `project` | `TEXT` | No | `<project>` |
 | `branch` | `TEXT`, foreign key of `drafts` with `project` | No | `<draft>` |
-| `comment` | `TEXT`, foreign key of `comments` with `project` | No | The id of the comment: one of the project. |
+| `issue` | `TEXT`, foreign key of `issues` with `project` | No | The id of the issue: one of the project. |
 
-The primary key is (`project`, `branch`, `comment`).
+The primary key is (`project`, `branch`, `issue`).
 
 ### `draft_threads`
 

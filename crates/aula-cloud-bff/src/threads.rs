@@ -1,7 +1,7 @@
 //! The threads of the drafts: what a person wrote about a draft on its page, and the answers. A draft with an
 //! open thread cannot be published. `docs/contracts/stored-data.md` has the tables.
 //!
-//! A thread is not a comment on a published video: `comments.rs` has those.
+//! A thread is not an issue on a published video: `issues.rs` has those.
 
 use aula_cloud_contract::{Message, Thread, ThreadChange};
 use aula_cloud_s2s_contract::CommitId;
@@ -13,7 +13,7 @@ use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
 use crate::answer::Failure;
-use crate::comments::{CommentText, Takes, takes};
+use crate::issues::{Takes, WrittenText, takes};
 use crate::server::Server;
 
 /// Why a message with no text is refused.
@@ -80,7 +80,7 @@ impl Server {
         project: &Unarchived<Project>,
         branch: &str,
         write: Write<'_>,
-        text: &CommentText,
+        text: &WrittenText,
         by: Actor<'_>,
     ) -> Result<Result<String, String>, Failure> {
         let refused = |why: String| Ok(Err(why));

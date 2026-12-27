@@ -8,7 +8,7 @@ import type {
   Changes,
   Check,
   CodeProps,
-  ClosedComments,
+  ClosedIssues,
   CommitRow,
   CommitsProps,
   DraftState,
@@ -41,10 +41,10 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { codeAt, codeChangesOf, type Files } from "./repository.ts";
 
-/** A list with no closed comment. */
-export const NO_CLOSED: ClosedComments = { count: 0, page: null };
+/** A list with no closed issue. */
+export const NO_CLOSED: ClosedIssues = { count: 0, page: null };
 
-type Video = Omit<PublishedVideo, "lostComments">;
+type Video = Omit<PublishedVideo, "lostIssues">;
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
 const APP = "https://videos.example.test";
@@ -88,10 +88,10 @@ const failed = checkOf("failed");
 const typicalVideos: PublishedVideo[] = [
   {
     ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
-    lostComments: 0,
+    lostIssues: 0,
   },
-  { ...makeVideo("publishing", "Publish a video", 12, "From a pushed branch to the published link."), lostComments: 0 },
-  { ...makeVideo("branch-review", "Review a branch before publishing", 6), lostComments: 0 },
+  { ...makeVideo("publishing", "Publish a video", 12, "From a pushed branch to the published link."), lostIssues: 0 },
+  { ...makeVideo("branch-review", "Review a branch before publishing", 6), lostIssues: 0 },
 ];
 
 const longTitle =
@@ -294,6 +294,7 @@ const tabOf = (
     share: null,
     counts,
     openDrafts: 2,
+    openIssues: 0,
   },
 });
 /** The title of a long playlist. */
@@ -368,16 +369,12 @@ export const videosCodeModeOff: VideosProps = {
 export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  comments: [],
-  closed: NO_CLOSED,
   kind: "video",
   playlists: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
-  comments: [],
-  closed: NO_CLOSED,
   kind: "library",
   playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -400,14 +397,12 @@ export const projectListed: ProjectProps = {
 export const projectLongNames: ProjectProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
-  comments: [],
-  closed: NO_CLOSED,
   kind: "playlist",
   playlists: [
     {
       title: LONG_PLAYLIST,
       link: playlistHref(LONG_ADDRESS, "catalog"),
-      videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostComments: 0 }],
+      videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostIssues: 0 }],
     },
   ],
 };
@@ -432,16 +427,12 @@ export const settingsLongName: ProjectSettingsProps = {
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  comments: [],
-  closed: NO_CLOSED,
   kind: "library",
   playlists: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  comments: [],
-  closed: NO_CLOSED,
   kind: "video",
   playlists: [],
 };
@@ -608,7 +599,7 @@ export const branchEmptyWriter: BranchProps = {
   base: VERSION_3,
   threads: [],
   takesComment: true,
-  comments: [],
+  issues: [],
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -630,7 +621,7 @@ const branchTypicalWriter: BranchProps = {
   base: VERSION_3,
   threads: [],
   takesComment: true,
-  comments: [],
+  issues: [],
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -658,7 +649,7 @@ export const branchLongNames: BranchProps = {
   base: VERSION_3,
   threads: [],
   takesComment: true,
-  comments: [],
+  issues: [],
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -680,7 +671,7 @@ export const branchPublishRefused: BranchProps = {
   base: VERSION_3,
   threads: [],
   takesComment: true,
-  comments: [],
+  issues: [],
   notPublishable: null,
   newLinks: [],
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
@@ -1230,8 +1221,6 @@ export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes:
 export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
-  comments: [],
-  closed: NO_CLOSED,
   kind: "library",
   playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -1280,12 +1269,12 @@ export const videoTypical: VideoProps = {
   title: "Introducing the video catalog",
   frame: "about:blank",
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
-  comments: [],
-  draftComments: [],
+  issues: [],
+  draftIssues: [],
   closed: NO_CLOSED,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
-  takesComment: true,
+  takes: "issue",
 };
 /** The same video in a public project. */
 export const videoOfPublic: VideoProps = {
@@ -1413,12 +1402,12 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
     position: 1,
     count: 1,
   },
-  comments: [],
-  draftComments: [],
+  issues: [],
+  draftIssues: [],
   closed: NO_CLOSED,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
-  takesComment: state === "open",
+  takes: state === "open" ? "comment" : null,
 });
 /** With a playlist of six videos. */
 const inLongerPlaylist = (of: VideoProps): VideoProps => ({
@@ -1441,12 +1430,12 @@ export const videoLongNames: VideoProps = {
   title: longTitle,
   frame: "about:blank",
   playlist: { title: LONG_PLAYLIST, href: playlistHref(LONG_ADDRESS, "catalog"), position: 12, count: 120 },
-  comments: [],
-  draftComments: [],
+  issues: [],
+  draftIssues: [],
   closed: NO_CLOSED,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
-  takesComment: true,
+  takes: "issue",
 };
 
 // The page of a playlist.
@@ -1611,7 +1600,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   threads: [],
   takesComment: true,
-  comments: [],
+  issues: [],
   notPublishable: null,
   newLinks: [],
   refused: null,

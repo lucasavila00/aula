@@ -3,7 +3,7 @@
 // failed, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
 // title, its draft (or published), and its button: Review and publish for an open draft, else Full
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
-// space. When the person presses the comment button of the player, a text box of the same height is in the place of
+// space. When the person presses the write button of the player, a text box of the same height is in the place of
 // the row, until they send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
 import type { PlayerMessage, Paragraph } from "aula-engine/contract";
 import { iconHtml } from "aula-ui/icon-html";
@@ -75,15 +75,19 @@ function timeOf({ paragraph, narrator }: Heard): string {
   return time == null ? `in the chapter "${paragraph.title}"` : `at ${time} with the voice ${String(narrator)}`;
 }
 
-/** The message of the person that asks the agent to write the comment `text`. A thread stores its line, so its
- * place has no time. */
-function commentMessage(card: Card, heard: Heard, text: string): string {
+/** What the person writes in the card: an issue on a published video, or a comment on a draft. */
+const writingOf = (card: Card): "issue" | "comment" =>
+  card.kind === "commit" && card.draft != null ? "comment" : "issue";
+
+/** The message of the person that asks the agent to write `text`: an issue, or a comment on a draft. A thread stores its
+ * line, so its place has no time. */
+function writingMessage(card: Card, heard: Heard, text: string): string {
   const { paragraph } = heard;
   const thread = card.kind === "commit" && card.draft != null ? card.draft.name : null;
   const place = `"${card.title}", ${thread == null ? timeOf(heard) : `chapter "${paragraph.title}"`} ("${paragraph.text}"):`;
   const start =
     thread == null
-      ? `Write this comment on ${place}`
+      ? `Write this issue on ${place}`
       : `Start a thread on the draft "${thread}" with this comment on ${place}`;
   return `${start}\n\n${text}\n\n${card.link}`;
 }
@@ -126,10 +130,10 @@ function whenVisible(run: () => void): void {
  * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
  * build of the link runs or failed, or the refusal of the video. A chat can ask the person before it lets the card
  * call the tool: when no answer comes, the box says so. When the player has a missing file,
- * the box makes the player again, one time for each card that opens (ADR 43). `comment` gets each press of the
- * comment button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
+ * the box makes the player again, one time for each card that opens (ADR 43). `write` gets each press of the
+ * write button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
  * words come from the server. */
-function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => void): HTMLElement {
+function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => void): HTMLElement {
   const box = element(
     "div",
     "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
@@ -196,7 +200,7 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
         const paragraph = paragraphAt(message.at);
         if (paragraph == null) return;
         if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));
-        else comment({ paragraph, narrator });
+        else write({ paragraph, narrator });
       });
       box.replaceChildren(frame);
     });
@@ -205,14 +209,14 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
   return box;
 }
 
-/** How long the row says that the chat has the comment. */
+/** How long the row says that the chat has the text. */
 const SENT_MS = 4000;
 
 /** The row below the player: the title and the draft in one line of text, and the button. The text
  * is cut with "…", and all of it, with the project, is in the `title` attribute. The title
  * leaves 9rem for the draft: that shows that it is a draft, and the start of its name. In a narrow
  * card, the button of an open draft is "Review". `sent` says for a moment, in the place of the text, that the chat has
- * the comment. */
+ * the text. */
 function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; readonly sent: () => void } {
   const what = whatOf(card);
   const text = element("div", "flex min-w-0 flex-1 [&[hidden]]:hidden", "");
@@ -270,16 +274,16 @@ function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; 
 const FORM_BUTTON =
   "flex h-6.5 flex-none cursor-pointer items-center justify-center rounded-[var(--border-radius-md,8px)] border-solid bg-transparent [border-width:var(--border-width-regular,1px)] [font:inherit] whitespace-nowrap text-inherit focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-current disabled:cursor-default disabled:opacity-50";
 
-/** The text box of a comment, in the place of the row and as high as it: the time in the video or the chapter, the text, Cancel and
+/** The text box of an issue or of a comment, in the place of the row and as high as it: the time in the video or the chapter, the text, Cancel and
  * Send. The text box grows with the text, to five lines. A press on the time shows the paragraph above.
  * `close` puts the row back. `move` gives the text box another place, and keeps its text. */
-function commentBox(
+function writingBox(
   card: Card,
   actions: CardActions,
   close: (sent: boolean) => void,
 ): { readonly root: HTMLElement; readonly move: (heard: Heard) => void } {
   let place: Heard | null | undefined = null;
-  const root = element("div", "comment flex flex-col", "");
+  const root = element("div", "writing flex flex-col", "");
   const words = element(
     "p",
     "place m-0 px-2.5 pt-1.5 pb-0.5 wrap-anywhere text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))]",
@@ -299,8 +303,10 @@ function commentBox(
     "",
   );
   text.rows = 1;
-  text.placeholder = "Write a comment";
-  text.ariaLabel = "Comment";
+  const writing = writingOf(card);
+  const question = "What must change?";
+  text.placeholder = writing === "issue" ? question : "Write a comment";
+  text.ariaLabel = writing === "issue" ? question : "Comment";
   const refused = element("p", `${CARD_REFUSED} m-0 px-2.5 pt-1.5 pb-0.5`, "");
   refused.role = "alert";
   refused.hidden = true;
@@ -338,7 +344,7 @@ function commentBox(
     if (place == null) return;
     wait(true);
     refused.hidden = true;
-    void actions.say(commentMessage(card, place, text.value.trim())).then((taken) => {
+    void actions.say(writingMessage(card, place, text.value.trim())).then((taken) => {
       // The person pressed Cancel before the answer.
       if (!root.isConnected) return;
       if (taken) {
@@ -346,7 +352,7 @@ function commentBox(
         return;
       }
       wait(false);
-      refused.textContent = "This chat did not take the message. Write the comment in the app.";
+      refused.textContent = `This chat did not take the message. Write the ${writing} in the app.`;
       refused.hidden = false;
     });
   });
@@ -369,18 +375,18 @@ function commentBox(
   };
 }
 
-/** The article of one card: its player, then its row, or the text box of a comment. */
+/** The article of one card: its player, then its row, or the text box. */
 export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
   const row = rowOf(card, actions);
-  let box: ReturnType<typeof commentBox> | null | undefined = null;
-  const comment = (at: Heard): void => {
+  let box: ReturnType<typeof writingBox> | null | undefined = null;
+  const write = (at: Heard): void => {
     if (box == null) {
-      const opened = commentBox(card, actions, (sent) => {
+      const opened = writingBox(card, actions, (sent) => {
         opened.root.replaceWith(row.root);
         box = null;
         if (sent) row.sent();
-        // The focus goes back to the player: the comment button there opened the text box.
+        // The focus goes back to the player: the write button there opened the text box.
         root.querySelector("iframe")?.focus();
       });
       row.root.replaceWith(opened.root);
@@ -388,6 +394,6 @@ export function cardView(card: Card, actions: CardActions): HTMLElement {
     }
     box.move(at);
   };
-  root.append(playerBox(card, actions, comment), row.root);
+  root.append(playerBox(card, actions, write), row.root);
   return root;
 }

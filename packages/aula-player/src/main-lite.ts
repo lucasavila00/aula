@@ -22,8 +22,8 @@
 //
 // An error shows the error screen of the app, in the frame; an error before the app starts (the link
 // of the site expired) too. The page tells its parent, the card, when a file did not load
-// (src/frame-host.ts). When the card takes a comment (`comment` of the start), it also tells the card where a
-// person pressed the comment button and where the video paused. It listens to no message.
+// (src/frame-host.ts). When a person can write in the card (`takes` of the start), it also tells the card where a
+// person pressed the write button and where the video paused. It listens to no message.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
@@ -123,7 +123,7 @@ const settings: SettingStore = {
 const platform = window as unknown as Platform;
 const app = createApp(platform, {
   page: "lite",
-  card: start.comment ? cardOf(window.parent) : null,
+  card: start.takes == null ? null : cardOf(window.parent, start.takes),
   files: { files: () => files },
   paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
   bitmapWorker: new URL(/* @vite-ignore */ AULA_FILE_BITMAP_WORKER, import.meta.url),

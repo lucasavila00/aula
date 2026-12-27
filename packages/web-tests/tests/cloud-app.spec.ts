@@ -85,27 +85,27 @@ const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
 
-/** The page with a comment on the last paragraph of the second chapter. */
-const COMMENTED = videoTypical.paragraphs.findLast((one) => one.chapterNumber === 2);
-const videoComments: VideoProps = {
+/** The page with an issue on the last paragraph of the second chapter. */
+const WITH_ISSUE = videoTypical.paragraphs.findLast((one) => one.chapterNumber === 2);
+const videoIssues: VideoProps = {
   ...videoTypical,
-  comments: [
+  issues: [
     {
       id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
       video: videoTypical.video,
-      chapter: COMMENTED?.chapter ?? "",
-      paragraph: COMMENTED?.text ?? "",
+      chapter: WITH_ISSUE?.chapter ?? "",
+      paragraph: WITH_ISSUE?.text ?? "",
       text: "Say it slowly.",
       person: "ben@example.com",
       platform: "web",
       time: "2026-12-18T09:20:00.000Z",
-      place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: null },
+      place: { chapter: WITH_ISSUE?.chapter ?? "", number: WITH_ISSUE?.number ?? 0, seconds: null },
     },
   ],
 };
 
-/** The time of that comment with the voice `voice`. */
-const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice] ?? Number.NaN);
+/** The time of that issue with the voice `voice`. */
+const timeWith = (voice: string): string => clockOf(WITH_ISSUE?.starts[voice] ?? Number.NaN);
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -830,7 +830,7 @@ test("with a prebuilt voice, each setting of the player uses the sounds that the
   expect(asked).toBe(before);
 });
 
-test("a jump to a comment before the narration is there stays at its paragraph when the narration comes", async ({
+test("a jump to an issue before the narration is there stays at its paragraph when the narration comes", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
@@ -842,7 +842,7 @@ test("a jump to a comment before the narration is there stays at its paragraph w
     () => true,
     { head: 0, rest: () => narration.promise },
   );
-  // The paragraphs of the second chapter of the video. The comment is on the last one.
+  // The paragraphs of the second chapter of the video. The issue is on the last one.
   const chapter = "a-steady-pace";
   const last = { chapter, number: 4 };
   const props: VideoProps = {
@@ -855,7 +855,7 @@ test("a jump to a comment before the narration is there stays at its paragraph w
       starts: { [PREBUILT]: 60 },
       text: `Sentence ${String(index + 1)} of the chapter.`,
     })),
-    comments: [
+    issues: [
       {
         id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
         video: VIDEO,
@@ -892,11 +892,11 @@ test("a jump to a comment before the narration is there stays at its paragraph w
   await expect(main).toHaveAttribute("data-playback", "paused");
   // The video has its exact length before its sound loads.
   expect({ position: await position(), length: await length() }).toEqual(before);
-  await press(player.getByRole("button", { name: "Comment", exact: true }), player);
-  await expect(page.getByRole("dialog", { name: "New comment" })).toContainText("Sentence 4 of the chapter.");
+  await press(player.getByRole("button", { name: "New issue", exact: true }), player);
+  await expect(page.getByRole("dialog", { name: "New issue" })).toContainText("Sentence 4 of the chapter.");
 });
 
-test("the player has the comment button for the published video and an open draft, and not for a published or closed draft", async ({
+test("the player has the write button for the published video and an open draft, and not for a published or closed draft", async ({
   page,
 }) => {
   let appUrl = "";
@@ -906,10 +906,10 @@ test("the player has the comment button for the published video and an open draf
     ALL_SOUNDS,
   );
   const cases = [
-    { path: VIDEO_PAGE, props: videoTypical, has: true },
-    { path: "/open", props: videoOfOpenDraft, has: true },
-    { path: "/published", props: videoOfPublishedDraft, has: false },
-    { path: "/closed", props: videoOfClosedDraft, has: false },
+    { path: VIDEO_PAGE, props: videoTypical, name: "New issue" },
+    { path: "/open", props: videoOfOpenDraft, name: "Comment" },
+    { path: "/published", props: videoOfPublishedDraft, name: null },
+    { path: "/closed", props: videoOfClosedDraft, name: null },
   ];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -920,10 +920,12 @@ test("the player has the comment button for the published video and an open draf
   );
   appUrl = server.url;
   const player = page.frameLocator("main iframe");
-  for (const { path, has } of cases) {
+  for (const { path, name } of cases) {
     await page.goto(new URL(path, server.url).href);
     await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-    await expect(player.locator("button.comment")).toBeVisible({ visible: has });
+    const button = player.locator("button.write");
+    await expect(button).toBeVisible({ visible: name != null });
+    if (name != null) await expect(button).toHaveAccessibleName(name);
   }
 });
 
@@ -943,15 +945,15 @@ test("no action on the page of a video loads the player again", async ({ page })
   );
   const draft = `/projects/demo-videos/commit/${"a".repeat(40)}/videos/${VIDEO}`;
   const published = videoProps(media.url, videoTypical);
-  const commented = videoProps(media.url, videoComments);
+  const withIssue = videoProps(media.url, videoIssues);
   const ofDraft = videoProps(media.url, videoOfOpenDraft);
   await using server = await appServer(
     app,
     {
       [VIDEO_PAGE]: { component: "Video", props: published },
       [draft]: { component: "Video", props: ofDraft },
-      "/actions/comment/write": { component: "Video", props: answer(commented), url: VIDEO_PAGE },
-      "/actions/comment/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
+      "/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
+      "/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
       "/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
     },
     () => true,
@@ -982,10 +984,10 @@ test("no action on the page of a video loads the player again", async ({ page })
       parent.postMessage(sent, "*");
     }, message);
   const at = { chapterNumber: videoTypical.paragraphs[0]?.chapterNumber, number: videoTypical.paragraphs[0]?.number };
-  /** Presses the comment button of the player, and writes in the dialog `name` with the button `action`: first no
+  /** Presses the write button of the player, and writes in the dialog `name` with the button `action`: first no
    * text. */
   const write = async (name: string, field: string, action: string): Promise<void> => {
-    await says({ type: "aula-comment", at });
+    await says({ type: "aula-write", at });
     const dialog = page.getByRole("dialog", { name });
     await dialog.getByRole("textbox", { name: field }).fill(" ");
     await dialog.getByRole("button", { name: action }).click();
@@ -996,26 +998,26 @@ test("no action on the page of a video loads the player again", async ({ page })
   };
 
   await open(`${VIDEO_PAGE}?at=a-quiet-arrival.1`);
-  await write("New comment", "Comment", "Save");
+  await write("New issue", "What must change?", "Save");
   await same(1);
-  const comments = page.getByRole("region", { name: "Comments", exact: true });
-  await expect(comments.getByRole("heading", { name: `Chapter 2 · ${COMMENTED?.title ?? ""}` })).toBeVisible();
-  // Only code mode shows the id of a comment.
-  await expect(comments).not.toContainText("#");
-  await comments
+  const issues = page.getByRole("region", { name: "Issues", exact: true });
+  await expect(issues.getByRole("heading", { name: `Chapter 2 · ${WITH_ISSUE?.title ?? ""}` })).toBeVisible();
+  // Only code mode shows the id of an issue.
+  await expect(issues).not.toContainText("#");
+  await issues
     .getByRole("button", { name: /^Go to / })
     .first()
     .click();
   await expect(root).toHaveAttribute("data-last", /"aula-go"/);
   await same(1);
   // The times are those of the voice that the player told the page.
-  const timed = comments.getByRole("button", { name: /^Go to / }).first();
+  const timed = issues.getByRole("button", { name: /^Go to / }).first();
   expect(timeWith("aula/george")).not.toBe(timeWith("acme/zoey"));
   await expect(timed).toHaveAccessibleName(`Go to ${timeWith(PREBUILT)}`);
-  // The dialog of a new comment is beside the list, and its time changes too.
-  const place = { chapterNumber: COMMENTED?.chapterNumber, number: COMMENTED?.number };
-  await says({ type: "aula-comment", at: place });
-  const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
+  // The dialog of a new issue is beside the list, and its time changes too.
+  const place = { chapterNumber: WITH_ISSUE?.chapterNumber, number: WITH_ISSUE?.number };
+  await says({ type: "aula-write", at: place });
+  const writing = page.getByRole("dialog", { name: "New issue" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
     ["acme/zoey", timeWith("acme/zoey")],
     ["acme/maeve", "Ch. 2"],
@@ -1028,15 +1030,15 @@ test("no action on the page of a video loads the player again", async ({ page })
   await page.keyboard.press("Escape");
   await expect(writing).toHaveCount(0);
   await same(1);
-  await comments.getByRole("button", { name: "Close", exact: true }).first().click();
-  const closing = page.getByRole("dialog", { name: "Close this comment" });
+  await issues.getByRole("button", { name: "Close", exact: true }).first().click();
+  const closing = page.getByRole("dialog", { name: "Close this issue" });
   await closing.getByRole("textbox").fill(" ");
-  await closing.getByRole("button", { name: "Close comment" }).click();
+  await closing.getByRole("button", { name: "Close issue" }).click();
   await expect(closing).toContainText("Write a text.");
   await closing.getByRole("textbox").fill("The next chapter says it.");
-  await closing.getByRole("button", { name: "Close comment" }).click();
+  await closing.getByRole("button", { name: "Close issue" }).click();
   await expect(closing).toHaveCount(0);
-  await expect(comments).toContainText("No open comment");
+  await expect(issues).toContainText("No open issue");
   await same(1);
 
   // The profile menu stays open after a choice of the mode.
@@ -1344,18 +1346,18 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   );
   const late = () => ({ ...watched(media.url), paragraphs: [LATE] });
   const { card, takeMessage, setTheme } = await openChat(page, media.url, late, true);
-  const text = card.getByRole("textbox", { name: "Comment" });
-  const comment = async () => {
+  const text = card.getByRole("textbox", { name: "What must change?" });
+  const writes = async () => {
     await card
       .frameLocator("article iframe")
       .locator("html")
       .evaluate(() => {
         parent.postMessage({ type: "aula-narrator", narrator: "aula/george" }, "*");
-        parent.postMessage({ type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
+        parent.postMessage({ type: "aula-write", at: { chapterNumber: 1, number: 1 } }, "*");
       });
     await expect(card.getByRole("button", { name: "0:03, show the sentence" })).toBeVisible();
   };
-  await comment();
+  await writes();
   await text.fill("The first text.");
   await card.getByRole("button", { name: "Send to the chat" }).click();
   await expect(card.getByRole("button", { name: "Send to the chat" })).toBeDisabled();
@@ -1363,7 +1365,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
   await expect(text).toHaveCount(0);
 
-  await comment();
+  await writes();
   await text.fill("The second text.");
   await takeMessage();
   // The card has the answer when its scheme is light.
@@ -1373,7 +1375,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await expect(card.getByRole("button", { name: "Send to the chat" })).toBeEnabled();
 });
 
-test("the card: the text box is as high as the row, shows the sentence on a press, and says that the chat has the comment", async ({
+test("the card: the text box is as high as the row, shows the sentence on a press, and says that the chat has the text", async ({
   page,
 }) => {
   await using media = await mediaServer(
@@ -1391,9 +1393,9 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     .locator("html")
     .evaluate(() => {
       parent.postMessage({ type: "aula-narrator", narrator: "aula/george" }, "*");
-      parent.postMessage({ type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
+      parent.postMessage({ type: "aula-write", at: { chapterNumber: 1, number: 1 } }, "*");
     });
-  const text = card.getByRole("textbox", { name: "Comment" });
+  const text = card.getByRole("textbox", { name: "What must change?" });
   await expect(text).toBeFocused();
   expect(await height()).toBe(closed);
   await expect(card.getByText("“It is late.”")).toBeHidden();

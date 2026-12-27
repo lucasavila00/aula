@@ -63,9 +63,9 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         | Action::ThreadClosed(on)
         | Action::ThreadReopened(on)
         | Action::ThreadArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
-        Action::CommentCreated(on)
-        | Action::CommentArchived(on)
-        | Action::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
+        Action::IssueCreated(on) | Action::IssueArchived(on) | Action::IssueClosed { on, .. } => {
+            (&on.project, Target::Video(&on.video))
+        }
         Action::NarrationUrlMade(_) | Action::NarrationUrlExpired(_) => return None,
     })
 }
@@ -124,15 +124,15 @@ fn text(action: &Action) -> String {
         Action::NarrationUrlExpired(OnNarrationUrl { name, .. }) => {
             format!("expired the narration URL {name}")
         }
-        Action::CommentCreated(OnVideo { video_title, project_name, .. }) => {
-            format!("commented on the video {video_title} in {project_name}")
+        Action::IssueCreated(OnVideo { video_title, project_name, .. }) => {
+            format!("wrote an issue on the video {video_title} in {project_name}")
         }
-        Action::CommentArchived(OnVideo { video_title, project_name, .. }) => {
-            format!("archived a comment on the video {video_title} in {project_name}")
+        Action::IssueArchived(OnVideo { video_title, project_name, .. }) => {
+            format!("archived an issue on the video {video_title} in {project_name}")
         }
-        Action::CommentClosed { on: OnVideo { video_title, project_name, .. }, closed_text } => {
+        Action::IssueClosed { on: OnVideo { video_title, project_name, .. }, closed_text } => {
             format!(
-                "closed a comment on the video {video_title} in {project_name}: \"{closed_text}\""
+                "closed an issue on the video {video_title} in {project_name}: \"{closed_text}\""
             )
         }
     }

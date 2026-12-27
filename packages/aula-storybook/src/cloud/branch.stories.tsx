@@ -2,8 +2,8 @@
 // install (real.ts); DerivedPassed is the same draft before Publish (8 commits). The other stories (fixtures.ts, with code mode on) are the states that the
 // live install does not have: no video, long names, a refused Publish, and each case of the
 // changes section. The stories of builds.ts have the states of the build. The page opens on the Changes tab; most stories click the Videos tab. The Design
-// stories are the frames of the design of #2410. The stories of the comments have the draft of the happy
-// path: five comments on the draft, and two on the published video.
+// stories are the frames of the design of #2410. The stories of the comments and of the issues have the draft of the happy
+// path: five comments on the draft, and two issues on the published video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -42,7 +42,7 @@ import {
   designMain,
   designSeveral,
 } from "./fixtures.ts";
-import { draft, draftInReview, draftNoComment, draftTenComments, published } from "../happy-path/data.ts";
+import { draft, draftInReview, draftNoComment, draftTenIssues, published } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftPassed, realDraftPublished } from "./real.ts";
 
@@ -109,7 +109,7 @@ export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
-/** Shows the tab Commits or Builds of code mode. */
+/** Shows a tab. */
 const showTab =
   (name: RegExp): NonNullable<Story["play"]> =>
   async ({ canvas, userEvent }) => {
@@ -132,7 +132,7 @@ const pressInComments =
     const [button] = context.canvas.getAllByRole("button", { name });
     if (button != null) await context.userEvent.click(button);
   };
-/** Two open comments on the draft, which stop the publish, and two on the published video. */
+/** Two open comments on the draft, which stop the publish. */
 export const Comments: Story = { args: draftInReview, play: showComments };
 export const CommentsWithClosed: Story = { args: draftInReview, play: showClosed };
 export const CommentsCodeMode: Story = {
@@ -141,7 +141,11 @@ export const CommentsCodeMode: Story = {
 };
 /** Each comment on the draft is closed: the publish can start. */
 export const CommentsReady: Story = { args: draft, play: showComments };
-export const TenComments: Story = { args: draftTenComments, play: showComments };
+/** The tab Issues: those that the draft closes, then those whose sentence it changes. */
+export const Issues: Story = { args: draft, play: showTab(/^Issues/) };
+export const TenIssues: Story = { args: draftTenIssues, play: showTab(/^Issues/) };
+export const IssuesOfPublished: Story = { args: published, play: showTab(/^Issues/) };
+export const NoIssue: Story = { args: draftNoComment, play: showTab(/^Issues/) };
 /** Nobody writes on a published draft. The agent took one comment back. */
 export const CommentsOfPublished: Story = { args: published, play: showComments };
 export const CommentsOfPublishedWithClosed: Story = { args: published, play: showClosed };

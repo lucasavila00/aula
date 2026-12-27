@@ -1,5 +1,5 @@
-// The dialog of the comment button on a published video: a comment on a paragraph of the video. The dialog
-// leaves the video free. The arrows move the video too: the person sees the picture that the comment is about.
+// The dialog of the button **New issue** on a published video: an issue on a paragraph of the video. The dialog
+// leaves the video free. The arrows move the video too: the person sees the picture that the issue is about.
 import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
@@ -11,9 +11,9 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { VideoProps } from "./generated/contract.ts";
 import { placeOf } from "./clock.ts";
 import { goTo } from "./player-messages.ts";
-import { type Field, ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
+import { type Field, ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 
-export function NewCommentDialog({
+export function NewIssueDialog({
   capabilities,
   video: { address, commit, video, paragraphs },
   narrator,
@@ -36,7 +36,7 @@ export function NewCommentDialog({
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const { url } = usePage();
-  const write = useAction(capabilities, "/actions/comment/write");
+  const write = useAction(capabilities, "/actions/issue/write");
   const paragraph = paragraphs[at];
   const move = (next: number) => (event: MouseEvent) => {
     const to = paragraphs[next];
@@ -46,8 +46,8 @@ export function NewCommentDialog({
   };
   return (
     <ReasonDialog
-      title="New comment"
-      label="Comment"
+      title="New issue"
+      label="What must change?"
       action="Save"
       pending={write.pending}
       besideVideo={field}
@@ -56,8 +56,8 @@ export function NewCommentDialog({
       onSend={(text, sent) => {
         if (paragraph == null) return;
         const { chapter, number } = paragraph;
-        const comment = { address, commit, video, chapter, number, text, back: url };
-        void write.submit(comment, { ...ONLY_COMMENTS, ...sent });
+        const issue = { address, commit, video, chapter, number, text, back: url };
+        void write.submit(issue, { ...ONLY_ISSUES, ...sent });
       }}
     >
       {paragraph != null && (

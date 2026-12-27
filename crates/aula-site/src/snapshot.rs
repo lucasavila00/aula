@@ -52,7 +52,7 @@ pub struct ParagraphDiff {
 /// The paragraphs of narration of `items`: the `say` items between two `paragraph` items, joined, are one
 /// paragraph. The `show`, `open` and `embed` items are not in the diff.
 ///
-/// The stored starts and the comments have the numbers of this count, and each player counts in the same way: it never
+/// The stored starts and the issues have the numbers of this count, and each player counts in the same way: it never
 /// changes ("The files of a build" of docs/contracts/build-play.md).
 fn paragraphs_of(items: &[SnapshotItem]) -> Vec<String> {
     let mut paragraphs = vec![String::new()];

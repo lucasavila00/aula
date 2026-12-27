@@ -3,7 +3,7 @@
 | | The frontend server | The git + build server |
 | --- | --- | --- |
 | Crate | [`aula-cloud-bff`](../../crates/aula-cloud-bff) | [`aula-cloud-git-build`](../../crates/aula-cloud-git-build) |
-| What it has | The web app, the sign-in, MCP, the videos and the comments | The git repositories, the queue and the builds |
+| What it has | The web app, the sign-in, MCP, the videos, the issues and the comments | The git repositories, the queue and the builds |
 | Who reaches it | Browsers, git and agents | Only the frontend server |
 | Copies | One or more | One |
 | Volumes | None | `data` and `builds` |
@@ -22,7 +22,7 @@ A retry is only a row, which the queue reads. The frontend server calls the othe
 - Each call has a hash of all calls and their types ([`aula-cloud-s2s-contract`](../../crates/aula-cloud-s2s-contract)). The git + build server refuses another hash. A call that gets another meaning with the same types gets a new path, because the hash cannot see this.
 - **No server does a call again by itself.** The person or the agent does it.
 
-When the git + build server does not answer, the videos, the lists, the comments and the sign-in work. What needs git says "Try again after 30 seconds."
+When the git + build server does not answer, the videos, the lists, the issues, the comments and the sign-in work. What needs git says "Try again after 30 seconds."
 
 ## The check of each minute
 

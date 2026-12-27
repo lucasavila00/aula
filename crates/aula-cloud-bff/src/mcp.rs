@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_contract::{
-    BuildErrors, BuildState, BuildWarnings, Captions, Comment, DoneBy, DownloadState, DraftThreads,
-    FilePath, GIT, MCP, NarrationUrls, ProjectComments, Right, Visibility,
+    BuildErrors, BuildState, BuildWarnings, Captions, DoneBy, DownloadState, DraftThreads,
+    FilePath, GIT, Issue, MCP, NarrationUrls, ProjectIssues, Right, Visibility,
 };
 use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
@@ -41,10 +41,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::comments::{CommentText, Named, NewComment, paragraph, voice_of};
 use crate::exports::Options;
 use crate::git::remote;
 use crate::grants::{DOWNLOAD, download_url};
+use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
 use crate::levels::Allowed;
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
@@ -173,7 +173,7 @@ struct ExportInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct CommentsInput {
+struct IssuesInput {
     /// The address of the project, as list gives it.
     address: String,
     #[schemars(description = NARRATOR)]
@@ -188,9 +188,9 @@ struct FixesInput {
     address: String,
     /// The branch of the draft.
     branch: String,
-    /// The ids of all the comments that the draft fixes, as comments gives them. [] empties the list.
+    /// The ids of all the issues that the draft fixes, as issues gives them. [] empties the list.
     #[schemars(with = "Vec<String>")]
-    comments: BTreeSet<String>,
+    issues: BTreeSet<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -228,10 +228,10 @@ struct StartInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct WriteCommentInput {
+struct WriteIssueInput {
     /// The link of the published video, as list gives it on the line main.
     link: String,
-    /// What the person wants to say about the sentence.
+    /// What must change in the video, in the words of the person.
     text: String,
     /// Words of the sentence, as the narrator says them. Give sentence or seconds.
     sentence: Option<String>,
@@ -245,7 +245,7 @@ struct WriteCommentInput {
 struct ArchiveInput {
     /// The address of the project, as list gives it.
     address: String,
-    /// The id of the comment or of the thread, as write_comment, comments, start_thread or threads gives it.
+    /// The id of the issue or of the thread, as write_issue, issues, start_thread or threads gives it.
     id: String,
 }
 
@@ -300,12 +300,12 @@ impl ServerHandler for Tools {
             tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<BuildErrors>(),
             tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<BuildWarnings>(),
             tool::<ExportInput>("export", include_str!("mcp/export.txt")),
-            tool::<CommentsInput>("comments", include_str!("mcp/comments.txt")).with_output_schema::<ProjectComments>(),
+            tool::<IssuesInput>("issues", include_str!("mcp/issues.txt")).with_output_schema::<ProjectIssues>(),
             tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
             tool::<ThreadsInput>("threads", include_str!("mcp/threads.txt")).with_output_schema::<DraftThreads>(),
             tool::<AnswerInput>("answer", include_str!("mcp/answer.txt")),
             tool::<StartInput>("start_thread", include_str!("mcp/start_thread.txt")),
-            tool::<WriteCommentInput>("write_comment", include_str!("mcp/write_comment.txt")),
+            tool::<WriteIssueInput>("write_issue", include_str!("mcp/write_issue.txt")),
             tool::<ArchiveInput>("archive", include_str!("mcp/archive.txt")),
             tool::<MakeNarrationUrlInput>("make_narration_url", include_str!("mcp/make_narration_url.txt")),
             tool::<NarrationUrlsInput>("narration_urls", include_str!("mcp/narration_urls.txt")).with_output_schema::<NarrationUrls>(),
@@ -392,8 +392,8 @@ impl ServerHandler for Tools {
                 Ok(input) => self.export(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
-            "comments" => match read(input) {
-                Ok(input) => keep(self.comments(person, input).await, "comments", &mut data),
+            "issues" => match read(input) {
+                Ok(input) => keep(self.issues(person, input).await, "issues", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "fixes" => match read(input) {
@@ -412,8 +412,8 @@ impl ServerHandler for Tools {
                 Ok(input) => self.start_thread(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
-            "write_comment" => match read(input) {
-                Ok(input) => self.write_comment(person, input).await,
+            "write_issue" => match read(input) {
+                Ok(input) => self.write_issue(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "archive" => match read(input) {
@@ -585,7 +585,7 @@ impl Tools {
                 let (state, site) = self.commit(&project, &versions, head, true).await?;
                 let by = draft.pushed_by.as_deref().unwrap_or_default();
                 lines.push(format!("  {name} ({branch}) @{head}, pushed by {by}: {state}"));
-                lines.extend(self.comments_of_draft(&project, &draft, site.as_ref()).await?);
+                lines.extend(self.issues_of_draft(&project, &draft, site.as_ref()).await?);
                 let open = open_threads(&server.store.database, &project.id, branch).await?;
                 if open > 0 {
                     let stop = if open == 1 { "stops" } else { "stop" };
@@ -905,24 +905,24 @@ impl Tools {
         })
     }
 
-    /// A page of the open comments of a project.
-    async fn comments(&self, person: &Person, input: CommentsInput) -> Answer<card::Told> {
+    /// A page of the open issues of a project.
+    async fn issues(&self, person: &Person, input: IssuesInput) -> Answer<card::Told> {
         let project = match self.readable(person, &input.address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
         let published = self.server.published(&project.id).await?;
         let site = published.as_ref().map(|published| &published.site);
-        let all = self.server.open_comments(&project.id, site, input.narrator.as_deref()).await?;
+        let all = self.server.open_issues(&project.id, site, input.narrator.as_deref()).await?;
         let (cursor, total) = (input.cursor.as_deref(), all.len());
-        let comments = page(cursor, COMMENTS_OF_PAGE, total, |range| {
+        let issues = page(cursor, ISSUES_OF_PAGE, total, |range| {
             all.into_iter().skip(range.start).take(range.len()).collect()
         });
-        let comments = match comments {
-            Ok(comments) => comments,
+        let issues = match issues {
+            Ok(issues) => issues,
             Err(reason) => return Ok(Err(reason)),
         };
-        let data = serde_json::to_value(ProjectComments { comments })?;
+        let data = serde_json::to_value(ProjectIssues { issues })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
@@ -956,22 +956,22 @@ impl Tools {
         }))
     }
 
-    /// Sets the list of the comments that a draft fixes.
+    /// Sets the list of the issues that a draft fixes.
     async fn fixes(&self, person: &Person, input: FixesInput) -> Answer {
-        let FixesInput { address, branch, comments } = &input;
+        let FixesInput { address, branch, issues } = &input;
         let refused = |reason: &str| Ok(Err(format!("fixes refused: {reason}")));
         let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
-        let draft = match self.server.set_fixes(&project, branch, comments).await? {
+        let draft = match self.server.set_fixes(&project, branch, issues).await? {
             Ok(draft) => draft,
             Err(why) => return refused(&why),
         };
-        let count = plural(comments.len(), "comment", "comments");
+        let count = plural(issues.len(), "issue", "issues");
         let mut lines = vec![format!("The draft {branch} fixes {count}.")];
         let site = self.server.site_of(&project.id, draft.head.as_str()).await?;
-        lines.extend(self.comments_of_draft(&project, &draft, site.as_ref()).await?);
+        lines.extend(self.issues_of_draft(&project, &draft, site.as_ref()).await?);
         Ok(Ok(lines.join("\n")))
     }
 
@@ -1009,7 +1009,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("answer refused: {reason}"))),
         };
-        let text = match CommentText::parse(text, NO_MESSAGE) {
+        let text = match WrittenText::parse(text, NO_MESSAGE) {
             Ok(text) => text,
             Err(why) => return Ok(Err(format!("answer refused: {why}"))),
         };
@@ -1032,7 +1032,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("start_thread refused: {reason}"))),
         };
-        let text = match CommentText::parse(text, NO_MESSAGE) {
+        let text = match WrittenText::parse(text, NO_MESSAGE) {
             Ok(text) => text,
             Err(why) => return Ok(Err(format!("start_thread refused: {why}"))),
         };
@@ -1046,10 +1046,10 @@ impl Tools {
         })
     }
 
-    /// Writes a comment on a paragraph of the published video for the person.
-    async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
-        let WriteCommentInput { link, text, sentence: words, seconds, narrator } = &input;
-        let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
+    /// Writes an issue on a paragraph of the published video for the person.
+    async fn write_issue(&self, person: &Person, input: WriteIssueInput) -> Answer {
+        let WriteIssueInput { link, text, sentence: words, seconds, narrator } = &input;
+        let refused = |why: &str| Ok(Err(format!("write_issue refused: {why}")));
         let VideoAt { project, commit, video, .. } =
             match card::linked(&self.server, person, link).await? {
                 Ok(at) => at,
@@ -1069,7 +1069,7 @@ impl Tools {
             (None, Some(at)) => Named::At(at),
             _ => return refused("give sentence or seconds, one of the two"),
         };
-        let text = match CommentText::parse(text, "a comment needs a text") {
+        let text = match WrittenText::parse(text, "an issue needs a text") {
             Ok(text) => text,
             Err(why) => return refused(why),
         };
@@ -1089,10 +1089,10 @@ impl Tools {
             Err(why) => return refused(&why),
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let comment = NewComment { commit: &commit, chapter, number, text: &text, by };
-        let id = self.server.write_comment(&project, found, comment).await?;
+        let issue = NewIssue { commit: &commit, chapter, number, text: &text, by };
+        let id = self.server.write_issue(&project, found, issue).await?;
         let id = id.ok_or("the published version changed")?;
-        Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))
+        Ok(Ok(format!("Wrote the issue {id}. With the voice {voice}, the sentence is at {said}")))
     }
 
     /// Archives what the agent wrote.
@@ -1126,23 +1126,23 @@ impl Tools {
         Ok(project.map_err(|closed| closed.why(address)))
     }
 
-    /// The comments that an open draft fixes, and the warning of those whose paragraph it removes.
-    async fn comments_of_draft(
+    /// The issues that an open draft fixes, and the warning of those whose paragraph it removes.
+    async fn issues_of_draft(
         &self,
         project: &Project,
         draft: &DraftRow,
         site: Option<&SiteFile>,
     ) -> Result<Vec<String>, Failure> {
         let branch = draft.branch.as_str();
-        let line = |Comment { id, person, text, .. }: &Comment| format!("{id} {person}: {text:?}");
+        let line = |Issue { id, person, text, .. }: &Issue| format!("{id} {person}: {text:?}");
         let fixes = self.server.fixes(&project.id, branch).await?;
         let mut lines: Vec<_> =
-            fixes.iter().map(|comment| format!("    fixes {}", line(comment))).collect();
-        for comment in self.server.removed_comments(project, branch, site).await? {
+            fixes.iter().map(|issue| format!("    fixes {}", line(issue))).collect();
+        for issue in self.server.removed_issues(project, branch, site).await? {
             lines.push(format!(
-                "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
-                line(&comment),
-                comment.paragraph,
+                "    warning: this draft removes a sentence that has an open issue\n      {}\n      the sentence was: {:?}",
+                line(&issue),
+                issue.paragraph,
             ));
         }
         Ok(lines)
@@ -1310,8 +1310,8 @@ fn warnings_line(build: &Build, draft: bool) -> String {
 /// The most errors of an answer of the tool `errors`, and the most warnings of one of the tool `warnings`.
 const FINDINGS_OF_PAGE: usize = 50;
 
-/// The most comments of an answer of the tool `comments`.
-const COMMENTS_OF_PAGE: usize = 50;
+/// The most issues of an answer of the tool `issues`.
+const ISSUES_OF_PAGE: usize = 50;
 
 /// The most threads of an answer of the tool `threads`.
 const THREADS_OF_PAGE: usize = 50;

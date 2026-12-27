@@ -17,8 +17,8 @@ import {
   projectPublic,
   projectTypicalWriter,
 } from "./fixtures.ts";
-import { projectLostComments } from "../happy-path/data.ts";
-import { done, PageStory, storyCapabilities } from "./inertia.tsx";
+import { projectLostIssues } from "../happy-path/data.ts";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Project",
@@ -50,13 +50,5 @@ export const ListedShareOpen: Story = {
   },
 };
 
-/** The warning of a comment that lost its paragraph, and a comment whose video was deleted. */
-export const LostComments: Story = { args: projectLostComments };
-/** The closed comments of the deleted videos too. */
-export const ClosedCommentsOfDeletedVideos: Story = {
-  args: projectLostComments,
-  render: (args) => <PageStory component={Project} name="Project" props={args} post={done} />,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Show 1 closed" }));
-  },
-};
+/** The warning of an issue that lost its sentence. */
+export const LostIssues: Story = { args: projectLostIssues };

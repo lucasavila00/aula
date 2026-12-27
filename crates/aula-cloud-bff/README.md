@@ -3,7 +3,7 @@
 <!-- cargo-rdme start -->
 
 The frontend server of aula-cloud: the web app, the sign-in, the OAuth server of the MCP clients, MCP, the videos and
-the comments. `docs/adr/46-cloud-server.md` has its design.
+the issues. `docs/adr/46-cloud-server.md` has its design.
 
 It is a separate crate from the git + build server (`crates/aula-cloud-git-build`) because an install can have more
 than one copy of this one: it has no volume, and all that the copies share is in Postgres and in the bucket. The
@@ -59,12 +59,12 @@ project, a draft, Publish, Retry, Stop and Restart. Publish makes no build: the 
 project, with its link id, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
 another site.
 
-`src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
+`src/issues.rs` has the issues on the videos, and the list of the issues that a draft fixes.
 
 `src/threads.rs` has the threads of a draft: what a person writes about it before the publish. An open
 thread stops the publish. A message and a publish lock the row of the project, so a thread is never lost.
 
-`src/undo.rs` lets an agent archive a comment or a thread that it wrote, and nothing of a person.
+`src/undo.rs` lets an agent archive an issue or a thread that it wrote, and nothing of a person.
 
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
 chat. `src/limits.rs` counts the calls of the tools.

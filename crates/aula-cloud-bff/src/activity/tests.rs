@@ -75,16 +75,16 @@ fn a_stored_action_never_changes() {
             "moved a build of the draft Fix the intro in Finance course to the top of the queue",
         ),
         (
-            r#"{"kind":"commentCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
-            "commented on the video Bonds in Finance course",
+            r#"{"kind":"issueCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c"}"#,
+            "wrote an issue on the video Bonds in Finance course",
         ),
         (
-            r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c","closedText":"The new version says 110."}"#,
-            r#"closed a comment on the video Bonds in Finance course: "The new version says 110.""#,
+            r#"{"kind":"issueClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c","closedText":"The new version says 110."}"#,
+            r#"closed an issue on the video Bonds in Finance course: "The new version says 110.""#,
         ),
         (
-            r#"{"kind":"commentArchived","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
-            "archived a comment on the video Bonds in Finance course",
+            r#"{"kind":"issueArchived","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c"}"#,
+            "archived an issue on the video Bonds in Finance course",
         ),
         (
             r#"{"kind":"threadStarted","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,

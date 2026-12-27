@@ -904,16 +904,26 @@ pub struct Start {
     /// The video: `player` of its [`PlayFile`]. The host does not read it.
     #[ts(as = "PlayerVideo")]
     pub player: Value,
-    /// True: the page takes a comment on the video. The player shows the comment button, and says where the video pauses.
-    /// Only the lite player reads it.
+    /// What a person can write on the video. The player shows the write button for it, and says where the video pauses.
+    /// None: it does neither. Only the lite player reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub comment: Option<bool>,
+    pub takes: Option<Writing>,
     /// True: the player fills its frame. Else it has the layout of a page, with a margin around it. Only the lite player
     /// reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub fills: Option<bool>,
+}
+
+/// What a person writes on a video with the write button of the player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Writing {
+    /// An issue: it asks for a change of a published video.
+    Issue,
+    /// A comment on a draft.
+    Comment,
 }
 
 /// A message of a player to the page that shows it in a frame.
@@ -925,15 +935,15 @@ pub enum PlayerMessage {
         /// The name of the file, with no folder: its URL can have a token.
         file: String,
     },
-    /// A person pressed the comment button. The player stopped and left full screen.
-    AulaComment {
+    /// A person pressed the write button. The player stopped and left full screen.
+    AulaWrite {
         /// The paragraph of the position: the last one that starts at or before it. Before the first paragraph of the
         /// video, it is the first one.
         at: Paragraph,
     },
     /// The video paused. Only the lite player sends it.
     AulaPaused {
-        /// The paragraph of the position, as in `AulaComment`.
+        /// The paragraph of the position, as in `AulaWrite`.
         at: Paragraph,
     },
     /// The player has this voice now. It sends this when a video opens, and when the person changes the voice.
@@ -980,8 +990,11 @@ pub enum PageMessage {
         /// The paragraph.
         at: Paragraph,
     },
-    /// The page takes a comment on the video: the player shows the comment button. Without this message, it has none.
-    AulaTakesComment,
+    /// A person can write on the video: the player shows the write button. Without this message, it has none.
+    AulaTakes {
+        /// What the person writes.
+        what: Writing,
+    },
 }
 
 /// The player of a version of aula: `aula player` writes it as [`PLAYER_LIST`], next to the files.

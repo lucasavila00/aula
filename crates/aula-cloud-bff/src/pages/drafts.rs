@@ -28,7 +28,7 @@ use super::view::{
 };
 use crate::answer::Failure;
 use crate::builds::{errors, retries};
-use crate::comments::{DraftSaid, takes};
+use crate::issues::{DraftSaid, takes};
 use crate::paging::page;
 use crate::server::Server;
 
@@ -166,7 +166,7 @@ pub async fn draft_page(
         site,
         before,
     };
-    let comments = server.draft_comments(&project, &of, None).await?;
+    let issues = server.draft_issues(&project, &of, None).await?;
     // The commits of a published draft are in its version.
     let repository = id.repository().clone();
     let squashed = match version {
@@ -177,7 +177,7 @@ pub async fn draft_page(
     };
     let threads = server.threads(id, branch).await?;
     let open_threads = threads.iter().filter(|thread| thread.open).count();
-    let takes_comment = takes(&project, Some(&draft)).writes();
+    let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
     let (commits, mut listed_builds) =
@@ -208,7 +208,7 @@ pub async fn draft_page(
         changes,
         base,
         code_changes,
-        comments,
+        issues,
         threads,
         takes_comment,
         not_publishable,
