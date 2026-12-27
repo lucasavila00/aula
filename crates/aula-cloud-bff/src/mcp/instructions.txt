@@ -27,7 +27,7 @@ What a project must have. The build runs npm ci, then aula build, at the top of 
 
 The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host, or a script that downloads a file, fails the build.
 
-A video file. When the person asks for an MP4 file of a video, call export, and give the person the link in the chat when the file is ready. It needs no clone of the project, and the person does not open the app.
+A video file. When the person asks for an MP4 file of a video, up to 1080p, call export, and give the person the link in the chat when the file is ready. It needs no clone of the project, and the person does not open the app.
 
 The links of the videos:
 - {app}/projects/<address>/commit/<commit>/videos/<video> plays the build of one commit. It is not published, and a person signs in to open it.

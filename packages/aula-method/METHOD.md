@@ -162,7 +162,26 @@ Another static file server works too, if it answers range requests: a `--prebuil
 
 The person watches the video, and approves it or asks for changes. A change goes to the step that it rejects (refer to [The cost of rework](#the-cost-of-rework)). The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
 
-**Share, only when the person asks**: run `aula export <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. The file can have only the voice of aula. When the video has another narrator, ask the person: they can take the link of aula-cloud, or a file with the voice of aula (`--narrator`, refer to [export](reference/cli.md#export)). Do not use `export` to check the video yourself: the person who watches is the check of the narration and the whole video.
+### Share
+
+Make a file only when the person asks for one. An MP4 file plays in browsers, chat apps and video players.
+
+| The file | How to make it |
+| --- | --- |
+| A video on aula-cloud, up to 1080p and 60 fps | Call the MCP tool `export` of aula-cloud. When the file is ready, give its link to the person in the chat. The link needs no sign-in and works for 15 minutes: call `export` again with the id for a new one. The file is also on the page **Downloads** of the project, for 7 days. |
+| A video on aula-cloud, in 1440p or 4K or with an SRT file | Run `aula export <file.mp4>` with `--resolution 1440`, `--resolution 2160` or `--captions srt`, on a computer with sufficient power, for example a rented one. For a cloud voice, add `--speech-server <url>`. |
+| A video that is not on aula-cloud | Run `aula export <file.mp4>`. For a different size, add `--resolution`. |
+
+aula-cloud makes no larger file: its build server has the power for builds, not for 4K.
+
+The `<url>` for a cloud voice is a narration URL of aula-cloud. Only an admin of the install can make one:
+
+- The person is an admin: make the URL with the MCP tool `make_narration_url`.
+- The person is not an admin: stop, and tell them to ask an admin for a narration URL or for the file. There is no other way.
+
+Do not make a smaller file, or a file with a different voice, in place of the one that the person wants. Ask first. [export](reference/cli.md#export) has the options.
+
+Do not use an export to check the video yourself: the person who watches is the check of the narration and the whole video.
 
 ## Checks and findings
 
