@@ -115,7 +115,8 @@ export const KEY_ERROR = 0.102;
  * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
  * the same point of a recording that stores each step. `halfway` is the largest distance, in pixels, between a point
  * at half a frame and the middle of the same point at the two frames around it. A shape that code draws again has the kind `KEYS`: `keys` has
- * the key shapes of each such segment. `lights` has the light of each frame. */
+ * the key shapes of each such segment. `lights` has the light of each frame, and `bytes` is
+ * the size of the scene. */
 export async function sceneOf(
   move: (s: m.Scene) => void,
   host?: Host | null | undefined,
@@ -125,6 +126,7 @@ export async function sceneOf(
   error: number;
   halfway: number;
   lights: LightAt[];
+  bytes: number;
 }> {
   const project = await resolvedVideo(
     AulaVideo({
@@ -170,5 +172,12 @@ export async function sceneOf(
   }
   const segments = readScene(engine, file).layers.flatMap((l) => l.segments);
   const kinds = Object.entries(KIND).flatMap(([name, kind]) => (segments.some((s) => s.kind === kind) ? [name] : []));
-  return { kinds, keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])), error, halfway, lights };
+  return {
+    kinds,
+    keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])),
+    error,
+    halfway,
+    lights,
+    bytes: file.bytes.length,
+  };
 }
