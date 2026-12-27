@@ -79,7 +79,7 @@ BACKUP_S3_SECRET_ACCESS_KEY=the-password-of-the-backup
 /** The number that an app on a phone shows now for the secret `secret` of Keycloak. */
 function codeOf(secret: string): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const bits = [...secret.replaceAll(/\s/g, "")].map((one) => letters.indexOf(one).toString(2).padStart(5, "0"));
+  const bits = (secret.match(/[A-Z2-7]/g) ?? []).map((one) => letters.indexOf(one).toString(2).padStart(5, "0"));
   const bytes = bits.join("").match(/.{8}/g) ?? [];
   const time = Buffer.alloc(8);
   time.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
