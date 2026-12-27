@@ -22,8 +22,8 @@ test("each input changes the resolved video", async () => {
   expect(base.theme.picture.ink).not.toBe("#123456");
   expect(resolveVideo(video, { ...EN, language: "pt-BR" }).language).toBe("pt-BR");
   expect(
-    resolveVideo(video, { ...EN, projectTheme: { narration: { narrator: "phonon/maeve" } } }).theme.narration.narrator,
-  ).toBe("phonon/maeve");
+    resolveVideo(video, { ...EN, projectTheme: { narration: { narrator: "acme/maeve" } } }).theme.narration.narrator,
+  ).toBe("acme/maeve");
   expect(base.theme.narration.narrator).toBe("aula/george");
   expect(resolveVideo(video, { ...EN, projectTheme: { picture: { notice: "Draft" } } }).theme.picture.notice).toBe(
     "Draft",

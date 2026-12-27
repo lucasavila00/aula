@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use aula_command::{Command, CommandName};
-use aula_contract::{MissingSpeech, NarrationLanguage, SpeechKey, SpokenSentence};
+use aula_contract::{MissingSpeech, NarrationLanguage, SpeechKey, SpokenSentence, speech_hash};
 use aula_narration::speech::SentenceSpeech;
-use aula_narration::stored::{Cache, bytes, hash};
+use aula_narration::stored::{Cache, bytes};
 use aula_runtime::Folders;
 use aula_site::catalog::voice_files;
 use aula_site::text_models::text_model;
@@ -22,8 +22,9 @@ fn a_kept_sentence_is_not_made_again() {
     let (voice, language) = ("aula/george", NarrationLanguage::En);
     let missing = |text: &str| {
         let sentence = SpokenSentence { words: vec![text.to_owned()], plain: text.to_owned() };
-        let hash = hash(voice, language, &sentence).unwrap();
-        let key = SpeechKey { cache: 0, language, sentence, voice: voice.to_owned() };
+        let key =
+            SpeechKey { language, sentence, version: "1".to_owned(), voice: voice.to_owned() };
+        let hash = speech_hash(&key);
         MissingSpeech { hash, key }
     };
     let kept = missing("Hi.");

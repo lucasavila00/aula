@@ -30,7 +30,9 @@ let report = build(&install, commit, &work, |event| match event {
 })
 .await;
 let site = report.result?;
-let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
+// The server asks its speech server for its voices.
+let voices = [];
+let missing: Vec<_> = site.speech(&voices)?.into_iter().filter(|one| !stored(&one.hash)).collect();
 let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 let mut say = |line: &str| println!("  {line}");
 let folder = Work::new(tempfile::tempdir()?)?;
@@ -38,7 +40,7 @@ let stop = std::future::pending();
 narrate(&install, &site, &missing, &speech, &folder, stop, &mut say).await.result?;
 // The server keeps the files of `folder` in its store, also while `narrate` runs.
 let stored = |name: &str| File::open(Path::new("store").join(name));
-let mixed = mix(&install, &site, stored, &mut say).await.result?;
+let mixed = mix(&install, &site, &voices, stored, &mut say).await.result?;
 ```
 
 ### The steps

@@ -86,7 +86,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--narrator-url",
         value: Some("<url>"),
         choices: &[],
-        about: "narrate: the base URL of the narration service of the host",
+        about: "narrate: the base URL of the speech server of the host",
     },
     OptionRow {
         name: "--dry-run",
@@ -263,7 +263,7 @@ pub const COMMANDS: &[CommandRow] = &[
         ],
         options: &["--narrator-url"],
         summary: "Make the missing speech of a site.",
-        description: "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the host speech service. This command needs no project.",
+        description: "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the speech server of the host. This command needs no project.",
     },
     CommandRow {
         name: CommandName::Mix,

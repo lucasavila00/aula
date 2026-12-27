@@ -50,7 +50,7 @@ test("the weights URL is absolute: a later move of the page to the URL of a vide
   const document = page("https://example.org/site/", data(WEIGHTS, "en"));
   const read = pageData(document);
   // A click on a video puts its URL in the history: the base of a page with no `<base>` is that URL.
-  document.baseURI = "https://example.org/site/voice-phonon/";
+  document.baseURI = "https://example.org/site/voice-acme/";
   expect(read.live?.url).toBe("https://example.org/site/aula-assets/0123/aula-voice.avw");
   // A page that opens at the URL of a video has a `<base href>` at the site root: the same data.
   expect(pageData(page("https://example.org/site/", JSON.stringify(read)))).toEqual(read);

@@ -28,7 +28,9 @@
 //! })
 //! .await;
 //! let site = report.result?;
-//! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
+//! // The server asks its speech server for its voices.
+//! let voices = [];
+//! let missing: Vec<_> = site.speech(&voices)?.into_iter().filter(|one| !stored(&one.hash)).collect();
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 //! let mut say = |line: &str| println!("  {line}");
 //! let folder = Work::new(tempfile::tempdir()?)?;
@@ -36,7 +38,7 @@
 //! narrate(&install, &site, &missing, &speech, &folder, stop, &mut say).await.result?;
 //! // The server keeps the files of `folder` in its store, also while `narrate` runs.
 //! let stored = |name: &str| File::open(Path::new("store").join(name));
-//! let mixed = mix(&install, &site, stored, &mut say).await.result?;
+//! let mixed = mix(&install, &site, &voices, stored, &mut say).await.result?;
 //! # Ok(())
 //! # }
 //! ```
@@ -116,7 +118,9 @@ use std::fs::File;
 use std::io;
 use std::path::PathBuf;
 
-use aula_contract::{BuildBuilt, MissingSpeech, NarrationLanguage, PlayerList, VideoMix};
+use aula_contract::{
+    BuildBuilt, MissingSpeech, NarrationLanguage, PlayerList, ServerVoice, VideoMix,
+};
 use reqwest::Client;
 use url::Url;
 
@@ -175,16 +179,19 @@ pub struct Mixed {
 }
 
 impl Site {
-    /// Each cue of each video in each of its prebuilt voices, one time for each hash.
+    /// Each cue of each video in each of its prebuilt voices, one time for each hash. `voices` are those of the speech
+    /// server.
     ///
     /// # Errors
     ///
-    /// The metadata has a cue of a video that is not there.
-    pub fn speech(&self) -> Result<Vec<MissingSpeech>, Failure> {
-        let BuildBuilt { language, cache_numbers, videos, cues, .. } = &self.metadata;
+    /// The metadata has a cue of a video that is not there, or a voice that is not there.
+    pub fn speech(&self, voices: &[ServerVoice]) -> Result<Vec<MissingSpeech>, Failure> {
+        let BuildBuilt { language, versions, videos, cues, .. } = &self.metadata;
+        let mut versions = versions.clone();
+        versions.extend(voices.iter().map(|one| (one.voice.id.clone(), one.version.clone())));
         let voices = videos.iter().map(|video| (&*video.id, &*video.prebuilt_voices)).collect();
         let cues = cues.iter().map(|cue| (&*cue.video, &*cue.sentences));
-        aula_contract::site_speech(*language, cache_numbers, &voices, cues).map_err(Failure::failed)
+        aula_contract::site_speech(*language, &versions, &voices, cues).map_err(Failure::failed)
     }
 }
 
@@ -238,11 +245,12 @@ pub async fn player(site: &Site, folder: &Work, say: Say<'_>) -> Result<PlayerLi
     run::player(site, folder, say).await
 }
 
-/// Makes the speech `missing` of `site` with the speech service at `speech`. It writes the audio of each one in
+/// Makes the speech `missing` of `site` with the speech server at `speech`. It writes the audio of each one in
 /// `folder`, in a file with the name of its hash. The file is complete when it has this name, so the caller can keep it
 /// while this runs, and after a failure. `folder` is empty, and the code of the videos cannot write in it.
 ///
-/// The program asks `POST <speech>/speech?voice=<id>` for each sentence. `say` gets each line of the step.
+/// The program asks `POST <speech>/speech` for each sentence (`docs/contracts/speech-server.md`). `say` gets each line of
+/// the step.
 ///
 /// When `stop` ends, the program starts no other sentence and ends after those that it started: the report has a
 /// failure when a sentence is not made.
@@ -261,16 +269,18 @@ pub async fn narrate(
     steps.end(result)
 }
 
-/// Makes the final sound of each chapter of `site` by each of its prebuilt voices. `speech` gives the file of the speech
-/// with a name of `Site::speech`. Call it one time for a site. `say` gets each line of the step.
+/// Makes the final sound of each chapter of `site` by each of its prebuilt voices. `voices` are those of the speech
+/// server. `speech` gives the file of the speech with a name of `Site::speech`. Call it one time for a site. `say` gets
+/// each line of the step.
 pub async fn mix(
     install: &Install,
     site: &Site,
+    voices: &[ServerVoice],
     speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
     say: Say<'_>,
 ) -> Report<Mixed> {
     let mut steps = Steps::new(|_| ());
     steps.start(Step::AulaMix);
-    let result = run::mix(install, site, speech, say).await;
+    let result = run::mix(install, site, voices, speech, say).await;
     steps.end(result)
 }

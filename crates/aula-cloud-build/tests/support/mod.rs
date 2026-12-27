@@ -1,4 +1,4 @@
-//! A server with a small project, npm's registry, the CDN files and a speech service.
+//! A server with a small project, npm's registry, the CDN files and a speech server.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -10,10 +10,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Commit, Event, Install, Report, Site, Work, build};
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, ServerVoices, SpeechRequest};
 use axum::Router;
 use axum::extract::State;
-use axum::http::{Method, StatusCode, Uri};
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde_json::{Value, json};
@@ -30,7 +31,9 @@ pub struct Shared {
     /// The CDN files, in the asset cache.
     cdn: BTreeMap<String, PathBuf>,
     pub requests: Mutex<Vec<String>>,
-    /// The speech service does not speak the sentences that have this text, and gives this status. With no status, it
+    /// The voices of the speech server. With none, it gives no list.
+    pub voices: Mutex<Option<ServerVoices>>,
+    /// The speech server does not speak the sentences that have this text, and gives this status. With no status, it
     /// gives no answer until this changes.
     pub unspoken: watch::Sender<Option<(&'static str, Option<StatusCode>)>>,
 }
@@ -53,6 +56,19 @@ pub fn aula() -> PathBuf {
     let program = root().join("target/aula");
     assert!(program.exists(), "run `pnpm build:aula`");
     program
+}
+
+/// The voices of the speech server: one.
+pub fn voices() -> ServerVoices {
+    let voice = json!({ "id": "acme/zoey", "name": "Zoey", "gender": "female", "locale": "en-US",
+        "description": "A clear voice.", "version": "1" });
+    serde_json::from_value(json!({ "voices": [voice] })).unwrap()
+}
+
+/// The request for the speech of `text`, as `Shared` keeps it.
+pub fn asked(text: &str) -> String {
+    let body = SpeechRequest { voice: "acme/zoey".to_owned(), text: text.to_owned() };
+    format!("POST /speech {}", serde_json::to_string(&body).unwrap())
 }
 
 /// Puts `aula` in the folder `programs` of the programs, as an earlier build did.
@@ -113,7 +129,7 @@ export default AulaChapter({
 
 /// A project of one video.
 pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
-    let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"] } };"#;
+    let theme = r#"export default { narration: { narrator: "acme/zoey", prebuiltVoices: ["acme/zoey"] } };"#;
     [
         (
             "aula.json",
@@ -175,7 +191,11 @@ impl Server {
             let (key, sha256) = (cells.next().unwrap(), cells.next().unwrap());
             (format!("/{key}"), assets.join(sha256).join(Path::new(key).file_name().unwrap()))
         });
-        let shared = Arc::new(Shared { cdn: cdn.collect(), ..Shared::default() });
+        let shared = Arc::new(Shared {
+            cdn: cdn.collect(),
+            voices: Mutex::new(Some(voices())),
+            ..Shared::default()
+        });
         let app = serve(Arc::clone(&shared)).await;
         let temp = TempDir::new().unwrap();
         let programs = temp.path().join("programs");
@@ -337,10 +357,22 @@ async fn answer(
     State(shared): State<Arc<Shared>>,
     method: Method,
     uri: Uri,
+    headers: HeaderMap,
     body: String,
 ) -> (StatusCode, Vec<u8>) {
     shared.requests.lock().unwrap().push(format!("{method} {uri} {body}").trim().to_owned());
+    if uri.path() == "/voices" {
+        return match &*shared.voices.lock().unwrap() {
+            Some(voices) => (StatusCode::OK, serde_json::to_vec(voices).unwrap()),
+            None => (StatusCode::SERVICE_UNAVAILABLE, b"closed for today".to_vec()),
+        };
+    }
     if uri.path() == "/speech" {
+        // As a server that a web page cannot use.
+        if headers.get(CONTENT_TYPE).is_none_or(|kind| kind != "application/json") {
+            return (StatusCode::UNSUPPORTED_MEDIA_TYPE, Vec::new());
+        }
+        let SpeechRequest { text: body, .. } = serde_json::from_str(&body).unwrap();
         let mut unspoken = shared.unspoken.subscribe();
         let held = |now: &Option<(&str, Option<StatusCode>)>| {
             now.is_some_and(|(text, status)| status.is_none() && body.contains(text))

@@ -52,7 +52,7 @@ test("only a message of the origin of the web app counts, from the start of the 
 test("the player has a voice for the page when the video is known: the kept voice, or the initial one", () => {
   const { state } = reduce(started("en"), {
     type: "offer narrators",
-    offered: { voices: voices(["aula/george", "phonon/zoey"]), initial: "aula/george" },
+    offered: { voices: voices(["aula/george", "acme/zoey"]), initial: "aula/george" },
     narrator: { _tag: "video" },
   });
   const having = (settings: Partial<typeof state.settings>) => ({
@@ -60,5 +60,5 @@ test("the player has a voice for the page when the video is known: the kept voic
     settings: { ...state.settings, ...settings },
   });
   expect(shownVoice(state)).toBe("aula/george");
-  expect(shownVoice(having({ narrator: viewer("phonon/zoey") }))).toBe("phonon/zoey");
+  expect(shownVoice(having({ narrator: viewer("acme/zoey") }))).toBe("acme/zoey");
 });

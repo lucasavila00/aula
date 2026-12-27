@@ -77,7 +77,7 @@ async function settingsPage(
 }
 
 /** The voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "phonon/maeve", voices: voices(spokenBy("en")) };
+const MAEVE: Offered = { initial: "acme/maeve", voices: voices(spokenBy("en")) };
 
 /** The theme of a video with the default captions. */
 const THEME = {
@@ -263,7 +263,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
       type: "kept",
       settings: {
         ...page.ui.state.settings,
-        narrator: viewer("phonon/hugh"),
+        narrator: viewer("acme/hugh"),
         captions: viewer({ on: true, size: "small" }),
         speed: viewer(1),
       },
@@ -435,14 +435,14 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   shown(() => {
     page.send({
       type: "kept",
-      settings: { ...page.ui.state.settings, narrator: viewer("phonon/hugh") },
+      settings: { ...page.ui.state.settings, narrator: viewer("acme/hugh") },
     });
   });
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Hugh");
   shown(() => {
     page.send({
       type: "kept",
-      settings: { ...page.ui.state.settings, narrator: viewer("phonon/elodie-rose") },
+      settings: { ...page.ui.state.settings, narrator: viewer("acme/elodie-rose") },
     });
   });
   // The longest name: the full text is in the name and the tooltip of the row.
@@ -451,14 +451,14 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   shown(() => {
     page.send({
       type: "offer narrators",
-      offered: { initial: "aula/george", voices: voices(["aula/george", "phonon/zoey"]) },
+      offered: { initial: "aula/george", voices: voices(["aula/george", "acme/zoey"]) },
       narrator: VIDEO,
     });
   });
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · George");
 });
 
-test("the dialog lists 'Use initial', then British English with George first, then American English", async () => {
+test("the dialog lists 'Use initial', then British English with George first, then American English, then each other English", async () => {
   await settingsPage(memory(), MAEVE);
   const dialog = await openDialog("narrator");
   expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
@@ -466,17 +466,17 @@ test("the dialog lists 'Use initial', then British English with George first, th
   if (list == null) throw new Error("the dialog has no list");
   expect(voiceRows()[0]?.getAttribute("aria-label")).toBe("Use initial (Maeve)");
   const sections = [...list.querySelectorAll("section")];
-  expect(sections.map(heading)).toEqual(["British English", "American English"]);
+  expect(sections.map(heading)).toEqual(["British English", "American English", "Australian English"]);
   const first = sections[0]?.querySelector("button");
   expect(first?.getAttribute("aria-label")).toBe("George (male)");
   // Each voice has its name, its gender and its description.
   const maeve = voiceRow("Maeve (female)");
   const description = document.getElementById(maeve.getAttribute("aria-describedby") ?? "");
-  expect(description?.textContent).toMatch(/^A sparky, attentive British English/);
-  expect(maeve.dataset["voice"]).toBe("phonon/maeve");
-  expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
+  expect(description?.textContent).toBe("A sparky voice.");
+  expect(maeve.dataset["voice"]).toBe("acme/maeve");
+  expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("acme/hugh");
   // Each voice shows its id after its name; "Use initial" has no id.
-  expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) phonon/maeve");
+  expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) acme/maeve");
   expect(voiceRow("George (male)").querySelector(".voice-id")?.textContent).toBe(" aula/george");
   expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
   // Each voice of the video has its row, after "Use initial".
@@ -503,7 +503,7 @@ test("the row of the setting is the current one", async () => {
   shown(() => {
     page.send({
       type: "kept",
-      settings: { ...page.ui.state.settings, narrator: viewer("phonon/hugh") },
+      settings: { ...page.ui.state.settings, narrator: viewer("acme/hugh") },
     });
   });
   expect(currentVoices()).toEqual(["Hugh (male)"]);

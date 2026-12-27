@@ -1,4 +1,4 @@
-// A fake speech of a narration service, for the tests of `aula narrate`.
+// A fake speech of a speech server, for the tests of `aula narrate`.
 
 /** A WAV file of 16-bit mono PCM at 24 kHz: a tone of 60 ms for each character of `text`. */
 export function speechWav(text: string): Uint8Array<ArrayBuffer> {

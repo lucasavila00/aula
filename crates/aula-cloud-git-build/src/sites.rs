@@ -250,7 +250,7 @@ mod tests {
                     "id": "one", "title": title, "description": null, "chapters": 1,
                     "narrator": "nova", "prebuiltVoices": ["nova"],
                 }],
-                "language": "en", "cacheNumbers": {}, "cues": [],
+                "language": "en", "versions": {}, "cues": [],
                 "snapshot": { "aula": "1.9.0", "videos": [] },
             });
             let refused = check_titles(&serde_json::from_value(metadata).unwrap()).err();

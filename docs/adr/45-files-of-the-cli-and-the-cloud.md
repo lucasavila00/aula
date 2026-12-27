@@ -13,7 +13,7 @@ The projects of an install come from other people, and its server has the files 
 
 ## The speech server
 
-The code of a project cannot reach the speech server.
+The code of a project cannot reach the speech server: it has no authentication, and its provider can take money for each sentence.
 
 - `aula narrate` runs no code of a project. It gets the speech from a port that is open only while it runs.
 - `aula build` and `aula mix` run the code of the project, in the sandbox. This is why aula-cloud has one command for each step ([ADR 63](63-aula-build-and-aula-cloud-share-each-step.md)).

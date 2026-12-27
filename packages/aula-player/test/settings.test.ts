@@ -1,7 +1,7 @@
 import type { NarrationLanguage } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { CATALOG, spokenBy } from "./fixtures/catalog.ts";
+import { CATALOG, spokenBy, VOICES } from "./fixtures/catalog.ts";
 
 import {
   type Choice,
@@ -65,18 +65,18 @@ test("the narrator parser takes each prebuilt voice of the video, and ignores th
         value: viewer(narrator),
         kept: true,
       });
-  expect(read(SETTINGS.narrator, '{"narrator":"phonon/hugh","speed":2}').value).toEqual(viewer("phonon/hugh"));
+  expect(read(SETTINGS.narrator, '{"narrator":"acme/hugh","speed":2}').value).toEqual(viewer("acme/hugh"));
 });
 
-test("a narrator value that does not parse here, or an id that is not a voice of the catalog, is the video's value, and its key stays", () => {
+test("a narrator value that does not parse here, or an id that is not a voice of the video, is the video's value, and its key stays", () => {
   for (const text of [
     "{bad",
     "42",
-    '"phonon/hugh"',
+    '"acme/hugh"',
     "{}",
     '{"narrator":1}',
-    // An id that is not a voice of the catalog.
-    '{"narrator":"phonon/nobody"}',
+    // An id that is not a voice of the video.
+    '{"narrator":"acme/nobody"}',
   ])
     expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
@@ -84,7 +84,7 @@ test("a narrator value that does not parse here, or an id that is not a voice of
 test("a kept voice that does not speak the language of the project is the video's value, and its key stays (#1528)", () => {
   // The site of another language on the same origin kept it.
   for (const language of LANGUAGES)
-    for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !spokenBy(language).includes(id))) {
+    for (const narrator of VOICES.map((voice) => voice.id).filter((id) => !spokenBy(language).includes(id))) {
       const text = JSON.stringify({ narrator });
       expect({ language, ...readIn(SETTINGS.narrator, text, language) }).toEqual({
         language,
@@ -237,8 +237,8 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.entries.has(SETTINGS.captions.key)).toBe(false);
   writeSetting(store, SETTINGS.speed, viewer(1));
   expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
-  writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
-  expect(store.getItem(SETTINGS.narrator.key)).toBe('{"narrator":"phonon/hugh"}');
+  writeSetting(store, SETTINGS.narrator, viewer("acme/hugh"));
+  expect(store.getItem(SETTINGS.narrator.key)).toBe('{"narrator":"acme/hugh"}');
   writeSetting(store, SETTINGS.captionWords, viewer(true));
   expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
   writeSetting(store, SETTINGS.mode, viewer("dark"));
@@ -246,7 +246,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.captionColors, viewer("yellow-on-dark"));
   expect(store.getItem("aula.captions.colors")).toBe('{"colors":"yellow-on-dark"}');
   expect(readSettings(store, spokenBy("en"))).toEqual({
-    narrator: viewer("phonon/hugh"),
+    narrator: viewer("acme/hugh"),
     captions: VIDEO,
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
@@ -283,8 +283,8 @@ test("the video's value comes from the theme of the video: its captions (with th
   const theme = {
     captions: { on: false, size: "large", colors: "yellow-on-dark" },
   } as const;
-  expect(videoValues(theme, "dark", 0.5, CATALOG.mix, "phonon/maeve")).toEqual({
-    narrator: "phonon/maeve",
+  expect(videoValues(theme, "dark", 0.5, CATALOG.mix, "acme/maeve")).toEqual({
+    narrator: "acme/maeve",
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",
     captionWords: false,

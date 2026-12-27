@@ -446,7 +446,7 @@
         "col": 16
       },
       "stack": [],
-      "hint": "give a voice of en: aula/george, phonon/zoey, phonon/juniper, phonon/everly, phonon/harper, phonon/hadley, phonon/delia, phonon/easton, phonon/micah, phonon/trevor, phonon/russell, phonon/preston, phonon/miles, phonon/maeve, phonon/freya, phonon/pippa, phonon/elodie-rose, phonon/imogen, phonon/lottie, phonon/alfie, phonon/hugh, phonon/edwin, phonon/spencer, phonon/toby, phonon/teddy, phonon/bryony",
+      "hint": "give a voice of en, for example aula/george",
       "related": []
     }
   ],
