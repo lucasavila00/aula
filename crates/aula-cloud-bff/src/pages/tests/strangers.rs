@@ -596,7 +596,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         format!(
             "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
              <script id=\"aula-start\" type=\"application/json\">\
-             {{\"app\":\"http://app.test\",\"files\":\"http://app.test/acme/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}},\"fills\":true}}\
+             {{\"app\":\"http://app.test\",\"files\":\"http://app.test/acme/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}},\"fills\":true,\"page\":\"http://app.test/acme/v/{link_id}\"}}\
              </script><title>aula</title></head></html>"
         )
     );
