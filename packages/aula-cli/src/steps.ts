@@ -107,9 +107,7 @@ function loadedData(project: ResolvedVideo, host: Host, moduleGiven: Project["mo
     names: chapterNames(project),
     ambientMotions: ["off", ...project.chapters.map((chapter) => chapter.ambientMotion ?? "off")],
     chapters: project.chapters.flatMap((chapter, at) =>
-      project.unloaded.has(at + 1)
-        ? []
-        : [{ place: placeOf(chapter, host), module: moduleGiven(project.modules[at]) }],
+      project.unloaded.has(at + 1) ? [] : [{ place: placeOf(chapter, host), module: moduleGiven(project.modules[at]) }],
     ),
     text: videoText(project, [], host),
     findings: ownFindings(project, host),
@@ -185,7 +183,9 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     const errors = new Set<unknown>();
     return await Promise.all(
       (await Promise.all(loading)).map(async (project): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
-        const made = await settled(Promise.resolve().then(() => loadedData(project, host, capabilities.project.moduleOf)));
+        const made = await settled(
+          Promise.resolve().then(() => loadedData(project, host, capabilities.project.moduleOf)),
+        );
         if (made._tag === "Right") return made;
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(made.left)) return { _tag: "Left", left: [] };

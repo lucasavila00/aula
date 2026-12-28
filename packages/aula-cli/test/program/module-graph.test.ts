@@ -17,6 +17,10 @@ const timeline = (...sounds: string[]): string =>
 const chapterWith = (id: string, ...sounds: string[]): string =>
   `AulaChapter({ id: ${id}, heading: say\`One\`, metaphor: "a sound", ambientMotion: "off", ${timeline(...sounds)} })`;
 
+/** The module of the chapter `name`, which the function of `kit.ts` makes. */
+const madeBy = (name: string): string =>
+  `import { chapterOf } from "./kit.ts";\nimport sound from "./${name}.wav";\nexport default chapterOf("${name}", sound);\n`;
+
 /** A sound of the tone of `speechWav`, as loud as `loud`. All have one length. */
 function sound(loud: number): Uint8Array {
   const wav = speechWav("a tone");
@@ -34,8 +38,6 @@ test(
   "a function of another file makes a chapter, and a chapter is a copy of another one",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    const madeBy = (name: string): string =>
-      `import { chapterOf } from "./kit.ts";\nimport sound from "./${name}.wav";\nexport default chapterOf("${name}", sound);\n`;
     await using made = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
