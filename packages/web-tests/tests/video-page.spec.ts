@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
-import { type App, appServer, buildApp } from "../app-server.ts";
+import { type App, appServer } from "../app-server.ts";
 import { ALL_SOUNDS, mediaServer, VIDEO } from "../hosted-media.ts";
 import { test } from "../test.ts";
 
@@ -13,11 +13,6 @@ const { videoTypical }: { videoTypical: VideoProps } = await import(
   new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href
 );
 const PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
-
-test.beforeAll(async () => {
-  test.setTimeout(120_000);
-  await buildApp();
-});
 
 /** How much longer than the window the document of `page` is. */
 const longer = (page: Page): Promise<number> =>

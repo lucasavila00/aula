@@ -29,7 +29,7 @@ import type {
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { clockOf } from "../../aula-ui/src/clock.ts";
-import { type App, appServer, buildApp, CLIENT, FILE_MISSING } from "../app-server.ts";
+import { type App, appServer, CLIENT, FILE_MISSING } from "../app-server.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
@@ -141,11 +141,6 @@ const videoIssues: VideoProps = {
 
 /** The time of that issue with the voice `voice`. */
 const timeWith = (voice: string): string => clockOf(WITH_ISSUE?.starts[voice] ?? Number.NaN);
-
-test.beforeAll(async () => {
-  test.setTimeout(120_000);
-  await buildApp();
-});
 
 /** Counts the loads of the documents of `page` whose URL starts with `url()`. A redirect is one load. */
 function countLoads(page: Page, url: () => string): () => number {
@@ -1404,12 +1399,13 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
 });
 
 /** Opens Info of `player` and gives its text, then closes it. */
-async function infoOf(page: Page, player: FrameLocator): Promise<string> {
+async function infoOf(player: FrameLocator): Promise<string> {
   await press(player.locator("main .settings-button"), player);
   for (const item of ["advanced", "info"]) await player.locator(`#settings-menu [data-item=${item}]`).click();
   const info = player.getByRole("dialog", { name: "Info" });
+  await expect(info).toBeVisible();
   const text = (await info.getByRole("term").or(info.getByRole("definition")).allTextContents()).join(" ");
-  await page.keyboard.press("Escape");
+  await info.getByRole("button", { name: "Close" }).click();
   await expect(info).toBeHidden();
   return text;
 }
@@ -1426,7 +1422,7 @@ test("Info has the same facts in a card and on the page of a video, before and a
   const { card } = await openChat(page, media.url, () => watched(media.url));
   const lite = card.frameLocator("iframe");
   await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-  const facts = await infoOf(page, lite);
+  const facts = await infoOf(lite);
   expect(facts).toMatch(/^aula \d+\.\d+\.\d+ aula-voice \d+\.\d+\.\d+-george Commit [\da-f]{9}$/);
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -1438,10 +1434,10 @@ test("Info has the same facts in a card and on the page of a video, before and a
   const player = page.frameLocator("iframe");
   const main = player.locator("main");
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-  expect(await infoOf(page, player)).toBe(facts);
+  expect(await infoOf(player)).toBe(facts);
   await press(main.locator(".play"), player);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  expect(await infoOf(page, player)).toBe(facts);
+  expect(await infoOf(player)).toBe(facts);
 });
 
 test("the button Download of a video opens the dialog of its menu, and the prompt has the commit only when the video is not the published one", async ({

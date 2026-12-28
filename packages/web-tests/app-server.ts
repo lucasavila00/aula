@@ -1,12 +1,11 @@
 // A server of the web app of aula-cloud for the tests: only the Inertia protocol and the files of the web app, with
 // pages that the test gives (cloud-app.spec.ts, video-page.spec.ts). cloud.spec.ts tests the real server.
-import { execFile } from "node:child_process";
+// build-sites.ts builds the web app.
 import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { PAGE_STYLE } from "aula-engine/page-tokens";
 
@@ -15,11 +14,6 @@ import type { Has } from "./hosted-media.ts";
 import { fileHeaders, sendFile, siteServer } from "./site-server.ts";
 
 export const CLIENT = fileURLToPath(new URL("../aula-cloud-client/", import.meta.url));
-
-/** Builds the web app: the server gives its files. */
-export async function buildApp(): Promise<void> {
-  await promisify(execFile)("pnpm", ["--dir", CLIENT, "build"]);
-}
 
 /** The message of a player whose file did not load. */
 export const FILE_MISSING = { type: "aula-file-missing", file: "a.js" };

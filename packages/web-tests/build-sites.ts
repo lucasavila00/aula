@@ -7,9 +7,11 @@
 // music files from its own `aula-cdn/`, which `aula build` fills from the asset cache with the
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
-import { spawn } from "node:child_process";
+// The group `cloud-app` also reads the files of the web app of aula-cloud (app-server.ts), which it builds first.
+import { execFile, spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
@@ -85,6 +87,8 @@ const started = performance.now();
 const groups = selectedGroups(process.argv.slice(2));
 const needed = groups == null ? null : new Set([...groups].flatMap((group) => SITE_OF_GROUP[group] ?? []));
 const isNeeded = (site: Site) => needed == null || needed.has(site);
+if (groups == null || groups.has("cloud-app"))
+  await promisify(execFile)("pnpm", ["--dir", path.join(ROOT, "packages/aula-cloud-client"), "build"]);
 const statics = BUILDS.filter(([site]) => isNeeded(site)).map(async ([, project, args]) => {
   const reason = await aula(project, ["build", ...args]);
   return reason == null ? null : `${project}: aula build ${args.join(" ")}: ${reason}`;
