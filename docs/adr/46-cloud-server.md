@@ -78,16 +78,19 @@ During a deploy, frontend servers of two releases answer at the same time, and a
 
 ### The form of the stored JSON
 
-The files of the bucket have JSON that never changes. Before aula v1, change its type in place ([ADR 27](27-cloud-reset-before-v1.md)). From aula v1, a server must read what each earlier 1.x release wrote: add only a field that can be absent. [The contract](../contracts/stored-data.md#the-stored-json) says which types have this rule.
+The files of the bucket have JSON that never changes. Before aula v1, its type can change in place, with a [reset](27-cloud-reset-before-v1.md), when it costs too much work to read the old files. From aula v1, a server must read what each earlier 1.x release wrote: add only a field that can be absent. [The contract](../contracts/stored-data.md#the-stored-json) says which types have this rule.
 
 ## The migrations
 
-One SQL file, [`0001_tables.sql`](../../crates/aula-cloud-store/migrations/0001_tables.sql), has all the tables.
+The numbered SQL files in [`migrations/`](../../crates/aula-cloud-store/migrations) make the tables. A server runs the new files when it starts, each one in one transaction. When two servers start at the same time, the second one waits.
 
-| When | How the tables change |
-| --- | --- |
-| Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md): a server does not start on the tables of another text of the file. |
-| From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. |
+- **A change of the tables is a new numbered file, which keeps the data.** It goes only forward.
+- **A released file never changes.** A server does not start on a database that another text of a file made.
+
+Before aula v1, two more things are possible:
+
+- A change that is so big that it costs too much work to keep the data can need a [reset](27-cloud-reset-before-v1.md) instead.
+- Aula v1 starts with one file: the files before it become one again.
 
 ## Two changes at the same time
 

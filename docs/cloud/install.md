@@ -520,7 +520,7 @@ An object of the bucket never changes. The bucket deletes only [the MP4 files](#
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write two new names in the settings: that of the database (`databaseUrl`, in the two files) and that of the folder (`repositoriesFolderName`, in `aula-cloud-git-build.jsonc`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
+An update keeps the data. Before aula v1, a release with a big change can need a start with no data: its notes say it. Write two new names in the settings: that of the database (`databaseUrl`, in the two files) and that of the folder (`repositoriesFolderName`, in `aula-cloud-git-build.jsonc`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
@@ -549,7 +549,7 @@ docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
 Update the install first, then the projects: an install does not have the files of a version that is newer than it.
 
 1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
-2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
+2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). An update keeps the data. Until aula v1, a release with a big change can need [a start with no data](#start-with-no-data): its notes say it.
 3. Compare your two settings files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the two containers. Then start the new version with the commands of [the installation](#install-it), and the same volumes:
 
@@ -558,6 +558,6 @@ Update the install first, then the projects: an install does not have the files 
    docker rm aula-cloud-bff aula-cloud-git-build
    ```
 
-To go back to the old version, put back the backup. If you started the new version with new names, [write the old names](#start-with-no-data) again: you need no backup.
+To go back to the old version, put back the backup: the new version changed the tables of the database, and the old version does not start with them. If you started the new version with new names, [write the old names](#start-with-no-data) again: you need no backup.
 
 With Docker, the app does not answer during the change. A build that runs gets the state `stopped`, and its next build starts by itself in the new version.

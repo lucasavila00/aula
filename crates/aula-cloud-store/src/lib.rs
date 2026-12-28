@@ -24,7 +24,7 @@
 //!
 //! # Change a query or a table
 //!
-//! `migrations/0001_tables.sql` has the tables: `docs/adr/46-cloud-server.md`, "The migrations", says how to
+//! The files in `migrations/` make the tables: `docs/adr/46-cloud-server.md`, "The migrations", says how to
 //! change it. The build checks each query with the data in `.sqlx/` of its crate. After a change of a query or of the
 //! tables, write the data again, with `sqlx-cli` 0.9:
 //!
