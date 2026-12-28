@@ -3103,6 +3103,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const prompt = page.getByRole("dialog", { name: "Download video" });
     await page.goto(`${ORG}/projects/onboarding`);
     await page.getByRole("link", { name: videoCard("Your First Week") }).click();
+    await page.waitForURL(publishedOf("onboarding", "two-columns-short"));
     for (const commit of [null, firstWeek]) {
       if (commit != null) await page.goto(`${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`);
       const url = page.url();
