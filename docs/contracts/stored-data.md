@@ -277,16 +277,13 @@ The primary key is (`run`, `n`).
 
 ### `drafts`
 
-One row for each draft. A push and a close change the row right after git. When one of them could not, [the check of each minute](../adr/46-cloud-server.md#the-check-of-each-minute) does it. `head` and `closed_at` are a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). Only a new `head` changes `pushed_by` and `pushed_at`.
+One row for each draft. A push and a close change the row right after git. When one of them could not, [the check of each minute](../adr/46-cloud-server.md#the-check-of-each-minute) does it. `closed_at` is a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). The head of the draft is the commit of its newest row of [`revisions`](#revisions).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft that people read. The first one is the subject of the first commit of the draft. |
-| `head` | `TEXT` | No | The newest `<commit>` of the draft. |
-| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed that commit. When the push could not write the row, it is the person who had the email of the commit at the repair, or null when nobody had it. |
-| `pushed_at` | `TIMESTAMPTZ` | No | The time of the push of that commit. When the push could not write the row, it is the date of the commit. |
 | `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. A push makes it null. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the close. It is null when `closed_at` is null, and when the close could not write the row. |
 
@@ -297,6 +294,24 @@ The primary key is (`project`, `branch`). The state of a draft is the first of t
 | Published | A row of `versions` has the draft. |
 | Closed | `closed_at` is not null. |
 | Open | In each other case. |
+
+### `revisions`
+
+One row for each push to a draft that changed its head. The person sees it as "Revision 5". The transaction that writes the row of `drafts` writes it, so each draft has one or more. A row never changes, and a close or a publish removes no row.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `project` | `TEXT` | No | `<project>` |
+| `branch` | `TEXT`, foreign key of `drafts` with `project` | No | `<draft>` |
+| `number` | `BIGINT` | No | The number of the revision in its draft: 1, 2, 3 and so on, with no gap. |
+| `"commit"` | `TEXT` | No | The `<commit>` that was the head of the draft after the push. A push of many commits is one revision, of its newest commit. |
+| `subject` | `TEXT` | No | The first line of the message of that commit. |
+| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed it. When the push could not write the row, it is the person who had the email of the commit at the repair, or null when nobody had it. |
+| `pushed_at` | `TIMESTAMPTZ` | No | The time of the push. When the push could not write the row, it is the date of the commit. |
+
+The primary key is (`project`, `branch`, `number`). A commit is in one row of a draft only, so a push that git repeats, or that the check of each minute repairs, makes no second revision. When a push could not write its row and the next push comes before the repair, the two are one revision.
+
+The state of a revision is that of the [build](#builds) of its commit. No row has a copy of it. The view `newest_revisions` has the row with the highest number of each draft.
 
 ### `versions`
 
@@ -318,7 +333,7 @@ The primary key is (`project`, `number`). A commit and a draft are each in one r
 
 The site of a version is that of the build of its `source`. The page of a video for anyone, and each page of a person, read the site of the version with the highest number. While that version has the video, the files of the video in each earlier version stay open, so a person who watches during a publish can continue.
 
-From aula v1, `drafts` and `versions` get only new columns that can be absent.
+From aula v1, `drafts`, `revisions` and `versions` get only new columns that can be absent.
 
 ### `issues`
 

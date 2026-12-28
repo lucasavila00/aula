@@ -27,6 +27,7 @@ import type {
   RunLog,
   RunProps,
   RunsProps,
+  ShownRevision,
   VersionProps,
   VideosProps,
   VideoProps,
@@ -326,6 +327,12 @@ for (const deploys of [true, false]) {
   });
 }
 
+/** The page `draft`, with the state `check` of its newest revision. */
+const withCheck = (draft: BranchProps, check: BranchProps["newest"]["check"]): BranchProps => ({
+  ...draft,
+  newest: { ...draft.newest, check },
+});
+
 /** The code changes of the head `head` of a draft: one file with its name. */
 const changesAt = (head: string): BranchProps["codeChanges"] => ({
   files: [
@@ -345,7 +352,7 @@ test("a reload in the background that fails changes nothing on the page, and the
   page,
 }) => {
   const path = "/acme/projects/demo-videos/drafts/building";
-  let check: BranchProps["check"] = {
+  let check: BranchProps["newest"]["check"] = {
     state: "running",
     detail: { run: 455, place: null, warningCount: 0, step: null },
   };
@@ -357,7 +364,7 @@ test("a reload in the background that fails changes nothing on the page, and the
         component: "Branch",
         props: () => {
           polls += 1;
-          return { ...branchChangesCodeMode, check, commit, codeChanges: changesAt(commit) };
+          return { ...withCheck(branchChangesCodeMode, check), commit, codeChanges: changesAt(commit) };
         },
         once: () => ({ prop: "codeChanges", key: `code:${commit}` }),
       },
@@ -367,7 +374,7 @@ test("a reload in the background that fails changes nothing on the page, and the
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL(path, server.url).href);
-  const building = page.getByText("The videos of this draft are being prepared");
+  const building = page.getByText("Revision 2 is being prepared");
   await expect(building).toBeVisible();
   // The answers with the same head have no code changes, and the page keeps its own. A new head brings its changes.
   const diffOf = (head: string) => page.getByRole("main").getByText(`${head}.md`).first();
@@ -400,7 +407,7 @@ test("a reload in the background that fails changes nothing on the page, and the
   );
   await expect.poll(() => failures).toBe(2);
   await expect(building).toBeVisible();
-  check = branchChanges.check;
+  check = branchChanges.newest.check;
   await expect(building).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: branchChanges.name, exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -518,6 +525,52 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
   }
 });
 
+/** The page of the video of a draft that shows `revision`. */
+const atRevision = (revision: ShownRevision): VideoProps => {
+  const { bar } = videoOfOpenDraft;
+  return { ...videoOfOpenDraft, bar: { ...bar, draft: bar.draft && { ...bar.draft, revision } } };
+};
+
+test("the page of a video says that a newer revision of its draft came and is ready, and the video stays", async ({
+  page,
+}) => {
+  const [path, next] = ["/acme/projects/demo-videos/commit/1/videos/a", "/acme/projects/demo-videos/commit/2/videos/a"];
+  let revision: ShownRevision = { number: 1, newest: 1, state: "passed", ready: null };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [path]: { component: "Video", props: () => atRevision(revision) },
+      [next]: {
+        component: "Video",
+        props: () => atRevision({ number: 2, newest: 2, state: "passed", ready: null }),
+      },
+    },
+    () => true,
+  );
+  await page.clock.install();
+  await page.goto(new URL(path, server.url).href);
+  const status = page.getByRole("status").filter({ hasText: "Revision" });
+  await expect(status).toHaveText("Revision 1Newest");
+  const frame = page.locator("main iframe");
+  await frame.evaluate((element) => element.setAttribute("data-same", ""));
+  // A push comes, then its videos are ready. The page asks the server by itself.
+  const old = page.getByText("This is revision 1 of 2, not the newest.");
+  const watch = page.getByRole("link", { name: "Watch revision 2", exact: true });
+  revision = { number: 1, newest: 2, state: "running", ready: null };
+  await page.clock.runFor(10_000);
+  await expect(old).toBeVisible();
+  await expect(page.getByText("Revision 2 is being prepared")).toBeVisible();
+  await expect(watch).toHaveCount(0);
+  revision = { number: 1, newest: 2, state: "passed", ready: { number: 2, link: next } };
+  await page.clock.runFor(2000);
+  await expect(page.getByText("Revision 2 is ready")).toBeVisible();
+  await expect(frame).toHaveAttribute("data-same", "");
+  await expect(page).toHaveURL(new URL(path, server.url).href);
+  await watch.click();
+  await expect(page).toHaveURL(new URL(next, server.url).href);
+  await expect(status).toHaveText("Revision 2Newest");
+});
+
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
 test("with code mode off, no regular page has a word or a link of code mode", async ({ page }) => {
   const pages: Record<string, [component: string, props: object]> = {
@@ -537,18 +590,18 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "playlist-draft": ["Playlist", plain(playlistOfDraft)],
     video: ["Video", plain(videoIssues)],
     "video-draft": ["Video", plain(videoOfOpenDraft)],
+    "video-old-revision": ["Video", plain(atRevision({ number: 1, newest: 2, state: "failed", ready: null }))],
   };
   const detail = { run: 455, place: 3, warningCount: 2, step: "npm ci" };
   for (const state of ["queued", "running", "passed", "failed", "stopped", "refused"] as const) {
-    const build = { check: { state, detail }, retry: state === "stopped" || state === "refused" ? 455 : null };
-    pages[`draft-${state}`] = ["Branch", plainDraft({ ...branchChangesCodeMode, ...build })];
-    pages[`draft-closed-${state}`] = [
-      "Branch",
-      plainDraft({ ...branchChangesCodeMode, ...build, state: "closed", takesComment: false }),
-    ];
-    pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, ...build })];
+    const check = { state, detail };
+    const retry = state === "stopped" || state === "refused" ? 455 : null;
+    const draft = { ...withCheck(branchChangesCodeMode, check), retry };
+    pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
+    pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed", takesComment: false })];
+    pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
   }
-  pages["draft-none"] = ["Branch", plainDraft({ ...branchChangesCodeMode, check: null })];
+  pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChangesCodeMode, null))];
   const paths = Object.entries(pages).map(
     ([name, [component, props]]) => [`/acme/${name}`, { component, props: () => props }] as const,
   );
@@ -576,7 +629,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     const buttons = main.getByRole("button", { name: /^(Retry|Ask agent)$/ });
     // The server builds no closed draft, and it starts by itself a build that is not there.
     if (path.startsWith("/acme/draft-closed-") || path === "/acme/draft-none") await expect(buttons).toHaveCount(0);
-    if (path === "/acme/draft-none") await expect(main).toContainText("The videos of this draft wait for their turn.");
+    if (path === "/acme/draft-none") await expect(main).toContainText("Revision 2 waits for its turn.");
     if (/draft-(failed|stopped|refused)$/.test(path)) await expect(buttons).toHaveCount(1);
     const text = texts
       .join("\n")

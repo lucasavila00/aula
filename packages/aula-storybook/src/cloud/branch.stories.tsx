@@ -29,7 +29,10 @@ import {
   draftRefusedPlain,
   draftQueuedPlain,
   draftNotBuiltPlain,
+  draftArchivedPlain,
   draftClosedPlain,
+  draftManyRevisions,
+  draftManyRevisionsPlain,
   draftWarningsPlain,
   draftStopped,
   draftTooLong,
@@ -208,6 +211,13 @@ export const PlainQueued: Story = { args: draftQueuedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };
 /** The server starts the build by itself. */
 export const PlainNotBuilt: Story = { args: draftNotBuiltPlain };
+/** Nobody retries the build of a closed draft. */
 export const PlainClosed: Story = { args: draftClosedPlain };
+/** The tab Revisions: seven pushes. */
+export const PlainRevisions: Story = { args: draftManyRevisionsPlain, play: showTab(/^Revisions$/) };
+export const PlainRevisionsRunning: Story = { args: draftRunningPlain, play: showTab(/^Revisions$/) };
+export const PlainRevisionsClosed: Story = { args: draftClosedPlain, play: showTab(/^Revisions$/) };
+export const PlainRevisionsArchived: Story = { args: draftArchivedPlain, play: showTab(/^Revisions$/) };
+export const RevisionsCodeMode: Story = { args: draftManyRevisions, play: showTab(/^Revisions$/) };
 /** The warnings are only in code mode. */
 export const PlainWarnings: Story = { args: draftWarningsPlain };

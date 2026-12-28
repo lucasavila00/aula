@@ -62,20 +62,20 @@ impl GitBuild {
         one_at_a_time(&mut change, project).await?;
         let copied = self.copy_from_git(&mut change, project, branch, by).await?;
         change.commit().await?;
-        let (draft, new, subject) = match copied {
+        let (draft, new) = match copied {
             Copied::Nothing => return Ok(Followed::default()),
             Copied::Main(Ok(written)) => return Ok(Followed { written, ..Followed::default() }),
             Copied::Main(Err(why)) => {
                 return Ok(Followed { waits: Some(why), ..Followed::default() });
             }
-            Copied::Draft { row, new, subject } => (row, new, subject),
+            Copied::Draft { row, new } => (row, new),
         };
         let started = match self.store.unarchived_now(project).await? {
-            Some(project) => self.first_build(&project, &draft, &subject, new, by).await?,
+            Some(project) => self.first_build(&project, &draft, new, by).await?,
             None => Ok(None),
         };
         let (started, waits) = started.map_or_else(|why| (None, Some(why)), |run| (run, None));
-        Ok(Followed { draft: Some(draft), started, waits, ..Followed::default() })
+        Ok(Followed { draft: Some(*draft), started, waits, ..Followed::default() })
     }
 
     /// Does what follows a push. It gives what git shows to the agent that pushed: the build that started, and the

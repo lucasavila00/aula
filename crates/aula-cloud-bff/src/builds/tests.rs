@@ -1155,7 +1155,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     assert_eq!(json!([last["run"], last["place"], count(&project["runs"])]), json!([three, 2, 0]));
     install.sql("UPDATE people SET code_mode = TRUE").await;
     let draft = install.props("/acme/projects/finance/drafts/draft").await;
-    assert_eq!(draft["check"]["detail"]["place"], 2);
+    assert_eq!(draft["newest"]["check"]["detail"]["place"], 2);
 
     // The first one ends: it is in the list below, and the places move up.
     let first = install.run(RunId::of(one)).await;
@@ -1303,7 +1303,10 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
     let open = open.ok().unwrap();
     let open = &open.data["cards"][0];
-    assert_eq!(open["draft"], json!({ "name": "One", "state": "open" }));
+    assert_eq!(
+        open["draft"],
+        json!({ "name": "One", "state": "open", "revision": 1, "newest": 1, "ready": null })
+    );
     assert_eq!(open["page"], format!("{app}{DRAFT}"));
 
     // The player of an open draft and of a published video has the write button, not that of a published draft.
@@ -1387,11 +1390,15 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
-    let published = json!({ "name": "One", "state": "published" });
+    let published =
+        json!({ "name": "One", "state": "published", "revision": 1, "newest": 1, "ready": null });
     assert_eq!((&cards[0]["draft"], &cards[0]["version"]), (&published, &json!(1)));
     assert_eq!((&cards[0]["page"], &cards[1]["page"]), (&cards[0]["link"], &cards[1]["link"]));
     let text = shown["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(" (finance · version 1, draft draft · base none): "), "{text}");
+    assert!(
+        text.contains(" (finance · version 1, draft draft, revision 1, the newest · base none): "),
+        "{text}"
+    );
     assert!(text.contains(" (finance, published): "), "{text}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
     let part = |path: &str| {
@@ -1457,8 +1464,8 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
         server.store.builds_of(&project, commit).await.unwrap().len()
     };
     let not_built = |props: &Value| {
-        let check = props.get("check").unwrap_or(&props["commit"]["check"]);
-        assert_eq!(check, &json!(null));
+        let check = props.get("newest").unwrap_or(&props["commit"])["check"].clone();
+        assert_eq!(check, json!(null));
     };
 
     // Git has the push of Bruno, and its build gets no row.
@@ -1473,14 +1480,17 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let (_, listed) = install.tool("list", json!({})).await;
     let state = format!("@{commit}, pushed by bruno@acme.com: not built");
     assert!(listed.to_string().contains(&state), "{listed}");
-    // Nothing runs: the card has an error, the page of the video says why, and Publish refuses.
+    // The server starts the build by itself: the card and the page of the video wait, and Publish refuses.
     let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
     let (_, card) = install.tool("show", json!({ "links": [link] })).await;
     assert_eq!(card["structuredContent"]["cards"][0]["link"], link, "{card}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
-    assert_eq!(watched["structuredContent"], json!({ "state": "error" }));
+    assert_eq!(watched["structuredContent"], json!({ "state": "loading" }));
     let video = install.props(&format!("{of_commit}/videos/one")).await;
-    assert_eq!(video["message"], "the video is not ready: ask your agent to look at its draft");
+    assert_eq!(
+        video["message"],
+        "the video waits for its turn: open this link again in a few minutes"
+    );
     let publish =
         json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     let (_, page) = install.act("draft/publish", publish.clone()).await;
@@ -1498,7 +1508,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let waits = |check: &Value| {
         assert_eq!(check["state"], "queued");
     };
-    waits(&install.props(DRAFT).await["check"]);
+    waits(&install.props(DRAFT).await["newest"]["check"]);
     waits(&install.props(&of_commit).await["commit"]["check"]);
     install.free().await;
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
@@ -1514,7 +1524,10 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let by: String = sqlx::query_scalar(by).fetch_one(&server.store.database).await.unwrap();
     assert_eq!(by, "bruno");
     let draft = install.props(DRAFT).await;
-    assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
+    assert_eq!(
+        (&draft["name"], &draft["newest"]["check"]["state"]),
+        (&json!("One"), &json!("passed"))
+    );
 
     // The same for a publish.
     install.sql(BROKEN).await;
@@ -1538,7 +1551,8 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
 
     // A start with no change in git writes nothing: Postgres gives each row that it writes another `xmin`.
     let written = async || {
-        let rows = "SELECT xmin::TEXT FROM drafts UNION ALL SELECT xmin::TEXT FROM versions";
+        let rows = "SELECT xmin::TEXT FROM drafts UNION ALL SELECT xmin::TEXT FROM revisions
+                    UNION ALL SELECT xmin::TEXT FROM versions";
         let rows = sqlx::query_scalar::<_, String>(rows).fetch_all(&server.store.database);
         (rows.await.unwrap(), builds(&commit).await, builds(&main).await)
     };
@@ -1569,7 +1583,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories().join(bare)).unwrap();
     install
-        .sql("DELETE FROM versions; DELETE FROM tasks; DELETE FROM drafts; DELETE FROM activity")
+        .sql("DELETE FROM versions; DELETE FROM tasks; DELETE FROM revisions; DELETE FROM drafts; DELETE FROM activity")
         .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
@@ -1588,13 +1602,16 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     let mut install = Install::new(10).await;
     let git_build = install.git_build.clone();
     let row = async |install: &Install| {
-        let rows = "SELECT pushed_by, head, (SELECT COUNT(*) FROM builds) FROM drafts";
-        let rows = sqlx::query_as::<_, (String, String, i64)>(rows);
+        let rows = r#"SELECT pushed_by, "commit", number, (SELECT COUNT(*) FROM builds) FROM revisions
+                      ORDER BY number DESC"#;
+        let rows = sqlx::query_as::<_, (String, String, i64, i64)>(rows);
         rows.fetch_optional(&install.server.store.database).await.unwrap()
     };
     install.server.add_person("bruno", "bruno@acme.com").await;
 
-    let of = |person: &str, head: &str, builds| Some((person.to_owned(), head.to_owned(), builds));
+    // Each push has one revision and one build.
+    let of =
+        |person: &str, head: &str, count| Some((person.to_owned(), head.to_owned(), count, count));
 
     // A round during a push of Bruno sees a new head of the email of Ana. It leaves the head to the push.
     let start = git_build.follow_git(None).await.unwrap();

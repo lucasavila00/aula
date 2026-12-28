@@ -38,9 +38,11 @@ impl Server {
     pub async fn threads(&self, project: &ProjectId, branch: &str) -> Result<Vec<Thread>> {
         let rows = sqlx::query!(
             r#"SELECT thread, open AND archived_at IS NULL AS "open!",
-                 archived_at IS NOT NULL AS "archived!", people.email, platform, at, text, "commit", did
+                 archived_at IS NOT NULL AS "archived!", people.email, platform, at, text, did,
+                 revisions."commit", revisions.number AS revision
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread
                  JOIN people ON people.id = person
+                 JOIN revisions USING (project, branch, "commit")
                WHERE project = $1 AND branch = $2 ORDER BY draft_messages.id"#,
             project.key(),
             branch,
@@ -54,6 +56,7 @@ impl Server {
                 platform: platform(&row.platform),
                 time: iso(row.at),
                 text: row.text,
+                revision: row.revision,
                 commit: row.commit,
                 did: row.did.map(|did| match did.as_str() {
                     "close" => ThreadChange::Close,
@@ -94,7 +97,7 @@ impl Server {
         let Some((project, draft)) = project.as_ref().zip(draft) else {
             return refused("the project has no such draft".to_owned());
         };
-        let head = &draft.head;
+        let head = &draft.newest.commit;
         if let Takes::Nothing(why) = takes(project, Some(&draft)) {
             return refused(why.to_owned());
         }

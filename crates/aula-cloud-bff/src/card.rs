@@ -127,7 +127,7 @@ async fn takes_of(server: &Server, linked: &Linked) -> sqlx::Result<Option<Writi
     Ok(takes.filter(|writing| *writing != Writing::Issue || commit.is_none()))
 }
 
-/// Reads a link, or says why it is not one of a video. A link whose build runs or failed, or that has no build, is one:
+/// Reads a link, or says why it is not one of a video. A link whose build waits, runs or failed, or that has no build, is one:
 /// its card says so.
 async fn read(
     server: &Server,
@@ -146,6 +146,7 @@ async fn read(
         None => server.latest(id).await?.ok_or("a published video has no version")?.commit,
     };
     let builds = server.store.builds_of(id, of.as_str()).await?;
+    let mut branch = newest(&builds).map(|build| build.branch.clone());
     let state = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => {
             let passed =
@@ -157,9 +158,15 @@ async fn read(
             State::Ready { passed: Box::new(passed), paragraphs }
         }
         ShownBuild::Active(_) => State::Loading,
-        ShownBuild::Ended(_) | ShownBuild::None => State::Error,
+        ShownBuild::Ended(_) => State::Error,
+        ShownBuild::None => match server.draft_to_build(project, &of).await? {
+            Some(draft) => {
+                branch = Some(draft.branch);
+                State::Loading
+            }
+            None => State::Error,
+        },
     };
-    let branch = newest(&builds).map(|build| build.branch.clone());
     let link = format!("{}{}", server.settings.app_url.url, at.href);
     Ok(Ok(Linked { link, member, at, branch, state }))
 }
@@ -228,11 +235,28 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         if matches!(state, DraftState::Open) {
             page = server.draft_link(&project, &row.branch);
         }
-        draft = Some(CardDraft { name: row.name, state });
+        let shown = server.shown_revision(&project, &row.branch, commit.as_str(), |_, _| None);
+        if let Some(shown) = shown.await? {
+            draft = Some(CardDraft {
+                name: row.name,
+                state,
+                revision: shown.number,
+                newest: shown.newest,
+                ready: shown.ready.map(|ready| ready.number),
+            });
+        }
     }
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();
     states.extend(branch.iter().map(|branch| format!("draft {branch}")));
+    if let Some(CardDraft { revision, newest, ready, .. }) = &draft {
+        states.push(if revision == newest {
+            format!("revision {revision}, the newest")
+        } else {
+            format!("revision {revision} of {newest}, not the newest")
+        });
+        states.extend(ready.map(|ready| format!("revision {ready} is ready")));
+    }
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
     let base = base.commit().unwrap_or("none");
     let line = format!("{title} ({name}{mark} · {state} · base {base}): {link}");

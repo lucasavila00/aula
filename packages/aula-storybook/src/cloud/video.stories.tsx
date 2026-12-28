@@ -27,6 +27,7 @@ import {
   videoManyIssues,
   videoNoIssue,
   videoOfDraft,
+  videoOfOldRevision,
 } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextParagraph, openWriting, VideoPage } from "../happy-path/video-page.tsx";
@@ -90,6 +91,11 @@ export const WentToParagraph = withVideo(videoManyIssues, {
 /** The lists below the video of a draft: the comments on the draft, then the issues on the published video. The draft closes
  * the first one, changes the paragraph of the second one, and keeps that of the third one. */
 export const WritingOnDraft = withVideo(videoOfDraft);
+/** An older revision, while the newest one is ready, is being prepared, waits for its turn, or could not be prepared. */
+export const OldRevision = withVideo(videoOfOldRevision("passed"));
+export const OldRevisionPreparing = withVideo(videoOfOldRevision("running"));
+export const OldRevisionWaiting = withVideo(videoOfOldRevision(null));
+export const OldRevisionFailed = withVideo(videoOfOldRevision("failed"));
 /** The dialog that closes an issue with an answer. */
 export const CloseIssueOpen = withVideo(video, {
   play: async ({ canvasElement }) => {

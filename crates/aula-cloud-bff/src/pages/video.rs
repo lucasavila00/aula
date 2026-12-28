@@ -232,7 +232,10 @@ pub async fn video_page(
     let known = site.video(video).ok_or_else(no_video)?;
     let said = server.said(known).await?;
     let (playlist, _) = playlist_of(&site, project, commit.as_ref(), video).ok_or_else(no_video)?;
-    let bar = bar_of(view, project, &build, commit.as_ref()).await?;
+    let bar = bar_of(view, project, &build, commit.as_ref(), |build, site| {
+        site.video(video).map(|video| commit_href(project, &build.commit, &video.id))
+    })
+    .await?;
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(&said.video, at)).unwrap_or_default();
     let page = SiteFilePath { org: org.clone(), site: id, path: format!("{video}/") };

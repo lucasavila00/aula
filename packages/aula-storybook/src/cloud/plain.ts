@@ -4,6 +4,7 @@ import type {
   BranchProps,
   Changes,
   Check,
+  Revision,
   VersionProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 
@@ -17,6 +18,12 @@ export const plain = <P extends Pick<BranchProps, "bar">>(page: P): P => ({
 
 const plainCheck = (check: Check | null | undefined): Check | null | undefined =>
   check == null ? null : { state: check.state, detail: null };
+
+const plainRevision = (revision: Revision): Revision => ({
+  ...revision,
+  check: plainCheck(revision.check),
+  commit: null,
+});
 
 const plainChanges = (changes: Changes | null | undefined): Changes | null | undefined =>
   changes == null
@@ -36,7 +43,8 @@ export const plainDraft = (page: BranchProps): BranchProps => ({
   ...plain(page),
   ...NOTHING,
   errors: [],
-  check: plainCheck(page.check),
+  newest: plainRevision(page.newest),
+  older: page.older.map(plainRevision),
   changes: plainChanges(page.changes),
 });
 

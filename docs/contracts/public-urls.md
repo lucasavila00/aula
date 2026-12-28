@@ -106,7 +106,7 @@ A published video has one link, `<org>/v/<link id>`. It is the same for each vis
 | The published version does not have the video | The link opens nothing. |
 | One project | The first project of an organization with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project of the organization with one of them fails. Two organizations can each have a video with the same `linkId`: the two links are different. |
 
-The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`.
+The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`. A [revision](stored-data.md#revisions) of a draft has no link of its own: its link has its commit, so it always opens the same videos, also after a new revision.
 
 ### Who can open what
 

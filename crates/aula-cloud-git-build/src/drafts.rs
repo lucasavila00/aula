@@ -30,11 +30,9 @@ pub(crate) enum Copied {
     Nothing,
     /// The row of a draft.
     Draft {
-        row: DraftRow,
+        row: Box<DraftRow>,
         /// Whether the row is new.
         new: bool,
-        /// The first line of the message of its head.
-        subject: String,
     },
     /// Whether a version got its rows, or why the first one with no rows waits.
     Main(Result<bool, String>),
@@ -61,8 +59,9 @@ impl GitBuild {
     /// Writes the rows of a branch from git: the row of a draft, or the rows of each version of `main` that has none.
     /// Nothing else writes them. `change` has the lock of the project, so the last call writes the newest head.
     ///
-    /// A new draft gets as its name the subject of its first new commit. Only a new head changes the person and the time
-    /// of the push: a push gives its own, and each other call finds them in the commit.
+    /// A new draft gets as its name the subject of its first new commit. A new head is a new revision, also when a push had
+    /// many commits, or when the push lost its row. A push gives its person and its time, and each other call finds them in
+    /// the commit.
     pub(crate) async fn copy_from_git(
         &self,
         change: &mut PgConnection,
@@ -88,20 +87,16 @@ impl GitBuild {
             _ => (person_with(&mut *change, project, &head.person).await?, Some(head.time)),
         };
         let person = person.as_ref().map(PersonId::key);
+        let closer_key = closer.map(PersonId::key);
         if row.is_some() {
             sqlx::query!(
-                "UPDATE drafts SET head = $3, closed_at = $6,
-                   pushed_by = CASE WHEN head = $3 THEN pushed_by ELSE $4 END,
-                   pushed_at = CASE WHEN head = $3 THEN pushed_at ELSE COALESCE($5, now()) END,
-                   closed_by = CASE WHEN $6::TIMESTAMPTZ IS NOT NULL THEN COALESCE($7, closed_by) END
+                "UPDATE drafts SET closed_at = $3,
+                   closed_by = CASE WHEN $3::TIMESTAMPTZ IS NOT NULL THEN COALESCE($4, closed_by) END
                  WHERE project = $1 AND branch = $2",
                 project.key(),
                 branch,
-                head.commit.as_str(),
-                person,
-                time,
                 head.closed,
-                closer.map(PersonId::key),
+                closer_key,
             )
             .execute(&mut *change)
             .await?;
@@ -110,16 +105,27 @@ impl GitBuild {
             let name = first.as_ref().and_then(|first| first.message.lines().next());
             let name = name.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(branch);
             sqlx::query!(
-                "INSERT INTO drafts (project, branch, name, head, pushed_by, pushed_at, closed_at, closed_by)
-                 VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7, $8)",
+                "INSERT INTO drafts (project, branch, name, closed_at, closed_by) VALUES ($1, $2, $3, $4, $5)",
                 project.key(),
                 branch,
                 name,
+                head.closed,
+                closer_key,
+            )
+            .execute(&mut *change)
+            .await?;
+        }
+        if row.as_ref().is_none_or(|row| row.newest.commit != head.commit) {
+            sqlx::query!(
+                r#"INSERT INTO revisions (project, branch, number, "commit", subject, pushed_by, pushed_at)
+                   VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()))"#,
+                project.key(),
+                branch,
+                row.as_ref().map_or(1, |row| row.newest.number + 1),
                 head.commit.as_str(),
+                head.subject,
                 person,
                 time,
-                head.closed,
-                closer.map(PersonId::key),
             )
             .execute(&mut *change)
             .await?;
@@ -130,7 +136,7 @@ impl GitBuild {
         }
         let written = records::draft(change, project, branch).await?;
         let written = written.ok_or_else(|| format!("the draft {branch} has no row"))?;
-        Ok(Copied::Draft { row: written, new: row.is_none(), subject: head.subject })
+        Ok(Copied::Draft { row: Box::new(written), new: row.is_none() })
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. Nothing changes when the draft is closed already.
@@ -153,18 +159,18 @@ impl GitBuild {
         Ok(Ok(()))
     }
 
-    /// Starts the build of the head of a draft, when the head has none. `subject` is the first line of the message of the
-    /// head. `new`: the draft had no row. It gives the build and its run, or why the head waits, and does not wait for the
-    /// build. A second call, also at the same time, does nothing.
+    /// Starts the build of the head of a draft, when the head has none. `new`: the draft had no row. It gives the
+    /// build and its run, or why the head waits, and does not wait for the build. A second call, also at the same time, does
+    /// nothing.
     pub(crate) async fn first_build(
         &self,
         project: &Unarchived<Project>,
         draft: &DraftRow,
-        subject: &str,
         new: bool,
         by: By<'_>,
     ) -> Result<Result<Option<(Task, RunId)>, String>, Failure> {
-        if !self.store.builds_of(&project.id, draft.head.as_str()).await?.is_empty() {
+        let newest = &draft.newest;
+        if !self.store.builds_of(&project.id, newest.commit.as_str()).await?.is_empty() {
             return Ok(Ok(None));
         }
         let of_git;
@@ -173,7 +179,7 @@ impl GitBuild {
             By::Close(_) => return Ok(Ok(None)),
             By::Git if draft.closed.is_some() => return Ok(Ok(None)),
             By::Git => {
-                let person = match &draft.pushed_by {
+                let person = match &newest.pushed_by {
                     Some(email) => person_with(&self.store.database, &project.id, email).await?,
                     None => None,
                 };
@@ -187,8 +193,8 @@ impl GitBuild {
         };
         let build = TaskKind::Build(BuildInput {
             branch: draft.branch.clone(),
-            commit: draft.head.clone(),
-            subject: subject.to_owned(),
+            commit: newest.commit.clone(),
+            subject: newest.subject.clone(),
         });
         let most = self.settings.limits.builds_per_person_per_hour;
         let mut change = self.store.database.begin().await?;

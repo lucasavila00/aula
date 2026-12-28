@@ -12,9 +12,11 @@ A person turns code mode on in the profile menu. It is off at first.
 
 - **Code mode only adds details.** A page has the same layout, order and first tab in both modes.
 - **An error is never hidden.** In the regular mode, a draft, a version or an MP4 file that is not ready says so in words for a person, with the one thing that the person can do: **Retry**, or **Ask agent**. Code mode adds the errors.
+- **The regular mode shows the revisions of a draft.** A revision is one push to the draft. A person sees its number, the first line of its message, its person, its time and whether its videos are ready. Each page that shows a video of a draft says which revision it is, and whether it is the newest. Code mode adds the commit and the run.
+- **A revision is of a draft, and a version is published.** The two words do not change places.
 - **A regular page never needs code mode.**
 - **Code mode is not a permission.** The pages of a run, of the runs, of a commit and of the code are pages of code mode. A person who opens the URL of one sees all of it, also with code mode off.
-- **The data of a regular page can have two ids that a button sends back:** the commit of a draft (**Publish** and the comments), and the number of a run (**Retry**). The page does not show them.
+- **With code mode off, the server sends no run, no error and no detail of a build to a regular page.** Two ids are the exceptions, because a button sends them back: the commit of a draft (**Publish** and the comments), and the number of a run (**Retry**). The page does not show them.
 - **A URL can have the id of a video or of a commit.** The id of a project is in no URL and on no page: its address is.
 
 These places show a detail in both modes, because the person needs it there: the address of a project where a person sets it, **About** (the version of the install), and **Info** of a draft, a version, a commit or a build (the versions and the voices). The text that **Ask agent** gives is for the agent, so it can have the words of git.

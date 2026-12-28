@@ -6,6 +6,8 @@
 //! The columns of the drafts and the versions that repeat git are a copy, and only `copy_from_git` of
 //! `crates/aula-cloud-git-build` writes them: `docs/adr/31-cloud-git-owns-the-work.md`.
 
+use std::collections::HashMap;
+
 use aula_cloud_contract::{DoneBy, DraftState, RunState};
 use aula_cloud_s2s_contract::CommitId;
 use aula_diagnostic::plural;
@@ -162,18 +164,29 @@ impl From<CommitColumn> for CommitId {
     }
 }
 
+/// A row of `revisions`: a push to a draft.
+#[derive(Clone)]
+pub struct Revision {
+    /// 1 is the first.
+    pub number: i64,
+    /// The newest commit of the push.
+    pub commit: CommitId,
+    /// The first line of the message of the commit.
+    pub subject: String,
+    /// The email that the person who pushed it has now.
+    pub pushed_by: Option<String>,
+    /// The time of the push.
+    pub pushed_at: DateTime<Utc>,
+}
+
 /// A row of `drafts`.
 pub struct DraftRow {
     /// Its branch: its id.
     pub branch: String,
     /// What people read.
     pub name: String,
-    /// Its newest commit.
-    pub head: CommitId,
-    /// The email that the person who pushed the head has now.
-    pub pushed_by: Option<String>,
-    /// The time of that push.
-    pub pushed_at: DateTime<Utc>,
+    /// Its newest revision: its commit is the head of the draft.
+    pub newest: Revision,
     /// Who closed it and when. `None`: it is not closed.
     pub closed: Option<DoneBy>,
     /// The number of the version that it is, and its commit of `main`. `None`: it is not published.
@@ -201,20 +214,27 @@ impl DraftRow {
 macro_rules! drafts {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query!(
-            r#"SELECT branch, name, head AS "head: aula_cloud_store::records::CommitColumn", pushed_at, closed_at,
+            r#"SELECT drafts.branch, name, closed_at, newest.number AS "revision!",
+                 newest."commit" AS "head!: aula_cloud_store::records::CommitColumn", subject AS "subject!",
+                 pushed_at AS "pushed_at!",
                  (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,
                  (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,
                  versions.number AS "number?", versions."commit" AS "commit?: aula_cloud_store::records::CommitColumn"
-               FROM drafts LEFT JOIN versions
+               FROM drafts JOIN newest_revisions AS newest
+                 ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions
                  ON versions.project = drafts.project AND versions.draft = drafts.branch "# + $end
             $(, $value)*
         )
         .map(|row| $crate::records::DraftRow {
             branch: row.branch,
             name: row.name,
-            head: row.head.into(),
-            pushed_by: row.pushed_by,
-            pushed_at: row.pushed_at,
+            newest: $crate::records::Revision {
+                number: row.revision,
+                commit: row.head.into(),
+                subject: row.subject,
+                pushed_by: row.pushed_by,
+                pushed_at: row.pushed_at,
+            },
             closed: $crate::projects::done_by(row.closed_by, row.closed_at),
             version: row.number.zip(row.commit.map(Into::into)),
         })
@@ -284,7 +304,7 @@ pub async fn draft(
     project: &ProjectId,
     branch: &str,
 ) -> Result<Option<DraftRow>> {
-    drafts!("WHERE drafts.project = $1 AND branch = $2", project.key(), branch)
+    drafts!("WHERE drafts.project = $1 AND drafts.branch = $2", project.key(), branch)
         .fetch_optional(database)
         .await
 }
@@ -397,6 +417,57 @@ impl Store {
     /// The draft `branch`, or `None` when there is no such draft.
     pub async fn draft(&self, project: &ProjectId, branch: &str) -> Result<Option<DraftRow>> {
         draft(&self.database, project, branch).await
+    }
+
+    /// The draft whose newest revision has the commit `commit`.
+    pub async fn draft_at(
+        &self,
+        project: &ProjectId,
+        commit: &CommitId,
+    ) -> Result<Option<DraftRow>> {
+        drafts!(
+            r#"WHERE drafts.project = $1 AND newest."commit" = $2"#,
+            project.key(),
+            commit.as_str(),
+        )
+        .fetch_optional(&self.database)
+        .await
+    }
+
+    /// The revisions of a draft, newest first, each with the runs of its build, newest first.
+    pub async fn revisions(
+        &self,
+        project: &ProjectId,
+        branch: &str,
+    ) -> Result<Vec<(Revision, Vec<Build>)>> {
+        let revisions = sqlx::query_as!(
+            Revision,
+            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", subject, pushed_at,
+                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by
+               FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC"#,
+            project.key(),
+            branch,
+        )
+        .fetch_all(&self.database)
+        .await?;
+        let builds = builds!(
+            r#"WHERE project = $1 AND "commit" IN (SELECT revisions."commit" FROM revisions
+                 WHERE revisions.project = $1 AND revisions.branch = $2)
+               ORDER BY runs.id DESC"#,
+            project.key(),
+            branch,
+        )
+        .fetch_all(&self.database)
+        .await?;
+        let mut of_commit = HashMap::<_, Vec<_>>::new();
+        for build in builds {
+            of_commit.entry(build.commit.clone()).or_default().push(build);
+        }
+        let with_builds = |revision: Revision| {
+            let builds = of_commit.remove(revision.commit.as_str()).unwrap_or_default();
+            (revision, builds)
+        };
+        Ok(revisions.into_iter().map(with_builds).collect())
     }
 
     /// The published versions of a project, newest first.

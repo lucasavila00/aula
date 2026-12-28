@@ -520,6 +520,7 @@ impl Server {
         let drafts = sqlx::query!(
             "SELECT issue, drafts.branch, drafts.name FROM fixes
              JOIN drafts ON drafts.project = fixes.project AND drafts.branch = fixes.branch
+             JOIN newest_revisions AS newest ON newest.project = drafts.project AND newest.branch = drafts.branch
              WHERE fixes.project = $1 AND issue = ANY($2) AND drafts.closed_at IS NULL
                AND NOT EXISTS (SELECT FROM versions
                  WHERE versions.project = drafts.project AND versions.draft = drafts.branch)

@@ -1,6 +1,7 @@
 // The fixture props of the aula-cloud web app's pages for Storybook. The props and types are those of the server's
 // Inertia pages (`aula-cloud-client`). `repository.ts` makes the code of a page from the files of a story.
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import { revisionOf } from "./revision.ts";
 import type {
   BranchProps,
   BranchesProps,
@@ -27,6 +28,7 @@ import type {
   ProjectSettingsProps,
   PublishedVideo,
   Version,
+  Revision,
   RunRow,
   VersionProps,
   VersionRow,
@@ -108,10 +110,12 @@ const branchRow = (
   updated: string,
   check: Check | null | undefined,
   state: DraftState,
+  revision: number,
 ): BranchRow => ({
   name,
   branch,
   state,
+  revision,
   check,
   author,
   time,
@@ -127,6 +131,7 @@ const typicalBranches: BranchRow[] = [
     "2 d ago",
     passed,
     "open",
+    12,
   ),
 ];
 const everyState: BranchRow[] = [
@@ -138,6 +143,7 @@ const everyState: BranchRow[] = [
     "just now",
     running,
     "open",
+    6,
   ),
   branchRow(
     "Add the docs page and its screenshots",
@@ -147,6 +153,7 @@ const everyState: BranchRow[] = [
     "12 min ago",
     passed,
     "open",
+    11,
   ),
   branchRow(
     "Wait for the first build",
@@ -156,6 +163,7 @@ const everyState: BranchRow[] = [
     "2 h ago",
     null,
     "open",
+    3,
   ),
   branchRow(
     "Try an older chapter cut",
@@ -165,6 +173,7 @@ const everyState: BranchRow[] = [
     "3 h ago",
     failed,
     "open",
+    8,
   ),
   branchRow(
     "Fix the voice of the intro",
@@ -174,6 +183,7 @@ const everyState: BranchRow[] = [
     "2 d ago",
     passed,
     "published",
+    13,
   ),
   branchRow(
     "Try another music",
@@ -183,6 +193,7 @@ const everyState: BranchRow[] = [
     "5 d ago",
     passed,
     "closed",
+    5,
   ),
 ];
 
@@ -478,6 +489,7 @@ export const branchesLongNames: BranchesProps = {
       "4 h ago",
       passed,
       "open",
+      124,
     ),
   ],
 };
@@ -513,7 +525,6 @@ const draftCurrent = (
   videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
 ): TabVideos => ({
   commit,
-  time: "2026-12-18T14:07:00Z",
   videos: videos.map(({ id, title, chapters }) => ({
     id,
     title,
@@ -562,8 +573,31 @@ const commitRow = (
 /** Who pushed the head of a draft and when, its build that passed, and the commits that Publish
  * squashes. */
 const draftHead = (address: string, branch: string, commit: string) => ({
-  author: OTHER_AUTHOR,
-  time: "2026-12-18T14:05:00Z",
+  newest: revisionOf(
+    2,
+    {
+      subject: "Add the docs page and its screenshots",
+      author: OTHER_AUTHOR,
+      time: "2026-12-18T14:05:00Z",
+      commit,
+    },
+    passed,
+    `/acme/projects/${address}/commit/${commit}/videos/intro`,
+  ),
+  older: [
+    revisionOf(
+      1,
+      {
+        subject: "Retitle the first video",
+        author: OTHER_AUTHOR,
+        time: "2026-12-17T09:30:00Z",
+        commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
+      },
+      null,
+      "",
+    ),
+  ],
+  shown: 2,
   closed: null,
   version: null,
   runs: [runRow(address, branch, commit, "Add the docs page and its screenshots")],
@@ -590,7 +624,6 @@ export const branchEmptyWriter: BranchProps = {
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
-  check: passed,
   retry: null,
   errors: [],
   current: null,
@@ -614,7 +647,6 @@ const branchTypicalWriter: BranchProps = {
   address: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
-  check: passed,
   retry: null,
   errors: [],
   current: typicalCurrent,
@@ -638,7 +670,6 @@ export const branchLongNames: BranchProps = {
   address: LONG_ADDRESS,
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
-  check: passed,
   retry: null,
   errors: [],
   current: draftCurrent(LONG_FEATURE, [
@@ -1417,6 +1448,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
         to: "/{org}/projects/{address}/drafts/{...branch}",
         params: { org: "acme", address: "demo-videos", branch: "feature/add-docs" },
       }),
+      revision: { number: 2, newest: 2, state: "passed", ready: null },
     },
   }),
   ...VIDEO_DATA,
@@ -1578,9 +1610,8 @@ const LIQUIDITY_VIDEOS = [
     ],
   },
 ] as const;
-const liquidityVideos = (commit: string, count: number, time: string): TabVideos => ({
+const liquidityVideos = (commit: string, count: number): TabVideos => ({
   commit,
-  time,
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,
     title,
@@ -1605,6 +1636,12 @@ const liquidityRows = liquidityCommits.map(({ commit, subject }) =>
   commitRow(commit, subject, "ana@acme.com", "2026-12-21T14:02:00Z", commit === LIQUIDITY_HEAD ? passed : null),
 );
 const liquidityRun = runRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, LIQUIDITY);
+const liquidityRevision = (number: number, at: number, check: Check, codeMode: boolean): Revision => {
+  const { commit, subject } = liquidityCommits[at] ?? { commit: "", subject: "" };
+  const of = { subject, author: "ana@acme.com", time: "2026-12-21T14:02:00Z", commit };
+  const revision = revisionOf(number, of, check, `/acme/projects/finance/commit/${commit}/videos/liquidity`);
+  return codeMode ? revision : { ...revision, commit: null };
+};
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   codeChanges: DEMO_CHANGES,
   info: INFO,
@@ -1614,18 +1651,18 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   name: LIQUIDITY,
   branch: LIQUIDITY_BRANCH,
   commit: LIQUIDITY_HEAD,
-  author: "ana@acme.com",
-  time: "2026-12-21T14:02:00Z",
+  newest: liquidityRevision(2, 0, passed, codeMode),
+  older: [liquidityRevision(1, 2, passed, codeMode)],
+  shown: 2,
   state: "open",
   closed: null,
   version: null,
-  check: passed,
   retry: null,
   errors: [],
   runs: [liquidityRun],
   commits: liquidityRows,
   commitCount: liquidityRows.length,
-  current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
+  current: liquidityVideos(LIQUIDITY_HEAD, count),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   threads: [],
@@ -1659,7 +1696,7 @@ export const designVersion: VersionProps = {
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   runs: [liquidityRun],
-  current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
+  current: liquidityVideos(DEMO_MAIN, 3),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };

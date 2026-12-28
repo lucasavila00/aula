@@ -761,6 +761,41 @@ data! {
     pub struct TopBarDraft {
         pub state: DraftState,
         pub href: String,
+        /// The revision of the page.
+        pub revision: ShownRevision,
+    }
+    /// The revision that a page of the videos of a draft shows.
+    pub struct ShownRevision {
+        pub number: i64,
+        /// The number of the newest revision of the draft.
+        pub newest: i64,
+        /// The state of the videos of the newest revision. Null: their build did not start.
+        pub state: Option<RunState>,
+        /// The newest revision after this one whose videos are ready. Null: there is none.
+        pub ready: Option<ReadyRevision>,
+    }
+    /// A newer revision whose videos are ready.
+    pub struct ReadyRevision {
+        pub number: i64,
+        /// The same video or playlist in it, or the page of the draft when it does not have it.
+        pub link: String,
+    }
+    /// A revision of a draft: one push to it.
+    pub struct Revision {
+        /// 1 is the first. It never changes.
+        pub number: i64,
+        /// The first line of the message of its newest commit.
+        pub subject: String,
+        /// The email of the person who pushed it.
+        pub author: String,
+        /// The time of the push (ISO 8601).
+        pub time: String,
+        /// Null when its build did not start.
+        pub check: Option<Check>,
+        /// The link of its first video. Null: its videos are not ready.
+        pub video: Option<String>,
+        /// Its newest commit. Null with code mode off.
+        pub commit: Option<String>,
     }
     /// The app of the bar, for the About dialog of the profile menu.
     pub struct TopBarAbout {
@@ -1124,7 +1159,9 @@ data! {
         /// The branch of git: the id of the draft.
         pub branch: String,
         pub state: DraftState,
-        /// Null when the commit has no build.
+        /// The number of its newest revision.
+        pub revision: i64,
+        /// Null when the build of the newest revision did not start.
         pub check: Option<Check>,
         /// The email of the person who pushed the newest commit.
         pub author: String,
@@ -1222,12 +1259,10 @@ data! {
         pub start: f64,
         pub link: String,
     }
-    /// The videos of one passed build: its commit, its number, the time that it ended (ISO 8601), and its
-    /// videos. On a draft page it is the build of the head, or an older build when the build of the head did
-    /// not pass.
+    /// The videos of one passed build, and its commit. On the page of a draft, it is the build of its newest revision that is
+    /// ready.
     pub struct TabVideos {
         pub commit: String,
-        pub time: String,
         pub videos: Vec<TabVideo>,
     }
 
@@ -1388,7 +1423,9 @@ data! {
         /// ISO 8601.
         pub time: String,
         pub text: String,
-        /// The head of the draft at that time.
+        /// The number of the newest revision of the draft at that time.
+        pub revision: i64,
+        /// The commit of that revision.
         pub commit: String,
         /// What it did to the thread: `open` for the message that started it or opened it again. Null: an
         /// answer.
@@ -1425,6 +1462,12 @@ data! {
         /// The name that people read.
         pub name: String,
         pub state: DraftState,
+        /// The number of the revision of the video.
+        pub revision: i64,
+        /// The number of the newest revision of the draft.
+        pub newest: i64,
+        /// The number of the newest revision after it whose videos are ready, or null.
+        pub ready: Option<i64>,
     }
     /// The card of a video: of a commit, or of the published video.
     #[serde(tag = "kind", rename_all_fields = "camelCase")]
@@ -1542,21 +1585,21 @@ data! {
         pub name: String,
         /// The branch of git: the id of the draft.
         pub branch: String,
+        /// The commit of the newest revision.
         pub commit: String,
-        /// The email of the person who pushed the head commit.
-        pub author: String,
-        /// The time of the head commit (ISO 8601).
-        pub time: String,
+        pub newest: Revision,
+        /// The other revisions, newest first.
+        pub older: Vec<Revision>,
+        /// The number of the revision of `current`.
+        pub shown: Option<i64>,
         pub state: DraftState,
         /// Who closed the draft. Null: it is not closed.
         pub closed: Option<DoneBy>,
         /// The version that the draft is, or null when it is not published.
         pub version: Option<i64>,
-        /// Null when the commit has no build.
-        pub check: Option<Check>,
         /// The run that Retry takes, when a new run can make the videos. Null: Retry has no use.
         pub retry: Option<i64>,
-        /// The errors of the build of `check`, as `errors` of [`RunDetail`]. Empty with code mode off.
+        /// The errors of the build of `newest`, as `errors` of [`RunDetail`]. Empty with code mode off.
         pub errors: Vec<Finding>,
         /// The runs of the builds of `commits`, newest first. Empty with code mode off.
         pub runs: Vec<RunRow>,
@@ -1566,7 +1609,7 @@ data! {
         pub commit_count: usize,
         /// The titles of the videos that get another link when the draft is published: the old link then opens nothing.
         pub new_links: Vec<String>,
-        /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
+        /// The videos of the newest revision that is ready, or null when none is.
         pub current: Option<TabVideos>,
         /// Null until the build passes.
         pub changes: Option<Changes>,

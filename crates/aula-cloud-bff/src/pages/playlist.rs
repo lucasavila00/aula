@@ -75,7 +75,12 @@ async fn page(
     };
     Ok(PlaylistProps {
         head: page_head(&[&playlist.title, &project.name]),
-        bar: bar_of(view, &project, &shown.build, commit).await?,
+        bar: bar_of(view, &project, &shown.build, commit, |build, site| {
+            let commit = CommitId::parse(&build.commit)?;
+            let playlist = site.playlists.iter().find(|playlist| playlist.id == id)?;
+            Some(playlist_href(&project, Some(&commit), &playlist.id))
+        })
+        .await?,
         title: playlist.title.clone(),
         description: playlist.description.clone(),
         share: match commit {
@@ -152,6 +157,11 @@ pub async fn shown_build(
                 "the video could not be prepared: the page of its draft says what to do",
             ));
         }
+        ShownBuild::None if view.server.draft_to_build(project, &at).await?.is_some() => {
+            return Err(missing(
+                "the video waits for its turn: open this link again in a few minutes",
+            ));
+        }
         ShownBuild::None => {
             return Err(missing("the video is not ready: ask your agent to look at its draft"));
         }
@@ -160,15 +170,17 @@ pub async fn shown_build(
     Ok(passed.ok_or_else(|| Failure::from("a build that passed has no site"))?)
 }
 
-/// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft.
+/// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft. `link` is as in
+/// `shown_revision`.
 pub async fn bar_of(
     view: &View,
     project: &Project,
     build: &Build,
     commit: Option<&CommitId>,
-) -> sqlx::Result<TopBarData> {
+    link: impl Fn(&Build, &SiteFile) -> Option<String>,
+) -> Result<TopBarData, Failure> {
     let draft = match commit {
-        Some(_) => draft_of(&view.server, project, &build.branch).await?,
+        Some(_) => draft_of(&view.server, project, build, link).await?,
         None => None,
     };
     let Some(draft) = draft else {

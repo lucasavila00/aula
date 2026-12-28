@@ -5,7 +5,15 @@ import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
-import type { ChapterChange, Finding, OpenIssue, Platform, RunState, VideoChange } from "./generated/contract.ts";
+import type {
+  ChapterChange,
+  Check,
+  Finding,
+  OpenIssue,
+  Platform,
+  RunState,
+  VideoChange,
+} from "./generated/contract.ts";
 
 /** An issue, in each list of issues. */
 export type Issue = Omit<OpenIssue, "place">;
@@ -57,6 +65,11 @@ export const duration = (ms: number): string => {
 /** Whether a run is not ended. */
 export const isActive = ({ state }: { readonly state: RunState | "none" }): boolean =>
   state === "queued" || state === "running";
+
+/** The state of the build of a revision or of a version. The server starts a build that is not there by itself, so it waits
+ * for its turn. `ended`: the server starts no build, for example because the draft is closed. */
+export const buildState = (check: Check | null | undefined, ended: boolean): RunState | "none" =>
+  check?.state ?? (ended ? "none" : "queued");
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>

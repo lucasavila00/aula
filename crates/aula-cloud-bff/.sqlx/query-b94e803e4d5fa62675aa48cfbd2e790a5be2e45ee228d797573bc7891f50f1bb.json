@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT issue, drafts.branch, drafts.name FROM fixes\n             JOIN drafts ON drafts.project = fixes.project AND drafts.branch = fixes.branch\n             WHERE fixes.project = $1 AND issue = ANY($2) AND drafts.closed_at IS NULL\n               AND NOT EXISTS (SELECT FROM versions\n                 WHERE versions.project = drafts.project AND versions.draft = drafts.branch)\n             ORDER BY pushed_at DESC, drafts.branch",
+  "query": "SELECT issue, drafts.branch, drafts.name FROM fixes\n             JOIN drafts ON drafts.project = fixes.project AND drafts.branch = fixes.branch\n             JOIN newest_revisions AS newest ON newest.project = drafts.project AND newest.branch = drafts.branch\n             WHERE fixes.project = $1 AND issue = ANY($2) AND drafts.closed_at IS NULL\n               AND NOT EXISTS (SELECT FROM versions\n                 WHERE versions.project = drafts.project AND versions.draft = drafts.branch)\n             ORDER BY pushed_at DESC, drafts.branch",
   "describe": {
     "columns": [
       {
@@ -49,5 +49,5 @@
       false
     ]
   },
-  "hash": "0d6b277b86cfecba243bb035044a9ae5128b93c480aa20a3eb749d3a0f98fd12"
+  "hash": "b94e803e4d5fa62675aa48cfbd2e790a5be2e45ee228d797573bc7891f50f1bb"
 }

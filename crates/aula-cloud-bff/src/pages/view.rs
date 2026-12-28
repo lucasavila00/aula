@@ -333,11 +333,7 @@ impl Server {
                 link,
             }
         });
-        TabVideos {
-            commit: build.commit.clone(),
-            time: iso(build.ended_at.unwrap_or(build.created_at)),
-            videos: videos.collect(),
-        }
+        TabVideos { commit: build.commit.clone(), videos: videos.collect() }
     }
 }
 

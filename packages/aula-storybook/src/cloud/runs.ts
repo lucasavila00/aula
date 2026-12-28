@@ -4,6 +4,7 @@
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
+import { revisionOf } from "./revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchProps,
@@ -15,6 +16,7 @@ import type {
   CommitProps,
   Info,
   LogLine,
+  Revision,
   PageHead,
   ProjectRunsProps,
   QueuedRun,
@@ -280,7 +282,7 @@ const insuredLine: StoryDraft = {
   commits: [
     { hash: FIRST_COMMIT, time: "2026-12-19T13:20:00Z" },
     { hash: SECOND_COMMIT, time: "2026-12-19T13:41:00Z" },
-    { hash: HEAD, time: happyPath.draft.time },
+    { hash: HEAD, time: happyPath.draft.newest.time },
   ].map(({ hash, time }, at) => ({
     hash,
     subject: happyPath.draft.commits[at]?.subject ?? "",
@@ -1037,6 +1039,16 @@ const draftPage = (at: Place): BranchProps => {
   const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
   const { author } = draft;
   const shown = commits.findLast((one) => checkOf(one)?.state === "passed");
+  // Each commit of the stories is one push.
+  const revisionAt = (one: StoryCommit, index: number): Revision =>
+    revisionOf(
+      index + 1,
+      { subject: one.subject, author, time: one.time, commit: one.hash },
+      checkOf(one),
+      videosAt(one.hash)[0]?.link ?? "",
+    );
+  const newest = revisionAt(commit, commits.length - 1);
+  const older = commits.slice(0, -1).map(revisionAt).toReversed();
   return {
     bar: DRAFT_BAR,
     head: headOf(draft.name, PROJECT_NAME),
@@ -1045,12 +1057,12 @@ const draftPage = (at: Place): BranchProps => {
     name: draft.name,
     branch: draft.branch,
     commit: commit.hash,
-    author: draft.author,
-    time: commit.time,
+    newest,
+    older,
+    shown: shown == null ? null : commits.indexOf(shown) + 1,
     state: "open",
     closed: null,
     version: null,
-    check,
     retry: check?.detail != null && isRetryable(commit.runs) ? check.detail.run : null,
     errors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
     runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
@@ -1059,7 +1071,7 @@ const draftPage = (at: Place): BranchProps => {
       return { hash, subject, body: "", author, time, check: checkOf(one) };
     }),
     commitCount: commits.length,
-    current: shown == null ? null : { commit: shown.hash, time: shown.time, videos: videosAt(shown.hash) },
+    current: shown == null ? null : { commit: shown.hash, videos: videosAt(shown.hash) },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
     codeChanges: codeOf(at, "version"),
     base: baseOf(draft),
@@ -1259,6 +1271,15 @@ export const draftClosedPlain: BranchProps = {
   closed: { person: DIEGO, time: "2026-12-22T09:30:00Z" },
   takesComment: false,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
+};
+/** Seven revisions with code mode off: ready, failed, stopped and refused ones. */
+export const draftManyRevisionsPlain = plainDraft(draftPage(passedLast));
+export const draftManyRevisions = draftPage(passedLast);
+/** A draft of an archived project: nobody changes it. */
+export const draftArchivedPlain: BranchProps = {
+  ...draftManyRevisionsPlain,
+  bar: { ...draftManyRevisionsPlain.bar, archived: true },
+  takesComment: false,
 };
 export const draftWarningsPlain = plainDraft(draftManyWarnings);
 

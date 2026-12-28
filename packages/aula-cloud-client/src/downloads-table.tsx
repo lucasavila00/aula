@@ -12,7 +12,7 @@ import { PageAfterControls } from "./page-controls.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { downloadPrompt } from "./prompts.ts";
 import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
-import { ReloadWhileBuilding } from "./reload-while-building.tsx";
+import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
 
 type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
@@ -263,7 +263,7 @@ export function DownloadsList({
       />
       {/* A reload gives the first page. */}
       {downloads.previousCursor == null && downloads.items.some(isWaiting) && (
-        <ReloadWhileBuilding only={["downloads"]} />
+        <ReloadPage every="building" only={["downloads"]} />
       )}
     </>
   );

@@ -154,6 +154,9 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
 /** The select of the level of a person, on the page **People**. */
 const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `Level of ${email}` });
 
+/** The button of the page of a draft: it names the revision. */
+const PUBLISH = /^Publish revision \d+$/;
+
 /** Publishes a draft as the button **Publish** of its page does, with the session cookie `session`.
  * Gives why the page refused it, or null. */
 async function publishAs(
@@ -687,7 +690,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
     const lines = all.slice(start + 1, next === -1 ? all.length : start + 1 + next);
     const at = lines.findIndex((line) =>
-      name === "main" ? line.startsWith("  main @") : line.includes(` (${name}) @`),
+      name === "main" ? line.startsWith("  main @") : line.includes(` (${name}) revision `),
     );
     if (at === -1) return "";
     const rest = lines.slice(at + 1);
@@ -801,7 +804,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The server puts the build in the queue when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
-        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s \(build \d+, run \d+\)\n {4}draft page: \S+$/,
+        /^ {2}two columns \(maria\/two-columns\) revision 1 @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s \(build \d+, run \d+\)\n {4}draft page: \S+$/,
       );
     },
   );
@@ -1046,7 +1049,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} ${await numbersOf(financeId, commits[name] ?? "", 1)}`,
+        `  ${draftName} (${name}) revision 1 @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} ${await numbersOf(financeId, commits[name] ?? "", 1)}`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
@@ -1054,7 +1057,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short ${await numbersOf(onboardingId, firstWeek, 1)}`,
+      `  your first week (first-week) revision 1 @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short ${await numbersOf(onboardingId, firstWeek, 1)}`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1555,9 +1558,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
     const card = view.getByRole("article");
-    await expect(card.getByText("Draft: two columns", { exact: true })).toBeVisible();
+    await expect(card.getByText("Revision 1, the newest · Draft: two columns", { exact: true })).toBeVisible();
     // The row can cut its text: the tooltip has all of it, with the project.
-    await expect(card.getByTitle("Two Columns · Draft: two columns · finance", { exact: true })).toBeVisible();
+    await expect(
+      card.getByTitle("Two Columns · Revision 1, the newest · Draft: two columns · finance", { exact: true }),
+    ).toBeVisible();
     await card.getByRole("link", { name: "Review and publish", exact: true }).click();
     const draftPage = `${ORG}/projects/finance/drafts/maria/two-columns`;
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
@@ -1637,7 +1642,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const draftPage = `${ORG}/projects/onboarding/drafts/first-week`;
     await page.goto(draftPage);
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByRole("button", { name: PUBLISH }).click();
     const failed = page.getByRole("main");
     await expect(failed.getByRole("heading", { level: 1, name: "Error 500", exact: true })).toBeVisible();
     await expect(failed).toContainText("aula-cloud failed: its log has the error");
@@ -1648,10 +1653,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByRole("button", { name: PUBLISH }).click();
     await expect(page.getByText("Publish refused: the draft is published as version 1", { exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
@@ -1713,7 +1718,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openPublished.click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link, publishedLink]);
 
-    await expect(view.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+    await expect(view.getByRole("button", { name: PUBLISH })).toHaveCount(0);
     // Each card loads its player when it opens, from the app only, and tells the agent nothing before a video pauses.
     for (const card of [draft, publishedCard])
       await expect(card.frameLocator("iframe").locator("main")).toHaveAttribute("data-working", "false", {
@@ -1918,9 +1923,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
     await expect(page.getByText("Not published", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: PUBLISH })).toBeEnabled();
     // The primary button has the fill for white text (ADR 37).
-    const publish = page.getByRole("button", { name: "Publish", exact: true });
+    const publish = page.getByRole("button", { name: PUBLISH });
     await expectWhiteText(publish, "--aula-accent-fill");
     await page.getByRole("button", { name: "More about bob/columns" }).click();
     await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Close", "Info"]);
@@ -1939,11 +1944,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // text for the agent, and Publish is disabled.
     await page.goto(`${ORG}/projects/finance/drafts/broken`);
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
     const brokenCommit = commits["broken"] ?? "";
     const brokenRun = await runPageOf(brokenCommit, 1);
     const content = page.getByRole("main");
-    await expect(content).toContainText("The videos of this draft could not be prepared.");
+    await expect(content).toContainText("Revision 1 could not be prepared.");
     await expect(content.getByRole("button", { name: "Ask agent", exact: true })).toBeEnabled();
     await expect(content).not.toContainText(/\b(run|build|queue|push)/i);
     await expect(content.locator('a[href*="/runs/"]')).toHaveCount(0);
@@ -1999,7 +2004,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
     // The warnings are for the agent: a draft whose build passed with warnings is ready.
     await page.goto(`${ORG}/projects/finance/drafts/warned`);
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: PUBLISH })).toBeEnabled();
     await expect(content).not.toContainText(/warning/);
     await page.goto(`${APP}${await runPageOf(commits["warned"] ?? "", 1)}`);
     await expect(page.getByRole("main")).toContainText(/Passed\s*2 warnings/);
@@ -2188,11 +2193,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
       await page.goto(`${ORG}/projects/finance/drafts/maria/two-columns-2`);
-      const building = page.getByText(/^The videos of this draft (are being prepared|wait for their turn)$/);
+      const building = page.getByText(/^Revision 1 (is being prepared|waits for its turn)$/);
       await expect(building).toBeVisible();
-      await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
       await expect(building).toHaveCount(0, { timeout: 180_000 });
-      await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+      await expect(page.getByRole("button", { name: PUBLISH })).toBeEnabled();
       // The bar of a video of the draft opens the playlist of the same commit.
       const ofDraft = (video: string) => `${ORG}/projects/finance/commit/${newer}/videos/${video}`;
       await page.goto(ofDraft("two-columns"));
@@ -2580,7 +2585,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
       await bar.getByRole("link", { name: "Review and publish", exact: true }).click();
       await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
-      await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: PUBLISH })).toBeVisible();
       await expect(bar.getByRole("link", { name: "Review and publish" })).toHaveCount(0);
       await bar.getByRole("link", { name: "Project finance", exact: true }).click();
       await page.waitForURL(`${ORG}/projects/finance/drafts`);
@@ -3254,7 +3259,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("an open comment on a draft stops Publish until a person closes it with a text", async () => {
     await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
-    const publish = page.getByRole("button", { name: "Publish", exact: true });
+    const publish = page.getByRole("button", { name: PUBLISH });
     await expect(publish).toBeEnabled();
     await page.getByRole("tab", { name: "Comments", exact: true }).click();
     await expect(page.getByText("No open comment", { exact: true })).toBeVisible();
@@ -3345,7 +3350,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The reviewed base is version 1. Version 2 has since shipped.
       const moved =
         "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
-      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await page.getByRole("button", { name: PUBLISH }).click();
       await expect(page.getByText(moved, { exact: false })).toBeVisible();
       expect(main()).toBe(previous);
       // Giving the new main as the base cannot bypass the check of the reviewed pair.
@@ -3356,16 +3361,36 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       gitOk(work, "switch", "bob/columns");
       gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
       const bob = gitOk(work, "rev-parse", "HEAD");
+      // A page of the video stays open while the next revision comes.
+      await using watching = {
+        page: await page.context().newPage(),
+        [Symbol.asyncDispose]: () => watching.page.close(),
+      };
+      await watching.page.goto(preview("bob/columns", "two-columns"));
+      const status = watching.page.getByRole("status").filter({ hasText: "Revision" });
+      await expect(status).toHaveText("Revision 1Newest");
       gitOk(work, "push", "origin", "bob/columns");
+      await expect(watching.page.getByText("This is revision 1 of 2, not the newest.")).toBeVisible({
+        timeout: 30_000,
+      });
       await expect
         .poll(async () => await listed("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
         .toContain(`base ${previous}`);
+      const next = watching.page.getByRole("link", { name: "Watch revision 2", exact: true });
+      await expect(next).toHaveAttribute(
+        "href",
+        `${new URL(ORG).pathname}/projects/finance/commit/${bob}/videos/two-columns`,
+        {
+          timeout: 30_000,
+        },
+      );
+      await expect(watching.page).toHaveURL(preview("bob/columns", "two-columns"));
       await page.reload();
       await expect(page.getByRole("region", { name: "Code changes" })).toContainText("Two Columns by Bob");
-      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await page.getByRole("button", { name: PUBLISH }).click();
       await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
       expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns`);
-      await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
       // A published draft has no Close.
       await page.getByRole("button", { name: "More about Bob's title" }).click();
       await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Info"]);
@@ -3491,7 +3516,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("Close ends a draft: list does not show it", async () => {
-    expect(await listed("finance", "mute")).toContain("(mute) @");
+    expect(await listed("finance", "mute")).toContain("(mute) revision 1 @");
     await page.goto(`${ORG}/projects/finance/drafts/mute`);
     await page.getByRole("button", { name: "More about mute" }).click();
     await page.getByRole("menuitem", { name: "Close" }).click();
@@ -3888,7 +3913,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The page of the run, the draft page and the commit page show the state and the message.
       expect(await writerHtml(session, await runPageOf(refusedCommit, 1))).toContain('"state":"refused"');
       await page.goto(`${ORG}/projects/finance/drafts/limits/refused`);
-      await expect(page.getByText("The videos of this draft are not ready", { exact: true })).toBeVisible();
+      await expect(page.getByText("Revision 1 is not ready", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       const limitError = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
       await expect(limitError).toContainText(reached);
