@@ -356,7 +356,15 @@ const projects: readonly Row[] = [
 
 const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, org: "acme", orgName: "Acme", canRename: true, app: `${APP}/acme`, connector, projects };
+export const home: VideosProps = {
+  ...homePage,
+  org: "acme",
+  orgName: "Acme",
+  canRename: true,
+  app: `${APP}/acme`,
+  connector,
+  projects,
+};
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
