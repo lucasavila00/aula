@@ -91,8 +91,8 @@ test("the engine frees a scene when it ends, before JavaScript collects its obje
     return getEngine(tested).memoryBytes();
   });
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
-  // The small handles of the objects wait for JavaScript.
-  expect(last).toBeLessThanOrEqual(1.5 * second);
+  // The small handles of the objects wait for JavaScript: about 170 KB for each scene.
+  expect((last - second) / 18).toBeLessThanOrEqual(256 * 1024);
 });
 
 test("an object of a run that ended is an error", async () => {
