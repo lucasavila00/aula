@@ -1484,7 +1484,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let publish =
         json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     let (_, page) = install.act("draft/publish", publish.clone()).await;
-    let why = "Publish refused: the videos of the draft are not ready: ask your agent to look at the draft, then publish it";
+    let why = "Publish refused: the videos of the draft are not ready yet: publish the draft when they are";
     assert_eq!(page["props"]["refused"], why);
 
     // The push comes again, two times at the same moment: one build. The page of the draft and of the commit show it while it

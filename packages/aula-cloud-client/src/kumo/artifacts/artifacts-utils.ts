@@ -52,7 +52,9 @@ export interface ArtifactsResolvedLocation {
 }
 
 /** Fills in a location's defaults: the files tab, the default branch, the root folder. */
-export function resolveLocation(location: ArtifactsRepoLocation): ArtifactsResolvedLocation {
+export function resolveLocation(
+  location: ArtifactsRepoLocation,
+): ArtifactsResolvedLocation {
   const tab = location.tab ?? "files";
   const file = tab === "files" ? (location.file ?? null) : null;
   return {
@@ -61,7 +63,8 @@ export function resolveLocation(location: ArtifactsRepoLocation): ArtifactsResol
     tab,
     ref: location.ref ?? "",
     // A file's folder is where "up" from the file leads.
-    path: tab !== "files" ? "" : file ? parentPath(file) : (location.path ?? ""),
+    path:
+      tab !== "files" ? "" : file ? parentPath(file) : (location.path ?? ""),
     file,
     plain: Boolean(file && location.plain),
     commit: tab === "commits" ? (location.commit ?? null) : null,
@@ -69,18 +72,23 @@ export function resolveLocation(location: ArtifactsRepoLocation): ArtifactsResol
     ...(tab === "compare" && {
       base: location.base ?? "",
       head: location.head ?? "",
-      compareMode: location.compareMode === "commit" ? ("commit" as const) : ("branch" as const),
+      compareMode:
+        location.compareMode === "commit"
+          ? ("commit" as const)
+          : ("branch" as const),
     }),
   };
 }
 
 /** Percent-encodes a value but leaves `/` readable: paths and branch names are full of them. */
-const encode = (value: string) => encodeURIComponent(value).replaceAll("%2F", "/");
+const encode = (value: string) =>
+  encodeURIComponent(value).replaceAll("%2F", "/");
 
 /** True for the create form's location. */
 export const isCreateLocation = (
   location: ArtifactsLocation | null | undefined,
-): location is Extract<ArtifactsLocation, { view: "create" }> => location?.view === "create";
+): location is Extract<ArtifactsLocation, { view: "create" }> =>
+  location?.view === "create";
 
 /**
  * A location as a query string, for a URL fragment or search params:
@@ -91,7 +99,9 @@ export function formatLocation(location: ArtifactsLocation | null): string {
   if (!location) return "";
   const ns = location.namespace ? `ns=${encode(location.namespace)}&` : "";
   if (isCreateLocation(location)) {
-    return location.mode === "import" ? `${ns}view=create&mode=import` : `${ns}view=create`;
+    return location.mode === "import"
+      ? `${ns}view=create&mode=import`
+      : `${ns}view=create`;
   }
   const resolved = resolveLocation(location);
   const parts = [`${ns}repo=${encode(resolved.repo)}`];
@@ -126,7 +136,9 @@ export function parseLocation(query: string): ArtifactsLocation | null {
   if (!repo) return null;
   const requested = params.get("tab");
   const tab: ArtifactsTab =
-    requested === "commits" || requested === "tokens" || requested === "compare" ? requested : "files";
+    requested === "commits" || requested === "tokens" || requested === "compare"
+      ? requested
+      : "files";
   return resolveLocation({
     ...scoped,
     repo,
@@ -143,7 +155,10 @@ export function parseLocation(query: string): ArtifactsLocation | null {
 }
 
 /** True when two locations show the same place. */
-export function sameLocation(a: ArtifactsLocation | null, b: ArtifactsLocation | null): boolean {
+export function sameLocation(
+  a: ArtifactsLocation | null,
+  b: ArtifactsLocation | null,
+): boolean {
   return formatLocation(a) === formatLocation(b);
 }
 
@@ -160,7 +175,9 @@ export function baseName(path: string): string {
 }
 
 export function plainTextUrl(data: ArtifactsFile) {
-  return URL.createObjectURL(new Blob([data.file.contents], { type: "text/plain;charset=utf-8" }));
+  return URL.createObjectURL(
+    new Blob([data.file.contents], { type: "text/plain;charset=utf-8" }),
+  );
 }
 
 /** @internal Saves a file from its raw URL, or its text. */
@@ -213,7 +230,11 @@ export function matchPositions(text: string, query: string, fuzzy: boolean) {
 }
 
 /** Exact filenames and literal matches outrank abbreviations. Recency breaks ties. */
-export function findPaths(paths: readonly string[], query: string, recent: readonly string[] = []): string[] {
+export function findPaths(
+  paths: readonly string[],
+  query: string,
+  recent: readonly string[] = [],
+): string[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const matches: { path: string; rank: number; recent: number }[] = [];
@@ -235,16 +256,25 @@ export function findPaths(paths: readonly string[], query: string, recent: reado
     matches.push({ path, rank, recent: index < 0 ? recent.length : index });
   }
   matches.sort(
-    (a, b) => a.rank - b.rank || a.recent - b.recent || a.path.length - b.path.length || (a.path < b.path ? -1 : 1),
+    (a, b) =>
+      a.rank - b.rank ||
+      a.recent - b.recent ||
+      a.path.length - b.path.length ||
+      (a.path < b.path ? -1 : 1),
   );
   return matches.map((match) => match.path);
 }
 
-export const isReadme = (name: string) => /^readme(\.(md|markdown|txt))?$/i.test(name);
+export const isReadme = (name: string) =>
+  /^readme(\.(md|markdown|txt))?$/i.test(name);
 
 /** The first README in this folder, if present. */
-export function findReadme(entries: readonly ArtifactsTreeEntry[] | undefined): ArtifactsTreeEntry | undefined {
-  return entries?.find((entry) => entry.type === "blob" && isReadme(entry.name));
+export function findReadme(
+  entries: readonly ArtifactsTreeEntry[] | undefined,
+): ArtifactsTreeEntry | undefined {
+  return entries?.find(
+    (entry) => entry.type === "blob" && isReadme(entry.name),
+  );
 }
 
 export function fileByteSize(file: ArtifactsFile): number {
@@ -309,13 +339,17 @@ const FULL_HASH = /^[0-9a-f]{40}$/i;
 
 /** A ref for display: commit hashes shortened, names as they are. */
 export const refLabel = (ref: string) =>
-  FULL_HASH.test(ref) ? shortHash(ref) : ref.replace(/^refs\/(heads|tags)\//, "");
+  FULL_HASH.test(ref)
+    ? shortHash(ref)
+    : ref.replace(/^refs\/(heads|tags)\//, "");
 
 /** The first line of a commit message; `fallback` when it is empty. */
-export const subject = (message: string, fallback = "(no message)") => message.split("\n", 1)[0] || fallback;
+export const subject = (message: string, fallback = "(no message)") =>
+  message.split("\n", 1)[0] || fallback;
 
 /** A commit message without its first line. */
-export const messageBody = (message: string) => message.split("\n").slice(1).join("\n").trim();
+export const messageBody = (message: string) =>
+  message.split("\n").slice(1).join("\n").trim();
 
 /** POSIX shell single quotes: nothing inside is expanded. */
 export function shellQuote(value: string): string {
@@ -324,10 +358,13 @@ export function shellQuote(value: string): string {
 
 /** `remote` when it is an HTTPS URL, else `null`: it goes into commands people paste into a shell. */
 export function httpsRemote(remote: string | undefined): string | null {
-  if (!remote || !/^https:\/\/[^/?#]/i.test(remote) || /[\\\s]/.test(remote)) return null;
+  if (!remote || !/^https:\/\/[^/?#]/i.test(remote) || /[\\\s]/.test(remote))
+    return null;
   try {
     const url = new URL(remote);
-    return url.protocol === "https:" && !url.username && !url.password ? remote : null;
+    return url.protocol === "https:" && !url.username && !url.password
+      ? remote
+      : null;
   } catch {
     return null;
   }
@@ -338,10 +375,15 @@ export function httpsRemote(remote: string | undefined): string | null {
  * `token.plaintext` in a one-off header scoped to the remote's host so it is
  * not written to `.git/config`; without a token it reads `$ARTIFACTS_TOKEN`.
  */
-export function defaultCloneCommands({ remote, token }: ArtifactsCloneInput): ArtifactsCloneCommands {
+export function defaultCloneCommands({
+  remote,
+  token,
+}: ArtifactsCloneInput): ArtifactsCloneCommands {
   const origin = new URL(remote).origin;
   const header = token
-    ? shellQuote(`http.${origin}/.extraHeader=Authorization: Bearer ${token.plaintext}`)
+    ? shellQuote(
+        `http.${origin}/.extraHeader=Authorization: Bearer ${token.plaintext}`,
+      )
     : `${shellQuote(`http.${origin}/.extraHeader=Authorization: Bearer `)}"$ARTIFACTS_TOKEN"`;
   return { git: `git -c ${header} clone ${shellQuote(remote)}` };
 }

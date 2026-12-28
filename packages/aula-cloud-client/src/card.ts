@@ -27,13 +27,13 @@ import { settled } from "aula-engine/errors";
 
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
 import {
-  buttonOf,
   CARD_REFUSED,
   CARD_RESULT,
   cardView,
   element,
   type CardActions,
   type CardPlay,
+  openedBy,
 } from "./card-view.ts";
 
 /** What a tool answers. */
@@ -59,7 +59,7 @@ function applyContext({ theme, styles }: McpUiHostContext): void {
 
 /** The line of a card that got no video: the chat or the person refused the call of the tool, or the app did. */
 const noVideo = (card: Card, why: string): CardPlay => ({
-  refused: `The card did not get the video. Press ${buttonOf(card)}.\n${why}`,
+  refused: `The card did not get the video. Open ${openedBy(card)}.\n${why}`,
 });
 
 /** The `blob:` document of the player of the video of `card`, the state of a build that is not
@@ -72,7 +72,7 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   const result = answer.right;
   if (result.isError === true) return noVideo(card, text(result));
   const watched = watchedParser.safeParse(result.structuredContent);
-  if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Press ${buttonOf(card)}.` };
+  if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Open ${openedBy(card)}.` };
   if (watched.data.state !== "ready") return { state: watched.data.state };
   const { player, start, paragraphs } = watched.data;
   const got = await settled(fetch(player));

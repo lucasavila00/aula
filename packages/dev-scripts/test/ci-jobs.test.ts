@@ -85,6 +85,11 @@ test.each<[string, string[], CiJobs]>([
     },
   ],
   ["a Storybook story", ["packages/aula-storybook/src/cloud/videos.stories.tsx"], { ...NONE, lint: true, pack: true }],
+  [
+    "the data of the stories",
+    ["packages/aula-storybook/src/cloud/plain.ts"],
+    { ...NONE, lint: true, pack: true, web: "cloud-app", webJobs: [CLOUD_APP_JOB] },
+  ],
   ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
   [
     "the shared setup of the cloud tests",

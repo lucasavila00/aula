@@ -18,7 +18,12 @@ import type {
   CommitsProps,
   DownloadsProps,
   HistoryProps,
+  IssuesProps,
+  NarrationUrlsProps,
+  PeopleProps,
+  PlaylistProps,
   ProjectProps,
+  ProjectSettingsProps,
   RunLog,
   RunProps,
   RunsProps,
@@ -29,7 +34,6 @@ import type {
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
-import { plain, plainDraft, plainVersion } from "../../aula-storybook/src/cloud/plain.ts";
 import { clockOf } from "../../aula-ui/src/clock.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
@@ -73,7 +77,10 @@ const {
   commitsFrom,
   downloadsPlain,
   historyTypicalWriter,
+  playlistOfDraft,
+  playlistTypical,
   projectCodeModeOff,
+  settingsPrivate,
   versionTypicalWriter,
   videosCodeModeOff,
   videoOfClosedDraft,
@@ -90,6 +97,9 @@ const {
   commitsFrom: (start: number) => CommitsProps;
   downloadsPlain: DownloadsProps;
   historyTypicalWriter: HistoryProps;
+  playlistOfDraft: PlaylistProps;
+  playlistTypical: PlaylistProps;
+  settingsPrivate: ProjectSettingsProps;
   projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
   videosCodeModeOff: VideosProps;
@@ -98,6 +108,22 @@ const {
   videoOfPublishedDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
+const {
+  plain,
+  plainDraft,
+  plainVersion,
+}: {
+  plain: <P extends Pick<BranchProps, "bar">>(props: P) => P;
+  plainDraft: (props: BranchProps) => BranchProps;
+  plainVersion: (props: VersionProps) => VersionProps;
+} = await import(new URL("../../aula-storybook/src/cloud/plain.ts", import.meta.url).href);
+const happyPath = (file: string) =>
+  import(new URL(`../../aula-storybook/src/happy-path/${file}.ts`, import.meta.url).href);
+const { projectIssues, projectIssuesClosed }: Record<"projectIssues" | "projectIssuesClosed", IssuesProps> =
+  await happyPath("data");
+const { activityFrom }: { activityFrom: (start: number) => ActivityProps } = await happyPath("activity");
+const { people }: { people: PeopleProps } = await happyPath("people");
+const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
@@ -500,11 +526,26 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     drafts: ["Branches", branchesCodeModeOff],
     history: ["History", plain(historyTypicalWriter)],
     downloads: ["Downloads", downloadsPlain],
+    issues: ["Issues", plain(projectIssues)],
+    "issues-closed": ["Issues", plain(projectIssuesClosed)],
+    settings: ["ProjectSettings", plain(settingsPrivate)],
+    activity: ["Activity", plain(activityFrom(0))],
+    "activity-older": ["Activity", plain(activityFrom(10))],
+    people: ["People", plain(people)],
+    "narration-urls": ["NarrationUrls", plain(narrationUrls)],
+    playlist: ["Playlist", plain(playlistTypical)],
+    "playlist-draft": ["Playlist", plain(playlistOfDraft)],
+    video: ["Video", plain(videoIssues)],
+    "video-draft": ["Video", plain(videoOfOpenDraft)],
   };
   const detail = { run: 455, place: 3, warningCount: 2, step: "npm ci" };
   for (const state of ["queued", "running", "passed", "failed", "stopped", "refused"] as const) {
     const build = { check: { state, detail }, retry: state === "stopped" || state === "refused" ? 455 : null };
     pages[`draft-${state}`] = ["Branch", plainDraft({ ...branchChangesCodeMode, ...build })];
+    pages[`draft-closed-${state}`] = [
+      "Branch",
+      plainDraft({ ...branchChangesCodeMode, ...build, state: "closed", takesComment: false }),
+    ];
     pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, ...build })];
   }
   pages["draft-none"] = ["Branch", plainDraft({ ...branchChangesCodeMode, check: null })];
@@ -518,10 +559,12 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     const [texts, hrefs]: [string[], string[]] = [[], []];
     const look = async () => {
       texts.push(await main.innerText());
-      const links = main.locator("a[href]");
-      hrefs.push(...(await links.evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? ""))));
+      const valuesOf = (name: string) =>
+        main.locator(`[${name}]`).evaluateAll((all, key) => all.map((one) => one.getAttribute(key) ?? ""), name);
+      texts.push(...(await valuesOf("title")), ...(await valuesOf("aria-label")));
+      hrefs.push(...(await valuesOf("href")));
     };
-    await expect(main.getByRole("heading").first()).toBeVisible();
+    await expect(main).toBeVisible();
     await look();
     // The tabs of a draft and of a version are parts of the same page.
     const parts = main.getByRole("tablist", { name: /views$/ }).getByRole("tab");
@@ -529,8 +572,15 @@ test("with code mode off, no regular page has a word or a link of code mode", as
       await part.click();
       await look();
     }
-    // Without the names of a video and of a draft of the fixtures.
-    const text = texts.join("\n").replaceAll(/Review a branch before publishing|Wait for the first build/g, "");
+    // Without the texts of the videos and of the drafts of the fixtures.
+    const buttons = main.getByRole("button", { name: /^(Retry|Ask agent)$/ });
+    // The server builds no closed draft, and it starts by itself a build that is not there.
+    if (path.startsWith("/acme/draft-closed-") || path === "/acme/draft-none") await expect(buttons).toHaveCount(0);
+    if (path === "/acme/draft-none") await expect(main).toContainText("The videos of this draft wait for their turn.");
+    if (/draft-(failed|stopped|refused)$/.test(path)) await expect(buttons).toHaveCount(1);
+    const text = texts
+      .join("\n")
+      .replaceAll(/Review a branch before publishing|From a pushed branch to|Wait for the first build/g, "");
     expect
       .soft(text, path)
       .not.toMatch(/\b(runs?|builds?|queued?|push(ed)?|commits?|branch|hash|warnings?|npm|steps?)\b/i);
@@ -1273,7 +1323,7 @@ for (const again of [false, true]) {
     await expect.poll(watches).toBe(2);
     await expect.poll(() => asked).toBe(2);
     if (again) {
-      await expect(card.getByText("A file of the video did not load. Press Full player.")).toBeVisible();
+      await expect(card.getByText("A file of the video did not load. Open the full player.")).toBeVisible();
       await expect(card.locator("iframe")).toHaveCount(0);
     } else {
       await expect(card.locator("iframe")).toHaveCount(1);
@@ -1316,9 +1366,11 @@ test("the card: while the chat asks the person, it says so; a refused call shows
 }) => {
   const { promise, reject } = Promise.withResolvers<never>();
   const { card } = await openChat(page, "http://127.0.0.1/", () => promise);
-  await expect(card.getByText("If the chat asks you, allow the card to load it, or press Full player.")).toBeVisible();
+  await expect(
+    card.getByText("If the chat asks you, allow the card to load it, or open the full player."),
+  ).toBeVisible();
   reject(new Error("The person refused the tool"));
-  await expect(card.getByText("The card did not get the video. Press Full player.")).toBeVisible();
+  await expect(card.getByText("The card did not get the video. Open the full player.")).toBeVisible();
   await expect(card.getByText("The person refused the tool")).toBeVisible();
   await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
 });
@@ -1545,7 +1597,7 @@ test("the card: an answer of watch that it cannot read shows an error and the li
     NO_SOUND,
   );
   const { card, watches } = await openChat(page, media.url, () => ({ state: "ready", video: "a new shape" }));
-  await expect(card.getByText("This card cannot read the answer of aula-cloud. Press Full player.")).toBeVisible();
+  await expect(card.getByText("This card cannot read the answer of aula-cloud. Open the full player.")).toBeVisible();
   await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
   expect(watches()).toBe(1);
 });

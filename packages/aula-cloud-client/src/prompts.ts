@@ -158,8 +158,6 @@ export const threadPrompt = (
 export const notReadyPrompt = (
   { org, address }: Pick<ProjectPath, "org" | "address">,
   of: { readonly kind: "draft"; readonly branch: string } | { readonly kind: "version"; readonly number: number },
-  /** Whether the build failed, or there is no build. */
-  state: "failed" | "none",
 ): PromptText => {
   const it = of.kind === "draft" ? `the draft ${of.branch}` : `version ${String(of.number)}`;
   const where = of.kind === "draft" ? "in the draft" : "in a new draft";
@@ -167,12 +165,8 @@ export const notReadyPrompt = (
     title: `Ask your agent about this ${of.kind}`,
     description: "Your agent finds the cause and corrects it in a draft. Copy this and give it to your agent.",
     text: [
-      `In the aula-cloud project with the address ${org}/${address}, ${
-        state === "failed" ? `the newest build of ${it} failed` : `the newest commit of ${it} has no build`
-      }.`,
-      state === "failed"
-        ? `Read its errors with the tools list and errors. Correct them ${where} and push it.`
-        : `Push a new commit ${where}, so that aula-cloud builds it.`,
+      `In the aula-cloud project with the address ${org}/${address}, the newest build of ${it} failed.`,
+      `Read its errors with the tools list and errors. Correct them ${where} and push it.`,
       "Then show me the draft.",
     ].join(" "),
   };

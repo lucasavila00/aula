@@ -70,7 +70,7 @@ const WEEK: readonly Done[] = [
   ["22T16:38", { agentOf: BEN }, "wrote an issue on $", THE_VIDEO],
   ["22T15:48", DIEGO, "wrote an issue on $", THE_VIDEO],
   ["22T14:31", CLARA, "wrote an issue on $", THE_VIDEO],
-  ["21T17:26", { agentOf: CLARA }, "pushed to $", DATES, 6],
+  ["21T17:26", { agentOf: CLARA }, "changed $", DATES, 6],
   ["21T16:31", { agentOf: CLARA }, "created $", DATES],
   ["21T10:20", { agentOf: BEN }, "wrote an issue on $", THE_VIDEO],
   ["21T10:17", BEN, "wrote an issue on $", THE_VIDEO],
@@ -84,11 +84,11 @@ const WEEK: readonly Done[] = [
   ["19T14:13", { agentOf: ANA }, "archived a comment on $", THE_DRAFT],
   ["19T14:12", { agentOf: ANA }, "commented on $", THE_DRAFT],
   ["19T14:07", { agentOf: ANA }, "closed a comment on $", THE_DRAFT],
-  ["19T14:05", { agentOf: ANA }, "pushed to $", THE_DRAFT],
+  ["19T14:05", { agentOf: ANA }, "changed $", THE_DRAFT],
   ["19T13:20", BEN, "opened a comment again on $", THE_DRAFT],
   ["19T11:40", { agentOf: ANA }, "closed a comment on $", THE_DRAFT],
   ["19T11:38", { agentOf: ANA }, "closed a comment on $", THE_DRAFT],
-  ["19T11:36", { agentOf: ANA }, "pushed to $", THE_DRAFT],
+  ["19T11:36", { agentOf: ANA }, "changed $", THE_DRAFT],
   ["19T11:20", CLARA, "closed a comment on $", THE_DRAFT],
   ["19T11:05", CLARA, "commented on $", THE_DRAFT],
   ["19T10:52", BEN, "commented on $", THE_DRAFT],
@@ -103,7 +103,6 @@ const WEEK: readonly Done[] = [
   ],
   ["18T17:30", DIEGO, "closed $", VOICE],
   ["18T17:05", { agentOf: DIEGO }, "created $", VOICE],
-  ["18T16:15", { agentOf: DIEGO }, "retried a build of $", MINUTE],
   ["18T15:02", DIEGO, "renamed the draft New video to The launch in one minute in Product launch", MINUTE],
   ["18T14:50", { agentOf: DIEGO }, "created the draft New video in Product launch", MINUTE],
   ["18T14:30", DIEGO, "created the project $", LAUNCH],
@@ -148,7 +147,7 @@ const LONG_DRAFT = draftOf(
 );
 export const longActivity: ActivityProps = pageOf(
   [
-    ["22T16:58", { agentOf: LONG_PERSON }, "pushed to $", LONG_DRAFT, 14],
+    ["22T16:58", { agentOf: LONG_PERSON }, "changed $", LONG_DRAFT, 14],
     [
       "22T16:20",
       LONG_PERSON,

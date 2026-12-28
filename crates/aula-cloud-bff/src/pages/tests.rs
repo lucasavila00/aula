@@ -1531,7 +1531,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let answer = publish("ana/old", &old, Some(&main)).await;
     assert_eq!(refused(&answer), format!("Publish refused: {why}"));
     let new = install.commit("ana/old", "new").await;
-    let why = "the videos of the draft are not ready: ask your agent to look at the draft, then publish it";
+    let why = "the videos of the draft are not ready yet: publish the draft when they are";
     assert_eq!(reason("ana/old").await, why);
     install.passed("ana/old", &new, day, json!([chapter("one", "Hello.")])).await;
     assert_eq!(reason("ana/old").await, json!(null));

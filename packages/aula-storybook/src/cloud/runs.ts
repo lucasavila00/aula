@@ -1020,10 +1020,9 @@ const commitPage = (at: Place): CommitProps => {
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
 const notPublishable = (check: Check | null | undefined): string | null | undefined => {
-  if (check == null) {
-    return "the videos of the draft are not ready: ask your agent to look at the draft, then publish it";
+  if (check == null || isActive(check)) {
+    return "the videos of the draft are not ready yet: publish the draft when they are";
   }
-  if (isActive(check)) return "the videos of the draft are not ready yet: publish the draft when they are";
   if (check.state === "passed") return null;
   if (check.state === "stopped" || check.state === "refused") {
     return "the videos of the draft are not ready: press Retry, and publish the draft when they are";
@@ -1253,6 +1252,14 @@ export const draftRefusedPlain = plainDraft(draftRefused);
 export const draftQueuedPlain = plainDraft(draftQueued);
 export const draftRunningPlain = plainDraft(draftInNarration);
 export const draftNotBuiltPlain = plainDraft(draftNotBuilt);
+/** Nobody retries the build of a closed draft. */
+export const draftClosedPlain: BranchProps = {
+  ...draftStoppedPlain,
+  state: "closed",
+  closed: { person: DIEGO, time: "2026-12-22T09:30:00Z" },
+  takesComment: false,
+  notPublishable: "the draft is closed: it opens again when your agent changes it",
+};
 export const draftWarningsPlain = plainDraft(draftManyWarnings);
 
 /** Version 3 of the happy path. */

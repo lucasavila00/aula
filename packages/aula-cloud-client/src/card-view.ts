@@ -58,9 +58,14 @@ function whatOf(card: Card): string {
   return draft == null ? published : `${published}: ${draft.name}`;
 }
 
+const isOpenDraft = (card: Card): boolean => card.kind === "commit" && card.draft?.state === "open";
+
 /** The text of the button of a card: the reason to open the web app. */
-export const buttonOf = (card: Card): string =>
-  card.kind === "commit" && card.draft?.state === "open" ? "Review and publish" : "Full player";
+const buttonOf = (card: Card): string => (isOpenDraft(card) ? "Review and publish" : "Full player");
+
+/** What the button of a card opens, for the texts in the card. In a narrow card the button has a shorter text, so a text
+ * does not have the name of the button. */
+export const openedBy = (card: Card): string => (isOpenDraft(card) ? "the draft" : "the full player");
 
 /** A paragraph of the video, and the voice that the player has. Null: the card does not know its times. */
 interface Heard {
@@ -114,7 +119,7 @@ export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,light-d
 const stateText = (card: Card, state: CardVideoState): string =>
   state === "loading"
     ? "The video is being prepared. It shows here when it is ready."
-    : `The video could not be prepared. Press ${buttonOf(card)} to see what you can do.`;
+    : `The video could not be prepared. Open ${openedBy(card)} to see what you can do.`;
 
 /** How long the box says Loading… before it says that the chat can ask the person. */
 const ASKS_MS = 3000;
@@ -159,7 +164,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
   const asks = window.setTimeout(() => {
     showStatus(
       "waiting",
-      `The video is not here yet. If the chat asks you, allow the card to load it, or press ${buttonOf(card)}.`,
+      `The video is not here yet. If the chat asks you, allow the card to load it, or open ${openedBy(card)}.`,
     );
   }, ASKS_MS);
   let again = true;
@@ -191,7 +196,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
           if (missing) return;
           missing = true;
           if (again) attempt();
-          else showError(`A file of the video did not load. Press ${buttonOf(card)}.`);
+          else showError(`A file of the video did not load. Open ${openedBy(card)}.`);
           again = false;
           return;
         }

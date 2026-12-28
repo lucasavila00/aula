@@ -352,10 +352,8 @@ pub fn not_publishable(
                 plural(open_threads, "open comment", "open comments")
             ));
         }
-        ShownBuild::None => {
-            "the videos of the draft are not ready: ask your agent to look at the draft, then publish it"
-        }
-        ShownBuild::Active(_) => {
+        // The server starts a build that is not there by itself.
+        ShownBuild::None | ShownBuild::Active(_) => {
             "the videos of the draft are not ready yet: publish the draft when they are"
         }
         ShownBuild::Ended(Build { state: RunState::Refused | RunState::Stopped, .. }) => {
