@@ -3,13 +3,14 @@
 // closes them (`dialog` and `info`); Kumo has the rest: the focus stays in the open dialog, and Escape,
 // the cross and a click beside it ask the state to close it. The dialog of the voices opens with the
 // focus on the current voice, and each dialog gives the focus back to the settings button, which opened
-// it. settings.tsx loads this file when the viewer can open a dialog: a page that only plays a video
-// does not download it.
+// it, unless the person moved the focus while the dialog closed. settings.tsx loads this file when the
+// viewer can open a dialog: a page that only plays a video does not download it.
 
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { LayerDialog, Text } from "@cloudflare/kumo";
 import { CheckIcon } from "@phosphor-icons/react";
+import { focusAfterDialog } from "aula-ui/dialog-focus";
 import { type ReactNode, type Ref, useRef } from "react";
 
 import type { Offered } from "../page-start.ts";
@@ -178,7 +179,7 @@ export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
   const place = {
     container: shell.mounts.dialogs,
     closeLabel: strings.menu.close,
-    finalFocus: () => shell.mounts.player.querySelector<HTMLElement>(".settings-button"),
+    finalFocus: () => focusAfterDialog(shell.mounts.player.querySelector<HTMLElement>(".settings-button")),
   };
   return (
     <>

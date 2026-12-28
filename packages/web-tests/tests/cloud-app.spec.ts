@@ -1947,12 +1947,18 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   await expect.poll(() => withNoHash(asked)).toEqual([...PREBUILT_PLAYER, ...files].toSorted());
 });
 
-/** Opens Info of `player` and gives its text, then closes it. */
-async function infoOf(player: FrameLocator): Promise<string> {
+/** Opens Info of `player`. */
+async function openInfo(player: FrameLocator): Promise<Locator> {
   await press(player.locator("main .settings-button"), player);
   for (const item of ["advanced", "info"]) await player.locator(`#settings-menu [data-item=${item}]`).click();
   const info = player.getByRole("dialog", { name: "Info" });
   await expect(info).toBeVisible();
+  return info;
+}
+
+/** Opens Info of `player` and gives its text, then closes it. */
+async function infoOf(player: FrameLocator): Promise<string> {
+  const info = await openInfo(player);
   const text = (await info.getByRole("term").or(info.getByRole("definition")).allTextContents()).join(" ");
   await info.getByRole("button", { name: "Close" }).click();
   await expect(info).toBeHidden();
@@ -1987,6 +1993,24 @@ test("Info has the same facts in a card and on the page of a video, before and a
   await press(main.locator(".play"), player);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   expect(await infoOf(player)).toBe(facts);
+  await test.step("a dialog of the page that opens while Info closes keeps the focus, and Escape closes it", async () => {
+    const info = player.locator(".build-facts");
+    await expect(info).toHaveCount(0);
+    // The dialog gives the focus back at the end of its transition. It is long here: Download opens before that.
+    await player.locator("head").evaluate((head) => {
+      const style = document.createElement("style");
+      style.textContent = "[role=dialog] { transition-duration: 2s !important; }";
+      head.append(style);
+    });
+    await (await openInfo(player)).getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Download video" }).click();
+    const download = page.getByRole("dialog", { name: "Download video" });
+    await expect(download).toBeVisible();
+    await expect(info).toHaveCount(1);
+    await expect(info).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(download).toBeHidden();
+  });
 });
 
 test("the button Download of a video opens the dialog of its menu, and the prompt has the commit only when the video is not the published one", async ({

@@ -2,6 +2,7 @@
 // player, or says why they close an issue, or close a thread or open it again. The server refuses an empty
 // text, and the reason shows at the field.
 import { InputArea, LayerDialog } from "@cloudflare/kumo";
+import { focusAfterDialog } from "aula-ui/dialog-focus";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { textErrorsParser } from "./generated/contract.ts";
@@ -91,7 +92,7 @@ export function ReasonDialog({
         <LayerDialog.Content
           size="sm"
           initialFocus={field}
-          finalFocus={() => finalFocus?.() ?? true}
+          finalFocus={finalFocus == null ? true : () => focusAfterDialog(finalFocus())}
           {...(place == null ? {} : { container: place })}
         >
           <LayerDialog.Title>{title}</LayerDialog.Title>
