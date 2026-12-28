@@ -30,8 +30,8 @@ const linkedJson = (
   linkIds: Readonly<Record<string, string | null | undefined>>,
   fields: Readonly<Record<string, unknown>>,
 ): string => {
-  const videos = Object.entries(linkIds).map(([id, linkId]) => ({ id, linkId, module: `./${id}/index.ts` }));
-  return aulaJson({}, { playlists: [{ id: "all", title: "All", videos }], ...fields }).replaceAll('{"id"', '\n{"id"');
+  const videos = Object.entries(linkIds).map(([id, linkId]) => [id, { linkId, ...videoIn(id) }]);
+  return aulaJson(Object.fromEntries(videos), fields).replaceAll('{"id"', '\n{"id"');
 };
 
 test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 10_000 }, async () => {
