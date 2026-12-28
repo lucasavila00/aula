@@ -1098,14 +1098,18 @@ impl Finance {
         let of_build = install.keeps(SITES, &site).await;
         sqlx::query(
             r#"WITH old AS (
-                 SELECT * FROM builds JOIN jobs ON id = job WHERE project = $2 AND "commit" = $3
+                 SELECT branch, builds."commit", subject, runs.*
+                 FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id
+                   JOIN versions ON versions.project = tasks.project AND source = builds."commit"
+                 WHERE tasks.project = $2 AND versions."commit" = $3
                ), new AS (
-                 INSERT INTO jobs (kind, project, makes, asked_by, platform, state, result, created_at, ended_at)
-                 SELECT kind, $1, $1 || '@' || "commit", asked_by, platform, state, result, created_at, ended_at FROM old
-                 RETURNING id
+                 INSERT INTO tasks (project, kind, key) SELECT $1, 'build', $1 || '@' || "commit" FROM old RETURNING id
+               ), build AS (
+                 INSERT INTO builds (task, branch, "commit", subject, site)
+                 SELECT new.id, branch, "commit", subject, $4 FROM old, new
                )
-               INSERT INTO builds (job, branch, "commit", subject, n, site)
-               SELECT new.id, branch, "commit", subject, n, $4 FROM old, new"#,
+               INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
+               SELECT new.id, asked_by, platform, state, report, created_at, ended_at FROM old, new"#,
         )
         .bind(id.key())
         .bind(self.project.as_str())

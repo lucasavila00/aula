@@ -33,7 +33,7 @@ const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "waits" ||
 function FileMenu({
   capabilities,
   org,
-  row: { job, title, state },
+  row: { run, title, state },
   back,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -41,9 +41,9 @@ function FileMenu({
   readonly row: DownloadRow;
   readonly back: string;
 }) {
-  const move = useAction(capabilities, "/{org}/actions/job/move-to-top", { org });
-  const stop = useAction(capabilities, "/{org}/actions/job/stop", { org });
-  const body = { job, back };
+  const move = useAction(capabilities, "/{org}/actions/run/move-to-top", { org });
+  const stop = useAction(capabilities, "/{org}/actions/run/stop", { org });
+  const body = { run, back };
   return (
     <ActionsMenu
       name={`the file of ${title}`}
@@ -208,7 +208,7 @@ export function DownloadsList({
   /** The page after an action. */
   readonly back: string;
 }) {
-  const filter = query.file == null ? (title == null ? null : `The files of the video ${title}`) : "One file";
+  const filter = query.download == null ? (title == null ? null : `The files of the video ${title}`) : "One download";
   return (
     <>
       {filter != null && <Filter capabilities={capabilities} org={org} address={address} text={filter} />}
@@ -241,7 +241,7 @@ export function DownloadsList({
             <Table.Body>
               {downloads.items.map((row) => (
                 <FileRow
-                  key={row.job}
+                  key={row.id}
                   capabilities={capabilities}
                   org={org}
                   address={address}

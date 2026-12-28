@@ -70,7 +70,7 @@
     // you pay can permit fewer.
     "speechRequestsAtOnce": 16,
     // The days that people can download an MP4 file. The lifecycle rule of the bucket must have the same number.
-    "exportDays": 7,
+    "downloadDays": 7,
     // The clips and the pictures of all the videos of one project together, in MB. A build with more fails.
     "maxProjectMediaMegabytes": 500,
     // The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever.

@@ -269,7 +269,8 @@ fn english_texts_have_their_phonemes() {
         ("Open package.json's keys.", "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz."),
         ("The JSON's keys.", "ðə ʤˈeɪsənz kˈiːz."),
         ("a/Noether", "ə nˈɜːtə"),
-        ("the WASM-based file", "ðə wˈɒzəm bˈeɪst fˈaɪl"),
+        ("the WASM-based file", "ðə wˈɒzəm-bˈeɪst fˈaɪl"),
+        ("word-for-word extracts", "wˈɜːd-fə-wˈɜːd ˈɛkstɹˌækts"),
         ("x(Noether", "ˈɛks(nəʊðə"),
         ("“WASM”", "“wˈɒzəm”"),
         // Symbols, units, maths, times and dates.

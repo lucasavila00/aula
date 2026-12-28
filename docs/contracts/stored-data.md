@@ -9,7 +9,9 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<project>` | The id of a project. A UUID. It never changes. No URL and no text for a person or an agent has it. | `6f1c2a0e-…` |
 | `<address>` | An address of a project ([Addresses](public-urls.md#addresses)). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
-| `<job>` | The number of a job. The database gives each job the next number: one series for the install, with holes. | `1240` |
+| `<build>` | The number of a build. The builds and the downloads have one series of numbers. | `122` |
+| `<download>` | The number of a download. | `123` |
+| `<run>` | The number of a run. The database gives each run the next number: one series for the install, with holes. | `456` |
 | `<site>` | The `<hash>` of the [site file](#the-files-of-a-build) of a build that passed. | `5d1c…` |
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a file of the player, in the folder that `aula player` writes. | `assets/index-3f9a1c2b.js` |
@@ -32,7 +34,7 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 | `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. The server [removes the old ones](#the-size-of-the-asset-cache). | Yes. The builds make it again. |
 | `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
-| `builds` | `tmp/` | The files that are being written, and the work folder of each build and of each export. | When the server is stopped. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each run. | When the server is stopped. |
 
 ### The size of the asset cache
 
@@ -167,98 +169,111 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
-### `jobs`
+### `tasks`
 
-One row for each job of the git + build server. The rows are its queue ([ADR 39](../adr/39-cloud-build-states.md)). The table of the kind has the rest of the job: [`builds`](#builds) for a build, and [`exports`](#exports) for an MP4 file.
+One row for each build and each download: what somebody wants ([ADR 78](../adr/78-a-run-makes-a-build-or-a-download.md)). The table of its kind has the input and the result: [`builds`](#builds) or [`downloads`](#downloads). One transaction writes the two rows and the first [run](#runs).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `BIGINT`, primary key | No | `<job>` |
-| `kind` | `TEXT` | No | What the job makes. `build`: the site of a commit. `export`: an MP4 file. |
+| `id` | `BIGINT`, primary key | No | `<build>` or `<download>`. The database gives each task the next number: one series for the install, with holes. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
-| `makes` | `TEXT` | No | What the job makes. Two jobs with the same text make the same thing. For a build: `<project>@<commit>`. For an export: the SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. |
-| `retry_of` | `BIGINT`, foreign key of `jobs` | Yes | The job whose work this one does again, for a person or for the queue. It is null for a new request. |
-| `asked_by` | `TEXT`, foreign key of `people` | No | The person who asked for the job. For a build: who pushed, retried or published. |
-| `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
-| `state` | `TEXT` | No | A `BuildState` (see [The states of a job](#the-states-of-a-job)). |
-| `step` | `TEXT` | Yes | What a running job does, for example `npm ci`, or did when it failed or stopped. |
-| `percent` | `BIGINT` | Yes | How much of its work a running export did, from 0 to 100. It is null before the first picture, and for a build. |
-| `error` | `TEXT` | Yes | The first line of the first error of a job that did not pass. |
-| `result` | `TEXT` | Yes | `<hash>` of [the result](#the-result-of-a-job) of an ended job. It is null while the job waits or runs. |
-| `warnings` | `BIGINT` | No | The number of the warnings of the check of a build. `result` has their texts. |
-| `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
-| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the job went in the queue. It is null for a refused job, and for a publish, which has no run. |
-| `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a job that it made, put the job at the top of the queue. When it is null, `queued_at` gives the place. |
-| `started_at` | `TIMESTAMPTZ` | Yes | The time when the job got a place to run. |
-| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the job ended. It is null while the job waits or runs. |
-| `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the job. When it is null, no person did. |
-| `stalled` | `BIGINT` | No | How many jobs before this one, for the same request, were [lost](../adr/39-cloud-build-states.md#a-lost-job): 0 or 1. |
-| `by_queue` | `BOOLEAN` | No | Whether the queue made the job, after a lost job or a stop of the server. It does not count for the hourly limit. |
-| `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-job) in the bucket. It is null while the lines are in [`job_log`](#job_log), and for a job with no log. |
+| `kind` | `TEXT` | No | `build` or `download`. |
+| `key` | `TEXT`, unique | No | What the task is. Two requests with the same key want the same. For a build: `<project>@<commit>`. For a download: the SHA-256 of the project and of all that decides the file: the name of [the play file](build-play.md) of the video, the version of aula that built it, the version of aula-cloud, and the voice, height, frames a second and captions. The play file names each scene, sound and clip by its hash. |
 
 | Index | Columns | Unique |
 | --- | --- | --- |
-| `jobs_makes` | `makes`, only of the jobs that are `queued` or `running` | Yes |
-| `jobs_makes_id` | `makes`, `id` | No |
-| `jobs_retry_of` | `retry_of` | No |
-| `jobs_project_created_at` | `project`, `created_at` | No |
-| `jobs_created_at` | `created_at`, `id` | No |
-| `jobs_asked_by_queued_at` | `asked_by`, `queued_at` | No |
-| `jobs_active` | `state`, only of the jobs that are `queued` or `running` | No |
-
-### `job_log`
-
-One row for each line of [the log of a job](#the-log-of-a-job) that is not in the bucket yet. A row never changes. About one second after the end of the job, the server puts the log in the bucket and deletes its rows.
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `job` | `BIGINT`, foreign key of `jobs` | No | `<job>` |
-| `n` | `BIGINT` | No | The place of the line in the log. The first is 1. |
-| `at` | `TIMESTAMPTZ` | No | The time of the line. |
-| `step` | `TEXT` | No | The step that ran. It has the names of the column `step` of `jobs`, and `queue` before the first one. |
-| `text` | `TEXT` | Yes | What the step said. It is null when the step started. |
-| `error` | `BOOLEAN` | No | `true`: the server wrote the line, because the step did not print the error that ended the job. |
-
-The primary key is (`job`, `n`).
+| `tasks_project` | `project`, `id` | No |
 
 ### `builds`
 
-One row for each build: what only a build has. The row of [its job](#jobs) has its project, its state and its times. One transaction writes the two rows.
+The site of one commit. A commit has at most one row. A commit of `main` has none: the build of a version is that of its `source` ([`versions`](#versions)).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `job` | `BIGINT`, primary key, foreign key of `jobs` | No | `<job>` |
-| `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
+| `task` | `BIGINT`, primary key, foreign key of `tasks` | No | `<build>` |
+| `branch` | `TEXT` | No | The draft whose push asked for it first. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `subject` | `TEXT` | No | The first line of the message of the commit. |
-| `n` | `BIGINT` | No | The place of the build in the builds of its commit: 1 for the first one, 2 for a retry, and so on. It is in the URL of its page. |
-| `site` | `TEXT` | Yes | `<site>` of a passed build. It is null for each build that did not pass. |
-| `new_sentences` | `BIGINT` | No | The number of the sentences that the speech server spoke for the build. The server adds 1 after it wrote the sound, so a build that did not pass has them too. |
+| `site` | `TEXT` | Yes | `<site>`. It is null until a run passes. |
+| `new_sentences` | `BIGINT` | No | The number of the sentences that the speech server spoke for its runs. The server adds 1 after it wrote the sound, so a run that did not pass counts too. |
 | `new_characters` | `BIGINT` | No | The number of the characters of these sentences. |
 
 | Index | Columns | Unique |
 | --- | --- | --- |
-| `builds_commit` | `"commit"`, `n` | No |
+| `builds_commit` | `"commit"` | No |
 | `builds_site` | `site` | No |
 
-### `exports`
+The view `build_names` has the name of each build for a person: `v12` when its commit is the `source` of a version, or the name of its draft.
 
-One row for each job that makes an MP4 file: what only an export has. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
+### `downloads`
+
+The MP4 file of one video.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `job` | `BIGINT`, primary key, foreign key of `jobs` | No | `<job>`. It names the file in the bucket, and it is in the links. |
-| `build` | `BIGINT`, foreign key of `builds` | No | The build that has the video: the newest one of the commit that passed, at the time of the request. |
+| `task` | `BIGINT`, primary key, foreign key of `tasks` | No | `<download>`. It names the file in the bucket, and it is in the links. |
+| `build` | `BIGINT`, foreign key of `builds` | No | The build that has the video, at the time of the first request. |
 | `video` | `TEXT` | No | The id of the video. |
 | `title` | `TEXT` | No | The title of the video in that build. |
 | `narrator` | `TEXT` | No | The id of the voice. |
 | `height` | `BIGINT` | No | 720 or 1080. |
 | `fps` | `BIGINT` | No | 30 or 60. |
 | `captions` | `TEXT` | No | `track`, `picture` or `off`. |
-| `size` | `BIGINT` | Yes | The bytes of the file. It is null before the file is there. |
-| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the file: [`limits.exportDays`](../cloud/install.md#the-settings) after the end of its job. It is null when `size` is null. |
+| `size` | `BIGINT` | Yes | The bytes of the file. It is null until a run passes. |
+| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the file: [`limits.downloadDays`](../cloud/install.md#the-settings) after the end of the run that made it. It is null when `size` is null. |
 
 A file is expired after `expires_at`, or when the bucket does not have it any more. The row stays.
+
+### `runs`
+
+One row for each try to do a task. The rows are the queue of the git + build server ([ADR 39](../adr/39-cloud-build-states.md)).
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `BIGINT`, primary key | No | `<run>` |
+| `task` | `BIGINT`, foreign key of `tasks` | No | The build or the download that the run makes. |
+| `asked_by` | `TEXT`, foreign key of `people` | No | The person who asked for the run: who pushed, exported or retried. |
+| `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
+| `state` | `TEXT` | No | A `RunState` (see [The states of a run](#the-states-of-a-run)). |
+| `step` | `TEXT` | Yes | What the run does, for example `npm ci`, or did when it failed or stopped. |
+| `percent` | `BIGINT` | Yes | How much of its work a run of a download did, from 0 to 100. It is null before the first picture, and for a build. |
+| `error` | `TEXT` | Yes | The first line of the first error of a run that did not pass. |
+| `report` | `TEXT` | Yes | `<hash>` of [the report](#the-report-of-a-run) of an ended run. It is null while the run waits or runs. |
+| `warnings` | `BIGINT` | No | The number of the warnings of the check of a build. `report` has their texts. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
+| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the run went in the queue. It is null for a refused run. |
+| `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a run that it made, put the run at the top of the queue. When it is null, `queued_at` gives the place. |
+| `started_at` | `TIMESTAMPTZ` | Yes | The time when the run got a place. |
+| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the run ended. It is null while the run waits or runs. |
+| `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the run. When it is null, no person did. |
+| `stalled` | `BIGINT` | No | How many runs of the task, right before this one, were [lost](../adr/39-cloud-build-states.md#a-lost-run): 0 or 1. |
+| `by_server` | `BOOLEAN` | No | Whether the server made the run, after a lost run or a stop of the server. It does not count for the hourly limit. |
+| `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-run) in the bucket. It is null while the lines are in [`run_log`](#run_log), and for a run with no log. |
+
+| Index | Columns | Unique |
+| --- | --- | --- |
+| `runs_task_active` | `task`, only of the runs that are `queued` or `running` | Yes |
+| `runs_task` | `task`, `id` | No |
+| `runs_created_at` | `created_at`, `id` | No |
+| `runs_asked_by_queued_at` | `asked_by`, `queued_at` | No |
+| `runs_active` | `state`, only of the runs that are `queued` or `running` | No |
+
+The view `queue` has the place of each run that waits. The run with the place 1 starts next.
+
+### `run_log`
+
+One row for each line of [the log of a run](#the-log-of-a-run) that is not in the bucket yet. A row never changes. About one second after the end of the run, the server puts the log in the bucket and deletes its rows.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `run` | `BIGINT`, foreign key of `runs` | No | `<run>` |
+| `n` | `BIGINT` | No | The place of the line in the log. The first is 1. |
+| `at` | `TIMESTAMPTZ` | No | The time of the line. |
+| `step` | `TEXT` | No | The step that ran. It has the names of the column `step` of `runs`, and `queue` before the first one. |
+| `text` | `TEXT` | Yes | What the step said. It is null when the step started. |
+| `error` | `BOOLEAN` | No | `true`: the server wrote the line, because the step did not print the error that ended the run. |
+
+The primary key is (`run`, `n`).
 
 ### `drafts`
 
@@ -285,7 +300,7 @@ The primary key is (`project`, `branch`). The state of a draft is the first of t
 
 ### `versions`
 
-One row for each published version: a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). The transaction of the publish writes it, together with the build of `main`. A row never changes. The next publish of the project, a Retry of `main` and [the check of each minute](../adr/46-cloud-server.md#the-check-of-each-minute) add each version of the repository that has no row, in the order of the numbers.
+One row for each published version: a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). The transaction of the publish writes it. A row never changes. The next publish of the project and [the check of each minute](../adr/46-cloud-server.md#the-check-of-each-minute) add each version of the repository that has no row, in the order of the numbers.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -293,7 +308,7 @@ One row for each published version: a copy of the [repository](git.md) ([ADR 31]
 | `number` | `BIGINT` | No | The number of the version. The first is 1. |
 | `"commit"` | `TEXT` | No | The `<commit>` of `main`. |
 | `draft` | `TEXT`, foreign key of `drafts` with `project` | No | The `<draft>` that it published. |
-| `source` | `TEXT` | No | The head of that draft: a `<commit>`. |
+| `source` | `TEXT` | No | The head of that draft: a `<commit>`. It has the same files as `"commit"`, so its build is the build of the version. |
 | `title` | `TEXT` | No | The title of the version. |
 | `published_by` | `TEXT`, foreign key of `people` | No | The person who published it. A version whose publisher is in no row of `people` gets no row. |
 | `published_at` | `TIMESTAMPTZ` | No | The time of the commit of `main`. |
@@ -301,7 +316,7 @@ One row for each published version: a copy of the [repository](git.md) ([ADR 31]
 
 The primary key is (`project`, `number`). A commit and a draft are each in one row of a project only.
 
-The site of a version is that of the build of its commit that passed. The page of a video for anyone, and each page of a person, read the site of the version with the highest number. While that version has the video, the files of the video in each earlier version stay open, so a person who watches during a publish can continue.
+The site of a version is that of the build of its `source`. The page of a video for anyone, and each page of a person, read the site of the version with the highest number. While that version has the video, the files of the video in each earlier version stay open, so a person who watches during a publish can continue.
 
 From aula v1, `drafts` and `versions` get only new columns that can be absent.
 
@@ -338,7 +353,7 @@ The database does not have the place where an issue shows. aula-cloud finds it e
 
 ### `fixes`
 
-One row for each issue in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open issues of its list, in the transaction that writes the build of `main`. Two drafts can have the same issue.
+One row for each issue in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open issues of its list, in the transaction that writes the version. Two drafts can have the same issue.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -455,16 +470,16 @@ The id of an MCP client is not in a table. It is the registration of the client 
 
 ## The bucket
 
-An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The bucket deletes only [the MP4 files](../cloud/install.md#the-mp4-files) in `exports/`, after `limits.exportDays`, and they need no backup.
+An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The bucket deletes only [the MP4 files](../cloud/install.md#the-mp4-files) in `downloads/`, after `limits.downloadDays`, and they need no backup.
 
 | Key | What it is | When a build writes it |
 | --- | --- | --- |
 | `files/<hash>`, `files/<hash>.<extension>` | A file of a video. A clip and a PNG file of a thumbnail have an extension. Builds that make the same file share the object. | First |
 | `texts/<hash>`, `plays/<hash>` | What a video says and shows, and [what plays it](#the-files-of-a-build). | After the files of the video |
-| `results/<hash>` | [The result of a job](#the-result-of-a-job). | Before the row of the job ends |
-| `sites/<hash>` | [The site file](#the-files-of-a-build). | After all the files of its videos, and before the row of the build ends |
-| `logs/<hash>` | [The log of a job](#the-log-of-a-job). | After the end of the job |
-| `exports/<job>.mp4` | [An MP4 file](#exports). | Not a build: the job of the export, before its row ends |
+| `reports/<hash>` | [The report of a run](#the-report-of-a-run). | Before the row of the run ends |
+| `sites/<hash>` | [The site file](#the-files-of-a-build). | After all the files of its videos, and before the row of the run ends |
+| `logs/<hash>` | [The log of a run](#the-log-of-a-run). | After the end of the run |
+| `downloads/<download>.mp4` | [An MP4 file](#downloads). | Not a build: a run of the download, before its row ends |
 | `player/<aula version>/<path>` | One file of [the player of an aula version](build-play.md#the-player-of-a-version). | The first build of that version |
 | `player/<aula version>.json` | The list of the files of that player: a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON. If it exists, all the files are there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
@@ -472,7 +487,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 
 The clips and the pictures with an extension of a site have the megabytes of [`limits.maxProjectMediaMegabytes`](../cloud/install.md#the-settings) or less. A build over the limit fails.
 
-A stop of the server before the end of the row leaves only objects that no row names. The next build of the commit makes the same files and finds them.
+A stop of the server before the end of the row leaves only objects that no row names. The next run of the build makes the same files and finds them.
 
 The code of a project can choose the bytes of a file in `files/`. So the server never reads one as JSON.
 
@@ -503,24 +518,23 @@ A build that passed has one site file, and each of its videos has a text file an
 
 - **A video changed when its `text` is different in two builds.** Another voice or another version of aula changes only the play file.
 - Builds share each file that is the same. Two builds that make the same files have the same site. The site file has the project, so two projects never have the same site.
-- A publish copies the hash of the site and of the result from the build of its draft.
 - For a file of a video, the server reads the site file and the play file, and gives only a file that they name. For a link, a published version of the project must have that site.
-- The frontend server keeps in its memory at most 64 MB of the site, text, play and result files that it read. The file that nobody read for the longest time goes first.
+- The frontend server keeps in its memory at most 64 MB of the site, text, play and report files that it read. The file that nobody read for the longest time goes first.
 
-## The log of a job
+## The log of a run
 
-The log has what each step of a job said. A published version has none: it has the build of its draft.
+The log has what each step of a run said.
 
 | When | Where the log is |
 | --- | --- |
-| The job waits or runs | The rows of `job_log`. The server writes the new lines each second, because the page of a build shows them while it runs. The transaction that ends the job writes the last ones. |
-| The job ended | The object `logs/<hash>`. `<hash>` is the SHA-256 of its bytes, and the column `log` of `jobs` has it. |
+| The run waits or runs | The rows of `run_log`. The server writes the new lines each second, because the page of a build shows them while it runs. The transaction that ends the run writes the last ones. |
+| The run ended | The object `logs/<hash>`. `<hash>` is the SHA-256 of its bytes, and the column `log` of `runs` has it. |
 
-- **Only the queue of the git + build server moves a log.** Each second, it looks for the jobs that ended and have rows. It writes the object. Then one transaction writes `log` and deletes the rows.
+- **Only the queue of the git + build server moves a log.** Each second, it looks for the runs that ended and have rows. It writes the object. Then one transaction writes `log` and deletes the rows.
 - After an error, or a stop of the server in the middle, the rows are still there. The queue then writes the same object again.
 - To read a log, read the rows first and then `log`. When `log` has a hash, read the object, and not the rows.
 
-The object has one JSON object for each line, with a line feed after it. Its fields are the columns of [`job_log`](#job_log) without `job`. `at` is a number: the milliseconds since 1970.
+The object has one JSON object for each line, with a line feed after it. Its fields are the columns of [`run_log`](#run_log) without `run`. `at` is a number: the milliseconds since 1970.
 
 ```json
 {"n":12,"at":1797955200000,"step":"npm ci","text":"added 3 packages","error":false}
@@ -528,25 +542,25 @@ The object has one JSON object for each line, with a line feed after it. Its fie
 
 - After a stop of the server, the log has the lines from before the stop. Those of the last second can be missing.
 - The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
-- The log has 1 MB or less in `job_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
+- The log has 1 MB or less in `run_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
-## The result of a job
+## The report of a run
 
-The object `results/<hash>` is a [`BuildResult`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The part that ends the job writes it, and then writes its hash in the column `result` of `jobs`. `state` says how the job ended.
+The object `reports/<hash>` is a [`RunReport`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The part that ends the run writes it, and then writes its hash in the column `report` of `runs`. `state` says how the run ended.
 
-| The job | What its result has |
+| The run | What its report has |
 | --- | --- |
-| It did not pass | [Its errors](#the-errors-of-a-job) |
-| Each job | The time of each step |
-| A build | The warnings of the check |
+| It did not pass | [Its errors](#the-errors-of-a-run) |
+| Each run | The time of each step |
+| It is of a build | The warnings of the check |
 
 ### The stored JSON
 
-From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for the files of `results/`, `sites/`, `texts/` and `plays/`, for `player/<aula version>.json`, for the lines of `logs/<hash>`, and for each type in them. Most of these types are also those of [the files of `aula build-cloud`](build-play.md#the-files-of-a-build). The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
+From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for the files of `reports/`, `sites/`, `texts/` and `plays/`, for `player/<aula version>.json`, for the lines of `logs/<hash>`, and for each type in them. Most of these types are also those of [the files of `aula build-cloud`](build-play.md#the-files-of-a-build). The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
-### The errors of a job
+### The errors of a run
 
-`errors` of a result that did not pass is a list with one error or more, and `warnings` has the warnings of the check. An item of the two is a [`Finding`](../../crates/aula-contract/src/lib.rs), the type of the errors of `build.json`. A field that aula does not know is null or absent.
+`errors` of the report of a run that did not pass is a list with one error or more, and `warnings` has the warnings of the check. An item of the two is a [`Finding`](../../crates/aula-contract/src/lib.rs), the type of the errors of `build.json`. A field that aula does not know is null or absent.
 
 ```json
 {
@@ -564,23 +578,23 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 }
 ```
 
-| The build ended in | `errors` |
+| The run ended in | `errors` |
 | --- | --- |
 | The check | Each error, with the fields that aula knows. A type error has its file and its line, and no video: aula checks the types before it knows the videos. |
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
 | A stop or a refusal | One error with only `message`: why |
 
-The column `step` of `jobs` has the step that ended the build. The errors of the check and those of the speech are of the step `build`. The server never reads an error from the text of the output.
+The column `step` of `runs` has the step that ended the run. The errors of the check and those of the speech are of the step `build`. The server never reads an error from the text of the output.
 
-## The states of a job
+## The states of a run
 
-The column `state` of `jobs` is a [`BuildState`](../../crates/aula-cloud-contract/src/lib.rs).
+The column `state` of `runs` is a [`RunState`](../../crates/aula-cloud-contract/src/lib.rs).
 
 | State | Ended | What it means | What a person does |
 | --- | --- | --- | --- |
 | `queued` | No | It waits for a place of `buildsAtOnce`. | |
 | `running` | No | It has a place. | |
-| `passed` | Yes | The job made what the person asked for: a build made its site, or an export made its file. | |
+| `passed` | Yes | The run made its build or its download. | |
 | `failed` | Yes | The video or the project is wrong. | A new commit fixes it. |
-| `stopped` | Yes | A person or their agent stopped the job (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the job came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next job starts by itself. |
+| `stopped` | Yes | A person or their agent stopped the run (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the run came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next run starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |

@@ -83,13 +83,13 @@ export function CommitBuilds({
   capabilities,
   org,
   builds,
-  retryJob,
+  retryRun,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability | ClipboardCapability>;
   readonly org: string;
   /** The newest first. */
   readonly builds: readonly CommitBuild[];
-  readonly retryJob: number | null | undefined;
+  readonly retryRun: number | null | undefined;
 }) {
   const { url } = usePage();
   const newest = builds[0];
@@ -99,12 +99,12 @@ export function CommitBuilds({
       title="Builds"
       count={builds.length > 1 ? plural(builds.length, "attempt", "attempts") : null}
       action={
-        retryJob == null ? null : (
+        retryRun == null ? null : (
           <span className="flex items-center gap-1">
             {newest.state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={buildPrompt(newest, newest.errors)} place="card" />
             )}
-            <RetryButton capabilities={capabilities} org={org} job={retryJob} back={url} size="sm" quiet />
+            <RetryButton capabilities={capabilities} org={org} run={retryRun} back={url} size="sm" quiet />
           </span>
         )
       }
@@ -117,7 +117,7 @@ export function CommitBuilds({
         </colgroup>
         <Table.Body>
           {builds.map((build) => (
-            <Attempt key={build.job} capabilities={capabilities} build={build} />
+            <Attempt key={build.run} capabilities={capabilities} build={build} />
           ))}
         </Table.Body>
       </Table>

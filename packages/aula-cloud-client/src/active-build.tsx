@@ -1,7 +1,7 @@
 // The actions of a build that waits or runs: buttons on its page, and a menu in the queue. An MP4 file has the same menu.
 import type { Capabilities } from "@beff/diy";
 import { Button, DropdownMenu } from "@cloudflare/kumo";
-import { ArrowClockwiseIcon, ArrowLineUpIcon, type Icon, StopIcon } from "@phosphor-icons/react";
+import { ArrowLineUpIcon, type Icon, StopIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -9,13 +9,9 @@ import type { BuildRow } from "./generated/contract.ts";
 import { MoreMenu } from "./more-menu.tsx";
 
 interface ActiveBuild {
-  readonly build: Pick<BuildRow, "org" | "job" | "place">;
-  /** A build of an archived project does not restart. */
-  readonly archived: boolean;
+  readonly build: Pick<BuildRow, "org" | "run" | "place">;
   /** The page after an action. */
   readonly back: string;
-  /** The page after Restart. Null: the page of the new build. */
-  readonly afterRestart?: string | null | undefined;
 }
 
 /** What a person can do with work that waits or runs. */
@@ -42,24 +38,13 @@ export const stopWork = (pending: boolean, run: () => Promise<void>): Action => 
 /** What a person can do with the build. The first one of the queue is at the top already. */
 function useBuildActions(
   capabilities: Capabilities<CloudInertiaCapability>,
-  { build: { org, job, place }, archived, back, afterRestart }: ActiveBuild,
+  { build: { org, run, place }, back }: ActiveBuild,
 ): readonly Action[] {
-  const move = useAction(capabilities, "/{org}/actions/job/move-to-top", { org });
-  const restart = useAction(capabilities, "/{org}/actions/job/restart", { org });
-  const stop = useAction(capabilities, "/{org}/actions/job/stop", { org });
+  const move = useAction(capabilities, "/{org}/actions/run/move-to-top", { org });
+  const stop = useAction(capabilities, "/{org}/actions/run/stop", { org });
   return [
-    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ job, back }))] : []),
-    ...(archived
-      ? []
-      : [
-          {
-            name: "Restart",
-            Icon: ArrowClockwiseIcon,
-            pending: restart.pending,
-            run: () => restart.submit({ job, back: afterRestart }),
-          },
-        ]),
-    stopWork(stop.pending, () => stop.submit({ job, back })),
+    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ run, back }))] : []),
+    stopWork(stop.pending, () => stop.submit({ run, back })),
   ];
 }
 

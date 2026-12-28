@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE builds SET site = $1 WHERE task = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77532d6d1ab131df18afbf441c7c373f5a18cbde3bd1de6d7a8bf5e4d557d5ff"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: RunId\" FROM runs\n           WHERE state NOT IN ('queued', 'running') AND id IN (SELECT run FROM run_log)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: RunId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "runs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "35a32d12edf0aaf76425650c5e94d6f1f72db73d8651bf1bd508784442e52408"
+}

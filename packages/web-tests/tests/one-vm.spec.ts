@@ -343,11 +343,11 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
   });
 
   const date = await step("a backup deletes the MP4 files that are too old", async () => {
-    const exports = "/data/aula-cloud/exports";
-    const files = `mkdir -p ${exports} && touch ${exports}/new.mp4 && touch -d '2026-01-01 00:00' ${exports}/old.mp4`;
+    const downloads = "/data/aula-cloud/downloads";
+    const files = `mkdir -p ${downloads} && touch ${downloads}/new.mp4 && touch -d '2026-01-01 00:00' ${downloads}/old.mp4`;
     await compose("exec", "-T", "s3", "sh", "-c", files);
     const made = /The backup (\S+) is complete\.$/.exec(await run("./backup.sh"))?.[1] ?? "";
-    expect(await compose("exec", "-T", "s3", "ls", exports)).toBe("new.mp4");
+    expect(await compose("exec", "-T", "s3", "ls", downloads)).toBe("new.mp4");
     await isReady();
     return made;
   });

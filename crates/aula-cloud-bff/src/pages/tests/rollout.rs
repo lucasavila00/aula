@@ -40,9 +40,9 @@ async fn each_server_gives_the_web_app_files_of_each_release() {
     assert_eq!(new.web_app.store(bucket).await.unwrap(), 0);
 
     // A path stays in its folder of the bucket.
-    bucket.put("results/a-01234567.js", b"private".to_vec().into()).await.unwrap();
+    bucket.put("reports/a-01234567.js", b"private".to_vec().into()).await.unwrap();
     for folder in ["/app/", "/app/assets/%2e%2e/", "/aula-cdn/", "/aula-npm/1.10.0/%2e%2e/"] {
-        let path = format!("{folder}%2e%2e%2fresults/a-01234567.js");
+        let path = format!("{folder}%2e%2e%2freports/a-01234567.js");
         let answer = asks(&new, &path, "").await;
         assert_eq!(answer.status, StatusCode::NOT_FOUND, "{path}: {answer:?}");
     }

@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use aula_cloud_contract::{Name, ROUTES};
 use axum::http::Method;
 
+use super::downloads::Film;
 use super::routes::Examples;
 use super::strangers::{Answer, Finance, actions};
 use super::*;
@@ -22,8 +23,8 @@ const SECRETS: [&str; 5] =
 struct Two {
     finance: Finance,
     link_id: String,
-    /// The jobs of an MP4 file and of the build of the draft.
-    film: i64,
+    film: Film,
+    /// The run of the build of the draft.
     build: i64,
     issue: String,
     thread: String,
@@ -40,7 +41,7 @@ impl Two {
         });
         assert_eq!(install.act("project/rename", rename).await.0, StatusCode::SEE_OTHER);
         let film = finance.film().await;
-        let build = install.job("finance", &finance.draft).await;
+        let build = install.run("finance", &finance.draft).await;
         let link_id = finance.link_id("bonds").await;
         let database = &install.server.store.database;
         // The id of the URL is a number that no other text has.
@@ -92,7 +93,8 @@ impl Two {
                 (DRAFT.to_owned(), "ana/none-bonds".to_owned()),
                 (person("ana"), person("eve")),
                 (NARRATION_URL.to_string(), "999999999".to_owned()),
-                (self.film.to_string(), "999999998".to_owned()),
+                (self.film.run.to_string(), "999999998".to_owned()),
+                (self.film.id.to_string(), "999999996".to_owned()),
                 (self.build.to_string(), "999999997".to_owned()),
             ])
             .collect()
@@ -165,7 +167,7 @@ impl Two {
             org,
             address: "finance",
             link_id: &self.link_id,
-            film: self.film,
+            download: self.film.id,
         };
         let (path, _) = examples.of(name);
         if name == Name::GIT { format!("{path}?service=git-upload-pack") } else { path }
@@ -298,7 +300,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
     let two = Two::new().await;
     let (main, draft) = (&two.finance.main, &two.finance.draft);
     let back = "/beta";
-    let of_job = json!({ "job": two.build, "back": back });
+    let of_run = json!({ "run": two.build, "back": back });
     let of_draft = |more: Value| {
         let mut body = json!({ "address": "finance", "branch": DRAFT });
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
@@ -343,10 +345,9 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("narration-urls/show", page.clone()),
         ("projects/show", page),
         ("people/level", json!({ "person": "ana", "level": "write" })),
-        ("job/retry", of_job.clone()),
-        ("job/stop", of_job.clone()),
-        ("job/restart", of_job.clone()),
-        ("job/move-to-top", of_job),
+        ("run/retry", of_run.clone()),
+        ("run/stop", of_run.clone()),
+        ("run/move-to-top", of_run),
         ("downloads/show", json!({ "address": "finance", "query": {}, "cursor": null })),
         ("code-mode", json!({ "codeMode": true, "back": back })),
         ("archived-projects", json!({ "showArchived": true, "back": back })),
@@ -403,12 +404,14 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         ("remote", of_project.clone()),
         ("show", json!({ "links": [link, commit] })),
         ("watch", json!({ "link": link })),
-        ("retry", json!({ "job": two.build })),
-        ("stop", json!({ "job": two.build })),
-        ("stop", json!({ "job": two.film })),
-        ("errors", json!({ "job": two.build })),
-        ("warnings", json!({ "job": two.build })),
-        ("export", json!({ "address": "acme/finance", "job": two.film })),
+        ("retry", json!({ "run": two.build })),
+        ("stop", json!({ "run": two.build })),
+        ("run", json!({ "run": two.build })),
+        ("stop", json!({ "run": two.film.run })),
+        ("errors", json!({ "run": two.build })),
+        ("warnings", json!({ "run": two.build })),
+        ("export", json!({ "address": "acme/finance", "video": "bonds" })),
+        ("download", json!({ "id": two.film.id })),
         ("issues", of_project),
         ("fixes", of_draft(json!({ "issues": [two.issue] }))),
         ("threads", of_draft(json!({}))),

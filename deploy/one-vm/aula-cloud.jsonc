@@ -16,7 +16,7 @@
     "maxMemoryGigabytes": 2,
     "speechRequestsAtOnce": 16,
     // `backup.sh` deletes the MP4 files that are older.
-    "exportDays": 7,
+    "downloadDays": 7,
     "maxProjectMediaMegabytes": 500,
     "maxFileMegabytes": 50,
   },

@@ -100,7 +100,7 @@ impl Server {
     pub async fn reads_site(&self, site: &str, reader: &Reader) -> Result<bool> {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (
-                 SELECT 1 FROM builds JOIN jobs ON jobs.id = job JOIN projects ON projects.id = jobs.project
+                 SELECT 1 FROM builds JOIN tasks ON tasks.id = task JOIN projects ON projects.id = project
                  WHERE builds.site = $1 AND org = $2 AND (archived_at IS NULL OR $3)
                ) AS "reads!""#,
             site,

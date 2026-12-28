@@ -1,4 +1,4 @@
-//! The steps of a job: their times and their log.
+//! The steps of a run: their times and their log.
 
 use std::time::Instant;
 
@@ -7,22 +7,22 @@ use aula_cloud_store::log::{Log, QUEUE};
 use aula_cloud_store::stored::StepTime;
 use aula_contract::Finding;
 
-/// Measures the steps of a job, and writes its log.
+/// Measures the steps of a run, and writes its log.
 pub struct Steps {
     pub log: Log,
-    /// Whether the log has the error of the job already: the aula program printed it.
+    /// Whether the log has the error of the run already: the aula program printed it.
     pub printed: bool,
     now: Option<(&'static str, Instant)>,
     times: Vec<StepTime>,
 }
 
 impl Steps {
-    /// The steps of a job that continues `log`.
+    /// The steps of a run that continues `log`.
     pub fn new(log: Log) -> Self {
         Self { log, printed: false, now: None, times: Vec::new() }
     }
 
-    /// The job waited `ms` milliseconds in the queue.
+    /// The run waited `ms` milliseconds in the queue.
     pub fn waited(&mut self, ms: i64) {
         let ms = u64::try_from(ms).unwrap_or_default();
         self.times.push(StepTime { step: QUEUE.to_owned(), ms });
@@ -43,7 +43,7 @@ impl Steps {
         }
     }
 
-    /// The job ends: the times of its steps, and its log with the errors. `failed`: what the person asked for is wrong.
+    /// The run ends: the times of its steps, and its log with the errors. `failed`: what the person asked for is wrong.
     pub fn end(mut self, failed: bool, errors: &[Finding]) -> (Vec<StepTime>, Log) {
         self.close();
         if !self.printed {

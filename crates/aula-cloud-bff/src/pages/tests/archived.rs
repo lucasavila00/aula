@@ -7,7 +7,7 @@ use super::*;
 const DRAFT: &str = "ana/more-bonds";
 const ARCHIVED: &str = "the project finance is archived";
 const NO_PROJECT: &str = "there is no project finance";
-const NO_JOB: &str = " in the projects that you can read";
+const NO_RUN: &str = " in the projects that you can read";
 const NO_VIDEO: &str = "is not a link of a video of this app";
 /// The link id of no video.
 const NO_LINK_ID: &str = "AAAAAAAAAAAAAAAAAAAAAA";
@@ -53,8 +53,8 @@ impl Install {
         assert_eq!(refused["isError"], true, "{tool}");
         let why = if input.to_string().contains("/acme/v/") {
             NO_VIDEO
-        } else if input["job"].is_i64() {
-            NO_JOB
+        } else if input["run"].is_i64() || input["id"].is_i64() {
+            NO_RUN
         } else {
             NO_PROJECT
         };
@@ -64,16 +64,19 @@ impl Install {
         let link_id = video.strip_prefix("/acme/v/").unwrap();
         let mut none: Value =
             serde_json::from_str(&input.to_string().replace(link_id, NO_LINK_ID)).unwrap();
-        let job = input["job"].to_string();
-        if input["job"].is_i64() {
-            none["job"] = json!(7000);
+        let mut number = String::new();
+        for name in ["run", "id"] {
+            if input[name].is_i64() {
+                none[name] = json!(7000);
+                number = input[name].to_string();
+            }
         }
         let missing = self.tool_of("bruno", tool, no_address(&none)).await;
         assert_eq!(missing["isError"], true, "{tool}");
         let missing = text_of(&missing)
             .replace("missing", "finance")
             .replace(NO_LINK_ID, link_id)
-            .replace("7000", &job);
+            .replace("7000", &number);
         assert_eq!(text_of(&refused), missing, "{tool}");
     }
 
@@ -171,7 +174,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
     let (_, props) =
         install.page(&format!("/acme/projects/finance/commit/{}", finance.draft)).await;
-    assert_eq!(props["retryJob"], json!(null));
+    assert_eq!(props["retryRun"], json!(null));
     assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);
     let (_, activity) = install.page("/acme/activity").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
@@ -191,8 +194,8 @@ async fn the_queue_has_no_name_of_an_archived_project() {
     install.sign_in("bruno").await;
     install.archive().await;
     install
-        .sql("UPDATE jobs SET state = 'queued', queued_at = created_at, ended_at = NULL, result = NULL FROM builds WHERE job = id AND branch = 'main';
-             UPDATE builds SET site = NULL WHERE branch = 'main'")
+        .sql("UPDATE runs SET state = 'queued', queued_at = created_at, ended_at = NULL, report = NULL WHERE id = (SELECT MIN(id) FROM runs);
+             UPDATE builds SET site = NULL WHERE task = (SELECT task FROM runs WHERE state = 'queued')")
         .await;
     let (_, mut props) = install.page_of("bruno", "/acme/builds").await;
     let row = props["queue"]["builds"][0].take();
@@ -265,7 +268,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     assert!(issue.is_string() && thread.is_string(), "{issues} {threads}");
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
-    let build = install.job("finance", &finance.draft).await;
+    let build = install.run("finance", &finance.draft).await;
     let film = finance.film().await;
     let video = &*install.video("finance", "bonds").await;
     let links = [
@@ -282,11 +285,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("watch", json!({ "link": links[0] })),
         ("issues", of_project.clone()),
         ("threads", on_draft.clone()),
-        ("errors", json!({ "job": build })),
-        ("warnings", json!({ "job": build })),
-        // The web app stops a job of an archived project too.
-        ("stop", json!({ "job": build })),
-        ("stop", json!({ "job": film })),
+        ("errors", json!({ "run": build })),
+        ("warnings", json!({ "run": build })),
+        // The web app stops a run of an archived project too.
+        ("stop", json!({ "run": build })),
+        ("run", json!({ "run": film.run })),
+        ("stop", json!({ "run": film.run })),
+        ("download", json!({ "id": film.id })),
     ];
     install.archive().await;
 
@@ -324,7 +329,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let rows = install.rows().await;
     let writes = [
         ("remote", of_project.clone()),
-        ("retry", json!({ "job": build })),
+        ("retry", json!({ "run": build })),
         ("export", json!({ "address": "acme/finance", "video": "bonds" })),
         ("fixes", with(json!({ "issues": [issue] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
@@ -382,8 +387,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             "thread/write",
             with(json!({ "thread": thread, "text": "Done.", "does": null, "back": "/" })),
         ),
-        ("job/retry", json!({ "job": build })),
-        ("job/restart", json!({ "job": build })),
+        ("run/retry", json!({ "run": build })),
     ];
     let others = [
         "project/create",
@@ -391,9 +395,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "issues/show",
         "commits/show",
         "build/warnings",
-        // The two work on a job of an archived project, which has a place in the queue.
-        "job/stop",
-        "job/move-to-top",
+        // The two work on a run of an archived project, which has a place in the queue.
+        "run/stop",
+        "run/move-to-top",
         "downloads/show",
         "builds/show",
         "activity/show",
@@ -418,10 +422,10 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     };
     let is_archived = (StatusCode::FORBIDDEN, json!(ARCHIVED));
     let no_project = (StatusCode::NOT_FOUND, json!(NO_PROJECT));
-    // The answer for a project or a job that does not exist.
-    let none = |body: &Value| match &body["job"] {
+    // The answer for a project or a run that does not exist.
+    let none = |body: &Value| match &body["run"] {
         Value::Null => no_project.clone(),
-        job => (StatusCode::NOT_FOUND, json!(format!("there is no job {job}{NO_JOB}"))),
+        run => (StatusCode::NOT_FOUND, json!(format!("there is no run {run}{NO_RUN}"))),
     };
     for (action, body) in &writes {
         assert_eq!(answer("ana", action, body).await, is_archived, "{action}");
@@ -432,16 +436,16 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             continue;
         }
         assert_eq!(of_bruno, none(body), "{action}");
-        if body["job"].is_i64() {
+        if body["run"].is_i64() {
             continue;
         }
         let (status, why) = answer("bruno", action, &no_address(body)).await;
         let why = why.as_str().unwrap().replace("missing", "finance");
         assert_eq!((status, json!(why)), no_project, "{action}");
     }
-    // The job ended, so the two change nothing.
-    let ended = json!({ "job": build, "back": "/" });
-    for action in ["job/stop", "job/move-to-top"] {
+    // The run ended, so the two change nothing.
+    let ended = json!({ "run": build, "back": "/" });
+    for action in ["run/stop", "run/move-to-top"] {
         let done = install.act(action, ended.clone()).await;
         assert_eq!(done, (StatusCode::SEE_OTHER, json!("/")), "{action}");
         assert_eq!(answer("bruno", action, &ended).await.0, StatusCode::NOT_FOUND, "{action}");

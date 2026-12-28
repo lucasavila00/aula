@@ -182,11 +182,11 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The two | The region of the bucket. |
 | `s3.bucketName` | The two | The name of the bucket. |
-| `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. An export of an MP4 file is not. |
-| `limits.buildsAtOnce` | The two | The builds and the exports of MP4 files that run at the same time. The next one waits. |
-| `limits.maxMemoryGigabytes` | The git + build server | The most memory of one build, and of one export of an MP4 file, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
+| `limits.buildsPerPersonPerHour` | The two | The runs of builds that one person starts in one hour. A retry counts too. A run of an MP4 file does not. |
+| `limits.buildsAtOnce` | The two | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
+| `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of [the speech server](#the-speech-server) at the same time. The next one waits. |
-| `limits.exportDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
+| `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
 | `limits.maxFileMegabytes` | The git + build server | The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
 | `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
@@ -208,7 +208,7 @@ Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can 
 
 ### The memory of the server
 
-The builds and the exports together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB for them:
+The runs together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB for them:
 
 | The memory of the server | `limits.maxMemoryGigabytes` | `limits.buildsAtOnce` |
 | --- | --- | --- |
@@ -316,26 +316,26 @@ docker run --detach --name s3 --restart unless-stopped \
 - The bucket must be there before the servers of aula-cloud start. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, the frontend server does not start.
-- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.exportDays`.
+- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.downloadDays`.
 
 ### The MP4 files
 
-A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `exports/`, and people can download it for `limits.exportDays` of [the settings](#the-settings). Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule. **The rule must have the same number of days as `limits.exportDays`:** when you change one, change the other one too.
+A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `downloads/`, and people can download it for `limits.downloadDays` of [the settings](#the-settings). Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule. **The rule must have the same number of days as `limits.downloadDays`:** when you change one, change the other one too.
 
 | Setting of the rule | Value |
 | --- | --- |
-| Prefix | `exports/` |
-| Expiration | The number of `limits.exportDays`, for example 7 days |
+| Prefix | `downloads/` |
+| Expiration | The number of `limits.downloadDays`, for example 7 days |
 
 For example, with the AWS command line and 7 days:
 
 ```bash
 aws s3api put-bucket-lifecycle-configuration --bucket aula-cloud --lifecycle-configuration \
-  '{"Rules":[{"ID":"exports","Status":"Enabled","Filter":{"Prefix":"exports/"},"Expiration":{"Days":7}}]}'
+  '{"Rules":[{"ID":"downloads","Status":"Enabled","Filter":{"Prefix":"downloads/"},"Expiration":{"Days":7}}]}'
 ```
 
 - Add no rule for another prefix: the pages and the videos need the other objects.
-- With no rule, all works, and the old files stay in the bucket. If your S3 server has no lifecycle rules, delete the old files of `exports/` in another way.
+- With no rule, all works, and the old files stay in the bucket. If your S3 server has no lifecycle rules, delete the old files of `downloads/` in another way.
 
 The export runs `ffmpeg` in the git + build server. `ffmpeg` reads only files, and only the media types of aula. Its license is in [the programs of the image](#the-programs-of-the-image).
 
@@ -451,7 +451,7 @@ A browser can load the page from a server of one release, and then ask a server 
 | Server | What happens when it stops |
 | --- | --- |
 | The frontend server | It ends the requests that it started. A push that needs more than 30 seconds fails, and the agent runs it again. |
-| The git + build server | It ends the builds and the exports that run, and the next server starts them again before those that wait. The next build of a commit speaks only the sentences that the stopped build did not complete. |
+| The git + build server | It ends the runs, and the next server starts a new run of each build and download before those that wait. The next run of a build speaks only the sentences that the stopped build did not complete. |
 
 Give each server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 
@@ -477,7 +477,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-An object of the bucket never changes. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.exportDays`, and they need no backup. So the backup of the bucket can be of a later moment than that of the database, but not of an earlier one.
+An object of the bucket never changes. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.downloadDays`, and they need no backup. So the backup of the bucket can be of a later moment than that of the database, but not of an earlier one.
 
 ## Start with no data
 

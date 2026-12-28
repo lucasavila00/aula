@@ -1,0 +1,62 @@
+//! The MP4 files of the videos: the options of a file, and its place in the bucket. `docs/contracts/stored-data.md` has the
+//! table.
+
+use aula_cloud_contract::Captions;
+
+use crate::tasks::TaskId;
+
+/// The options of a file.
+pub struct Options {
+    /// The id of the voice.
+    pub narrator: String,
+    /// The lines of the picture.
+    pub height: i64,
+    /// The frames of a second.
+    pub fps: i64,
+    /// Where the captions are.
+    pub captions: Captions,
+}
+
+impl Options {
+    /// The options for a person: `George, 1080p, 60 fps`.
+    pub fn text(&self) -> String {
+        let Self { narrator, height, fps, captions } = self;
+        let captions = match captions {
+            Captions::Track => "",
+            Captions::Picture => ", captions in the picture",
+            Captions::Off => ", no captions",
+        };
+        format!("{}, {height}p, {fps} fps{captions}", voice_name(narrator))
+    }
+}
+
+/// The name of the voice `aula/george` for a person: `George`.
+fn voice_name(id: &str) -> String {
+    let name = id.rsplit('/').next().unwrap_or(id);
+    let mut letters = name.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+}
+
+/// The text of the column `captions`.
+pub const fn column(captions: Captions) -> &'static str {
+    match captions {
+        Captions::Track => "track",
+        Captions::Picture => "picture",
+        Captions::Off => "off",
+    }
+}
+
+/// The captions of the column `captions`.
+pub fn captions(column: &str) -> Captions {
+    match column {
+        "picture" => Captions::Picture,
+        "off" => Captions::Off,
+        _ => Captions::Track,
+    }
+}
+
+/// The key of the file of the download `id` in the bucket. `docs/cloud/install.md` tells the bucket to delete the files of the
+/// folder.
+pub fn file(id: TaskId) -> String {
+    format!("downloads/{id}.mp4")
+}

@@ -117,98 +117,41 @@ CREATE TABLE activity (
 );
 CREATE INDEX activity_org ON activity (org, id);
 
--- The queue of the git + build server, and each job that ended. The table of the kind of a job has the rest of it.
-CREATE TABLE jobs (
-  -- One series for all the kinds, the projects and the organizations. The database makes it.
+-- What somebody wants: a build or a download. docs/adr/78-a-run-makes-a-build-or-a-download.md has the words. The table of the
+-- kind has its input and its result.
+CREATE TABLE tasks (
+  -- One series for all the kinds, the projects and the organizations: `build 122`, `download 123`.
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('build', 'export')),
   project TEXT NOT NULL REFERENCES projects (id),
-  -- What the job makes: two jobs with the same text make the same thing. For a build: `<project id>@<commit>`. For an export:
-  -- the hash of the project and of all that decides the bytes of the file.
-  makes TEXT NOT NULL,
-  -- The job whose work this one does again. NULL: it is a new request.
-  retry_of BIGINT REFERENCES jobs (id),
-  asked_by TEXT NOT NULL REFERENCES people (id),
-  -- As in `activity`.
-  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
-  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
-  step TEXT,
-  -- How much of its work is done, from 0 to 100. NULL: the job does not say it.
-  percent BIGINT CHECK (percent BETWEEN 0 AND 100),
-  -- The first line of its first error.
-  error TEXT,
-  -- The SHA-256 of its result file: the object `results/<result>`. NULL: the job did not end.
-  result TEXT,
-  -- How many warnings the result file has.
-  warnings BIGINT NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL,
-  queued_at TIMESTAMPTZ,
-  -- The time when the job went to the top of the queue. NULL: its place is by queued_at.
-  moved_at TIMESTAMPTZ,
-  started_at TIMESTAMPTZ,
-  ended_at TIMESTAMPTZ,
-  -- The person who stopped the job. NULL: no person did.
-  stopped_by TEXT REFERENCES people (id),
-  -- How many jobs before this one, for the same request, lost their task.
-  stalled BIGINT NOT NULL DEFAULT 0,
-  -- Whether the queue made the job, after one that a stop of the server ended. It does not count for the limit of
-  -- an hour.
-  by_queue BOOLEAN NOT NULL DEFAULT FALSE,
-  -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `job_log`.
-  log TEXT,
-  CHECK ((state IN ('queued', 'running')) = (ended_at IS NULL))
+  kind TEXT NOT NULL CHECK (kind IN ('build', 'download')),
+  -- Two requests with the same key want the same. For a build: `<project id>@<commit>`. For a download: the hash of the project
+  -- and of all that decides the bytes of the file.
+  key TEXT NOT NULL UNIQUE
 );
--- Two jobs never make the same thing at the same time.
-CREATE UNIQUE INDEX jobs_makes ON jobs (makes) WHERE state IN ('queued', 'running');
--- The newest job that makes a thing.
-CREATE INDEX jobs_makes_id ON jobs (makes, id);
-CREATE INDEX jobs_retry_of ON jobs (retry_of);
-CREATE INDEX jobs_project_created_at ON jobs (project, created_at);
--- The list of the builds of all the projects.
-CREATE INDEX jobs_created_at ON jobs (created_at, id);
-CREATE INDEX jobs_asked_by_queued_at ON jobs (asked_by, queued_at);
--- The queue: the jobs that wait or run.
-CREATE INDEX jobs_active ON jobs (state) WHERE state IN ('queued', 'running');
+CREATE INDEX tasks_project ON tasks (project, id);
 
--- The logs of the jobs: a row for each line. A row never changes.
-CREATE TABLE job_log (
-  job BIGINT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
-  -- The place of the line in the log of the job. The first is 1.
-  n BIGINT NOT NULL,
-  at TIMESTAMPTZ NOT NULL,
-  -- The step that ran, for example `npm ci`.
-  step TEXT NOT NULL,
-  -- NULL: the step started.
-  text TEXT,
-  -- Whether the line is of the error that ended the job.
-  error BOOLEAN NOT NULL,
-  PRIMARY KEY (job, n)
-);
-
--- What only a build has. The row of its job has its project, its state and its times.
+-- The site of a commit.
 CREATE TABLE builds (
-  job BIGINT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+  task BIGINT PRIMARY KEY REFERENCES tasks (id) ON DELETE CASCADE,
+  -- The draft whose push asked for it first.
   branch TEXT NOT NULL,
   "commit" TEXT NOT NULL,
   -- The first line of the message of the commit.
   subject TEXT NOT NULL,
-  -- 1 for the first build of the commit, then one more for each other one.
-  n BIGINT NOT NULL,
-  -- The SHA-256 of its site file: the object `sites/<site>`. A build that passed has one, and no other build.
+  -- The SHA-256 of the site file: the object `sites/<site>`. NULL: no run passed.
   site TEXT,
-  -- The sentences that the speech server spoke for it, and their characters.
+  -- The sentences that the speech server spoke for its runs, and their characters.
   new_sentences BIGINT NOT NULL DEFAULT 0,
   new_characters BIGINT NOT NULL DEFAULT 0
 );
-CREATE INDEX builds_commit ON builds ("commit", n);
+CREATE INDEX builds_commit ON builds ("commit");
 CREATE INDEX builds_site ON builds (site);
 
--- What only an export has: the MP4 file of a video. The row of its job has its project, its state and its times.
-CREATE TABLE exports (
-  -- The file is the object `exports/<job>.mp4`.
-  job BIGINT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
-  -- The build that has the video: a build that passed. It gives the commit and the saved files.
-  build BIGINT NOT NULL REFERENCES builds (job),
+-- The MP4 file of a video: the object `downloads/<task>.mp4`.
+CREATE TABLE downloads (
+  task BIGINT PRIMARY KEY REFERENCES tasks (id) ON DELETE CASCADE,
+  -- The build that has the video, with a site. It gives the commit and the saved files.
+  build BIGINT NOT NULL REFERENCES builds (task),
   -- The id of the video, and its title in that build.
   video TEXT NOT NULL,
   title TEXT NOT NULL,
@@ -217,10 +160,72 @@ CREATE TABLE exports (
   height BIGINT NOT NULL CHECK (height IN (720, 1080)),
   fps BIGINT NOT NULL CHECK (fps IN (30, 60)),
   captions TEXT NOT NULL CHECK (captions IN ('track', 'picture', 'off')),
-  -- The bytes of the file, and the end of its time. NULL: the job did not make the file.
+  -- The bytes of the file, and the end of its time. NULL: no run passed.
   size BIGINT,
   expires_at TIMESTAMPTZ,
   CHECK ((size IS NULL) = (expires_at IS NULL))
+);
+
+-- The tries to do a task: those in the queue of the git + build server, and each one that ended.
+CREATE TABLE runs (
+  -- One series, as `tasks`: `run 456`.
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  task BIGINT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+  asked_by TEXT NOT NULL REFERENCES people (id),
+  -- As in `activity`.
+  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
+  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
+  step TEXT,
+  -- How much of its work is done, from 0 to 100. NULL: the run does not say it.
+  percent BIGINT CHECK (percent BETWEEN 0 AND 100),
+  -- The first line of its first error.
+  error TEXT,
+  -- The SHA-256 of its report: the object `reports/<report>`. NULL: the run did not end.
+  report TEXT,
+  -- How many warnings the report has.
+  warnings BIGINT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL,
+  queued_at TIMESTAMPTZ,
+  -- The time when the run went to the top of the queue. NULL: its place is by queued_at.
+  moved_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  -- The person who stopped the run. NULL: no person did.
+  stopped_by TEXT REFERENCES people (id),
+  -- How many runs of the task, right before this one, the server lost.
+  stalled BIGINT NOT NULL DEFAULT 0,
+  -- Whether the server made the run, after a stop of the server ended the one before. It does not count for the limit of
+  -- an hour.
+  by_server BOOLEAN NOT NULL DEFAULT FALSE,
+  -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `run_log`.
+  log TEXT,
+  CHECK ((state IN ('queued', 'running')) = (ended_at IS NULL))
+);
+-- A task has at most one run that is not ended.
+CREATE UNIQUE INDEX runs_task_active ON runs (task) WHERE state IN ('queued', 'running');
+CREATE INDEX runs_task ON runs (task, id);
+CREATE INDEX runs_created_at ON runs (created_at, id);
+CREATE INDEX runs_asked_by_queued_at ON runs (asked_by, queued_at);
+CREATE INDEX runs_active ON runs (state) WHERE state IN ('queued', 'running');
+
+-- The runs that wait, each with its place. The run with the place 1 starts next.
+CREATE VIEW queue AS
+  SELECT id AS run, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
+  FROM runs WHERE state = 'queued';
+
+-- The logs of the runs: a row for each line. A row never changes.
+CREATE TABLE run_log (
+  run BIGINT NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+  -- The place of the line in the log of the run. The first is 1.
+  n BIGINT NOT NULL,
+  at TIMESTAMPTZ NOT NULL,
+  -- The step that ran, for example `npm ci`.
+  step TEXT NOT NULL,
+  -- NULL: the step started.
+  text TEXT,
+  -- Whether the line is of the error that ended the run.
+  error BOOLEAN NOT NULL,
+  PRIMARY KEY (run, n)
 );
 
 -- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
@@ -251,7 +256,8 @@ CREATE TABLE versions (
   number BIGINT NOT NULL,
   -- The commit of main.
   "commit" TEXT NOT NULL,
-  -- The branch of the draft that it published, and the head of that draft.
+  -- The branch of the draft that it published, and the head of that draft. The two commits have the same files, so the build of
+  -- `source` is the build of the version.
   draft TEXT NOT NULL,
   source TEXT NOT NULL,
   title TEXT NOT NULL,
@@ -264,6 +270,14 @@ CREATE TABLE versions (
   UNIQUE (project, draft),
   FOREIGN KEY (project, draft) REFERENCES drafts (project, branch)
 );
+
+-- The name of what a build is, for a person: `v12` when the commit is that of a version, or the name of its draft.
+CREATE VIEW build_names AS
+  SELECT task AS build, COALESCE(
+    (SELECT 'v' || number FROM versions WHERE versions.project = tasks.project AND versions.source = builds."commit"),
+    (SELECT name FROM drafts WHERE drafts.project = tasks.project AND drafts.branch = builds.branch),
+    builds.branch) AS name
+  FROM builds JOIN tasks ON tasks.id = builds.task;
 
 -- The issues on the videos. An open issue has closed_at NULL.
 CREATE TABLE issues (

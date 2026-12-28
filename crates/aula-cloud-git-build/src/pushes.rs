@@ -3,10 +3,11 @@
 use aula_cloud_contract::{BranchPath, DRAFT};
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
-use aula_cloud_store::jobs::{JobId, one_at_a_time};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::DraftRow;
+use aula_cloud_store::runs::RunId;
+use aula_cloud_store::tasks::{Task, one_at_a_time};
 use aula_git_server::{Head, Push};
 
 use crate::GitBuild;
@@ -20,10 +21,10 @@ const BRANCH: &str = "refs/heads/";
 pub struct Followed {
     /// The row of the draft. `None` for `main`, and for a branch that git does not have.
     pub draft: Option<DraftRow>,
-    /// Whether this call gave a commit of `main` its build.
+    /// Whether this call wrote the rows of a version.
     pub written: bool,
-    /// The job that this call made: the first build of the head of the draft.
-    pub started: Option<JobId>,
+    /// The build of the head of the draft and its first run, which this call started.
+    pub started: Option<(Task, RunId)>,
     /// Why a version of `main` waits for its rows, or the head of a draft for its first build.
     pub waits: Option<String>,
 }
@@ -33,10 +34,10 @@ impl GitBuild {
     /// head that a draft has now, and each push has a build.
     pub(crate) async fn heads(&self, project: &ProjectId) -> sqlx::Result<Vec<Head>> {
         let rows = sqlx::query!(
-            r#"SELECT DISTINCT builds."commit", builds.branch, drafts.name AS "name?"
-               FROM builds JOIN jobs ON jobs.id = job LEFT JOIN drafts
-                 ON drafts.project = jobs.project AND drafts.branch = builds.branch
-               WHERE jobs.project = $1 AND builds.branch <> 'main'"#,
+            r#"SELECT builds."commit", builds.branch, drafts.name AS "name?"
+               FROM builds JOIN tasks ON tasks.id = task LEFT JOIN drafts
+                 ON drafts.project = tasks.project AND drafts.branch = builds.branch
+               WHERE tasks.project = $1"#,
             project.key(),
         )
         .fetch_all(&self.store.database)
@@ -73,7 +74,7 @@ impl GitBuild {
             Some(project) => self.first_build(&project, &draft, &subject, new, by).await?,
             None => Ok(None),
         };
-        let (started, waits) = started.map_or_else(|why| (None, Some(why)), |job| (job, None));
+        let (started, waits) = started.map_or_else(|why| (None, Some(why)), |run| (run, None));
         Ok(Followed { draft: Some(draft), started, waits, ..Followed::default() })
     }
 
@@ -94,10 +95,8 @@ impl GitBuild {
             return Ok(Vec::new());
         };
         let mut lines = Vec::new();
-        if let Some(job) = started {
-            lines.push(format!(
-                "Job {job} builds the commit. Call list until it shows links or errors."
-            ));
+        if let Some((build, run)) = started {
+            lines.push(format!("{}, run {run}. For its state, call run with {run}.", build.name()));
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
         let page = BranchPath {
