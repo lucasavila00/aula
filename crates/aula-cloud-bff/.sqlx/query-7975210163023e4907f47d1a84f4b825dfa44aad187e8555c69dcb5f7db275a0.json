@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH actions AS (\n                         SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same\n                         FROM activity WHERE org = $4 AND id >= $1 AND ($3 OR project IS NOT NULL)\n                           AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')\n                             OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))\n                           AND ($6::TEXT IS NULL OR person = $6)\n                       ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)\n                       SELECT id FROM pairs WHERE id > $1 AND same IS DISTINCT FROM before\n                       ORDER BY id LIMIT 1 OFFSET $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Bool",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7975210163023e4907f47d1a84f4b825dfa44aad187e8555c69dcb5f7db275a0"
+}

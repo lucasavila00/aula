@@ -1,5 +1,5 @@
 // The page Activity of the happy path: what the team and its agents did from 17 to 22 December, in three projects and one that Ana archived.
-import type { ActivityProps, ActivityRow } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { ActivityProps, ActivityRow, ActivityView } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import {
   ADDRESS,
@@ -121,9 +121,10 @@ const WEEK: readonly Done[] = [
 
 /** The most rows of a page (`ROWS_OF_PAGE` of the server). */
 const SIZE = 10;
-const pageOf = (rows: readonly Done[], start: number): ActivityProps & Bar => ({
+const pageOf = (rows: readonly Done[], view: ActivityView, start: number): ActivityProps & Bar => ({
   ...homePage,
   org: "acme",
+  view,
   activity: {
     items: rows.slice(start, start + SIZE).map(rowOf),
     previousCursor: start === 0 ? null : String(start - SIZE),
@@ -131,9 +132,14 @@ const pageOf = (rows: readonly Done[], start: number): ActivityProps & Bar => ({
   },
 });
 
-/** The page of the week from the row `start`. */
-export const activityFrom = (start: number): ActivityProps => pageOf(WEEK, start);
-export const noActivity: ActivityProps = pageOf([], 0);
+/** What Ana and her agent did. The person of the page is Ana. */
+const OF_ANA = WEEK.filter(([, by]) => (typeof by === "string" ? by : by.agentOf) === ANA);
+
+/** The page of the week from the row `start`: the actions of Ana, or those of all the people. */
+export const activityFrom = (view: ActivityView, start: number): ActivityProps =>
+  pageOf(view === "mine" ? OF_ANA : WEEK, view, start);
+/** A new project: nobody did a thing. */
+export const noActivity = (view: ActivityView): ActivityProps => pageOf([], view, 0);
 
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 const LONG_PROJECT = projectAt(
@@ -166,5 +172,6 @@ export const longActivity: ActivityProps = pageOf(
       LONG_PROJECT,
     ],
   ],
+  "all",
   0,
 );

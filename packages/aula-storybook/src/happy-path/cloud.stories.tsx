@@ -157,7 +157,7 @@ export const Settings = {
 } satisfies Story;
 export const Activity = {
   name: "Activity",
-  render: () => <ActivityPage from={0} />,
+  render: () => <ActivityPage view="mine" from={0} />,
 } satisfies Story;
 export const People = {
   name: "People",

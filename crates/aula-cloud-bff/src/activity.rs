@@ -1,6 +1,6 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
-use aula_cloud_contract::{ActivityRow, PageAfter, Right, Visibility};
+use aula_cloud_contract::{ActivityRow, ActivityView, PageAfter, Right, Visibility};
 use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnRun, OnTask, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -157,14 +157,21 @@ impl Server {
     /// The page at `cursor` of the actions in the organization of `member` that the person can see, newest first, or why there is none. The same
     /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day. A row has
     /// a link only to a project that the person can read. With code mode off, there is no action on a run or a build.
+    /// `Mine` leaves out the actions of the other people before it makes the rows, so an action of another person
+    /// does not divide a row.
     pub async fn activity(
         &self,
+        view: ActivityView,
         cursor: Option<&str>,
         member: &Member,
     ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
         // Only an admin sees an action of no project.
         let all = member.allow(Right::NarrationUrls).is_ok();
         let code_mode = member.person.code_mode;
+        let person = match view {
+            ActivityView::Mine => Some(member.person.id.key()),
+            ActivityView::All => None,
+        };
         let after = match asked::<i64>(cursor) {
             Ok(Asked::First) => None,
             Ok(Asked::After(row)) => Some(row),
@@ -176,6 +183,7 @@ impl Server {
                          FROM activity WHERE org = $4 AND id >= $1 AND ($3 OR project IS NOT NULL)
                            AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')
                              OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))
+                           AND ($6::TEXT IS NULL OR person = $6)
                        ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)
                        SELECT id FROM pairs WHERE id > $1 AND same IS DISTINCT FROM before
                        ORDER BY id LIMIT 1 OFFSET $2"#,
@@ -184,6 +192,7 @@ impl Server {
                     all,
                     member.org.id.key(),
                     code_mode,
+                    person,
                 )
                 .fetch_optional(&self.store.database)
                 .await?
@@ -198,6 +207,7 @@ impl Server {
                  FROM activity WHERE org = $4 AND ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)
                    AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')
                      OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))
+                   AND ($6::TEXT IS NULL OR person = $6)
                ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
                runs AS (
                  SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
@@ -212,6 +222,7 @@ impl Server {
             all,
             member.org.id.key(),
             code_mode,
+            person,
         )
         .fetch_all(&self.store.database)
         .await?;

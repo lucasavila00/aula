@@ -38,6 +38,7 @@ import { CodeBrowser, CodeDiff } from "./code.tsx";
 import type {
   ActivityProps,
   ActivityRow,
+  ActivityView,
   AuthorizeProps,
   BranchProps,
   BranchesProps,
@@ -115,6 +116,7 @@ import { follow } from "./links.ts";
 import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
+import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
@@ -205,7 +207,21 @@ type TabItem<Id extends string> = {
   readonly link?: PageLink<CloudDecl> | null | undefined;
   /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
+  /** The tag of a tab with no link. That of a link comes from its page (page-tag.tsx). */
+  readonly kind?: PageKind | null | undefined;
 };
+
+/** The words of a tab: its label, its number, and the tag of a page that not each person sees. */
+function TabLabel({ tab: { label, link, counter, kind } }: { readonly tab: TabItem<string> }) {
+  const tag = link == null ? kind : kindOf(link.to);
+  const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
+  if (tag == null) return words;
+  return (
+    <span className="flex items-center gap-2">
+      {words} <PageTag kind={tag} />
+    </span>
+  );
+}
 
 /** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
  * when the page opens. */
@@ -243,18 +259,18 @@ function PageTabs<Id extends string>({
         // The row scrolls, so it cuts what is out of it. Its space at the top and the two ends holds the
         // focus ring, which Kumo draws 2 px out of the tab.
         listClassName="h-9.5 px-0.5 pt-2"
-        tabs={tabs.map(({ id, label: text, link, counter }) => ({
-          value: id,
-          label: counter == null ? text : <WordCount word={text} count={counter.count} />,
-          ...(link == null
+        tabs={tabs.map((tab) => ({
+          value: tab.id,
+          label: <TabLabel tab={tab} />,
+          ...(tab.link == null
             ? {}
             : {
                 nativeButton: false,
                 render: (
                   <InertiaLink
                     capabilities={capabilities}
-                    {...link}
-                    {...(counter == null ? {} : { "aria-label": counter.name })}
+                    {...tab.link}
+                    {...(tab.counter == null ? {} : { "aria-label": tab.counter.name })}
                   />
                 ),
               }),
@@ -903,9 +919,10 @@ const viewTabs = (
         {
           id: "commits",
           label: "Commits",
+          kind: "codeMode",
           counter: { count: commitCount, name: plural(commitCount, "commit", "commits") },
         },
-        { id: "runs", label: "Runs" },
+        { id: "runs", label: "Runs", kind: "codeMode" },
       ] as const)
     : []),
 ];
@@ -1370,16 +1387,19 @@ export function Commits({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <div className="flex flex-col gap-1">
-        <Text variant="heading" size="lg" as="h1">
-          {published ? (
-            `Published versions of ${projectName}`
-          ) : (
-            <>
-              Commits of{" "}
-              <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
-            </>
-          )}
-        </Text>
+        <div className="flex items-baseline gap-2.5 wrap-anywhere">
+          <Text variant="heading" size="lg" as="h1">
+            {published ? (
+              `Published versions of ${projectName}`
+            ) : (
+              <>
+                Commits of{" "}
+                <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
+              </>
+            )}
+          </Text>
+          <PageTag kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]} />
+        </div>
         {!published && (
           <FactsLine
             facts={[
@@ -1450,6 +1470,7 @@ export function Commit({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
         title={commit.subject}
+        kind={PAGE_KIND["/{org}/projects/{address}/commit/{commit}"]}
         actions={
           <>
             {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
@@ -1609,25 +1630,50 @@ function ActivityItem({
   );
 }
 
-/** The page of the activity: what each person or agent did in the projects, newest first, with a list for each
- * day. */
+/** The list with no action, for each choice. */
+const NO_ACTIVITY: Readonly<Record<ActivityView, { readonly title: string; readonly description: string }>> = {
+  mine: { title: "You have no activity yet", description: "What you or your agent do in a project shows here." },
+  all: { title: "No activity yet", description: "Each action in a project shows here." },
+};
+
+/** The page of the activity: what the person and their agent did in the projects, or what each person or agent did, newest
+ * first, with a list for each day. */
 export function Activity({
   capabilities,
   bar,
   head,
   org,
+  view,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
   const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
+  const show = (next: ActivityView, cursor: string | null | undefined): void =>
+    void capabilities.inertia.post(
+      "/{org}/actions/activity/show",
+      { org },
+      { view: next, cursor },
+      { only: ["activity", "view"], preserveScroll: true, preserveState: true },
+    );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Activity" />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="activity" />
+      <Tabs
+        variant="segmented"
+        aria-label="Whose activity"
+        className="self-start"
+        value={view}
+        onValueChange={(next) => show(next === "all" ? "all" : "mine", null)}
+        tabs={[
+          { value: "mine", label: "Mine" },
+          { value: "all", label: "All" },
+        ]}
+      />
       {items.length === 0 ? (
-        <Empty title="No activity yet" description="Each action in a project shows here." />
+        <Empty {...NO_ACTIVITY[view]} />
       ) : (
         lists.map(({ date, name }) => (
           <section key={date} className="flex flex-col gap-2">
@@ -1644,17 +1690,7 @@ export function Activity({
           </section>
         ))
       )}
-      <PageAfterControls
-        page={activity}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/activity/show",
-            { org },
-            { cursor },
-            { only: ["activity"], preserveScroll: true, preserveState: true },
-          )
-        }
-      />
+      <PageAfterControls page={activity} onCursor={(cursor) => show(view, cursor)} />
     </Shell>
   );
 }
@@ -1785,7 +1821,7 @@ export function NarrationUrls({
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Narration URLs">
+      <PageHeader title="Narration URLs" tag={<PageTag kind={PAGE_KIND["/{org}/narration-urls"]} />}>
         <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
       </PageHeader>
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="narrationUrls" />
@@ -1817,7 +1853,7 @@ export function Runs({
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Runs" />
+      <PageHeader title="Runs" tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />} />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="runs" />
       <RunsList capabilities={capabilities} org={org} address={null} queue={queue} runs={runs} />
     </Shell>
@@ -1895,6 +1931,7 @@ export function Run({
             Run {run.run}
           </span>
         }
+        kind={PAGE_KIND["/{org}/projects/{address}/runs/{run}"]}
         actions={
           <>
             {!bar.archived && state === "failed" && (

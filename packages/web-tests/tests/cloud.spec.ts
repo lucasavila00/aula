@@ -772,7 +772,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(dialog).toBeHidden();
     await first.getByRole("tab", { name: "Activity", exact: true }).click();
     await first.waitForURL(`${ORG}/activity`);
-    await expect(first.getByText("No activity yet", { exact: true })).toBeVisible();
+    await expect(first.getByText("You have no activity yet", { exact: true })).toBeVisible();
     await first.close();
   });
 
@@ -1874,7 +1874,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Projects",
       "Activity",
       "People",
-      "Narration URLs",
+      "Narration URLs Admin",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -1897,7 +1897,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a new person sees no run, no build and no code until they turn on code mode", async () => {
     const tabs = page.getByRole("tablist", { name: "Project tabs" });
-    await expect(tabs.getByRole("tab", { name: /^(Code|Runs)$/ })).toHaveCount(0);
+    await expect(tabs.getByRole("tab", { name: /^(Code|Runs)\b/ })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
     await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code changes" })).toHaveCount(0);
@@ -2137,28 +2137,34 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("region", { name: "Code changes" })).toBeVisible();
     await expect(codeMode).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("tab", { name: "Runs", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs Code mode", exact: true })).toBeVisible();
 
     // The pages of the project now have the tabs Runs and Code too. The links of the top bar
     // are Inertia visits.
     await up.click();
     await page.waitForURL(`${ORG}/projects/finance/drafts`);
-    await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "Code Code mode", exact: true })).toBeVisible();
     await expect(tabs.getByRole("tab")).toHaveText([
       "Videos",
       /^Drafts/,
       /^Issues/,
       "History",
       "Downloads",
-      "Runs",
-      "Code",
+      "Runs Code mode",
+      "Code Code mode",
       "Settings",
     ]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(ORG);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "People", "Narration URLs", "Runs"]);
+    await expect(homeTabs.getByRole("tab")).toHaveText([
+      "Projects",
+      "Activity",
+      "People",
+      "Narration URLs Admin",
+      "Runs Code mode",
+    ]);
     expect(loads).toBe(loaded);
   });
 
@@ -3265,7 +3271,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(diff).toContainText("aula.json");
     await expect(diff).toContainText("Two Columns by Bob");
     // The row of a run opens the page of the run. The last row is the first run.
-    await page.getByRole("tab", { name: "Runs", exact: true }).click();
+    await page.getByRole("tab", { name: "Runs Code mode", exact: true }).click();
     await page
       .getByRole("main")
       .getByRole("link", { name: /^Run \d+$/ })
@@ -3288,7 +3294,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${ORG}/projects/finance/commit/${bob}`);
     // A version has the runs of the build of its draft.
     await page.goto(`${ORG}/projects/finance/history/1`);
-    await page.getByRole("tab", { name: "Runs", exact: true }).click();
+    await page.getByRole("tab", { name: "Runs Code mode", exact: true }).click();
     await expect(
       page
         .getByRole("main")
@@ -3299,7 +3305,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the Code tab shows the files, and its tab Commits opens the page of the commits", async () => {
     await page.goto(`${ORG}/projects/finance`);
-    await page.getByRole("tab", { name: "Code", exact: true }).click();
+    await page.getByRole("tab", { name: "Code Code mode", exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/acme/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
@@ -3714,26 +3720,29 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(section("onboarding")).toBeHidden();
   });
 
-  await step("the tab Activity lists the actions of all the projects, newest first, in pages", async () => {
-    await page.goto(ORG);
-    await page.getByRole("tab", { name: "Activity", exact: true }).click();
-    await page.waitForURL(`${ORG}/activity`);
-    // One list for each day.
-    const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
-    await expect(rows).toHaveCount(10);
-    await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
-    // An archived project has no page to go to.
-    await expect(rows.first().getByRole("link")).toHaveCount(0);
-    const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
-    await expect(publishedRow).toHaveCount(1);
-    await page.getByRole("button", { name: "Next page" }).click();
-    await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
-    await expect(page).toHaveURL(`${ORG}/activity`);
-    await page.getByRole("button", { name: "Previous page" }).click();
-    await publishedRow.getByRole("link").click();
-    await page.waitForURL(`${ORG}/projects/finance/drafts/**`);
-    await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
-  });
+  await step(
+    "the tab Activity lists the actions of the person in all the projects, newest first, in pages",
+    async () => {
+      await page.goto(ORG);
+      await page.getByRole("tab", { name: "Activity", exact: true }).click();
+      await page.waitForURL(`${ORG}/activity`);
+      // One list for each day.
+      const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
+      await expect(rows).toHaveCount(10);
+      await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
+      // An archived project has no page to go to.
+      await expect(rows.first().getByRole("link")).toHaveCount(0);
+      const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
+      await expect(publishedRow).toHaveCount(1);
+      await page.getByRole("button", { name: "Next page" }).click();
+      await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
+      await expect(page).toHaveURL(`${ORG}/activity`);
+      await page.getByRole("button", { name: "Previous page" }).click();
+      await publishedRow.getByRole("link").click();
+      await page.waitForURL(`${ORG}/projects/finance/drafts/**`);
+      await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
+    },
+  );
 
   await step("an admin makes a project public, and a person with no sign-in watches a video by its link", async () => {
     await page.goto(`${ORG}/projects/finance`);

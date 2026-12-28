@@ -470,6 +470,14 @@ impl Install {
         self.act_of("ana", path, body).await
     }
 
+    /// The props of the page Activity of the person with the cookie `session`, with the choice `view`.
+    async fn activity_of(&self, session: &str, view: &str) -> Value {
+        let body = json!({ "view": view, "cursor": null });
+        let (status, mut page) = self.act_of(session, "activity/show", body).await;
+        assert_eq!((status, &page["props"]["view"]), (StatusCode::OK, &json!(view)));
+        page["props"].take()
+    }
+
     /// The answer to the action at `path` of the person with the cookie `session`.
     async fn act_of(&self, session: &str, path: &str, body: Value) -> (StatusCode, Value) {
         let request = Request::post(format!("/acme/actions/{path}"))
@@ -967,7 +975,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         let sql = "SELECT COUNT(*) FROM activity WHERE action ->> 'kind' LIKE 'issue%'";
         let count: i64 =
             sqlx::query_scalar(sql).fetch_one(&install.server.store.database).await.unwrap();
-        let (_, props) = install.page("/acme/activity").await;
+        let props = install.activity_of("ana", "all").await;
         (count, props["activity"]["items"][0]["text"].as_str().unwrap().to_owned())
     };
     let first = install.commit("ana/first", "first").await;
@@ -1467,7 +1475,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         ]
     );
     assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
-    let (_, props) = install.page("/acme/activity").await;
+    let props = install.activity_of("ana", "all").await;
     let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
         .iter()
         .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
@@ -1648,7 +1656,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let shown = threads().await;
     assert_eq!((&shown[0]["open"], &shown[0]["archived"]), (&json!(false), &json!(true)));
     assert_eq!(shown[0]["messages"], before[0]["messages"]);
-    let (_, props) = install.page("/acme/activity").await;
+    let props = install.activity_of("ana", "all").await;
     let row = &props["activity"]["items"][0];
     assert_eq!(
         (&row["person"], &row["platform"], &row["text"]),
@@ -1816,7 +1824,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     let of_ana = of_ana["id"].as_str().unwrap();
     assert_eq!(archive("ana", of_ana).await, not_own(of_ana));
 
-    let (_, props) = install.page("/acme/activity").await;
+    let props = install.activity_of("ana", "all").await;
     let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..4]
         .iter()
         .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
@@ -2238,7 +2246,7 @@ async fn the_activity_of_all_projects() {
         items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
     };
     // A retry of a build is only in code mode.
-    let (_, props) = install.page("/acme/activity").await;
+    let props = install.activity_of("ana", "all").await;
     assert_eq!(
         texts(&props)[2..4],
         [
@@ -2247,7 +2255,7 @@ async fn the_activity_of_all_projects() {
         ]
     );
     install.sql("UPDATE people SET code_mode = TRUE").await;
-    let (_, props) = install.page("/acme/activity").await;
+    let props = install.activity_of("ana", "all").await;
     let first = [
         "archived the project Other",
         "closed the draft fifth in Finance course",
@@ -2284,23 +2292,102 @@ async fn the_activity_of_all_projects() {
     // A new row does not move the rows of the next page.
     let new = json!({ "address": "third", "name": "Third" });
     assert_eq!(install.act("project/create", new).await.0, SEE);
-    let next = json!({ "cursor": props["activity"]["nextCursor"] });
+    let next = json!({ "view": "all", "cursor": props["activity"]["nextCursor"] });
     let (status, page) = install.act("activity/show", next).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/acme/activity")));
     assert_eq!(texts(&page["props"]), ["created the project Finance"]);
     assert_eq!(page["props"]["activity"]["nextCursor"], json!(null));
     // The page before it ends right before its first row.
-    let previous = json!({ "cursor": page["props"]["activity"]["previousCursor"] });
+    let previous = json!({ "view": "all", "cursor": page["props"]["activity"]["previousCursor"] });
     let (_, page) = install.act("activity/show", previous).await;
     assert_eq!(texts(&page["props"]), first);
-    let previous = json!({ "cursor": page["props"]["activity"]["previousCursor"] });
+    let previous = json!({ "view": "all", "cursor": page["props"]["activity"]["previousCursor"] });
     let (_, page) = install.act("activity/show", previous).await;
     assert_eq!(texts(&page["props"])[..2], ["created the project Third", first[0]]);
     assert_eq!(page["props"]["activity"]["previousCursor"], json!(null));
     for cursor in ["3", "after:x"] {
-        let wrong = install.act("activity/show", json!({ "cursor": cursor })).await;
+        let wrong = install.act("activity/show", json!({ "view": "mine", "cursor": cursor })).await;
         assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
     }
+}
+
+/// Ana, her agent and Bruno act by turns. `Mine` is the first choice, and has only what Ana and her agent did.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_activity_of_one_person_and_of_all() {
+    let install = Install::new().await;
+    install.agent().await;
+    install.sign_in("bruno").await;
+    let create = async |person: &str, address: &str| {
+        let new = json!({ "address": address, "name": address });
+        let made = install.act_of(person, "project/create", new).await;
+        assert_eq!(made.0, StatusCode::SEE_OTHER);
+    };
+    install.finance().await;
+    let push = async |text: &str| {
+        install.push("intro", text);
+        install.git_build.follow_git(None).await.unwrap();
+    };
+    push("Intro").await;
+    // The agent of Ana pushes three times, with an action of Bruno between two of them.
+    for address in ["b1", "b2", "b3"] {
+        push(address).await;
+        create("bruno", address).await;
+    }
+    for address in ["a1", "b4", "a2", "b5", "a3", "a4", "a5", "a6", "a7", "a8", "a9"] {
+        create(if address.starts_with('a') { "ana" } else { "bruno" }, address).await;
+    }
+
+    let rows = |props: &Value| -> Vec<Value> {
+        let items = props["activity"]["items"].as_array().unwrap().iter();
+        items
+            .map(|row| json!([row["person"], row["platform"], row["text"], row["times"]]))
+            .collect()
+    };
+    let made =
+        |by: &str, address: &str| json!([by, "web", format!("created the project {address}"), 1]);
+    let pushed = |times: u8| json!([ANA, "mcp", "changed the draft Intro in finance", times]);
+    let (_, mine) = install.page("/acme/activity").await;
+    assert_eq!(mine["view"], json!("mine"));
+    let first: Vec<_> = ["a9", "a8", "a7", "a6", "a5", "a4", "a3", "a2", "a1"]
+        .map(|address| made(ANA, address))
+        .into_iter()
+        .chain([pushed(3)])
+        .collect();
+    assert_eq!(rows(&mine), first);
+    let show = async |view: &str, cursor: &Value| {
+        let (_, page) =
+            install.act("activity/show", json!({ "view": view, "cursor": cursor })).await;
+        assert_eq!(page["props"]["view"], json!(view));
+        page["props"].clone()
+    };
+    let last = show("mine", &mine["activity"]["nextCursor"]).await;
+    assert_eq!(rows(&last).last(), Some(&made(ANA, "finance")));
+    assert!(rows(&last).iter().all(|row| row[0] == ANA));
+    assert_eq!(last["activity"]["nextCursor"], json!(null));
+    let back = show("mine", &last["activity"]["previousCursor"]).await;
+    assert_eq!((rows(&back), &back["activity"]["previousCursor"]), (first, &json!(null)));
+
+    let all = show("all", &json!(null)).await;
+    let mut of_all = rows(&all);
+    of_all.extend(rows(&show("all", &all["activity"]["nextCursor"]).await));
+    let turns = [
+        made(ANA, "a3"),
+        made(BRUNO, "b5"),
+        made(ANA, "a2"),
+        made(BRUNO, "b4"),
+        made(ANA, "a1"),
+        made(BRUNO, "b3"),
+        pushed(1),
+        made(BRUNO, "b2"),
+        pushed(1),
+        made(BRUNO, "b1"),
+        pushed(1),
+    ];
+    assert_eq!(of_all[6..17], turns);
+
+    let (_, of_bruno) = install.page_of("bruno", "/acme/activity").await;
+    let of_bruno = rows(&of_bruno);
+    assert_eq!(of_bruno, ["b5", "b4", "b3", "b2", "b1"].map(|address| made(BRUNO, address)));
 }
 
 /// A person reads 120 runs in three pages, and comes back. A new run does not move the rows of the next pages.
@@ -2706,7 +2793,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     assert!(closed["time"].as_str().unwrap().ends_with(".000Z"), "{closed}");
     assert_eq!(install.act_of("bruno", "draft/close", close(&second)).await.0, SEE);
     assert_eq!(install.page(page).await.1["closed"], closed);
-    let (_, activity) = install.page("/acme/activity").await;
+    let activity = install.activity_of("ana", "all").await;
     let closes = activity["activity"]["items"].as_array().unwrap().iter();
     let closes = closes.filter(|row| row["text"].as_str().unwrap().starts_with("closed the draft"));
     assert_eq!(closes.count(), 1);

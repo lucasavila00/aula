@@ -1321,7 +1321,7 @@ async fn only_an_admin_makes_a_project_public() {
             assert_eq!(after["visibilitySet"]["person"], ANA);
         }
     }
-    let (_, props) = install.page("/acme/activity").await;
+    let props = install.activity_of("ana", "all").await;
     let rows = props["activity"]["items"].as_array().unwrap();
     let texts: Vec<_> = rows.iter().map(|row| row["text"].as_str().unwrap()).collect();
     assert_eq!(
