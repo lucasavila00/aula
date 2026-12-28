@@ -27,16 +27,16 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
 use aula_narration::speech::SentenceTime;
 use aula_narration::stored;
-use aula_site::{catalog, hosted_file, stems};
+use aula_site::{catalog, stems};
 use aula_stage::EmbedKind;
 use aula_stage::chapter::FPS;
-use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{self, Bed, Ducks, Mix};
-use aula_stage::timeline::{ChapterTimeline, Time, Timed, VideoChapter, sounds};
+use aula_stage::timeline::{Time, Timed, VideoChapter};
 use cached_dag::in_order;
 use serde_json::{Value, to_vec};
+use sha2::{Digest, Sha256};
 use tokio::sync::{OnceCell, oneshot};
 
+use super::mixing::{ChapterToMix, FinalSound, Music, no_music};
 use super::running::Progress;
 use super::speaking::{SpeechCache, key};
 use super::{Checking, Written};
@@ -45,7 +45,7 @@ use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::{Failure, remove};
 use crate::isolates::Answer;
-use crate::load::{FileId, Graph};
+use crate::load::{FileId, Graph, Hash};
 use crate::nodes::{Place, run};
 use crate::run::Printed;
 use crate::speech_server::SpeechServer;
@@ -80,20 +80,26 @@ impl StoredVoice {
         })
     }
 
-    /// The time of each of `cues`, those of chapter `chapter`.
-    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<Vec<CueTime>, Diagnostic> {
-        let sentence = |one: &SpokenSentence| {
-            let SpeechClock { samples, words } = SpeechClock::read(&mut &*self.file(one)?)
-                .map_err(|error| Diagnostic::error(error.to_string()))?;
-            Ok(SentenceTime::Spoken { samples, words, spoken: 0 })
-        };
-        let cue = |cue: &Cue| {
-            let times = cue.spoken_sentences()?.iter().map(sentence).collect::<Result<_, _>>()?;
-            let time = time(times, cue.sentence_pause);
+    /// The time of each of `cues`, those of chapter `chapter`, and the hash of all that [`Self::speech`] gives for them.
+    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<(Vec<CueTime>, Hash), Diagnostic> {
+        let mut hash = Sha256::new();
+        let mut all = Vec::with_capacity(cues.len());
+        for cue in cues {
+            let sentences = cue.spoken_sentences()?;
+            hash.update((sentences.len() as u64).to_le_bytes());
+            hash.update(cue.sentence_pause.to_le_bytes());
+            let times = sentences.iter().map(|one| {
+                let file = self.file(one)?;
+                hash.update(Sha256::digest(&file));
+                let SpeechClock { samples, words } = SpeechClock::read(&mut &*file)
+                    .map_err(|error| Diagnostic::error(error.to_string()))?;
+                Ok::<_, Diagnostic>(SentenceTime::Spoken { samples, words, spoken: 0 })
+            });
+            let time = time(times.collect::<Result<_, _>>()?, cue.sentence_pause);
             let time = time.ok_or_else(|| cue.no_spoken(chapter as u32))?;
-            Ok(CueTime { spoken: None, ..time })
-        };
-        cues.iter().map(cue).collect()
+            all.push(CueTime { spoken: None, ..time });
+        }
+        Ok((all, hash.finalize().into()))
     }
 
     /// The speech of each of `cues`.
@@ -198,35 +204,6 @@ impl Own {
         let pictures = pictures.iter().map(|(_, bytes)| self.add(bytes));
         Ok(SavedScene { scene, pictures: pictures.collect::<Result<_, _>>()? })
     }
-}
-
-/// An error of the music.
-pub fn no_music(message: String) -> Failed {
-    Diagnostic::error(message).code("music-error").into()
-}
-
-/// The memory of the final sound of a chapter with `samples` samples: to mix it, and to encode or to decode it.
-pub fn mix_memory(samples: u32) -> u64 {
-    (4 << 20) + 26 * u64::from(samples)
-}
-
-/// The sound of chapter `index` of `count`: its music, and the speech of each cue at its place.
-fn mixed(
-    bed: Option<&Bed>,
-    timeline: &ChapterTimeline,
-    speeches: &[CueSpeech],
-    (index, count): (usize, usize),
-) -> Result<Vec<f32>, String> {
-    let speeches: Vec<_> = speeches.iter().map(|one| Some(&*one.samples)).collect();
-    let chapter = || music::Chapter::of(timeline, &speeches, index as u32, count as u32);
-    let mix = match bed {
-        Some(bed) => ChapterMix::new(bed, &chapter())?,
-        None => ChapterMix::silent(timeline.samples as u32),
-    };
-    let sounds = sounds(&timeline.cues, &speeches)?;
-    let sounds: Vec<_> =
-        sounds.iter().map(|(at, samples)| Sound { at: *at as u32, samples }).collect();
-    mix.mix(&sounds)
 }
 
 /// The sample of `time`.
@@ -360,48 +337,48 @@ struct OfVideo<'a> {
     markdown: String,
     /// The music that the browser mixes.
     music: Option<VideoMusic>,
-    /// The bed of its music. Its first chapter with a picture gets it.
-    bed: OnceCell<Arc<Bed>>,
+    /// The music of its final sounds. Its first chapter with a picture gets the files.
+    mixed_music: OnceCell<Arc<Music>>,
 }
 
 /// A saved chapter: its timeline, its scene and its sound.
 pub type SavedChapter = (SceneTimeline, SavedScene, ChapterSound);
 
+/// The memory to write the files of a chapter: the bytes of its scene and of its sound.
+pub const SAVE_MEMORY: u64 = 4 << 20;
+
+/// The speech that gave the times of a chapter.
+enum Heard {
+    /// That of a voice, with its hash.
+    Stored(StoredVoice, Hash),
+    /// The browser speaks these cues again.
+    Measured(Vec<MeasuredCue>),
+}
+
+/// The sound of a chapter that is saved.
+pub enum SoundToSave {
+    Final(FinalSound),
+    /// The browser speaks these cues.
+    Spoken(Vec<MeasuredCue>),
+}
+
 /// A drawn chapter, with all that its saved files need.
 pub struct ChapterToSave {
-    /// `None`: the browser speaks.
-    voice: Option<StoredVoice>,
-    /// What the browser speaks.
-    measured: Vec<MeasuredCue>,
     timeline: SceneTimeline,
     scene: Scene,
-    bed: Option<Arc<Bed>>,
+    sound: SoundToSave,
     own: Arc<Own>,
-    /// Those of the video.
-    cues: Arc<Vec<Vec<Cue>>>,
-    index: usize,
-    count: usize,
 }
 
 impl ChapterToSave {
-    /// The samples of its final sound: 0 when the browser speaks. The memory is then that of the bytes of a scene.
-    pub fn samples_to_mix(&self) -> u32 {
-        if self.voice.is_some() { self.timeline.chapter.samples as u32 } else { 0 }
-    }
-
-    /// Makes the final sound, and writes the files.
+    /// Writes the files.
     pub fn save(&self) -> Result<SavedChapter, Failed> {
-        let Self { voice, measured, timeline, scene, bed, own, cues, index, count } = self;
-        let sound = match voice {
-            Some(voice) => {
-                let speech = voice.speech(&cues[*index])?;
-                let sound = mixed(bed.as_deref(), &timeline.chapter, &speech, (*index, *count));
-                let sound = sound.map_err(no_music)?;
-                let bytes = aula_stage::sound::encode(&sound).map_err(no_music)?;
-                let tail = sound.len() as u32 - timeline.chapter.samples as u32;
-                ChapterSound::Saved { file: own.add(&bytes)?.name, tail }
+        let Self { timeline, scene, sound, own } = self;
+        let sound = match sound {
+            SoundToSave::Final(FinalSound { tail, bytes }) => {
+                ChapterSound::Saved { file: own.add(bytes)?.name, tail: *tail }
             }
-            None => {
+            SoundToSave::Spoken(measured) => {
                 let lights = timeline.chapter.lights.iter();
                 let lights = lights.map(|&(start, end)| (start as u32, end as u32)).collect();
                 ChapterSound::Spoken { cues: spoken(timeline, measured), lights }
@@ -417,16 +394,6 @@ fn place_of(video: usize, voice: usize) -> Place {
 }
 
 impl Checking {
-    /// The bed of the music of the video.
-    async fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Arc<Bed>, Failed> {
-        let files = stems::pick(track, seed).map_err(no_music)?.files;
-        let hosted = files.iter().map(|file| hosted_file(file, self.cloud.as_deref())).collect();
-        let stems = self.hosted(hosted).await?.into_iter().zip(&files);
-        let stems = stems.map(|(wav, file)| stems::samples(&wav, &file.name).map_err(no_music));
-        let stems = stems.collect::<Result<_, _>>()?;
-        Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map(Arc::new).map_err(no_music)
-    }
-
     /// The scene of the texts of the slides of each chapter, the title card first: none for a chapter with no paragraph.
     async fn slide_texts(
         &self,
@@ -455,7 +422,7 @@ impl Checking {
         voice: &ServerVoice,
         place: Place,
     ) -> Result<Result<SavedChapter, Vec<Diagnostic>>, Failed> {
-        let OfVideo { video, own, bed, .. } = one;
+        let OfVideo { video, own, mixed_music, .. } = one;
         let (index, count) = (place.chapter, video.cues.len());
         let language = self.project.declared.json.language;
         let Saving { progress, texts, .. } = saving;
@@ -467,17 +434,19 @@ impl Checking {
             }
             Speech::Browser => None,
         };
-        let (times, measured) = match voice.clone() {
+        let (times, heard) = match voice {
             Some(voice) => {
-                let cues = Arc::clone(&video.cues);
-                let times = run!(self.runner, place, StoredTimes { voice, cues, chapter: index });
-                (times?, vec![])
+                let (cues, stored) = (Arc::clone(&video.cues), voice.clone());
+                let times =
+                    run!(self.runner, place, StoredTimes { voice: stored, cues, chapter: index });
+                let (times, speech) = times?;
+                (times, Heard::Stored(voice, speech))
             }
             None => {
                 let new = |count| self.to_speak(progress, count);
                 let done = |count| self.spoke(progress, count);
                 let measured = self.narrator.measure(place, &video.cues[index], new, done).await?;
-                (measured.iter().map(time_of).collect(), measured)
+                (measured.iter().map(time_of).collect(), Heard::Measured(measured))
             }
         };
 
@@ -491,15 +460,20 @@ impl Checking {
             return Ok(Err(diagnostics));
         };
 
-        let bed = match (&voice, &video.loaded.look.music) {
-            (Some(_), Some(music)) => {
-                Some(Arc::clone(bed.get_or_try_init(|| self.bed(music)).await?))
+        let sound = match heard {
+            Heard::Stored(voice, speech) => {
+                let music = match &video.loaded.look.music {
+                    Some(music) => Some(mixed_music.get_or_try_init(|| self.music(music)).await?),
+                    None => None,
+                };
+                let (timeline, music) = (timeline.chapter.clone(), music.map(Arc::clone));
+                let cues = Arc::clone(&video.cues);
+                let chapter = ChapterToMix { voice, speech, timeline, music, cues, index, count };
+                SoundToSave::Final(run!(self.runner, place, Mix { chapter: Box::new(chapter) })?)
             }
-            _ => None,
+            Heard::Measured(cues) => SoundToSave::Spoken(cues),
         };
-        let (own, cues) = (Arc::clone(own), Arc::clone(&video.cues));
-        let chapter =
-            ChapterToSave { voice, measured, timeline, scene, bed, own, cues, index, count };
+        let chapter = ChapterToSave { timeline, scene, sound, own: Arc::clone(own) };
         let saved = run!(self.runner, place, Save { chapter: Box::new(chapter) })?;
         self.saved(progress);
         Ok(Ok(*saved))
@@ -637,7 +611,7 @@ impl Checking {
             slide_texts,
             markdown,
             music: music.transpose()?,
-            bed: OnceCell::new(),
+            mixed_music: OnceCell::new(),
         };
 
         let all = in_order(known.iter().enumerate().map(async |(voice, known)| {

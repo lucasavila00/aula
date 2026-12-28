@@ -1,4 +1,4 @@
-// The checks and the drawings that the asset cache keeps (`aula-check/` and `aula-draw/`): a build with them writes the same
+// The checks, the drawings and the final sounds that the asset cache keeps: a build with them writes the same
 // files as a build with none, and an edit runs the code of only the chapters that it changes.
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -13,8 +13,8 @@ const newCache = await cachesWith("en");
 
 const PATH = process.env["PATH"] ?? "";
 
-/** The folders of what the code of the chapters gave. */
-const KEPT = ["aula-check", "aula-draw"];
+/** The folders of what aula makes of a chapter, after its speech. */
+const KEPT = ["aula-check", "aula-draw", "aula-mix"];
 
 /** Random numbers that `seed` gives (mulberry32): each call gives a whole number less than `below`. */
 function randomFrom(seed: number): (below: number) => number {
@@ -53,6 +53,8 @@ interface Video {
   title: string;
   /** The version of its own theme. 0: it has none. */
   theme: number;
+  /** Whether it has music. All videos have the same music: a new seed is a new download. */
+  music: boolean;
   readonly chapters: Chapter[];
 }
 
@@ -115,10 +117,11 @@ const GREEN = await bytesOf("embed-clip/samples/tone.png");
 
 /** The text of the `aula.json` of `videos`, with one value on each line. */
 const jsonOf = (videos: readonly Video[]): string => {
-  const listed = videos.map(({ id, title, theme, chapters }) => [
+  const listed = videos.map(({ id, title, theme, music, chapters }) => [
     id,
     {
       title,
+      music: music ? { seed: "warm-field" } : null,
       ...(theme === 0 ? {} : { theme: `${id}/theme.ts` }),
       thumbnail: "thumbnail.ts",
       chapters: chapters.map(({ name }) => `${id}/${name}.ts`),
@@ -148,10 +151,10 @@ const filesOf = ({ versions, videos }: Project): Record<string, string | Buffer>
   ),
 });
 
-/** A text for each file of `project` in the two folders: it has all that decides the file. */
-function keptOf({ versions, videos }: Project): { drawings: string[]; checks: string[] } {
+/** A text for each file of `project` in each folder of `KEPT`: it has all that decides the file. */
+function keptOf({ versions, videos }: Project): string[][] {
   const lines = jsonOf(videos).split("\n");
-  const of = videos.map(({ id, title, theme, chapters }) => {
+  const of = videos.map(({ id, title, theme, music, chapters }) => {
     const themes = [versions.theme, versions.font, theme === 0 ? null : [id, theme], chapters.length];
     const line = lines.findIndex((text) => text.includes(JSON.stringify(title)));
     const card = JSON.stringify([themes, title, line]);
@@ -162,9 +165,14 @@ function keptOf({ versions, videos }: Project): { drawings: string[]; checks: st
     });
     // The title card has no text to read.
     const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
-    return { drawings: [card, slides, ...own], checks };
+    // A sound depends on when each move starts, and not on what it draws. So two chapters can have the same sound.
+    const mixes = chapters.map(({ uses, sentence }, at) => {
+      const moves = uses.filter((use) => use !== "clip").length;
+      return JSON.stringify([music, at, chapters.length, sentence, moves, uses.includes("clip") && versions.clip]);
+    });
+    return [checks, [card, slides, ...own], [JSON.stringify([music, title, chapters.length]), ...mixes]];
   });
-  return { drawings: of.flatMap((one) => one.drawings), checks: of.flatMap((one) => one.checks) };
+  return KEPT.map((_, folder) => of.flatMap((one) => one[folder] ?? []));
 }
 
 test(
@@ -182,6 +190,7 @@ test(
       id,
       title: `The video ${id}`,
       theme: random(2),
+      music: true,
       chapters: Array.from({ length: 1 + random(2) }, (_, at) => newChapter(`part-${String(at)}`)),
     });
     const project: Project = {
@@ -206,6 +215,7 @@ test(
       ["the font", change("font")],
       ["the theme of a video", () => void (anyVideo().theme += 1)],
       ["a sentence", () => void (anyChapter().sentence = "All of the shapes fade in now.")],
+      ["the music", () => void (anyVideo().music = false)],
       ["a title", () => void (anyVideo().title = "Another title")],
       ["a new video", () => void project.videos.splice(random(3), 0, newVideo("d"))],
       ["a new chapter", () => void anyVideo().chapters.push(newChapter("last"))],
@@ -216,16 +226,18 @@ test(
     const cwd = temp.at("project");
     const cache = await newCache(temp.at("cache"));
     const empty = await newCache(temp.at("empty"));
-    for (const folder of ["aula-speech", "aula-measured"]) {
-      await fs.mkdir(path.join(cache, folder));
-      await fs.symlink(path.join(cache, folder), path.join(empty, folder));
-    }
+    await fs.mkdir(path.join(cache, "aula-speech"));
+    await fs.symlink(path.join(cache, "aula-speech"), path.join(empty, "aula-speech"));
     const build = async (AULA_CACHE: string): Promise<Ran> => {
       const out = temp.at("out");
-      return await aula(["build", path.join(out, "site")], { cwd, out, input: "", env: { AULA_CACHE, PATH } });
+      return await aula(["build", path.join(out, "site"), "--prebuilt"], {
+        cwd,
+        out,
+        input: "",
+        env: { AULA_CACHE, PATH },
+      });
     };
-    const drawn = new Set<string>();
-    const checked = new Set<string>();
+    const made = KEPT.map(() => new Set<string>());
     // The second build comes after no edit. Each other one comes after some of the edits, in a random order.
     const rounds: (typeof edits)[] = [[], []];
     while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
@@ -239,14 +251,12 @@ test(
         await fs.writeFile(path.join(cwd, file), bytes);
       }
       const kept = await build(cache);
-      const { drawings, checks } = keptOf(project);
-      for (const one of drawings) drawn.add(one);
-      for (const one of checks) checked.add(one);
+      for (const [folder, files] of keptOf(project).entries()) for (const one of files) made[folder]?.add(one);
       const counts = KEPT.map(async (folder) => (await fs.readdir(path.join(cache, folder))).length);
       const counted = await Promise.all(counts);
       for (const folder of KEPT) await fs.rm(path.join(empty, folder), { recursive: true, force: true });
-      const made = await build(empty);
-      const differ = [...made.files].filter(([file, bytes]) => kept.files.get(file)?.equals(bytes) !== true);
+      const fresh = await build(empty);
+      const differ = [...fresh.files].filter(([file, bytes]) => kept.files.get(file)?.equals(bytes) !== true);
       // `stdout` has the warnings and the lines of `console.log` of each chapter. `says` has the seed of a failed test.
       const { code, stdout, stderr } = kept;
       const files = [...kept.files.keys()];
@@ -262,10 +272,10 @@ test(
         says,
         code: 0,
         stderr: "",
-        stdout: made.stdout,
-        files: [...made.files.keys()],
+        stdout: fresh.stdout,
+        files: [...fresh.files.keys()],
         differ: [],
-        counted: [checked.size, drawn.size],
+        counted: made.map(({ size }) => size),
       });
     }
   },
@@ -280,7 +290,7 @@ const SQUARE = {
 };
 
 test(
-  "aula export after a build with prebuilt voices speaks nothing and draws nothing",
+  "aula export after a build with prebuilt voices speaks, draws and mixes nothing",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
@@ -295,11 +305,10 @@ test(
       const folders = ["aula-speech", ...KEPT].map((folder) => fs.readdir(path.join(cache, folder)));
       return await Promise.all(folders);
     };
-    const [speech, checks, drawings] = await run("build", path.join(out, "site"), "--prebuilt");
-    // The checks of one chapter and of the title card. Then their drawings, and that of the texts of the slides.
-    expect([speech?.length, checks?.length, drawings?.length]).toEqual([3, 5, 3]);
-    const exported = await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30");
-    expect(exported).toEqual([speech, checks, drawings]);
+    const built = await run("build", path.join(out, "site"), "--prebuilt");
+    // The speech. The checks of one chapter and of the title card. Their drawings, and that of the texts of the slides. Their sounds.
+    expect(built.map((files) => files.length)).toEqual([3, 5, 3, 2]);
+    expect(await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30")).toEqual(built);
   },
 );
 
@@ -326,14 +335,14 @@ test(
     const site = path.join(out, "site");
     // The read of the chapter and the title card in order. The build can draw the title card before the error.
     const drawings: unknown = expect.any(Number);
-    expect(await run("build", site)).toMatchObject({ code: 1, counted: [2, drawings] });
+    expect(await run("build", site)).toMatchObject({ code: 1, counted: [2, drawings, 0] });
     await writeFiles(cwd, { "chapter.ts": CHAPTER });
-    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings] });
-    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings] });
+    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings, 0] });
+    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings, 0] });
     // The three steps of the chapter, and the drawing of the title card.
     const checked = await run("check");
-    expect(checked).toMatchObject({ code: 0, counted: [6, drawings] });
+    expect(checked).toMatchObject({ code: 0, counted: [6, drawings, 0] });
     expect(await run("check")).toEqual(checked);
-    expect(await run("build", site)).toMatchObject({ code: 0, counted: [6, 3] });
+    expect(await run("build", site)).toMatchObject({ code: 0, counted: [6, 3, 0] });
   },
 );

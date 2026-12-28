@@ -314,6 +314,7 @@ fn it_cleans_the_asset_cache_of_a_command() {
         "cache/aula-measured/a",
         "cache/aula-check/a",
         "cache/aula-draw/a",
+        "cache/aula-mix/a",
     ]
     .map(|at| write(at, "a"));
     let mut client = daemon.run("prints");

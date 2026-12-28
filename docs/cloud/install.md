@@ -203,6 +203,7 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `cache.measured` | The git + build server | The same for the measured times of the speech. |
 | `cache.check` | The git + build server | The same for the checks of the chapters. |
 | `cache.draw` | The git + build server | The same for the drawings of the chapters. |
+| `cache.mix` | The git + build server | The same for the final sounds of the chapters. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 
@@ -421,7 +422,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The size of the volume `builds`
 
-The server removes the speech, the times, the checks and the drawings that no build used for a long time. The setting `cache` gives the largest size of each folder: 16 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+The server removes the speech, the times, the checks, the drawings and the final sounds that no build used for a long time. The setting `cache` gives the largest size of each folder: 21 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 

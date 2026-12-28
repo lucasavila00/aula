@@ -121,6 +121,7 @@ configs:
           "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
           "check": { "maxGigabytes": 0.5, "unusedDays": 30 },
           "draw": { "maxGigabytes": 5, "unusedDays": 30 },
+          "mix": { "maxGigabytes": 5, "unusedDays": 30 },
         },
         "speechServerUrl": "http://127.0.0.1:8081",
         "limits": {

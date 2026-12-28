@@ -2,7 +2,7 @@
 //! and each chapter is, in audio samples and in frames. The export, the player, the transcript,
 //! the SRT and the captions all read it, so no caller adds a wait or a chapter length.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::chapter::{Chapter, FPS};
 use crate::clock::Clock;
@@ -11,7 +11,7 @@ use crate::text::EmbedKind;
 
 /// A piece of the speech of a cue: `samples` samples from sample `from` of the speech go at
 /// sample `at` of the chapter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Piece {
     /// The first sample of the piece in the speech.
     pub from: i64,
@@ -23,7 +23,7 @@ pub struct Piece {
 
 /// The place of the speech of one cue in its chapter: from sample `at`, `samples` long (its
 /// speech with the waits inside it), in pieces.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CuePlace {
     /// The sample of the chapter where the speech starts.
     pub at: i64,
@@ -34,7 +34,7 @@ pub struct CuePlace {
 }
 
 /// A clip that plays in a chapter.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Clip {
     /// The path of the file, as the `embed` item has it.
     pub path: String,
@@ -77,7 +77,7 @@ impl From<Drawn> for ChapterTimeline {
 }
 
 /// The timeline of a drawn chapter.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(from = "Drawn")]
 pub struct ChapterTimeline {
     /// The clock of the chapter: the rate of its narration and the fps of its scene.

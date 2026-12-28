@@ -6,12 +6,14 @@
 mod building;
 mod cloud;
 mod export;
+mod mixing;
 mod preview;
 mod running;
 mod saving;
 mod speaking;
 
-pub use self::saving::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
+pub use self::mixing::{ChapterToMix, FinalSound, mix_memory};
+pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -105,7 +107,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(stems::pick(track, seed).map_err(saving::no_music)?.name))
+    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name))
 }
 
 /// The scene of a thumbnail, or its findings.
