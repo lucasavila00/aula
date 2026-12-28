@@ -268,9 +268,12 @@ mod tests {
     use super::*;
     use crate::loudness::levels;
     use crate::mix::{ChapterMix, Part, Sound, join};
-    use crate::music::{Ducks, Mix, TRACKS};
+    use crate::music::{Ducks, Mix, TRACKS, Take};
+    use crate::narration::Narration;
     use crate::saved::SavedVideo;
     use crate::stretch::stretch;
+    use crate::timeline::{ChapterTimeline, Clip, CuePlace};
+    use crate::{Clock, chapter::FPS, text::EmbedKind};
 
     /// Noise from -0.5 to 0.5.
     fn noise(seed: u32, samples: usize) -> Vec<f32> {
@@ -282,12 +285,12 @@ mod tests {
         std::iter::repeat_with(next).take(samples).collect()
     }
 
-    /// The speech of a sentence: it starts and ends in silence. The voice of each second chapter is dark, so the music there
-    /// has other gains.
+    /// The speech of a sentence: it starts and ends in silence. In the second chapter, some
+    /// cues are darker than others: the gains of the music there depend on the length of each cue.
     fn speech(one: Sentence, samples: usize) -> Vec<f32> {
         let level = 0.1 + 0.2 * (one.cue + one.index) as f32;
         let place = (one.chapter * 100 + one.cue * 10 + one.index) as u32;
-        let width = if one.chapter.is_multiple_of(2) { 1 } else { 100 };
+        let width = if one.chapter == 1 { [30, 300, 100][one.cue] } else { 1 };
         let noise = noise(place, samples + width - 1);
         let mut out: Vec<f32> = noise
             .windows(width)
@@ -333,8 +336,8 @@ mod tests {
     }
 
     fn bed(mix: Mix) -> Bed {
-        let stem = |index| -> std::sync::Arc<[i16]> {
-            noise(index, 90_001).iter().map(|own| (own * 9_000.0) as i16).collect()
+        let stem = |index| {
+            Take::new(noise(index, 90_001).iter().map(|own| (own * 9_000.0) as i16).collect())
         };
         Bed::of(TRACKS[0].id, (0..4).map(stem).collect(), mix, &Ducks::DEFAULT).unwrap()
     }
@@ -356,6 +359,45 @@ mod tests {
         asked
     }
 
+    /// The chapter `index` for the music of `aula export`: its levels come from the samples of its speech.
+    fn measured(index: usize) -> Chapter {
+        let Script { samples, cues, clips, lights } = script().swap_remove(index);
+        let speech = |(cue, own): (usize, &Cue)| {
+            let sentences = own.sentences.iter().enumerate().map(|(place, &samples)| {
+                speech(Sentence { chapter: index, cue, index: place }, samples)
+            });
+            sentences.collect::<Vec<_>>().join(&*vec![0.0; own.gap])
+        };
+        let speeches: Vec<Vec<f32>> = cues.iter().enumerate().map(speech).collect();
+        let speeches: Vec<_> = speeches.iter().map(|one| Some(&**one)).collect();
+        let place = |cue: Cue| {
+            let (at, last) = (cue.pieces[0].at, cue.pieces[cue.pieces.len() - 1]);
+            CuePlace { at, samples: last.at + last.samples - at, pieces: cue.pieces }
+        };
+        let clip = |(start, end): (u32, u32)| Clip {
+            path: String::new(),
+            image: None,
+            kind: EmbedKind::Video,
+            at: start.into(),
+            samples: (end - start).into(),
+            frame: 0,
+            frames: 0,
+            seconds: 0.0,
+        };
+        let samples = samples as i64;
+        let timeline = ChapterTimeline {
+            clock: Clock { rate: RATE, fps: FPS },
+            samples,
+            frames: 0,
+            narration: Narration { sample_rate: RATE, end_frame: samples, cues: vec![] },
+            cues: cues.into_iter().map(place).collect(),
+            clips: clips.into_iter().map(clip).collect(),
+            moves: vec![],
+            lights: lights.into_iter().map(|(start, end)| (start.into(), end.into())).collect(),
+        };
+        Chapter::of(&timeline, &speeches, index as u32, 3)
+    }
+
     /// The mix of `aula export` of the video.
     fn exported(bed: Option<&Bed>, rate: u32) -> Vec<f32> {
         let mut spoken = Spoken::new(script(), false).unwrap();
@@ -364,7 +406,7 @@ mod tests {
             spoken.put(one, speech(one, samples)).unwrap();
         }
         let mixes = (0..3).map(|index| {
-            let (chapter, length) = (spoken.chapter(index), spoken.chapters[index].samples);
+            let (chapter, length) = (measured(index), spoken.chapters[index].samples);
             let start = spoken.starts[index] as isize;
             let samples = spoken.speech(start, start + length as isize);
             let sounds = [Sound { at: 0, samples: &samples }];
@@ -406,6 +448,9 @@ mod tests {
             assert_eq!(play(&mut video, &mut out).len(), 1);
             near(&out.into_values().flatten().collect::<Vec<_>>(), &exported(bed.as_ref(), rate));
         }
+        // The highs of the second chapter are between the two limits: another weight of a cue gives another sound.
+        let [_, highs] = bed(Mix::DEFAULT).equalizer(&measured(1));
+        assert!((-8.0..-2.0).contains(&highs), "{highs}");
     }
 
     #[test]

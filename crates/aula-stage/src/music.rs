@@ -30,7 +30,7 @@
 //!
 //! | Layer | Channel | What it changes | Its place in the code |
 //! | --- | --- | --- | --- |
-//! | `Equalizer` | Music | The level of the mids and of the highs, for the whole chapter | `Bed::equalizer`; the bands of each loop come from `band`, when the bed loads |
+//! | `Equalizer` | Music | The level of the mids and of the highs, for the whole chapter | `Bed::equalizer`; the bands of each loop come from [`Take::new`] |
 //! | `Arc` | Music, each instrument | On or off, for the whole chapter | `Loop::plays` |
 //! | `Library` | Music, each instrument | The level | `instrument_db` |
 //! | `Duck` | Music, each instrument | The level | `instrument_db`; its amount at a sample is a `Moment` (`fractions`) |
@@ -44,7 +44,8 @@
 //! instruments, which is the same as a sum in decibels. A fade is a factor, because silence has no decibels.
 //!
 //! A new layer is one more row here, and one more term in `instrument_db` (a layer of each instrument) or in
-//! `Channel::gain` (a layer of a whole channel). The list is fixed: a video cannot change it.
+//! `Channel::gain` (a layer of a whole channel). `Equalizer` changes the samples of a loop, so `Bed::part` applies it
+//! before the other layers. The list is fixed: a video cannot change it.
 //!
 //! # The level
 //!
@@ -307,12 +308,30 @@ pub const FADE_IN: f64 = 4.0;
 /// Seconds of the fade out at the end of the last chapter, after its last word.
 pub const FADE_OUT: f64 = 5.0;
 
+/// One take of an instrument: its loop, and the bands of the loop. They do not depend on the mix, so each bed of the same
+/// takes shares them.
+#[derive(Debug)]
+pub struct Take {
+    /// The loop: mono 16-bit samples at [`RATE`]. Sample `n` of a chapter is sample `n % len` of
+    /// the loop.
+    samples: Vec<i16>,
+    /// The mids and the highs of the loop.
+    bands: [Vec<i16>; 2],
+}
+
+impl Take {
+    /// The take with the loop `samples`.
+    pub fn new(samples: Vec<i16>) -> Arc<Take> {
+        let bands = bands().map(|filters| band(&samples, &filters));
+        Arc::new(Take { samples, bands })
+    }
+}
+
 /// One stem of a bed: one take of one instrument.
 #[derive(Clone, Debug)]
 pub struct Stem {
-    /// The loop: mono 16-bit samples at [`RATE`]. Sample `n` of a chapter is sample `n % len` of
-    /// the loop.
-    pub samples: Arc<[i16]>,
+    /// Its take.
+    pub take: Arc<Take>,
     /// The level of the instrument in the library, in decibels.
     pub gain_db: f64,
     /// The duck of the instrument under speech and clips, in decibels.
@@ -503,12 +522,10 @@ fn instrument_db(stem: &Loop, moment: &Moment, mix: &Mix) -> f64 {
     library + duck
 }
 
-/// One stem of a loaded bed: its loop, and its levels.
+/// One stem of a loaded bed: its take, and its levels.
 #[derive(Clone, Debug)]
 struct Loop {
-    samples: Arc<[i16]>,
-    /// The mids and the highs of the loop.
-    bands: [Vec<i16>; 2],
+    take: Arc<Take>,
     gain_db: f64,
     duck_db: f64,
     enter: f64,
@@ -540,13 +557,13 @@ impl Bed {
     /// The bed of the track `track` with `stems`, one take of each of its instruments in their order, and the mix `mix`
     /// with the ducks `ducks`. An error when the library has no such track, when there is not one stem for each
     /// instrument, and for the errors of [`Bed::new`].
-    pub fn of(track: &str, stems: Vec<Arc<[i16]>>, mix: Mix, ducks: &Ducks) -> Result<Bed, String> {
+    pub fn of(track: &str, stems: Vec<Arc<Take>>, mix: Mix, ducks: &Ducks) -> Result<Bed, String> {
         let found =
             self::track(track).ok_or_else(|| format!("the music library has no track {track}"))?;
         if stems.len() != found.instruments.len() {
             return Err("a music bed has one stem for each instrument".into());
         }
-        let stem = |(samples, instrument): (Arc<[i16]>, &Instrument)| {
+        let stem = |(take, instrument): (Arc<Take>, &Instrument)| {
             let duck_db = match instrument.name {
                 "pulse" => ducks.pulse,
                 "piano" => ducks.piano,
@@ -555,7 +572,7 @@ impl Bed {
                 other => return Err(format!("the music library has no instrument {other}")),
             };
             Ok(Stem {
-                samples,
+                take,
                 gain_db: instrument.gain_db,
                 duck_db,
                 duck_reference_db: instrument.duck_db,
@@ -571,18 +588,17 @@ impl Bed {
     /// no sound.
     pub fn new(stems: Vec<Stem>, mix: Mix) -> Result<Bed, String> {
         let first = stems.first().ok_or("a music bed needs one stem or more")?;
-        let len = first.samples.len();
+        let len = first.take.samples.len();
         if len == 0 {
             return Err("a stem of the music bed has no samples".into());
         }
-        if stems.iter().any(|s| s.samples.len() != len) {
+        if stems.iter().any(|s| s.take.samples.len() != len) {
             return Err("the stems of a music bed must have loops of the same length".into());
         }
         let loops: Arc<[Loop]> = stems
             .iter()
             .map(|s| Loop {
-                bands: bands().map(|filters| band(&s.samples, &filters)),
-                samples: Arc::clone(&s.samples),
+                take: Arc::clone(&s.take),
                 gain_db: s.gain_db,
                 duck_db: s.duck_db,
                 enter: s.enter,
@@ -594,7 +610,7 @@ impl Bed {
         for (stem, played) in stems.iter().zip(loops.iter()) {
             let gain = decibels(stem.gain_db + stem.duck_reference_db);
             for (n, value) in whole.iter_mut().enumerate() {
-                *value += (f64::from(played.samples[n % len]) / FULL * gain) as f32;
+                *value += (f64::from(played.take.samples[n % len]) / FULL * gain) as f32;
             }
         }
         let loudness = loudness(&whole);
@@ -609,7 +625,7 @@ impl Bed {
                 loops
                     .iter()
                     .zip(&gains)
-                    .map(|(one, gain)| f64::from(one.bands[band][n]) * gain)
+                    .map(|(one, gain)| f64::from(one.take.bands[band][n]) * gain)
                     .sum()
             };
             let power = (0..len).map(|n| sample(n) * sample(n)).sum::<f64>() / len as f64;
@@ -624,7 +640,7 @@ impl Bed {
     }
 
     /// The layer `Equalizer`: the gains of the mids and of the highs in `chapter`, in decibels.
-    fn equalizer(&self, chapter: &Chapter) -> [f64; 2] {
+    pub(crate) fn equalizer(&self, chapter: &Chapter) -> [f64; 2] {
         let samples: f64 = chapter.voices.iter().map(|voice| f64::from(voice.samples)).sum();
         if samples == 0.0 {
             return [0.0; 2];
@@ -667,7 +683,9 @@ impl Bed {
         let [mids, highs] = self.equalizer(chapter).map(|db| decibels(db) - 1.0);
         // The layers of each instrument.
         for stem in self.loops.iter().filter(|stem| stem.plays(chapter)) {
-            let len = stem.samples.len();
+            let len = stem.take.samples.len();
+            let [own, own_mids, own_highs] =
+                [&stem.take.samples, &stem.take.bands[0], &stem.take.bands[1]];
             let mut seen = Moment { speech: f64::NAN, card: f64::NAN };
             let mut gain = 0.0;
             for ((n, value), (&speech, &card)) in
@@ -679,9 +697,9 @@ impl Bed {
                     seen = moment;
                 }
                 let at = n % len;
-                let [own, mid, high] =
-                    [&*stem.samples, &stem.bands[0], &stem.bands[1]].map(|one| f64::from(one[at]));
-                *value += ((own + mids * mid + highs * high) * gain) as f32;
+                let [own, mids_of, highs_of] =
+                    [own, own_mids, own_highs].map(|one| f64::from(one[at]));
+                *value += ((own + mids * mids_of + highs * highs_of) * gain) as f32;
             }
         }
         // The layers of the channel.
@@ -811,7 +829,7 @@ impl Level {
 /// more, and their impulse response is gone long before that.
 fn band(samples: &[i16], filters: &[Biquad]) -> Vec<i16> {
     let len = samples.len();
-    let warm = len * (RATE as usize).div_ceil(len);
+    let warm = len * (RATE as usize).div_ceil(len.max(1));
     let backward = |next: &dyn Fn(usize) -> f64| -> Vec<f32> {
         let mut run: Vec<_> = filters.iter().copied().map(Filter::new).collect();
         let mut out = vec![0.0; len];
@@ -934,7 +952,8 @@ mod tests {
 
     /// A stem that plays in every chapter of the arc (`enter` 0).
     fn stem(values: &[i16], gain_db: f64, duck_db: f64) -> Stem {
-        Stem { samples: values.into(), gain_db, duck_db, duck_reference_db: duck_db, enter: 0.0 }
+        let take = Take::new(values.to_vec());
+        Stem { take, gain_db, duck_db, duck_reference_db: duck_db, enter: 0.0 }
     }
 
     /// A bed of `stems` that is at 0 dB in a chapter with no voice.
