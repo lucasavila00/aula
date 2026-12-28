@@ -153,8 +153,6 @@ impl ListedVideo {
 pub struct LoadedVideo {
     /// Its title.
     pub title: String,
-    /// Its storyboard text.
-    pub storyboard: String,
     /// The name of each chapter, the title card first. A chapter that is not loaded has its number.
     pub names: Vec<String>,
     /// The ambient motion of each chapter, the title card first.

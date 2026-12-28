@@ -142,7 +142,6 @@ impl VideoToCheck {
             CheckOptions {
                 name: id,
                 title: loaded.title,
-                storyboard: loaded.storyboard,
                 voice: default_voice(language).to_owned(),
                 findings,
                 title_card,
