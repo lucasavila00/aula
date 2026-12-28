@@ -95,7 +95,6 @@ export const GROUPS: readonly Group[] = [
       "site.spec.ts",
       "clip.spec.ts",
       "playback.spec.ts",
-      "golden.spec.ts",
       "picture-textures.spec.ts",
       "seek-bar.spec.ts",
       "no-dispose.spec.ts",
@@ -107,6 +106,8 @@ export const GROUPS: readonly Group[] = [
       "library.spec.ts",
     ],
   },
+  // A group of its own: only these tests read the site `golden`, which takes long to build.
+  { name: "golden", packages: PLAYER, testMatch: ["golden.spec.ts"] },
   { name: "base", packages: PLAYER, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
   { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts"] },
 ];
@@ -123,10 +124,11 @@ export function groupsOfFile(file: string): readonly string[] {
 }
 
 /** The CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
- * browser. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
+ * browser. The second job has fewer tests: it installs WebKit, and it builds the site `golden`. The groups `cloud`
+ * and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["player", "pages", "base"], firefox: ["player", "pages", "site", "offline"] },
-  { chromium: ["site", "offline", "cloud-app"], webkit: ["player", "pages", "site", "offline"] },
+  { chromium: ["cloud-app", "player", "pages", "site"], firefox: ["player", "pages", "site", "offline"] },
+  { chromium: ["golden", "base", "offline"], webkit: ["player", "pages", "site", "golden", "offline"] },
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups

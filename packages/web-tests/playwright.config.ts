@@ -24,6 +24,7 @@ const offline = 8769;
 //   breaks the answer for the weight file (#1530); player-package.spec.ts plays two
 //   videos, one with clips, from files at other paths, as a host of players serves them;
 //   library.spec.ts the page of a playlist and the link "All videos" (#1642).
+// - "golden": golden.spec.ts compares frames of the player with their pictures, on a server of the test.
 // - "cloud": aula-cloud, one test at a time (it uses the ports of the servers and of Keycloak) in one worker,
 //   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker images of the
 //   servers (`pnpm build:cloud-images`) with the speech server phonon-native-en, pushes a repository in git,
@@ -68,6 +69,7 @@ const SERVERS: Readonly<Record<string, { port: number | string; path?: string | 
   player: { port: site },
   pages: { port: pages },
   site: { port: site },
+  golden: { port: site },
   base: { port: base, path: BASE_PATH },
   offline: { port: offline },
 };
