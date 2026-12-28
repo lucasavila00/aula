@@ -1,5 +1,19 @@
 # @beff/aula-cli
 
+## 0.56.2
+
+### Patch Changes
+
+- 5be2443: The sound of the player has no click when a setting changes the sound two times in less than 50 ms, for example two quick changes of the music.
+- 4fa534d: aula-cloud: **Connect your agent** has a tab for a member of a team of Claude, who only signs in: the owner of the team adds the connector one time. The new setting `agentSetups` of `aula-cloud-bff.jsonc` says which steps an install shows: `"claude"`, `"claudeTeam"` or the two. It is required: add `"agentSetups": ["claude"]` to keep the steps of today.
+- 04929db: aula-cloud: a page of another site can choose the chapter of the video that it shows, by the id or the number of the chapter. `?chapter=` or `?chapterNumber=` in the URL of the embed chooses where the video starts, and the message `aula-chapter` moves it later.
+- ea1fc19: aula-cloud: a video in a page of another site, on its own page and in the card of a chat shows its picture before the player loads. The code of **Share** has a dark background and `loading="lazy"`, so the box of the video is not white while it loads. A code that you pasted before continues to work: add `background:#111` to its `style` to get the dark box.
+- 8ff6671: The Auto resolution of the player keeps all the pixels of the picture while the computer draws about 30 pictures a second. Before, it asked for up to 120 a second. When there are fewer than about 30, the picture gets 75% of its width and height, and then 50% only if 75% is not enough. Before, it went from 100% to 50% in one step.
+- 4973d32: aula-cloud: the aula button of the player in a page of another site and in the card of a chat opens the page of the full video. Before, it went to the homepage of aula, and in a card it did nothing.
+- d5cd5e4: **Before:** George, the English voice of aula, chose the rhythm and the pitch of a sentence only from its sounds.
+
+  **Now:** he also uses the meaning of the words, and he learned from 5,653 more recordings with names, asides and tags ("..., you know."). His voice file has a small language model for this (ELECTRA-small of Google, Apache-2.0), so its size is 28.4 MB in place of 11.8 MB. `aula check` uses it too, for the length of a sentence. aula makes his speech again.
+
 ## 0.56.1
 
 ### Patch Changes
