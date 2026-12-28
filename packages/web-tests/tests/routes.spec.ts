@@ -22,15 +22,15 @@ test.beforeEach(async ({ page }) => {
 // The views of a video (#1260, #1261): the switch of a video whose theme turns its article off is
 // gone. The switch moves themselves are in deep-links.spec.ts.
 
-test("the root of a root playlist is the page of the playlist: no link up, its list, Play; the link up of a video goes back to it", async ({
+test("the page of a playlist: the link up to all videos, its list, Play; the link up of a video goes back to it", async ({
   page,
 }) => {
-  await page.goto("");
+  await page.goto("playlist/");
   const playlist = page.locator(".playlist-page");
-  await expect(playlist.getByRole("heading", { level: 1 })).toHaveText("Playlist");
+  await expect(playlist.getByRole("heading", { level: 1 })).toHaveText("First steps");
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
-  await expect(playlist.locator(".up-link")).toHaveCount(0);
+  await expect(playlist.locator(".up-link")).toHaveText("All videos");
   await expect(playlist.locator(".counts")).toHaveText("2 videos · 2 chapters");
   await expect(playlist.locator("ol.videos .item")).toHaveCount(2);
   await expect(playlist.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
@@ -39,8 +39,8 @@ test("the root of a root playlist is the page of the playlist: no link up, its l
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await page.locator(".up-link").click();
-  await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
-  await expect(page.locator(".playlist-page h1")).toHaveText("Playlist");
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}playlist/`);
+  await expect(page.locator(".playlist-page h1")).toHaveText("First steps");
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
 });
 
@@ -52,7 +52,7 @@ test("the loading screen of a video leaves the page: the list is not under it af
   const up = page.locator(".side .up-link");
   await expect(up).toBeVisible({ timeout: 60_000 });
   await up.click();
-  await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}playlist/`);
   await expect(playlistItems(page)).toHaveCount(2);
   await expect(page.locator("#splash")).toHaveCount(0);
   await playlistItems(page).filter({ hasText: "Next Steps" }).click();
@@ -73,10 +73,10 @@ test("the article, the slides and the Markdown have the link up to the page of t
     await page.goto(path);
     await views(page).getByRole("tab", { name: tab }).click();
     const up = page.locator(".side .up-link");
-    await expect(up, tab).toHaveText("Playlist");
+    await expect(up, tab).toHaveText("First steps");
     await expect(page.getByRole("list", { name: "Videos" }), tab).toHaveCount(0);
     await up.click();
-    await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
+    await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}playlist/`);
     await expect(playlistItems(page)).toHaveCount(2);
   }
   await playlistItems(page).filter({ hasText: "Next Steps" }).click();

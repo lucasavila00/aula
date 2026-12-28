@@ -889,9 +889,8 @@ const oldPage = (): string =>
     .replace(`src="./${playerChunk("index")}"`, 'src="./aula-npm/assets/index-0ld0b11d.js"')
     .replace(/("version":")[^"]*/, "$1old");
 
-/** The row of `VIDEO` in the list of the page of the playlist at the site root (#1642): the root of
- * fixtures/pages is a playlist. */
-const playlistItem = (other: Page) => other.locator(`.playlist-page ol.videos .item[data-id="${VIDEO.name}"]`);
+/** The card of `VIDEO` on the page of the project, the root of the site. */
+const cardOf = (other: Page) => other.locator(`.landing .card[data-id="${VIDEO.name}"]`);
 
 /** A new page with an idle voice. It counts its document requests, and the answers to the
  * inline script's fetch of the page (`checks`). */
@@ -919,7 +918,7 @@ test("an old page from the cache loads the page again one time", { tag: "@chromi
     return route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() });
   });
   await other.goto("/");
-  await expect(playlistItem(other)).toBeVisible();
+  await expect(cardOf(other)).toBeVisible();
   expect(documents).toHaveLength(2);
 });
 
@@ -943,7 +942,7 @@ test("a current page does not load again", { tag: "@chromium" }, async ({ browse
   await using _opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
-  await expect(playlistItem(other)).toBeVisible();
+  await expect(cardOf(other)).toBeVisible();
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(1);
 });
