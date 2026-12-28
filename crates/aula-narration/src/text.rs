@@ -43,7 +43,8 @@ impl Reader<'_> {
         let mut marks = clean(&text);
         // A hyphen is only between two words.
         marks.retain(|c| c != '-' && self.front_end.symbols().has(c));
-        Ok(Reading { phonemes: marks, guesses: Vec::new() })
+        let words = marks.chars().map(|_| 0).collect();
+        Ok(Reading { phonemes: marks, words, ..Reading::default() })
     }
 
     /// The phonemes of `text`.

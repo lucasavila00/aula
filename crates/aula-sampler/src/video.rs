@@ -127,18 +127,21 @@ impl Video {
     }
 
     /// The sentence to speak next, as numbers: the indexes of its chapter, of its cue and of itself, then the two samples of
-    /// its sound, its tokens and the frames of each token. Empty when there is none.
+    /// its sound, the number of its tokens, the tokens, the frames and the word of each token, and the characters of its words.
+    /// Empty when there is none.
     pub fn next(&self) -> Vec<u32> {
         let Some(Sentence { chapter, cue, index }) = self.saved.next() else { return Vec::new() };
         let sentence = &self.cues[chapter][cue].sentences[index];
         let place = [chapter, cue, index].map(|n| n as u32);
-        let sound = [sentence.sound.0, sentence.sound.1];
+        let head = [sentence.sound.0, sentence.sound.1, sentence.tokens.len() as u32];
         place
             .iter()
-            .chain(&sound)
+            .chain(&head)
             .chain(&sentence.tokens)
             .chain(&sentence.frames)
+            .chain(&sentence.words)
             .copied()
+            .chain(sentence.text.chars().map(u32::from))
             .collect()
     }
 }

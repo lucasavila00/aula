@@ -7,7 +7,9 @@
 //! 3. A word with two or more pronunciations gets the most probable one of the list of the model
 //!    file. A word in the inline form `[word](/phonemes/)` gets its phonemes: the model still reads
 //!    the letters of the written word, so the words around it keep their context.
-//! 4. A word that the training does not have, or whose phonemes the model is not sure of, is a
+//! 4. The slots also say which word of the text each phoneme comes from ([`Reading::words`]): a voice can have a model
+//!    that knows the words.
+//! 5. A word that the training does not have, or whose phonemes the model is not sure of, is a
 //!    [`Guess`]: its phonemes are often wrong.
 //!
 //! Each language has its own model file, with its characters, its symbols and its words. Two
@@ -16,10 +18,11 @@
 //! The arithmetic is that of `aula-kernels`.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use aula_kernels::transformer::{
-    BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, fill, linear, stack,
+    BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, WIDTH, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
 use fancy_regex::Regex;
@@ -35,6 +38,9 @@ const CLOSE: char = '\u{e001}';
 /// What the model reads for a given word with nothing to read (`_`, `24/7`): a word of the three languages. So the
 /// marks and the words around it have the context of a word.
 const STAND_IN: &str = "total";
+
+/// The marks, the hyphen and the space: what is not in a word.
+const BREAKS: &str = " -;:,.!?—…\"()“”¿¡";
 
 /// The most slots of one sentence: the size of the work space of the model. A sentence in capitals has
 /// about 2,800 slots at the limits of `aula check` (22 words and 250 phonemes). A paragraph that
@@ -240,6 +246,11 @@ pub struct Guess {
 pub struct Reading {
     /// The phonemes of the text.
     pub phonemes: String,
+    /// The text that the model read: its words, its marks and its hyphens, each with one space before the next one.
+    pub text: String,
+    /// For each character of `phonemes`, the number of the word or the mark of `text` that gave it, from 1. It is 0 for a
+    /// space, and for a mark that the text does not have there.
+    pub words: Vec<u32>,
     /// Each use of a word whose phonemes can be wrong, in the order of the text. A word with given
     /// phonemes is never one.
     pub guesses: Vec<Guess>,
@@ -317,10 +328,10 @@ impl Work {
         let arena = Arena::with_bytes(
             (2 * MAX_SLOTS + 1) * size_of::<usize>()
                 + MAX_SLOTS * (2 * CHANNELS + columns) * size_of::<f32>()
-                + StackWork::bytes_for(MAX_SLOTS, widest, feedforward),
+                + StackWork::bytes_for::<CHANNELS, WIDTH>(MAX_SLOTS, widest, feedforward),
         );
         let mut stack = StackWork::default();
-        stack.reserve(MAX_SLOTS, widest, feedforward, &arena);
+        stack.reserve::<CHANNELS, WIDTH>(MAX_SLOTS, widest, feedforward, &arena);
         Work {
             stack,
             ids: Vec::with_capacity_in(MAX_SLOTS, arena.clone()),
@@ -500,8 +511,15 @@ impl NeuralG2p {
             };
             if !out.phonemes.is_empty() && !reading.phonemes.is_empty() {
                 out.phonemes.push(' ');
+                out.words.push(0);
             }
             out.phonemes.push_str(&reading.phonemes);
+            let before = out.text.split_whitespace().count() as u32;
+            out.words.extend(reading.words.iter().map(|&n| if n == 0 { 0 } else { before + n }));
+            if !out.text.is_empty() {
+                out.text.push(' ');
+            }
+            out.text.push_str(&reading.text);
             out.guesses.extend(reading.guesses);
         }
         Ok(out)
@@ -616,15 +634,16 @@ impl Model {
         word.strip_suffix('\'').map(|stem| self.find(stem)).unwrap_or_default()
     }
 
-    /// The phonemes of the best symbol of each slot.
-    fn decode(&self, best: &[usize]) -> String {
-        let mut before = BLANK;
-        let mut out = String::new();
-        for &n in best {
-            if n != BLANK && n != before {
-                out.push_str(&self.symbols[n - 1]);
+    /// The phonemes of the best symbol of each of the slots `slots`.
+    fn decode(&self, best: &[usize], slots: Range<usize>) -> Phonemes {
+        let mut out = Phonemes::default();
+        let mut start = slots.start;
+        for run in best[slots].chunk_by(|a, b| a == b) {
+            let end = start + run.len();
+            if run[0] != BLANK {
+                out.push(&self.symbols[run[0] - 1], start..end);
             }
-            before = n;
+            start = end;
         }
         out
     }
@@ -654,7 +673,7 @@ impl Model {
         let between = |b: usize| b != BLANK && matches!(self.symbols[b - 1].as_str(), " " | "-");
         let spaces: Vec<usize> = (0..best.len()).filter(|&i| between(best[i])).collect();
         let own = |c: &Choice| (edges[c.first], edges[c.last]);
-        let (mut out, mut done, mut guesses) = (String::new(), 0, Vec::new());
+        let (mut out, mut done, mut guesses) = (Phonemes::default(), 0, Vec::new());
         for (k, choice) in choices.iter().enumerate() {
             let (first, last) = own(choice);
             let listed = !choice.readings.is_empty();
@@ -709,7 +728,8 @@ impl Model {
             }
             end = end.max(start);
             // The punctuation around the sounds stays.
-            let old = self.decode(&best[start..end]);
+            let decoded = self.decode(&best, start..end);
+            let old = &decoded.text;
             let (left, right) = match (old.find(sound), old.rfind(sound)) {
                 (Some(a), Some(b)) => (a, b + old[b..].chars().next().map_or(0, char::len_utf8)),
                 _ => (old.len(), old.len()),
@@ -728,8 +748,13 @@ impl Model {
                 }
             }
             if listed {
-                out.push_str(&self.decode(&best[done..start]));
-                out.push_str(&around(ipa));
+                out.extend(self.decode(&best, done..start));
+                let slots = |text: &str| text.chars().count();
+                let (before, after) = (slots(&old[..left]), slots(&old[..right]));
+                out.text.push_str(&around(ipa));
+                out.slots.extend_from_slice(&decoded.slots[..before]);
+                out.slots.extend(ipa.chars().map(|_| first..last));
+                out.slots.extend_from_slice(&decoded.slots[after..]);
                 done = end;
             }
             if choice.given {
@@ -748,8 +773,81 @@ impl Model {
             };
             guesses.push(Guess { word, phonemes: ipa.to_string(), doubt });
         }
-        out.push_str(&self.decode(&best[done..]));
-        Reading { phonemes: out, guesses }
+        out.extend(self.decode(&best, done..best.len()));
+        let (text, words) = out.words(chars, edges);
+        Reading { phonemes: out.text, text, words, guesses }
+    }
+}
+
+/// Phonemes, and the slots that gave each of their characters.
+#[derive(Default)]
+struct Phonemes {
+    text: String,
+    slots: Vec<Range<usize>>,
+}
+
+impl Phonemes {
+    /// Adds `text`, which the slots `slots` gave.
+    fn push(&mut self, text: &str, slots: Range<usize>) {
+        self.text.push_str(text);
+        self.slots.extend(text.chars().map(|_| slots.clone()));
+    }
+
+    fn extend(&mut self, more: Phonemes) {
+        self.text.push_str(&more.text);
+        self.slots.extend(more.slots);
+    }
+
+    /// `Reading::text` and `Reading::words` of the sentence `chars`, whose character i has the slots from `edges[i]` to
+    /// `edges[i + 1]`. A word of the phonemes has the word of the text that has most of its slots. A mark or a hyphen has
+    /// the same one of the text, near its slots.
+    fn words(&self, chars: &[char], edges: &[usize]) -> (String, Vec<u32>) {
+        let mut text = String::new();
+        let mut count = 0;
+        let mut numbers = Vec::with_capacity(chars.len());
+        for (i, &c) in chars.iter().enumerate() {
+            if c == ' ' {
+                numbers.push(0);
+                continue;
+            }
+            if i == 0 || BREAKS.contains(c) || BREAKS.contains(chars[i - 1]) {
+                if count > 0 {
+                    text.push(' ');
+                }
+                count += 1;
+            }
+            text.push(c);
+            numbers.push(count);
+        }
+        // The character of a slot.
+        let letter = |slot: usize| edges.partition_point(|&edge| edge <= slot) - 1;
+        let phonemes: Vec<char> = self.text.chars().collect();
+        let mut words = Vec::with_capacity(phonemes.len());
+        for run in phonemes.chunk_by(|a, b| !BREAKS.contains(*a) && !BREAKS.contains(*b)) {
+            let slots = &self.slots[words.len()..][..run.len()];
+            let word = if run[0] == ' ' {
+                0
+            } else if BREAKS.contains(run[0]) {
+                let (first, last) = (letter(slots[0].start), letter(slots[0].end - 1));
+                let near = first.saturating_sub(2)..(last + 3).min(chars.len());
+                near.into_iter().find(|&i| chars[i] == run[0]).map_or(0, |i| numbers[i])
+            } else {
+                let mut votes: Vec<(u32, usize)> = Vec::new();
+                for i in slots.iter().cloned().flatten().map(letter) {
+                    if BREAKS.contains(chars[i]) {
+                        continue;
+                    }
+                    match votes.iter_mut().find(|(word, _)| *word == numbers[i]) {
+                        Some((_, votes)) => *votes += 1,
+                        None => votes.push((numbers[i], 1)),
+                    }
+                }
+                // The first one of two with the same votes.
+                votes.iter().rev().max_by_key(|(_, votes)| *votes).map_or(0, |(word, _)| *word)
+            };
+            words.extend(run.iter().map(|_| word));
+        }
+        (text, words)
     }
 }
 

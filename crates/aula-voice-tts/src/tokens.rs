@@ -164,10 +164,19 @@ pub fn is_nasal(c: char) -> bool {
 }
 
 /// The phonemes of `phonemes` that are in the table, as Kokoro's tokenizer keeps them, with one
-/// space between two words and none at the ends.
-pub fn keep_vocab(phonemes: &str) -> String {
-    let known: String = phonemes.chars().filter(|&c| id(c).is_some()).collect();
-    known.split_whitespace().collect::<Vec<_>>().join(" ")
+/// space between two words and none at the ends, and the place of each of them in the characters of `phonemes`.
+pub fn keep_vocab(phonemes: &str) -> (String, Vec<usize>) {
+    let known = phonemes.chars().enumerate().filter(|&(_, c)| id(c).is_some());
+    let mut kept: Vec<(char, usize)> = Vec::new();
+    for (place, c) in known {
+        if c != ' ' || kept.last().is_some_and(|&(before, _)| before != ' ') {
+            kept.push((c, place));
+        }
+    }
+    if kept.last().is_some_and(|&(last, _)| last == ' ') {
+        kept.pop();
+    }
+    kept.into_iter().unzip()
 }
 
 /// The ids of the phonemes of `phonemes` that are in the table, and those phonemes (one to one).
@@ -190,7 +199,8 @@ mod tests {
     #[test]
     fn a_phoneme_that_is_not_in_the_table_has_no_token() {
         assert_eq!(tokenize("a\u{1}b"), (vec![43, 44], vec!['a', 'b']));
-        assert_eq!(keep_vocab(" a\u{1}b  \u{1} a. "), "ab a.");
+        assert_eq!(keep_vocab(" a\u{1}b  \u{1} a. "), ("ab a.".into(), vec![1, 3, 4, 8, 9]));
+        assert_eq!(keep_vocab(" "), (String::new(), vec![]));
     }
 
     #[test]

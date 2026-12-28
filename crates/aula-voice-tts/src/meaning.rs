@@ -1,0 +1,309 @@
+//! What a language model knows of each word of a sentence, for a voice that has one (`text_states` in the `student_config`
+//! of its config.json). It is ELECTRA-small of Google (Apache-2.0), an encoder of the form of BERT. The networks of the
+//! lengths and of the pitch read its states next to the tokens: `aula_voice.meaning` of aula-voice is the reference.
+//!
+//! 1. [`Vocabulary`] cuts each word of the text into pieces (WordPiece, small letters with no accents).
+//! 2. The blocks read the pieces of the whole sentence. Two of their outputs side by side are the states of a piece.
+//! 3. A word has the mean of its pieces, on the scale of the training. Each token of a word has the states of its word. A
+//!    token with no word has 0.
+
+use std::collections::HashMap;
+
+use aula_kernels::layer_norm_eps;
+use aula_kernels::transformer::{
+    POST_NORM_TENSORS, StackWork, linear, post_norm_block, post_norm_tensors, take,
+};
+use aula_kernels::{Arena, blocks, gemm};
+use unicode_general_category::{GeneralCategory as Category, get_general_category};
+use unicode_normalization::UnicodeNormalization;
+
+use crate::Error;
+use crate::model::GROW;
+use crate::weights::CHANNELS;
+
+/// The channels of the tables, those of the blocks, those of a head and those in the feed-forward part.
+const TABLE: usize = 128;
+const INNER: usize = 256;
+const HEAD: usize = 64;
+const FEEDFORWARD: usize = 1024;
+const LAYERS: usize = 12;
+/// The blocks whose outputs are the states.
+const TAKEN: [usize; 2] = [6, 12];
+/// The numbers of the states of a piece: `text_states` of config.json.
+pub(crate) const STATES: usize = TAKEN.len() * INNER;
+/// The most pieces of a sentence, with the start and the end: the places that the model has.
+const PLACES: usize = 512;
+/// The epsilon of its layer norms.
+const EPS: f32 = 1e-12;
+
+/// The tensors before the blocks, and all of them.
+const BEFORE: usize = 6;
+const AFTER: usize = BEFORE + LAYERS * POST_NORM_TENSORS;
+
+/// Calls `add` with the name and the shape of each tensor of a model with `pieces` pieces, in the order of [`states`].
+pub(crate) fn tensors(prefix: &str, pieces: usize, add: &mut dyn FnMut(String, &[usize])) {
+    add(format!("{prefix}.tokens.weight"), &[pieces, TABLE]);
+    add(format!("{prefix}.places.weight"), &[PLACES, TABLE]);
+    add(format!("{prefix}.norm.weight"), &[TABLE]);
+    add(format!("{prefix}.norm.bias"), &[TABLE]);
+    add(format!("{prefix}.up.weight"), &[TABLE, INNER]);
+    add(format!("{prefix}.up.bias"), &[INNER]);
+    for b in 0..LAYERS {
+        post_norm_tensors::<INNER>(&format!("{prefix}.blocks.{b}"), FEEDFORWARD, add);
+    }
+    add(format!("{prefix}.mean"), &[STATES]);
+    add(format!("{prefix}.scale"), &[STATES]);
+}
+
+/// The pieces of words that the model knows.
+pub(crate) struct Vocabulary {
+    /// The number of each piece. A piece that does not start a word has "##" before it.
+    numbers: HashMap<String, usize>,
+    start: usize,
+    end: usize,
+    unknown: usize,
+}
+
+/// The longest word in letters. A longer one is unknown.
+const LONGEST: usize = 100;
+
+impl Vocabulary {
+    /// That of the text `pieces`: a piece on each line, in the order of their numbers.
+    pub fn new(pieces: &str) -> Result<Vocabulary, Error> {
+        let numbers: HashMap<String, usize> =
+            pieces.lines().enumerate().map(|(n, piece)| (piece.to_owned(), n)).collect();
+        let special = |piece: &str| {
+            let number = numbers.get(piece).copied();
+            number.ok_or_else(|| Error::new(format!("the vocabulary of the voice has no {piece}")))
+        };
+        let (start, end, unknown) = (special("[CLS]")?, special("[SEP]")?, special("[UNK]")?);
+        Ok(Vocabulary { numbers, start, end, unknown })
+    }
+
+    /// Adds the pieces of `word` to `out`, as the tokenizer of BERT gives them.
+    pub fn cut(&self, word: &str, out: &mut Vec<usize>) {
+        let letters: String = word
+            .chars()
+            .filter(|&c| !matches!(c, '\0' | '\u{fffd}') && !is_control(c))
+            .nfd()
+            .filter(|&c| get_general_category(c) != Category::NonspacingMark)
+            .flat_map(char::to_lowercase)
+            .collect();
+        let mut rest = &letters[..];
+        while let Some(first) = rest.chars().next() {
+            // A mark is a word of its own.
+            let length = if stands_alone(first) {
+                first.len_utf8()
+            } else {
+                rest.find(|c: char| stands_alone(c) || c.is_whitespace()).unwrap_or(rest.len())
+            };
+            let (part, after) = rest.split_at(length.max(first.len_utf8()));
+            rest = after;
+            if !first.is_whitespace() {
+                self.cut_part(part, out);
+            }
+        }
+    }
+
+    /// The longest piece that starts the word, then the longest one that starts the rest. A word with a part that is no
+    /// piece is unknown.
+    fn cut_part(&self, part: &str, out: &mut Vec<usize>) {
+        let first = out.len();
+        let mut at = if part.chars().count() > LONGEST { None } else { Some(0) };
+        while let Some(start) = at.filter(|&start| start < part.len()) {
+            let before = if start == 0 { "" } else { "##" };
+            let ends = part[start..].char_indices().map(|(i, c)| start + i + c.len_utf8()).rev();
+            let piece = ends
+                .map(|end| (end, self.numbers.get(&format!("{before}{}", &part[start..end]))))
+                .find_map(|(end, number)| Some((end, *number?)));
+            out.extend(piece.map(|(_, number)| number));
+            at = piece.map(|(end, _)| end);
+        }
+        if at.is_none() {
+            out.truncate(first);
+            out.push(self.unknown);
+        }
+    }
+
+    /// The number of the pieces.
+    pub fn len(&self) -> usize {
+        self.numbers.len()
+    }
+}
+
+fn is_control(c: char) -> bool {
+    !c.is_whitespace()
+        && matches!(
+            get_general_category(c),
+            Category::Control
+                | Category::Format
+                | Category::Surrogate
+                | Category::PrivateUse
+                | Category::Unassigned
+        )
+}
+
+/// True for a mark, and for a Chinese character: each is a word of its own.
+fn stands_alone(c: char) -> bool {
+    c.is_ascii_punctuation()
+        || matches!(
+            get_general_category(c),
+            Category::ConnectorPunctuation
+                | Category::DashPunctuation
+                | Category::OpenPunctuation
+                | Category::ClosePunctuation
+                | Category::InitialPunctuation
+                | Category::FinalPunctuation
+                | Category::OtherPunctuation
+        )
+        || matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{2ceaf}' | '\u{2f800}'..='\u{2fa1f}')
+}
+
+/// The work space of a call. It grows to the longest sentence, then stays.
+#[derive(Default)]
+pub(crate) struct MeaningWork {
+    /// The pieces that `stack` has the size for.
+    rows: usize,
+    stack: StackWork,
+    pieces: Vec<usize>,
+    /// The first piece of each word, and the end of the last one.
+    edges: Vec<usize>,
+    table: Vec<f32>,
+    x: Vec<f32>,
+    /// The states of each word [words, STATES].
+    words: Vec<f32>,
+    /// The states of each token [tokens, STATES].
+    known: Vec<f32>,
+}
+
+impl MeaningWork {
+    /// The floats it holds.
+    pub fn floats(&self) -> usize {
+        self.stack.floats()
+            + self.table.capacity()
+            + self.x.capacity()
+            + self.words.capacity()
+            + self.known.capacity()
+    }
+
+    fn grow(&mut self, rows: usize) {
+        if rows > self.rows {
+            self.rows = rows.next_multiple_of(GROW);
+            let bytes = StackWork::bytes_for::<INNER, HEAD>(self.rows, FEEDFORWARD, FEEDFORWARD);
+            let arena = Arena::with_bytes(bytes);
+            self.stack = StackWork::default();
+            self.stack.reserve::<INNER, HEAD>(self.rows, FEEDFORWARD, FEEDFORWARD, &arena);
+        }
+    }
+}
+
+/// Reads a sentence: the states of each of its tokens are in `s`. `text` has its words and its marks with a space between them, and
+/// `words` the number of the one of each token, from 1, or 0. `w` are the tensors of [`tensors`], each linear weight packed.
+pub(crate) fn states(
+    w: &[Vec<f32>],
+    vocabulary: &Vocabulary,
+    text: &str,
+    words: &[u32],
+    s: &mut MeaningWork,
+) -> Result<(), Error> {
+    s.pieces.clear();
+    s.pieces.push(vocabulary.start);
+    s.edges.clear();
+    for word in text.split(' ') {
+        s.edges.push(s.pieces.len());
+        vocabulary.cut(word, &mut s.pieces);
+    }
+    s.edges.push(s.pieces.len());
+    s.pieces.push(vocabulary.end);
+    let (rows, count) = (s.pieces.len(), s.edges.len() - 1);
+    if let Some(word) = words.iter().find(|&&word| word as usize > count) {
+        return Err(Error::new(format!("a token has the word {word} of a text of {count} words")));
+    }
+    if rows > PLACES {
+        return Err(Error::new(format!(
+            "the sentence has {rows} pieces of words for the language model of the voice; the limit is {PLACES}"
+        )));
+    }
+    s.grow(rows);
+    let table = take(&mut s.table, rows * TABLE);
+    for (i, (row, &piece)) in table.as_chunks_mut::<TABLE>().0.iter_mut().zip(&s.pieces).enumerate()
+    {
+        let (token, place) = (&w[0][piece * TABLE..][..TABLE], &w[1][i * TABLE..][..TABLE]);
+        for c in 0..TABLE {
+            row[c] = token[c] + place[c];
+        }
+    }
+    layer_norm_eps(table, rows, TABLE, &w[2], &w[3], EPS);
+    let x = take(&mut s.x, rows * INNER);
+    linear(table, rows, TABLE, &w[4], &w[5], INNER, x, false, &mut s.stack.gemm);
+    let means = take(&mut s.words, count * STATES);
+    let (mean, scale) = (&w[AFTER], &w[AFTER + 1]);
+    for b in 0..LAYERS {
+        let t = &w[BEFORE + b * POST_NORM_TENSORS..][..POST_NORM_TENSORS];
+        post_norm_block::<INNER, HEAD>(t, FEEDFORWARD, EPS, x, rows, &mut s.stack);
+        let Some(side) = TAKEN.iter().position(|&layer| layer == b + 1) else { continue };
+        for (word, row) in means.as_chunks_mut::<STATES>().0.iter_mut().enumerate() {
+            let pieces = s.edges[word]..s.edges[word + 1];
+            for (c, out) in row[side * INNER..][..INNER].iter_mut().enumerate() {
+                let at = side * INNER + c;
+                let sum: f32 = pieces.clone().map(|piece| x[piece * INNER + c]).sum();
+                // A word with no piece is not known.
+                *out = if pieces.is_empty() {
+                    0.0
+                } else {
+                    (sum / pieces.len() as f32 - mean[at]) / scale[at]
+                };
+            }
+        }
+    }
+    let known = take(&mut s.known, words.len() * STATES);
+    for (row, &word) in known.as_chunks_mut::<STATES>().0.iter_mut().zip(words) {
+        match word.checked_sub(1) {
+            None => row.fill(0.0),
+            Some(word) => row.copy_from_slice(&means[word as usize * STATES..][..STATES]),
+        }
+    }
+    Ok(())
+}
+
+/// Adds the layer `weight` [STATES, CHANNELS] (packed, with no bias) of the states of `from` ([`states`]) to x [rows, CHANNELS].
+pub(crate) fn add(
+    weight: &[f32],
+    from: &MeaningWork,
+    rows: usize,
+    x: &mut [f32],
+    s: &mut StackWork,
+) {
+    let sizes = blocks(STATES, aula_kernels::transformer::PACKED_K);
+    gemm(&from.known, rows, STATES, weight, CHANNELS, &sizes, None, true, x, &mut s.gemm);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pieces are those of the tokenizer of ELECTRA-small with these pieces.
+    #[test]
+    fn a_word_is_cut_into_the_longest_pieces() {
+        let pieces =
+            ["[UNK]", "[CLS]", "[SEP]", "un", "##want", "##ed", "caf", "##e", "'", "s", "中"];
+        let vocabulary = Vocabulary::new(&pieces.join("\n")).unwrap();
+        for (word, want) in [
+            ("Unwanted", &["un", "##want", "##ed"][..]),
+            ("CAF\u{c9}'s", &["caf", "##e", "'", "s"]),
+            ("un\u{ad}wanted", &["un", "##want", "##ed"]),
+            ("中中", &["中", "中"]),
+            ("unwise", &["[UNK]"]),
+            ("un—s", &["un", "[UNK]", "s"]),
+            ("\u{301}", &[]),
+        ] {
+            let mut out = Vec::new();
+            vocabulary.cut(word, &mut out);
+            assert_eq!(out.iter().map(|&n| pieces[n]).collect::<Vec<_>>(), want, "{word}");
+        }
+        assert_eq!(
+            Vocabulary::new("[UNK]\n[CLS]").err().unwrap().to_string(),
+            "the vocabulary of the voice has no [SEP]"
+        );
+    }
+}

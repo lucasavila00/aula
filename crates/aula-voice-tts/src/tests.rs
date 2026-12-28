@@ -3,6 +3,7 @@
 
 use aula_kernels::portable;
 
+use crate::config::Parts;
 use crate::weights::synthetic_weight_file;
 use crate::{Engine, HOP, Options};
 
@@ -184,7 +185,8 @@ fn with_levels(edit: impl Fn(&str, &mut [f32])) -> crate::Speech {
     use crate::weights::{STUDENT_CONFIG, Weights, synthetic_weight_file_with, tensor_list};
     let settings = STUDENT_CONFIG.replacen('{', "{\"high_levels\": true, ", 1);
     let mut weights = Weights::read(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-    let list = tensor_list(weights.vocab, weights.voices, weights.head_blocks, true);
+    let parts = Parts { high_levels: true, ..Parts::default() };
+    let list = tensor_list(weights.vocab, weights.voices, weights.head_blocks, parts, 0);
     for ((name, _), values) in list.iter().zip(&mut weights.tensors) {
         edit(name, values);
     }
@@ -210,6 +212,39 @@ fn a_model_with_the_levels_of_the_highs_makes_its_sound_from_them() {
     let neither = without(&["level_in.weight", "level_out.weight"]);
     assert_ne!(without(&["level_in.weight"]), neither);
     assert_ne!(without(&["level_out.weight"]), neither);
+}
+
+/// The words of the text change the lengths and the pitch of a voice with a language model, and not those of another voice.
+#[test]
+fn a_model_that_knows_the_words_reads_them_in_the_text() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let parts = "{\"reading_encoder\": true, \"text_states\": 512, ";
+    let settings = STUDENT_CONFIG.replacen('{', parts, 1);
+    let mut knows = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+    let mut speak = |text: &str, words: &[u32]| {
+        portable(|| knows.speak(&IDS, &Options { text, words, ..Options::default() }))
+    };
+    let words = [0, 1, 1, 1, 0, 2, 2, 3, 0];
+    let speech = speak("the cat .", &words).unwrap();
+    assert_eq!(speak("the cat .", &words).unwrap(), speech);
+    // Capitals and accents do not count, and each token has the states of its word.
+    assert_eq!(speak("The C\u{e1}t .", &words).unwrap(), speech);
+    assert_ne!(speak("the cafe .", &words).unwrap().audio, speech.audio);
+    assert_ne!(speak("the cat .", &[0, 2, 2, 2, 0, 1, 1, 3, 0]).unwrap().audio, speech.audio);
+    let error = |result: Result<crate::Speech, crate::Error>| result.unwrap_err().to_string();
+    assert_eq!(
+        error(speak("", &[])),
+        "the voice needs the word of each token: 0 words for 9 tokens"
+    );
+    assert_eq!(error(speak("the cat", &words)), "a token has the word 3 of a text of 2 words");
+    assert_eq!(
+        error(speak(&"cat ".repeat(511), &words)),
+        "the sentence has 513 pieces of words for the language model of the voice; the limit is 512"
+    );
+    let plain = |text| {
+        portable(|| engine().speak(&IDS, &Options { text, words: &words, ..Options::default() }))
+    };
+    assert_eq!(plain("the cat .").unwrap(), plain("").unwrap());
 }
 
 /// The levels are 0 in an unvoiced frame: a text with no voice has the sound of a model whose levels go nowhere.
@@ -293,7 +328,7 @@ fn the_same_bytes_on_reuse() {
     assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
     // The memory does not grow on the same input, and a failed call changes nothing.
     let memory = e.memory_bytes();
-    let huge = Options { durations: Some(&[1 << 23, 1]) };
+    let huge = Options { durations: Some(&[1 << 23, 1]), ..Options::default() };
     assert!(e.speak(&[1, 2], &huge).is_err());
     e.speak(&long, &Options::default()).unwrap();
     assert_eq!(e.speak(&IDS, &Options::default()).unwrap(), short);
@@ -304,7 +339,8 @@ fn the_same_bytes_on_reuse() {
 fn given_durations_give_audio_of_that_length() {
     let mut e = engine();
     let durations: Vec<u32> = (0..9).map(|i| 1 + i % 5).collect();
-    let out = e.speak(&IDS, &Options { durations: Some(&durations) }).unwrap();
+    let out =
+        e.speak(&IDS, &Options { durations: Some(&durations), ..Options::default() }).unwrap();
     assert_eq!(out.audio.len(), durations.iter().sum::<u32>() as usize * e.hop());
     assert_eq!(out.durations, durations);
     assert!(out.audio.iter().all(|x| x.is_finite()) && out.audio.iter().any(|&x| x != 0.0));
@@ -316,7 +352,7 @@ fn given_durations_give_audio_of_that_length() {
 fn the_predicted_durations_give_the_same_samples_when_they_are_given() {
     let first = engine();
     let predicted = first.another().speak(&IDS, &Options::default()).unwrap();
-    let options = Options { durations: Some(&predicted.durations) };
+    let options = Options { durations: Some(&predicted.durations), ..Options::default() };
     let given = first.another().speak(&IDS, &options).unwrap();
     assert_eq!(given.durations, predicted.durations);
     assert!(
@@ -354,9 +390,14 @@ fn bad_inputs_give_errors() {
     fails(&mut s, &[], Options::default(), "no tokens");
     fails(&mut s, &[178], Options::default(), "a token out of range");
     let huge = [u32::MAX; 9];
-    fails(&mut s, &IDS, Options { durations: Some(&huge) }, "huge durations");
-    fails(&mut s, &IDS, Options { durations: Some(&[1; 3]) }, "short durations");
-    fails(&mut s, &IDS, Options { durations: Some(&[0; 9]) }, "no frames");
+    fails(&mut s, &IDS, Options { durations: Some(&huge), ..Options::default() }, "huge durations");
+    fails(
+        &mut s,
+        &IDS,
+        Options { durations: Some(&[1; 3]), ..Options::default() },
+        "short durations",
+    );
+    fails(&mut s, &IDS, Options { durations: Some(&[0; 9]), ..Options::default() }, "no frames");
 }
 
 #[test]
@@ -434,7 +475,7 @@ fn a_model_with_other_settings_does_not_load() {
 fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
     use crate::weights::{STUDENT_CONFIG, Weights, tensor_list};
     let w = Weights::read(file).unwrap();
-    let list = tensor_list(w.vocab, w.voices, w.head_blocks, false);
+    let list = tensor_list(w.vocab, w.voices, w.head_blocks, Parts::default(), 0);
     let mut header = Vec::new();
     let mut data: Vec<u8> = Vec::new();
     let mut vowels = Vec::new();
@@ -533,7 +574,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
     file.extend(header.as_bytes());
     pad(&mut file);
     let mut at = (8 + length).div_ceil(16) * 16;
-    for (tensor, shape) in tensor_list(178, 2, 8, false) {
+    for (tensor, shape) in tensor_list(178, 2, 8, Parts::default(), 0) {
         let size = shape.iter().product::<usize>() * 4;
         file.extend(if tensor == name { bytes } else { &good[at..at + size] });
         pad(&mut file);
@@ -544,7 +585,10 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// The index of the tensor `name` in the weight file.
 fn index_of(name: &str) -> usize {
-    crate::weights::tensor_list(178, 2, 8, false).iter().position(|(n, _)| n == name).unwrap()
+    crate::weights::tensor_list(178, 2, 8, Parts::default(), 0)
+        .iter()
+        .position(|(n, _)| n == name)
+        .unwrap()
 }
 
 #[test]

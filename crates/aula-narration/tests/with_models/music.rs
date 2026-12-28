@@ -8,7 +8,7 @@ use std::f64::consts::PI;
 use aula_contract::NarrationLanguage;
 use aula_narration::cue::{CueSpeech, joined};
 use aula_narration::script::{Cue, narration};
-use aula_narration::speech::{Said, speak};
+use aula_narration::speech::{Call, Said, speak};
 use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
 use aula_site::catalog::voice_files;
@@ -19,7 +19,7 @@ use aula_stage::loudness::levels;
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Take, Voice};
 use aula_stage::timeline::{ChapterTimeline, CuePlace, Piece};
-use aula_voice_tts::{Engine, Options};
+use aula_voice_tts::Engine;
 use serde_json::{Value, json};
 
 use super::{EN, ES, Model, PT, cached, parts, place, say};
@@ -124,8 +124,8 @@ fn spoken(model: &mut Model, language: NarrationLanguage, cues: &[Cue]) -> Vec<C
     let mut engine = Engine::new(&cached(&voice_files(language)[0])).unwrap();
     let mut speech = |cue: &Cue| {
         let sentences = cue.spoken_sentences().unwrap().into_iter().map(|sentence| {
-            let said = |tokens: &[u32]| {
-                let said = engine.speak(tokens, &Options::default()).unwrap();
+            let said = |call: &Call| {
+                let said = engine.speak(&call.tokens, &call.options()).unwrap();
                 let equalize = |samples: &mut [f32]| engine.equalize(samples);
                 let (samples, sound) =
                     speech_by_level(&said.audio, &sentence.plain, RATE, equalize).unwrap();

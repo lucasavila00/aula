@@ -7,7 +7,7 @@ import { BrowserVoice } from "aula-engine/browser-voice";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { programSpeech, savedSentences } from "../../dev-scripts/test/program-voice.ts";
+import { programSpeech, savedSentences, spokenList } from "../../dev-scripts/test/program-voice.ts";
 import { GATES, medianFrameSnr, wholeSnr } from "../src/distance.ts";
 import { logMelDifference } from "../src/mel.ts";
 
@@ -30,12 +30,12 @@ test.for(["en", "pt-BR", "es"] as const)(
     const speak = await programSpeech(language, cues);
     const saved = await savedSentences(language, TEXTS[language]);
     const voice = await BrowserVoice.load(tested, await voiceWeights(language));
-    for (const [index, { samples, sound, tokens, frames }] of saved.entries()) {
+    for (const [index, one] of saved.entries()) {
       const sentence = sentences[index];
       if (sentence == null) throw new Error("a saved sentence that the test did not write");
       const native = await speak(sentence);
-      const spoken = voice.speak(Uint32Array.from([...sound, ...tokens, ...frames]));
-      expect([spoken.length, native.samples.length]).toEqual([samples, samples]);
+      const spoken = voice.speak(spokenList(one, one.sound));
+      expect([spoken.length, native.samples.length]).toEqual([one.samples, one.samples]);
       // Both as a stored speech: its samples have 16 bits, and that rounding is most of what a silent margin has.
       const [ours, theirs] = [native.samples, spoken.map((sample) => Math.round(sample * 32_767) / 32_767)];
       const median = medianFrameSnr(ours, theirs);

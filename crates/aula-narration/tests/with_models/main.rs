@@ -65,9 +65,10 @@ impl Model {
         Reader { front_end: self.front_end, g2p: &mut self.g2p }
     }
 
-    /// The phonemes and the token ids that the voice gets for `text`.
+    /// The phonemes and the token ids that the voice gets for `text`, with the pads.
     fn tokens(&mut self, text: &str) -> (String, Vec<u32>) {
-        token_batches(&mut self.reader(), text).unwrap().unwrap_or_default()
+        let batch = token_batches(&mut self.reader(), text).unwrap().unwrap_or_default();
+        (batch.0, batch.1.tokens)
     }
 
     fn phonemes(&mut self, text: &str) -> String {
@@ -196,8 +197,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
     let rows = python(data, |text| text.contains('/'));
     assert_eq!(rows.len(), count);
     for (text, phonemes) in rows {
-        let ids = tokens::tokenize(&tokens::keep_vocab(phonemes)).0;
-        assert_eq!(model.tokens(text).1, ids, "{text}");
+        let ids = tokens::tokenize(&tokens::keep_vocab(phonemes).0).0;
+        assert_eq!(
+            model.tokens(text).1,
+            [&[tokens::PAD], &ids[..], &[tokens::PAD]].concat(),
+            "{text}"
+        );
     }
 }
 
@@ -372,7 +377,7 @@ fn spanish_forms_are_said_as_words() {
     for text in ["¿Quién llama? ¡Nadie!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"] {
         let (phonemes, ids) = es.tokens(text);
         assert!(!phonemes.contains(['¿', '¡']), "{phonemes}");
-        assert_eq!(ids.len(), phonemes.chars().count());
+        assert_eq!(ids.len(), phonemes.chars().count() + 2);
     }
 }
 

@@ -17,7 +17,9 @@ use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MEASURES, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
-use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
+use aula_narration::speech::{
+    self, Call, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name,
+};
 use aula_narration::stored::SpeechKey;
 use aula_narration::text::{Reader, check_symbols};
 use aula_script::pace::speech_by_level;
@@ -25,7 +27,7 @@ use aula_site::catalog::voice_files;
 use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
-use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
+use aula_voice_tts::{Engine, SAMPLE_RATE};
 use cached_dag::{Claim, claim, in_order, kept_file};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
@@ -252,9 +254,9 @@ impl Voice {
 
     /// The speech of `sentence`, which the model speaks.
     pub fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
-        let model = |tokens: &[u32]| {
+        let model = |call: &Call| {
             self.runs(|engine| {
-                let spoken = engine.speak(tokens, &Options::default());
+                let spoken = engine.speak(&call.tokens, &call.options());
                 let spoken = spoken.map_err(|error| failed(&error))?;
                 let equalize = |samples: &mut [f32]| engine.equalize(samples);
                 let (samples, sound) =
@@ -267,9 +269,9 @@ impl Voice {
 
     /// The predicted time of `sentence`, which the model gives.
     pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let model = |tokens: &[u32]| {
+        let model = |call: &Call| {
             self.runs(|engine| {
-                let frames = engine.durations(tokens, &Options::default());
+                let frames = engine.durations(&call.tokens, &call.options());
                 frames.map(<[u32]>::to_vec).map_err(|error| failed(&error))
             })
         };

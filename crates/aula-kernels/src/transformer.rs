@@ -11,15 +11,16 @@ use std::alloc::Allocator;
 use crate::exp::{softmax_exp, softmax_exp4};
 use crate::wide;
 use crate::{
-    Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_welford, packed_len,
-    strides,
+    Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_eps,
+    layer_norm_welford, packed_len, strides,
 };
 
 /// The channels of a block.
 pub const CHANNELS: usize = 192;
 /// The attention heads of a block.
 pub const HEADS: usize = 4;
-const WIDTH: usize = CHANNELS / HEADS;
+/// The channels of a head.
+pub const WIDTH: usize = CHANNELS / HEADS;
 const PAIRS: usize = WIDTH / 2;
 const _: () = assert!(PAIRS == INVERSE_FREQUENCIES.len());
 /// The sizes of the blocks of a stack that are not the same in each model.
@@ -300,10 +301,14 @@ impl StackWork {
     }
 
     /// Bytes [`StackWork::reserve`] asks of the arena for these sizes, including alignment slack.
-    pub fn bytes_for(rows: usize, columns: usize, feedforward: usize) -> usize {
+    pub fn bytes_for<const CHANNELS: usize, const WIDTH: usize>(
+        rows: usize,
+        columns: usize,
+        feedforward: usize,
+    ) -> usize {
         let strips = columns.max(rows).max(feedforward).max(3 * CHANNELS).div_ceil(L).max(1);
         let acc = strips * 4 * 4 * 2;
-        let floats = 2 * rows * PAIRS
+        let floats = rows * WIDTH
             + rows * CHANNELS
             + rows * 3 * CHANNELS
             + rows * feedforward
@@ -317,11 +322,17 @@ impl StackWork {
         floats * 4 + acc * std::mem::size_of::<V4>() + 4096
     }
 
-    /// Sizes every buffer of a stack with the feed-forward channels `feedforward` for `rows` time
-    /// steps, and the matrix product for `columns` outputs. The bytes come from `arena`.
+    /// Sizes every buffer of a stack with CHANNELS channels, WIDTH channels in a head and the feed-forward channels
+    /// `feedforward` for `rows` time steps, and the matrix product for `columns` outputs. The bytes come from `arena`.
     /// One later inference of that size does not grow these buffers.
-    pub fn reserve(&mut self, rows: usize, columns: usize, feedforward: usize, arena: &Arena) {
-        self.rotary = fill(arena, 2 * rows * PAIRS);
+    pub fn reserve<const CHANNELS: usize, const WIDTH: usize>(
+        &mut self,
+        rows: usize,
+        columns: usize,
+        feedforward: usize,
+        arena: &Arena,
+    ) {
+        self.rotary = fill(arena, rows * WIDTH);
         self.h = fill(arena, rows * CHANNELS);
         self.qkv = fill(arena, rows * 3 * CHANNELS);
         self.inner = fill(arena, rows * feedforward);
@@ -473,6 +484,65 @@ pub fn stack(
     }
     let norm = layers * BLOCK_TENSORS;
     layer_norm_to(x, rows, CHANNELS, &w[norm], &w[norm + 1], y);
+    s.rotary = rotary;
+    s.h = h;
+    s.qkv = qkv;
+    s.inner = inner;
+}
+
+/// The tensors of a block of [`post_norm_block`].
+pub const POST_NORM_TENSORS: usize = 12;
+
+/// Calls `add` with the name and the shape of each tensor of the block `prefix`, in the order of [`post_norm_block`].
+pub fn post_norm_tensors<const CHANNELS: usize>(
+    prefix: &str,
+    feedforward: usize,
+    add: &mut dyn FnMut(String, &[usize]),
+) {
+    let (c, f) = (CHANNELS, feedforward);
+    let mut layer = |name: &str, weight: &[usize], bias: usize| {
+        add(format!("{prefix}.{name}.weight"), weight);
+        add(format!("{prefix}.{name}.bias"), &[bias]);
+    };
+    layer("attention.qkv", &[c, 3 * c], 3 * c);
+    layer("attention.out", &[c, c], c);
+    layer("norm1", &[c], c);
+    layer("expand", &[c, f], f);
+    layer("project", &[f, c], c);
+    layer("norm2", &[c], c);
+}
+
+/// A transformer block of the form of BERT, in place: attention with no rotary places and a feed-forward part, each with
+/// its layer norm after it. x is [rows, CHANNELS], `w` are the tensors of [`post_norm_tensors`], each linear weight packed,
+/// and `eps` is the epsilon of the norms.
+pub fn post_norm_block<const CHANNELS: usize, const WIDTH: usize>(
+    w: &[Vec<f32>],
+    feedforward: usize,
+    eps: f32,
+    x: &mut [f32],
+    rows: usize,
+    s: &mut StackWork,
+) {
+    let x = &mut x[..rows * CHANNELS];
+    let mut rotary = std::mem::replace(&mut s.rotary, empty());
+    let mut h = std::mem::replace(&mut s.h, empty());
+    let mut qkv = std::mem::replace(&mut s.qkv, empty());
+    let mut inner = std::mem::replace(&mut s.inner, empty());
+    // The cosines 1 and the sines 0: no turn.
+    let (cos, sin) = take(&mut rotary, rows * WIDTH).split_at_mut(rows * WIDTH / 2);
+    cos.fill(1.0);
+    sin.fill(0.0);
+    let hb = take(&mut h, rows * CHANNELS);
+    let qb = take(&mut qkv, rows * 3 * CHANNELS);
+    linear(x, rows, CHANNELS, &w[0], &w[1], 3 * CHANNELS, qb, false, &mut s.gemm);
+    attend::<CHANNELS, WIDTH>(qb, rows, &rotary, hb, s);
+    linear(hb, rows, CHANNELS, &w[2], &w[3], CHANNELS, x, true, &mut s.gemm);
+    layer_norm_eps(x, rows, CHANNELS, &w[4], &w[5], eps);
+    let ib = take(&mut inner, rows * feedforward);
+    linear(x, rows, CHANNELS, &w[6], &w[7], feedforward, ib, false, &mut s.gemm);
+    gelu(ib);
+    linear(ib, rows, feedforward, &w[8], &w[9], CHANNELS, x, true, &mut s.gemm);
+    layer_norm_eps(x, rows, CHANNELS, &w[10], &w[11], eps);
     s.rotary = rotary;
     s.h = h;
     s.qkv = qkv;

@@ -66,6 +66,20 @@ export async function predictedWords(language: NarrationLanguage, texts: readonl
   return words.map(({ length }) => says.splice(0, length).map(({ seconds }) => seconds));
 }
 
+/** The list of `BrowserVoice.speak` for the saved sentence `sentence`, with the sound `sound`. */
+export const spokenList = (
+  { tokens, frames, words, text }: SpeechSentence,
+  sound: readonly [number, number],
+): Uint32Array =>
+  Uint32Array.from([
+    ...sound,
+    tokens.length,
+    ...tokens,
+    ...frames,
+    ...words,
+    ...Array.from(text, (character) => character.codePointAt(0) ?? 0),
+  ]);
+
 /** The sentences `texts` as `aula build` saves them. */
 export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SpeechSentence[]> {
   await using temp = await temporary();

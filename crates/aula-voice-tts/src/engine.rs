@@ -53,6 +53,11 @@ impl std::error::Error for Error {}
 pub struct Options<'a> {
     /// The frames of each token, in place of the predicted ones.
     pub durations: Option<&'a [u32]>,
+    /// The words and the marks of the sentence, with a space between them. A voice with a language model needs it, and
+    /// another voice does not read it.
+    pub text: &'a str,
+    /// For each token, the number of its word or mark in `text`, from 1, or 0 for none. As `text`.
+    pub words: &'a [u32],
 }
 
 /// The output of [`Engine::speak`].
@@ -67,7 +72,7 @@ pub struct Speech {
 /// The output of [`Engine::encode`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Encoding {
-    /// The encoder output [tokens, 192].
+    /// The output of the encoder of the sound part [tokens, 192].
     pub encoder: Vec<f32>,
     /// The duration logit of each token.
     pub logits: Vec<f32>,
@@ -168,18 +173,25 @@ impl Engine {
             }
             frame_count(d)?;
         }
+        if self.voice.model.knows_words() && o.words.len() != ids.len() {
+            return Err(Error::new(format!(
+                "the voice needs the word of each token: {} words for {} tokens",
+                o.words.len(),
+                ids.len()
+            )));
+        }
         Ok(())
     }
 
     /// The frames of each token, without the audio. The slice is the engine's buffer, or the
     /// durations the caller passed in. It allocates only for a text that is longer than
-    /// those before.
+    /// those before, and for the words of a language model.
     pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
         self.check(ids, o)?;
         if let Some(given) = o.durations {
             return Ok(given);
         }
-        self.voice.model.encode(ids, &mut self.scratch);
+        self.voice.model.read(ids, o.text, o.words, &mut self.scratch)?;
         Ok(self.voice.model.durations(ids, &mut self.scratch))
     }
 
@@ -187,6 +199,7 @@ impl Engine {
     /// only its voiced frames (`voiced_filters`): [`Engine::equalize`] is the rest of it.
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
         self.check(ids, o)?;
+        self.voice.model.read(ids, o.text, o.words, &mut self.scratch)?;
         self.voice.model.encode(ids, &mut self.scratch);
         let durations = match o.durations {
             Some(given) => given.to_vec(),
@@ -223,6 +236,7 @@ impl Engine {
     /// Runtime stage by stage.
     pub fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
         self.check(ids, o)?;
+        self.voice.model.read(ids, o.text, o.words, &mut self.scratch)?;
         self.voice.model.encode(ids, &mut self.scratch);
         let logits = self.voice.model.logits(ids, &mut self.scratch).to_vec();
         Ok(Encoding { encoder: self.scratch.hidden[..ids.len() * CHANNELS].to_vec(), logits })

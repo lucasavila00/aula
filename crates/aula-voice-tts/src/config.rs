@@ -10,14 +10,15 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 //!
-//! Three keys are not constants: the engine reads `g2p` ([`G2p`]), and two that a model can have: `eq`, the equalizer of
-//! the voice ([`crate::eq`]), and `high_levels` ([`high_levels`]).
+//! Some keys are not constants: the engine reads `g2p` ([`G2p`]), and those that a model can have: `eq`, the equalizer of
+//! the voice ([`crate::eq`]), and the parts of [`Parts`].
 
 use aula_kernels::transformer::HEADS;
 use serde_json::Value;
 
 use crate::Error;
 use crate::eq::{EQ, Equalizer};
+use crate::meaning::STATES;
 use crate::model::{
     F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE, UNVOICED_NOISE,
 };
@@ -96,18 +97,49 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
 /// The key of the G2P whose phonemes the model reads ([`G2p`]).
 const G2P: &str = "g2p";
 
-/// The key of the levels of the highs.
+/// The keys of [`Parts`].
 const HIGH_LEVELS: &str = "high_levels";
+const READING_ENCODER: &str = "reading_encoder";
+const TEXT_STATES: &str = "text_states";
 
-/// Whether the model samples the levels of the highs of its voiced frames, and makes its sound from them. A model with no
-/// such key does not.
-pub(crate) fn high_levels(settings: &Value) -> Result<bool, Error> {
-    match settings.get(HIGH_LEVELS) {
-        None | Some(Value::Null) => Ok(false),
-        Some(Value::Bool(flag)) => Ok(*flag),
-        Some(other) => Err(Error::new(format!(
-            "the model's config.json has {HIGH_LEVELS} {other}; it must be true or false"
-        ))),
+/// The parts that a model can have. A model with no such key does not have the part.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Parts {
+    /// It samples the levels of the highs of its voiced frames, and makes its sound from them (`high_levels`).
+    pub high_levels: bool,
+    /// The networks of the lengths and of the pitch have a text part of their own (`reading_encoder`).
+    pub reading: bool,
+    /// That text part also gets what a language model knows of each word ([`crate::meaning`], `text_states`).
+    pub meaning: bool,
+}
+
+impl Parts {
+    /// Those of the settings of a model.
+    pub fn of(settings: &Value) -> Result<Parts, Error> {
+        let flag = |key: &str| match settings.get(key) {
+            None | Some(Value::Null) => Ok(false),
+            Some(Value::Bool(flag)) => Ok(*flag),
+            Some(other) => Err(Error::new(format!(
+                "the model's config.json has {key} {other}; it must be true or false"
+            ))),
+        };
+        let states = settings.get(TEXT_STATES).filter(|states| **states != Value::Null);
+        if let Some(other) = states.filter(|states| states.as_u64() != Some(STATES as u64)) {
+            return Err(Error::new(format!(
+                "the model's config.json has {TEXT_STATES} {other}; the engine has {STATES}"
+            )));
+        }
+        let parts = Parts {
+            high_levels: flag(HIGH_LEVELS)?,
+            reading: flag(READING_ENCODER)?,
+            meaning: states.is_some(),
+        };
+        if parts.meaning && !parts.reading {
+            return Err(Error::new(format!(
+                "the model's config.json has {TEXT_STATES} and no {READING_ENCODER}; the engine needs both"
+            )));
+        }
+        Ok(parts)
     }
 }
 
@@ -165,8 +197,8 @@ pub(crate) struct Settings {
     pub g2p: G2p,
     /// The equalizer of the voice: none = no filter.
     pub eq: Option<Equalizer>,
-    /// See [`high_levels`].
-    pub high_levels: bool,
+    /// Its parts.
+    pub parts: Parts,
 }
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
@@ -182,7 +214,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
             || key == EQ
-            || key == HIGH_LEVELS
+            || [HIGH_LEVELS, READING_ENCODER, TEXT_STATES].contains(&key)
             || NOT_USED.contains(&key)
     };
     if let Some((key, value)) = fields.iter().find(|&(key, _)| !known(key)) {
@@ -217,7 +249,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     })?;
     let eq = settings.get(EQ).filter(|eq| **eq != Value::Null);
     let eq = eq.map(Equalizer::read).transpose()?;
-    Ok(Settings { g2p, eq, high_levels: high_levels(settings)? })
+    Ok(Settings { g2p, eq, parts: Parts::of(settings)? })
 }
 
 #[cfg(test)]
@@ -293,14 +325,22 @@ mod tests {
     }
 
     #[test]
-    fn a_model_can_have_the_levels_of_the_highs() {
-        let levels = |value| check(&with(HIGH_LEVELS, value), 178, 8).map(|s| s.high_levels);
+    fn a_model_can_have_more_parts() {
+        let levels = |value| check(&with(HIGH_LEVELS, value), 178, 8).map(|s| s.parts.high_levels);
         assert_eq!(levels(None), Ok(false));
         assert_eq!(levels(Some("false")), Ok(false));
         assert_eq!(levels(Some("true")), Ok(true));
         assert_eq!(
             message(&with(HIGH_LEVELS, Some("1"))),
             "the model's config.json has high_levels 1; it must be true or false"
+        );
+        assert_eq!(
+            message(&with(TEXT_STATES, Some("768"))),
+            "the model's config.json has text_states 768; the engine has 512"
+        );
+        assert_eq!(
+            message(&with(TEXT_STATES, Some("512"))),
+            "the model's config.json has text_states and no reading_encoder; the engine needs both"
         );
     }
 
