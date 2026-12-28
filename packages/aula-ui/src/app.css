@@ -172,6 +172,8 @@
    * (`KUMO_BODY`: 10% black) 8.04:1. Kumo's red (`oklch(0.637 0.237 25)`) was 3.82:1, and 3.05:1
    * on the top. */
   --color-kumo-danger: var(--aula-error);
+  /* The fill of the subtle teal badge: Kumo has only its text colour. The text on it is 6.7:1 or more. */
+  --color-kumo-badge-teal-subtle: light-dark(oklch(95.3% 0.051 180.801), oklch(27.7% 0.046 192.524));
 
   @keyframes making {
     to {
