@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 import { AULA } from "./program.ts";
+import { aulaJson, ONE } from "./aula-json.ts";
 import { writeFiles } from "./program/run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -23,27 +24,14 @@ function run(
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
 }
 
-const AULA_JSON = '{"entry":"./index.ts","theme":"./theme.ts","language":"en"}';
 const THUMBNAIL = 'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n';
-const INDEX = `import { AulaVideo, say } from "@beff/aula";
-
-export default AulaVideo({
-  thumbnail: () => import("./thumbnail.ts"),
-  id: "one",
-  music: false,
-  title: say\`One\`,
-  chapters: [() => import("./chapter.ts")],
-});
-`;
-
 /** A project with one video whose chapter has the rule of `theme`. */
 async function projectWithChapter(theme: string, chapter: string): Promise<string> {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
   await writeFiles(folder, {
-    "aula.json": AULA_JSON,
+    "aula.json": aulaJson(ONE, {}),
     "theme.ts": theme,
     "thumbnail.ts": THUMBNAIL,
-    "index.ts": INDEX,
     "chapter.ts": chapter,
   });
   return folder;
@@ -57,8 +45,6 @@ test(
     expect(timeline).toEqual({
       status: 0,
       stdout: `# Two Columns
-
-A tiny example project for tests: one balance sheet, a few seconds of video. Colours: assets teal, liabilities blue, equity gold.
 
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.

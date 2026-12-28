@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
 import { outputOf } from "./output-of.ts";
-import { aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
+import { SHORT, aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -79,10 +79,10 @@ async function exporting() {
   return {
     at,
     run,
-    export: (...args: string[]) => run(["export", path.join(out, "a.mp4"), "--fps", "30", ...args]),
+    export: (...args: string[]) => run(["export", path.join(out, "a.mp4"), "--video", SHORT, "--fps", "30", ...args]),
     /** Exports the video on a terminal: `stdout` has all that the terminal gets. */
     onTerminal: () => {
-      const command = `${AULA} export ${path.join(out, "a.mp4")} --fps 30`;
+      const command = `${AULA} export ${path.join(out, "a.mp4")} --video ${SHORT} --fps 30`;
       const env = { AULA_CACHE, PATH };
       return aula(["-qec", command, "/dev/null"], { cwd, out, input: "", env, program: "script" });
     },
@@ -93,7 +93,7 @@ async function exporting() {
     },
     /** The picture of the chapter that `aula preview` draws. */
     still: async (): Promise<string> => {
-      const { files } = await run(["preview", out, "--no-guides"]);
+      const { files } = await run(["preview", out, "--video", SHORT, "--no-guides"]);
       await fs.writeFile(at("chapter.png"), files.get("a-cup-shrinks/stills/L0029.png") ?? "");
       return at("chapter.png");
     },
@@ -115,7 +115,9 @@ test(
     });
     // `aula timeline` gives about the length of the file, with no audio: its predicted times are near those of the
     // audio. Each of the four sentences is at most about 0.17 s longer or shorter.
-    const { length }: { length: { seconds: number } } = JSON.parse((await made.run(["timeline", "--json"])).stdout);
+    const { length }: { length: { seconds: number } } = JSON.parse(
+      (await made.run(["timeline", "--video", SHORT, "--json"])).stdout,
+    );
     expect(Math.abs(length.seconds - FRAMES / 30)).toBeLessThan(0.5);
     const video = await made.video(done);
     expect(streamsOf(video)).toMatchObject({ ...VIDEO, subtitle: { codec_name: "mov_text" } });
@@ -223,7 +225,7 @@ test.each([
   if (script != null) await fs.writeFile(temp.at("bin/ffmpeg"), script, { mode: 0o755 });
   const cwd = await projectIn(temp.at("project"), "short");
   const out = temp.at("out");
-  const args = ["export", path.join(out, "a.mp4"), "--fps", "30"];
+  const args = ["export", path.join(out, "a.mp4"), "--video", SHORT, "--fps", "30"];
   const done = await aula(args, { cwd, out, input: "", env: { PATH: temp.at("bin") } });
   expect([done.code, [...done.files.keys()]]).toEqual([1, []]);
   expect(done.stderr).toMatch(error);
@@ -251,7 +253,7 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
     IDS: at("ids"),
     PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
   };
-  const { child, ended } = await startAula(["export", at("a.mp4")], { cwd, env, text: "0 notes" });
+  const { child, ended } = await startAula(["export", at("a.mp4"), "--video", SHORT], { cwd, env, text: "0 notes" });
   // One for each chapter: they encode at the same time.
   await expect.poll(() => fs.readdir(at("ids")), { timeout: 10_000 }).toHaveLength(2);
   const ids = await fs.readdir(at("ids"));
@@ -286,10 +288,10 @@ test("an export with no end stops no other command, also when the process uses a
   const large = await projectIn(at("large"), "short");
   // The first isolate of the export has the memory until the end.
   await fs.appendFile(
-    path.join(large, "index.ts"),
+    path.join(large, "theme.ts"),
     "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n",
   );
-  const args = ["export", at("a.mp4"), "--resolution", "720"];
+  const args = ["export", at("a.mp4"), "--video", SHORT, "--resolution", "720"];
   await startAula(args, { cwd: large, env, text: "0 notes" });
   await expect.poll(() => fs.readdir(at("ids")), { timeout: 5000 }).not.toEqual([]);
   expect((await daemon.run("check")).code).toBe(0);

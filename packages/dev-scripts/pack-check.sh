@@ -91,14 +91,16 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
 (
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json
-  echo '{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }' > fixtures/first-video/aula.json
+  echo '{ "language": "en", "theme": "theme.ts", "title": "First", "playlists": [{ "id": "all", "title": "All",
+    "videos": [{ "id": "first-video", "title": "First video", "music": false,
+      "thumbnail": "thumbnail.ts", "chapters": ["double-the-side.ts"] }] }] }' > fixtures/first-video/aula.json
   printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > fixtures/first-video/theme.ts
   npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" "$program"
   ln -s ../kit node_modules/example-kit
   cd fixtures/first-video
   [ "$(npx aula --commit)" = "$(git -C "$root" rev-parse HEAD)" ]
   npx aula check
-  npx aula timeline
+  npx aula timeline --video first-video
   # The site has the player of the build of this commit. It has each file of the times and the scenes that its page names,
   # the picture of each video that its list names, and no code of the video.
   npx aula build ../../site
@@ -110,7 +112,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
     const files = readdirSync(site, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile())
       .map((e) => `${e.parentPath}/${e.name}`.replaceAll("//", "/").slice(site.length));
-    const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(readFileSync(`${site}index.html`, "utf8"));
+    const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(readFileSync(`${site}first-video/index.html`, "utf8"));
     const { list, videos, files: folder } = JSON.parse(page[1]);
     const read = (name) => readFileSync(`${site}${folder}${name}`);
     const named = new Set();

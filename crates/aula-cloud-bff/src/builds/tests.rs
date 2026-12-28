@@ -340,9 +340,9 @@ impl Install {
 
     /// Writes the link id `to` in the video of the project, in place of the link id `from`.
     fn links(&mut self, from: &str, to: &str) {
-        let video = self.fakes.files.get_mut("index.ts").unwrap();
-        assert!(video.contains(from), "{video}");
-        *video = video.replace(from, to);
+        let json = self.fakes.files.get_mut("aula.json").unwrap();
+        assert!(json.contains(from), "{json}");
+        *json = json.replace(from, to);
     }
 
     /// Commits the files of the project, pushes them and starts their build: the commit.
@@ -710,10 +710,10 @@ async fn only_a_new_sentence_is_spoken() {
     let square = install.fakes.files["chapter.ts"].clone();
     let circle = square.replace("square", "circle").replace("m.Square", "m.Circle");
     install.fakes.files.insert("circle.ts".to_owned(), circle);
-    let video = install.fakes.files["index.ts"].clone();
-    let one = r#"() => import("./chapter.ts")"#;
-    let two = r#"() => import("./circle.ts")"#;
-    install.fakes.files.insert("index.ts".to_owned(), video.replace(one, &format!("{one}, {two}")));
+    let json = install.fakes.files["aula.json"].clone();
+    let one = r#""chapter.ts""#;
+    let two = r#""circle.ts""#;
+    install.fakes.files.insert("aula.json".to_owned(), json.replace(one, &format!("{one}, {two}")));
     let all = [
         "A circle.",
         "A square.",
@@ -727,7 +727,7 @@ async fn only_a_new_sentence_is_spoken() {
     let pauses = "narration: { sentencePauseSeconds: 0.7, paragraphPauseSeconds: 1.2,";
     let theme = install.fakes.files["theme.ts"].replace("narration: {", pauses);
     install.fakes.files.insert("theme.ts".to_owned(), theme);
-    install.fakes.files.insert("index.ts".to_owned(), video.replace(one, &format!("{two}, {one}")));
+    install.fakes.files.insert("aula.json".to_owned(), json.replace(one, &format!("{two}, {one}")));
     let square = square.replace("draws a square.", "draws a blue square.");
     install.fakes.files.insert("chapter.ts".to_owned(), square);
     assert_eq!(install.spoken().await, ["Vello draws a blue square."]);
@@ -1072,7 +1072,8 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     // The first one runs until a person stops it.
-    let index = install.fakes.files.insert("index.ts".to_owned(), support::video(SLOW)).unwrap();
+    let theme = support::video_theme(SLOW);
+    let theme = install.fakes.files.insert("video-theme.ts".to_owned(), theme).unwrap();
     let mut commits = Vec::new();
     for at in 0..3 {
         install.fakes.files.insert("push.txt".to_owned(), at.to_string());
@@ -1085,7 +1086,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         .await;
         sleep(Duration::from_millis(100)).await;
         commits.push(commit);
-        install.fakes.files.insert("index.ts".to_owned(), index.clone());
+        install.fakes.files.insert("video-theme.ts".to_owned(), theme.clone());
     }
     let mut runs = Vec::new();
     for commit in &commits {
@@ -1140,7 +1141,7 @@ async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
 console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
-    install.fakes.files.insert("index.ts".to_owned(), support::video(code));
+    install.fakes.files.insert("video-theme.ts".to_owned(), support::video_theme(code));
     install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
@@ -1229,7 +1230,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
 
     // A build that prints more than the limit ends as each other one.
     let code = "for (let i = 0; i < 30000; i++) console.log(`line ${String(i)}`);";
-    install.fakes.files.insert("index.ts".to_owned(), support::video(code));
+    install.fakes.files.insert("video-theme.ts".to_owned(), support::video_theme(code));
     let id = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(id).await;
     assert_eq!(state, "Passed", "{error}");
@@ -1707,8 +1708,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let (_, errors) = install.tool("errors", json!({ "run": again })).await;
     let error = &errors["structuredContent"]["errors"]["items"][0];
     let fix = error["fix"].as_str().unwrap();
-    let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
-    let of_copy = of_copy.strip_suffix("\",").unwrap().to_owned();
+    let of_copy = fix.strip_prefix("write in the video one of aula.json: \"linkId\": \"").unwrap();
+    let of_copy = of_copy.strip_suffix('"').unwrap().to_owned();
     assert_eq!((&error["video"], of_copy.len()), (&json!("one"), 22));
     let page = install.props(&format!("/acme/projects/copy/runs/{again}")).await;
     assert_eq!(page["run"]["errors"][0]["video"], "one");
@@ -1724,8 +1725,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     assert_eq!(install.props(&format!("/acme/v/{of_copy}")).await["address"], "copy");
 
     // The video has another id: the link stays.
-    let video = install.fakes.files.get_mut("index.ts").unwrap();
-    *video = video.replace("id: \"one\"", "id: \"two\"");
+    let json = install.fakes.files.get_mut("aula.json").unwrap();
+    *json = json.replace(r#""id":"one""#, r#""id":"two""#);
     let main = install.main().await;
     let second = drafts(&install, "finance", "second", Some(&main)).await;
     assert_eq!(install.props("/acme/projects/finance/drafts/second").await["newLinks"], json!([]));

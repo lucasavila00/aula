@@ -9,8 +9,9 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
+import { aulaJson, LINK_ID, listed, ONE, videoIn } from "../aula-json.ts";
+import { fixtureJson, aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
+import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
 
@@ -22,28 +23,27 @@ test(
   async () => {
     await using wrong = await writtenProject({
       "none/readme.txt": "",
-      "no-entry/aula.json": aulaJson({}),
-      "extra/aula.json": aulaJson({ extra: 1 }),
-      "not-entry/aula.json": aulaJson({}),
-      "not-entry/theme.ts": NO_THEME,
-      "not-entry/index.ts": 'export default { title: "Not a video" };\n',
-      "no-default-entry/aula.json": aulaJson({}),
-      "no-default-entry/theme.ts": NO_THEME,
-      "no-default-entry/index.ts": "export const video = {};\n",
-      "no-default-theme/aula.json": aulaJson({}),
+      "no-files/aula.json": aulaJson(ONE, {}),
+      "extra/aula.json": aulaJson(ONE, { extra: 1 }),
+      "not-chapter/aula.json": aulaJson(ONE, {}),
+      "not-chapter/theme.ts": NO_THEME,
+      "not-chapter/chapter.ts": 'export default { title: "Not a chapter" };\n',
+      "no-default/aula.json": aulaJson(ONE, {}),
+      "no-default/theme.ts": NO_THEME,
+      "no-default/chapter.ts": "export const chapter = {};\n",
+      "no-default-theme/aula.json": aulaJson(ONE, {}),
       "no-default-theme/theme.ts": "export const theme = {};\n",
-      "no-default-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
-      "not-theme/aula.json": aulaJson({}),
+      "no-default-theme/chapter.ts": CHAPTER,
+      "not-theme/aula.json": aulaJson(ONE, {}),
       "not-theme/theme.ts": "export default 3;\n",
-      "not-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
+      "not-theme/chapter.ts": CHAPTER,
     });
     const lines = async (...args: string[]): Promise<string> =>
       `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
     const inFindings = ["--project", path.relative(wrong.cwd, FINDINGS)];
     const texts: string[] = [];
-    const folders = ["none", "no-entry", "extra", "not-entry"];
-    for (const folder of [...folders, "no-default-entry", "no-default-theme", "not-theme"])
-      texts.push(await lines("check", "--project", folder));
+    const folders = ["none", "no-files", "extra", "not-chapter", "no-default", "no-default-theme", "not-theme"];
+    for (const folder of folders) texts.push(await lines("check", "--project", folder));
     for (const args of [
       ["check", "1"],
       ["check", "--video", "nobody"],
@@ -72,7 +72,7 @@ test(
     const cwd = temp.at("project");
     await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
     const theme = 'export { theme as default } from "./shared/example-kit/index.ts";\n';
-    await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": theme });
+    await writeFiles(cwd, { "aula.json": fixtureJson("image-scene", {}), "theme.ts": theme });
     await using cloud = await startCloud();
     /** The snapshot of the one video of a build now. */
     const snapshot = async (): Promise<SnapshotVideo> =>
@@ -145,27 +145,28 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using made = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(
+        {},
+        {
+          playlists: [
+            {
+              id: "all",
+              title: "All",
+              theme: "playlist-theme.ts",
+              videos: listed({ one: { linkId: LINK_ID, ...videoIn(".", "a.ts", "b.ts") } }),
+            },
+          ],
+        },
+      ),
       "theme.ts": NO_THEME,
       "look.svg": svg(1),
-      "index.ts": `import { AulaPlaylist, m } from "@beff/aula";
+      "playlist-theme.ts": `import { m } from "@beff/aula";
 import look from "./look.svg";
-import video from "./video.ts";
 const card: m.Card = (s, heading) => {
   s.addFixedInFrameMobjects(m.Image(look, { height: 0.3 }).toCorner(m.DR, { buff: 0.3 }));
   m.card(s, heading);
 };
-export default AulaPlaylist({ id: "all", title: "All", theme: { picture: { card } }, videos: [video] });
-`,
-      "kit.ts": `import { AulaVideo, say } from "@beff/aula";
-export const videoOf = (parts: Pick<Parameters<typeof AulaVideo>[0], "chapters" | "thumbnail">) =>
-  AulaVideo({ ...parts, id: "one", linkId: "A".repeat(22), music: false, title: say\`One\` });
-`,
-      "video.ts": `import { videoOf } from "./kit.ts";
-export default videoOf({
-  thumbnail: () => import("./thumbnail.ts"),
-  chapters: [() => import("./a.ts"), () => import("./b.ts")],
-});
+export default { picture: { card } };
 `,
       "a.ts": pictureChapter("a"),
       "a.svg": svg(2),
@@ -189,14 +190,18 @@ export default videoOf({
 
 test("a command that times a chapter writes no file", { tags: ["program"], timeout: 30_000 }, async () => {
   await using one = await writtenProject({
-    "aula.json": aulaJson({}),
+    "aula.json": aulaJson(ONE, {}),
     "theme.ts": NO_THEME,
-    "index.ts": videoModule("one", ONE_CHAPTER),
     "chapter.ts": CHAPTER,
   });
   const cache = await newCache(one.at("cache"));
   const timeline = (...args: string[]): Promise<Ran> =>
-    aula(["timeline", ...args], { cwd: one.cwd, out: one.out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });
+    aula(["timeline", "--video", "one", ...args], {
+      cwd: one.cwd,
+      out: one.out,
+      input: "",
+      env: { AULA_CACHE: cache, ...NO_PROGRAMS },
+    });
   const before = await fs.readdir(cache, { recursive: true });
   const first = await timeline();
   expect(first.code).toBe(0);

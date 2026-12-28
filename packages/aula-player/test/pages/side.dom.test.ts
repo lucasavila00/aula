@@ -152,8 +152,7 @@ test("the side column order (#1393): the link up to the playlist, the title, the
   });
   const parts = ["up-link", "video-title", "views", "error", "tabs", "panel", "panel"];
   expect(sideOrder()).toEqual(parts);
-  // The site is one playlist, so its page is the root of the site.
-  expect(links(".side .up-link")).toEqual([["Course", "/site/", null]]);
+  expect(links(".side .up-link")).toEqual([["Course", "/site/course/", null]]);
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
   // The errors keep their place, after the title block, when one shows.
   open.page.clipUrls(() => Promise.resolve({ _tag: "Left", left: new Error("HTTP 404") }));

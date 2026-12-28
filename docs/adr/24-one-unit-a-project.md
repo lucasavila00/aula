@@ -4,7 +4,7 @@
 
 A project is a folder with an `aula.json`. aula has no other unit, and no other name for it.
 
-In aula-cloud, one git repository is one project, with `aula.json` at its top. The web app shows the playlists and the videos of the project in the order of `aula.json`. aula-cloud adds no format of its own.
+In aula-cloud, one git repository is one project, with `aula.json` at its top. The web app shows the playlists and the videos of the project in the order of its `aula.json`. aula-cloud adds no format of its own.
 
 ## All its files are in the folder
 

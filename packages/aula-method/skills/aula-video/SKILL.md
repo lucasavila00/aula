@@ -17,9 +17,9 @@ The look (the theme, the initial voice, the music and the title) is outside the 
 
 **The rule**: start at the earliest step that is missing or rejected, in the smallest part that holds the problem, and do each step after it in that part. Keep the result of each step before it. A new video starts with the sources, the plan and the objects. A video with open moves has its animation missing there. When a note or a move needs a new object, go back to step 3 for that object.
 
-**The link of a video** (`linkId`, only when `aula.json` has `cloud`): copy the one that `aula check` gives, and never write or change one yourself ([The video](../../reference/api.md#the-video-aulavideo)).
+**The link of a video** (`linkId`, only when `aula.json` has `cloud`): copy the one that `aula check` gives, and never write or change one yourself ([The link of a video](../../reference/cli.md#the-link-of-a-video)).
 
-**Layout of a new video**: write the video module at `<id>/index.ts`, in the folder named by its `id`, and each chapter module directly in that folder. Put the list of playlists and videos in the project's `index.ts`. Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `project-layout`, `project-import` and `file-names` for a module, an import or a name outside this layout ([Project layout](../../reference/cli.md#project-layout)).
+**Layout of a new video**: write the video module at `<id>/index.ts`, in the folder named by its `id`, and each chapter module directly in that folder. Add the video to a playlist of the project's `aula.json`. Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `project-layout`, `project-import` and `file-names` for a module, an import or a name outside this layout ([Project layout](../../reference/cli.md#project-layout)).
 
 Each step has one check, before the next step starts (refer to [Make each step](../../METHOD.md#make-each-step)). A failed check sends its findings back to the agent that did the step, and a finding goes to the step that it rejects (refer to [Checks and findings](../../METHOD.md#checks-and-findings)).
 

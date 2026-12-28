@@ -8,8 +8,9 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
+import { aulaJson, videoIn } from "../aula-json.ts";
 import { temporary, writeFiles } from "./run.ts";
-import { aulaJson, NO_THEME } from "./written.ts";
+import { NO_THEME } from "./written.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -206,17 +207,8 @@ test.each(CASES)("install in $name", { tags: ["program"], timeout: 10_000 }, asy
   expect({ dry, done, files: await treeOf(folder) }).toMatchSnapshot();
 });
 
-/** A video with a lazy thumbnail and a lazy chapter, as in the reference of `@beff/aula-method`. */
+/** The thumbnail and the chapter of a video, as in the reference of `@beff/aula-method`. */
 const VIDEO = {
-  "a-circle/index.ts": `import { AulaVideo, say } from "@beff/aula";
-export default AulaVideo({
-  id: "a-circle",
-  title: say\`A circle\`,
-  music: false,
-  thumbnail: () => import("./thumbnail.ts"),
-  chapters: [() => import("./the-circle.ts")],
-});
-`,
   "a-circle/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 `,
@@ -243,7 +235,7 @@ test("a video in a new folder has no type error", { tags: ["program"], timeout: 
   expect(spawnSync(AULA, ["install"], { cwd: folder, env }).status).toBe(0);
   await writeFiles(folder, {
     ...VIDEO,
-    "aula.json": aulaJson({ entry: "./a-circle/index.ts" }),
+    "aula.json": aulaJson({ "a-circle": videoIn("a-circle", "the-circle.ts") }, {}),
     "theme.ts": NO_THEME,
   });
   const { status, stderr } = spawnSync(AULA, ["check"], { cwd: folder, env, encoding: "utf8" });

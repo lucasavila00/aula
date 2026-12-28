@@ -4,14 +4,74 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 
 ## Arguments
 
-- The project is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. Each video then needs a [`linkId`](./api.md#the-video-aulavideo). A missing or unknown field is `bad-aula-json`. `entry` and `theme` are relative paths ([The theme](./kits.md#the-theme-of-the-project-and-the-two-contracts)).
+- The project is the current folder. Its `aula.json` is [the project file](#the-project-file).
 - `--project <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
-- On a playlist, `timeline`, `preview` and `export` need `--video <id>`.
+- `timeline`, `preview`, `export` and `check <chapter>` always need `--video <id>`.
 
 When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
+
+## The project file
+
+`aula.json` says what the project is and which videos it has:
+
+```json
+{
+  "language": "en",
+  "theme": "./theme.ts",
+  "title": "A Course",
+  "playlists": [
+    {
+      "id": "basics",
+      "title": "Basics",
+      "videos": [{ "id": "compound-interest", "module": "./compound-interest/index.ts" }]
+    }
+  ]
+}
+```
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `language` | Yes | The language of the narration: `en`, `pt-BR` or `es`. |
+| `theme` | Yes | The path of the theme module ([The theme](./kits.md#the-theme-of-the-project-and-the-two-contracts)). |
+| `title` | Yes | The title of the project, on the first page of the site. |
+| `description` | No | What the project is about. |
+| `playlists` | Yes | One playlist or more, in the order of the site. |
+| `warningsAreErrors` | No | `true` makes each warning of each video an error ([Exit codes](#exit-codes)). |
+| `cloud` | No | The address of an aula-cloud install, for example `"https://videos.example.com"`. aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. |
+
+A playlist:
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `id` | Yes | Its URL. |
+| `title` | Yes | Its title. |
+| `description` | No | What the playlist is about. |
+| `theme` | No | The path of a theme module for the videos of this playlist ([Themes](./kits.md#themes)). |
+| `videos` | Yes | One video or more, in the order of the playlist. |
+
+A video:
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `id` | Yes | Its URL, and its name in the commands. |
+| `module` | Yes | The path of its module. The default export is an [`AulaVideo`](./api.md#the-video-aulavideo). |
+| `linkId` | With `cloud` | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
+
+- An id has lowercase letters and digits, in words joined by one `-`. It is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
+- `theme` and `module` are paths from the folder of `aula.json`, to a file in this folder.
+- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal ids, or one module two times, are `id-duplicate`.
+- A path with no file, or a module with the wrong default export, is `bad-module`.
+
+### The link of a video
+
+`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`.
+
+- Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
+- Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
+- When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 
 ## Isolation
 
@@ -94,7 +154,7 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 
 An import of a package gives a kit or a method. [What an import finds](./runtime.md#what-an-import-finds) gives each kind of import.
 
-No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
+No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. Each `theme` and `module` of `aula.json` also names a file in the folder (`bad-module`).
 
 ### The layout of the method
 
@@ -102,8 +162,8 @@ The method has one layout for a project. The rules `project-layout` and `project
 
 ```text
 finance/
-├── aula.json  package.json  theme.ts
-├── index.ts                    the list: AulaLibrary or AulaPlaylist of the videos
+├── aula.json                   the playlists and their videos
+├── package.json  theme.ts
 ├── shared/                     code that any video can import
 └── compound-interest/          one video: the folder has the name of the video id
     ├── index.ts                AulaVideo
@@ -113,16 +173,15 @@ finance/
 ```
 
 - The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`project-layout`).
-- Each other module of the project is in a video folder or in `shared/`, or is the entry or the theme (`project-layout`).
-- A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`project-import`).
-- A project of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a playlist or a library.
-- These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the project. `file-names` checks each code file, also one that no module imports.
+- Each other module of the project is in a video folder or in `shared/`, or is a theme of `aula.json` (`project-layout`).
+- A file of a video imports only its own folder, `shared/` and packages. `shared/` and the themes import only `shared/` and packages (`project-import`).
+- These two rules read only the modules that a theme or a video loads. A module of a package is not a module of the project. `file-names` checks each code file, also one that no module imports.
 
 ## check
 
 - It checks each video of the project, or the one that `--video` names.
-- With `--video`, aula reads the files of that video and the `index.ts` of each video, and no other chapter. The rules of the project read only the files that the entry, the theme and that video load, and say nothing about another file. A check with no `--video` reads all of them.
-- With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
+- With `--video`, aula reads only the files of that video and its themes. The rules of the project read only these files, and say nothing about another file. A check with no `--video` reads all of them.
+- With `--video` and chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
 - After the findings of a video comes its count line: `<id>: N errors, M warnings, T open moves, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, T open moves, N notes`.
 - A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
@@ -250,7 +309,7 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 | `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
 
 - It always runs in the sandbox.
-- It checks the videos as `aula build` does. Each video must also have a `linkId` that no other video has. With an error, the build fails and `<out>` has no video.
+- It checks the videos as `aula build` does. Each video must also have a [`linkId`](#the-link-of-a-video) that no other video has. With an error, the build fails and `<out>` has no video.
 - It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). The speech starts when the text of a video is there, and does not wait for the checks. A sentence that is complete stays in the asset cache, also when the build fails or the command stops.
 - It writes into `<out>` what each video says and shows, the final sounds, the scenes, the pictures and the clips, and the record `build.json`.
 - When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-server`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
@@ -347,7 +406,7 @@ error: the aula daemon ended while it ran this command
 
 `check`, `timeline`, `preview`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
 
-- aula checks the TypeScript files that the command loads: the entry and the theme of `aula.json`, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check <chapter>`. `aula check` with no chapter and no `--video` finds them all.
+- aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check --video <id> <chapter>`. `aula check` with no chapter and no `--video` finds them all.
 - It does not check a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
 - There is nothing to install. The types of `@beff/aula` and `@beff/aula-method` are those of the `aula` program.
@@ -366,7 +425,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Commands | `wrong-argument`, `show-open-move`, `not-listed`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

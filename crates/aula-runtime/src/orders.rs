@@ -109,14 +109,15 @@ fn root() -> PathBuf {
 fn project(folder: &Path) {
     let write = |file: &str, text: &str| fs::write(folder.join(file), text).expect("a file");
     fs::create_dir(folder).expect("a new folder");
-    let video = |id: &str, link: &str| {
-        serde_json::json!({ "id": id, "linkId": link, "title": id, "music": false,
-            "thumbnail": format!("{id}/thumbnail.ts"), "chapters": [format!("{id}/chapter.ts")] })
-    };
-    let videos = [video("one", "VRLNl_1BQwfWA2516QWFvA"), video("two", "kyGtpO6lsyjSNT2OEqUSMQ")];
-    let playlist = serde_json::json!({ "id": "short", "title": "Short", "description": "Two videos.", "videos": videos });
-    let json = serde_json::json!({ "language": "en", "theme": "./theme.ts", "title": "Short", "playlists": [playlist] });
-    write("aula.json", &json.to_string());
+    write(
+        "aula.json",
+        r#"{"theme":"theme.ts","language":"en","title":"Short","playlists":[
+{"id":"short","title":"Short","description":"Two videos.","videos":[
+{"id":"one","linkId":"VRLNl_1BQwfWA2516QWFvA","title":"one","music":false,
+ "thumbnail":"one/thumbnail.ts","chapters":["one/chapter.ts"]},
+{"id":"two","linkId":"kyGtpO6lsyjSNT2OEqUSMQ","title":"two","music":false,
+ "thumbnail":"two/thumbnail.ts","chapters":["two/chapter.ts"]}]}]}"#,
+    );
     write(
         "theme.ts",
         r#"export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george", "acme/maeve"] } };"#,

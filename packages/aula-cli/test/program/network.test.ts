@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
 import { AULA } from "../program.ts";
 import { buildCloud, type Cloud, startCloud } from "./cloud.ts";
-import { aula, NO_PROGRAMS, projectIn, startAula, temporary, temporaryIn } from "./run.ts";
+import { fixtureJson, GOOD, aula, NO_PROGRAMS, projectIn, startAula, temporary, temporaryIn } from "./run.ts";
 
 /** An address that is not on this machine: only the server, as a proxy, answers for it. */
 const PROXIED = "http://cloud.test";
@@ -25,13 +25,8 @@ async function online() {
   const run = (args: readonly string[], cache: string, env: Readonly<Record<string, string>>) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS, ...env } });
   const server = await startCloud();
-  const setCloud = (cloud: string) =>
-    fs.writeFile(
-      path.join(cwd, "aula.json"),
-      JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud }),
-    );
+  const setCloud = (cloud: string) => fs.writeFile(path.join(cwd, "aula.json"), fixtureJson(GOOD, { cloud }));
   await setCloud(server.url);
-  // With `cloud`, each video needs its link id.
   await fs.writeFile(path.join(cwd, "theme.ts"), 'export default { narration: { narrator: "aula/george" } };\n');
   return {
     cwd,

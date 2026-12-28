@@ -48,9 +48,9 @@ export const withNoHash = (asked: readonly string[]): string[] =>
   [...new Set(asked.map((path) => path.replace(/^\//, "").replace(/-[0-9a-f]{8}(\.\w+)$/, "$1")))].toSorted();
 
 /** The files of the site and of the player that the page of a prebuilt video asks for before its first picture, with
- * the size of each one with gzip. A name has no hash, and the page itself has the empty name (prebuilt.spec.ts). */
+ * the size of each one with gzip. A name has no hash (prebuilt.spec.ts). */
 export const FIRST_LOAD: Readonly<Record<string, number>> = {
-  "": 8153,
+  "offline-site/": 8153,
   "aula-npm/assets/app.css": 36_637,
   "aula-npm/assets/asset-cache.js": 13_301,
   "aula-npm/assets/bitmap-worker.js": 275,

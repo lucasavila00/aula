@@ -1,6 +1,6 @@
 //! What a stranger can read. A stranger is a request with no sign-in. It can open the home page.
 //!
-//! Each published video has a link id of 128 random bits, from its code (`link_ids`). In a public project, the link id
+//! Each published video has a link id of 128 random bits, from `aula.json` (`link_ids`). In a public project, the link id
 //! opens the one video for a stranger too. A listed project also opens its own page and the pages of its playlists,
 //! which have the links of the videos.
 //!

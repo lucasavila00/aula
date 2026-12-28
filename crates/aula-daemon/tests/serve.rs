@@ -98,7 +98,10 @@ impl Served {
         fs::write(&program, "").expect("a file");
         symlink(typescript(), folder.join("typescript")).expect("a link");
         for (name, text) in [
-            ("aula.json", r#"{ "entry": "./index.ts", "theme": "./index.ts", "language": "en" }"#),
+            (
+                "aula.json",
+                r#"{ "theme": "./index.ts", "language": "en", "title": "All", "playlists": [{ "id": "all", "title": "All", "videos": [{ "id": "v", "title": "V", "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": [] }] }] }"#,
+            ),
             ("index.ts", "export default {};\n"),
         ] {
             fs::write(folder.join(name), text).expect("a file");

@@ -214,7 +214,7 @@ function sameFlat(x: Flat, y: Flat): boolean {
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 60_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
-  // The videos of fixtures/index.ts.
+  // The videos of fixtures/aula.json.
   const loaded = await loadFixtures(capabilities, path.join(ROOT, "fixtures"));
   const videos = loaded.videos;
   expect(videos.length).toBeGreaterThan(0);

@@ -20,7 +20,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use url::Url;
 
-use super::support::{BUILT, SOON, processes, until, video};
+use super::support::{BUILT, SOON, processes, until, video_theme};
 use super::{ANA, Install, Limits, git_settings, limits};
 use crate::pages::tests::ana;
 
@@ -175,9 +175,9 @@ async fn a_killed_server_loses_no_build() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
     // One place and three builds. The first one has no end, and the others fail at once.
-    let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
+    let theme = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(SLOW)).unwrap();
     let first = install.push().await;
-    install.fakes.files.insert("index.ts".to_owned(), index);
+    install.fakes.files.insert("video-theme.ts".to_owned(), theme);
     install.narrator("aula/dora-pt");
     let second = install.push().await;
     install.fakes.files.insert("more.txt".to_owned(), String::new());
@@ -247,9 +247,9 @@ async fn a_killed_server_loses_no_build() {
 async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
     let mut install = Install::new(3).await;
     install.stop_queue().await;
-    let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
+    let theme = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(SLOW)).unwrap();
     let first = install.push().await;
-    install.fakes.files.insert("index.ts".to_owned(), index);
+    install.fakes.files.insert("video-theme.ts".to_owned(), theme);
     let second = install.push().await;
     for n in 1..=3 {
         let other = install.other_server();
@@ -385,7 +385,7 @@ async fn a_person_stops_and_retries_a_build() {
     // The person has four builds in the hour.
     let mut install = Install::new(4).await;
     install.sign_in().await;
-    let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
+    let theme = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(SLOW)).unwrap();
     let slow = install.push().await;
     install.runs(&slow, 1).await;
     install.fakes.files.insert("more.txt".to_owned(), String::new());
@@ -411,7 +411,7 @@ async fn a_person_stops_and_retries_a_build() {
     assert!(list["content"][0]["text"].as_str().unwrap().contains(says), "{list}");
 
     // It fails at once.
-    install.fakes.files.insert("index.ts".to_owned(), index);
+    install.fakes.files.insert("video-theme.ts".to_owned(), theme);
     install.narrator("aula/dora-pt");
     let last = install.push().await;
 
@@ -496,7 +496,7 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     };
     hangs(&install).await;
     let of_export = processes(&install.work());
-    install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
+    install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(SLOW));
     let slow = install.push().await;
     let said = install.agent("stop", json!({ "run": file })).await;
     let title = "MP4 of The first video, One, Zoey, 1080p, 60 fps";

@@ -100,7 +100,6 @@ s.play(ana.animate.shift([3, 0]));
 
 ```ts
 export default AulaVideo({
-  id: "inside-the-rust-engine",
   title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme: { picture: { bodyFont: "Inter" } },
@@ -116,11 +115,7 @@ import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 ```
 
-- `id` names the video in the commands and in the URL of a site. It is unique in the project. aula never makes or changes it, and has no redirect. The video module is `<id>/index.ts`, in the folder named by `id` ([Project layout](./cli.md#project-layout)).
-- `linkId` is the link of the video on aula-cloud, for example `linkId: "3q2-7wAAECk0NTY3ODkxMg"`. It is required when `aula.json` has `cloud`. It is 22 random characters:
-  - Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
-  - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
-  - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
+- The `id` of the video and the path of its module are in `aula.json` ([The project file](./cli.md#the-project-file)). The video module is `<id>/index.ts`, in the folder named by the `id` ([Project layout](./cli.md#project-layout)).
 - `music` is required: `{ seed }` or `false`.
 - `theme` is optional: only what this video changes. The look of the kit comes from the project ([Themes](./kits.md#themes)).
 - `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: each command then loads it, also a command for another chapter (`chapter-static-import`).
@@ -141,12 +136,6 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 - A text names a family in `font`. A weight or italic with no face is an error. `slant: m.OBLIQUE` is a faux italic. The built-in families have no italic face.
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
 - Check the licence of a font before you add it.
-
-## A playlist and a library: `AulaPlaylist`, `AulaLibrary`
-
-`AulaPlaylist({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, playlists, theme? })` lists its playlists, in order ([The order of the videos](./site.md#the-order-of-the-videos)).
-
-The parts of a theme and their order: [Themes](./kits.md#themes).
 
 ## Limits
 

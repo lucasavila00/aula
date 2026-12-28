@@ -184,7 +184,7 @@ mod tests {
         ];
         assert_eq!(
             llms_txt("My Course", &course(videos)),
-            "# My Course\n\n> Notice: Confidential — do not share\n\n- [Start Here](start-here/article/)\n- [Next](next/article/)\n"
+            "# My Course\n\n> Notice: Confidential — do not share\n\n## Basics\n\n- [Start Here](start-here/article/)\n- [Next](next/article/)\n"
         );
     }
 
@@ -197,7 +197,7 @@ mod tests {
         ];
         assert_eq!(
             llms_txt("My Course", &course(videos)),
-            "# My Course\n\n- [Start Here](start-here/article/): Notice: Confidential — do not share\n- [Next](next/article/)\n- [Third](third/article/): Notice: Draft \\*1\\*\n"
+            "# My Course\n\n## Basics\n\n- [Start Here](start-here/article/): Notice: Confidential — do not share\n- [Next](next/article/)\n- [Third](third/article/): Notice: Draft \\*1\\*\n"
         );
     }
 
