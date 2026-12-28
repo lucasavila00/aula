@@ -168,10 +168,6 @@ impl Checking {
         };
         // An error of the save comes after those of the checks.
         let ran = both(check, async { Ok(save.await) }).await;
-        // After an error, the requests that run end, and their speech is stored.
-        if let Some(server) = &server {
-            server.quiet().await;
-        }
         let (checked, saved) = ran?;
         self.print(texts.printed());
         match saved {

@@ -2,12 +2,14 @@
 // machine in place of an aula-cloud install and of its speech server.
 import * as fs from "node:fs/promises";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { expect, test } from "vitest";
 
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
+import { AULA } from "../program.ts";
 import { buildCloud, type Cloud, startCloud } from "./cloud.ts";
-import { aula, NO_PROGRAMS, projectIn, startAula, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, projectIn, startAula, temporary, temporaryIn } from "./run.ts";
 
 /** An address that is not on this machine: only the server, as a proxy, answers for it. */
 const PROXIED = "http://cloud.test";
@@ -116,10 +118,10 @@ async function spokenBy(voice: string) {
       return startAula(args, { cwd: made.cwd, env, text: "spoke 0/" });
     },
     /** The end of a build, and the requests that the speech server got. */
-    build: async () => {
+    build: async (program: string) => {
       await fs.rm(out, { recursive: true, force: true });
       server.taken();
-      const { code, stderr, json } = await buildCloud(server, { ...made, cache });
+      const { code, stderr, json } = await buildCloud(server, { ...made, cache, program });
       const asked = server.taken().filter((request) => !request.includes("/aula-cdn/"));
       return { code, stderr, result: json?.result, asked };
     },
@@ -135,7 +137,7 @@ test(
   },
   async () => {
     await using made = await spokenBy("acme/nobody");
-    const { stderr, ...end } = await made.build();
+    const { stderr, ...end } = await made.build(AULA);
     expect(end).toEqual({ code: 0, result: "failed", asked: ["GET /voices  "] });
     expect(stderr).toContain("give one of these voices: aula/george, acme/maeve");
   },
@@ -160,7 +162,7 @@ test.each<{ answer: Cloud["answers"][number]; result: string; error: RegExp }>([
   async ({ answer, result, error }) => {
     await using made = await spokenBy(SERVER_VOICE);
     made.server.answers = all(answer);
-    const end = await made.build();
+    const end = await made.build(AULA);
     expect(end).toMatchObject({ code: 0, result });
     expect(end.stderr).toMatch(error);
   },
@@ -175,7 +177,7 @@ test(
       [429, { "Retry-After": "1" }, "busy"],
       [202, { "Retry-After": "1" }, "the sentence waits"],
     ];
-    const built = await made.build();
+    const built = await made.build(AULA);
     expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
     const [list, ...asked] = built.asked;
     expect(list).toBe("GET /voices  ");
@@ -183,30 +185,80 @@ test(
       expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
     expect(asked.length).toBe(new Set(asked).size + 2);
     // The cache has each sentence, so the server only gives its list.
-    expect((await made.build()).asked).toEqual(["GET /voices  "]);
+    expect((await made.build(AULA)).asked).toEqual(["GET /voices  "]);
   },
 );
+
+/** The program at another path, for one test. Its check of the types starts only when the file `go` is there. */
+async function withLateTypes() {
+  const own = path.dirname(AULA);
+  // A hard link needs the same disk.
+  const folder = await temporaryIn(own);
+  const go = folder.at("go");
+  await fs.mkdir(folder.at("typescript"));
+  // The end of the test ends the wait too.
+  const wait = `while [ -d "${folder.at()}" ] && [ ! -e "${go}" ]; do /bin/sleep 0.01; done`;
+  const script = `#!/bin/sh\n${wait}\nexec "${path.join(own, "typescript/tsc")}" "$@"\n`;
+  await fs.writeFile(folder.at("typescript/tsc"), script, { mode: 0o755 });
+  await fs.link(AULA, folder.at("aula"));
+  return { program: folder.at("aula"), go, [Symbol.asyncDispose]: () => folder[Symbol.asyncDispose]() };
+}
+
+/** A project of `spokenBy` whose chapter has an error. */
+async function wrongChapter() {
+  const made = await spokenBy(SERVER_VOICE);
+  const chapter = path.join(made.cwd, "a-bank-in-two-columns.ts");
+  const right = await fs.readFile(chapter, "utf8");
+  return {
+    ...made,
+    chapter,
+    right,
+    /** Corrects the chapter after the build `failed`: the next build asks for none of the sentences of that build. */
+    asksOnce: async (failed: Awaited<ReturnType<typeof made.build>>) => {
+      const [list, ...asked] = failed.asked;
+      expect(list).toBe("GET /voices  ");
+      expect(asked.length).toBeGreaterThan(0);
+      await fs.writeFile(chapter, right);
+      const built = await made.build(AULA);
+      expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
+      expect(built.asked.filter((request) => asked.includes(request))).toEqual([]);
+    },
+  };
+}
 
 test(
   "a build with an error in a drawing fails, and the next build asks for none of its sentences again",
   { tags: ["program"], timeout: 20_000 },
   async () => {
-    await using made = await spokenBy(SERVER_VOICE);
-    const chapter = path.join(made.cwd, "a-bank-in-two-columns.ts");
-    const right = await fs.readFile(chapter, "utf8");
+    await using made = await wrongChapter();
     const broken = await projectIn(path.join(made.cwd, "../undrawable"), "undrawable");
     await fs.copyFile(path.join(broken, "photo.png"), path.join(made.cwd, "photo.png"));
-    await fs.copyFile(path.join(broken, "a-bank-in-two-columns.ts"), chapter);
-    const failed = await made.build();
+    await fs.copyFile(path.join(broken, "a-bank-in-two-columns.ts"), made.chapter);
+    const failed = await made.build(AULA);
     expect(failed).toMatchObject({ code: 0, result: "failed" });
-    const [list, ...asked] = failed.asked;
-    expect(list).toBe("GET /voices  ");
-    expect(asked.length).toBeGreaterThan(0);
-    await fs.writeFile(chapter, right);
-    await fs.rm(path.join(made.cwd, "photo.png"));
-    const built = await made.build();
-    expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
-    expect(built.asked.filter((request) => asked.includes(request))).toEqual([]);
+    await made.asksOnce(failed);
+  },
+);
+
+test(
+  "a build with an error in a type stores the speech that it asked for, and the next build does not ask again",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await wrongChapter();
+    await using late = await withLateTypes();
+    await fs.writeFile(made.chapter, `${made.right}\nexport const wrong: string = 1;\n`);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    made.server.speaks = promise;
+    const build = made.build(late.program);
+    // The error comes while the requests run.
+    await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
+    await fs.writeFile(late.go, "");
+    await setTimeout(1000);
+    resolve();
+    const failed = await build;
+    expect(failed).toMatchObject({ code: 0, result: "failed" });
+    expect(failed.stderr).toContain("error[TS2322]");
+    await made.asksOnce(failed);
   },
 );
 

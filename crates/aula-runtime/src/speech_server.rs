@@ -2,6 +2,7 @@
 //! file. It speaks each voice that is not one of aula. Only native code asks it, with a client of its own: the code of a
 //! project gets no address and no answer. The path of its URL can be a secret, so no text has it.
 
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -33,13 +34,29 @@ pub struct SpeechServer {
     /// The part of `url` that can be a secret: its path.
     secret: String,
     client: Client,
-    turns: Arc<Semaphore>,
-    /// The number of turns.
-    at_once: u32,
+    turns: Arc<Turns>,
 }
 
 /// The turn of a sentence. It has it until its speech is saved.
 pub type Turn = OwnedSemaphorePermit;
+
+/// The turns of the sentences of a run.
+pub struct Turns {
+    free: Arc<Semaphore>,
+    at_once: u32,
+}
+
+impl Turns {
+    pub fn new(at_once: NonZeroU32) -> Self {
+        let at_once = at_once.get();
+        Self { free: Arc::new(Semaphore::new(at_once as usize)), at_once }
+    }
+
+    /// Waits until no sentence has a turn.
+    pub async fn quiet(&self) {
+        let _ = self.free.acquire_many(self.at_once).await;
+    }
+}
 
 /// The answer to the request for a sound.
 pub enum Answer {
@@ -89,22 +106,16 @@ impl SpeechServer {
         let client = first.ask(move |scope| {
             let State { host, files, outside, own, .. } = State::of(scope);
             let client = outside.client(&mut **host, &**files)?.only(may_fetch)?;
-            Ok::<_, Failure>((client, own.speech_requests_at_once.get()))
+            Ok::<_, Failure>((client, Arc::clone(&own.turns)))
         });
-        let (client, at_once) = client.await?;
-        let turns = Arc::new(Semaphore::new(at_once as usize));
-        Ok(Self { url, secret, client, turns, at_once })
+        let (client, turns) = client.await?;
+        Ok(Self { url, secret, client, turns })
     }
 
     /// Waits for a turn. The sentences get one in the order in which they wait.
     pub async fn turn(&self) -> Result<Turn, Failed> {
-        let turn = Arc::clone(&self.turns).acquire_owned().await;
+        let turn = Arc::clone(&self.turns.free).acquire_owned().await;
         turn.map_err(|error| Failed::Isolate(error.to_string()))
-    }
-
-    /// Waits until no sentence has a turn.
-    pub async fn quiet(&self) {
-        let _ = self.turns.acquire_many(self.at_once).await;
     }
 
     /// `text` with no secret: an error of the network and a page of a server can have the URL.

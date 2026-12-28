@@ -309,8 +309,8 @@
 //! | An error of a piece | No piece after it starts. The pieces before it end. The command shows the first error in the order of the project, so it is the same in each run. |
 //! | An error of a check | The other checks go on to their end, and the command shows all their errors. The speech and the save stop then. |
 //! | A chapter that cannot be drawn on its speech | The other chapters of its voice go on. The command shows the errors of all of them. |
-//! | An error of a check, or of a sentence of the speech server | The requests that run end, and their speech is saved. |
-//! | The end of the run: a stop, a limit, wrong types | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
+//! | Each end of the run but a stop: an error of a check or of a sentence, wrong types, a limit of the code | No new request to the speech server starts. The requests that run end, and their speech is saved. Then the command shows its errors. |
+//! | A stop, wrong types, a limit of the code | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
 //! | A panic in a piece | It is the error of that piece. |
 //!
 //! `src/peaks.rs` measures the largest memory of each kind of work in a new process. It fails when an estimate is under it, or
