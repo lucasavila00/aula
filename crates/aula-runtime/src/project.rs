@@ -81,11 +81,14 @@ impl Project {
         in_tree.then(|| self.declared.name(&self.cwd, path))?
     }
 
-    /// The path on the disk of the picture or the clip with this name in the messages.
+    /// The path in the tree of the picture or the clip with this name in the messages. `None`: no import loaded it.
+    pub fn asset(&self, name: &str) -> Option<String> {
+        self.loader.assets().into_iter().find(|path| self.name(path).as_deref() == Some(name))
+    }
+
+    /// The path on the disk of the file of `asset`.
     pub fn file(&self, name: &str) -> Result<String, Failure> {
-        let mut assets = self.loader.assets().into_iter();
-        let found = assets.find(|path| self.name(path).as_deref() == Some(name));
-        let at = found.and_then(|path| self.loader.asset(&path));
+        let at = self.asset(name).and_then(|path| self.loader.asset(&path));
         at.map(|at| at.to_string_lossy().into_owned())
             .ok_or_else(|| format!("no import loaded {name}").into())
     }
@@ -141,6 +144,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, project, "load", load);
     method(scope, project, "name", name);
     method(scope, project, "place", place);
+    method(scope, project, "moduleOf", module_of);
     method(scope, project, "exists", exists);
     method(scope, project, "mediaSize", media_size);
     method(scope, project, "readMedia", read_media);
@@ -183,6 +187,14 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         (path, line, col)
     });
     answer(scope, given, &place);
+}
+
+/// `project.moduleOf(exports)`: the file of the module with these exports, when an `import()` loaded it, or null.
+fn module_of(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+    match modules::module_of(scope, args.get(0)) {
+        Some(path) => given.set(string(scope, &path).into()),
+        None => given.set_null(),
+    }
 }
 
 /// `project.exists(path)`: whether the project has the file `path`, from the folder of its `aula.json`.

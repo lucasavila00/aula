@@ -50,7 +50,7 @@ const picture = m.Image(photo, { height: 3 });
 | `import-form` | An import with the wrong `with`, an import of a name from JSON or from a picture, a clip, a sound or a font, an import of a value from a file of types (`.d.ts`), or `require()` ([What an import finds](./runtime.md#what-an-import-finds)). |
 | `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules` or that does not give the file, a module of Node, an import of a name that the module does not export, or a CommonJS module. |
 | `asset-path` | A value that is not an imported file, for example a string. |
-| `asset-not-imported` | `aula build-cloud`: a chapter shows a file that no import of the chapter, its video or its theme reaches. |
+| `asset-not-imported` | `aula build-cloud`: a chapter plays a clip that no import of the chapter, its video or its theme reaches. |
 | `asset-kind` | The wrong kind for the call. |
 | `asset-missing` | The file is gone since the import. |
 | `asset-file` | The file is too large, or aula refuses its content. |
@@ -124,7 +124,7 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
   - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 - `music` is required: `{ seed }` or `false`.
 - `theme` is optional: only what this video changes. The look of the kit comes from the project ([Themes](./kits.md#themes)).
-- `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
+- `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: each command then loads it, also a command for another chapter (`chapter-static-import`).
 - `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - Each chapter `id` is unique in the video.

@@ -5,7 +5,7 @@ import type { Capability } from "@beff/diy";
 import type { CoreModule, Highlight } from "aula-engine";
 
 /** The open project. A path is from the root of the tree, which has the folder of the project. */
-interface Project {
+export interface Project {
   /** Imports the entry: the exports of the entry module and of the theme module of `aula.json` (`entryVideos`). An import
    * reads its file: a module that nothing imports is never read. */
   readonly load: () => Promise<unknown>;
@@ -18,6 +18,8 @@ interface Project {
     line: number,
     column: number,
   ) => readonly [file: string, line: number, column: number] | null | undefined;
+  /** The file of the module whose exports are `exports`, when an `import()` loaded it. Null for another value. */
+  readonly moduleOf: (exports: unknown) => string | null | undefined;
   /** Whether the project has the file `path`, from the folder of its `aula.json`. */
   readonly exists: (path: string) => boolean;
   /** The size of the picture, the clip or the font `path`, or null when no import of the run loaded it. */

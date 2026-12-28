@@ -19,7 +19,7 @@ pub struct Node {
     /// What V8 gets, or the error of the file. An error with no place is one of the import.
     pub module: Result<Converted, Diagnostic>,
     /// The text that `module` comes from. A picture, a clip and a font have none, and so has a file that cannot be read.
-    text: Option<String>,
+    pub text: Option<String>,
     /// The imports in its text, in their order, also those of types.
     pub imports: Vec<Import>,
 }
@@ -152,7 +152,7 @@ impl LazyGraph {
 }
 
 /// The SHA-256 of a file.
-pub type Hash = [u8; 32];
+type Hash = [u8; 32];
 
 /// All the files that the entry and the theme of a project can reach, each with its hash. Only this graph says which files
 /// a step can reach: a `LazyGraph` does not know all of them.
@@ -164,7 +164,7 @@ pub struct FullGraph {
 
 /// The modules that the files of a step of a chapter come from.
 pub struct Modules<'a> {
-    /// That of the chapter.
+    /// That of the chapter: that of the video when the video itself makes the chapter.
     pub chapter: &'a str,
     /// That of the video.
     pub video: &'a str,

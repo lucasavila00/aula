@@ -53,7 +53,7 @@ pub struct ThumbnailDrawn {
     pub diagnostics: Vec<Diagnostic>,
     /// The name of each picture of the scene.
     pub pictures: Vec<String>,
-    /// The module that has its `AulaThumbnail` call, from the root of the tree of the modules.
+    /// The module that its `import()` gave, from the root of the tree of the modules.
     #[ts(optional = nullable)]
     pub module: Option<String>,
 }
@@ -194,9 +194,8 @@ pub struct LoadedVideo {
     pub names: Vec<String>,
     /// The ambient motion of each chapter, the title card first.
     pub ambient_motions: Vec<String>,
-    /// The place of the `AulaChapter` call of each chapter that loaded, from the root of the tree of the modules.
-    #[ts(type = "Array<Location>")]
-    pub chapters: Vec<Location>,
+    /// Each chapter that loaded.
+    pub chapters: Vec<LoadedChapter>,
     /// Its written text with no chapter.
     #[ts(type = "VideoText")]
     pub text: VideoText,
@@ -215,6 +214,17 @@ impl LoadedVideo {
     pub fn last_chapter(&self) -> u32 {
         self.names.len().saturating_sub(1) as u32
     }
+}
+
+/// Where a loaded chapter comes from. Each path is from the root of the tree of the modules.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct LoadedChapter {
+    /// The place of its `AulaChapter` call. It is in another module than `module` when a function of that one has the call.
+    #[ts(type = "Location")]
+    pub place: Location,
+    /// The module that its `import()` gave. None when the video gave something else than the exports of a module.
+    #[ts(optional = nullable)]
+    pub module: Option<String>,
 }
 
 /// The findings of the rules.

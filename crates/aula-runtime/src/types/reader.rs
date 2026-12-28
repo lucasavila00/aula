@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use crate::load::Node;
 use crate::{Files, Kind};
 
 const PACKAGES: &str = "node_modules";
@@ -23,6 +24,8 @@ pub struct Reader {
     folder: PathBuf,
     /// The folders of the packages that are links.
     linked: Vec<PathBuf>,
+    /// The files that the run read, by their paths: `tsc` gets the text that runs, also when a file changed after its read.
+    read: HashMap<PathBuf, Arc<Node>>,
     /// What is at each path that `tsc` asked for.
     kinds: HashMap<PathBuf, Option<Kind>>,
 }
@@ -34,7 +37,8 @@ impl Reader {
         written: Vec<(PathBuf, String)>,
         folder: PathBuf,
     ) -> Self {
-        Self { files, language, written, folder, linked: Vec::new(), kinds: HashMap::new() }
+        let (read, kinds) = (HashMap::new(), HashMap::new());
+        Self { files, language, written, folder, linked: Vec::new(), read, kinds }
     }
 
     pub fn language(&self) -> &Path {
@@ -80,7 +84,8 @@ impl Reader {
         if self.kind(path) != Some(Kind::File) {
             return None;
         }
-        if let Some(text) = self.written(path) {
+        let read = || self.read.get(path)?.text.as_ref();
+        if let Some(text) = self.written(path).or_else(read) {
             return Some(text.clone());
         }
         let bytes = if path.starts_with(&self.language) {
@@ -89,6 +94,11 @@ impl Reader {
             self.files.read(path).ok()?
         };
         Some(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// The run read the file `path`.
+    pub fn has_read(&mut self, path: PathBuf, node: Arc<Node>) {
+        self.read.insert(path, node);
     }
 
     /// The check reads the files of the package in the folder `package`, a path with no link in it.

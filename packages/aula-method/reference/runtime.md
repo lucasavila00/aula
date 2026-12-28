@@ -63,7 +63,7 @@ const parts = {
 
 A package shares code for aula between projects, for example a kit. Its files have the same rules as those of the project: only ES modules, and nothing from a browser or from Node. When a package is not made for aula, write the code that you need in the project.
 
-aula finds the files with [oxc_resolver](https://github.com/oxc-project/oxc-resolver), by the [rules of Node](https://nodejs.org/api/esm.html#resolution-algorithm-specification) for ES modules. The check of the types uses the same files, or the types that the package names for them.
+aula finds the files with [oxc_resolver](https://github.com/oxc-project/oxc-resolver), by the [rules of Node](https://nodejs.org/api/esm.html#resolution-algorithm-specification) for ES modules. The check of the types uses the same files, or the types that the package names for them. A package that is a link to a folder of the project gives the files of that folder: `import "our-kit"` and `import "./our-kit/index.ts"` load one module.
 
 | Option of `oxc_resolver` | Value |
 | --- | --- |

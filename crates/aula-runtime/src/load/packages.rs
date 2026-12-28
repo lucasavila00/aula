@@ -8,7 +8,8 @@
 //! | The extensions that an import can leave out | None |
 //!
 //! A package can be a link to a folder at any place, and Node loads one file for all the links to it. So each package has
-//! one name in the tree, `…/node_modules/<name>`, whatever import finds it.
+//! one folder in the tree, whatever import finds it: `…/node_modules/<name>`, or its own path when it is a folder of the
+//! project.
 
 use std::collections::HashMap;
 use std::io;
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use aula_diagnostic::Diagnostic;
-use aula_site::modules::{is_relative, outside_file, package_of};
+use aula_site::modules::{in_folder, is_relative, join, outside_file, package_of};
 use oxc_resolver::{FileMetadata, FileSystem, ResolveError, ResolveOptions, ResolverGeneric};
 use serde_json::Value;
 
@@ -79,12 +80,14 @@ pub struct Packages {
     files: Arc<dyn Files>,
     /// The root of the tree, with no link in it.
     root: PathBuf,
+    /// The folder of `aula.json`, from the root.
+    project: String,
     resolver: ResolverGeneric<Disk>,
     folders: Mutex<Folders>,
 }
 
 impl Packages {
-    pub fn new(files: Arc<dyn Files>, root: &str) -> Self {
+    pub fn new(files: Arc<dyn Files>, root: &str, project: &str) -> Self {
         let names = |all: &[&str]| all.iter().map(|&one| one.to_owned()).collect();
         let options = ResolveOptions {
             condition_names: names(&["import"]),
@@ -99,6 +102,7 @@ impl Packages {
         let root = Path::new(root);
         Self {
             root: files.real(root).unwrap_or_else(|_| root.to_owned()),
+            project: project.to_owned(),
             resolver: ResolverGeneric::new_with_file_system(Disk(Arc::clone(&files)), options),
             files,
             folders: Mutex::default(),
@@ -179,21 +183,27 @@ impl Packages {
         };
         let on_disk = self.files.real(Path::new(folder)).ok()?;
         let inside = real.strip_prefix(&on_disk).unwrap_or(Path::new(inside)).to_str()?;
-        Some(format!("{}/{inside}", self.folder_in_tree(folder, on_disk)?))
+        Some(join(&self.folder_in_tree(folder, on_disk)?, inside))
     }
 
     /// The folder in the tree of the package `on_disk`, which an import found at `folder`: its path from the root when it is
-    /// in a `node_modules` there, and else `node_modules/<name>`. Another package can have that name, for example another
-    /// version: the folder is then `node_modules/.2/node_modules/<name>`.
+    /// in the project or in a `node_modules` there. Else it is the end of its path, from the first `node_modules`, or
+    /// `node_modules/<name>` when it is in none. Another package can have that name: the folder is then
+    /// `node_modules/.2/node_modules/<name>`.
     fn folder_in_tree(&self, folder: &str, on_disk: PathBuf) -> Option<String> {
         let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(known) = folders.in_tree.get(&on_disk) {
             return Some(known.clone());
         }
         let below = on_disk.strip_prefix(&self.root).ok().and_then(Path::to_str);
-        let first = match below.filter(|path| package_folder(path).is_some()) {
+        let own = |path: &str| in_folder(&self.project, &join(path, "package.json"));
+        let first = match below.filter(|path| own(path) || package_folder(path).is_some()) {
             Some(path) => path.to_owned(),
-            None => format!("{PACKAGES}/{}", name_in(folder)),
+            None => {
+                let parts = on_disk.iter().skip_while(|part| *part != PACKAGES);
+                let end = parts.collect::<PathBuf>().to_str()?.to_owned();
+                if end.is_empty() { format!("{PACKAGES}/{}", name_in(folder)) } else { end }
+            }
         };
         let mut name = first.clone();
         let mut next = 2;

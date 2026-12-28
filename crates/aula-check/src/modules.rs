@@ -18,8 +18,17 @@ pub struct PlacedVideo {
     pub id: String,
     /// The place of its `AulaVideo` call.
     pub place: Location,
-    /// The place of the `AulaChapter` call of each chapter that loaded.
-    pub chapters: Vec<Location>,
+    /// Each chapter that loaded.
+    pub chapters: Vec<PlacedChapter>,
+}
+
+/// A loaded chapter of a video, with paths from the root of the tree of the modules.
+#[derive(Clone, Debug)]
+pub struct PlacedChapter {
+    /// Its module.
+    pub module: String,
+    /// The place of its `AulaChapter` call.
+    pub place: Location,
 }
 
 /// The project of a run, for its facts. A path is from the root of the tree.
@@ -75,8 +84,8 @@ pub struct ProjectImport {
     pub place: Location,
 }
 
-/// A video of the project: its id, its module at its `AulaVideo` call, and each chapter module at its `AulaChapter`
-/// call. With `--video <id>`, each other video has no chapters here.
+/// A video of the project: its id, its module at its `AulaVideo` call, and each chapter module, with the place of its
+/// `AulaChapter` call. With `--video <id>`, each other video has no chapters here.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ProjectVideo {
     /// The id.
@@ -111,8 +120,8 @@ pub struct ProjectFacts {
 }
 
 /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter that is one of `modules`, those that
-/// load with the entry, or with a part that is not a chapter (a thumbnail). The page imports the entry to list the videos,
-/// so a chapter must load only when it plays.
+/// load with the entry, or with a part that is not a chapter (a thumbnail). Each command loads the entry,
+/// and a chapter must load only for a command that needs it.
 #[must_use]
 pub fn static_chapters(modules: &[ModuleImports], videos: &[PlacedVideo]) -> Vec<Vec<Diagnostic>> {
     let loaded: HashSet<&str> = modules.iter().map(|one| one.module.as_str()).collect();
@@ -122,8 +131,8 @@ pub fn static_chapters(modules: &[ModuleImports], videos: &[PlacedVideo]) -> Vec
             video
                 .chapters
                 .iter()
-                .filter(|place| loaded.contains(place.file.as_str()))
-                .map(|place| static_chapter(modules, video, place))
+                .filter(|chapter| loaded.contains(chapter.module.as_str()))
+                .map(|chapter| static_chapter(modules, video, chapter))
                 .collect()
         })
         .collect()
@@ -196,7 +205,7 @@ pub fn project_facts(
                 chapters: video
                     .chapters
                     .iter()
-                    .map(|place| ProjectModule { path: path(&place.file), place: named(place) })
+                    .map(|one| ProjectModule { path: path(&one.module), place: named(&one.place) })
                     .collect(),
             })
             .collect(),
@@ -204,12 +213,16 @@ pub fn project_facts(
     }
 }
 
-/// The error `chapter-static-import` of the chapter at `place`: a module that loads with the
+/// The error `chapter-static-import` of `chapter`: a module that loads with the
 /// entry imports it with an `import` statement.
-fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Location) -> Diagnostic {
+fn static_chapter(
+    modules: &[ModuleImports],
+    video: &PlacedVideo,
+    PlacedChapter { module, place }: &PlacedChapter,
+) -> Diagnostic {
     let importers: Vec<&str> = modules
         .iter()
-        .filter(|m| m.imports.iter().any(|imported| imported.module == place.file))
+        .filter(|m| m.imports.iter().any(|imported| imported.module == *module))
         .map(|m| m.module.as_str())
         .collect();
     let by = if importers.is_empty() {
@@ -219,13 +232,13 @@ fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Locati
     };
     Diagnostic::error(format!(
         "video {}: the chapter module {} loads with the entry of the site: {by} imports it",
-        video.id, place.file
+        video.id, module
     ))
     .code("chapter-static-import")
     .at(place.clone())
     .hint(format!(
         "write chapters: [() => import(\"{}\")], and import the chapter nowhere else",
-        relative_to(&video.place.file, &place.file)
+        relative_to(&video.place.file, module)
     ))
 }
 

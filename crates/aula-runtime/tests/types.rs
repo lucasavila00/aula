@@ -270,6 +270,30 @@ fn the_check_finds_the_file_that_the_program_loads() {
     assert_eq!(ran, (Ok(1), RAN.to_owned()));
 }
 
+#[test]
+fn an_import_with_an_error_does_not_hide_one_of_another_file() {
+    let index = "import { a } from \"./a.ts\";\nimport type { b } from \"./b.ts\";\nexport const both: (string | typeof b)[] = [a];\n";
+    let a = "import data from \"./data.json\" with { type: \"json\" };\nexport const a: string = data.side;\n";
+    let b = "import data from \"./data.json\";\nexport const b = data;\n";
+    let data = "{ \"side\": 1 }";
+    let files = [("index.ts", index), ("a.ts", a), ("b.ts", b), ("data.json", data)];
+    let ran = run(&project("same-import", &files), "await entry()", Disk::default());
+    assert_eq!(ran, (Ok(1), "TS2322 a.ts:2, import-form b.ts:1".to_owned()));
+}
+
+#[test]
+fn each_way_to_import_a_type_checks_its_file() {
+    let side = "export type Side = number;\nexport const text: string = 1;\n";
+    for index in [
+        "import type { Side } from \"./side.ts\";\nexport const side: Side = 1;\n",
+        "export const side: import(\"./side.ts\").Side = 1;\n",
+    ] {
+        let folder = project("import-type", &[("index.ts", index), ("side.ts", side)]);
+        let ran = run(&folder, "await entry()", Disk::default());
+        assert_eq!(ran, (Ok(1), "TS2322 side.ts:2".to_owned()));
+    }
+}
+
 /// Imports that do not load a file when the code runs, one in each line of a module: the import, and the whole text of
 /// its error, or `""`. The one error is that of aula, and not one of
 /// TypeScript. A fix prints only with the first error that has it.
@@ -341,7 +365,7 @@ const NOT_RUN: &[(&str, &str)] = &[
 #[test]
 fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
     let index: String = NOT_RUN.iter().map(|(import, _)| format!("{import};\n")).collect();
-    let index = format!("{index}export const right: A3 = {{ side: 1 }};\n");
+    let index = format!("{index}export const right: typeof A3 = {{ side: 1 }};\n");
     let a = "export type A1 = 1;\nexport default 1;\n";
     let files = [("index.ts", &*index), ("a.ts", a), ("clip.mp4", ""), ("style.css", "")];
     let folder = project("not-run", &files);
@@ -478,7 +502,8 @@ const GOOD: [(&str, &str); 3] =
 const WRONG_KIT: &str = "export const side = \"a\";\n";
 const IN_INDEX: &str = "TS2362 index.ts:2";
 
-/// The files of a project, in memory, and those that a run read. It has no link.
+/// The files of a project, in memory, and those that a run read. It has no link. A run reads each file of code one time, so
+/// the code that runs is the code that the check gets.
 struct Memory {
     files: BTreeMap<PathBuf, String>,
     folders: BTreeSet<PathBuf>,
@@ -493,7 +518,8 @@ impl Files for Memory {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let text = self.files.get(path).ok_or(io::ErrorKind::NotFound)?;
         let name = path.strip_prefix(PROJECT).expect("a file of the project").to_string_lossy();
-        self.read.lock().expect("no panic").insert(name.into_owned());
+        let first = self.read.lock().expect("no panic").insert(name.to_string());
+        assert!(first || name == "aula.json", "a second read of {name}");
         Ok(text.clone().into_bytes())
     }
     fn list(&self, _: &Path) -> io::Result<Vec<(String, Kind)>> {

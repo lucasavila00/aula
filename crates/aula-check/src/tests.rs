@@ -378,13 +378,15 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
                 frames: 1,
                 seconds: 1.0 / 60.0,
             }],
-            shown: vec![],
         }],
     };
     let bytes = SnapshotBytes {
         title_card: vec![1, 2, 3],
         thumbnail: vec![4, 5, 6],
-        chapters: vec![ChapterBytes { scene: vec![7, 8, 9], files: vec![[10; 32], [12; 32]] }],
+        chapters: vec![ChapterBytes {
+            scene: vec![7, 8, 9],
+            clips: vec![ClipHash { file: [10; 32], image: None }],
+        }],
     };
     (said, bytes)
 }
@@ -457,9 +459,9 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     assert_ne!(next_fingerprint, fingerprint);
     assert_ne!(next_picture, picture);
 
-    // The hash of a file changes the fingerprint and the picture hash, and no head nor item.
+    // The hash of a clip changes the fingerprint and the picture hash, and no head nor item.
     let mut file = base.clone();
-    file.1.chapters[0].files[0] = [9; 32];
+    file.1.chapters[0].clips[0].file = [9; 32];
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&file));
     assert_eq!((next_head, next_items), (head.clone(), items.clone()));
     assert_ne!(next_fingerprint, fingerprint);

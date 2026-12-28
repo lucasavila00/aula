@@ -5,7 +5,6 @@
 import {
   checkFonts,
   checkLexicon,
-  isAulaThumbnail,
   type LazyVideo,
   noticeText,
   projectFindings,
@@ -31,7 +30,6 @@ import {
   type Location,
   Problems,
   type ProjectStep,
-  propertyOf,
   type RuleFindings,
   type RulesStep,
   type RunStorageCapability,
@@ -50,7 +48,7 @@ import {
 } from "aula-project";
 
 import { projectHost } from "./bare/bag.ts";
-import type { ProjectCapability } from "./bare/host.ts";
+import type { Project, ProjectCapability } from "./bare/host.ts";
 import { type ChapterMade, chapterStep, sceneBytes } from "./chapter-work.ts";
 
 /** What a step gives in an isolate, or its errors. */
@@ -101,14 +99,18 @@ const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
 ];
 
 /** What a check reads of `project` besides its chapters. */
-function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
+function loadedData(project: ResolvedVideo, host: Host, moduleGiven: Project["moduleOf"]): LoadedVideo {
   const { theme, music } = project;
   return {
     title: project.title,
     storyboard: project.storyboard ?? "",
     names: chapterNames(project),
     ambientMotions: ["off", ...project.chapters.map((chapter) => chapter.ambientMotion ?? "off")],
-    chapters: project.chapters.flatMap((chapter, at) => (project.unloaded.has(at + 1) ? [] : [placeOf(chapter, host)])),
+    chapters: project.chapters.flatMap((chapter, at) =>
+      project.unloaded.has(at + 1)
+        ? []
+        : [{ place: placeOf(chapter, host), module: moduleGiven(project.modules[at]) }],
+    ),
     text: videoText(project, [], host),
     findings: ownFindings(project, host),
     look: {
@@ -183,7 +185,7 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     const errors = new Set<unknown>();
     return await Promise.all(
       (await Promise.all(loading)).map(async (project): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
-        const made = await settled(Promise.resolve().then(() => loadedData(project, host)));
+        const made = await settled(Promise.resolve().then(() => loadedData(project, host, capabilities.project.moduleOf)));
         if (made._tag === "Right") return made;
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(made.left)) return { _tag: "Left", left: [] };
@@ -199,8 +201,7 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     const scene = module._tag === "Left" ? module : thumbnailScene(each, module.right, host);
     if (scene._tag === "Left") return { value: { _tag: "Right", right: { diagnostics: scene.left, pictures: [] } } };
     const { pictures, bytes } = sceneBytes(scene.right);
-    const drawn = module._tag === "Right" ? propertyOf(module.right, "default") : null;
-    const file = isAulaThumbnail(drawn) ? placeOf(drawn, host).file : null;
+    const file = module._tag === "Right" ? capabilities.project.moduleOf(module.right) : null;
     return { value: { _tag: "Right", right: { diagnostics: [], pictures, module: file } }, bytes };
   };
 

@@ -30,7 +30,7 @@ use serde_json::json;
 use crate::Files;
 use crate::imports::{Attributes, How, Place, Written, imports, place_in};
 use form::{only_types, required, wrong_form};
-pub use graph::{FullGraph, Hash, Import, LazyGraph, Modules, Node};
+pub use graph::{FullGraph, Import, LazyGraph, Modules, Node};
 pub use tree::Named;
 use tree::{Tree, common_js};
 

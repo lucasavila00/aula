@@ -80,13 +80,12 @@ impl DeclaredProject {
     }
 
     /// The name of the module or the file `path` of the tree, as the messages show it from the working directory
-    /// `cwd`: `node_modules/<name>/…` for a file of a package. `None` for a file of aula.
+    /// `cwd`. Two files never have one name. `None` for a file of aula.
     #[must_use]
     pub fn name(&self, cwd: &str, path: &str) -> Option<String> {
         match package_file(path) {
             Some((package, _)) if package.starts_with("@beff/aula") => None,
-            Some((package, file)) => Some(format!("node_modules/{package}/{file}")),
-            None => Some(relative(cwd, &resolve(&self.tree_root, path))),
+            _ => Some(relative(cwd, &resolve(&self.tree_root, path))),
         }
     }
 }
@@ -231,7 +230,7 @@ mod tests {
         for (path, name) in [
             ("en/a.ts", Some("en/a.ts")),
             ("node_modules/kit/logo.svg", Some("node_modules/kit/logo.svg")),
-            ("en/node_modules/@a/kit/b/logo.svg", Some("node_modules/@a/kit/b/logo.svg")),
+            ("en/node_modules/@a/kit/b/logo.svg", Some("en/node_modules/@a/kit/b/logo.svg")),
             ("node_modules/@beff/aula/x.ts", None),
         ] {
             assert_eq!(project.name("/work/videos", path).as_deref(), name, "{path}");

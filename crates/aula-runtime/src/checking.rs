@@ -19,18 +19,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use aula_check::modules::{
-    PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
+    PlacedChapter, PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
 };
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
-    ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep,
-    RulesVideo, ThumbnailDrawn, ThumbnailStep,
+    ListedProject, ListedVideo, LoadStep, LoadedChapter, LoadedVideo, ProjectStep, RuleFindings,
+    RulesStep, RulesVideo, ThumbnailDrawn, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, VideoRun, run_targets, run_videos};
 use aula_check::text::timeline_text;
 use aula_check::types::{
-    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotChapter, SnapshotMusic, VideoOutcome,
+    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, SnapshotChapter, SnapshotMusic,
+    VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{BuildStep, Command, CommandName};
@@ -44,6 +45,7 @@ use aula_site::modules::TypesVideos;
 use aula_site::paths::resolve;
 use aula_site::project::ENTRY;
 use aula_site::stems;
+use aula_stage::timeline::Clip;
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 
@@ -54,7 +56,7 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
-use crate::load::{FullGraph, Hash, Modules};
+use crate::load::{FullGraph, Modules};
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
@@ -443,7 +445,12 @@ impl Checking {
     fn placed(&self, selected: &Selected, loaded: &[Loaded]) -> Vec<PlacedVideo> {
         let chapters = |id: &String| {
             let at = selected.ids.iter().position(|one| one == id)?;
-            Some(loaded.get(at)?.as_ref().ok()?.chapters.clone())
+            let loaded = loaded.get(at)?.as_ref().ok()?;
+            let chapter = |LoadedChapter { place, module }: &LoadedChapter| PlacedChapter {
+                module: module.as_ref().unwrap_or(&place.file).clone(),
+                place: place.clone(),
+            };
+            Some(loaded.chapters.iter().map(chapter).collect())
         };
         let placed = |video: &ListedVideo| PlacedVideo {
             id: video.id.clone(),
@@ -463,7 +470,7 @@ impl Checking {
     ) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let Project { cwd, declared, loader } = &*self.project;
         let chapters: HashSet<_> =
-            placed.iter().flat_map(|video| video.chapters.iter().map(|at| &at.file)).collect();
+            placed.iter().flat_map(|video| video.chapters.iter().map(|one| &one.module)).collect();
         let parts = loader.parts().into_iter().filter(|part| !chapters.contains(part));
         let with_entry = loader.graph.walk(parts.chain([ENTRY.to_owned()]), |_, one| one.loads());
         let modules = static_chapters(&loader.graph.statements(&with_entry), placed);
@@ -539,20 +546,21 @@ impl Checking {
         Ok(playlist)
     }
 
-    /// The hashes of the files that each chapter of the video `listed` shows. `said` has their paths, and `thumbnail` is the
-    /// module of the thumbnail.
-    fn shown(
+    /// The hashes of the clips of each chapter of the video `listed`. `said` has the clips, and `thumbnail` is the module of
+    /// the thumbnail.
+    fn clips(
         &self,
         project: &ListedProject,
         listed: &ListedVideo,
         loaded: &LoadedVideo,
         thumbnail: Option<&String>,
         said: &aula_check::types::SnapshotVideo,
-    ) -> Result<Vec<Vec<Hash>>, Failed> {
-        let chapters = loaded.chapters.iter().map(|place| &place.file);
-        let parts = chapters.clone().chain(thumbnail).cloned().collect();
+    ) -> Result<Vec<Vec<ClipHash>>, Failed> {
+        let chapters = loaded.chapters.iter().map(|chapter| chapter.module.as_ref());
+        let parts = chapters.clone().flatten().chain(thumbnail).cloned().collect();
         let videos = project.videos.iter().map(|video| video.module.clone()).collect();
-        let of = |(module, chapter): (&String, &SnapshotChapter)| {
+        let of = |(module, chapter): (Option<&String>, &SnapshotChapter)| {
+            let module = module.unwrap_or(&listed.module);
             let modules = Modules {
                 chapter: module,
                 video: &listed.module,
@@ -561,12 +569,16 @@ impl Checking {
                 videos: listed.entry_theme.then_some(&videos),
             };
             let files = self.graph.as_ref().map(|graph| graph.of_step(&modules));
-            let hash = |path: &String| {
-                let hash = files.as_ref().and_then(|files| files.get(path)?.hash);
-                let name = self.project.name(path).unwrap_or_else(|| path.clone());
-                hash.ok_or_else(|| self.project.named(not_imported(&name, module)).into())
+            let hash = |name: &String| {
+                let path = self.project.asset(name);
+                let hash = path.and_then(|path| files.as_ref()?.get(&path)?.hash);
+                hash.ok_or_else(|| self.project.named(not_imported(name, module)))
             };
-            chapter.shown.iter().map(hash).collect()
+            let clip = |clip: &Clip| {
+                let image = clip.image.as_ref().map(hash).transpose()?;
+                Ok(ClipHash { file: hash(&clip.path)?, image })
+            };
+            chapter.clips.iter().map(clip).collect()
         };
         chapters.zip(&said.chapters).map(of).collect()
     }
@@ -636,9 +648,9 @@ impl Checking {
                 let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
                     bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
                     let module = thumbnail.module.as_ref();
-                    let files = self.shown(&selected.project, listed, loaded, module, &video)?;
-                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
-                        chapter.files = files;
+                    let clips = self.clips(&selected.project, listed, loaded, module, &video)?;
+                    for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
+                        chapter.clips = clips;
                     }
                     Ok::<_, Failed>(snapshot_video(&video, &bytes))
                 });
@@ -752,7 +764,7 @@ fn needs_all(command: &Command) -> bool {
     }
 }
 
-/// The error of the file `name`, which a chapter shows and does not import. `module` is that of the chapter.
+/// The error of the file `name` of a clip that a chapter shows and does not import. `module` is that of the chapter.
 fn not_imported(name: &str, module: &str) -> Diagnostic {
     Diagnostic::error(format!(
         "the chapter shows {name}, and no import of the chapter, its video or its theme reaches this file"
