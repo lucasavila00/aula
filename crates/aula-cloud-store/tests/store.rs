@@ -35,6 +35,65 @@ async fn a_database_with_the_tables_of_another_version_says_to_write_new_names()
     );
 }
 
+/// The rows of a database that only the first file made: three drafts, of which one is published and one is closed. The
+/// open one has two pushes and a comment, and the head of the closed one has no build.
+const OLD_ROWS: &str = "
+    INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
+    INSERT INTO orgs (id, name) VALUES ('acme', 'Acme');
+    INSERT INTO projects (id, org, name) VALUES ('p', 'acme', 'Finance');
+    INSERT INTO drafts (project, branch, name, head, pushed_by, pushed_at, closed_at) VALUES
+      ('p', 'published', 'Bonds', 'b1', 'ana', '2026-12-01', NULL),
+      ('p', 'open', 'Loans', 'o2', 'ana', '2026-12-03', NULL),
+      ('p', 'closed', 'Shares', 'c1', NULL, '2026-12-04', '2026-12-05');
+    INSERT INTO versions (project, number, commit, draft, source, title, published_by, published_at, summary)
+      VALUES ('p', 1, 'm1', 'published', 'b1', 'Bonds', 'ana', '2026-12-02', '1 video: 1 new.');
+    INSERT INTO tasks (project, kind, key) VALUES ('p', 'build', 'b1'), ('p', 'build', 'o1'), ('p', 'build', 'o2');
+    INSERT INTO builds (task, branch, commit, subject, site) VALUES
+      (1, 'published', 'b1', 'Add bonds', 'site'), (2, 'open', 'o1', 'Add loans', 'site'), (3, 'open', 'o2', 'Fix loans', NULL);
+    INSERT INTO runs (task, asked_by, platform, state, created_at, ended_at) VALUES
+      (1, 'ana', 'mcp', 'passed', '2026-12-01', '2026-12-01'), (2, 'ana', 'mcp', 'failed', '2026-12-02', '2026-12-02'),
+      (2, 'ana', 'web', 'passed', '2026-12-04', '2026-12-04'), (3, 'ana', 'mcp', 'failed', '2026-12-03', '2026-12-03');
+    INSERT INTO draft_threads (id, project, branch, open) VALUES ('t', 'p', 'open', TRUE);
+    INSERT INTO draft_messages (thread, person, platform, at, text, commit, did)
+      VALUES ('t', 'ana', 'web', '2026-12-02', 'Slower.', 'o1', 'open');
+";
+
+#[tokio::test]
+async fn a_database_of_the_first_file_keeps_its_rows() {
+    let databases = Databases::new().await;
+    let (url, password) = (databases.url("055"), password());
+    let mut old = postgres();
+    let make = AssertSqlSafe(format!(r#"CREATE DATABASE "{}""#, &url.path()[1..]));
+    let mut server = PgConnection::connect(old.as_str()).await.unwrap();
+    sqlx::raw_sql(make).execute(&mut server).await.unwrap();
+    old.set_path(url.path());
+    let mut old = PgConnection::connect(old.as_str()).await.unwrap();
+    sqlx::migrate!().run_to(1, &mut old).await.unwrap();
+    sqlx::raw_sql(OLD_ROWS).execute(&mut old).await.unwrap();
+    let rows = "SELECT concat_ws(' ', (SELECT count(*) FROM people), (SELECT count(*) FROM projects),
+        (SELECT count(*) FROM drafts), (SELECT count(*) FROM versions), (SELECT count(*) FROM builds),
+        (SELECT count(*) FROM runs), (SELECT count(*) FROM draft_messages))";
+    let before: String = sqlx::query_scalar(rows).fetch_one(&mut old).await.unwrap();
+    assert_eq!(before, "1 1 3 1 3 4 1");
+    old.close().await.unwrap();
+
+    let database = open(&url, &password).await.unwrap();
+    let after: String = sqlx::query_scalar(rows).fetch_one(&database).await.unwrap();
+    assert_eq!(after, before);
+    let revisions = "SELECT concat_ws(' ', branch, number, commit, pushed_by, to_char(pushed_at, 'DD'), subject)
+        FROM revisions ORDER BY branch, number";
+    let revisions: Vec<String> = sqlx::query_scalar(revisions).fetch_all(&database).await.unwrap();
+    assert_eq!(
+        revisions,
+        [
+            "closed 1 c1 04 Shares",
+            "open 1 o1 ana 02 Add loans",
+            "open 2 o2 ana 03 Fix loans",
+            "published 1 b1 ana 01 Add bonds"
+        ]
+    );
+}
+
 #[tokio::test]
 async fn a_postgres_that_does_not_answer_can_come_later() {
     let url = Url::parse("postgres://aula@127.0.0.1:1/aula-cloud").unwrap();

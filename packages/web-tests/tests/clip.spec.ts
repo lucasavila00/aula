@@ -71,7 +71,8 @@ test("a clip takes the place of the world below a logo, and no frame is empty at
   await expect.poll(() => shown(page)).toEqual(["logo", "clip", "background"]);
 
   // It plays past the end of the clip: the clip stays below the canvas on each frame of the page, so there is a picture
-  // until the world covers it. The test does not read the canvas on each frame: Firefox then stops the page for seconds.
+  // until the world covers it. The test takes no screenshot and reads no canvas while the video plays: Firefox then
+  // sometimes stops the page for 10 s.
   await clip.evaluate((element: HTMLElement) => {
     const look = (): void => {
       if (element.hidden) Reflect.set(window, "clipWentAway", true);
@@ -80,7 +81,10 @@ test("a clip takes the place of the world below a logo, and no frame is empty at
     look();
   });
   await press(page.locator("main button.play"));
-  await expect.poll(async () => (await shown(page))[1], { timeout: 10_000 }).not.toBe("clip");
+  // The clip has 1.6 s, and it started at most 0.5 s before `at`.
+  await expect
+    .poll(async () => Number(await page.locator(".seek").inputValue()), { timeout: 10_000 })
+    .toBeGreaterThan(at + 2);
   await press(page.locator("main button.play"));
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => Reflect.get(window, "clipWentAway"))).toBeUndefined();

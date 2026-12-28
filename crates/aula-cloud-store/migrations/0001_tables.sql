@@ -235,6 +235,12 @@ CREATE TABLE drafts (
   project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
+  -- The newest commit.
+  head TEXT NOT NULL,
+  -- The person who pushed the head. NULL: the push lost its row, and nobody had the email of the commit.
+  pushed_by TEXT REFERENCES people (id),
+  -- The time of the push of the head, or of its commit when the push lost its row.
+  pushed_at TIMESTAMPTZ NOT NULL,
   -- NULL: the draft is not closed. A push opens it again.
   closed_at TIMESTAMPTZ,
   -- NULL also when the server stopped between the close in git and the row.
@@ -242,29 +248,6 @@ CREATE TABLE drafts (
   PRIMARY KEY (project, branch),
   CHECK (closed_by IS NULL OR closed_at IS NOT NULL)
 );
-
--- One row for each push to a draft. A row never changes.
-CREATE TABLE revisions (
-  project TEXT NOT NULL,
-  branch TEXT NOT NULL,
-  -- 1 is the first.
-  number BIGINT NOT NULL,
-  -- The newest commit of the push.
-  "commit" TEXT NOT NULL,
-  -- The first line of the message of the commit.
-  subject TEXT NOT NULL,
-  -- The person who pushed it. NULL: the push lost its row, and nobody had the email of the commit.
-  pushed_by TEXT REFERENCES people (id),
-  -- The time of the push, or of the commit when the push lost its row.
-  pushed_at TIMESTAMPTZ NOT NULL,
-  PRIMARY KEY (project, branch, number),
-  UNIQUE (project, branch, "commit"),
-  FOREIGN KEY (project, branch) REFERENCES drafts (project, branch)
-);
-
--- The newest revision of each draft. Its commit is the head of the draft.
-CREATE VIEW newest_revisions AS
-  SELECT DISTINCT ON (project, branch) * FROM revisions ORDER BY project, branch, number DESC;
 
 -- One row for each published version. A row never changes.
 CREATE TABLE versions (

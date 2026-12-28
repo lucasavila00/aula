@@ -20,8 +20,8 @@ const NO_RIGHT: &str = "42501";
 /// The database is there: another server made it before, or at the same moment.
 const MADE: [&str; 2] = ["42P04", "23505"];
 
-/// Tries one time to open the database `url`. A new one gets its tables. One whose tables come from another text of the
-/// file in `migrations/` is refused.
+/// Tries one time to open the database `url`. It runs the files in `migrations/` that the
+/// database does not have. A database that another text of one of them made is refused.
 pub async fn open(url: &Url, password: &str) -> Result<PgPool, Refused> {
     let options = PgConnectOptions::from_url(url).map_err(|error| Refused::Wrong(error.into()))?;
     let options = options.password(password);

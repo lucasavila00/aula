@@ -1,5 +1,28 @@
 # @beff/aula-cli
 
+## 0.56.0
+
+### Minor Changes
+
+- 0760314: The clip of an `embed` is drawn below screen space. The notice and each object of `s.addFixedInFrameMobjects`, such as a logo, stay over the clip in the player, in the MP4 file of `aula export` and in the stills of `aula preview`. While a clip with a picture shows, no part of the world shows, also not in the notice band.
+
+### Patch Changes
+
+- 13b029b: An error of the theme of a playlist shows and counts one time in `aula check` and `aula build`, and its line names each video that was not checked. In `aula check --json` this error has no `video`. An unknown rule id, or a wrong option of a rule, in a theme shows at the file of the theme, not at the title of the video in `aula.json`. A wrong field of a theme names the file one time and gives its fix.
+- 314605a: The code that draws a frame has one type for the world and one for screen space, so an effect cannot go over a logo or the notice. No picture changes.
+- 151bfb5: The player makes the bands of the music one time, when the music loads. Before, it made them again at each change of a music setting.
+- 2f59a1a: The balance of the music now fits the voice that speaks. aula measures the mids and the highs of the voice in each chapter. Where the music is less than 15 dB under the voice, it goes down, by 10 dB at most. Before, the music had one fixed equalizer for all voices, and it is gone: each video sounds a little different.
+- 9991f9c: A command stops only for an error in a part of the project that it uses. `aula draw`, and a command on another video or chapter, now work when `aula.json` names a chapter, a thumbnail or a theme that is not there yet. A missing `linkId` stops only `check` and `export` of the whole video, and `build`. When the theme of one video does not load, `aula check` and `aula build` now also give the findings of the other videos, and the last line of `aula check` names the first video with an error.
+- 0db482f: aula-cloud: nobody can rename the organization of `seedOrg` in the app. Its home page has no **Rename**, and the server refuses the change. The server writes `seedOrg.name` as its name at each start: to change the name, change the settings file and start the server again. An admin can still rename each other organization.
+- 682eda1: aula-cloud: a draft whose build did not start yet says that its videos wait for their turn, and its page shows them when they are ready. A closed draft that is not ready has no Retry and no Ask agent. The card in a chat says "Open the draft", the same at each width.
+- d373279: aula-cloud: with code mode off, the pages show only what helps a person to watch, comment on, publish, download and share videos. The runs, the builds and the queue are only in code mode. A draft or a version whose videos are not ready says so in plain words, with Retry or Ask agent, and Retry stays on the page.
+- 11b00b6: The settings menu of the player has **Resolution** in its main list, before **Advanced**. **Info** is the last row of **Advanced**.
+- 3d52c33: aula-cloud: each push to a draft is a revision with a number, a message, a person, a time and a state, and a person sees it with code mode off. The page of a draft has the tab Revisions. Each page of a video or a playlist of a draft, and the card in a chat, says which revision it shows. The page of a video says when a newer revision comes and when it is ready, and the video that plays does not change. `list` and `threads` of the MCP server give the number too.
+- 0a18064: `aula build --isolation sandbox` and `aula export-cloud` work on a Linux kernel without `CONFIG_PROC_CHILDREN`, with their limit of the memory. Before, the run ended after 5 seconds with `No such file or directory (os error 2)`.
+- bebf19e: The player no longer stops with "RuntimeError: unreachable" at a speed of 1.75× or 2×. It happened for some videos, when the player prepared the last moments of the video.
+- d3ad5d8: `aula build --prebuilt`, `aula build-cloud` and `aula export` ask for the speech of a video as soon as they know its text. Before, they first drew the texts of its slides.
+- 1589c55: `aula build --prebuilt`, `aula build-cloud` and `aula export` ask for the speech of the videos while they draw the thumbnails. Before, they first drew the thumbnail of each video. After an error in a thumbnail, `aula check` now also gives the errors of the drawings of the chapters.
+
 ## 0.55.1
 
 ### Patch Changes

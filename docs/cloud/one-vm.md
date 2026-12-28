@@ -183,7 +183,7 @@ The people keep their passwords, and each link of a video works. `restore.sh` do
 ## Update to a new version
 
 1. [Make a backup](#make-a-backup-now).
-2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](install.md#start-with-no-data).
+2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). An update keeps the data. Until aula v1, a release with a big change can need [a start with no data](install.md#start-with-no-data): its notes say it.
 3. Get the files of the new version. This replaces all of them but your three:
 
    ```bash

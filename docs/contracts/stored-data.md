@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in a Postgres database, in an S3 bucket and in the two volumes of its git + build server, `data` and `builds`. Before aula v1, a new release can need a reset ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in a Postgres database, in an S3 bucket and in the two volumes of its git + build server, `data` and `builds`. An update keeps this data. Before aula v1, a release with a big change can need a reset ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -44,7 +44,7 @@ The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
 ## The database
 
-The database is Postgres 18. The file `crates/aula-cloud-store/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
+The database is Postgres 18. The files in `crates/aula-cloud-store/migrations/` make its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
 
 A time is a `TIMESTAMPTZ`. A `BIGINT` primary key gets its value from the database (`GENERATED ALWAYS AS IDENTITY`).
 

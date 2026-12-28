@@ -1,5 +1,16 @@
 # @beff/aula
 
+## 0.56.0
+
+### Minor Changes
+
+- 0760314: The clip of an `embed` is drawn below screen space. The notice and each object of `s.addFixedInFrameMobjects`, such as a logo, stay over the clip in the player, in the MP4 file of `aula export` and in the stills of `aula preview`. While a clip with a picture shows, no part of the world shows, also not in the notice band.
+
+### Patch Changes
+
+- 13b029b: An error of the theme of a playlist shows and counts one time in `aula check` and `aula build`, and its line names each video that was not checked. In `aula check --json` this error has no `video`. An unknown rule id, or a wrong option of a rule, in a theme shows at the file of the theme, not at the title of the video in `aula.json`. A wrong field of a theme names the file one time and gives its fix.
+- 314605a: The code that draws a frame has one type for the world and one for screen space, so an effect cannot go over a logo or the notice. No picture changes.
+
 ## 0.55.1
 
 ## 0.55.0
