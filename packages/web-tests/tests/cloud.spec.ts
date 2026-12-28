@@ -3752,9 +3752,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       response.end(`<!doctype html><title>Another site</title>${code}`);
     });
     await using elsewhere = await listening(another);
-    await stranger.page.goto(elsewhere.url);
-    await plays(stranger.page);
+    // The page of the player comes late: its box is dark. Then its scripts come late: the picture of the video shows.
+    const html = Promise.withResolvers<undefined>();
+    const scripts = Promise.withResolvers<undefined>();
+    await context.route(`${ORG}/embed/**`, async (route) => {
+      await html.promise;
+      await route.continue();
+    });
+    await context.route(/\/aula-npm\/.*\.js$/, async (route) => {
+      await scripts.promise;
+      await route.continue();
+    });
+    await stranger.page.goto(elsewhere.url, { waitUntil: "commit" });
+    const box = stranger.page.locator("iframe");
+    await expect(box).toHaveCSS("background-color", "rgb(17, 17, 17)");
+    const size = await box.boundingBox();
+    html.resolve(undefined);
     const embedded = stranger.page.frameLocator("iframe");
+    const picture = embedded.locator(".splash-still img");
+    await expect(picture).toBeVisible();
+    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    expect(await box.boundingBox()).toEqual(size);
+    scripts.resolve(undefined);
+    await plays(stranger.page);
+    await expect(picture).toHaveCount(0);
     await expect(embedded.getByRole("button", { name: "New issue", exact: true })).toHaveCount(0);
     expect(await embedded.locator("html").evaluate(() => window.origin)).toBe("null");
     await embedded.locator("main .fullscreen").click();

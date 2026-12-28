@@ -10,6 +10,8 @@
 //
 // The skeleton is `position: absolute`, not `fixed`: it gives the page its height, so the scroll bar is there from the start.
 
+import { STILL_PLACE } from "aula-engine/contract";
+
 import {
   ARTICLE,
   ARTICLE_PLACE,
@@ -40,6 +42,9 @@ export const SPINNER_DELAY_MS = 500;
 /** The time in which the spinner appears. */
 const SPINNER_FADE_MS = 200;
 
+/** The time in which the picture of the video goes. */
+const STILL_FADE_MS = 200;
+
 /** The skeletons: one for each kind of page of a site, and `box`, the video box alone, of the player lite. */
 export const SKELETONS = ["list", "video", "article", "slides"] as const;
 export type SkeletonName = (typeof SKELETONS)[number] | "box";
@@ -56,8 +61,8 @@ const lines = (count: number): string =>
 
 const SPINNER = `<div class="splash-spinner"></div>`;
 
-/** The box of the video: the stage with the line of the seek bar. */
-const PLAYER_BOX = `<div class="splash-picture ${PLAYER}"><div class="${STAGE}">${SPINNER}</div><div class="${CONTROLS}"><div class="${TRACK}"><div class="${TRACK_BAR}"></div></div><div class="${BUTTONS}"><div class="h-control"></div></div></div></div>`;
+/** The box of the video: the stage with the place of its picture, which the host fills, and the line of the seek bar. */
+const PLAYER_BOX = `<div class="splash-picture ${PLAYER}"><div class="${STAGE}">${STILL_PLACE}${SPINNER}</div><div class="${CONTROLS}"><div class="${TRACK}"><div class="${TRACK_BAR}"></div></div><div class="${BUTTONS}"><div class="h-control"></div></div></div></div>`;
 
 /** The side column: the title, the view switch, the tabs and a list with the classes `list`. */
 const side = (place: string, list: string): string => {
@@ -95,7 +100,8 @@ export function skeletonMarkup(name: SkeletonName): string {
  * of their classes. The reset is in the layer `base`, as the one of the stylesheet: a class wins over it.
  *
  * At the end (`data-state="done"`) the skeleton hides at once. On the page of a video, React shows the side column after
- * the first picture: so the shape of the side column shows until React has rendered, and splash.ts removes the skeleton. */
+ * the first picture: so the shape of the side column shows until React has rendered, and splash.ts removes the skeleton.
+ * The picture that a host put there fades over the first picture of the player. */
 export const skeletonStyle = (layout: string): string =>
   `
 ${layout}
@@ -106,13 +112,15 @@ ${SCREEN_STYLE}
 #splash .splash-spinner{position:absolute;inset:0;width:48px;height:48px;margin:auto;border:4px solid;border-color:var(--aula-accent) var(--aula-accent) var(--splash-mark) var(--splash-mark);border-radius:50%;animation:splash-appear ${String(SPINNER_FADE_MS)}ms ease-out ${String(SPINNER_DELAY_MS)}ms both,splash-spin .9s linear infinite}
 #splash>.splash-spinner{position:fixed}
 #splash .splash-picture .splash-spinner{border-color:var(--aula-fg) var(--aula-fg) var(--aula-track) var(--aula-track)}
+#splash .splash-still img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #splash .splash-card{display:none;position:fixed;inset:0;height:max-content;margin:auto;width:calc(100% - 16px)}
 #splash[data-failed] .splash-card{display:block}
 #splash[data-failed] .splash-page,#splash[data-failed] .splash-spinner,#splash[data-failed] .splash-loading{display:none}
-#splash[data-state="done"]:not([data-aula-screen="video"]){display:none}
+#splash[data-state="done"]:not([data-aula-screen="video"],[data-aula-screen="box"]){display:none}
 #splash[data-state="done"]{background:none;pointer-events:none}
 #splash[data-state="done"] .splash-page{background:none}
 #splash[data-state="done"] .splash-picture{visibility:hidden}
+#splash[data-state="done"] .splash-still img{visibility:visible;opacity:0;transition:opacity ${String(STILL_FADE_MS)}ms ease-out}
 #splash[data-state="done"] .splash-loading{display:none}
 @keyframes splash-appear{from{opacity:0}}
 @keyframes splash-spin{to{transform:rotate(360deg)}}

@@ -1328,7 +1328,7 @@ export const videoOfPublic: VideoProps = {
   ...videoTypical,
   share: {
     link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`,
-    embed: `<iframe src="${APP}/acme/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
+    embed: `<iframe src="${APP}/acme/embed/3q2-7wAAECk0NTY3ODkxMg" title="${videoTypical.title}" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0;background:#111" allow="autoplay *; fullscreen *" allowfullscreen></iframe>`,
     visibility: "public-unlisted",
   },
 };

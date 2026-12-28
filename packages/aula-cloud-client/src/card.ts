@@ -74,7 +74,7 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   const watched = watchedParser.safeParse(result.structuredContent);
   if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Open ${openedBy(card)}.` };
   if (watched.data.state !== "ready") return { state: watched.data.state };
-  const { player, start, paragraphs } = watched.data;
+  const { player, start, still, paragraphs } = watched.data;
   const got = await settled(fetch(player));
   if (got._tag === "Left") return { refused: `${player}: ${String(got.left)}` };
   const page = got.right;
@@ -88,6 +88,11 @@ async function playerFrame(card: Card): Promise<CardPlay> {
       if (value != null) node.setAttribute(name, new URL(value, player).href);
     }
   }
+  // The picture of the video shows before each script of the player.
+  const picture = parsed.createElement("img");
+  picture.src = still;
+  picture.alt = card.title;
+  parsed.querySelector(".splash-still")?.append(picture);
   const data = parsed.createElement("script");
   data.id = START_ID;
   data.type = "application/json";

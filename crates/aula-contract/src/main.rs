@@ -4,7 +4,8 @@
 
 use aula_contract::{
     BUILD_JSON, BuildJson, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, PageMessage,
-    PlayFile, PlayerMessage, SPEECH_FOLDER, START_ID, SnapshotVideo, Start, VideoTimes,
+    PlayFile, PlayerMessage, SPEECH_FOLDER, START_ID, STILL_PLACE, SnapshotVideo, Start,
+    VideoTimes,
 };
 use aula_typescript::File;
 
@@ -28,6 +29,11 @@ fn main() {
         "START_ID",
         "The id of the element with the start of a player, in the page that a host shows.",
         &START_ID,
+    );
+    file.constant(
+        "STILL_PLACE",
+        "The empty place for the picture of the video in the loading screen of a player page.",
+        &STILL_PLACE,
     );
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
     file.constant(

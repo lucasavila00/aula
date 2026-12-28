@@ -3,7 +3,7 @@
 use aula_cloud_contract::{PLAYER_FILE, PlayerPath};
 use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::players::{key, list};
-use aula_contract::{PlayerList, START_ID, Start};
+use aula_contract::{PlayerList, START_ID, STILL_PLACE, Start};
 use aula_site::escape_html;
 use axum::response::Html;
 
@@ -15,18 +15,35 @@ pub async fn player(bucket: &Bucket, version: &str) -> Result<PlayerList, Failur
     Ok(serde_json::from_str(&bucket.text(&list(version)).await?)?)
 }
 
-/// The page `path` of the player of aula `version`, that starts with `start` (`docs/contracts/build-play.md`).
+/// The picture of a video, for its page: it shows until the player draws.
+pub struct Still<'a> {
+    /// The name of the picture, a file of the video.
+    pub picture: &'a str,
+    pub title: &'a str,
+}
+
+/// The page `path` of the player of aula `version`, that starts with `start` (`docs/contracts/build-play.md`), with the
+/// picture `still` in its loading screen.
 pub async fn page(
     server: &Server,
     version: &str,
     path: &str,
     start: &Start,
+    still: Option<Still<'_>>,
 ) -> Result<Html<String>, Failure> {
+    let image = still.map(|Still { picture, title }| {
+        let url = escape_html(&format!("{}{picture}", start.files));
+        format!(r#"<div class="splash-still"><img src="{url}" alt="{}"></div>"#, escape_html(title))
+    });
     // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
     let start = serde_json::to_string(start)?.replace('<', "\\u003c");
     let html = server.store.bucket.text(&key(version, path)).await?;
     let (before, after) =
         html.split_once("<head>").ok_or_else(|| format!("the page {path} has no <head>"))?;
+    let after = match image {
+        Some(image) => after.replacen(STILL_PLACE, &image, 1),
+        None => after.to_owned(),
+    };
     let folder = PlayerPath { version: version.to_owned(), path: String::new() };
     let folder = format!("{}{}", server.settings.app_url.url, PLAYER_FILE.href(&folder));
     Ok(Html(format!(
