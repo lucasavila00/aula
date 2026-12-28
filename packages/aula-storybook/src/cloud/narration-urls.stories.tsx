@@ -27,5 +27,5 @@ export const MenuOpen: Story = {
 };
 export const Expire: Story = {
   args: narrationUrls,
-  play: ({ canvasElement }) => chooseInMenu(canvasElement, /^More about the narration URL For Diego/, "Ask agent"),
+  play: ({ canvasElement }) => chooseInMenu(canvasElement, /^More about the narration URL For Diego/, "Expire"),
 };

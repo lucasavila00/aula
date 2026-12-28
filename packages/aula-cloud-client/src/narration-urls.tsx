@@ -93,7 +93,7 @@ export function NarrationUrlsList({
               <Table.Cell>
                 {url.works && (
                   <MoreMenu name={`the narration URL ${url.name}`}>
-                    <DropdownMenu.Item onClick={() => ask(expirePrompt(url))}>Ask agent</DropdownMenu.Item>
+                    <DropdownMenu.Item onClick={() => ask(expirePrompt(url))}>Expire</DropdownMenu.Item>
                   </MoreMenu>
                 )}
               </Table.Cell>

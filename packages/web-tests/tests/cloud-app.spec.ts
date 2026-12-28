@@ -1305,7 +1305,7 @@ test("the menu of an issue, of a comment and of a narration URL has each action 
 
   await open("/acme/narration-urls");
   await eachItem(page.getByRole("button", { name: "More about the narration URL For Diego" }), {
-    "Ask agent": "Ask your agent to expire this narration URL",
+    Expire: "Ask your agent to expire this narration URL",
   });
   await expect(page.getByRole("row", { name: /^For the launch video/ }).getByRole("button")).toHaveCount(0);
 });
