@@ -134,7 +134,7 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
   await server[Symbol.asyncDispose]();
   errors.push(said(await made.export(made.url)));
   expect(errors.join("\n").replaceAll(server.url, "<server>")).toMatchInlineSnapshot(`
-    "one-frame-streak: 0 errors, 0 warnings, 0 open moves, 0 notes
+    "project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1

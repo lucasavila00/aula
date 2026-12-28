@@ -102,7 +102,7 @@ test(
     const done = await made.export();
     expect({ ...done, files: [...done.files.keys()] }).toEqual({
       code: 0,
-      stdout: `one-frame-streak: 0 errors, 0 warnings, 0 open moves, 0 notes\n<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s\n`,
+      stdout: `project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes\n<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`,
       stderr: "",
       files: ["a.mp4"],
     });

@@ -2011,11 +2011,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
     await page.waitForURL(`${APP}${await runPageOf(commits["warned"] ?? "", 1)}`);
     await expect(page.getByRole("main")).toContainText(/Passed\s*2 warnings/);
-    await expect(warnings.getByRole("listitem")).toHaveText([
-      "two-columns › chapter 1part 1 is slowFix: say it in fewer words",
-      "two-columns-short › chapter 1part 1 is slowFix: say it in fewer words",
-    ]);
-    await expect(warnings.getByRole("button")).toHaveCount(0);
+    const groups = warnings.getByRole("button");
+    await expect(groups).toHaveText(["test-pace two-columns1", "test-pace two-columns-short1"]);
+    await groups.first().click();
+    await expect(rows.last()).toHaveText("two-columns › chapter 1part 1 is slowFix: say it in fewer words");
     // The commit page of the failed draft has the state of its build, with the link of its newest run.
     await page.goto(`${ORG}/projects/finance/commit/${brokenCommit}`);
     const failedState = page.getByRole("link", { name: "Failed", exact: true });

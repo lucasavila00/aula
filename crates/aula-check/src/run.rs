@@ -7,20 +7,29 @@ use crate::model::{as_error, findings, notes};
 use crate::text::check_report;
 use crate::types::{CheckEnd, CheckRun, CheckedVideo, VideoOutcome, WordNote};
 
-/// `aula check --json`: the counts, and all the findings and the notes of a video.
+/// `aula check --json`: the counts, and all the findings and the notes of the run.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CheckJson<'a> {
+    /// The name of the project.
     name: &'a str,
-    errors: u32,
-    warnings: u32,
+    errors: usize,
+    warnings: usize,
     open_moves: u32,
-    findings: Vec<Diagnostic>,
-    notes: Vec<&'a WordNote>,
+    findings: Vec<InVideo<'a, Diagnostic>>,
+    notes: Vec<InVideo<'a, &'a WordNote>>,
 }
 
-/// The synthetic model of a check with no chapters (`aula check --json` of the playlist checks or
-/// of a failure that stopped a video).
+/// A finding or a note, with the id of its video. A finding of the project has none.
+#[derive(Serialize)]
+struct InVideo<'a, T> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    video: Option<&'a str>,
+    #[serde(flatten)]
+    of: T,
+}
+
+/// The synthetic model of a video that a failure stopped: it has no chapters.
 fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     let errors = findings.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
     let warnings = findings.len() as u32 - errors;
@@ -40,11 +49,10 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     }
 }
 
-/// The JSON object of `aula check --json` with `findings` and no chapters: for the checks of the
-/// project, and for an error that stops the command.
+/// The JSON object of `aula check --json` for an error that stops the command.
 #[must_use]
 pub fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
-    check_json(&findings_model(name, findings))
+    check_json(name, &[], findings)
 }
 
 /// The report of `run`, in the order of its videos, and whether the check passed.
@@ -71,26 +79,31 @@ pub fn end(run: CheckRun) -> CheckEnd {
         });
     }
     let lines = if json {
-        let mut lines: Vec<String> = checked.iter().map(check_json).collect();
-        if !playlist.is_empty() {
-            lines.push(findings_json(&label, playlist));
-        }
-        lines
+        vec![check_json(&label, &checked, playlist)]
     } else {
         check_report(&label, &checked, &playlist, site)
     };
     CheckEnd { lines, ok }
 }
 
-/// `aula check --json`: the counts, the findings and the notes.
-fn check_json(v: &CheckedVideo) -> String {
+/// `aula check --json` of `videos`, with the findings `project` that no video has.
+fn check_json(name: &str, videos: &[CheckedVideo], project: Vec<Diagnostic>) -> String {
+    let of_videos = videos.iter().flat_map(|v| {
+        findings(v).into_iter().map(|of| InVideo { video: Some(v.name.as_str()), of })
+    });
+    let findings: Vec<_> =
+        of_videos.chain(project.into_iter().map(|of| InVideo { video: None, of })).collect();
+    let errors = findings.iter().filter(|one| matches!(one.of.severity, Severity::Error)).count();
+    let notes = videos
+        .iter()
+        .flat_map(|v| notes(v).into_iter().map(|of| InVideo { video: Some(v.name.as_str()), of }));
     json_text(&CheckJson {
-        name: &v.name,
-        errors: v.errors,
-        warnings: v.warnings,
-        open_moves: v.open_moves,
-        findings: findings(v),
-        notes: notes(v),
+        name,
+        errors,
+        warnings: findings.len() - errors,
+        open_moves: videos.iter().map(|v| v.open_moves).sum(),
+        notes: notes.collect(),
+        findings,
     })
 }
 

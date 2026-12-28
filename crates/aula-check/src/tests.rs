@@ -589,7 +589,14 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
     )
     .unwrap();
     assert!(end.ok);
-    assert_eq!(end.lines, ["/out/a: stills/sheet-00.png", "/out/thumbnail.png"]);
+    assert_eq!(
+        end.lines,
+        [
+            "/out/a: stills/sheet-00.png",
+            "/out/thumbnail.png",
+            "v: 0 errors, 0 warnings, 0 open moves, 0 notes"
+        ]
+    );
 }
 
 /// A chapter with two paragraphs: each has notes, a `say` and a move.
@@ -822,10 +829,9 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
             .contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 open moves, 0 notes".into())
     );
     let json = end(run(true, true));
-    let of = |line: &String| {
-        let one: serde_json::Value = serde_json::from_str(line).unwrap();
-        (one["name"].as_str().unwrap().to_owned(), one["errors"].as_u64().unwrap())
-    };
-    let of: Vec<_> = json.lines.iter().map(of).collect();
-    assert_eq!(of, [("v".into(), 0), ("w".into(), 1), ("videos".into(), 1)]);
+    let json: serde_json::Value = serde_json::from_str(&json.lines.join("\n")).unwrap();
+    assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &2.into()));
+    let found = json["findings"].as_array().unwrap().iter();
+    let found: Vec<_> = found.map(|one| (one["video"].as_str(), one["code"].as_str())).collect();
+    assert_eq!(found, [(Some("w"), Some("test")), (None, Some("music"))]);
 }

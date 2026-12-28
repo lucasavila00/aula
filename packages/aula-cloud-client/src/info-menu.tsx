@@ -40,7 +40,7 @@ export function InfoMenu({
                 </div>
                 {info.voices.map(({ videos, narrator, others }) => (
                   <div key={videos.join("\n")} className="flex flex-col gap-1">
-                    {info.voices.length > 1 && <p className="m-0 font-medium wrap-anywhere">{videos.join(", ")}</p>}
+                    <p className="m-0 font-medium wrap-anywhere">{videos.join(", ")}</p>
                     <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 wrap-anywhere">
                       <dt className="text-kumo-subtle">Narrator</dt>
                       <dd className="m-0">{narrator}</dd>
