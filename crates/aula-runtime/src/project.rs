@@ -7,6 +7,7 @@ use std::sync::Arc;
 use aula_check::targets::{preview_targets, run_targets, run_videos};
 use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
+use aula_media::Clip;
 use aula_site::link_id::Random;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aula_json};
@@ -122,6 +123,12 @@ impl Project {
     /// The file of the picture, the clip or the font `id`, that of an asset or of a timeline.
     pub fn media(&self, id: &str) -> Result<FileId, Failure> {
         self.graph.media(id).ok_or_else(|| format!("no import names the file {id}").into())
+    }
+
+    /// The name of the file `id` of an `embed`, and what the file is.
+    fn probed(&self, id: &str) -> Result<(String, Result<Clip, String>), Failure> {
+        let clip = self.graph.clip(&self.media(id)?)?;
+        Ok((self.name(id).unwrap_or_else(|| id.to_owned()), clip))
     }
 
     /// `problem` with the name of its file.
@@ -288,8 +295,8 @@ fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let asked = arguments::<(String, bool)>(scope, &args, 2, "project.clip");
     let Some((file, with_image)) = asked else { return };
     let Some(project) = opened(scope) else { return };
-    if let Some(found) = settled(scope, clips::clip(&project, &file, with_image)) {
-        answer(scope, given, &found);
+    if let Some((name, probed)) = settled(scope, project.probed(&file)) {
+        answer(scope, given, &clips::clip(&name, probed, with_image));
     }
 }
 
@@ -297,7 +304,7 @@ fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 fn clip_image(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(file) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    if let Some(found) = settled(scope, clips::clip_image(&project, &file)) {
-        answer(scope, given, &found);
+    if let Some((name, probed)) = settled(scope, project.probed(&file)) {
+        answer(scope, given, &clips::clip_image(&name, probed));
     }
 }
