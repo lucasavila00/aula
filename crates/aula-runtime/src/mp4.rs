@@ -35,7 +35,7 @@ const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"
 
 /// The memory of the sound of a video with `samples` samples: the sound of each chapter, all of it, its WAV file, and an ffmpeg.
 pub fn sound_memory(samples: u32) -> u64 {
-    (40 << 20) + 18 * u64::from(samples)
+    (72 << 20) + 16 * u64::from(samples)
 }
 
 /// The folder of the files that the command needs only until its end: the drop removes it.

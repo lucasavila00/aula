@@ -254,11 +254,12 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
     PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
   };
   const { child, ended } = await startAula(["export", at("a.mp4"), "--video", SHORT], { cwd, env, text: "0 notes" });
-  // One for each chapter, and one for the sound: they encode at the same time.
-  await expect.poll(() => fs.readdir(at("ids")), { timeout: 10_000 }).toHaveLength(3);
-  const ids = await fs.readdir(at("ids"));
+  // Two encode at the same time on a computer with two cores. With more cores, a third one can come.
+  const started = () => fs.readdir(at("ids"));
+  await expect.poll(async () => (await started()).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
   child.kill("SIGINT");
   await ended();
+  const ids = await started();
   await expect.poll(() => ids.filter(runs), { timeout: 5000 }).toEqual([]);
 });
 

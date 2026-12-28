@@ -1,5 +1,6 @@
 // `aula export-cloud` of the aula program: the MP4 file of a video from the saved files of a build, with no project.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -30,6 +31,24 @@ export default AulaChapter({
     embed\`a test pattern with a tone\`(demo),
     say\`A tone plays.\`,
     embed\`a green picture while a tone plays\`(tone, { image: tonePng }),
+  ],
+});
+`;
+
+/** A short chapter that plays a video. */
+const SHORT_CLIP = `import { AulaChapter, embed, m, paragraph, say, show } from "@beff/aula";
+import demo from "./clips/clips/demo.mp4";
+
+export default AulaChapter({
+  id: "clip",
+  heading: say\`A clip\`,
+  metaphor: "a square",
+  ambientMotion: "off",
+  timeline: () => [
+    paragraph(),
+    say\`A square.\`,
+    show\`a square\`\`25%\`((s) => s.play(m.FadeIn(m.Square()))),
+    embed\`a test pattern with a tone\`(demo),
   ],
 });
 `;
@@ -213,36 +232,37 @@ test(
   async () => {
     await using made = await building();
     await fs.cp(path.join(ROOT, "fixtures/embed-clip"), made.at("project/clips"), { recursive: true });
-    await fs.writeFile(made.at("project/a-cup-shrinks.ts"), CLIPS);
+    await fs.writeFile(made.at("project/a-cup-shrinks.ts"), SHORT_CLIP);
+    const clip = made.at("project/clips/clips/demo.mp4");
+    outputOf("ffmpeg", ["-v", "error", "-i", clip, "-vf", "negate", "-c:a", "copy", made.at("other.mp4")]);
     // An ffmpeg that writes down its arguments, with the next one on the PATH.
     const script = `#!/bin/sh\necho "$*" >> "${made.at("calls")}"\nPATH="\${PATH#*:}" exec ffmpeg "$@"\n`;
     await fs.mkdir(made.at("bin"));
     await fs.writeFile(made.at("bin/ffmpeg"), script, { mode: 0o755 });
     const PATH = `${made.at("bin")}:${process.env["PATH"] ?? ""}`;
-    /** Exports the video: how many videos of a chapter and sounds ffmpeg encoded, and the frames of the file. */
+    /** Exports the video: how many videos of a chapter and sounds ffmpeg encoded, and the SHA-256 of the file. */
     const run = async (fps: string, ...options: string[]) => {
       await fs.writeFile(made.at("calls"), "");
       const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", fps, ...options);
       expect([done.code, done.stderr]).toEqual([0, ""]);
-      await fs.writeFile(made.at("a.mp4"), done.files.get("a.mp4") ?? "");
       const calls = (await fs.readFile(made.at("calls"), "utf8")).split("\n");
       const callsWith = (text: string) => calls.filter((call) => call.includes(text)).length;
       expect(callsWith("-c:v copy -c:a copy")).toBe(1);
-      return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), frames: framesOf(made.at("a.mp4")) };
+      const file = createHash("sha256")
+        .update(done.files.get("a.mp4") ?? "")
+        .digest("hex");
+      return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), file };
     };
     const first = await run("30");
     // The title card and the chapter.
     expect(first).toMatchObject({ videos: 2, sounds: 1 });
+    expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });
     expect(await run("30")).toEqual({ ...first, videos: 0, sounds: 0 });
     // Another picture in the clip, with the same sound.
-    const clip = made.at("project/clips/clips/demo.mp4");
-    outputOf("ffmpeg", ["-v", "error", "-i", clip, "-vf", "negate", "-c:a", "copy", made.at("other.mp4")]);
     await fs.copyFile(made.at("other.mp4"), clip);
     const edited = await run("30");
     expect(edited).toMatchObject({ videos: 1, sounds: 1 });
-    expect(edited.frames).not.toBe(first.frames);
-    expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("30")).toEqual({ ...edited, videos: 0, sounds: 0 });
+    expect(edited.file).not.toBe(first.file);
   },
 );

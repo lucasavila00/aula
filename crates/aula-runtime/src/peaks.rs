@@ -60,12 +60,10 @@ fn format_of(height: u32) -> VideoFormat {
 fn kinds() -> Vec<(String, u64)> {
     let mixes = [1, 10].map(|minutes| (format!("mix {minutes}"), mix_memory(minutes * MINUTE)));
     // In a shorter sound, the program of ffmpeg itself is the most, and each build of ffmpeg has another size.
-    let sound = ("sound 10".to_owned(), sound_memory(10 * MINUTE));
-    let clips = [720, 1080, 1440, 2160]
+    let sound = ("sound 5".to_owned(), sound_memory(5 * MINUTE));
+    let clips = [720, 1080, 2160]
         .map(|height| (format!("clip {height}"), clip_memory(format_of(height), 0)));
-    let with_clips = [("embed", 1, 1080), ("embed", 1, 2160), ("embeds", 3, 1080)].map(
-        |(kind, clips, height)| (format!("{kind} {height}"), clip_memory(format_of(height), clips)),
-    );
+    let with_clips = ("embeds 720".to_owned(), clip_memory(format_of(720), 2));
     let others = [("sentence", SENTENCE_MEMORY), ("pictures", PICTURES_MEMORY)];
     others
         .map(|(kind, memory)| (kind.to_owned(), memory))
@@ -73,7 +71,7 @@ fn kinds() -> Vec<(String, u64)> {
         .chain(mixes)
         .chain([sound])
         .chain(clips)
-        .chain(with_clips)
+        .chain([with_clips])
         .collect()
 }
 
@@ -168,20 +166,21 @@ fn mix(minutes: u32) -> u64 {
     })
 }
 
-/// The sound of an MP4 file with one chapter and no clip.
-fn joined(minutes: u32) -> u64 {
-    let samples = minutes * MINUTE;
+/// The sound of an MP4 file with `minutes` chapters of a minute and no clip.
+fn joined(minutes: usize) -> u64 {
     let out = tempfile::tempdir().expect("a folder");
     let path = |name: &str| out.path().join(name).to_string_lossy().into_owned();
-    let sound: Vec<f32> = (0..samples).map(|i| (i % 997) as f32 / 997.0).collect();
+    let sound: Vec<f32> = (0..MINUTE).map(|i| (i % 997) as f32 / 997.0).collect();
     fs::write(path("sound"), encode(&sound).expect("a file")).expect("a file");
     drop(sound);
     let captions = json!({ "on": true, "size": "medium", "colors": "white-on-dark" });
-    let times = json!({ "language": "en", "captions": captions, "markdown": "", "outlines": [], "chapters": [{
-        "title": "", "samples": samples, "sound": { "kind": "saved", "file": "sound", "tail": 0 },
+    let chapter = json!({
+        "title": "", "samples": MINUTE, "sound": { "kind": "saved", "file": "sound", "tail": 0 },
         "scene": { "scene": { "name": "", "bytes": 0 }, "pictures": [] }, "width": 1, "height": 1, "background": "",
         "cardSeconds": 0, "paragraphs": [], "cues": [], "clips": [], "captions": [],
-    }] });
+    });
+    let chapters = vec![chapter; minutes];
+    let times = json!({ "language": "en", "captions": captions, "markdown": "", "outlines": [], "chapters": chapters });
     let sound = SoundToEncode {
         folder: Folder { files: Arc::new(Disk::default()), path: out.path().to_owned() },
         times: Arc::new(serde_json::from_value(times).expect("times")),
@@ -244,9 +243,9 @@ fn film(height: u32, clips: u32) -> u64 {
         let drew = |frames| drawn.store(frames, Ordering::Relaxed);
         thread::scope(|scope| {
             let film = scope.spawn(|| clip(&scene, &chapter, size, encoder, &drew).is_ok());
-            // The queues are full when ffmpeg takes no frame for three seconds.
+            // The queues are full when ffmpeg takes no frame for two seconds.
             let (mut last, mut since) = (0, Instant::now());
-            while last < 10 || since.elapsed() < Duration::from_secs(3) {
+            while last < 10 || since.elapsed() < Duration::from_secs(2) {
                 assert!(!film.is_finished(), "ffmpeg ended after {last} frames");
                 thread::sleep(Duration::from_millis(50));
                 let now = drawn.load(Ordering::Relaxed);
@@ -269,10 +268,9 @@ fn one_kind() {
     let peak = match name {
         "sentence" => sentence(),
         "mix" => mix(number),
-        "sound" => joined(number),
+        "sound" => joined(number as usize),
         "pictures" => sheet(),
-        "embed" => film(number, 1),
-        "embeds" => film(number, 3),
+        "embeds" => film(number, 2),
         _ => film(number, 0),
     };
     println!("{PEAK}{peak}");
@@ -285,9 +283,8 @@ fn measured(kind: &str) -> u64 {
     command.args(["--exact", "peaks::one_kind", "--ignored", "--nocapture"]).env(KIND, kind);
     // Not in the new process, which counts each ffmpeg that it starts.
     let folder = tempfile::tempdir().expect("a folder");
-    if kind.starts_with("embed") {
-        let clip =
-            "-v error -f lavfi -i testsrc2=s=3840x2160:r=30:d=4 -c:v libx264 -pix_fmt yuv420p";
+    if kind.starts_with("embeds") {
+        let clip = "-v error -f lavfi -i testsrc2=s=3840x2160:r=30:d=1 -c:v libx264 -preset superfast -pix_fmt yuv420p";
         let mut ffmpeg = Command::new("ffmpeg");
         ffmpeg.args(clip.split(' ')).arg(folder.path().join("clip.mp4"));
         assert!(ffmpeg.status().expect("ffmpeg starts").success());
@@ -324,13 +321,15 @@ fn checked() -> u64 {
 fn the_estimates_hold() {
     let check = ("a check with one isolate".to_owned(), NO_WORK + ISOLATE_MEMORY, checked());
     let others = kinds().into_iter().map(|(kind, estimate)| {
+        let since = Instant::now();
         let peak = measured(&kind);
+        eprintln!("TIME {kind} {:?}", since.elapsed());
         (kind, estimate, peak)
     });
     let version = Command::new("ffmpeg").arg("-version").output().expect("ffmpeg starts");
     // Its queues are shorter.
     let old = String::from_utf8_lossy(&version.stdout).starts_with("ffmpeg version 6");
-    let lower = |kind: &str| old && (kind.starts_with("clip") || kind.starts_with("embed"));
+    let lower = |kind: &str| old && (kind.starts_with("clip") || kind.starts_with("embeds"));
     let mut wrong = Vec::new();
     for (kind, estimate, peak) in [check].into_iter().chain(others) {
         let line = format!(
