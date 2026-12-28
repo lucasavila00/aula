@@ -378,10 +378,7 @@ async fn equal_requests_have_one_download() {
     // The activity shows the five requests as one row, because they are the same action.
     let asked = install.newest_action().await;
     let text = asked["text"].as_str().unwrap();
-    assert!(
-        text.starts_with(&format!("asked for download {} (MP4 of Bonds, ", id.id)),
-        "{text}"
-    );
+    assert!(text.starts_with(&format!("asked for download {} (MP4 of Bonds, ", id.id)), "{text}");
     assert_eq!(asked["times"], 5);
 
     // Each option, another video and another version of aula make another download.

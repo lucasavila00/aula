@@ -34,7 +34,7 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 | `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. The server [removes the old ones](#the-size-of-the-asset-cache). | Yes. The builds make it again. |
 | `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
-| `builds` | `tmp/` | The files that are being written, and the work folder of each build and of each export. | When the server is stopped. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each run. | When the server is stopped. |
 
 ### The size of the asset cache
 

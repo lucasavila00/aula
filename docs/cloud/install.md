@@ -183,8 +183,8 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.region` | The two | The region of the bucket. |
 | `s3.bucketName` | The two | The name of the bucket. |
 | `limits.buildsPerPersonPerHour` | The two | The runs of builds that one person starts in one hour. A retry counts too. A run of an MP4 file does not. |
-| `limits.buildsAtOnce` | The two | The builds and the exports of MP4 files that run at the same time. The next one waits. |
-| `limits.maxMemoryGigabytes` | The git + build server | The most memory of one build, and of one export of an MP4 file, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
+| `limits.buildsAtOnce` | The two | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
+| `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of [the speech server](#the-speech-server) at the same time. The next one waits. |
 | `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
@@ -208,7 +208,7 @@ Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can 
 
 ### The memory of the server
 
-The builds and the exports together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB for them:
+The runs together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB for them:
 
 | The memory of the server | `limits.maxMemoryGigabytes` | `limits.buildsAtOnce` |
 | --- | --- | --- |
@@ -451,7 +451,7 @@ A browser can load the page from a server of one release, and then ask a server 
 | Server | What happens when it stops |
 | --- | --- |
 | The frontend server | It ends the requests that it started. A push that needs more than 30 seconds fails, and the agent runs it again. |
-| The git + build server | It ends the builds and the exports that run, and the next server starts them again before those that wait. The next build of a commit speaks only the sentences that the stopped build did not complete. |
+| The git + build server | It ends the runs, and the next server starts a new run of each build and download before those that wait. The next run of a build speaks only the sentences that the stopped build did not complete. |
 
 Give each server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 

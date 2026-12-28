@@ -126,7 +126,7 @@ After a change of `aula-cloud.jsonc`, run `docker compose restart aula-cloud-bff
 
 ## The memory
 
-The settings let two builds or exports run at the same time, with 2 GiB for each. The other 4 GiB are for the servers and the system. This is what the test of this page measured, with the files that Linux keeps in memory:
+The settings let two runs work at the same time, with 2 GiB for each. The other 4 GiB are for the servers and the system. This is what the test of this page measured, with the files that Linux keeps in memory:
 
 | The server | Its most memory |
 | --- | --- |

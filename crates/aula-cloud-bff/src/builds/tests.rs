@@ -1490,10 +1490,10 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     // The version is on no page until it has its row.
     let version = install.props("/acme/projects/finance/history/1").await;
     assert_eq!(version["message"], "finance has no version 1");
-    // Git refuses a second click, and the version gets its row, and no build.
+    // Git refuses a second click, and the version gets its row: it then has the build of the draft.
     let (_, page) = install.act("draft/publish", publish).await;
     let why = "Publish refused: the draft is published as version 1";
-    assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 0));
+    assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 1));
     let of_publish = row("ana", "web", "draftPublished");
     let activity = [&activity[..], slice::from_ref(&of_publish)].concat();
     assert_eq!(install.activity().await, activity);
@@ -1538,7 +1538,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let id = install.build(&commit, 1).await;
     assert_eq!(install.ended(id).await.0, "Passed");
     install.git_build.follow_git(None).await.unwrap();
-    assert_eq!((builds(&commit).await, builds(&main).await), (1, 0));
+    assert_eq!((builds(&commit).await, builds(&main).await), (1, 1));
     let made = [row("ana", "mcp", "draftCreated"), row("ana", "web", "draftPublished")];
     assert_eq!(install.activity().await, made);
 }
