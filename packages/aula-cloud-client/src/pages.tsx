@@ -116,6 +116,7 @@ import { follow } from "./links.ts";
 import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
+import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
@@ -206,7 +207,21 @@ type TabItem<Id extends string> = {
   readonly link?: PageLink<CloudDecl> | null | undefined;
   /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
+  /** The tag of a tab with no link. That of a link comes from its page (page-tag.tsx). */
+  readonly kind?: PageKind | null | undefined;
 };
+
+/** The words of a tab: its label, its number, and the tag of a page that not each person sees. */
+function TabLabel({ tab: { label, link, counter, kind } }: { readonly tab: TabItem<string> }) {
+  const tag = link == null ? kind : kindOf(link.to);
+  const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
+  if (tag == null) return words;
+  return (
+    <span className="flex items-center gap-2">
+      {words} <PageTag kind={tag} />
+    </span>
+  );
+}
 
 /** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
  * when the page opens. */
@@ -244,18 +259,18 @@ function PageTabs<Id extends string>({
         // The row scrolls, so it cuts what is out of it. Its space at the top and the two ends holds the
         // focus ring, which Kumo draws 2 px out of the tab.
         listClassName="h-9.5 px-0.5 pt-2"
-        tabs={tabs.map(({ id, label: text, link, counter }) => ({
-          value: id,
-          label: counter == null ? text : <WordCount word={text} count={counter.count} />,
-          ...(link == null
+        tabs={tabs.map((tab) => ({
+          value: tab.id,
+          label: <TabLabel tab={tab} />,
+          ...(tab.link == null
             ? {}
             : {
                 nativeButton: false,
                 render: (
                   <InertiaLink
                     capabilities={capabilities}
-                    {...link}
-                    {...(counter == null ? {} : { "aria-label": counter.name })}
+                    {...tab.link}
+                    {...(tab.counter == null ? {} : { "aria-label": tab.counter.name })}
                   />
                 ),
               }),
@@ -904,9 +919,10 @@ const viewTabs = (
         {
           id: "commits",
           label: "Commits",
+          kind: "codeMode",
           counter: { count: commitCount, name: plural(commitCount, "commit", "commits") },
         },
-        { id: "runs", label: "Runs" },
+        { id: "runs", label: "Runs", kind: "codeMode" },
       ] as const)
     : []),
 ];
@@ -1369,16 +1385,19 @@ export function Commits({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <div className="flex flex-col gap-1">
-        <Text variant="heading" size="lg" as="h1">
-          {published ? (
-            `Published versions of ${projectName}`
-          ) : (
-            <>
-              Commits of{" "}
-              <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
-            </>
-          )}
-        </Text>
+        <div className="flex items-baseline gap-2.5 wrap-anywhere">
+          <Text variant="heading" size="lg" as="h1">
+            {published ? (
+              `Published versions of ${projectName}`
+            ) : (
+              <>
+                Commits of{" "}
+                <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
+              </>
+            )}
+          </Text>
+          <PageTag kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]} />
+        </div>
         {!published && (
           <FactsLine
             facts={[
@@ -1449,6 +1468,7 @@ export function Commit({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
         title={commit.subject}
+        kind={PAGE_KIND["/{org}/projects/{address}/commit/{commit}"]}
         actions={
           <>
             {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
@@ -1799,7 +1819,7 @@ export function NarrationUrls({
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Narration URLs">
+      <PageHeader title="Narration URLs" tag={<PageTag kind={PAGE_KIND["/{org}/narration-urls"]} />}>
         <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
       </PageHeader>
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="narrationUrls" />
@@ -1831,7 +1851,7 @@ export function Runs({
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Runs" />
+      <PageHeader title="Runs" tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />} />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="runs" />
       <RunsList capabilities={capabilities} org={org} address={null} queue={queue} runs={runs} />
     </Shell>
@@ -1909,6 +1929,7 @@ export function Run({
             Run {run.run}
           </span>
         }
+        kind={PAGE_KIND["/{org}/projects/{address}/runs/{run}"]}
         actions={
           <>
             {!bar.archived && state === "failed" && (

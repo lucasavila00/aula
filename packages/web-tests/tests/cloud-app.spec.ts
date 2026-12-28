@@ -11,6 +11,7 @@ import type {
   BranchProps,
   Card,
   CodeProps,
+  CommitProps,
   CommitsProps,
   DownloadsProps,
   ErrorProps,
@@ -19,6 +20,7 @@ import type {
   NarrationUrlsProps,
   PeopleProps,
   ProjectProps,
+  ProjectRunsProps,
   ProjectSettingsProps,
   RunLog,
   RunProps,
@@ -748,6 +750,121 @@ const FILE_RUN: RunProps["run"] = {
   log: `${FILE_PAGE}/log`,
   rawLog: `${FILE_PAGE}/log.txt`,
 };
+
+test("a page that not each person sees has a tag, in its tab and beside its title, and no other page has one", async ({
+  page,
+}) => {
+  const { bar, head } = branchChangesCodeMode;
+  const lists = {
+    bar,
+    head,
+    queue: { running: 0, runs: [] },
+    runs: { items: [], previousCursor: null, nextCursor: null },
+  };
+  const allRuns: RunsProps = { ...lists, org: "acme" };
+  const projectRuns: ProjectRunsProps = { ...lists, project: projectCodeModeOff.project };
+  const run: RunProps = { ...RUNNING, run: FILE_RUN };
+  const commit: CommitProps = {
+    bar,
+    head,
+    org: "acme",
+    address: "demo-videos",
+    name: "Add the docs page",
+    branch: "feature/add-docs",
+    commit: {
+      parent: null,
+      video: null,
+      build: null,
+      hash: RUNNING.commit,
+      subject: "Add the docs page",
+      body: "",
+      author: "ana@acme.test",
+      time: "2026-12-22T16:59:00.000Z",
+      check: null,
+    },
+    newest: null,
+    changes: null,
+    base: { kind: "first" },
+    codeChanges: { files: [], omitted: 0 },
+    info: null,
+  };
+  const home = ["Narration URLs Admin", "Runs Code mode"];
+  const project = ["Runs Code mode", "Code Code mode"];
+  const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
+  type Tagged = [
+    component: string,
+    props: Pick<BranchProps, "bar">,
+    tabs: readonly (string | RegExp)[],
+    title?: string | null | undefined,
+  ];
+  // An admin with code mode on: the tabs with a tag, and the tag beside the title.
+  const pages: Record<string, Tagged> = {
+    home: ["Videos", videosCodeModeOff, home],
+    activity: ["Activity", activityFrom("mine", 0), home],
+    people: ["People", people, home],
+    "narration-urls": ["NarrationUrls", narrationUrls, home, "Admin"],
+    runs: ["Runs", allRuns, home, "Code mode"],
+    project: ["Project", projectCodeModeOff, project],
+    drafts: ["Branches", branchesCodeModeOff, project],
+    issues: ["Issues", projectIssues, project],
+    history: ["History", historyTypicalWriter, project],
+    downloads: ["Downloads", downloadsPlain, project],
+    settings: ["ProjectSettings", settingsPrivate, project],
+    "project-runs": ["ProjectRuns", projectRuns, project],
+    code: ["Code", codeTreeWriter, project],
+    file: ["Code", codeFileWriter, project],
+    run: ["Run", run, [], "Code mode"],
+    commits: ["Commits", commitsFrom(0), [], "Code mode"],
+    commit: ["Commit", commit, [], "Code mode"],
+    draft: ["Branch", branchChangesCodeMode, views],
+    version: ["Version", versionTypicalWriter, views],
+    video: ["Video", plain(videoIssues), []],
+  };
+  const codePages = Object.entries(pages).flatMap(([name, [, , , title]]) =>
+    title === "Code mode" || ["project-runs", "code", "file"].includes(name) ? [name] : [],
+  );
+  let as: Partial<BranchProps["bar"]> = {};
+  const shown = Object.entries(pages).map(
+    ([name, [component, props]]) =>
+      [`/acme/${name}`, { component, props: () => ({ ...props, bar: { ...props.bar, ...as } }) }] as const,
+  );
+  const noLog: RunLog = { lines: [], next: 0, until: 0 };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(shown),
+    () => true,
+    (_, response) => response.end(JSON.stringify(noLog)),
+  );
+  const main = page.getByRole("main");
+  const tag = /^(Admin|Code mode)$/;
+  const tabs = main.getByRole("tab").filter({ has: page.getByText(tag) });
+  const titles = main.getByRole("heading", { level: 1 }).locator("..").getByText(tag);
+  const open = async (name: string): Promise<void> => {
+    await page.goto(new URL(`/acme/${name}`, server.url).href);
+    await expect(main).toBeVisible();
+  };
+
+  as = { codeMode: true, level: "admin", narrationUrls: true };
+  for (const [name, [, , ofTabs, title]] of Object.entries(pages)) {
+    await open(name);
+    await expect(tabs, name).toHaveText([...ofTabs]);
+    await expect(titles, name).toHaveText(title == null ? [] : [title]);
+    // No other place has one. (The list of the people has the word Admin for their access.)
+    const count = [...ofTabs, title ?? ""].filter((words) => /Code mode/.test(String(words))).length;
+    await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
+  }
+  const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
+  for (const level of ["admin", "write"] as const) {
+    as = { codeMode: false, level, narrationUrls: level === "admin" };
+    for (const name of regular) {
+      if (level === "write" && name === "narration-urls") continue;
+      await open(name);
+      const ofAdmin = level === "admin" && pages[name]?.[2] === home;
+      await expect(tabs, `${name}, ${level}`).toHaveText(ofAdmin ? ["Narration URLs Admin"] : []);
+      await expect(titles, `${name}, ${level}`).toHaveText(name === "narration-urls" ? ["Admin"] : []);
+    }
+  }
+});
 
 test("the tab Runs has the runs of builds and of downloads", async ({ page }) => {
   const path = "/acme/runs";
