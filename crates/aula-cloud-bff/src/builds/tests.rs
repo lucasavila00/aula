@@ -486,14 +486,21 @@ impl Install {
     }
 }
 
-/// The run of the build `n` of a commit of `project`, when there is one.
+/// The run `n` of the build of a commit of `project`, when there is one: 1 for the first one.
 pub async fn run_of(server: &Server, project: &ProjectId, commit: &str, n: i64) -> RunId {
     let of = async || {
         let builds = server.store.builds_of(project, commit).await.unwrap();
-        builds.into_iter().find(|build| build.n == n).map(|build| build.run)
+        let mut runs: Vec<_> = builds.into_iter().map(|build| build.run).collect();
+        runs.sort_unstable_by_key(|run| run.key());
+        runs.get(usize::try_from(n - 1).unwrap()).copied()
     };
     support::until(support::BUILT, "the build", async || of().await.is_some()).await;
     of().await.unwrap()
+}
+
+/// The path of the page of a run of `finance`.
+fn run_page(run: i64) -> String {
+    format!("/acme/projects/finance/runs/{run}")
 }
 
 /// The build `id` when it ended.
@@ -693,10 +700,10 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let why = format!("{} has its site", install.run(id).await.task.name());
     assert_eq!(install.retry(&commit).await.unwrap_err(), why);
 
-    let builds = install.props("/acme/projects/finance/builds").await["builds"].take();
-    let row = &builds["items"][0];
-    let who = json!([row["n"], row["subject"], row["person"], row["platform"]]);
-    assert_eq!((count(&builds), who), (1, json!([1, "One", ANA, "mcp"])));
+    let runs = install.props("/acme/projects/finance/runs").await["runs"].take();
+    let row = &runs["items"][0];
+    let who = json!([row["run"], row["kind"], row["detail"], row["person"], row["platform"]]);
+    assert_eq!((count(&runs), who), (1, json!([id.key(), "build", "One", ANA, "mcp"])));
     assert!(row["milliseconds"].as_i64().unwrap() > 0, "{row}");
 }
 
@@ -1083,15 +1090,19 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         commits.push(commit);
         install.fakes.files.insert("index.ts".to_owned(), index.clone());
     }
-    // The page until its queue is `wanted`: the commit, the state and the place of each build.
+    let mut runs = Vec::new();
+    for commit in &commits {
+        runs.push(install.build(commit, 1).await.key());
+    }
+    // The page until its queue is `wanted`: the number, the state and the place of each run.
     let queue = async |wanted: Value| {
         let comes = async {
             loop {
-                let props = install.props("/acme/builds").await;
-                let builds = props["queue"]["builds"].as_array().unwrap();
-                let rows = builds.iter().map(|one| &one["build"]);
+                let props = install.props("/acme/runs").await;
+                let queued = props["queue"]["runs"].as_array().unwrap();
+                let rows = queued.iter().map(|one| &one["run"]);
                 let rows: Vec<_> =
-                    rows.map(|row| json!([row["commit"], row["state"], row["place"]])).collect();
+                    rows.map(|row| json!([row["run"], row["state"], row["place"]])).collect();
                 if json!(rows) == wanted {
                     return props;
                 }
@@ -1100,32 +1111,27 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         };
         timeout(support::BUILT, comes).await.unwrap_or_else(|_| panic!("the queue is not {wanted}"))
     };
-    let [one, two, three] = &commits[..] else { unreachable!() };
+    let [one, two, three] = runs[..] else { unreachable!() };
     let props =
         queue(json!([[one, "running", null], [two, "queued", 1], [three, "queued", 2]])).await;
     assert_eq!(json!([props["queue"]["inUse"], props["queue"]["places"]]), json!([1, 1]));
-    assert!(props["queue"]["builds"][2]["build"]["milliseconds"].is_i64());
-    assert_eq!(count(&props["builds"]), 0);
-    let place = install.props(&format!("/acme/projects/finance/builds/{three}/1")).await;
-    assert_eq!(place["build"]["place"], 2);
-    let project = install.props("/acme/projects/finance/builds").await;
-    assert_eq!(
-        json!([count(&project["builds"]), project["builds"]["items"][0]["place"]]),
-        json!([3, 2])
-    );
+    assert!(props["queue"]["runs"][2]["run"]["milliseconds"].is_i64());
+    assert_eq!(count(&props["runs"]), 0);
+    let place = install.props(&run_page(three)).await;
+    assert_eq!(place["run"]["place"], 2);
+    let project = install.props("/acme/projects/finance/runs").await;
+    assert_eq!((&project["queue"], count(&project["runs"])), (&props["queue"], 0));
     let draft = install.props("/acme/projects/finance/drafts/draft").await;
     assert_eq!(draft["check"]["place"], 2);
 
     // The first one ends: it is in the list below, and the places move up.
-    let first = install.build(one, 1).await;
-    let first = install.run(first).await;
+    let first = install.run(RunId::of(one)).await;
     assert!(install.server.store.stop(&first, Actor::web(&ana())).await.unwrap());
     let props = queue(json!([[two, "running", null], [three, "queued", 1]])).await;
-    assert_eq!(count(&props["builds"]), 1);
-    assert_eq!(props["builds"]["items"][0]["commit"], json!(one));
+    assert_eq!((count(&props["runs"]), &props["runs"]["items"][0]["run"]), (1, &json!(one)));
     queue(json!([[three, "running", null]])).await;
     let props = queue(json!([])).await;
-    assert_eq!(json!([props["queue"]["inUse"], count(&props["builds"])]), json!([0, 3]));
+    assert_eq!(json!([props["queue"]["inUse"], count(&props["runs"])]), json!([0, 3]));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1140,9 +1146,9 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
-    let page = format!("/acme/projects/finance/builds/{commit}/1");
+    let page = run_page(id.key());
     // It waits for the one place.
-    assert_eq!(install.props(&page).await["build"]["state"], "queued");
+    assert_eq!(install.props(&page).await["run"]["state"], "queued");
     let queue = &install.lines(&page, 0).await["lines"];
     let queue = queue.as_array().unwrap().iter();
     let queue: Vec<_> = queue.map(|line| (&line["step"], &line["text"])).collect();
@@ -1180,7 +1186,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
         }
     }
     let ana = [("cookie", "aula-session=ana")];
-    for path in ["finance/builds/0/1/log.txt", "other/builds/0/1/log?after=0"] {
+    for path in ["finance/runs/7000/log.txt", "other/runs/7000/log?after=0"] {
         let (status, ..) = install.get(&format!("{app}/acme/projects/{path}"), &ana).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
@@ -1202,7 +1208,10 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     assert_eq!(all.as_array().unwrap()[count..], *rest.as_array().unwrap());
     let starts = all.as_array().unwrap().iter().filter(|line| line["text"].is_null());
     let steps: Vec<_> = starts.map(|line| line["step"].as_str().unwrap()).collect();
-    assert_eq!(steps, aula_cloud_store::log::ORDER);
+    assert_eq!(
+        steps,
+        install.report(id).await.unwrap().steps.iter().map(|time| &*time.step).collect::<Vec<_>>()
+    );
     let texts: Vec<_> =
         all.as_array().unwrap().iter().filter_map(|line| line["text"].as_str()).collect();
     for start in
@@ -1275,11 +1284,10 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(install.get(&format!("{app}{LINK}"), &[SESSION]).await.0 == StatusCode::NOT_FOUND);
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
     // The publish has no run of its own.
-    let builds = install.props("/acme/builds").await["builds"].take();
-    let rows = builds["items"].as_array().unwrap().iter();
-    let rows: Vec<_> =
-        rows.map(|row| json!([row["branch"], row["version"], row["platform"]])).collect();
-    assert_eq!(rows, [json!(["draft", 1, "mcp"])]);
+    let runs = install.props("/acme/runs").await["runs"].take();
+    let rows = runs["items"].as_array().unwrap().iter();
+    let rows: Vec<_> = rows.map(|row| json!([row["branch"], row["platform"]])).collect();
+    assert_eq!(rows, [json!(["draft", "mcp"])]);
     let project = install.project().await;
     let published = format!("{app}{LINK}");
     let main = install.main().await;
@@ -1306,9 +1314,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let retry = |run: i64| install.act("run/retry", json!({ "run": run }));
     let (one, two) = tokio::join!(retry(id.key()), retry(id.key()));
     let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
-    let path = format!("/acme/projects/finance/builds/{commit}/2");
-    assert_eq!(made, (SEE, json!(path)));
     let next = install.build(&commit, 2).await;
+    let path = run_page(next.key());
+    assert_eq!(made, (SEE, json!(path)));
     let message = |(status, page): (StatusCode, Value)| {
         (status, page["props"]["message"].as_str().unwrap().to_owned())
     };
@@ -1317,12 +1325,11 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(message(refused), (StatusCode::CONFLICT, why.clone()));
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
     let props = install.props(&path).await;
-    assert_eq!(props["build"]["state"], "queued");
-    assert_eq!(props["retryRun"], json!(null));
+    assert_eq!((&props["run"]["state"], &props["retryable"]), (&json!("queued"), &json!(false)));
     install.free().await;
     assert_eq!(install.ended(next).await.0, "Passed");
     let props = install.props(&path).await;
-    assert_eq!((&props["build"]["state"], &props["retryRun"]), (&json!("passed"), &json!(null)));
+    assert_eq!((&props["run"]["state"], &props["retryable"]), (&json!("passed"), &json!(false)));
     let why = format!("{name} has its site");
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
     let why = "there is no run 7000 in the projects that you can read";
@@ -1458,7 +1465,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let started = told.iter().filter(|line| line.starts_with("build ")).count();
     assert_eq!((started, builds(&commit).await), (1, 1), "{told:?}");
     let waits = |check: &Value| {
-        assert_eq!((&check["commit"], &check["n"]), (&json!(commit), &json!(1)));
+        assert_eq!(check["commit"], json!(commit));
         assert_eq!(check["state"], "queued");
     };
     waits(&install.props(DRAFT).await["check"]);
@@ -1705,8 +1712,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
     let of_copy = of_copy.strip_suffix("\",").unwrap().to_owned();
     assert_eq!((&error["video"], of_copy.len()), (&json!("one"), 22));
-    let page = install.props(&format!("/acme/projects/copy/commit/{commit}")).await;
-    assert_eq!(page["commit"]["builds"][0]["errors"][0]["video"], "one");
+    let page = install.props(&format!("/acme/projects/copy/runs/{again}")).await;
+    assert_eq!(page["run"]["errors"][0]["video"], "one");
 
     // With the new link id, the next build passes.
     let of_finance = LINK.strip_prefix("/acme/v/").unwrap();
@@ -1955,10 +1962,9 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
         (&last["errors"]["items"], &last["errors"]["total"]),
         (&json!(all[50..]), &json!(61))
     );
-    // The page of the commit has them too.
-    let props = install.props(&format!("/acme/projects/finance/commit/{commit}")).await;
-    let build = &props["commit"]["builds"][0];
-    assert_eq!((&build["n"], &build["errors"]), (&json!(1), &json!(all)));
+    // The page of the run has them too.
+    let props = install.props(&run_page(id.key())).await;
+    assert_eq!(props["run"]["errors"], json!(all));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2034,8 +2040,8 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!(first["content"].as_array().unwrap().len(), 1);
     assert_eq!(serde_json::from_str::<Value>(&text_of(&first)).unwrap(), expected);
 
-    // The page of the build has the same groups, and shows one page of one group.
-    let props = install.props(&format!("/acme/projects/finance/builds/{commit}/1")).await;
+    // The page of the run has the same groups, and shows one page of one group.
+    let props = install.props(&run_page(id.key())).await;
     let shown = |props: &Value| {
         let shown = &props["warnings"];
         json!([shown["group"], shown["page"]["items"], shown["page"]["total"]])
@@ -2043,8 +2049,8 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!(props["warnings"]["groups"], summary);
     assert_eq!(shown(&props), json!([0, warnings[..10], 55]));
     let show = async |group: u32, cursor: Value| {
-        let asked = json!({ "address": "finance", "commit": commit, "n": 1, "group": group, "cursor": cursor });
-        install.act("build/warnings", asked).await
+        let asked = json!({ "address": "finance", "run": id, "group": group, "cursor": cursor });
+        install.act("run/warnings", asked).await
     };
     let last = show(0, json!("50")).await.1;
     assert_eq!(shown(&last["props"]), json!([0, warnings[50..55], 55]));

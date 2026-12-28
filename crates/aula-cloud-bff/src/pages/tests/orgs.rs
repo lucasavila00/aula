@@ -335,10 +335,10 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("issues/closed", json!({ "link": link, "cursor": null })),
         ("issues/show", json!({ "address": "finance", "view": "open", "cursor": null })),
         ("commits/show", of_draft(page.clone())),
-        ("builds/show", json!({ "address": null, "cursor": null })),
+        ("runs/show", json!({ "address": null, "cursor": null })),
         (
-            "build/warnings",
-            json!({ "address": "finance", "commit": draft, "n": 1, "group": 0, "cursor": null }),
+            "run/warnings",
+            json!({ "address": "finance", "run": two.build, "group": 0, "cursor": null }),
         ),
         ("activity/show", page.clone()),
         ("people/show", page.clone()),

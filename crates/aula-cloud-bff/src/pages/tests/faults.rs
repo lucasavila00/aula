@@ -40,7 +40,7 @@ async fn an_unexpected_error_gives_the_error_page() {
 
     // A page.
     install.sql("ALTER TABLE builds RENAME TO broken").await;
-    let path = "/acme/projects/finance/builds";
+    let path = "/acme/projects/finance/runs";
     failed(read(install.send(path, &VISIT).await).await, path, Some(ANA));
     // A request that is no visit gets text.
     let (status, text) = read(install.send(path, &VISIT[..1]).await).await;
