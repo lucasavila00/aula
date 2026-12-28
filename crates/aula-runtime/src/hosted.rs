@@ -65,9 +65,18 @@ pub struct Failed {
 const TRY_AGAIN: &str =
     "check the network, and run the command again; if it fails again, report it";
 
-/// The answer 404 of the aula-cloud install that must have `file`, for aula `version`. `None`: the file is of aula's own host.
-fn not_in_install(file: &HostedFile, version: &str, for_server: bool) -> Option<Failed> {
+/// What asks for the hosted files.
+struct Asker<'a> {
+    /// The version of aula.
+    version: &'a str,
+    /// `Hosted::for_server`.
+    for_server: bool,
+}
+
+/// Why an aula-cloud install answers 404 for `file`, and what to do. `None`: the file is of aula's own host.
+fn not_in_install(file: &HostedFile, asker: &Asker) -> Option<Failed> {
     let HostedFile { url, key, .. } = file;
+    let Asker { version, for_server } = asker;
     let install = url.strip_suffix(&format!("/{SITE_CDN}{key}"))?;
     if install == HOSTED_ORIGIN {
         return None;
@@ -119,26 +128,32 @@ fn of_sha256(HostedCall { sha256, cloud }: &HostedCall) -> Result<HostedFile, Fa
 struct Missing {
     file: HostedFile,
     path: PathBuf,
-    /// The error of the answer 404, when an install must have the file.
-    not_there: Option<Failed>,
 }
 
 impl Missing {
     /// `None`: the file is there.
     fn new(files: &dyn Files, file: HostedFile, path: PathBuf) -> Option<Self> {
-        (!is_there(files, &path)).then_some(Self { file, path, not_there: None })
+        (!is_there(files, &path)).then_some(Self { file, path })
     }
 
-    /// Gets the file with one request, while `going` goes on.
-    async fn download(&self, client: &Client, files: &dyn Files, going: &Going) -> Got {
+    /// Gets the file for `asker` with one request, while `going` goes on.
+    async fn download(
+        &self,
+        client: &Client,
+        files: &dyn Files,
+        going: &Going,
+        asker: &Asker<'_>,
+    ) -> Got {
         let HostedFile { url, sha256, .. } = &self.file;
         let failed = |reason| Failed { url: url.clone(), reason, hint: TRY_AGAIN.into() };
         let headers = vec![("Connection".to_owned(), "close".to_owned())];
         let method = "GET".to_owned();
         let answer = client.fetch(Request { url: url.clone(), method, headers, body: None }).await;
         let answer = answer.map_err(|failure| failed(failure.message))?;
-        if let (404, Some(not_there)) = (answer.status, &self.not_there) {
-            return Err(not_there.clone());
+        if answer.status == 404
+            && let Some(failed) = not_in_install(&self.file, asker)
+        {
+            return Err(failed);
         }
         if !(200..300).contains(&answer.status) {
             return Err(failed(format!("HTTP {}", answer.status)));
@@ -164,8 +179,7 @@ fn downloads(
         .into_iter()
         .filter_map(|file| {
             let path = hosted.path(&file);
-            let not_there = not_in_install(&file, version, hosted.for_server);
-            Some(Missing { not_there, ..Missing::new(&*hosted.files, file, path)? })
+            Missing::new(&*hosted.files, file, path)
         })
         .collect();
     let first = missing.first()?;
@@ -182,11 +196,16 @@ fn downloads(
         })
         .collect();
     let files = Arc::clone(&hosted.files);
-    Some(|going: Going| -> Pin<Box<dyn Future<Output = Got> + Send>> {
+    let (version, for_server) = (Arc::clone(version), hosted.for_server);
+    Some(move |going: Going| -> Pin<Box<dyn Future<Output = Got> + Send>> {
         Box::pin(async move {
             let client = client?;
+            let asker = Asker { version: &version, for_server };
             for (one, download) in missing {
-                download.get_or_init(|| one.download(&client, &*files, &going)).await.clone()?;
+                download
+                    .get_or_init(|| one.download(&client, &*files, &going, &asker))
+                    .await
+                    .clone()?;
             }
             Ok(())
         })
@@ -213,14 +232,22 @@ pub struct HostedCall {
     cloud: Option<String>,
 }
 
-/// The path of a hosted file, with no isolate.
-pub fn hosted_alone(host: &mut dyn Host, call: &HostedCall) -> Result<PathBuf, Diagnostic> {
+/// The path of a hosted file for aula `version`, with no isolate.
+pub fn hosted_alone(
+    host: &mut dyn Host,
+    version: &str,
+    call: &HostedCall,
+) -> Result<PathBuf, Diagnostic> {
     let file = of_sha256(call).map_err(|failure| Diagnostic::error(failure.message))?;
-    get_alone(host, file)
+    get_alone(host, version, file)
 }
 
-/// Gets `file` with no isolate: its path.
-pub fn get_alone(host: &mut dyn Host, file: HostedFile) -> Result<PathBuf, Diagnostic> {
+/// Gets `file` for aula `version` with no isolate: its path.
+pub fn get_alone(
+    host: &mut dyn Host,
+    version: &str,
+    file: HostedFile,
+) -> Result<PathBuf, Diagnostic> {
     let hosted = Hosted::new(host);
     let outside = host.files();
     let (files, path) = (Arc::clone(&hosted.files), hosted.path(&file));
@@ -228,7 +255,8 @@ pub fn get_alone(host: &mut dyn Host, file: HostedFile) -> Result<PathBuf, Diagn
         let failed = |failure: Failure| Diagnostic::error(failure.message);
         let client = new_client(host, &*outside).map_err(failed)?;
         let going = Going::default();
-        let download = missing.download(&client, &*files, &going);
+        let asker = Asker { version, for_server: hosted.for_server };
+        let download = missing.download(&client, &*files, &going, &asker);
         let got = new_runtime().map_err(failed)?.block_on(download);
         got.map_err(|failed| failed.diagnostic())?;
     }

@@ -446,14 +446,15 @@ impl Narrator {
     }
 }
 
-/// What `voice.script` gives, with no isolate.
+/// What `voice.script` gives for aula `version`, with no isolate.
 pub(crate) fn script_alone(
     host: &mut dyn Host,
+    version: &str,
     call: &VoiceCall,
     text: &VideoText,
 ) -> Result<Script, Diagnostic> {
     let front_end = FrontEnd::of(call.language);
-    let file = get_alone(host, call.g2p())?;
+    let file = get_alone(host, version, call.g2p())?;
     let mut g2p = new_g2p(&*host.own_files(), call.language, &file).map_err(problem)?;
     let mut reader = Reader { front_end, g2p: &mut g2p };
     let lexicon = Lexicon::default();

@@ -43,8 +43,8 @@ test(
         1:1 warning[file-names]: the file name WhatInterestIs.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to what-interest-is.ts
       second/thumbnail.ts
-        1:1 warning[project-layout]: video two: the module second/thumbnail.ts is not directly in two/
-            fix: move the module into two/, and correct its path in aula.json
+        1:1 warning[project-layout]: video two: the thumbnail second/thumbnail.ts is not in the folder two/
+            fix: move the modules of the video into two/, and correct their paths in aula.json
       one/thumbnail.ts
         1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
              fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
@@ -131,6 +131,29 @@ test(
     expect(stdout.split("\n").filter((line) => line.includes("[project-"))).toEqual([
       "  1:1 warning[project-layout]: video one: the module shared/thumbnail.ts is not directly in one/",
       "  1:1 warning[project-layout]: video two: the module shared/thumbnail.ts is not directly in films/two/",
+    ]);
+  },
+);
+
+test.each([
+  { where: "another folder", folder: "wrong/" },
+  { where: "the folder of aula.json", folder: "" },
+])(
+  "a video whose modules are all in $where is one warning",
+  { tags: ["program"], timeout: 10_000 },
+  async ({ folder }) => {
+    await using files = await writtenProject({
+      "aula.json": aulaJson({ one: videoIn(folder, "a.ts", "b.ts") }, {}),
+      "theme.ts": methodTheme("{}"),
+      [`${folder}thumbnail.ts`]: thumbnailWith(""),
+      [`${folder}a.ts`]: `export { size } from "./assets.ts";\n${CHAPTER}`,
+      [`${folder}b.ts`]: `export { size } from "./a.ts";\n${CHAPTER.replace('id: "one"', 'id: "two"')}`,
+      [`${folder}assets.ts`]: 'export { size } from "./size.ts";\n',
+      [`${folder}size.ts`]: "export const size = 1;\n",
+    });
+    const { stdout } = await files.run(["check"]);
+    expect(stdout.split("\n").filter((line) => line.includes("[project-"))).toEqual([
+      `  1:1 warning[project-layout]: video one: the thumbnail ${folder}thumbnail.ts is not in the folder one/`,
     ]);
   },
 );

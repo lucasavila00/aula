@@ -323,7 +323,8 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         && option == "--host"
     {
         let given = serde_json::from_reader(io::stdin().lock())?;
-        println!("{}", aula_runtime::host_call(Terminal::new()?, name, given)?);
+        let version = release::version()?;
+        println!("{}", aula_runtime::host_call(Terminal::new()?, &version, name, given)?);
         return Ok(0);
     }
     if args.first().is_some_and(|first| first == "daemon") {

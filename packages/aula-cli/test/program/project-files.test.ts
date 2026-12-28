@@ -216,8 +216,8 @@ export default {
         1:1 warning[project-layout]: video two: the module two/more/chapter.ts is not directly in two/
             fix: move the module into two/, and correct its path in aula.json
       second/thumbnail.ts
-        1:1 warning[project-layout]: video three: the module second/thumbnail.ts is not directly in three/
-            fix: move the module into three/, and correct its path in aula.json
+        1:1 warning[project-layout]: video three: the thumbnail second/thumbnail.ts is not in the folder three/
+            fix: move the modules of the video into three/, and correct their paths in aula.json
       project: 3 videos, 0 errors, 8 warnings, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0

@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
+import { voiceFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
@@ -97,15 +98,20 @@ test(
     const { server, run, cold } = made;
     server.mode = "old";
     const url = server.url.replaceAll(".", "\\.");
+    const version = "\\d+\\.\\d+\\.\\d+";
+    const message = `cannot download \\S+ from ${url}/aula-cdn/\\S+: HTTP 404: the install at ${url} does not have the files of aula ${version}`;
+    const fix = `update the install to aula ${version} first; until then, add --cloud https://\\S+ to the command`;
     const { code, stdout } = await run(["check"], cold, {});
     expect(code).toBe(1);
-    const version = "\\d+\\.\\d+\\.\\d+";
-    expect(stdout).toMatch(
-      new RegExp(
-        `error\\[voice-download\\]: cannot download \\S+ from ${url}/aula-cdn/\\S+: HTTP 404: the install at ${url} does not have the files of aula ${version}\\n` +
-          `.*fix: update the install to aula ${version} first; until then, add --cloud https://\\S+ to the command\\n`,
-      ),
-    );
+    expect(stdout).toMatch(new RegExp(`error\\[voice-download\\]: ${message}\\n.*fix: ${fix}\\n`));
+    // The same file with no project.
+    const input = JSON.stringify([{ sha256: voiceFiles("en").weights.sha256, cloud: server.url }]);
+    const env = { AULA_CACHE: cold, ...NO_PROGRAMS };
+    const alone = await aula(["--host", "hosted"], { cwd: made.cwd, out: made.out, input, env });
+    expect(JSON.parse(alone.stdout)).toMatchObject({
+      _tag: "Left",
+      left: { message: expect.stringMatching(message), hint: expect.stringMatching(fix) },
+    });
 
     // The option of the fix, with a server that has the files.
     await using other = await startCloud();

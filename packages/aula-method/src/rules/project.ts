@@ -93,24 +93,31 @@ const isShared = (path: string): boolean => path.startsWith("shared/");
 /** The modules that `aula.json` gives `video`. */
 const listedOf = ({ theme, thumbnail, chapters }: Video) => [thumbnail, ...(theme == null ? [] : [theme]), ...chapters];
 
-/** The folder of `video`: the one with the name of its id. It can be in another folder, such as that of a playlist: a module
- * of the video that is in it gives its place. */
-function videoFolder(video: Video): string {
+/** The folder with the name of the id of `video` that has a module that `aula.json` gives the video. It can be in another
+ * folder, such as that of a playlist. Null when none of them is in such a folder. */
+function idFolder(video: Video): string | null | undefined {
   const { id } = video;
   for (const { path } of listedOf(video)) {
     const at = `/${path}`.lastIndexOf(`/${id}/`);
     if (at >= 0) return path.slice(0, at + id.length);
   }
-  return id;
+  return null;
 }
+
+/** The folder of `video`: that of its id, or the wrong one where its first chapter is (a video with no chapter: its
+ * thumbnail). Null: its modules are directly in the folder of `aula.json`. */
+const videoFolder = (video: Video): string | null | undefined =>
+  idFolder(video) ?? folderOf((video.chapters[0] ?? video.thumbnail).path);
+
+const isIn = (folder: string | null | undefined, path: string): boolean =>
+  folder == null ? !path.includes("/") : path.startsWith(`${folder}/`);
 
 /** The video that has the module `path`: the one that lists it, or the one with the nearest folder around it. */
 function videoOf(videos: readonly Video[], path: string): Video | null | undefined {
   const own = videos.find((video) => listedOf(video).some((one) => one.path === path));
   if (own != null) return own;
-  return videos
-    .filter((video) => path.startsWith(`${videoFolder(video)}/`))
-    .toSorted((a, b) => videoFolder(b).length - videoFolder(a).length)[0];
+  const depth = (video: Video): number => videoFolder(video)?.length ?? 0;
+  return videos.filter((video) => isIn(videoFolder(video), path)).toSorted((a, b) => depth(b) - depth(a))[0];
 }
 
 /** `project-layout`: a module is not at its place. */
@@ -120,11 +127,20 @@ export const projectLayout: Rule<NoOptions> = {
   create: () => ({
     project({ themes, modules, videos }, report) {
       for (const video of videos) {
-        const folder = videoFolder(video);
+        const { id, thumbnail } = video;
+        const folder = idFolder(video);
+        if (folder == null) {
+          report({
+            message: `video ${id}: the thumbnail ${thumbnail.path} is not in the folder ${id}/`,
+            hint: `move the modules of the video into ${id}/, and correct their paths in aula.json`,
+            at: thumbnail.place,
+          });
+          continue;
+        }
         for (const { path, place } of listedOf(video)) {
           if (folderOf(path) === folder) continue;
           report({
-            message: `video ${video.id}: the module ${path} is not directly in ${folder}/`,
+            message: `video ${id}: the module ${path} is not directly in ${folder}/`,
             hint: `move the module into ${folder}/, and correct its path in aula.json`,
             at: place,
           });
@@ -153,8 +169,9 @@ export const projectImport: Rule<NoOptions> = {
         const isTheme = themes.includes(from);
         const video = isTheme ? undefined : videoOf(videos, from);
         if (video != null) {
-          const own = `${videoFolder(video)}/`;
-          if (to.startsWith(own)) continue;
+          const folder = videoFolder(video);
+          if (isIn(folder, to)) continue;
+          const own = folder == null ? "its video folder" : `${folder}/`;
           report({
             message: `video ${video.id}: the module ${from} imports ${to}, outside ${own} and shared/`,
             hint: `import only files of ${own}, shared/ and packages`,
