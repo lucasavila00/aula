@@ -189,7 +189,8 @@ test(
       id,
       title: `The video ${id}`,
       theme: random(2),
-      music: true,
+      // Only one video has music: to mix the music takes more than half of the time of a build.
+      music: id === "a",
       chapters: Array.from({ length: 1 + random(2) }, (_, at) => newChapter(`part-${String(at)}`)),
     });
     const project: Project = {
@@ -214,7 +215,7 @@ test(
       ["the font", change("font")],
       ["the theme of a video", () => void (anyVideo().theme += 1)],
       ["a sentence", () => void (anyChapter().sentence = "All of the shapes fade in now.")],
-      ["the music", () => void (anyVideo().music = false)],
+      ["the music", () => void project.videos.forEach((video) => (video.music = false))],
       ["a title", () => void (anyVideo().title = "Another title")],
       ["a new video", () => void project.videos.splice(random(3), 0, newVideo("d"))],
       ["a new chapter", () => void anyVideo().chapters.push(newChapter("last"))],
@@ -241,6 +242,7 @@ test(
     const rounds: (typeof edits)[] = [[], []];
     while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
     const done: string[] = [];
+    let fresh: Ran | null | undefined;
     for (const round of rounds) {
       for (const [, edit] of round) edit();
       done.push(round.map(([name]) => name).join(" and "));
@@ -253,8 +255,11 @@ test(
       for (const [folder, files] of keptOf(project).entries()) for (const one of files) made[folder]?.add(one);
       const counts = KEPT.map(async (folder) => (await fs.readdir(path.join(cache, folder))).length);
       const counted = await Promise.all(counts);
-      for (const folder of KEPT) await fs.rm(path.join(empty, folder), { recursive: true, force: true });
-      const fresh = await build(empty);
+      // After no edit, the build before gave the files of the same project.
+      if (fresh == null || round.length > 0) {
+        for (const folder of KEPT) await fs.rm(path.join(empty, folder), { recursive: true, force: true });
+        fresh = await build(empty);
+      }
       const differ = [...fresh.files].filter(([file, bytes]) => kept.files.get(file)?.equals(bytes) !== true);
       // `stdout` has the warnings and the lines of `console.log` of each chapter. `says` has the seed of a failed test.
       const { code, stdout, stderr } = kept;
