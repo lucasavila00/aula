@@ -349,7 +349,7 @@ const projectJson = (name: string, heading: string, videos: readonly string[]): 
     .flatMap((playlist) => playlist.videos)
     .filter(({ id }) => videos.includes(id))
     .map((video) => ({ ...video, linkId: linkIdOf(name, video.id) }));
-  const playlists = [{ id: "all", title: heading, description: "Two videos.", videos: listed }];
+  const playlists = [{ id: name, title: heading, description: "Two videos.", videos: listed }];
   return `${JSON.stringify({ language: "en", theme: "theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
 };
 
@@ -2670,10 +2670,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.waitForURL(published("two-columns"));
     }
     if (desktop != null) await page.setViewportSize(desktop);
-    // A project of one video has no playlist: the bar has only the project.
+    // The one video of a project is in a playlist too.
     await page.goto(publishedOf("onboarding", "two-columns-short"));
     await expect(page.locator("main iframe")).toBeVisible();
-    await expect(bar).toHaveText("Project onboarding");
+    await expect(bar).toHaveText("Project onboarding/Playlist Onboarding");
   });
 
   await step("a person writes an issue on a paragraph from the player, goes to it, and closes the issue", async () => {
@@ -2911,9 +2911,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(renamePlaylist).toBeHidden();
     await expect(ofPlaylist).toBeFocused();
-    // The menu of a video does not open the video. A project of one video has no playlist.
+    // The menu of a video does not open the video. The one video of a project is in a playlist too.
     const onboardingSection = section("onboarding");
-    await expect(onboardingSection.getByRole("button", { name: /^More about the playlist/ })).toHaveCount(0);
+    await expect(onboardingSection.getByRole("button", { name: "More about the playlist Onboarding" })).toBeVisible();
     await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
     await expect(page.getByRole("menuitem")).toHaveText([
       "Rename",
@@ -2926,7 +2926,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” with the tool export. Give me the link of the file when it is ready.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” of the playlist “Onboarding” with the tool export. Give me the link of the file when it is ready.",
     );
     await expect(download.getByRole("listitem")).toHaveCount(4);
     await page.keyboard.press("Escape");
@@ -2935,7 +2935,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(
-      "In the aula-cloud project “onboarding” (address: acme/onboarding), remove the video “Your First Week”. Show me the draft.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), remove the video “Your First Week” of the playlist “Onboarding”. Show me the draft.",
     );
     expect(page.url()).toBe(ORG);
     await page.keyboard.press("Escape");
