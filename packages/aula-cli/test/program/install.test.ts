@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
 import { aulaJson, videoIn } from "../aula-json.ts";
-import { temporary, writeFiles } from "./run.ts";
+import { AS_ROOT, temporary, writeFiles } from "./run.ts";
 import { NO_THEME } from "./written.ts";
 
 const { version }: { version: string } = JSON.parse(
@@ -133,6 +133,10 @@ const CASES: readonly Case[] = [
     },
     code: 1,
   },
+];
+
+/** The cases with a folder that nobody can write in. */
+const CLOSED: readonly Case[] = [
   { name: "folders of links that are closed", make: closed(".claude/skills"), code: 1 },
   { name: "a closed folder above the links", make: closed(".agents"), code: 1 },
   {
@@ -190,7 +194,8 @@ async function installIn({ make, script, none, mode }: Omit<Case, "name" | "code
   };
 }
 
-test.each(CASES)("install in $name", { tags: ["program"], timeout: 10_000 }, async (one) => {
+/** The install of `one`, and its dry run. */
+async function installs(one: Case): Promise<void> {
   await using made = await installIn(one);
   const { folder, env, plain } = made;
   const run = (...more: string[]) => {
@@ -205,7 +210,10 @@ test.each(CASES)("install in $name", { tags: ["program"], timeout: 10_000 }, asy
   const done = run();
   expect(done.status).toBe(one.code);
   expect({ dry, done, files: await treeOf(folder) }).toMatchSnapshot();
-});
+}
+
+test.each(CASES)("install in $name", { tags: ["program"], timeout: 10_000 }, installs);
+test.skipIf(AS_ROOT).each(CLOSED)("install in $name", { tags: ["program"], timeout: 10_000 }, installs);
 
 /** The thumbnail and the chapter of a video, as in the reference of `@beff/aula-method`. */
 const VIDEO = {

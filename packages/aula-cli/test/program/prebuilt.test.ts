@@ -17,7 +17,7 @@ import { expect, test } from "vitest";
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { decodePng } from "../png.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { SHORT, aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
+import { AS_ROOT, SHORT, aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -315,35 +315,39 @@ test(
   },
 );
 
-test("aula player writes only in a new or an empty folder", { tags: ["program"], timeout: 10_000 }, async () => {
-  await using temp = await temporary();
-  await fs.mkdir(temp.at("full"));
-  await fs.writeFile(temp.at("full/file"), "text");
-  await fs.mkdir(temp.at("locked"), { mode: 0o555 });
-  const run = async (folder: string) => {
-    const { code, stderr } = await aula(["player", folder], {
-      cwd: temp.at(),
-      out: temp.at("out"),
-      input: "",
-      env: NO_PROGRAMS,
-    });
-    expect(code).toBe(1);
-    return stderr.replaceAll(temp.at(), "<temp>");
-  };
-  expect(await run("full")).toMatchInlineSnapshot(`
+test.skipIf(AS_ROOT)(
+  "aula player writes only in a new or an empty folder",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using temp = await temporary();
+    await fs.mkdir(temp.at("full"));
+    await fs.writeFile(temp.at("full/file"), "text");
+    await fs.mkdir(temp.at("locked"), { mode: 0o555 });
+    const run = async (folder: string) => {
+      const { code, stderr } = await aula(["player", folder], {
+        cwd: temp.at(),
+        out: temp.at("out"),
+        input: "",
+        env: NO_PROGRAMS,
+      });
+      expect(code).toBe(1);
+      return stderr.replaceAll(temp.at(), "<temp>");
+    };
+    expect(await run("full")).toMatchInlineSnapshot(`
     "error[wrong-argument]: the folder <temp>/full is not empty
     fix: give a new or an empty folder that you can write to
     "
   `);
-  expect(await run("full/file")).toMatchInlineSnapshot(`
+    expect(await run("full/file")).toMatchInlineSnapshot(`
     "error[wrong-argument]: cannot make the folder <temp>/full/file: File exists (os error 17)
     fix: give a new or an empty folder that you can write to
     "
   `);
-  expect(await run("locked/player")).toMatchInlineSnapshot(`
+    expect(await run("locked/player")).toMatchInlineSnapshot(`
     "error[wrong-argument]: cannot make the folder <temp>/locked/player: Permission denied (os error 13)
     fix: give a new or an empty folder that you can write to
     "
   `);
-  expect(await fs.readdir(temp.at("full"))).toEqual(["file"]);
-});
+    expect(await fs.readdir(temp.at("full"))).toEqual(["file"]);
+  },
+);

@@ -12,13 +12,25 @@ Ideas that agents proposed again after the owner rejected them. Do not design, b
 
 ## Setup
 
-Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later. On Linux, install the C compiler of musl too (`musl-tools` on Debian and Ubuntu): the `aula` program is static. Then:
+Install these tools. CI has the versions that it uses in [`ci.yml`](.github/workflows/ci.yml) and its [actions](.github/actions).
+
+| Tool | What needs it |
+| --- | --- |
+| [Node](https://nodejs.org), of a version that `engines` of [`package.json`](package.json) permits | All. `pnpm install` stops on another version (`pnpm:devPreinstall`). |
+| [Rust](https://rustup.rs), with rustup | The engine and the `aula` program |
+| On Linux, the C compiler of musl (`musl-tools` on Debian and Ubuntu) | The `aula` program is static |
+| [sccache](https://github.com/mozilla/sccache) 0.20 or later | The compile cache of all worktrees |
+| ffmpeg and ffprobe on the PATH | The tests of `aula export` |
+| [cargo-shear](https://github.com/Boshen/cargo-shear) and [cargo-rdme](https://github.com/orium/cargo-rdme) | `pnpm check:static` |
+
+Then:
 
 ```bash
-corepack enable
+npm install --global pnpm
 pnpm install
 ```
 
+- pnpm runs as the version that `packageManager` of `package.json` names.
 - `pnpm install` builds the WebAssembly component of the engine, the TypeScript of the Rust types, the Beff validators and the colour palette (`generated/`). TypeScript imports the component through bindings generated from its WIT file: the WIT file is the whole interface.
 - When sccache is installed, `pnpm install` writes `.cargo/sccache.toml`, which Git ignores. Each `cargo` command then uses the compile cache that all worktrees share (`~/.cache/aula/sccache`). After you install or remove sccache, run `pnpm install` again.
 - After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no build.
