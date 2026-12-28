@@ -6,9 +6,9 @@
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, NameErrors, PROJECT,
     ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, RunAction,
-    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowClosedIssues,
-    ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects, ShowRuns, ShowWarnings, StartThread,
-    TextErrors, ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
+    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowClosedIssues, ShowCommits,
+    ShowNarrationUrls, ShowPeople, ShowProjects, ShowRuns, ShowWarnings, StartThread, TextErrors,
+    ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
