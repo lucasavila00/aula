@@ -121,7 +121,7 @@ for (const change of ["player", "video"] as const) {
     await views(page).getByRole("tab", { name: "Video" }).click();
     await expect(page.locator("main > .player")).toBeVisible();
     // The page of the playlist asks for its version before the new version comes.
-    const asked = page.waitForResponse(site.url);
+    const asked = page.waitForResponse(`${site.url}pages/`);
     await openPlaylist(page);
     await (await asked).finished();
     expect(loads()).toBe(1);
@@ -145,7 +145,7 @@ test("a click on a video while the page of the playlist loads again: the page of
   // The question of the page of the playlist waits until the page shows, and its load until the click.
   const shown = Promise.withResolvers<void>();
   const clicked = Promise.withResolvers<void>();
-  await page.route(site.url, async (route) => {
+  await page.route(`${site.url}pages/`, async (route) => {
     await (route.request().isNavigationRequest() ? clicked.promise : shown.promise);
     await route.continue();
   });
