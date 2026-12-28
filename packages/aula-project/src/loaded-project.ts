@@ -33,7 +33,7 @@ async function themePartOf(
   path: string,
   host: Host,
   load: LoadModule,
-): Promise<Either<Diagnostic[], Engine.ThemePart>> {
+): Promise<Either<Diagnostic[], Engine.ThemeFile>> {
   const loaded = await importUserModule(async () => await load(path));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, "", host)] };
   const name = host.name(path) ?? path;
@@ -42,10 +42,10 @@ async function themePartOf(
     const hint = "write `export default { ... }` with the fields of the theme, or `export default {}`";
     return { _tag: "Left", left: [badModule(name, `the theme ${name} has no default export`, hint)] };
   }
-  const problems = Engine.themePartProblems(name, exported, "theme").map(({ message }) => badModule(name, message));
+  const problems = Engine.themePartProblems(exported).map(({ message, hint }) => badModule(name, message, hint));
   if (problems.length > 0) return { _tag: "Left", left: problems };
   // `themePartProblems` has validated the export as a theme part above.
-  return { _tag: "Right", right: exported };
+  return { _tag: "Right", right: { file: name, part: exported } };
 }
 
 /** The module `file` of a chapter or a thumbnail, which loads later. */
@@ -60,8 +60,8 @@ export async function themesOf(
   paths: readonly (string | null | undefined)[],
   host: Host,
   load: LoadModule,
-): Promise<Either<Diagnostic[], Engine.ThemePart[]>> {
-  const themes: Engine.ThemePart[] = [];
+): Promise<Either<Diagnostic[], Engine.ThemeFile[]>> {
+  const themes: Engine.ThemeFile[] = [];
   for (const path of paths) {
     if (path == null) continue;
     const theme = await themePartOf(capabilities, path, host, load);

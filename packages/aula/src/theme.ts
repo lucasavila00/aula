@@ -473,47 +473,43 @@ const rules: FieldCheck = (at, value) => {
   }
 };
 
-/** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
+/** Throws at the call `call` when `part` (from JavaScript with no types) is not a part
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
- * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
-function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
+ * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`), after `at`. */
+function checkThemePart(at: string, part: unknown, call: Error, field: string): void {
   if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
-  if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
+  if (!isObject(part)) fault(`${at}the ${field} must be an object of groups`, usage);
   const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks;
   for (const [group, fields] of Object.entries(part)) {
     if (group === "rules") {
-      rules(`${name}: ${field}.rules`, fields, call);
+      rules(`${at}${field}.rules`, fields, call);
       continue;
     }
     const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
     if (fieldChecks == null) {
-      fault(
-        `${name}: a theme has no group ${group}`,
-        `give only rules and the groups ${Object.keys(table).join(", ")}`,
-      );
+      fault(`${at}a theme has no group ${group}`, `give only rules and the groups ${Object.keys(table).join(", ")}`);
     }
-    if (!isObject(fields)) fault(`${name}: ${field}.${group} must be an object of fields`, usage);
+    if (!isObject(fields)) fault(`${at}${field}.${group} must be an object of fields`, usage);
     for (const [fieldName, value] of Object.entries(fields)) {
       const check = Object.hasOwn(fieldChecks, fieldName) ? fieldChecks[fieldName] : undefined;
       if (check == null) {
         fault(
-          `${name}: ${field}.${group} has no field ${fieldName}`,
+          `${at}${field}.${group} has no field ${fieldName}`,
           `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
         );
       }
-      check(`${name}: ${field}.${group}.${fieldName}`, value, call);
+      check(`${at}${field}.${group}.${fieldName}`, value, call);
     }
   }
 }
 
 /** The problems of `part` (from JavaScript with no types) as a part of a theme, as diagnostics:
- * empty when `part` is a valid part (or absent). `name` and `field` name the part in the
- * messages, as `checkThemePart`. */
-export function themePartProblems(name: string, part: unknown, field: string): Diagnostic[] {
+ * empty when `part` is a valid part (or absent). The messages do not name the file of the part. */
+export function themePartProblems(part: unknown): Diagnostic[] {
   const checked = runUserCode(() => {
-    checkThemePart(name, part, new Error(`${name}: ${field}`), field);
+    checkThemePart("", part, new Error("theme"), "theme");
   });
   if (checked._tag === "Right") return [];
   if (checked.left instanceof AulaError) return [checked.left.diagnostic];
@@ -545,14 +541,40 @@ function addFonts(earlier: readonly FontFile[] | undefined | null, later: readon
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | ThemePart {
-  const call = new Error("m.mergeTheme");
+  return merge("m.mergeTheme: ", parts, new Error("m.mergeTheme"));
+}
+
+/** A part of the theme of a video, and the name of its module. */
+export interface ThemeFile {
+  readonly file: string;
+  readonly part: ThemePart;
+}
+
+/** The parts of `files` laid over `base`, in order (`mergeTheme`). The error of a part is in its file. */
+export function mergeThemeFiles(base: Theme, files: readonly ThemeFile[]): Theme {
+  let merged = base;
+  for (const { file, part } of files) {
+    const made = runUserCode(() => merge("", [merged, part], new Error("theme")));
+    if (made._tag === "Left") {
+      if (!(made.left instanceof AulaError)) throw made.left;
+      throw new AulaError(made.left.diagnostic, null, { file, line: 1, col: 0 });
+    }
+    merged = made.right;
+  }
+  return merged;
+}
+
+/** `mergeTheme`. The messages start with `at`, and an error is at the call `call`. */
+function merge(at: string, parts: readonly [Theme, ...ThemePart[]], call: Error): Theme;
+function merge(at: string, parts: readonly (Theme | ThemePart)[], call: Error): Theme | ThemePart;
+function merge(at: string, parts: readonly (Theme | ThemePart)[], call: Error): Theme | ThemePart {
   const merged: Record<string, Record<string, unknown>> = {};
   const byId = new Map<string, Rule | RuleSettingValue>();
   let given = false;
   let files: readonly FontFile[] | undefined | null;
   let words: Lexicon | undefined | null;
   for (const part of parts) {
-    checkThemePart("m.mergeTheme", part, call, "theme");
+    checkThemePart(at, part, call, "theme");
     const { rules: partRules, ...groups } = part;
     if (partRules != null) {
       given = true;
@@ -561,9 +583,9 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
           byId.set(id, entry);
           continue;
         }
-        const setting = settingOf("m.mergeTheme: theme.rules", id, entry);
+        const setting = settingOf(`${at}theme.rules`, id, entry);
         const prior = byId.get(id);
-        if (prior != null && isRule(prior)) byId.set(id, foldSetting("m.mergeTheme: theme.rules", id, prior, setting));
+        if (prior != null && isRule(prior)) byId.set(id, foldSetting(`${at}theme.rules`, id, prior, setting));
         else if (prior != null) byId.set(id, mergeSettings(prior, setting));
         else byId.set(id, setting);
       }

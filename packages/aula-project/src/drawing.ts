@@ -69,7 +69,7 @@ export async function drawingScene(
     title: "Drawing",
     place,
     // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.
-    themes: themes.right.map((theme) => ({ ...theme, rules: {} })),
+    themes: themes.right.map(({ file, part }) => ({ file, part: { ...part, rules: {} } })),
     thumbnail: { file: code.path, load: thumbnail },
     chapters: [],
     language: project.language,

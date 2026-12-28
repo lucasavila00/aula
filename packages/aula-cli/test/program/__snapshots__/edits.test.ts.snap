@@ -71,7 +71,10 @@ draft/two.ts
   1:8 error[module-error]: the package "a-kit" is not in node_modules
       fix: install the package, or correct its name. The path of a file starts with "./"
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -87,7 +90,10 @@ draft/two.ts
   1:8 error[module-error]: the package "a-kit" is not in node_modules
       fix: install the package, or correct its name. The path of a file starts with "./"
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -163,7 +169,10 @@ draft/two.ts
   1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -179,7 +188,10 @@ draft/two.ts
   1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -194,25 +206,25 @@ exit 1
 `;
 
 exports[`a theme has a setting of a rule that is not there 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
-aula.json
-  26:20 error[api-error]: theme.rules: unknown rule id "no-rule"
-        fix: give a rule in the theme, or correct the id
+"[draft: check 1]
+new/theme.ts
+  1 error[api-error]: theme.rules: unknown rule id "no-rule"
+    fix: give a rule in the theme, or correct the id
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
 project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
-aula.json
-  26:20 error[api-error]: theme.rules: unknown rule id "no-rule"
-        fix: give a rule in the theme, or correct the id
+[draft: timeline, draft: preview thumbnail]
+new/theme.ts
+  1 error[api-error]: theme.rules: unknown rule id "no-rule"
+    fix: give a rule in the theme, or correct the id
 exit 1
 
 [draft: export]
-aula.json
-  26:20 error[api-error]: theme.rules: unknown rule id "no-rule"
-        fix: give a rule in the theme, or correct the id
+new/theme.ts
+  1 error[api-error]: theme.rules: unknown rule id "no-rule"
+    fix: give a rule in the theme, or correct the id
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
 project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
@@ -225,11 +237,11 @@ ready/one.ts
 ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
-aula.json
-  26:20 error[api-error]: theme.rules: unknown rule id "no-rule"
-        fix: give a rule in the theme, or correct the id
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+new/theme.ts
+  1 error[api-error]: theme.rules: unknown rule id "no-rule"
+    fix: give a rule in the theme, or correct the id
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -239,32 +251,35 @@ ready/one.ts
 ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
-aula.json
-  26:20 error[api-error]: theme.rules: unknown rule id "no-rule"
-        fix: give a rule in the theme, or correct the id
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+new/theme.ts
+  1 error[api-error]: theme.rules: unknown rule id "no-rule"
+    fix: give a rule in the theme, or correct the id
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`a theme has a wrong field 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 draft/theme.ts
-  1 error[bad-module]: draft/theme.ts: theme.picture.accent must be a colour string
+  1 error[bad-module]: theme.picture.accent must be a colour string
+    fix: a colour such as "#0F1318"
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
 project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 draft/theme.ts
-  1 error[bad-module]: draft/theme.ts: theme.picture.accent must be a colour string
+  1 error[bad-module]: theme.picture.accent must be a colour string
+    fix: a colour such as "#0F1318"
 exit 1
 
 [draft: export]
 draft/theme.ts
-  1 error[bad-module]: draft/theme.ts: theme.picture.accent must be a colour string
+  1 error[bad-module]: theme.picture.accent must be a colour string
+    fix: a colour such as "#0F1318"
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
 project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
@@ -278,9 +293,13 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 draft/theme.ts
-  1 error[bad-module]: draft/theme.ts: theme.picture.accent must be a colour string
+  1 error[bad-module]: theme.picture.accent must be a colour string
+    fix: a colour such as "#0F1318"
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -291,9 +310,63 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 draft/theme.ts
-  1 error[bad-module]: draft/theme.ts: theme.picture.accent must be a colour string
+  1 error[bad-module]: theme.picture.accent must be a colour string
+    fix: a colour such as "#0F1318"
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+exit 1
+"
+`;
+
+exports[`a theme has a wrong option of a rule 1`] = `
+"[draft: check 1]
+new/theme.ts
+  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+draft: 1 error, 0 warnings, 0 open moves, 0 notes
+project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video draft
+exit 1
+
+[draft: timeline, draft: preview thumbnail]
+new/theme.ts
+  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+exit 1
+
+[draft: export]
+new/theme.ts
+  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+draft: 1 error, 0 warnings, 0 open moves, 0 notes
+project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video draft
+export draft: stopped at check: fix the errors above
+exit 1
+
+[check]
+ready/one.ts
+  11:9 warning[test-warning]: a warning of a move
+ready/two.ts
+  11:9 warning[test-warning]: a warning of a move
+ready: 0 errors, 2 warnings, 0 open moves, 0 notes
+new/theme.ts
+  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video draft
+exit 1
+
+[build]
+ready/one.ts
+  11:9 warning[test-warning]: a warning of a move
+ready/two.ts
+  11:9 warning[test-warning]: a warning of a move
+ready: 0 errors, 2 warnings, 0 open moves, 0 notes
+new/theme.ts
+  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -349,7 +422,7 @@ exit 1
 `;
 
 exports[`aula.json has a video with no music 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   30:9 error[bad-aula-json]: playlists[1].videos[0]: missing field \`music\`
        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
@@ -358,7 +431,7 @@ exit 1
 `;
 
 exports[`aula.json has two videos with one id 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   25:17 error[id-duplicate]: two parts of the site have the id "ready"
         fix: give each playlist and each video its own id: the id is its URL
@@ -367,7 +440,7 @@ exit 1
 `;
 
 exports[`aula.json is cut 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   20:12 error[bad-aula-json]: playlists[1].id: EOF while parsing a value
         fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
@@ -409,7 +482,68 @@ exports[`build-cloud gives the errors of all the videos 1`] = `
       "video": "draft",
     },
   ],
+  [
+    0,
+    "failed",
+    {
+      "file": "new/theme.ts",
+      "line": 1,
+      "message": "not ready",
+      "video": undefined,
+    },
+  ],
 ]
+`;
+
+exports[`check --json gives an error of a playlist theme one time 1`] = `
+"{
+  "name": "project",
+  "errors": 1,
+  "warnings": 2,
+  "openMoves": 0,
+  "findings": [
+    {
+      "video": "ready",
+      "severity": "warning",
+      "code": "test-warning",
+      "message": "a warning of a move",
+      "location": {
+        "file": "ready/one.ts",
+        "line": 11,
+        "col": 9
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "video": "ready",
+      "severity": "warning",
+      "code": "test-warning",
+      "message": "a warning of a move",
+      "location": {
+        "file": "ready/two.ts",
+        "line": 11,
+        "col": 9
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "thrown",
+      "message": "not ready",
+      "location": {
+        "file": "new/theme.ts",
+        "line": 1,
+        "col": 7
+      },
+      "stack": [],
+      "related": []
+    }
+  ],
+  "notes": []
+}
+"
 `;
 
 exports[`check gives the errors of a theme and of another video together 1`] = `
@@ -423,7 +557,10 @@ draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 2 errors, 1 warning, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 2 errors, 2 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video ready
 exit 1
 
@@ -437,13 +574,16 @@ draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 2 errors, 1 warning, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 2 errors, 2 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`draft/theme.ts has a syntax error 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 draft/theme.ts
   2:14 error[module-error]: Unexpected token
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
@@ -451,7 +591,7 @@ project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 draft/theme.ts
   2:14 error[module-error]: Unexpected token
 exit 1
@@ -474,7 +614,10 @@ ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 draft/theme.ts
   2:14 error[module-error]: Unexpected token
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -487,13 +630,16 @@ ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 draft/theme.ts
   2:14 error[module-error]: Unexpected token
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`draft/theme.ts has a type error 1`] = `
-"[draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 draft/theme.ts
   2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
@@ -501,7 +647,7 @@ exit 1
 `;
 
 exports[`draft/theme.ts is empty 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
@@ -510,7 +656,7 @@ project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
@@ -536,7 +682,10 @@ draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -550,13 +699,16 @@ draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`draft/theme.ts is not there 1`] = `
-"[draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   28:20 error[bad-module]: playlists[1].videos[0].theme: "draft/theme.ts" does not exist
         fix: create the module, or correct the path
@@ -565,7 +717,7 @@ exit 1
 `;
 
 exports[`draft/theme.ts throws 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 draft/theme.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
@@ -573,7 +725,7 @@ project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 draft/theme.ts
   1:7 error[thrown]: not ready
 exit 1
@@ -596,7 +748,10 @@ ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 draft/theme.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -609,7 +764,10 @@ ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 draft/theme.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 3 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -658,7 +816,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -675,7 +836,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -736,7 +900,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -754,7 +921,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -812,7 +982,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -829,7 +1002,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -899,7 +1075,10 @@ draft/one.ts
 draft/two.ts
   18:14 error[module-error]: Unexpected token
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -914,7 +1093,10 @@ draft/one.ts
 draft/two.ts
   18:14 error[module-error]: Unexpected token
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -998,7 +1180,10 @@ draft/two.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1014,7 +1199,10 @@ draft/two.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -1093,7 +1281,10 @@ draft/one.ts
 draft/two.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1108,7 +1299,10 @@ draft/one.ts
 draft/two.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -1126,15 +1320,7 @@ exit 1
 `;
 
 exports[`kit/side.ts has a syntax error 1`] = `
-"[draft: check 2]
-kit/side.ts
-  2:14 error[module-error]: Unexpected token
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video draft
-exit 1
-
-[draft: timeline]
+"[draft: timeline]
 # Draft
 
 ## one
@@ -1150,22 +1336,6 @@ One  draft/one.ts
               2:14 error[module-error]: Unexpected token
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-exit 1
-
-[draft: preview]
-kit/side.ts
-  2:14 error[module-error]: Unexpected token
-draft: 1 error, 1 warning, 0 open moves, 0 notes
-exit 1
-
-[draft: check]
-draft/one.ts
-  11:9 warning[test-warning]: a warning of a move
-kit/side.ts
-  2:14 error[module-error]: Unexpected token
-draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 1 video, 1 error, 1 warning, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video draft
 exit 1
 
 [draft: export]
@@ -1190,7 +1360,10 @@ draft/one.ts
 kit/side.ts
   2:14 error[module-error]: Unexpected token
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1205,13 +1378,16 @@ draft/one.ts
 kit/side.ts
   2:14 error[module-error]: Unexpected token
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`kit/side.ts has a type error 1`] = `
-"[draft: check 2, draft: timeline, draft: preview, draft: check, draft: export, check, build]
+"[draft: timeline, draft: export, check, build]
 kit/side.ts
   2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
@@ -1219,7 +1395,7 @@ exit 1
 `;
 
 exports[`kit/side.ts is empty 1`] = `
-"[draft: check 2, draft: timeline, draft: preview, draft: check, draft: export, check, build]
+"[draft: timeline, draft: export, check, build]
 draft/two.ts
   1:10 error[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
 exit 1
@@ -1227,16 +1403,7 @@ exit 1
 `;
 
 exports[`kit/side.ts is not there 1`] = `
-"[draft: check 2]
-draft/two.ts
-  1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
-       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video draft
-exit 1
-
-[draft: timeline]
+"[draft: timeline]
 # Draft
 
 ## one
@@ -1255,24 +1422,6 @@ One  draft/one.ts
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
-[draft: preview]
-draft/two.ts
-  1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
-       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-draft: 1 error, 1 warning, 0 open moves, 0 notes
-exit 1
-
-[draft: check]
-draft/one.ts
-  11:9 warning[test-warning]: a warning of a move
-draft/two.ts
-  1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
-       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 1 video, 1 error, 1 warning, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video draft
-exit 1
-
 [draft: export]
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
@@ -1297,7 +1446,10 @@ draft/two.ts
   1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
        fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1313,21 +1465,16 @@ draft/two.ts
   1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
        fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`kit/side.ts throws 1`] = `
-"[draft: check 2]
-kit/side.ts
-  1:7 error[thrown]: not ready
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video draft
-exit 1
-
-[draft: timeline]
+"[draft: timeline]
 # Draft
 
 ## one
@@ -1345,22 +1492,6 @@ One  draft/one.ts
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
-[draft: preview]
-kit/side.ts
-  1:7 error[thrown]: not ready
-draft: 1 error, 1 warning, 0 open moves, 0 notes
-exit 1
-
-[draft: check]
-draft/one.ts
-  11:9 warning[test-warning]: a warning of a move
-kit/side.ts
-  1:7 error[thrown]: not ready
-draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 1 video, 1 error, 1 warning, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video draft
-exit 1
-
 [draft: export]
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
@@ -1383,7 +1514,10 @@ draft/one.ts
 kit/side.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1398,13 +1532,16 @@ draft/one.ts
 kit/side.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 1 warning, 0 open moves, 0 notes
-project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 4 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`new/theme.ts has a syntax error 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 new/theme.ts
   2:14 error[module-error]: Unexpected token
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
@@ -1412,7 +1549,7 @@ project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 new/theme.ts
   2:14 error[module-error]: Unexpected token
 exit 1
@@ -1434,8 +1571,8 @@ ready/two.ts
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 new/theme.ts
   2:14 error[module-error]: Unexpected token
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1447,14 +1584,14 @@ ready/two.ts
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 new/theme.ts
   2:14 error[module-error]: Unexpected token
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`new/theme.ts has a type error 1`] = `
-"[draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 new/theme.ts
   2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
@@ -1462,7 +1599,7 @@ exit 1
 `;
 
 exports[`new/theme.ts is empty 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 new/theme.ts
   1 error[bad-module]: the theme new/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
@@ -1471,7 +1608,7 @@ project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 new/theme.ts
   1 error[bad-module]: the theme new/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
@@ -1496,8 +1633,8 @@ ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 new/theme.ts
   1 error[bad-module]: the theme new/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1510,14 +1647,14 @@ ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 new/theme.ts
   1 error[bad-module]: the theme new/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
 
 exports[`new/theme.ts is not there 1`] = `
-"[draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   22:16 error[bad-module]: playlists[1].theme: "new/theme.ts" does not exist
         fix: create the module, or correct the path
@@ -1526,7 +1663,7 @@ exit 1
 `;
 
 exports[`new/theme.ts throws 1`] = `
-"[draft: check 0, draft: check 1, draft: check 2, draft: check]
+"[draft: check 1]
 new/theme.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 0 warnings, 0 open moves, 0 notes
@@ -1534,7 +1671,7 @@ project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
-[draft: timeline 1, draft: preview 1, draft: timeline, draft: preview thumbnail, draft: preview]
+[draft: timeline, draft: preview thumbnail]
 new/theme.ts
   1:7 error[thrown]: not ready
 exit 1
@@ -1556,8 +1693,8 @@ ready/two.ts
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 new/theme.ts
   1:7 error[thrown]: not ready
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1569,8 +1706,8 @@ ready/two.ts
 ready: 0 errors, 2 warnings, 0 open moves, 0 notes
 new/theme.ts
   1:7 error[thrown]: not ready
-draft: 1 error, 0 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 2 warnings, 0 open moves, 0 notes
+draft, later: not checked, 1 error, 0 warnings, 0 open moves, 0 notes
+project: 3 videos, 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -1681,7 +1818,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
@@ -1698,7 +1838,10 @@ draft/one.ts
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
-project: 2 videos, 1 error, 4 warnings, 0 open moves, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 open moves, 0 notes
 exit 1
 "
 `;
@@ -1725,8 +1868,52 @@ exit 1
 "
 `;
 
+exports[`the videos after a video whose theme fails keep their own thumbnail and music 1`] = `
+"[check]
+ready/theme.ts
+  1:7 error[thrown]: not ready
+ready: 1 error, 0 warnings, 0 open moves, 0 notes
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+draft: 0 errors, 2 warnings, 0 open moves, 0 notes
+later/thumbnail.ts
+  1:7 error[thrown]: not ready
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 1 error, 1 warning, 0 open moves, 0 notes
+aula.json
+  26:20 warning[music]: draft: none
+  34:20 warning[music]: later: warm-field, major-107: pulse-0 piano-0 pad-0 bass-3
+project: 3 videos, 2 errors, 5 warnings, 0 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video ready
+exit 1
+
+[build]
+ready/theme.ts
+  1:7 error[thrown]: not ready
+ready: 1 error, 0 warnings, 0 open moves, 0 notes
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+draft: 0 errors, 2 warnings, 0 open moves, 0 notes
+later/thumbnail.ts
+  1:7 error[thrown]: not ready
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 1 error, 1 warning, 0 open moves, 0 notes
+aula.json
+  26:20 warning[music]: draft: none
+  34:20 warning[music]: later: warm-field, major-107: pulse-0 piano-0 pad-0 bass-3
+project: 3 videos, 2 errors, 5 warnings, 0 open moves, 0 notes
+exit 1
+"
+`;
+
 exports[`theme.ts has a syntax error 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 theme.ts
   2:14 error[module-error]: Unexpected token
 exit 1
@@ -1734,7 +1921,7 @@ exit 1
 `;
 
 exports[`theme.ts has a type error 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 theme.ts
   2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
@@ -1742,7 +1929,7 @@ exit 1
 `;
 
 exports[`theme.ts is empty 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 theme.ts
   1 error[bad-module]: the theme theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
@@ -1751,7 +1938,7 @@ exit 1
 `;
 
 exports[`theme.ts is not there 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   3:12 error[bad-module]: theme: "theme.ts" does not exist
        fix: create the module, or correct the path
@@ -1760,7 +1947,7 @@ exit 1
 `;
 
 exports[`theme.ts throws 1`] = `
-"[draw, ready: check, ready: check 1, ready: export, draft: check 0, draft: check 1, draft: timeline 1, draft: preview 1, draft: check 2, draft: timeline, draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
+"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 theme.ts
   1:7 error[thrown]: not ready
 exit 1

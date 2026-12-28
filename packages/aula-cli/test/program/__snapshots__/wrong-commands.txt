@@ -42,7 +42,8 @@ exit 1
 
 $ aula check --project not-theme
 not-theme/theme.ts
-  1 error[bad-module]: not-theme/theme.ts: the theme must be an object of groups
+  1 error[bad-module]: the theme must be an object of groups
+    fix: theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }
 exit 1
 
 $ aula check 1 --project <findings>

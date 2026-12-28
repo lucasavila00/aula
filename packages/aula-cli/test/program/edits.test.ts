@@ -1,20 +1,23 @@
 // A project in the middle of an edit: a part of it is not there or is broken. A command that does not use the part gives the
 // same text and the same files as in the whole project. A command that uses it gives each error of it.
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import { expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { LINK_ID } from "../aula-json.ts";
+import { aulaJson, LINK_ID, videoIn } from "../aula-json.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aula, NO_PROGRAMS, type Ran, said, temporary, writeFiles } from "./run.ts";
+import { aula, cachesWith, NO_PROGRAMS, type Ran, said, temporary, writeFiles } from "./run.ts";
 import { CHAPTER, NO_THEME, thumbnailWith } from "./written.ts";
+
+const newCache = await cachesWith("en");
 
 const PNG = "one.png";
 const MP4 = "one.mp4";
 
 /** The commands that run the code of a project, with `<out>` for the folder of their files. `ready` is a video that no case
- * breaks, and `draft` is the one in work. `export` ends at ffmpeg, which is not there. */
+ * breaks, `draft` is the one in work, and `later` comes after it in its playlist. `export` ends at ffmpeg, which is not there. */
 const COMMANDS = {
   draw: ["draw", `<out>/${PNG}`],
   "ready: check": ["check", "--video", "ready"],
@@ -42,6 +45,18 @@ const DRAFT = NAMES.filter((name) => name !== "draw" && !name.startsWith("ready"
 const SECOND = DRAFT.filter((name) => !/ [01]$|thumbnail$/.test(name));
 const THUMBNAIL = DRAFT.filter((name) => !/ \d$|timeline$/.test(name));
 const EITHER = DRAFT.filter((name) => SECOND.includes(name) || THUMBNAIL.includes(name));
+/** One command of each kind: enough for a part that stops all the commands on `draft` with one error, and for the kit, which
+ * stops the same commands as its chapter. */
+const KINDS: readonly Name[] = [
+  "draw",
+  "ready: check",
+  "draft: check 1",
+  "draft: timeline",
+  "draft: preview thumbnail",
+  "draft: export",
+  "check",
+  "build",
+];
 const LINK = DRAFT.filter((name) => !/ \d$|timeline|preview/.test(name));
 
 /** Each case has the places of its errors in this text. */
@@ -75,6 +90,13 @@ const AULA_JSON = `{
           "theme": "draft/theme.ts",
           "thumbnail": "draft/thumbnail.ts",
           "chapters": ["draft/one.ts", "draft/two.ts"]
+        },
+        {
+          "id": "later",
+          "title": "Later",
+          "music": false,
+          "thumbnail": "later/thumbnail.ts",
+          "chapters": ["later/one.ts"]
         }
       ]
     }
@@ -106,6 +128,8 @@ const FILES: Readonly<Record<string, string>> = {
   "draft/thumbnail.ts": thumbnailWith(""),
   "draft/one.ts": CHAPTER,
   "draft/two.ts": KIT_CHAPTER,
+  "later/thumbnail.ts": thumbnailWith(""),
+  "later/one.ts": CHAPTER,
   // Nothing uses these, and they are always broken.
   "sketch.ts": "export default () => m.Square(",
   "draft/one.test.ts": 'const a: string = 1;\nimport "./gone.ts";\n',
@@ -117,8 +141,14 @@ const SKETCH = 'import { m } from "@beff/aula";\nexport default () => m.Square()
 /** What changes in a project: the new text of each file, or null for a file that is not there. */
 type Edit = Readonly<Record<string, string | null | undefined>>;
 
-/** A project of `FILES` in a temporary folder. */
-async function project() {
+/** `ran` with the SHA-256 of each file in place of its bytes: `toEqual` compares the bytes of a site slowly. */
+const hashed = (ran: Ran): Ran => ({
+  ...ran,
+  files: new Map([...ran.files].map(([file, bytes]) => [file, createHash("sha256").update(bytes).digest()])),
+});
+
+/** A project of `FILES` in a temporary folder. `signal` ends its commands when no test runs. */
+async function project(signal?: AbortSignal | null | undefined) {
   const temp = await temporary();
   const cwd = temp.at("project");
   await fs.mkdir(cwd);
@@ -127,10 +157,10 @@ async function project() {
       await (text == null ? fs.rm(path.join(cwd, file)) : writeFiles(cwd, { [file]: text }));
   };
   await edit(FILES);
-  const run = (name: Name, input: string): Promise<Ran> => {
+  const run = async (name: Name, input: string): Promise<Ran> => {
     const out = temp.at(name);
     const args = COMMANDS[name].map((arg) => arg.replace("<out>", out));
-    return aula(args, { cwd, out, input, env: NO_PROGRAMS });
+    return hashed(await aula(args, { cwd, out, input, env: NO_PROGRAMS, signal }));
   };
   return {
     cwd,
@@ -144,13 +174,18 @@ async function project() {
   };
 }
 
-async function runWhole(): Promise<Map<Name, Ran>> {
-  await using good = await project();
-  return await good.runAll(NAMES);
-}
-let ranWhole: Promise<Map<Name, Ran>> | null | undefined;
-/** What each command does in the whole project. The first test runs them. */
-const inWhole = (): Promise<Map<Name, Ran>> => (ranWhole ??= runWhole());
+/** What each command does in the whole project. */
+const whole = new Map<Name, Ran>();
+const hook = new AbortController();
+// Some commands in each hook: a hook has the time limit of a test.
+for (let start = 0; start < NAMES.length; start += 4)
+  beforeAll(async () => {
+    await using good = await project(hook.signal);
+    for (const [name, ran] of await good.runAll(NAMES.slice(start, start + 4))) whole.set(name, ran);
+  }, 10_000);
+afterAll(() => {
+  hook.abort();
+});
 
 /** Its text, with no random link id. */
 const text = (ran: Ran): string => said(ran).replaceAll(/(?<=\\?"linkId\\?": \\?")[\w-]{22}(?=\\?")/g, "<new>");
@@ -184,6 +219,7 @@ const MODULES: readonly (readonly [string, readonly Name[]])[] = [
 /** A case: its name, the edit, and the commands that it stops. */
 type Case = readonly [string, Edit, readonly Name[]];
 
+const LATER_LINK = "EBESExQVFhcYGRobHB0eHw";
 const DRAFT_TITLE = '"title": "Draft",';
 const CASES: readonly Case[] = [
   ...MODULES.flatMap(([file, stops]) =>
@@ -214,6 +250,14 @@ const CASES: readonly Case[] = [
     { "new/theme.ts": 'export default { rules: { "no-rule": "warn" } };\n' },
     DRAFT,
   ],
+  [
+    "a theme has a wrong option of a rule",
+    {
+      "theme.ts": "export default { rules: { known: { options: { most: 1 }, create: () => ({}) } } };\n",
+      "new/theme.ts": 'export default { rules: { known: ["warn", { least: 1 }] } };\n',
+    },
+    DRAFT,
+  ],
   // Each command reads all of `aula.json`.
   ["aula.json is cut", { "aula.json": AULA_JSON.slice(0, AULA_JSON.indexOf('"new"')) }, ALL],
   [
@@ -227,10 +271,9 @@ const CASES: readonly Case[] = [
   [
     "a new video of a project with cloud has no linkId",
     {
-      "aula.json": json('"title": "Edits",', '"title": "Edits", "cloud": "https://videos.example.com",').replace(
-        '"title": "Ready",',
-        `"title": "Ready", "linkId": "${LINK_ID}",`,
-      ),
+      "aula.json": json('"title": "Edits",', '"title": "Edits", "cloud": "https://videos.example.com",')
+        .replace('"title": "Ready",', `"title": "Ready", "linkId": "${LINK_ID}",`)
+        .replace('"title": "Later",', `"title": "Later", "linkId": "${LATER_LINK}",`),
     },
     LINK,
   ],
@@ -247,12 +290,12 @@ const CASES: readonly Case[] = [
 ];
 
 test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([, edit, stops]) => {
-  const whole = await inWhole();
   await using edited = await project();
   await edited.edit(edit);
-  const all = await edited.runAll(NAMES);
-  const others = [...all].filter(([name]) => !stops.includes(name));
-  expect(others).toEqual([...whole].filter(([name]) => !stops.includes(name)));
+  const names = stops === ALL || stops === DRAFT || "kit/side.ts" in edit ? KINDS : NAMES;
+  const all = await edited.runAll(names);
+  const others = names.filter((name) => !stops.includes(name));
+  expect(others.map((name) => [name, all.get(name)])).toEqual(others.map((name) => [name, whole.get(name)]));
   const stopped = [...all].filter(([name]) => stops.includes(name));
   expect(stopped.filter(([, { code }]) => code !== 1)).toEqual([]);
   // `preview` draws the chapters before the thumbnail.
@@ -265,7 +308,6 @@ const withoutDraft = (all: ReadonlyMap<Name, Ran>) =>
   [...all].filter(([name]) => name === "draw" || name.startsWith("ready"));
 
 test("a video with no chapters and no thumbnail yet", { tags: ["program"], timeout: 10_000 }, async () => {
-  const whole = await inWhole();
   await using edited = await project();
   await edited.edit({
     "aula.json": json('["draft/one.ts", "draft/two.ts"]', "[]"),
@@ -318,13 +360,91 @@ test(
   },
 );
 
+test("check --json gives an error of a playlist theme one time", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using edited = await project();
+  await edited.edit({ "new/theme.ts": THROW });
+  const { cwd, at } = edited;
+  const { code, stdout } = await aula(["check", "--json"], { cwd, out: at("out"), input: "", env: NO_PROGRAMS });
+  expect(code).toBe(1);
+  expect(JSON.parse(stdout)).toMatchObject({ errors: 1 });
+  expect(stdout).toMatchSnapshot();
+});
+
+/** The first video has a theme, and the last one has music: a new seed would be a new download. */
+const FIRST_AND_MUSIC = AULA_JSON.replace('"title": "Ready",', '"title": "Ready", "theme": "ready/theme.ts",').replace(
+  '"title": "Later",\n          "music": false,',
+  '"title": "Later",\n          "music": { "seed": "warm-field" },',
+);
+/** A theme with a rule that says the music of each video. */
+const SAYS_MUSIC = `import type { Rule, ThemePart } from "@beff/aula";
+const music: Rule = {
+  summary: "The music of each video.",
+  options: {},
+  create: () => ({
+    playlist: (videos, report) => {
+      for (const { id, place, music } of videos)
+        report({ message: \`\${id}: \${music == null ? "none" : \`\${music.seed}, \${music.bed}\`}\`, at: place });
+    },
+  }),
+};
+const theme: ThemePart = { rules: { music } };
+export default theme;
+`;
+
+test(
+  "the videos after a video whose theme fails keep their own thumbnail and music",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using edited = await project();
+    await edited.edit({
+      "aula.json": FIRST_AND_MUSIC,
+      "theme.ts": SAYS_MUSIC,
+      "ready/theme.ts": THROW,
+      "later/thumbnail.ts": `${THROW}${thumbnailWith("")}`,
+    });
+    expect(grouped(await edited.runAll(["check", "build"]))).toMatchSnapshot();
+  },
+);
+
+test(
+  "a build after one whose first video failed saves each video with its own files",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using edited = await project();
+    const build = async (cache: string): Promise<Ran> => {
+      const out = edited.at("site");
+      const env = { ...NO_PROGRAMS, AULA_CACHE: edited.at(cache) };
+      return hashed(await aula(["build", out, "--prebuilt"], { cwd: edited.cwd, out, input: "", env }));
+    };
+    await newCache(edited.at("kept"));
+    await newCache(edited.at("empty"));
+    await edited.edit({
+      "aula.json": aulaJson(
+        {
+          ready: { ...videoIn("ready", "one.ts"), theme: "ready/theme.ts" },
+          later: { ...videoIn("later", "one.ts"), music: { seed: "warm-field" } },
+        },
+        {},
+      ),
+      "ready/theme.ts": THROW,
+    });
+    const { code, files } = await build("kept");
+    expect([code, files.size]).toEqual([1, 0]);
+    await edited.edit({ "ready/theme.ts": NO_THEME });
+    const kept = await build("kept");
+    expect(kept.code).toBe(0);
+    expect(kept).toEqual(await build("empty"));
+  },
+);
+
 test("build-cloud gives the errors of all the videos", { tags: ["program"], timeout: 10_000 }, async () => {
   await using cloud = await startCloud();
   await using edited = await project();
   await edited.edit({
     "aula.json": json('"title": "Edits",', `"title": "Edits", "cloud": "${cloud.url}",`)
       .replace('"title": "Ready",', `"title": "Ready", "linkId": "${LINK_ID}",`)
-      .replace(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "AAECAwQFBgcICQoLDA0ODw",`),
+      .replace(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "AAECAwQFBgcICQoLDA0ODw",`)
+      .replace('"title": "Later",', `"title": "Later", "linkId": "${LATER_LINK}",`),
   });
   const built: unknown[] = [];
   const build = async (edit: Edit): Promise<void> => {
@@ -344,6 +464,8 @@ test("build-cloud gives the errors of all the videos", { tags: ["program"], time
     "ready/two.ts": `${THROW}${SECOND_CHAPTER}`,
     "draft/theme.ts": "",
   });
+  // The error of the theme of a playlist is one time in the result.
+  await build({ "ready/two.ts": SECOND_CHAPTER, "draft/theme.ts": NO_THEME, "new/theme.ts": THROW });
   expect(built).toMatchSnapshot();
 });
 
@@ -360,9 +482,8 @@ test.for([
 ] as const)("%s %s, and is right again", { tags: ["program"], timeout: 10_000 }, async ([file, way]) => {
   const how = WAYS.find(([name]) => name === way)?.[1];
   const good = FILES[file] ?? "";
-  const whole = await inWhole();
   await using edited = await project();
-  const names = ["draft: check", "draft: preview", "check", "build"] as const;
+  const names = ["draft: preview", "check", "build"] as const;
   await edited.edit({ [file]: how?.(good) });
   const broken = await edited.runAll(names);
   expect([...broken.values()].map(({ code }) => code)).toEqual(names.map(() => 1));

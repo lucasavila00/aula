@@ -80,6 +80,6 @@ export type {
   TimedChapter,
   VideoFacts,
 } from "./rules.ts";
-export type { Captions, Theme, ThemePart } from "./theme.ts";
+export type { Captions, Theme, ThemeFile, ThemePart } from "./theme.ts";
 // Two modules have this name: this line says which one the package gives it to.
 export type { Point } from "aula-engine";
