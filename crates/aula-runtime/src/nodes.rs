@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use aula_check::export::{ClipFile, ExportChapter, VideoFormat};
 use aula_check::sheets::Sheet;
+use aula_check::steps::{ProjectStep, SlideTextsStep};
 use aula_contract::{SpokenSentence, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{ChapterDrawing, ChapterStep, DrawKeeps, StepWork};
@@ -22,6 +23,7 @@ use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
 use cached_dag::{Error, TooLarge};
 use futures_util::future::FutureExt;
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::Files;
@@ -101,12 +103,14 @@ macro_rules! run {
 pub(crate) use run;
 
 nodes! {
-    /// Runs the code of `chapter` to read its text. An isolate does it, as the two next ones.
+    /// Runs the code of `chapter` to read its text. An isolate does it, as the three next ones.
     ReadChapter { video: String, chapter: u32 } -> Answer,
     /// Runs the moves of `chapter` in order, with no clock. `text` is that of the read.
     OrderChapter { video: String, chapter: u32, text: Option<Value> } -> Answer,
     /// Draws `chapter` on its narration.
     DrawChapter { video: String, chapter: u32, drawing: ChapterDrawing } -> Answer,
+    /// Draws the texts of the slides of a video.
+    SlideTexts { step: SlideTextsStep } -> Answer,
     /// Reads a part of the script: the title or a chapter.
     ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> } -> Part,
     /// Predicts the time of a sentence.
@@ -163,13 +167,21 @@ impl Context {
     }
 }
 
+/// The step of a node that an isolate does.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum Step {
+    Chapter(ChapterStep),
+    Video(ProjectStep<'static>),
+}
+
 /// Makes the output of a node from the answer of its step.
 pub type OutputOf = fn(Answer) -> Output;
 
 impl VideoNode {
     /// The step of a node that an isolate does, and what makes the output of its answer.
-    pub fn step(self) -> (ChapterStep, OutputOf) {
-        let step = |video, chapter, work| ChapterStep { video, chapter, work };
+    pub fn step(self) -> (Step, OutputOf) {
+        let step = |video, chapter, work| Step::Chapter(ChapterStep { video, chapter, work });
         match self {
             Self::ReadChapter { video, chapter } => {
                 (step(video, chapter, StepWork::Read), Output::ReadChapter)
@@ -179,6 +191,9 @@ impl VideoNode {
             }
             Self::DrawChapter { video, chapter, drawing } => {
                 (step(video, chapter, StepWork::Draw(drawing)), Output::DrawChapter)
+            }
+            Self::SlideTexts { step } => {
+                (Step::Video(ProjectStep::SlideTexts(step)), Output::SlideTexts)
             }
             _ => unreachable!("an isolate got native work"),
         }
@@ -196,6 +211,7 @@ impl cached_dag::Node for VideoNode {
             Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
                 "the code of a chapter"
             }
+            Self::SlideTexts { .. } => "the texts of the slides of a video",
             Self::ReadScript { .. } | Self::Time { .. } => "a check",
             Self::Probe { .. } | Self::Render { .. } => "the video of a chapter",
             Self::Save { .. } | Self::SavedSound { .. } => "the sound of a chapter",
@@ -215,7 +231,7 @@ impl cached_dag::Node for VideoNode {
             Self::Probe { .. } | Self::Render { .. } => Layer::Render,
             Self::Save { .. } => Layer::Save,
             Self::SavedSound { .. } => Layer::Mix,
-            Self::Sheet { .. } => Layer::Draw,
+            Self::Sheet { .. } | Self::SlideTexts { .. } => Layer::Draw,
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => Layer::Speech,
         };
         layer as u8
@@ -224,16 +240,20 @@ impl cached_dag::Node for VideoNode {
     fn in_worker(&self) -> bool {
         matches!(
             self,
-            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. }
+            Self::ReadChapter { .. }
+                | Self::OrderChapter { .. }
+                | Self::DrawChapter { .. }
+                | Self::SlideTexts { .. }
         )
     }
 
     /// `src/peaks.rs` measures them.
     fn memory(&self) -> u64 {
         match self {
-            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
-                ISOLATE_MEMORY
-            }
+            Self::ReadChapter { .. }
+            | Self::OrderChapter { .. }
+            | Self::DrawChapter { .. }
+            | Self::SlideTexts { .. } => ISOLATE_MEMORY,
             Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Speak { .. }
@@ -254,6 +274,7 @@ impl cached_dag::Node for VideoNode {
             Self::ReadChapter { .. }
             | Self::OrderChapter { .. }
             | Self::DrawChapter { .. }
+            | Self::SlideTexts { .. }
             | Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Measure { .. }
@@ -272,6 +293,7 @@ impl cached_dag::Node for VideoNode {
             Output::ReadChapter(_)
             | Output::OrderChapter(_)
             | Output::DrawChapter(_)
+            | Output::SlideTexts(_)
             | Output::ReadScript(_)
             | Output::Time(_)
             | Output::Measure(_)
@@ -290,6 +312,7 @@ impl cached_dag::Node for VideoNode {
             Self::ReadChapter { .. }
             | Self::OrderChapter { .. }
             | Self::DrawChapter { .. }
+            | Self::SlideTexts { .. }
             | Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Measure { .. }
@@ -304,9 +327,10 @@ impl cached_dag::Node for VideoNode {
 
     fn run(&mut self, context: &Context) -> Result<Output, Failed> {
         Ok(match self {
-            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
-                unreachable!("an isolate runs the code of a chapter")
-            }
+            Self::ReadChapter { .. }
+            | Self::OrderChapter { .. }
+            | Self::DrawChapter { .. }
+            | Self::SlideTexts { .. } => unreachable!("an isolate does this node"),
             Self::ReadScript { text, part, lexicon } => {
                 let read = context.voice()?.reads(|reader| Ok(text.read(*part, lexicon, reader)));
                 Output::ReadScript(read?)

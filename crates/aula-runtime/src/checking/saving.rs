@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use aula_check::steps::{ProjectStep, SceneDrawn, SceneTimeline, SlideTextsStep};
+use aula_check::steps::{SceneDrawn, SceneTimeline, SlideTextsStep};
 use aula_check::types::SnapshotMusic;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
@@ -44,6 +44,7 @@ use crate::Files;
 use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::{Failure, remove};
+use crate::isolates::Answer;
 use crate::load::{FileId, Graph};
 use crate::nodes::{Place, run};
 use crate::run::Printed;
@@ -431,10 +432,13 @@ impl Checking {
         &self,
         id: &str,
         texts: &[Vec<String>],
+        place: Place,
     ) -> Result<Vec<Option<Scene>>, Failed> {
-        let step = SlideTextsStep { video: id, chapters: texts, seconds: TEXT_SECONDS };
-        let (_, scenes, _) = self.step::<()>(&ProjectStep::SlideTexts(step)).await?;
-        let mut scenes = scenes.into_iter();
+        let (video, chapters) = (id.to_owned(), texts.to_vec());
+        let step = SlideTextsStep { video, chapters, seconds: TEXT_SECONDS };
+        let Answer { value, bytes, .. } = run!(self.runner, place, SlideTexts { step })?;
+        of_json::<()>(&value)?;
+        let mut scenes = bytes.into_iter();
         let scene = |own: &Vec<String>| {
             let bytes = if own.is_empty() { None } else { scenes.next() };
             bytes.map(|bytes| Scene { bytes, pictures: vec![] })
@@ -603,7 +607,7 @@ impl Checking {
         let title = || std::iter::once(loaded.title.clone());
         let titles: Vec<_> = title().chain(text.headings()).collect();
         let texts: Vec<_> = std::iter::once(vec![]).chain(text.paragraphs()).collect();
-        let slide_texts = self.slide_texts(id, &texts).await?.into_iter();
+        let slide_texts = self.slide_texts(id, &texts, place_of(at, 0)).await?.into_iter();
         let slide_texts: Vec<_> = slide_texts
             .map(|scene| scene.map(|scene| own.scene(&scene)).transpose())
             .collect::<Result<_, _>>()?;

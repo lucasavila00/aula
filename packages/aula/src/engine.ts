@@ -307,7 +307,7 @@ function closeRun(): void {
 }
 
 /** The run of one pass of a chapter: disposing it ends the run (`closeRun`). `renderChapter`,
- * `readChapter` and `checkChapter` hold it with `using`, so the run ends when they end, also after
+ * `readChapter`, `checkChapter` and `drawScene` hold it with `using`, so the run ends when they end, also after
  * an error: the garbage collector of the host does not free the engine memory in time. */
 export function openRun(): Disposable {
   return { [Symbol.dispose]: closeRun };
@@ -5057,25 +5057,33 @@ export interface Leaf {
   closed: boolean;
 }
 
-/** A drawn scene: its bytes with its pictures, its frame count and the leaves of each frame. */
+/** A drawn scene: its bytes with its pictures, and its frame count. */
 export interface SceneRun {
   scene: SceneFile;
   frames: number;
-  trace: Leaf[][];
+}
+
+/** Runs `draw` as a Manim construct, and gives what `read` reads of the scene before the run ends. */
+function sceneOf<T>(draw: (s: Scene) => void, slot: ChapterSlot, read: (handle: ChapterHandle) => T): T {
+  using _run = openRun();
+  const handle = ofRun(engine().ChapterHandle.scene());
+  using _chapterSlot = placed(slot);
+  draw(Scene.of(handle, slot));
+  handle.finish();
+  return read(handle);
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
  * second, on a black background. There is no project, no narration and no heading. `slot` is
  * the slot of the run (`renderScene` in run.ts makes it): its host finds the files of
  * `m.Image`. */
-export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun {
-  const handle = engine().ChapterHandle.scene();
-  using _chapterSlot = placed(slot);
-  draw(Scene.of(handle, slot));
-  handle.finish();
-  const trace = parseJson(handle.trace());
+export const drawScene = (draw: (s: Scene) => void, slot: ChapterSlot): SceneRun =>
+  sceneOf(draw, slot, (handle) => ({ scene: handle.sceneFile(), frames: handle.timeline().frames }));
+
+/** The leaves of each frame of the scene that `drawScene` draws. They are much larger than the scene. */
+export function sceneLeaves(draw: (s: Scene) => void, slot: ChapterSlot): Leaf[][] {
+  const trace = parseJson(sceneOf(draw, slot, (handle) => handle.trace()));
   if (trace._tag === "Left") throw trace.left;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
-  const leaves = trace.right as Leaf[][];
-  return { scene: handle.sceneFile(), frames: handle.timeline().frames, trace: leaves };
+  return trace.right as Leaf[][];
 }

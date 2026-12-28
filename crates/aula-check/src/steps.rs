@@ -21,7 +21,7 @@ pub enum ProjectStep<'a> {
     /// Draws the thumbnail of a video: the answer is a [`ThumbnailDrawn`].
     Thumbnail(ThumbnailStep<'a>),
     /// Draws the texts of the slides of a video: the bytes are one scene for each chapter that has a paragraph.
-    SlideTexts(SlideTextsStep<'a>),
+    SlideTexts(SlideTextsStep),
     /// Calls the hooks of the rules that run one time for all the videos: the answer is a [`RuleFindings`].
     Rules(RulesStep<'a>),
 }
@@ -55,11 +55,11 @@ pub struct ThumbnailDrawn {
 
 /// The texts to draw. A scene shows one paragraph after the other. All the paragraphs of a video have one text size.
 #[derive(Clone, Debug, Serialize, TS)]
-pub struct SlideTextsStep<'a> {
+pub struct SlideTextsStep {
     /// The id of the video.
-    pub video: &'a str,
+    pub video: String,
     /// The text of each paragraph of each chapter.
-    pub chapters: &'a [Vec<String>],
+    pub chapters: Vec<Vec<String>>,
     /// The seconds of the scene that show one paragraph.
     pub seconds: f64,
 }
