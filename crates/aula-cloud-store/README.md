@@ -12,6 +12,7 @@ crate with the macros `builds`, `drafts` and `versions`.
 | Module | What it has |
 | --- | --- |
 | `settings` | What the settings files of the two servers have in common |
+| `start` | Waits for Postgres and the bucket at the start of a server |
 | `database` | Opens Postgres, and makes the tables |
 | `bucket` | The files that never change: all that a build makes, and the files of the web app |
 | `orgs` | The ids and the addresses of the organizations |

@@ -1,0 +1,68 @@
+//! The start of a server: it waits for Postgres and for the bucket.
+
+use std::time::Duration;
+
+use tokio::time::{Instant, sleep};
+
+use crate::Failure;
+
+/// The longest wait of a server, for the two together.
+pub(crate) const LONGEST: Duration = Duration::from_mins(5);
+/// The time between two tries.
+const PAUSE: Duration = Duration::from_secs(2);
+/// The longest wait for the answer of one try.
+pub(crate) const ONE_TRY: Duration = Duration::from_secs(10);
+
+/// Why a try did not open.
+#[derive(Debug)]
+pub enum Refused {
+    /// It can open later. The same problem has the same text at each try.
+    NotYet(String),
+    /// A wait does not help.
+    Wrong(Failure),
+}
+
+impl Refused {
+    /// No answer came in [`ONE_TRY`].
+    pub(crate) fn no_answer() -> Self {
+        Self::NotYet(format!("no answer in {} seconds", ONE_TRY.as_secs()))
+    }
+}
+
+/// Tries `open` each 2 seconds until it opens, it is wrong, or the time is `end`. The log says why it waits for `what`.
+pub(crate) async fn wait<T>(
+    what: &str,
+    end: Instant,
+    open: impl AsyncFnMut() -> Result<T, Refused>,
+) -> Result<T, Failure> {
+    wait_and_say(what, end, open, |line| eprintln!("{line}")).await
+}
+
+/// As [`wait`]. `say` gets each line of the log.
+async fn wait_and_say<T>(
+    what: &str,
+    end: Instant,
+    mut open: impl AsyncFnMut() -> Result<T, Refused>,
+    mut say: impl FnMut(String),
+) -> Result<T, Failure> {
+    let minutes = LONGEST.as_secs() / 60;
+    let mut said = None;
+    loop {
+        let reason = match open().await {
+            Ok(opened) => return Ok(opened),
+            Err(Refused::Wrong(error)) => return Err(error),
+            Err(Refused::NotYet(reason)) => reason,
+        };
+        if Instant::now() >= end {
+            return Err(format!("{what} was not ready after {minutes} minutes: {reason}").into());
+        }
+        if said.as_ref() != Some(&reason) {
+            say(format!("aula-cloud waits for {what}, for {minutes} minutes at most: {reason}"));
+            said = Some(reason);
+        }
+        sleep(PAUSE).await;
+    }
+}
+
+#[cfg(test)]
+mod tests;

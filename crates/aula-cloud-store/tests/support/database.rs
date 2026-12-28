@@ -13,7 +13,8 @@ const POSTGRES: &str = "AULA_CLOUD_TEST_POSTGRES";
 /// The one of `compose.yaml`.
 const COMPOSE: &str = "postgres://aula:the-password-of-the-tests@127.0.0.1:5432/postgres";
 
-fn postgres() -> Url {
+/// The URL of the Postgres of the tests, with its password.
+pub fn postgres() -> Url {
     let url = env::var(POSTGRES).unwrap_or_else(|_| COMPOSE.to_owned());
     Url::parse(&url).unwrap()
 }
@@ -24,7 +25,7 @@ pub fn password() -> String {
 }
 
 /// The databases of one test. A server makes each one when it opens it, with its tables, as the server of an install
-/// does. A drop removes them.
+/// does. A drop removes them, and the users whose names start as theirs.
 pub struct Databases(String);
 
 impl Databases {
@@ -69,6 +70,13 @@ async fn remove(name: &str) -> sqlx::Result<()> {
         // `FORCE` closes the connections of the server of the test.
         let drop = AssertSqlSafe(format!(r#"DROP DATABASE "{name}" WITH (FORCE)"#));
         sqlx::raw_sql(drop).execute(&mut postgres).await?;
+    }
+    let users = "SELECT rolname::TEXT FROM pg_roles WHERE starts_with(rolname, $1)";
+    let users: Vec<String> = sqlx::query_scalar(users).bind(name).fetch_all(&mut postgres).await?;
+    for user in users {
+        sqlx::raw_sql(AssertSqlSafe(format!(r#"DROP ROLE "{user}""#)))
+            .execute(&mut postgres)
+            .await?;
     }
     postgres.close().await
 }
