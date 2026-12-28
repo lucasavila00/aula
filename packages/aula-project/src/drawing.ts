@@ -16,7 +16,7 @@ import {
 } from "aula-engine";
 import type { RunProject } from "aula-engine/site";
 
-import { loadEntry, type LoadEntry, partOf, themesOf } from "./loaded-project.ts";
+import { type LoadModule, themesOf } from "./loaded-project.ts";
 import { loadedThumbnail, thumbnailScene } from "./thumbnail.ts";
 
 const HINT = "write `export default () => m.Circle()`: a function that gives one object, and m.VGroup(a, b) for more";
@@ -25,7 +25,7 @@ const HINT = "write `export default () => m.Circle()`: a function that gives one
 export interface DrawingInput {
   /** The project of the code: a drawing has its theme. */
   readonly project: RunProject;
-  /** The code on stdin of `aula draw`: a module that is no file, with its path from the root of the tree. */
+  /** The code on stdin of `aula draw`: a module that is no file, with its path from the folder of `aula.json`. */
   readonly code: { readonly path: string; readonly text: string };
 }
 
@@ -36,29 +36,25 @@ function defaultExport(text: string): { line: number; col: number } {
   return { line: before.length, col: (before.at(-1)?.length ?? 0) + 1 };
 }
 
-/** The scene of the object that the code gives, one frame. `load` imports the entry of the project, which has the code as a
- * part. A Left has the errors. Call it in an open `videoRun`. */
+/** The scene of the object that the code gives, one frame. `load` imports a module of the project. A Left has the errors. Call it in an open `videoRun`. */
 export async function drawingScene(
   capabilities: Capabilities<RunStorageCapability>,
   { project, code }: DrawingInput,
   host: Host,
-  load: LoadEntry,
+  load: LoadModule,
 ): Promise<Either<Diagnostic[], SceneFile>> {
-  const loaded = await loadEntry(capabilities, host, load);
-  if (loaded._tag === "Left") return loaded;
-  const themes = themesOf(loaded.right, [project.theme], host);
+  const themes = await themesOf(capabilities, [project.theme], host, load);
   if (themes._tag === "Left") return themes;
 
   const place = { file: code.path, ...defaultExport(code.text) };
   const invalid = (message: string): AulaError =>
     new AulaError(error(message, { code: "drawing-invalid", hint: HINT }), null, place);
-  const part = partOf(loaded.right, code.path);
   // aula makes the thumbnail, so its call has no line of the author: it is at the default export.
   const call = new Error("aula draw");
   const frame = { function: "", ...place };
   const placed: Host = { ...host, frames: (made) => (made === call ? [frame, frame] : host.frames(made)) };
   const thumbnail = async (): Promise<unknown> => {
-    const draw = propertyOf(await part.load(), "default");
+    const draw = propertyOf(await load(code.path), "default");
     if (draw == null) throw invalid("the code has no default export");
     if (typeof draw !== "function") throw invalid("the default export is not a function");
     const made = Engine.AulaThumbnail(() => {

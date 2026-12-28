@@ -77,17 +77,7 @@ export async function loadFixtures(
         })),
     ),
   };
-  const importOf = (at: string): Promise<unknown> => import(pathToFileURL(path.join(project, at)).href);
-  const load = async (): Promise<unknown> => {
-    const themes = [run.theme, ...run.videos.flatMap(({ playlistTheme, theme }) => [playlistTheme, theme])];
-    const paths = new Set(themes.flatMap((at) => (at == null ? [] : [at])));
-    const modules = [...paths].map(async (at): Promise<[string, unknown]> => [at, await importOf(at)]);
-    const parts = run.videos.flatMap(({ thumbnail, chapters }) => [thumbnail, ...chapters]);
-    return {
-      default: Object.fromEntries(await Promise.all(modules)),
-      parts: Object.fromEntries(parts.map((at) => [at, () => importOf(at)])),
-    };
-  };
+  const load = (at: string): Promise<unknown> => import(pathToFileURL(path.join(project, at)).href);
   const host = diskHost(capabilities);
   await using _run = await videoRun(capabilities);
   const loaded = await projectVideos(capabilities, run, host, load);

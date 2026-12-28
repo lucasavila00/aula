@@ -1,4 +1,5 @@
-//! The files that `tsc` gets: those of the project, of its packages and of aula. `tsc` opens none of them by itself.
+//! The files that `tsc` gets: those of the project, of its packages and of aula. `tsc` opens none of them by itself, and the
+//! graph of the run reads each one.
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -8,73 +9,49 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use crate::load::Node;
-use crate::{Files, Kind};
+use crate::Kind;
+use crate::project::Project;
 
 const PACKAGES: &str = "node_modules";
 
 /// The files of a check.
 pub struct Reader {
-    files: Arc<dyn Files>,
+    project: Arc<Project>,
     /// The folder of the program `tsc`, with the types of the language: it is no folder of the run.
     language: PathBuf,
-    /// The path and the text of each module that is no file.
-    written: Vec<(PathBuf, String)>,
-    /// The folder of `aula.json`.
-    folder: PathBuf,
     /// The folders of the packages that are links.
     linked: Vec<PathBuf>,
-    /// The files that the run read, by their paths: `tsc` gets the text that runs, also when a file changed after its read.
-    read: HashMap<PathBuf, Arc<Node>>,
     /// What is at each path that `tsc` asked for.
     kinds: HashMap<PathBuf, Option<Kind>>,
 }
 
 impl Reader {
-    pub fn new(
-        files: Arc<dyn Files>,
-        language: PathBuf,
-        written: Vec<(PathBuf, String)>,
-        folder: PathBuf,
-    ) -> Self {
-        let (read, kinds) = (HashMap::new(), HashMap::new());
-        Self { files, language, written, folder, linked: Vec::new(), read, kinds }
-    }
-
-    pub fn language(&self) -> &Path {
-        &self.language
+    pub fn new(project: Arc<Project>, language: PathBuf) -> Self {
+        Self { project, language, linked: Vec::new(), kinds: HashMap::new() }
     }
 
     /// Whether the check reads `path`, by the rule of an import (ADR 24): a file in the folder of `aula.json`, or of a
     /// package. The `package.json` above the folder says which modules the files are.
     fn may(&self, path: &Path) -> bool {
-        path.starts_with(&self.folder)
+        path.starts_with(self.project.graph.folder())
             || path.components().any(|part| part.as_os_str() == PACKAGES)
             || path.file_name() == Some(OsStr::new("package.json"))
             || self.linked.iter().any(|package| path.starts_with(package))
     }
 
-    /// The text of the module `path` that is no file.
-    fn written(&self, path: &Path) -> Option<&String> {
-        self.written.iter().find(|(name, _)| name == path).map(|(_, text)| text)
-    }
-
     fn kind(&mut self, path: &Path) -> Option<Kind> {
-        if self.written(path).is_some() {
-            return Some(Kind::File);
-        }
         if path.starts_with(&self.language) {
             let found = fs::metadata(path).ok()?;
             return Some(if found.is_dir() { Kind::Folder } else { Kind::File });
         }
         if !self.may(path) {
             // The folders above the project are there, and what is in them is not.
-            return self.folder.starts_with(path).then_some(Kind::Folder);
+            return self.project.graph.folder().starts_with(path).then_some(Kind::Folder);
         }
         if let Some(kind) = self.kinds.get(path) {
             return *kind;
         }
-        let kind = self.files.stat(path, true).ok().map(|(kind, _)| kind);
+        let kind = self.project.graph.files.kind(path);
         self.kinds.insert(path.to_owned(), kind);
         kind
     }
@@ -84,21 +61,12 @@ impl Reader {
         if self.kind(path) != Some(Kind::File) {
             return None;
         }
-        let read = || self.read.get(path)?.text.as_ref();
-        if let Some(text) = self.written(path).or_else(read) {
-            return Some(text.clone());
+        if path.starts_with(&self.language) {
+            return Some(String::from_utf8_lossy(&fs::read(path).ok()?).into_owned());
         }
-        let bytes = if path.starts_with(&self.language) {
-            fs::read(path).ok()?
-        } else {
-            self.files.read(path).ok()?
-        };
+        let files = &self.project.graph.files;
+        let bytes = files.read(&files.real(path).ok()?).ok()?;
         Some(String::from_utf8_lossy(&bytes).into_owned())
-    }
-
-    /// The run read the file `path`.
-    pub fn has_read(&mut self, path: PathBuf, node: Arc<Node>) {
-        self.read.insert(path, node);
     }
 
     /// The check reads the files of the package in the folder `package`, a path with no link in it.
@@ -113,10 +81,10 @@ impl Reader {
         if self.kind(path).is_none() || !self.may(path) {
             return path.to_owned();
         }
-        let Ok(real) = self.files.real(path) else { return path.to_owned() };
+        let Ok(real) = self.project.graph.files.real(path) else { return path.to_owned() };
         if real != path
             && let Some(package) = package_of(path)
-            && let Ok(package) = self.files.real(&package)
+            && let Ok(package) = self.project.graph.files.real(&package)
         {
             self.allow(package);
         }
@@ -127,7 +95,7 @@ impl Reader {
     fn entries(&mut self, path: &Path) -> Value {
         let (mut files, mut directories) = (Vec::new(), Vec::new());
         if self.may(path) {
-            for (name, kind) in self.files.list(path).unwrap_or_default() {
+            for (name, kind) in self.project.graph.files.list(path).unwrap_or_default() {
                 let kind = match kind {
                     Kind::Link => self.kind(&path.join(&name)),
                     kind => Some(kind),

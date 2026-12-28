@@ -125,8 +125,6 @@ fn an_import_finds_only_the_modules_of_the_program() {
         ("a process", "node:child_process", "node:child_process"),
     ] {
         let expected = format!("Error: there is no module {url}, which file:///main.js imports");
-        let dynamic = text(&format!("return import({name:?})"));
-        assert_eq!(message(dynamic), expected, "{what}");
         assert_eq!(message(run(&format!("import {name:?};"))), expected, "{what}");
     }
 }

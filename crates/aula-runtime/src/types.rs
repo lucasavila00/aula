@@ -1,56 +1,41 @@
 //! The check of the types of a project (ADR 51), with the native TypeScript. `tsc` gets only the files of what the
-//! command asks for:
+//! command asks for: those that the themes, the chapters and the thumbnails of the command import with a statement, also
+//! with `import type`, or with `import("…")` in a type.
 //!
 //! | The import of | What `tsc` gets |
 //! | --- | --- |
-//! | A lazy part that no code loaded | `PART`, a small declaration |
-//! | Another file of the project | The file that the loader finds |
-//! | A package | The types that its `package.json` names, or else the file that the loader finds |
-//!
-//! The entry imports only the videos of the command. `tsc` gets a file for each import when a file of the command imports it with a statement, also with `import type`.
+//! | A file of the project | The file that the graph finds |
+//! | A package | The types that its `package.json` names, or else the file that the graph finds |
 //!
 //! The `tsc` of a project stays open, and all runs of the project use it (`Open`). It keeps only the files that do not
-//! change (`Base`). Each question makes its own program from the files of its run. So a run sees each change of a file, a
-//! link or a package.
+//! change (`Base`). Each run makes its own program from its files. So a run sees each change of a file, a link or a package.
 
 pub mod client;
 pub mod questions;
 mod reader;
 pub mod verdict;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs;
+use std::path::Path;
 use std::sync::{Arc, PoisonError};
-use std::{fs, iter};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_site::modules::{folder_of, in_package};
-use aula_site::project::ENTRY;
+use aula_site::modules::is_code_file;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::host::Failure;
-use crate::imports::{How, Place};
-use crate::load::{Import, Node, is_declaration};
-use crate::project;
-use crate::{Files, TSCONFIG};
+use crate::imports::Place;
+use crate::load::{File, Reach, is_declaration};
+use crate::{TSCONFIG, project};
 use client::{Base, Open, Tsc};
 use reader::Reader;
 
 /// The codes of TypeScript for an import with no file, also one of no names (`import "./a.ts"`), and for one with no types.
 const NO_MODULE: [u32; 2] = [2307, 2882];
 const NO_TYPES: u32 = 7016;
-
-/// The file of a lazy part that no code loaded. `never` is right at each place, and changes no type next to it: `any`
-/// hides the error of another part in the same list. Each other export is `never` too.
-const PART: &str = "declare const part: {
-  readonly default: never;
-  readonly __esModule: true;
-  readonly [name: string]: never;
-};
-export = part;
-";
 
 /// An error of TypeScript.
 #[derive(Deserialize)]
@@ -105,7 +90,7 @@ struct Types {
     types: String,
 }
 
-/// A program of TypeScript: the files of one question.
+/// A program of TypeScript: the files of one run.
 struct Project {
     snapshot: Value,
     handle: Value,
@@ -113,14 +98,8 @@ struct Project {
     resolver: Value,
 }
 
-/// A file of the author, whose errors count.
-struct Source {
-    /// Its absolute path.
-    path: String,
-    /// Its path from the root of the tree.
-    name: String,
-    node: Arc<Node>,
-}
+/// A file of the author, whose errors count: its absolute path, and what the graph read.
+type Source = (String, Arc<File>);
 
 /// The check of a project.
 pub struct Check {
@@ -129,53 +108,24 @@ pub struct Check {
     /// The types of the packages that aula provides, and of their dependencies: the absolute path of a `node_modules`
     /// folder.
     types: String,
-    /// The root of the tree, with no link in it.
-    root: PathBuf,
-    /// The lazy parts that loaded.
-    parts: HashSet<String>,
-    /// The files that a question had.
-    seen: HashSet<String>,
-    /// What finds the file of an import when the code runs.
     project: Arc<project::Project>,
 }
 
 /// The check of the types of `project`, with its `tsc` in `open`, or a new one of the program `tsc` (`Host::tsc`).
 pub fn start(
     open: &Open,
-    files: Arc<dyn Files>,
     tsc: &Path,
     types: String,
     project: Arc<project::Project>,
 ) -> Result<Check, Failure> {
     let failed = |work: String| move |error| Failure::of_file(&error, &work);
-    let input = project.loader.input();
-    let root =
-        files.real(Path::new(&input.root)).map_err(failed(format!("find {}", input.root)))?;
     // `tsc` finds the types of the language next to itself, with no link in the path.
     let program = fs::canonicalize(tsc).map_err(failed(format!("find {}", tsc.display())))?;
     let language = program.parent().unwrap_or(&program).to_owned();
-    let written = iter::once((ENTRY, &input.entry))
-        .chain(input.code.as_ref().map(|(path, text)| (&**path, text)))
-        .map(|(path, text)| (root.join(path), text.clone()))
-        .chain([(part_in(&language), PART.to_owned())])
-        .collect();
-    let folder = root.join(&input.folder);
-    let tsc =
-        open.of(&folder, tsc, &root).map_err(failed("start the TypeScript of aula".to_owned()))?;
-    Ok(Check {
-        tsc,
-        reader: Reader::new(files, language, written, folder),
-        types,
-        root,
-        parts: HashSet::new(),
-        seen: HashSet::new(),
-        project,
-    })
-}
-
-/// The path of `PART`, in the folder of the program `tsc`.
-fn part_in(language: &Path) -> PathBuf {
-    language.join("part.d.ts")
+    let folder = project.graph.folder();
+    let tsc = open.of(folder, tsc).map_err(failed("start the TypeScript of aula".to_owned()))?;
+    let reader = Reader::new(Arc::clone(&project), language);
+    Ok(Check { tsc, reader, types, project })
 }
 
 impl Check {
@@ -195,19 +145,19 @@ impl Check {
         if let Some(base) = &*kept {
             return Ok(Arc::clone(base));
         }
-        let part = part_in(self.reader.language());
         let mut config: Value =
             serde_json::from_str(TSCONFIG).map_err(|error| error.to_string())?;
         // With no list, TypeScript looks for the files of the folder.
-        config["files"] = json!([part]);
+        config["files"] = json!([]);
+        let folder = self.project.graph.folder().to_owned();
         let parsed: Value = self.ask(
             "parseJsonConfigFileContent",
-            &json!({ "json": config, "configDirectory": self.root }),
+            &json!({ "json": config, "configDirectory": folder }),
         )?;
         let options = parsed["options"].clone();
-        let mut files = vec![part];
+        let mut files = Vec::new();
         let mut provided = Vec::new();
-        for name in &Arc::clone(&self.project).loader.input().provided {
+        for name in &Arc::clone(&self.project).graph.provided {
             let folder = Path::new(&self.types).join(name);
             let text = self.reader.text(&folder.join("package.json"));
             let text = text.ok_or_else(|| format!("aula has no types of {name}"))?;
@@ -226,59 +176,27 @@ impl Check {
         Ok(base)
     }
 
-    /// The errors of the entry and of all the lazy parts that loaded, without those that an earlier call gave. `parts` are the
-    /// lazy parts that load now. None when the types are correct.
-    pub fn errors(&mut self, parts: Vec<String>) -> Result<Vec<Diagnostic>, String> {
-        let parts: HashSet<String> = parts.into_iter().collect();
-        self.parts.extend(parts.iter().cloned());
+    /// The type errors of the files of the command. None when the types are correct.
+    pub fn errors(&mut self) -> Result<Vec<Diagnostic>, String> {
         let project = Arc::clone(&self.project);
-        let graph = &project.loader.graph;
-        // A package is not the author's.
-        let next = |from: &str, one: &Import| {
-            let how = one.written.how;
-            let follows = matches!(how, How::Import | How::Types | How::TypeName);
-            one.file().filter(|_| follows && !in_package(from)).cloned()
-        };
-        let roots = self.parts.iter().cloned().chain([ENTRY.to_owned()]);
-        let files = graph.walk(roots, next);
-        for file in &files {
-            self.reader.has_read(project.loader.on_disk(file), graph.node(file));
-        }
-        let own = files.iter().filter(|name| !in_package(name) && is_code(name));
-        let own: BTreeMap<&String, Arc<Node>> = own.map(|name| (name, graph.node(name))).collect();
-        let resolutions = self.resolutions(&own, &files);
-
-        // A file with the `import()` of a part that loads now has a new type there.
-        let mut asked = Vec::new();
-        for (&name, node) in &own {
-            // aula wrote the entry.
-            if name == ENTRY {
-                continue;
-            }
-            let new = self.seen.insert(name.clone());
-            let mut lazy = node.imports.iter().filter(|one| one.written.how == How::Lazy);
-            if new || lazy.any(|one| one.file().is_some_and(|to| parts.contains(to))) {
-                asked.push(name.clone());
-            }
-        }
-        let roots = iter::once(ENTRY)
-            .chain(asked.iter().map(String::as_str))
-            .filter(|name| is_checked(name));
-        let roots: Vec<PathBuf> = roots.map(|name| self.root.join(name)).collect();
-        let program = self.program(&roots, &resolutions)?;
+        let graph = &project.graph;
+        let files = graph.reach(&project.start, Reach::Types);
+        let own = files.iter().filter(|id| is_code_file(id.as_str()));
+        let own = own.filter(|id| graph.package(id.as_str()).is_none());
+        // V8 has the error of a file that cannot be read.
+        let own = own.filter_map(|id| {
+            Some((graph.path(id).to_string_lossy().into_owned(), graph.file(id).ok()?))
+        });
+        let mut own: Vec<Source> = own.collect();
+        let resolutions = self.resolutions(&own);
+        let roots = own.iter().map(|(path, _)| &**path).filter(|path| is_checked(path));
+        let program = self.program(&roots.collect::<Vec<_>>(), &resolutions)?;
         let known: HashSet<String> = self.ask(
             "getSourceFileNames",
             &json!({ "snapshot": program.snapshot, "project": program.handle }),
         )?;
-        let sources: Vec<Source> = asked
-            .into_iter()
-            .filter_map(|name| {
-                let path = self.root.join(&name).to_string_lossy().into_owned();
-                let node = Arc::clone(&own[&name]);
-                known.contains(&path).then_some(Source { path, name, node })
-            })
-            .collect();
-        let mut errors = self.errors_of(&program, &sources)?;
+        own.retain(|(path, _)| known.contains(path));
+        let mut errors = self.errors_of(&program, &own)?;
         let _: Value = self.ask("release", &json!({ "snapshot": program.snapshot }))?;
         let _: Value =
             self.ask("releaseModuleResolver", &json!({ "resolver": program.resolver }))?;
@@ -288,57 +206,35 @@ impl Check {
     }
 
     /// What the imports of the files `own` name: TypeScript finds only the packages of aula by itself. An import with an
-    /// error of aula has no file: what comes from it is `any`. `files` are those that the question has.
-    fn resolutions(
-        &mut self,
-        own: &BTreeMap<&String, Arc<Node>>,
-        files: &BTreeSet<String>,
-    ) -> Vec<Value> {
+    /// error of aula has no file: what comes from it is `any`.
+    fn resolutions(&mut self, own: &[Source]) -> Vec<Value> {
         let project = Arc::clone(&self.project);
-        let loader = &project.loader;
-        let part = part_in(self.reader.language());
+        let graph = &project.graph;
         let mut found = BTreeMap::new();
-        for (name, node) in own {
-            for one in &node.imports {
-                let (specifier, how) = (&one.written.specifier, one.written.how);
-                if how == How::Computed {
-                    continue;
-                }
-                let place = (folder_of(name), specifier);
-                if loader.problem(name, one).is_some() {
+        for (path, file) in own {
+            let folder = Path::new(path).parent();
+            for one in &file.imports {
+                let specifier = &one.written.specifier;
+                if graph.problem(&file.id, one).is_some() {
                     // Another file of the folder can have the import with no error.
-                    found.entry(place).or_insert_with(|| json!({}));
+                    found.entry((folder, specifier)).or_insert_with(|| json!({}));
                     continue;
                 }
                 let Some(target) = one.file() else { continue };
-                let file = if files.contains(target) {
-                    if let Some(package) = loader.package_folder(target) {
-                        self.reader.allow(package);
-                    }
-                    let types = loader.types_of(name, specifier, target);
-                    types.map(|types| self.reader.real(&types))
-                } else {
-                    (how == How::Lazy).then(|| part.clone())
-                };
-                let result =
-                    file.map_or_else(|| json!({}), |file| json!({ "resolvedFileName": file }));
-                found.insert(place, result);
+                if let Some(package) = graph.package(target.as_str()) {
+                    self.reader.allow(package.folder);
+                }
+                let types = graph.types_of(&file.id, specifier, target);
+                let types = types.map(|types| json!({ "resolvedFileName": types }));
+                found.insert((folder, specifier), types.unwrap_or_else(|| json!({})));
             }
         }
-        found
-            .into_iter()
-            .map(|((folder, specifier), result)| {
-                json!({
-                    "moduleName": specifier,
-                    "containingDirectory": self.root.join(folder),
-                    "result": result,
-                })
-            })
-            .collect()
+        let entry = |((folder, specifier), result)| json!({ "moduleName": specifier, "containingDirectory": folder, "result": result });
+        found.into_iter().map(entry).collect()
     }
 
     /// A new program of the files `roots` and all that they import. `resolutions` are what the imports name.
-    fn program(&mut self, roots: &[PathBuf], resolutions: &[Value]) -> Result<Project, String> {
+    fn program(&mut self, roots: &[&str], resolutions: &[Value]) -> Result<Project, String> {
         let base = self.base()?;
         let entries: Vec<&Value> = base.provided.iter().chain(resolutions).collect();
         let resolver: Value = self.ask(
@@ -372,16 +268,16 @@ impl Check {
         let mut errors = Vec::new();
         // The text of each import that has an error of aula. TypeScript has more errors there.
         let mut wrong: HashMap<&str, Vec<(Place, Place)>> = HashMap::new();
-        for source in sources {
-            for one in &source.node.imports {
-                if let Some(problem) = self.project.loader.problem(&source.name, one) {
+        for (path, file) in sources {
+            for one in &file.imports {
+                if let Some(problem) = self.project.graph.problem(&file.id, one) {
                     errors.push(problem);
-                    wrong.entry(&source.path).or_default().push(one.written.span);
+                    wrong.entry(path).or_default().push(one.written.span);
                 }
             }
         }
         let checked: Vec<&str> =
-            sources.iter().map(|one| &*one.path).filter(|path| is_checked(path)).collect();
+            sources.iter().map(|(path, _)| &**path).filter(|path| is_checked(path)).collect();
         if checked.is_empty() {
             return Ok(errors);
         }
@@ -393,16 +289,15 @@ impl Check {
         let syntax: Option<Vec<TypeError>> = self.ask("getSyntacticDiagnostics", &ask)?;
         let types: Option<Vec<TypeError>> = self.ask("getSemanticDiagnostics", &ask)?;
         for one in syntax.into_iter().flatten().chain(types.unwrap_or_default()) {
-            let Some(source) = sources.iter().find(|source| source.path == one.file_name) else {
+            let Some((path, file)) = sources.iter().find(|(path, _)| *path == one.file_name) else {
                 continue;
             };
             let at = place_of(&one);
-            let mut wrong = wrong.get(&*source.path).into_iter().flatten();
-            if is_no_error(source, &one) || wrong.any(|(start, end)| (*start..=*end).contains(&at))
-            {
+            let mut wrong = wrong.get(&**path).into_iter().flatten();
+            if is_no_error(file, &one) || wrong.any(|(start, end)| (*start..=*end).contains(&at)) {
                 continue;
             }
-            let place = Location::new(&source.name, at.0, at.1);
+            let place = Location::new(file.id.as_str(), at.0, at.1);
             let mut lines = Vec::new();
             one.message.add_to(&mut lines, 0);
             errors.push(
@@ -426,26 +321,21 @@ impl Check {
             let name = path.split('/').next().unwrap_or(path);
             shown.extend([PACKAGE, name, "\"", rest]);
         }
-        shown.replace(&format!("{}/", self.root.display()), "")
+        shown.replace(&format!("{}/", self.project.graph.folder().display()), "")
     }
 }
 
 /// Whether the code runs with `error`, which is not in an import with an error of aula: a package with no types is `any`,
-/// and so is a file that only the loader finds.
-fn is_no_error(source: &Source, error: &TypeError) -> bool {
+/// and so is a file that only the graph finds.
+fn is_no_error(file: &File, error: &TypeError) -> bool {
     let at = place_of(error);
-    let import = || source.node.imports.iter().any(|one| one.written.at == at);
+    let import = || file.imports.iter().any(|one| one.written.at == at);
     error.code == NO_TYPES || (NO_MODULE.contains(&error.code) && import())
 }
 
 /// The place where `error` starts.
 fn place_of(error: &TypeError) -> Place {
     (error.start_position.line + 1, error.start_position.character + 1)
-}
-
-/// Whether the file `path` can have imports.
-fn is_code(path: &str) -> bool {
-    [".ts", ".mts", ".js", ".mjs"].iter().any(|end| path.ends_with(end))
 }
 
 /// Whether aula checks the types of the file `path`: a TypeScript file with code.

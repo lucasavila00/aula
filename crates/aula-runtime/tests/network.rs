@@ -76,7 +76,10 @@ fn check(
     variables: &[(&str, &str)],
     stop: RunStop,
 ) -> (Result<i32, RunError>, Output) {
-    for (name, text) in project::PROJECT.into_iter().chain([("index.ts", "export default {};\n")]) {
+    let json = project::aula_json::<&str>(&[("v", &[])]);
+    for (name, text) in
+        [("aula.json", &*json), project::THEME, ("index.ts", "export default {};\n")]
+    {
         fs::write(folder.join(name), text).expect("the folder is open");
     }
     // The command asks for one file: the other one is there.

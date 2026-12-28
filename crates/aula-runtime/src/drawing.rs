@@ -76,25 +76,25 @@ fn draw(
         let hint = format!("the path is {out}");
         return Ok(Err(wrong_argument("the picture path must end with .png", &hint)));
     }
-    let code = State::of(scope).waits(|host| host.stdin());
-    let code = match code {
-        Ok(code) => code,
+    let text = State::of(scope).waits(|host| host.stdin());
+    let text = match text {
+        Ok(text) => text,
         Err(error) => return Ok(Err(failed(Failure::of_file(&error, "read stdin")))),
     };
-    if code.trim().is_empty() {
+    if text.trim().is_empty() {
         return Ok(Err(wrong_argument(
             "there is no code on stdin",
             "give the code of a module: aula draw scale.png < sketch.ts, or <<'EOF' and the lines of the code",
         )));
     }
     let exports = load(scope, entry)?;
-    let project = match project::open(scope, folder, command, Some(code)) {
+    let project = match project::open(scope, folder, command, Some(text.clone())) {
         Ok(Ok(project)) => project,
         Ok(Err(problems)) => return Ok(Err(problems)),
         Err(failure) => return Ok(Err(failed(failure))),
     };
-    let (path, text) = project.loader.input().code.as_ref().ok_or("the project has the code")?;
-    let input = Input { project: &project.run, code: Code { path, text } };
+    let path = project.start.last().ok_or("the project has the code")?.as_str();
+    let input = Input { project: &project.run, code: Code { path, text: &text } };
     let input = serde_json::to_string(&input).map_err(|error| error.to_string())?;
     let input = string(scope, &input);
     let input = v8::json::parse(scope, input).ok_or("the input is JSON")?;

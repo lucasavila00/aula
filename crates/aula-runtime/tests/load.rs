@@ -1,11 +1,12 @@
-//! `host.project`: the modules of a project, which load when an import asks for them (ADR 16), and the errors of their
+//! `host.project`: the modules of a project, which load when the program asks for them (ADR 16), and the errors of their
 //! imports.
 
 use std::fs;
 use std::path::Path;
 
+use crate::project::{THEME, aula_json};
 use crate::seen::Seen;
-use crate::{project, steps, support};
+use crate::{steps, support};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Folders, Program};
 use serde_json::json;
@@ -20,14 +21,21 @@ const TYPES: [(&str, &str); 1] = [(
 /// A project in a new temporary folder, with files by their paths from it.
 struct Project {
     root: TempDir,
-    /// The folder of `aula.json`, from the root of the tree.
+    /// The folder of `aula.json`, from the root.
     folder: &'static str,
 }
 
 impl Project {
+    /// A project whose one chapter is `index.ts`.
     fn new(files: &[(&str, &str)]) -> Self {
+        Self::with(&["index.ts"], files)
+    }
+
+    /// A project with the modules `chapters` as the chapters of its one video.
+    fn with<C: AsRef<str>>(chapters: &[C], files: &[(&str, &str)]) -> Self {
         let root = TempDir::new().expect("a folder");
-        for (path, text) in project::PROJECT.iter().chain(&TYPES).chain(files) {
+        let json = aula_json(&[("v", chapters)]);
+        for (path, text) in [("aula.json", &*json), THEME].iter().chain(&TYPES).chain(files) {
             let path = root.path().join(path);
             fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
             fs::write(path, text).expect("the file");
@@ -48,7 +56,7 @@ impl Project {
             }};
             const failed = (loading) => loading.then(() => "it loads", shown);
             export const serve = (declared, host) => {{
-                const load = async () => (await host.project.load()).default;
+                const load = async () => (await host.project.load('index.ts')).default;
                 {serve}
             }};"#
         ));
@@ -75,25 +83,23 @@ impl Project {
         self.check(&format!("return steps([], null, {{ list: async () => {list} }});"), |_| ())
     }
 
-    /// The error of the load of the entry: its place, its code and its message.
+    /// The error of the load of `index.ts`: its place, its code and its message.
     fn error(&self) -> String {
         self.run("return await failed(load())")
     }
 }
 
 #[test]
-fn a_module_loads_when_an_import_asks_for_it() {
-    let index =
-        "export default { one: () => import(\"./one.ts\"), two: () => import(\"./two.ts\") };\n";
+fn a_module_loads_when_the_program_asks_for_it() {
     let one = "import { SIZE } from \"./shared.ts\";\nexport default SIZE;\n";
-    let project = Project::new(&[
-        ("index.ts", index),
+    let files = [
         ("one.ts", one),
         // Nothing asks for it: its error does not show.
         ("two.ts", "export default (;\n"),
         ("shared.ts", "export const SIZE: number = 2;\n"),
-    ]);
-    assert_eq!(project.run("return (await (await load()).one()).default"), "2");
+    ];
+    let project = Project::with(&["one.ts", "two.ts"], &files);
+    assert_eq!(project.run("return (await host.project.load('one.ts')).default"), "2");
 }
 
 #[test]
@@ -239,8 +245,8 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
         let index = format!("export {{ default }} from \"{name}\";\n");
         let mut project = Project::new(&[
             ("in/index.ts", &index),
-            ("in/aula.json", project::PROJECT[0].1),
-            ("in/theme.ts", project::PROJECT[1].1),
+            ("in/aula.json", &aula_json(&[("v", &["index.ts"])])),
+            ("in/theme.ts", THEME.1),
             ("out.ts", "export default 1;\n"),
             ("node_modules/wrong/package.json", "{ \"main\": \"../../out.ts\" }"),
             ("node_modules/kit/package.json", "{}"),
@@ -365,21 +371,23 @@ export default Road === Same;
 #[test]
 fn a_package_with_two_folders_is_an_error() {
     let main = "{ \"main\": \"./a.js\" }";
-    let project = Project::new(&[
-        ("index.ts", "import \"kit\";\nimport \"other\";\n"),
-        ("node_modules/kit/package.json", main),
-        ("node_modules/kit/a.js", ""),
-        ("node_modules/other/package.json", main),
-        ("node_modules/other/a.js", "import \"kit\";\n"),
-        ("node_modules/other/node_modules/kit/package.json", main),
-        ("node_modules/other/node_modules/kit/a.js", ""),
-    ]);
-    let root = fs::canonicalize(project.root.path()).expect("the folder");
-    let root = root.join("node_modules").display().to_string();
-    assert_eq!(
-        project.error().replace(&root, "ROOT"),
-        "node_modules/other/a.js:1:8 module-error: the package \"kit\" has two folders: ROOT/kit and ROOT/other/node_modules/kit"
-    );
+    let error = |index: &str| {
+        let project = Project::new(&[
+            ("index.ts", index),
+            ("node_modules/kit/package.json", main),
+            ("node_modules/kit/a.js", ""),
+            ("node_modules/other/package.json", main),
+            ("node_modules/other/a.js", "import \"kit\";\n"),
+            ("node_modules/other/node_modules/kit/package.json", main),
+            ("node_modules/other/node_modules/kit/a.js", ""),
+        ]);
+        let root = fs::canonicalize(project.root.path()).expect("the folder");
+        project.error().replace(&root.join("node_modules").display().to_string(), "ROOT")
+    };
+    let what = "module-error: the package \"kit\" has two folders: ROOT/kit and ROOT/other/node_modules/kit";
+    for index in ["import \"kit\";\nimport \"other\";\n", "import \"other\";\nimport \"kit\";\n"] {
+        assert_eq!(error(index), format!("node_modules/other/a.js:1:8 {what}"));
+    }
 }
 
 /// The files next to each import of `IMPORTS`.
@@ -445,8 +453,6 @@ const IMPORTS: &[(&str, &str)] = &[
     ("import \"./x.ts\"", "loads"),
     ("import { x } from \"./x.ts\" with {}", "loads"),
     ("export * from \"./x.ts\"", "loads"),
-    ("const a = await import(\"./x.ts\")", "loads"),
-    ("const a = await import(`./x.ts`)", "loads"),
     ("import type { T } from \"./types.d.ts\"", "loads"),
     ("import { T } from \"./types.d.ts\"", "loads"),
     ("import \"./types.d.ts\"", "loads"),
@@ -464,11 +470,10 @@ const IMPORTS: &[(&str, &str)] = &[
     ("import a from \"./rates.json\" with { type: \"json\" }", "loads"),
     ("import { default as a } from \"./rates.json\" with { \"type\": \"json\" }", "loads"),
     ("export { default } from \"./rates.json\" with { type: \"json\" }", "loads"),
-    ("const a = await import(\"./rates.json\", { with: { type: \"json\" } })", "loads"),
     ("import a from \"kit/rates.json\" with { type: \"json\" }", "loads"),
     ("import a from \"./photo.png\"", "loads"),
     ("import a from \"kit/photo.png\"", "loads"),
-    ("const a = await import(\"./clip.mp4\")", "loads"),
+    ("import a from \"./clip.mp4\"", "loads"),
     (
         "import a from \"./broken.json\" with { type: \"json\" }",
         "broken.json:2:10 module-error: expected value at line 2 column 10",
@@ -484,14 +489,6 @@ const IMPORTS: &[(&str, &str)] = &[
     (
         "export { default } from \"./rates.json\"",
         "1:25 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `export { default } from \"./rates.json\" with { type: \"json\" }`",
-    ),
-    (
-        "const a = await import(\"./rates.json\")",
-        "1:24 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `import(\"./rates.json\", { with: { type: \"json\" } })`",
-    ),
-    (
-        "const a = await import(\"./rates.json\", { assert: { type: \"json\" } })",
-        "1:24 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `import(\"./rates.json\", { with: { type: \"json\" } })`",
     ),
     (
         "import a from \"./rates.json\" assert { type: \"json\" }",
@@ -526,10 +523,6 @@ const IMPORTS: &[(&str, &str)] = &[
         "1:15 import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import a from \"./clip.mp4\"`",
     ),
     (
-        "const a = await import(\"./clip.mp4\", { with: { type: \"json\" } })",
-        "1:24 import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import(\"./clip.mp4\")`",
-    ),
-    (
         "import a from \"./photo.png\" with { type: \"png\" }",
         "1:15 import-form: \"./photo.png\" is a picture: its import takes no `with`. remove it: write `import a from \"./photo.png\"`",
     ),
@@ -559,8 +552,8 @@ const IMPORTS: &[(&str, &str)] = &[
         "1:15 import-kind: \"kit/style.css\" is a .css file: aula does not load this type. KINDS",
     ),
     (
-        "const a = await import(\"./view.tsx\")",
-        "1:24 import-kind: \"./view.tsx\" is a .tsx file: aula does not load this type. KINDS",
+        "import a from \"./view.tsx\"",
+        "1:15 import-kind: \"./view.tsx\" is a .tsx file: aula does not load this type. KINDS",
     ),
     (
         "import a from \"./old.cjs\"",
@@ -570,7 +563,7 @@ const IMPORTS: &[(&str, &str)] = &[
         "import a from \"./old.js\"",
         "1:15 module-error: old.js is CommonJS: aula loads only ES modules. write `import` and `export` in it, not `require` and `module.exports`",
     ),
-    // `require` and computed paths.
+    // `require` and `import()`.
     (
         "const a = require(\"./x.ts\")",
         "1:19 import-form: `require` is CommonJS: aula loads only ES modules. write `import { … } from \"./x.ts\"`",
@@ -583,10 +576,11 @@ const IMPORTS: &[(&str, &str)] = &[
         "const a = require(\"fs\")",
         "1:19 module-error: \"fs\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project",
     ),
-    ("const a = (name: string) => import(`./${name}.ts`)", "1:36 COMPUTED"),
-    ("const a = \"./x.ts\"; await import(a)", "1:34 COMPUTED"),
-    ("const a = await import(\"./x\" + \".ts\")", "1:24 COMPUTED"),
-    ("import a from \"bad/computed\"", "node_modules/bad/computed.js:1:33 COMPUTED"),
+    ("const a = await import(\"./x.ts\")", "1:24 DYNAMIC"),
+    ("const a = () => import(`./x.ts`)", "1:24 DYNAMIC"),
+    ("const a = (name: string) => import(`./${name}.ts`)", "1:36 DYNAMIC"),
+    ("const a = await import(\"kit/rates.json\", { with: { type: \"json\" } })", "1:24 DYNAMIC"),
+    ("import a from \"bad/computed\"", "node_modules/bad/computed.js:1:33 DYNAMIC"),
     // Paths with no file.
     (
         "import a from \"./gone.png\"",
@@ -643,8 +637,8 @@ const IMPORTS: &[(&str, &str)] = &[
     // Packages.
     ("import a from \"kit\"", "loads"),
     (
-        "const a = await import(\"gone\")",
-        "1:24 module-error: the package \"gone\" is not in node_modules. install the package, or correct its name. The path of a file starts with \"./\"",
+        "import a from \"gone\"",
+        "1:15 module-error: the package \"gone\" is not in node_modules. install the package, or correct its name. The path of a file starts with \"./\"",
     ),
     (
         "import a from \"node:fs\"",
@@ -729,7 +723,7 @@ fn whole(text: &str) -> String {
     text.replace("RULES", "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules")
         .replace("KINDS", "aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf")
         .replace("MADE", "It is not made for aula: write the code that you need in the project")
-        .replace("COMPUTED", "import-not-literal: the code computes the path of this import: aula must know all the files before the code runs. write one `import()` for each file, each with its path as a text, like `import(\"./one.ts\")`")
+        .replace("DYNAMIC", "import-dynamic: `import()` loads a file while the code runs: aula must know all the files before. write an `import` statement at the top of the file")
 }
 
 #[test]
@@ -744,19 +738,18 @@ fn each_import_loads_or_says_what_to_write() {
             (name(at), format!("{import};\nexport const used = () => [{uses}];\n"))
         })
         .collect();
-    let calls: String =
-        cases.iter().map(|(name, _)| format!("() => import(\"./{name}\"),\n")).collect();
-    let index = format!("export default [{calls}];\n");
-    let mut files = vec![("index.ts", &*index)];
+    let chapters: Vec<_> = cases.iter().map(|(name, _)| &**name).collect();
+    let mut files = Vec::new();
     files.extend(FILES);
     files.extend(cases.iter().map(|(name, text)| (&**name, &**text)));
-    let ran = Project::new(&files).run(
+    let ran = Project::with(&chapters, &files).run(
         "const said = (error) => {
             const { location: at, code, message, hint } = error.diagnostic ?? { message: error.stack };
             return `${at?.file}:${at?.line}:${at?.col} ${code}: ${message}${hint == null ? '' : `. ${hint}`}`;
         };
         const all = [];
-        for (const one of await load()) all.push(await one().then(() => 'loads', said));
+        const [{ chapters }] = declared.videos;
+        for (const one of chapters) all.push(await (async () => await host.project.load(one))().then(() => 'loads', said));
         return JSON.stringify(all);",
     );
     let ran: Vec<String> = serde_json::from_str(&ran).expect("a list");

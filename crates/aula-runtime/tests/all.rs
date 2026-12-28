@@ -4,6 +4,7 @@
 #[path = "support/empty.rs"]
 mod empty;
 mod files;
+mod graph;
 mod isolate;
 mod isolates;
 mod kept;

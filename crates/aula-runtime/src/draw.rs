@@ -3,6 +3,7 @@
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
 use aula_check::export::{ExportCaption, ExportChapter, VideoFormat};
 use aula_check::sheets::{Sheet, Tile, TileEmbed};
@@ -10,7 +11,7 @@ use aula_render::{Player, embed_still, png, sheet};
 
 use crate::Files;
 use crate::ffmpeg::{Ran, Stop};
-use crate::host::{Failure, read};
+use crate::host::Failure;
 
 /// The file of a scene, and the file of each of its pictures by its name.
 #[derive(Default)]
@@ -70,12 +71,12 @@ pub struct Pictures<'a> {
 }
 
 /// Writes each picture of `pictures` as `<out>/<folder>/<name>.png`, and the sheet that tiles them at the size
-/// that it gives. `file_of` gives the path on the disk of the picture of a clip. An error of the
+/// that it gives. `file_of` gives the bytes of the picture of a clip. An error of the
 /// drawing writes no file.
 pub fn pictures(
     files: &dyn Files,
     pictures: Pictures<'_>,
-    file_of: impl Fn(&str) -> Result<String, Failure>,
+    file_of: impl Fn(&str) -> Result<Arc<[u8]>, Failure>,
     stop: impl Fn() -> Result<(), Failure>,
 ) -> Result<(), Failure> {
     let mut scene = pictures.scene.player()?;
@@ -85,7 +86,7 @@ pub fn pictures(
         stop()?;
         let mut picture = scene.still(*frame, pictures.guides);
         if let Some(TileEmbed { picture: file, lines }) = embed {
-            let file = file.as_ref().map(|file| read(files, &file_of(file)?)).transpose()?;
+            let file = file.as_ref().map(|file| file_of(file)).transpose()?;
             let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
             picture = embed_still(&picture, file.as_deref(), &lines)?;
         }

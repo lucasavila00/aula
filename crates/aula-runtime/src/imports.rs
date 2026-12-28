@@ -13,10 +13,8 @@ use oxc::span::{GetSpan, Span};
 pub enum How {
     /// An `import` or `export … from` statement.
     Import,
-    /// `import()`.
-    Lazy,
-    /// `import()` of a path that the code computes.
-    Computed,
+    /// `import()`: an error, also with a path that is a text.
+    Dynamic,
     /// `require()`.
     Require,
     /// An `import type` or `export type … from` statement, or `/// <reference path>`: only TypeScript reads the
@@ -43,7 +41,7 @@ pub type Attributes = Vec<(String, String)>;
 /// One import in the text of a module.
 #[derive(Clone, Debug)]
 pub struct Written {
-    /// The name of the module, or the code that computes it.
+    /// The name of the module. That of an `import()` is code.
     pub specifier: String,
     pub how: How,
     /// The place of the name.
@@ -56,7 +54,7 @@ pub struct Written {
     pub assert: bool,
     /// Whether it is an `export … from` statement.
     pub exports: bool,
-    /// Whether it must be right before the code of the module runs: not one of types, and not one that loads later.
+    /// Whether it must be right before the code of the module runs: it is not one of types.
     pub runs: bool,
     /// The names that it takes from the module. `*` is all of them.
     names: Vec<String>,
@@ -238,23 +236,8 @@ impl<'a> Visit<'a> for Imports<'_> {
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
         let name = it.source.span();
-        let specifier = match &it.source {
-            Expression::StringLiteral(text) => Some(text.value.display().to_string()),
-            Expression::TemplateLiteral(text) => {
-                text.single_quasi().map(|text| text.display().to_string())
-            }
-            _ => None,
-        };
-        if let Some(specifier) = specifier {
-            self.add(specifier, name, How::Lazy, it.span).with = match &it.options {
-                None => Some(Vec::new()),
-                Some(Expression::ObjectExpression(options)) => attributes(options),
-                Some(_) => None,
-            };
-        } else {
-            let code = self.source[name.start as usize..name.end as usize].to_owned();
-            self.add(code, name, How::Computed, it.span);
-        }
+        let code = self.source[name.start as usize..name.end as usize].to_owned();
+        self.add(code, name, How::Dynamic, it.span);
         walk::walk_import_expression(self, it);
     }
 

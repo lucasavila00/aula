@@ -14,6 +14,6 @@ export async function drawing(input: DrawingInput, host: IsolateHost): Promise<E
   const capabilities = bagOf(host, runStorage);
   await using _aulaRun = await videoRun(capabilities);
   const files = projectHost(capabilities);
-  const drawn = await settled(drawingScene(capabilities, input, files, () => capabilities.project.load()));
+  const drawn = await settled(drawingScene(capabilities, input, files, capabilities.project.load));
   return drawn._tag === "Right" ? drawn.right : { _tag: "Left", left: diagnosticsOf(capabilities, drawn.left, files) };
 }

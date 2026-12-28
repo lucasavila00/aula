@@ -4657,8 +4657,7 @@ export interface ChapterSlot {
   assetName(file: unknown): string;
 }
 
-/** What the engine gets for an `embed`: the paths of the clip and of its image from the project of
- * the run, the kind and the length of the clip, and the problems of its files (at the line of the
+/** What the engine gets for an `embed`: the files of the clip and of its image (`Asset.file`), the kind and the length of the clip, and the problems of its files (at the line of the
  * `embed`). With a problem, the clip is a sound of no length, as the engine takes a clip that
  * cannot play. */
 function clipFile(
@@ -4688,9 +4687,9 @@ function clipFile(
     if (isDiagnostic(found)) return failed(found);
     const shown = engineCall(currentRun().capabilities, () => engine().probeClipImage(found.path, found.read()));
     if (shown._tag === "Left") return failed(found.at(shown.left));
-    picture = found.path;
+    picture = found.file;
   }
-  return { path: main.path, image: picture, file: { tag: "ok", val: probed.right }, problems: [] };
+  return { path: main.file, image: picture, file: { tag: "ok", val: probed.right }, problems: [] };
 }
 
 // The frames of this module are never the line of a use of a file.

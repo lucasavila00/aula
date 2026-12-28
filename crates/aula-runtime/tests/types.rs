@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::project::{THEME, aula_json};
 use crate::support::TestHost;
 use crate::{steps, stop, support};
 use aula_command::CommandName;
@@ -18,36 +19,17 @@ use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, RunError, RunStop}
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);
 
-/// The files that each project of these tests has, with `theme.ts` (`theme`). The entry has no default export of its own.
-const BASE: [(&str, &str); 2] = [
-    ("aula.json", r#"{ "entry": "./entry.ts", "theme": "./theme.ts", "language": "en" }"#),
-    ("entry.ts", "import * as videos from \"./index.ts\";\nexport default videos;\n"),
-];
-
-/// The text of `theme.ts`: a function that loads the lazy part of `parts` that a test names.
-fn theme(parts: &[&str]) -> String {
-    let parts: String = parts
-        .iter()
-        .map(|name| format!("  \"{name}\": () => import(\"./{name}.ts\"),\n"))
-        .collect();
-    format!(
-        "const parts: Record<string, () => Promise<unknown>> = {{\n{parts}}};\nexport default (name: string) => parts[name]();\n"
-    )
-}
-
-/// A folder of the tests with the project `files`, in its folder `videos`.
+/// A folder of the tests with the project `files`, in its folder `videos`. The project has the video `v`, whose chapters are
+/// `one.ts` and `two.ts`.
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("types").join(name);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(folder.join("videos")).expect("the folder is made");
-    for (file, text) in BASE.iter().chain(files) {
+    let json = aula_json(&[("v", &["one.ts", "two.ts"])]);
+    let chapters = [("one.ts", ""), ("two.ts", "")];
+    for (file, text) in [("aula.json", &*json), THEME].iter().chain(&chapters).chain(files) {
         fs::write(folder.join("videos").join(file), text).expect("the file is written");
     }
-    let parts: Vec<_> = ["one", "two"]
-        .into_iter()
-        .filter(|name| files.iter().any(|(file, _)| *file == format!("{name}.ts")))
-        .collect();
-    fs::write(folder.join("videos/theme.ts"), theme(&parts)).expect("the file is written");
     folder
 }
 
@@ -58,7 +40,7 @@ const INDEX: &str = "import * as videos from \"./index.ts\";\nexport default vid
 const RAN: &str = "error: it ran\n";
 
 /// Draws in the project `videos` of `folder` with the code `INDEX`, and with `body` as the code of the program. There,
-/// `entry()` loads the entry, and `load` loads a lazy part and writes its name. The output has the errors.
+/// `load()` loads the code on stdin. The output has the errors.
 fn run(folder: &Path, body: &str, files: impl Files + 'static) -> Ran {
     let (host, output) = support::host(files);
     let made = run_on(host, folder, body, RunStop::default());
@@ -103,15 +85,7 @@ fn run_in(
     let main = format!(
         "export const provided = {{}};
         export async function drawing(input, host) {{
-            const entry = async () => {{
-                const loaded = await host.project.load();
-                await loaded.default();
-                return loaded;
-            }};
-            const load = async (name) => {{
-                await (await entry()).__aulaTheme(name);
-                console.log(name);
-            }};
+            const load = () => host.project.load(input.code.path);
             const failed = (error) => {{
                 if (error.diagnostic == null) throw error;
                 return error.diagnostic;
@@ -129,29 +103,24 @@ fn run_in(
     Program { stop, kept, ..support::program(&modules) }.run(&command, host)
 }
 
-/// Checks the video `v`, whose module is `used`, in the project of `host`. The project has the videos `unused` too. `task`
-/// is the code of the step of its chapter in another isolate, with `load`.
-fn check(
-    mut host: TestHost,
-    folder: &Path,
-    used: &str,
-    unused: &[String],
-    task: &str,
-) -> Result<i32, RunError> {
+/// Checks the chapters `given` of the video `v` in the project of `host`, or all of them. The step of each chapter loads its
+/// module.
+fn check(mut host: TestHost, folder: &Path, given: &[&str]) -> Result<i32, RunError> {
     host.cwd = folder.display().to_string();
-    let unused = serde_json::to_string(unused).expect("JSON");
-    let modules = steps::modules(&format!(
-        "const at = (id, file) => ({{ id, linkId: null, playlist: 'all', place: {{ file, line: 1, col: 1 }}, module: file, entryTheme: false, chapters: 1, narrator: 'aula/george' }});
-        const videos = [at('v', '{used}'), ...{unused}.map((file, i) => at(`other-${{i}}`, file))];
-        export const serve = async (declared, host) => {{
-            const {{ __aulaTheme }} = await host.project.load();
-            const load = (name) => __aulaTheme(name);
-            const list = () => right({{ root: 'playlist', title: '', playlists: [{{ id: 'all', title: '' }}], videos }});
-            return steps([], async () => {{ {task}; return {{ value: 'it ran' }}; }}, {{ list }});
-        }};"
-    ));
+    let modules = steps::modules(
+        "export const serve = (declared, host) => {
+            const { id, chapters } = declared.videos.find(({ id }) => id === 'v');
+            const list = () => right([{ id, narrator: 'aula/george' }]);
+            const task = async (_, chapter) => {
+                if (chapter > 0) await host.project.load(chapters[chapter - 1]);
+                return { value: 'it ran' };
+            };
+            return steps([], task, { list }, chapters.length);
+        };",
+    );
     let command = aula_command::Command {
         video: Some("v".to_owned()),
+        positional: given.iter().map(|one| (*one).to_owned()).collect(),
         ..aula_command::Command::new(CommandName::Check)
     };
     support::program(&modules).run(&command, host)
@@ -160,8 +129,8 @@ fn check(
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];
 
 #[test]
-fn the_code_after_the_entry_runs_when_its_types_are_correct() {
-    let body = "await entry()";
+fn the_code_of_a_drawing_runs_when_its_types_are_correct() {
+    let body = "await load()";
     let good = project("good", &[("index.ts", "export const side: number = 1;\n")]);
     assert_eq!(run(&good, body, Disk::default()), (Ok(1), RAN.to_owned()));
     let wrong = run(&project("wrong", WRONG), body, Disk::default());
@@ -169,42 +138,29 @@ fn the_code_after_the_entry_runs_when_its_types_are_correct() {
 }
 
 #[test]
-fn a_lazy_part_runs_when_its_types_are_correct() {
-    let list = "export type Chapter = () => Promise<{ default: number }>;
-export const chapters: Chapter[] = [
-  () => import(\"./one.ts\"),
-  () => import(\"./two.ts\"),
-];
-";
-    let kit = ("kit.ts", "export const side: string = 1;\n");
+fn a_check_has_the_types_of_the_chapters_of_the_command() {
+    let checked = |name: &str, files: &[(&str, &str)], given: &[&str]| {
+        let folder = project(name, files).join("videos");
+        let (host, output) = support::host(Disk::default());
+        assert_eq!(check(host, &folder, given), Ok(1));
+        let text = output.stdout.take();
+        if text.contains("it ran") { "it ran".to_owned() } else { errors(&output.stderr.take()) }
+    };
     let two = ("two.ts", "import { side } from \"./kit.ts\";\nexport default side;\n");
-    let files = [("index.ts", list), ("one.ts", "export default 1;\n"), two, kit];
-    let folder = project("lazy", &files);
-    let one = run(&folder, "await entry(); await load('one')", Disk::default());
-    assert_eq!(one, (Ok(1), format!("one\n{RAN}")));
-    // The error at the `import()` of the list is one of the part.
-    let both = "await entry(); await load('one'); await load('two')";
-    let found = "one\nTS2322 index.ts:4, TS2322 kit.ts:1";
-    assert_eq!(run(&folder, both, Disk::default()), (Ok(1), found.to_owned()));
-
-    // The other parts of the list have their own errors, and a wrong part has its error at the list.
-    let files = [("index.ts", list), ("one.ts", "export const other = 1;\n"), two, kit];
-    let folder = project("no-default", &files);
-    let body = "await entry(); await load('one')";
-    let found = "TS2322 index.ts:3";
-    assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
-
-    // Parts that load together show their errors together.
+    let kit = ("kit.ts", "export const side: string = 1;\n");
+    let files = [("one.ts", "export default 1;\n"), two, kit];
+    assert_eq!(checked("one-chapter", &files, &["1"]), "it ran");
+    assert_eq!(checked("other-chapter", &files, &["2"]), "TS2322 kit.ts:1");
+    assert_eq!(checked("no-chapter", &files, &[]), "TS2322 kit.ts:1");
+    // The errors of all the chapters show together.
     let wrong = "export const text: string = 1;\nexport default 1;\n";
-    let folder = project("together", &[("index.ts", list), ("one.ts", wrong), ("two.ts", wrong)]);
-    let body = "await entry(); await Promise.all(['one', 'two'].map(load))";
-    let found = "TS2322 one.ts:1, TS2322 two.ts:1";
-    assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
+    let found = checked("together", &[("one.ts", wrong), ("two.ts", wrong)], &[]);
+    assert_eq!(found, "TS2322 one.ts:1, TS2322 two.ts:1");
 }
 
 #[test]
 fn the_check_gets_no_file_out_of_the_folder() {
-    // The loader does not see an import of a type.
+    // V8 does not see an import of a type.
     let index = "import type { Side } from \"../outside.ts\";
 import type { Link } from \"./link.ts\";
 export const side: Side = 1;
@@ -215,12 +171,13 @@ export const link: Link = 1;
     fs::write(folder.join("outside.ts"), outside).expect("the file is written");
     std::os::unix::fs::symlink(folder.join("outside.ts"), folder.join("videos/link.ts"))
         .expect("the link is made");
-    // The folders of a build on a server: a link does not leave them.
-    let files = Folders::open([folder.join("videos")]).expect("the folder opens");
-    let ran = run(&folder, "await entry()", files);
     // With the text of the file, `side` and `link` have errors.
-    let found = "import-outside index.ts:1, import-missing index.ts:2";
-    assert_eq!(ran, (Ok(1), found.to_owned()));
+    let ran = run(&folder, "await load()", Disk::default());
+    assert_eq!(ran, (Ok(1), "import-outside index.ts:1, import-outside index.ts:2".to_owned()));
+    // The files of a build on a server have no link that leaves the folder.
+    let files = Folders::open([folder.join("videos")]).expect("the folder opens");
+    let ran = run(&folder, "await load()", files);
+    assert_eq!(ran, (Ok(1), "import-outside index.ts:1, import-missing index.ts:2".to_owned()));
 }
 
 #[test]
@@ -266,7 +223,7 @@ fn the_check_finds_the_file_that_the_program_loads() {
             }
         }
     }
-    let ran = run(&folder, "await entry()", Disk::default());
+    let ran = run(&folder, "await load()", Disk::default());
     assert_eq!(ran, (Ok(1), RAN.to_owned()));
 }
 
@@ -277,7 +234,7 @@ fn an_import_with_an_error_does_not_hide_one_of_another_file() {
     let b = "import data from \"./data.json\";\nexport const b = data;\n";
     let data = "{ \"side\": 1 }";
     let files = [("index.ts", index), ("a.ts", a), ("b.ts", b), ("data.json", data)];
-    let ran = run(&project("same-import", &files), "await entry()", Disk::default());
+    let ran = run(&project("same-import", &files), "await load()", Disk::default());
     assert_eq!(ran, (Ok(1), "TS2322 a.ts:2, import-form b.ts:1".to_owned()));
 }
 
@@ -289,7 +246,7 @@ fn each_way_to_import_a_type_checks_its_file() {
         "export const side: import(\"./side.ts\").Side = 1;\n",
     ] {
         let folder = project("import-type", &[("index.ts", index), ("side.ts", side)]);
-        let ran = run(&folder, "await entry()", Disk::default());
+        let ran = run(&folder, "await load()", Disk::default());
         assert_eq!(ran, (Ok(1), "TS2322 side.ts:2".to_owned()));
     }
 }
@@ -301,8 +258,6 @@ const NOT_RUN: &[(&str, &str)] = &[
     ("import type { A1 } from \"./a\"", ""),
     ("import type { A2 } from \"./types.d.ts\"", ""),
     ("import type A3 from \"./data.json\"", ""),
-    ("export const l1 = () => import(\"./a.ts\")", ""),
-    ("export const l2 = () => import(`./a.ts`)", ""),
     ("export type A4 = import(\"./a.ts\").A1", ""),
     (
         "import type { E1 } from \"./a.js\"",
@@ -349,15 +304,15 @@ const NOT_RUN: &[(&str, &str)] = &[
         "import-form: `assert` is the old form of `with`. write `import old from \"./data.json\" with { type: \"json\" }`",
     ),
     (
-        "export const l3 = () => import(\"kit/old.js\")",
+        "import type { E9 } from \"kit/old.js\"",
         "module-error: the package \"kit\" is CommonJS: aula loads only ES modules",
     ),
     (
-        "export const l4 = () => import(\"./clip.mp4\", { with: { type: \"json\" } })",
-        "import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import(\"./clip.mp4\")`",
+        "import clip from \"./clip.mp4\" with { type: \"json\" }",
+        "import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import clip from \"./clip.mp4\"`",
     ),
     (
-        "export const l5 = () => import(\"./style.css\")",
+        "import type E10 from \"./style.css\"",
         "import-kind: \"./style.css\" is a .css file: aula does not load this type. aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf",
     ),
 ];
@@ -384,7 +339,7 @@ fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
     write("node_modules/old/a.js", "exports.a = 1;\n");
     write("node_modules/old/a.d.ts", "export type E6 = 1;\n");
     let (host, output) = support::host(Disk::default());
-    let ran = run_on(host, &folder, "await entry()", RunStop::default());
+    let ran = run_on(host, &folder, "await load()", RunStop::default());
     assert_eq!(ran, Ok(1));
     // Each error is `  line:column error[code]: message`, and its fix is in the next line.
     let messages = output.stderr.take();
@@ -428,7 +383,7 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
     host.tsc = silent(&folder);
     let start = Instant::now();
     let stop = stop::stop_after(Duration::from_millis(500));
-    let ran = run_on(host, &folder, "await entry()", stop);
+    let ran = run_on(host, &folder, "await load()", stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert!(start.elapsed() < Duration::from_secs(10), "the run ended");
 }
@@ -436,69 +391,58 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
 #[test]
 fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let read = Arc::default();
-    let theme = theme(&["one"]);
-    let files = [
-        ("index.ts", ""),
-        ("one.ts", "export default 1;"),
-        ("after.txt", ""),
-        ("theme.ts", &*theme),
-    ];
-    let files = BASE.iter().chain(&files);
+    let json = aula_json::<&str>(&[("v", &[])]);
     let files =
-        files.map(|(name, text)| (Path::new(PROJECT).join(name), (*text).to_owned())).collect();
+        [("aula.json", &*json), THEME, ("index.ts", "export default 1;"), ("after.txt", "")];
+    let files = files.map(|(name, text)| (Path::new(PROJECT).join(name), text.to_owned())).into();
     let folders = [PROJECT.into(), "/project".into()].into();
     let memory = Memory { files, folders, read: Arc::clone(&read) };
     let (mut host, output) = support::host(memory);
     host.tsc = silent(&project("no-answer", &[]));
     let body = format!(
-        "await entry();
-        await (await entry()).__aulaTheme('one');
+        "await load();
         try {{ host.wasm('file://{PROJECT}/after.txt') }} catch {{}}
         console.log('no')"
     );
     let stop = stop::stop_after(Duration::from_millis(500));
     let ran = run_on(host, Path::new("/project"), &body, stop);
     assert_eq!((ran, &**output.stdout.borrow()), (Err(RunError::Stopped), ""));
-    assert!(read.lock().expect("no panic").contains("after.txt"), "the code of the part ran");
+    assert!(read.lock().expect("no panic").contains("after.txt"), "the code ran");
 }
 
 #[test]
-fn the_text_of_the_entry_comes_when_the_types_of_the_command_pass() {
-    let index = "declare const console: { log(text: string): void };
-import \"./used.ts\";\nimport \"./other.ts\";\nconsole.log(\"entry\");\n";
+fn the_text_of_the_code_comes_when_the_types_of_the_command_pass() {
+    let one = "declare const console: { log(text: string): void };
+import \"./used.ts\";\nconsole.log(\"one\");\n";
     let wrong = "export const side: number = \"a\";\n";
-    let files = |used| [("index.ts", index), ("used.ts", used), ("other.ts", wrong)];
     let checked = |name: &str, used: &'static str| {
-        let folder = project(name, &files(used)).join("videos");
+        let folder = project(name, &[("one.ts", one), ("used.ts", used), ("two.ts", wrong)]);
         let (host, output) = support::host(Disk::default());
-        let ran = check(host, &folder, "used.ts", &["other.ts".to_owned()], "");
-        assert_eq!(ran, Ok(1));
+        assert_eq!(check(host, &folder.join("videos"), &["1"]), Ok(1));
         (output.stdout.take(), errors(&output.stderr.take()))
     };
     let (text, _) = checked("text", "");
-    assert!(text.starts_with("entry\n") && text.contains("it ran"), "{text}");
+    assert!(text.starts_with("one\n") && text.contains("it ran"), "{text}");
     let (text, errors) = checked("no-text", wrong);
     assert_eq!((&*text, &*errors), ("", "TS2322 used.ts:1"));
 }
 
 #[test]
 fn a_type_error_ends_code_that_does_not_end() {
-    let folder = project("endless", &[("index.ts", ""), ("one.ts", "export default 1;\n")]);
-    fs::write(folder.join("videos/one.ts"), "export const side: number = \"a\";\nfor (;;) {}\n")
-        .expect("the file is written");
-    let body = "const { __aulaTheme } = await entry();
-        const loads = __aulaTheme('one');
-        await Promise.all([loads, Promise.resolve().then(() => console.log('no'))])";
-    let ran = run(&folder, body, Disk::default());
-    assert_eq!(ran, (Ok(1), "TS2322 one.ts:1".to_owned()));
+    let index = "export const side: number = \"a\";\nfor (;;) {}\n";
+    let ran = run(&project("endless", &[("index.ts", index)]), "await load()", Disk::default());
+    assert_eq!(ran, (Ok(1), "TS2322 index.ts:1".to_owned()));
 }
 
-const LAZY: &str = "import { side } from \"./kit.ts\";
+const TWICE: &str = "import { side } from \"./kit.ts\";
 export const twice: number = side * 2;
-export const chapter: () => Promise<{ default: number }> = () => import(\"./one.ts\");
+export { default as one } from \"./one.ts\";
 ";
-const GOOD: [(&str, &str); 3] =
-    [("index.ts", LAZY), ("kit.ts", "export const side = 1;\n"), ("one.ts", "export default 1;\n")];
+const GOOD: [(&str, &str); 3] = [
+    ("index.ts", TWICE),
+    ("kit.ts", "export const side = 1;\n"),
+    ("one.ts", "export default 1;\n"),
+];
 const WRONG_KIT: &str = "export const side = \"a\";\n";
 const IN_INDEX: &str = "TS2362 index.ts:2";
 
@@ -566,68 +510,48 @@ const PROJECT: &str = "/project/videos";
 #[test]
 fn a_check_of_one_chapter_reads_no_other_chapter_of_a_large_project() {
     const VIDEOS: usize = 1000;
-    let chapters: String = (0..9).map(|at| format!("() => import(\"./{at}.ts\"), ")).collect();
     let mut files = BTreeMap::new();
-    let mut index = String::new();
-    for at in 0..VIDEOS {
-        index += &format!("export {{ video as v{at} }} from \"./v{at}/index.ts\";\n");
-        let video = format!(
-            "import {{ type Chapter, one }} from \"../kit.ts\";
-import type {{ Side }} from \"./side.ts\";
-export const side: Side = one;
-export const video: readonly Chapter[] = [{chapters}];
-"
-        );
-        files.insert(format!("v{at}/index.ts"), video);
-        files.insert(format!("v{at}/side.ts"), "export type Side = number;\n".to_owned());
-        for chapter in 0..9 {
-            files.insert(
-                format!("v{at}/{chapter}.ts"),
-                "import { one } from \"../kit.ts\";\nexport default one;\n".to_owned(),
-            );
-        }
+    let folders: Vec<String> = (0..VIDEOS).map(|at| format!("v{at}")).collect();
+    let mut chapters = Vec::new();
+    for folder in &folders {
+        files.insert(format!("{folder}/side.ts"), "export type Side = number;\n".to_owned());
+        let own: [String; 9] = std::array::from_fn(|at| format!("{folder}/{at}.ts"));
+        let text = "import { one } from \"../kit.ts\";\nimport type { Side } from \"./side.ts\";\nexport default one as Side;\n";
+        files.extend(own.iter().map(|file| (file.clone(), text.to_owned())));
+        chapters.push(own);
     }
-    let kit = "export type Chapter = () => Promise<{ default: number }>;\nexport const one = 1;\n";
-    files.insert("kit.ts".to_owned(), kit.to_owned());
-    files.insert("index.ts".to_owned(), index);
-    files.extend(BASE.map(|(name, text)| (name.to_owned(), text.to_owned())));
-    files.insert("theme.ts".to_owned(), theme(&["v7/2"]));
-    // An error in each other video, and in another chapter of the video: no one asked for it.
+    // The video of the command has the id `v`.
+    let ids = folders.iter().map(|id| if id == "v7" { "v" } else { id });
+    let videos: Vec<_> = ids.zip(&chapters).map(|(id, chapters)| (id, &chapters[..])).collect();
+    files.insert("aula.json".to_owned(), aula_json(&videos));
+    files.insert(THEME.0.to_owned(), THEME.1.to_owned());
+    files.insert("kit.ts".to_owned(), "export const one = 1;\n".to_owned());
+    // An error in another video, and in another chapter of the video: no one asked for it.
     let wrong = "export const video: string = 1;\n";
-    files.insert("v8/index.ts".to_owned(), wrong.to_owned());
+    files.insert("v8/0.ts".to_owned(), wrong.to_owned());
     files.insert("v7/3.ts".to_owned(), wrong.to_owned());
     assert!(files.len() > 10_000);
-
-    let unused: Vec<_> =
-        (0..VIDEOS).filter(|at| *at != 7).map(|at| format!("v{at}/index.ts")).collect();
-    let memory = |read: &Arc<Mutex<BTreeSet<String>>>| {
-        let folders = (0..VIDEOS).map(|at| Path::new(PROJECT).join(format!("v{at}")));
+    let checked = |given: &[&str]| {
+        let read = Arc::default();
         let files = files.iter().map(|(name, text)| (Path::new(PROJECT).join(name), text.clone()));
-        Memory {
-            files: files.collect(),
-            folders: folders.chain([PROJECT.into(), "/project".into()]).collect(),
-            read: Arc::clone(read),
-        }
+        let folders = folders.iter().map(|folder| Path::new(PROJECT).join(folder));
+        let folders = folders.chain([PROJECT.into(), "/project".into()]).collect();
+        let memory = Memory { files: files.collect(), folders, read: Arc::clone(&read) };
+        let (host, output) = support::host(memory);
+        assert_eq!(check(host, Path::new(PROJECT), given), Ok(1));
+        let read = std::mem::take(&mut *read.lock().expect("no panic"));
+        (output.stdout.take(), errors(&output.stderr.take()), read)
     };
-    // The code of the entry imports the list of each video. The check adds only the last file.
-    let mut expected: BTreeSet<String> = (0..VIDEOS).map(|at| format!("v{at}/index.ts")).collect();
-    expected.extend(["index.ts", "kit.ts", "v7/2.ts", "v7/side.ts"].map(str::to_owned));
-    expected.extend(BASE.map(|(name, _)| name.to_owned()));
-    expected.insert("theme.ts".to_owned());
-    let read = Arc::default();
-    let (host, output) = support::host(memory(&read));
-    let ran = check(host, Path::new(PROJECT), "v7/index.ts", &unused, "await load('v7/2')");
-    let messages = output.stdout.take() + &output.stderr.take();
-    assert_eq!((ran, messages.contains("it ran")), (Ok(1), true), "{messages}");
-    assert_eq!(*read.lock().expect("no panic"), expected);
-
-    // A run that does not say which videos it uses sees the error of each list.
-    let ran = run(Path::new("/project"), "await entry()", memory(&Arc::default()));
-    assert_eq!(ran, (Ok(1), "TS2322 v8/index.ts:1".to_owned()));
+    let (text, _, read) = checked(&["2"]);
+    assert!(text.contains("it ran"), "{text}");
+    let expected = ["aula.json", "theme.ts", "kit.ts", "v7/1.ts", "v7/side.ts"];
+    assert_eq!(read, expected.map(str::to_owned).into());
+    let (_, errors, _) = checked(&["4"]);
+    assert_eq!(errors, "TS2322 v7/3.ts:1");
 }
 
 /// What a run of `Again` prints when the types are correct.
-const LOADED: &str = "one\nerror: it ran\n";
+const LOADED: &str = RAN;
 
 /// A project that is checked again and again, in one process.
 struct Again {
@@ -651,7 +575,7 @@ impl Again {
 
     fn check(&self, kept: &Arc<Kept>, drawing: Option<&str>, stop: RunStop) -> Ran {
         let (host, output) = support::host(Disk::default());
-        let body = "await entry(); await load('one')";
+        let body = "await load()";
         let ran = run_in(kept, host, &self.folder, body, drawing.unwrap_or(INDEX), stop);
         let messages = output.stderr.take();
         let messages = if drawing.is_some() { messages } else { errors(&messages) };
@@ -707,7 +631,7 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
     project.write("one.ts", GOOD[2].1);
 
     // A package is a link: to another package, and with other files.
-    project.write("index.ts", &LAZY.replace("./kit.ts", "kit"));
+    project.write("index.ts", &TWICE.replace("./kit.ts", "kit"));
     for (name, side) in [("numbers", "number"), ("texts", "string")] {
         let folder = format!("node_modules/{name}");
         project.write(
@@ -733,7 +657,7 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
         "{ \"main\": \"./a.js\", \"types\": \"./b.d.ts\" }",
     );
     assert_eq!(project.prints(None), IN_INDEX);
-    project.write("index.ts", LAZY);
+    project.write("index.ts", TWICE);
 
     // The code of `aula draw` is no file.
     let drawing = "import { side } from \"./kit.ts\";\nexport const twice: number = side * 2;\n";

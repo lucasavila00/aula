@@ -14,7 +14,6 @@ mod speaking;
 pub use self::saving::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
 
 use std::collections::HashSet;
-use std::iter;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -34,12 +33,12 @@ use aula_check::types::{
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
 use aula_contract::{Finding, SnapshotVideo};
-use aula_diagnostic::{Diagnostic, Location, Severity, report};
+use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
 use aula_site::catalog;
 use aula_site::paths::{relative, resolve};
-use aula_site::project::{ENTRY, RunVideo};
+use aula_site::project::RunVideo;
 use aula_site::stems;
 use aula_stage::timeline::Clip;
 use futures_util::stream::{FuturesOrdered, StreamExt};
@@ -53,7 +52,7 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
-use crate::load::{FullGraph, Modules};
+use crate::load::Reach;
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
 use crate::progress::{ProgressLine, Reader};
@@ -68,8 +67,6 @@ pub struct Checking {
     /// The kept function that does a `ProjectStep`.
     steps: u32,
     project: Arc<Project>,
-    /// All the files of the project, for a command whose results other commands can use.
-    graph: Option<FullGraph>,
     files: Arc<dyn Files>,
     version: Arc<str>,
     narrator: Narrator,
@@ -229,7 +226,6 @@ impl Checking {
             cloud: cloud_of(state, &project),
             page: state.modules.next_to_entry("../web/site").into(),
             project,
-            graph: None,
             printed: Mutex::default(),
         })
     }
@@ -388,7 +384,7 @@ impl Checking {
         beds: Vec<Option<String>>,
         whole: bool,
     ) -> Result<Vec<Diagnostic>, Failed> {
-        let Project { cwd, declared, loader, .. } = &*self.project;
+        let Project { cwd, declared, graph, start, .. } = &*self.project;
         let ids = &selected.ids;
         let all = ids.len() == declared.videos.len();
         let facts = if whole {
@@ -396,16 +392,10 @@ impl Checking {
             let files = files
                 .transpose()
                 .map_err(|failure| Diagnostic::error(failure.message).code("thrown"))?;
-            let info = ProjectInfo {
-                themes: declared.themes(),
-                folder: &declared.folder,
-                tree_root: &declared.tree_root,
-                cwd,
-                files,
-            };
-            let roots = loader.parts().into_iter().chain([ENTRY.to_owned()]);
-            let modules = loader.graph.walk(roots, |_, one| one.loads());
-            Some(project_facts(&loader.graph.statements(&modules), &declared.videos, &info))
+            let info =
+                ProjectInfo { themes: declared.themes(), folder: &declared.folder, cwd, files };
+            let modules = graph.statements(&graph.reach(start, Reach::Runs));
+            Some(project_facts(&modules, &declared.videos, &info))
         } else {
             None
         };
@@ -423,35 +413,18 @@ impl Checking {
         Ok(playlist)
     }
 
-    /// The hashes of the clips of each chapter of the video `listed`. `said` has the clips.
+    /// The hashes of the clips of each chapter of `said`.
     fn clips(
         &self,
-        listed: &ListedVideo,
         said: &aula_check::types::SnapshotVideo,
-    ) -> Result<Vec<Vec<ClipHash>>, Failed> {
-        let own = self.project.video(&listed.id)?;
-        let of = |(module, chapter): (&String, &SnapshotChapter)| {
-            let modules = Modules {
-                chapter: module,
-                themes: iter::once(&self.project.declared.theme)
-                    .chain(&own.playlist_theme)
-                    .chain(&own.theme)
-                    .map(|one| &**one)
-                    .collect(),
-            };
-            let files = self.graph.as_ref().map(|graph| graph.of_step(&modules));
-            let hash = |name: &String| {
-                let path = self.project.asset(name);
-                let hash = path.and_then(|path| files.as_ref()?.get(&path)?.hash);
-                hash.ok_or_else(|| self.project.named(not_imported(name, module)))
-            };
-            let clip = |clip: &Clip| {
-                let image = clip.image.as_ref().map(hash).transpose()?;
-                Ok(ClipHash { file: hash(&clip.path)?, image })
-            };
-            chapter.clips.iter().map(clip).collect()
+    ) -> Result<Vec<Vec<ClipHash>>, Failure> {
+        let hash = |id: &String| self.project.media(id).map(|(hash, _)| hash);
+        let clip = |clip: &Clip| {
+            let image = clip.image.as_ref().map(hash).transpose()?;
+            Ok(ClipHash { file: hash(&clip.path)?, image })
         };
-        own.chapters.iter().zip(&said.chapters).map(of).collect()
+        let of = |chapter: &SnapshotChapter| chapter.clips.iter().map(clip).collect();
+        said.chapters.iter().map(of).collect()
     }
 
     /// Loads the videos of the command and checks them at the same time. A build has `ahead`.
@@ -520,11 +493,11 @@ impl Checking {
                 let (model, snapshot) = made_of(&steps, &self.narrator, video, known).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
                 let said = snapshot.zip(written.as_deref());
-                let said = said.map(|((video, mut bytes), Written { listed, thumbnail, .. })| {
+                let said = said.map(|((video, mut bytes), Written { thumbnail, .. })| {
                     if let Some(thumbnail) = thumbnail {
                         bytes.thumbnail.clone_from(&thumbnail.bytes);
                     }
-                    let clips = self.clips(listed, &video)?;
+                    let clips = self.clips(&video)?;
                     for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
                         chapter.clips = clips;
                     }
@@ -599,7 +572,7 @@ impl Checking {
 
     /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder.
     async fn of_command(
-        mut self,
+        self,
         cwd: &str,
         command: &Command,
         cloud: Option<Out>,
@@ -608,8 +581,6 @@ impl Checking {
         if let Err(error) = self.kept.queue.holds("a chapter", ISOLATE_MEMORY) {
             return (Err(too_large(&error, MORE).into()), vec![]);
         }
-        self.graph =
-            needs_all(command).then(|| FullGraph::new(Arc::clone(&self.project.loader.graph)));
         if let Some(out) = cloud {
             let made = guarded(self.build_cloud(command, out)).await;
             return (made, self.take_printed());
@@ -625,25 +596,6 @@ impl Checking {
         });
         (made.await, self.take_printed())
     }
-}
-
-/// Whether `command` reads all the files of the project before its first step. The others read only what they need.
-fn needs_all(command: &Command) -> bool {
-    match command.name {
-        CommandName::Build | CommandName::BuildCloud | CommandName::Export => true,
-        CommandName::Check => command.positional.is_empty() && command.video.is_none(),
-        _ => false,
-    }
-}
-
-/// The error of the file `name` of a clip that a chapter shows and does not import. `module` is that of the chapter.
-fn not_imported(name: &str, module: &str) -> Diagnostic {
-    Diagnostic::error(format!(
-        "the chapter shows {name}, and no import of the chapter, its video or its themes reaches this file"
-    ))
-    .code("asset-not-imported")
-    .at_opt(Some(Location::new(module, 1, 0)))
-    .hint("import the file in the module that shows it")
 }
 
 /// Shows a line of the progress of the command that works for `first`, or with `working` one that says only that the command

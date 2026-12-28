@@ -6,23 +6,20 @@
 //! | The conditions of `exports` and `imports` | `import` and `default`, in the order of the package |
 //! | The field of a package with no `exports` | `main` |
 //! | The extensions that an import can leave out | None |
-//!
-//! A package can be a link to a folder at any place, and Node loads one file for all the links to it. So each package has
-//! one folder in the tree, `node_modules/<name>`, or its own path when it is a folder of the project. A project has one
-//! version of each package.
+//! | A link | The file is the one after the link, as in Node |
 
-use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use aula_diagnostic::Diagnostic;
-use aula_site::modules::{in_folder, is_relative, join, outside_file, package_of};
+use aula_site::modules::{is_relative, package_of};
 use oxc_resolver::{FileMetadata, FileSystem, ResolveError, ResolveOptions, ResolverGeneric};
 use serde_json::Value;
 
-use super::tree::{NOT_MADE, common_js};
-use crate::{Files, Kind};
+use super::common_js;
+use super::once::Once;
+use crate::Kind;
 
 /// The end of an error about a file of a package.
 const RULES: &str = "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules";
@@ -33,20 +30,24 @@ const AGAIN: &str = "install the package again, or use another version";
 /// The fix of an import of a file that is not there.
 const WHOLE_NAME: &str = "write the whole name of the file, with its extension";
 
+/// The fix of a package that is CommonJS or needs Node.
+pub const NOT_MADE: &str = "It is not made for aula: write the code that you need in the project";
+
 /// The most names of a package in an error.
 const NAMES: usize = 8;
 
 const PACKAGES: &str = "node_modules";
 
-/// The disk for the library. It sees each link as what is after it: `Packages` finds the one name of a package.
-struct Disk(Arc<dyn Files>);
+/// The disk for the library. It gives no target of a link, so the library asks for the path after all the links
+/// (`canonicalize`): `Files` then has the one rule for links.
+struct Disk(Arc<Once>);
 
 impl FileSystem for Disk {
     fn new() -> Self {
         unreachable!("the library gets the files of the run")
     }
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        self.0.read(path)
+        Ok(self.0.read(&self.0.real(path)?)?.to_vec())
     }
     fn read_to_string(&self, path: &Path) -> io::Result<String> {
         String::from_utf8(self.read(path)?).map_err(io::Error::other)
@@ -56,7 +57,8 @@ impl FileSystem for Disk {
         Ok(FileMetadata::new(kind == Kind::File, kind == Kind::Folder, false))
     }
     fn symlink_metadata(&self, path: &Path) -> io::Result<FileMetadata> {
-        self.metadata(path)
+        let (kind, _) = self.0.stat(path, false)?;
+        Ok(FileMetadata::new(kind == Kind::File, kind == Kind::Folder, kind == Kind::Link))
     }
     fn read_link(&self, _: &Path) -> Result<PathBuf, ResolveError> {
         Err(io::Error::from(io::ErrorKind::InvalidInput).into())
@@ -66,20 +68,23 @@ impl FileSystem for Disk {
     }
 }
 
-/// The packages of a project.
+/// A package: its name, and its folder with no link in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Package {
+    pub name: String,
+    pub folder: PathBuf,
+}
+
+/// What finds the files of the packages.
 pub struct Packages {
-    files: Arc<dyn Files>,
-    /// The root of the tree, with no link in it.
-    root: PathBuf,
-    /// The folder of `aula.json`, from the root.
-    project: String,
+    files: Arc<Once>,
+    /// The folder of `aula.json`, with no link in it.
+    project: PathBuf,
     resolver: ResolverGeneric<Disk>,
-    /// The folder on the disk, with no link in it, of each package that an import found, by its name.
-    folders: Mutex<HashMap<String, PathBuf>>,
 }
 
 impl Packages {
-    pub fn new(files: Arc<dyn Files>, root: &str, project: &str) -> Self {
+    pub fn new(files: Arc<Once>, project: PathBuf) -> Self {
         let names = |all: &[&str]| all.iter().map(|&one| one.to_owned()).collect();
         let options = ResolveOptions {
             condition_names: names(&["import"]),
@@ -87,37 +92,37 @@ impl Packages {
             main_files: Vec::new(),
             extensions: Vec::new(),
             fully_specified: true,
-            symlinks: false,
             builtin_modules: true,
             ..ResolveOptions::default()
         };
-        let root = Path::new(root);
-        Self {
-            root: files.real(root).unwrap_or_else(|_| root.to_owned()),
-            project: project.to_owned(),
-            resolver: ResolverGeneric::new_with_file_system(Disk(Arc::clone(&files)), options),
-            files,
-            folders: Mutex::default(),
+        let resolver = ResolverGeneric::new_with_file_system(Disk(Arc::clone(&files)), options);
+        Self { files, project, resolver }
+    }
+
+    /// The package that has the file `path`, which has no link in it: the last `node_modules/<name>` above it, or else the
+    /// folder of the nearest `package.json` with a name.
+    pub fn package(&self, path: &Path) -> Option<Package> {
+        let text = path.to_str()?;
+        if let Some(at) = text.rfind("/node_modules/") {
+            let start = at + "/node_modules/".len();
+            let (name, inside) = package_of(&text[start..]);
+            let folder = text[..start + name.len()].into();
+            return (!inside.is_empty()).then(|| Package { name: name.to_owned(), folder });
         }
+        path.ancestors().skip(1).find_map(|folder| {
+            let manifest = json(&self.files, &folder.join("package.json"))?;
+            let name = manifest["name"].as_str()?.to_owned();
+            Some(Package { name, folder: folder.to_owned() })
+        })
     }
 
-    /// The path on the disk of `path`, a file or a folder of the tree. That of a package has no link in it.
-    pub fn on_disk(&self, path: &str) -> PathBuf {
-        let folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
-        let package = package_folder(path).and_then(|(folder, inside)| {
-            let folder = folders.get(name_in(folder))?;
-            Some(if inside.is_empty() { folder.clone() } else { folder.join(inside) })
-        });
-        package.unwrap_or_else(|| self.root.join(path))
-    }
-
-    /// The folder on the disk of the package that has the file `path`.
-    pub fn folder(&self, path: &str) -> Option<PathBuf> {
-        package_folder(path).map(|(folder, _)| self.on_disk(folder))
-    }
-
-    /// The file, in the tree, that `specifier` names in a module of the folder `from` of the tree.
-    pub fn find(&self, from: &str, specifier: &str) -> Result<String, Diagnostic> {
+    /// The file that `specifier` names in a module of the folder `from`, which is in `package`: its path with no link in it.
+    pub fn find(
+        &self,
+        from: &Path,
+        package: Option<&Package>,
+        specifier: &str,
+    ) -> Result<PathBuf, Diagnostic> {
         let scheme = specifier.split('/').next().unwrap_or_default().contains(':');
         if scheme && !specifier.starts_with("node:") {
             return Err(Diagnostic::error(format!(
@@ -131,94 +136,41 @@ impl Packages {
             ))
             .hint("write the path from the folder of this file, like \"./names.ts\""));
         }
-        let found = match self.resolver.resolve(self.on_disk(from), specifier) {
-            Ok(found) if found.query().is_none() => found.into_path_buf(),
-            Ok(_) => {
-                let error = ResolveError::NotFound(specifier.to_owned());
-                return Err(self.problem(from, specifier, &error));
-            }
-            Err(error) => return Err(self.problem(from, specifier, &error)),
+        let error = match self.resolver.resolve(from, specifier) {
+            Ok(found) if found.query().is_none() => return Ok(found.into_path_buf()),
+            Ok(_) => ResolveError::NotFound(specifier.to_owned()),
+            Err(error) => error,
         };
-        // A file that the package names can be out of the package.
-        let bare = !is_relative(specifier) && !specifier.starts_with('#');
-        let (name, _) = package_of(specifier);
-        let leaves = bare
-            && match package_folder(&found.to_string_lossy()) {
-                Some((folder, _)) => name_in(folder) != name,
-                // A module can import its own package by the name of the package.
-                None => self.manifest(from, name).is_some(),
-            };
-        let path = if leaves { None } else { self.name(from, &found) };
-        path.unwrap_or_else(|| Err(outside_file(specifier)))
+        Err(self.problem(from, package, specifier, &error))
     }
 
     /// The file with the types that TypeScript finds for `specifier` in the module `importer`, by its own rules: with the
-    /// condition `types` and the field `types` too. The path can have links in it.
-    pub fn types(&self, importer: &str, specifier: &str) -> Option<PathBuf> {
-        let found = self.resolver.resolve_dts(self.on_disk(importer), specifier).ok()?;
-        Some(found.into_path_buf())
-    }
-
-    /// The path in the tree of the file `at`, which a module of the folder `from` imports. `None`: it is in no package, and
-    /// not below the root.
-    fn name(&self, from: &str, at: &Path) -> Option<Result<String, Diagnostic>> {
-        let real = self.files.real(at).ok()?;
-        // A file of the same package.
-        if let Some((folder, _)) = package_folder(from)
-            && let Ok(inside) = real.strip_prefix(self.on_disk(folder))
-            && !inside.components().any(|part| part.as_os_str() == PACKAGES)
-        {
-            return Some(Ok(format!("{folder}/{}", inside.to_str()?)));
-        }
-        let Some((folder, inside)) = package_folder(at.to_str()?) else {
-            return Some(Ok(at.strip_prefix(&self.root).ok()?.to_str()?.to_owned()));
-        };
-        let on_disk = self.files.real(Path::new(folder)).ok()?;
-        let inside = real.strip_prefix(&on_disk).unwrap_or(Path::new(inside)).to_str()?;
-        Some(self.folder_in_tree(folder, on_disk).map(|folder| join(&folder, inside)))
-    }
-
-    /// The folder in the tree of the package `on_disk`, which an import found at `folder`: its path from the root when it is
-    /// a folder of the project, and else `node_modules/<name>`. A second folder with one name is an error.
-    fn folder_in_tree(&self, folder: &str, on_disk: PathBuf) -> Result<String, Diagnostic> {
-        // Two names can be links to one folder of pnpm: the folder has the name.
-        let real =
-            on_disk.to_str().and_then(package_folder).filter(|(_, inside)| inside.is_empty());
-        let name = name_in(real.map_or(folder, |(real, _)| real));
-        let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
-        let first = folders.entry(name.to_owned()).or_insert_with(|| on_disk.clone());
-        if *first != on_disk {
-            let what = format!(
-                "the package {name:?} has two folders: {} and {}",
-                first.display(),
-                on_disk.display()
-            );
-            return Err(Diagnostic::error(what).hint("install one version of the package"));
-        }
-        let below = on_disk.strip_prefix(&self.root).ok().and_then(Path::to_str);
-        let own = below.filter(|path| {
-            in_folder(&self.project, &join(path, "package.json")) && package_folder(path).is_none()
-        });
-        Ok(own.map_or_else(|| format!("{PACKAGES}/{name}"), str::to_owned))
+    /// condition `types` and the field `types` too.
+    pub fn types(&self, importer: &Path, specifier: &str) -> Option<PathBuf> {
+        let found = self.resolver.resolve_dts(importer, specifier).ok()?;
+        self.files.real(found.path()).ok()
     }
 
     /// The `package.json` of the package `name` for a module of the folder `from`. `None`: the package is not there.
-    fn manifest(&self, from: &str, name: &str) -> Option<Value> {
-        let from = self.on_disk(from);
+    fn manifest(&self, from: &Path, name: &str) -> Option<Value> {
         let package = from
             .ancestors()
             .map(|folder| folder.join(PACKAGES).join(name))
-            .find(|at| self.files.stat(at, true).is_ok_and(|(kind, _)| kind == Kind::Folder))?;
-        let text = self.files.read(&package.join("package.json")).unwrap_or_default();
-        Some(serde_json::from_slice(&text).unwrap_or_default())
+            .find(|at| self.files.kind(at) == Some(Kind::Folder))?;
+        Some(json(&self.files, &package.join("package.json")).unwrap_or_default())
     }
 
     /// The error of the import of `specifier` in a module of the folder `from`, from the `error` of the library.
-    fn problem(&self, from: &str, specifier: &str, error: &ResolveError) -> Diagnostic {
+    fn problem(
+        &self,
+        from: &Path,
+        package: Option<&Package>,
+        specifier: &str,
+        error: &ResolveError,
+    ) -> Diagnostic {
         match error {
             ResolveError::Builtin { .. } => {
-                if let Some((folder, _)) = package_folder(from) {
-                    let name = name_in(folder);
+                if let Some(Package { name, .. }) = package {
                     let what = format!(
                         "the package {name:?} needs Node ({specifier:?}), and a video has none"
                     );
@@ -230,7 +182,9 @@ impl Packages {
                 .hint("remove the import. For data, import a file of the project")
             }
             // A private name of a package can name another package, which is not there.
-            ResolveError::NotFound(name) if !name.starts_with('#') => self.not_found(from, name),
+            ResolveError::NotFound(name) if !name.starts_with('#') => {
+                self.not_found(from, package, name)
+            }
             ResolveError::PackagePathNotExported { subpath, .. } => {
                 self.not_exported(from, specifier, subpath)
             }
@@ -243,12 +197,11 @@ impl Packages {
 
     /// The error of the library with the text `text`.
     fn of_library(&self, text: &str) -> Diagnostic {
-        Diagnostic::error(text.replace(&format!("{}/", self.root.display()), "")).hint(RULES)
+        Diagnostic::error(text.replace(&format!("{}/", self.project.display()), "")).hint(RULES)
     }
 
-    fn not_found(&self, from: &str, specifier: &str) -> Diagnostic {
-        if is_relative(specifier) {
-            let name = package_folder(from).map_or(from, |(folder, _)| name_in(folder));
+    fn not_found(&self, from: &Path, of: Option<&Package>, specifier: &str) -> Diagnostic {
+        if let Some(Package { name, .. }) = of.filter(|_| is_relative(specifier)) {
             return package(name, &format!("has no file {specifier:?}"), WHOLE_NAME);
         }
         let (name, inside) = package_of(specifier);
@@ -277,7 +230,7 @@ impl Packages {
     }
 
     /// The error of `specifier`, the path `subpath` in a package whose `exports` do not give it.
-    fn not_exported(&self, from: &str, specifier: &str, subpath: &str) -> Diagnostic {
+    fn not_exported(&self, from: &Path, specifier: &str, subpath: &str) -> Diagnostic {
         let (name, _) = package_of(specifier);
         let manifest = self.manifest(from, name).unwrap_or_default();
         let exports = &manifest["exports"];
@@ -286,7 +239,7 @@ impl Packages {
         let target = if paths { &exports[subpath] } else { exports };
         if let Value::Object(conditions) = target {
             if has(target, "require") {
-                return common_js(&format!("{PACKAGES}/{name}/package.json"));
+                return common_js(Some(name), "");
             }
             let given: Vec<String> = conditions.keys().cloned().collect();
             let what = format!(
@@ -330,17 +283,7 @@ fn listed(names: &[String]) -> String {
     names.iter().map(|name| format!("{name:?}")).collect::<Vec<_>>().join(", ")
 }
 
-/// The folder of the last package in `path`, `…/node_modules/<name>`, and the path in it.
-fn package_folder(path: &str) -> Option<(&str, &str)> {
-    let start = match path.rfind("/node_modules/") {
-        Some(at) => at + "/node_modules/".len(),
-        None => path.starts_with("node_modules/").then_some("node_modules/".len())?,
-    };
-    let (name, inside) = package_of(&path[start..]);
-    Some((&path[..start + name.len()], inside))
-}
-
-/// The name of the package with the folder `folder`.
-fn name_in(folder: &str) -> &str {
-    folder.rsplit_once("node_modules/").map_or(folder, |(_, name)| name)
+/// The JSON file `path`. `None`: it cannot be read.
+fn json(files: &Once, path: &Path) -> Option<Value> {
+    serde_json::from_slice(&files.read(&files.real(path).ok()?).ok()?).ok()
 }

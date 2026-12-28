@@ -1,27 +1,72 @@
-//! The files of a project and of its packages, with what each one imports: code, JSON, pictures, clips and fonts.
+//! The files of a project and of its packages, with what each one imports. Only [`Graph`] finds a file, and only it reads
+//! one. All other code has a [`FileId`] from it.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::io;
-use std::sync::{Arc, Mutex};
+use std::borrow::Borrow;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt::{self, Display};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_media::is_asset_file;
-use aula_site::modules::{ModuleImport, ModuleImports, in_package};
-use aula_site::project::ENTRY;
+use aula_media::{extension, is_asset_file};
+use aula_site::modules::{
+    ModuleImport, ModuleImports, is_code_file, is_known_file, is_relative, missing_file,
+    outside_file, unknown_file,
+};
+use aula_site::paths::{relative, resolve};
 use sha2::{Digest as _, Sha256};
 
-use super::tree::{Named, Tree};
-use super::{Converted, asset, convert, lock, module_error};
-use crate::imports::{How, Written};
+use super::once::Once;
+use super::packages::{Package, Packages};
+use super::{
+    Converted, common_js, convert, dynamic, error_of, is_declaration, lock, module_error,
+    only_types, placed,
+};
+use crate::imports::{How, Place, Written};
+use crate::{Files, Kind};
+
+/// The real path of a file, from the folder of `aula.json`. Only [`Graph`] makes one.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FileId(Arc<str>);
+
+impl FileId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Borrow<str> for FileId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Display for FileId {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        to.write_str(&self.0)
+    }
+}
+
+/// The SHA-256 of a file.
+pub type Hash = [u8; 32];
 
 /// A file that was read.
-pub struct Node {
-    /// What V8 gets, or the error of the file. An error with no place is one of the import.
-    pub module: Result<Converted, Diagnostic>,
-    /// The text that `module` comes from. A picture, a clip and a font have none, and so has a file that cannot be read.
-    pub text: Option<String>,
+pub struct File {
+    pub id: FileId,
+    /// `None`: it is a file of the project.
+    pub package: Option<Package>,
+    /// That of its bytes.
+    pub hash: Hash,
+    pub content: Content,
     /// The imports in its text, in their order, also those of types.
     pub imports: Vec<Import>,
+}
+
+pub enum Content {
+    /// Code or JSON: what V8 gets, or the error in the text. An error with no place is one of the import.
+    Module(Result<Converted, Diagnostic>),
+    /// The bytes of a picture, a clip or a font.
+    Media(Arc<[u8]>),
 }
 
 /// An import in the text of a file.
@@ -29,315 +74,432 @@ pub struct Node {
 pub struct Import {
     pub written: Written,
     /// What it names, or the error of its name. The file can be one that nothing read.
-    pub to: Result<Named, Diagnostic>,
+    pub to: Result<Found, Diagnostic>,
+}
+
+/// What an import names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    File(FileId),
+    /// A package that the program provides, by its name.
+    Provided,
 }
 
 impl Import {
-    /// The path of the file that it names.
-    pub fn file(&self) -> Option<&String> {
+    /// The file that it names.
+    pub fn file(&self) -> Option<&FileId> {
         match &self.to {
-            Ok(Named::File(path)) => Some(path),
+            Ok(Found::File(id)) => Some(id),
             _ => None,
         }
     }
-
-    /// The file that loads together with the module of this import: that of a statement which is not only of types.
-    pub fn loads(&self) -> Option<String> {
-        let loads = self.written.how == How::Import && self.written.runs;
-        self.file().filter(|_| loads).cloned()
-    }
-
-    /// Whether the code that runs can load what it names: at once, or later with an `import()`.
-    fn can_load(&self) -> bool {
-        self.written.runs || self.written.how == How::Lazy
-    }
 }
 
-/// The files that something asked for. It reads each file one time, when the first one asks.
-pub struct LazyGraph {
-    pub(super) tree: Tree,
-    nodes: Mutex<BTreeMap<String, Arc<Node>>>,
+/// The imports that a walk of the graph follows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// The files that run.
+    Runs,
+    /// The files whose types count: those of the author, with the first file of each package that they import.
+    Types,
 }
 
-impl LazyGraph {
-    pub(super) fn new(tree: Tree) -> Self {
-        Self { tree, nodes: Mutex::default() }
+/// A file that the graph found.
+#[derive(Default)]
+struct Known {
+    package: Option<Package>,
+    file: OnceLock<Result<Arc<File>, Diagnostic>>,
+}
+
+/// The files of a project and of its packages. It reads a file when something asks for it, one time in a run.
+pub struct Graph {
+    pub files: Arc<Once>,
+    /// The folder of `aula.json`, with no link in it.
+    folder: PathBuf,
+    packages: Packages,
+    /// The names of the packages that aula provides.
+    pub provided: Vec<String>,
+    known: Mutex<BTreeMap<FileId, Arc<Known>>>,
+    /// The folder of each package that an import found, by its name.
+    folders: Mutex<HashMap<String, PathBuf>>,
+}
+
+impl Graph {
+    /// The graph of the project in `folder`. `written` is the code on stdin of `aula draw`, a module that is no file: its
+    /// path from `folder`, and its text.
+    pub fn new(
+        files: Arc<dyn Files>,
+        folder: &Path,
+        written: Option<(&str, String)>,
+        provided: Vec<String>,
+    ) -> Self {
+        let folder = files.real(folder).unwrap_or_else(|_| folder.to_owned());
+        let written = written.map(|(path, text)| (folder.join(path), text));
+        let files = Arc::new(Once::new(files, written));
+        let packages = Packages::new(Arc::clone(&files), folder.clone());
+        let (known, folders) = (Mutex::default(), Mutex::default());
+        Self { files, folder, packages, provided, known, folders }
     }
 
-    /// The file `path`.
-    pub fn node(&self, path: &str) -> Arc<Node> {
-        let mut nodes = lock(&self.nodes);
-        if let Some(node) = nodes.get(path) {
-            return Arc::clone(node);
+    /// The folder of `aula.json`, with no link in it.
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The path of the file `id` on the disk.
+    pub fn path(&self, id: &FileId) -> PathBuf {
+        self.at(id.as_str())
+    }
+
+    /// The path of `path`, which is from the folder of `aula.json`.
+    fn at(&self, path: &str) -> PathBuf {
+        resolve(&self.folder.to_string_lossy(), path).into()
+    }
+
+    /// The file with the text `id`, which a program that runs or a saved value has. `None`: no import and no `aula.json` gave
+    /// this file.
+    pub fn known(&self, id: &str) -> Option<FileId> {
+        lock(&self.known).get_key_value(id).map(|(id, _)| id.clone())
+    }
+
+    /// The package of the file with the text `id`.
+    pub fn package(&self, id: &str) -> Option<Package> {
+        lock(&self.known).get(id)?.package.clone()
+    }
+
+    /// The id of the file `real`, a path with no link in it.
+    fn id(&self, real: &Path, package: Option<Package>) -> FileId {
+        let id = relative(&self.folder.to_string_lossy(), &real.to_string_lossy());
+        let mut known = lock(&self.known);
+        if let Some((id, _)) = known.get_key_value(&*id) {
+            return id.clone();
         }
+        let id = FileId(id.into());
+        known.insert(id.clone(), Arc::new(Known { package, file: OnceLock::new() }));
+        id
+    }
+
+    /// Whether the file `real` is one of the project, and not of a package in it.
+    fn is_own(&self, real: &Path) -> bool {
+        let inside = real.strip_prefix(&self.folder);
+        inside.is_ok_and(|inside| !inside.components().any(|one| one.as_os_str() == "node_modules"))
+    }
+
+    /// The module that `aula.json` names with `path`.
+    pub fn listed(&self, path: &str) -> Result<FileId, Diagnostic> {
+        let at = self.at(path);
+        let inside = |at: &Path| at.starts_with(&self.folder);
+        if inside(&at) && self.files.kind(&at) != Some(Kind::File) {
+            return Err(Diagnostic::error(format!("{path:?} is no file"))
+                .hint("create the module, or correct the path"));
+        }
+        match self.files.real(&at) {
+            Ok(real) if inside(&at) && self.is_own(&real) => {
+                if is_known_file(path) {
+                    Ok(self.id(&real, None))
+                } else {
+                    Err(unknown_file(path))
+                }
+            }
+            _ => Err(Diagnostic::error(format!("{path:?} is not in the folder of aula.json"))
+                .hint("move the module into the folder of aula.json")),
+        }
+    }
+
+    /// The file `id`, or why it cannot be read.
+    pub fn file(&self, id: &FileId) -> Result<Arc<File>, Diagnostic> {
+        let known = Arc::clone(&lock(&self.known)[id]);
+        known.file.get_or_init(|| self.read(id, known.package.clone()).map(Arc::new)).clone()
+    }
+
+    fn read(&self, id: &FileId, package: Option<Package>) -> Result<File, Diagnostic> {
+        let bytes = self.files.read(&self.path(id)).map_err(|error| {
+            module_error(format!("cannot read {id}: {error}"), id.as_str(), None)
+        })?;
+        let hash = Sha256::digest(&bytes).into();
         let mut written = Vec::new();
-        let mut text = None;
-        let module = if is_asset_file(path) {
-            Ok(asset(path))
+        let content = if is_asset_file(id.as_str()) {
+            Content::Media(bytes)
         } else {
-            let read = self.tree.read(path);
-            let read = read
-                .map_err(|error| module_error(format!("cannot read {path}: {error}"), path, None));
-            read.and_then(|read| convert(path, text.insert(read), &mut written))
+            let text = String::from_utf8_lossy(&bytes);
+            let of = package.as_ref().map(|one| &*one.name);
+            Content::Module(convert(id.as_str(), of, &text, &mut written))
         };
         let import = |written: Written| {
-            // The code of a computed path is no name.
             let to = match written.how {
-                How::Computed => Err(super::not_literal()),
-                _ => self.tree.resolve(path, &written.specifier),
+                How::Dynamic => Err(dynamic()),
+                _ => self.find(id, package.as_ref(), &written.specifier),
             };
             Import { written, to }
         };
-        let node =
-            Arc::new(Node { module, text, imports: written.into_iter().map(import).collect() });
-        nodes.insert(path.to_owned(), Arc::clone(&node));
-        node
+        let imports = written.into_iter().map(import).collect();
+        Ok(File { id: id.clone(), package, hash, content, imports })
     }
 
-    /// `roots` and all the files that they reach. `follow` gets a file and one of its imports, and gives the next file.
-    pub fn walk(
-        &self,
-        roots: impl IntoIterator<Item = String>,
-        follow: impl Fn(&str, &Import) -> Option<String>,
-    ) -> BTreeSet<String> {
+    /// `from` and all the files that they reach. It reads only the code that it walks.
+    pub fn reach(&self, from: &[FileId], what: Reach) -> BTreeSet<FileId> {
         let mut found = BTreeSet::new();
-        let mut waiting: Vec<String> = roots.into_iter().collect();
-        while let Some(path) = waiting.pop() {
-            if !found.contains(&path) {
-                let node = self.node(&path);
-                waiting.extend(node.imports.iter().filter_map(|one| follow(&path, one)));
-                found.insert(path);
+        let mut waiting = from.to_vec();
+        while let Some(id) = waiting.pop() {
+            if found.contains(&id) {
+                continue;
             }
+            // No other file has an import.
+            if is_code_file(id.as_str())
+                && let Ok(file) = self.file(&id)
+            {
+                let follows = |one: &&Import| match what {
+                    Reach::Runs => one.written.runs,
+                    Reach::Types => file.package.is_none() && one.written.how != How::Require,
+                };
+                let next = file.imports.iter().filter(follows).filter_map(Import::file);
+                waiting.extend(next.cloned());
+            }
+            found.insert(id);
         }
         found
     }
 
-    /// The `import` statements of each of `files` that has no error. The entry of the run is no file of the project: it is not here.
-    pub fn statements(&self, files: &BTreeSet<String>) -> Vec<ModuleImports> {
-        let of_file = |path: &String| {
-            let node = self.node(path);
-            node.module.as_ref().ok()?;
-            let statements = node.imports.iter().filter(|one| one.written.how == How::Import);
-            let imports = statements.filter_map(|one| {
-                let (line, col) = one.written.at;
-                Some(ModuleImport {
-                    module: one.file()?.clone(),
-                    place: Location::new(path, line, col),
-                })
-            });
-            Some(ModuleImports {
-                module: path.clone(),
-                package_module: in_package(path),
-                imports: imports.collect(),
-            })
+    /// What `specifier` names in the module `importer`, or the error of the import.
+    fn find(
+        &self,
+        importer: &FileId,
+        package: Option<&Package>,
+        specifier: &str,
+    ) -> Result<Found, Diagnostic> {
+        if self.provided.iter().any(|name| name == specifier) {
+            return Ok(Found::Provided);
+        }
+        if specifier.starts_with('/') {
+            return Err(outside_file(specifier));
+        }
+        let importer = self.path(importer);
+        let from = importer.parent().unwrap_or(&importer);
+        let next_to = |specifier: &str| PathBuf::from(resolve(&from.to_string_lossy(), specifier));
+        let by_path = package.is_none() && is_relative(specifier);
+        let real = if by_path {
+            let path = next_to(specifier);
+            if !path.starts_with(&self.folder) {
+                return Err(outside_file(specifier));
+            }
+            let with_end = next_to(&format!("{specifier}.ts"));
+            let at = [&path, &with_end].into_iter().find(|at| self.is_file(at));
+            let real = at.and_then(|at| self.files.real(at).ok());
+            real.ok_or_else(|| self.missing(specifier, &path))?
+        } else {
+            self.packages.find(from, package, specifier).map_err(|problem| {
+                let own = package.is_none() && self.is_own(&next_to(specifier));
+                if own && self.is_file(&next_to(specifier)) { no_dot(specifier) } else { problem }
+            })?
         };
-        files.iter().filter(|path| *path != ENTRY).filter_map(of_file).collect()
+        let own = self.is_own(&real);
+        let found = if own && by_path { None } else { self.packages.package(&real) };
+        if !own {
+            // A package is not the folder that the project is in.
+            let is_package =
+                found.as_ref().is_some_and(|one| !self.folder.starts_with(&one.folder));
+            if by_path || !is_package {
+                return Err(outside_file(specifier));
+            }
+        }
+        if let Some(found) = &found {
+            self.one_folder(found)?;
+        }
+        let of_package = found.filter(|_| !own);
+        let id = relative(&self.folder.to_string_lossy(), &real.to_string_lossy());
+        if matches!(extension(&id).as_str(), "cjs" | "cts") {
+            return Err(common_js(of_package.as_ref().map(|one| &*one.name), &id));
+        }
+        if !is_known_file(&id) {
+            return Err(unknown_file(specifier));
+        }
+        Ok(Found::File(self.id(&real, of_package)))
     }
-}
 
-/// The SHA-256 of a file.
-type Hash = [u8; 32];
+    /// A project has one version of each package: the error of a second folder with the name of `package`.
+    fn one_folder(&self, package: &Package) -> Result<(), Diagnostic> {
+        let mut folders = lock(&self.folders);
+        let first = folders.entry(package.name.clone()).or_insert_with(|| package.folder.clone());
+        if *first == package.folder {
+            return Ok(());
+        }
+        let mut both = [first.display().to_string(), package.folder.display().to_string()];
+        both.sort_unstable();
+        let [one, other] = both;
+        let what = format!("the package {:?} has two folders: {one} and {other}", package.name);
+        Err(Diagnostic::error(what).hint("install one version of the package"))
+    }
 
-/// All the files that the themes and the videos of a command can reach, each with its hash. Only this graph says which files
-/// a step can reach: a `LazyGraph` does not know all of them.
-pub struct FullGraph {
-    graph: Arc<LazyGraph>,
-    /// The hash of each file. `None`: the file cannot be read.
-    hashes: BTreeMap<String, Option<Hash>>,
-}
+    fn is_file(&self, path: &Path) -> bool {
+        self.files.kind(path) == Some(Kind::File)
+    }
 
-/// The modules that the files of a step of a chapter come from.
-pub struct Modules<'a> {
-    /// That of the chapter.
-    pub chapter: &'a str,
-    /// The theme of the project, that of the playlist and that of the video.
-    pub themes: Vec<&'a str>,
-}
-
-/// A file that a step can reach.
-#[derive(Debug, PartialEq, Eq)]
-pub struct StepFile {
-    /// Its hash. `None`: it cannot be read.
-    pub hash: Option<Hash>,
-    /// What each of its imports found, by its text. `None`: no file.
-    pub imports: BTreeMap<String, Option<Named>>,
-}
-
-impl FullGraph {
-    /// Reads all the files. A large file is not in memory.
-    pub fn new(graph: Arc<LazyGraph>) -> Self {
-        let all =
-            graph.walk([ENTRY.to_owned()], |_, one| one.file().filter(|_| one.can_load()).cloned());
-        let hash = |path: String| {
-            // The text that runs, also when the file changed after its read.
-            let hash = match &graph.node(&path).text {
-                Some(text) => Some(Sha256::digest(text).into()),
-                None if is_asset_file(&path) => graph.tree.open(&path).ok().and_then(|mut file| {
-                    let mut hash = Sha256::new();
-                    io::copy(&mut file, &mut hash).ok()?;
-                    Some(hash.finalize().into())
-                }),
-                None => None,
+    /// The error of the import of `specifier`, a path in the project with no file. It names the file that the author wants,
+    /// when there is one.
+    fn missing(&self, specifier: &str, path: &Path) -> Diagnostic {
+        if self.files.kind(path) == Some(Kind::Folder) {
+            let folder = specifier.trim_end_matches('/');
+            let fix = if self.is_file(&path.join("index.ts")) {
+                format!("write \"{folder}/index.ts\"")
+            } else {
+                "write the path of a file in it".to_owned()
             };
-            (path, hash)
-        };
-        let hashes = all.into_iter().map(hash).collect();
-        Self { graph, hashes }
+            let what = format!("{specifier:?} is a folder, and an import names a file");
+            return Diagnostic::error(what).code("import-missing").hint(fix);
+        }
+        let from_folder = path.strip_prefix(&self.folder).unwrap_or(path);
+        let problem = missing_file(specifier, &from_folder.to_string_lossy());
+        match self.near(path) {
+            Some(name) => {
+                let folder = specifier.rfind('/').map_or("", |at| &specifier[..=at]);
+                problem.hint(format!("write \"{folder}{name}\""))
+            }
+            None => problem,
+        }
     }
 
-    /// The files that a step of a chapter can reach.
-    pub fn of_step(&self, step: &Modules<'_>) -> BTreeMap<String, StepFile> {
-        let can_load = |one: &Import| one.file().filter(|_| one.can_load()).cloned();
-        let roots = step.themes.iter().chain([&step.chapter]);
-        let found = self.graph.walk(roots.map(|path| (*path).to_owned()), |_, one| can_load(one));
-        let file = |path: String| {
-            let node = self.graph.node(&path);
-            let imports = node.imports.iter().filter(|one| one.can_load());
-            let imports = imports.map(|one| (one.written.specifier.clone(), one.to.clone().ok()));
-            let imports = imports.collect();
-            let hash = self.hashes.get(&path).copied().flatten();
-            (path, StepFile { hash, imports })
+    /// The name of the file next to `path` that differs only in its letter case, in its extension, or in a text such as
+    /// `?raw` at its end. The extension stays one of code, or the same.
+    fn near(&self, path: &Path) -> Option<String> {
+        let name = path.file_name()?.to_str()?.split('?').next()?.to_lowercase();
+        let folder = path.parent()?;
+        let names = self.files.list(folder).ok()?.into_iter().map(|(name, _)| name);
+        let mut names: Vec<String> = names.filter(|one| self.is_file(&folder.join(one))).collect();
+        names.sort_unstable();
+        let same = names.iter().find(|one| one.to_lowercase() == name);
+        let code = extension(&name).is_empty() || is_code_file(&name);
+        let other = || {
+            names.iter().find(|one| is_code_file(one) && stem(&one.to_lowercase()) == stem(&name))
         };
-        found.into_iter().map(file).collect()
+        same.or_else(|| if code { other() } else { None }).cloned()
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use aula_site::project::{RunProject, RunVideo};
-
-    use super::super::{Input, Loader};
-    use super::*;
-    use crate::Disk;
-
-    const FILES: &[(&str, &str)] = &[
-        ("look.ts", "import \"./look.png\";\n"),
-        ("look.png", "a look"),
-        ("theme.ts", "import \"./theme.ttf\";\n"),
-        ("theme.ttf", "a font"),
-        (
-            "kit.ts",
-            "import type { Gone } from \"./types.ts\";\nexport const late = () => import(\"./late.ts\");\n",
-        ),
-        ("types.ts", "export type Gone = number;\n"),
-        ("late.ts", "export default 1;\n"),
-        ("make.ts", "export const make = (more) => ({ ...more });\n"),
-        (
-            "a/theme.ts",
-            "import \"@beff/aula\";
-import { make } from \"../make.ts\";
-import \"../kit.ts\";
-import { args } from \"./args.ts\";
-export default make(args);
-",
-        ),
-        ("a/args.ts", "export const args = {};\n"),
-        ("a/1.ts", "import \"./clip.mp4\";\nimport \"./none.ts\";\n"),
-        ("a/2.ts", "import \"./2.json\";\n"),
-        ("a/2.json", "{}"),
-        ("a/clip.mp4", "a clip"),
-        // A theme that adds a part to the theme of the video `a`.
-        ("b/theme.ts", "import a from \"../a/theme.ts\";\nexport default { ...a };\n"),
-        ("no-one.ts", "export default 1;\n"),
-    ];
-
-    /// The files that the step of the first chapter of `video` can reach in the project in `root`, which lists `videos`.
-    fn of_step(root: &Path, videos: &[&str], video: &str) -> BTreeMap<String, StepFile> {
-        let videos = videos.iter().map(|id| RunVideo {
-            id: (*id).to_owned(),
-            title: "A".to_owned(),
-            place: Location::new("aula.json", 1, 1),
-            seed: None,
-            theme: Some(format!("{id}/theme.ts")),
-            thumbnail: "a/2.ts".to_owned(),
-            chapters: vec!["a/1.ts".to_owned(), "a/2.ts".to_owned()],
-            playlist_theme: Some("look.ts".to_owned()),
-        });
-        let run = RunProject {
-            language: aula_contract::NarrationLanguage::En,
-            warnings_are_errors: false,
-            theme: "theme.ts".to_owned(),
-            videos: videos.collect(),
+    /// What `specifier` names in the module `importer`, or the error, at the import.
+    pub fn resolve(&self, importer: &FileId, specifier: &str) -> Result<Found, Diagnostic> {
+        let file = self.file(importer)?;
+        let named = file.imports.iter().find(|one| one.written.specifier == specifier);
+        let Some(one) = named else {
+            let what = format!("no import in the file has the text {specifier:?}");
+            return Err(module_error(what, importer.as_str(), None));
         };
-        let input = Input {
-            root: root.display().to_string(),
-            folder: String::new(),
-            entry: run.entry(None),
-            code: None,
-            provided: vec!["@beff/aula".to_owned()],
+        one.to.clone().map_err(|problem| placed(problem, importer.as_str(), &one.written))
+    }
+
+    /// The code of the module `id`, or its first error: that of its text, or that of an import that runs.
+    pub fn code<'f>(&self, file: &'f File) -> Result<&'f str, Diagnostic> {
+        let Content::Module(module) = &file.content else {
+            unreachable!("V8 gets the code of a picture with no read")
         };
-        let graph = FullGraph::new(Loader::new(Arc::new(Disk { umask: 0 }), input).graph);
-        graph.of_step(&Modules {
-            chapter: "a/1.ts",
-            themes: vec!["theme.ts", "look.ts", &format!("{video}/theme.ts")],
+        let module = module.as_ref().map_err(Clone::clone)?;
+        let of_types = |one: &Import| {
+            let problem = only_types(one.file()?.as_str(), &one.written)?;
+            Some(placed(problem, file.id.as_str(), &one.written))
+        };
+        let mut problems = file.imports.iter().filter(|one| one.written.runs);
+        let problem =
+            problems.find_map(|one| error_of(file.id.as_str(), one).or_else(|| of_types(one)));
+        problem.map_or(Ok(&module.code), Err)
+    }
+
+    /// `problem`, the error of a file with no place in it, at the import of `specifier` in the module `importer`.
+    pub fn at_import(&self, problem: Diagnostic, importer: &FileId, specifier: &str) -> Diagnostic {
+        let file = self.file(importer).ok();
+        let mut imports = file.iter().flat_map(|file| &file.imports);
+        let one = imports
+            .find(|one| one.written.specifier == specifier && one.written.how == How::Import);
+        match one {
+            Some(one) => placed(problem, importer.as_str(), &one.written),
+            None => problem,
+        }
+    }
+
+    /// The error of the import `one` of the module `importer`, at the import. The file of an import of a type never loads:
+    /// its error is here too.
+    pub fn problem(&self, importer: &FileId, one: &Import) -> Option<Diagnostic> {
+        error_of(importer.as_str(), one).or_else(|| {
+            let id = one.file().filter(|id| is_javascript(id.as_str()))?;
+            // An error in the text of the file has a place: it comes when the file loads.
+            let file = self.file(id).ok()?;
+            let Content::Module(Err(problem)) = &file.content else { return None };
+            let problem = problem.location.is_none().then(|| problem.clone())?;
+            Some(placed(problem, importer.as_str(), &one.written))
         })
     }
 
-    fn project() -> tempfile::TempDir {
-        let root = tempfile::tempdir().expect("a folder");
-        for (path, text) in FILES {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
-            std::fs::write(path, text).expect("the file");
-        }
-        root
-    }
-
-    #[test]
-    fn a_step_reaches_what_its_chapter_and_the_themes_import() {
-        let root = project();
-        let of_a = of_step(root.path(), &["a", "b"], "a");
-        let shared = [
-            "a/1.ts",
-            "a/args.ts",
-            "a/clip.mp4",
-            "a/theme.ts",
-            "kit.ts",
-            "late.ts",
-            "look.png",
-            "look.ts",
-            "make.ts",
-            "theme.ts",
-            "theme.ttf",
-        ];
-        assert_eq!(of_a.keys().collect::<Vec<_>>(), shared);
-        let clip = &of_a["a/clip.mp4"];
-        assert_eq!(clip.hash, Some(Sha256::digest("a clip").into()));
-        let imports = &of_a["a/1.ts"].imports;
-        assert_eq!(imports["./clip.mp4"], Some(Named::File("a/clip.mp4".to_owned())));
-        assert_eq!(imports["./none.ts"], None);
-        assert!(!of_a["kit.ts"].imports.contains_key("./types.ts"));
-    }
-
-    #[test]
-    fn a_new_video_in_the_list_changes_no_file_of_another_video() {
-        let root = project();
-        assert_eq!(of_step(root.path(), &["a"], "a"), of_step(root.path(), &["b", "a"], "a"));
-    }
-
-    #[test]
-    fn an_edit_in_a_file_changes_the_files_of_each_video_that_reaches_it() {
-        let root = project();
-        let of = |video| of_step(root.path(), &["a", "b"], video);
-        for (file, changed) in [
-            // What the function that makes the theme gets, and the function.
-            ("a/args.ts", [true, true]),
-            ("make.ts", [true, true]),
-            ("look.png", [true, true]),
-            ("theme.ttf", [true, true]),
-            ("b/theme.ts", [false, true]),
-            ("a/2.json", [false, false]),
-            ("no-one.ts", [false, false]),
-        ] {
-            let before = ["a", "b"].map(of);
-            let path = root.path().join(file);
-            let mut text = std::fs::read(&path).expect("the file");
-            text.push(b'\n');
-            std::fs::write(&path, text).expect("the file");
-            let after = ["a", "b"].map(of);
-            assert_eq!([before[0] != after[0], before[1] != after[1]], changed, "{file}");
+    /// The path of the file that TypeScript reads for `specifier` in the module `importer`, when the program loads `id`: the
+    /// types of the package or next to the file, and else the file. `None`: it has no types.
+    pub fn types_of(&self, importer: &FileId, specifier: &str, id: &FileId) -> Option<PathBuf> {
+        let importer = self.path(importer);
+        let declared = |specifier: &str| {
+            let found = self.packages.types(&importer, specifier);
+            found.filter(|found| is_declaration(found))
+        };
+        let file = self.path(id);
+        let package = self.package(id.as_str()).is_some();
+        match extension(id.as_str()).as_str() {
+            "json" => Some(file),
+            "js" | "mjs" => (if package { declared(specifier) } else { None })
+                .or_else(|| declared(file.to_str()?))
+                .or_else(|| (!package).then_some(file)),
+            "ts" | "mts" if package => Some(declared(specifier).unwrap_or(file)),
+            "ts" | "mts" => Some(file),
+            _ => None,
         }
     }
+
+    /// The picture, the clip or the font with the text `id`. `None`: no import names it.
+    pub fn media(&self, id: &str) -> Option<FileId> {
+        self.known(id).filter(|id| is_asset_file(id.as_str()))
+    }
+
+    /// The place in the file `id` of a place in its code. From 1. `None`: the code there is of no place in the file.
+    pub fn original(&self, id: &FileId, (line, col): Place) -> Option<Place> {
+        let file = self.file(id).ok()?;
+        let Content::Module(Ok(Converted { map, .. })) = &file.content else { return None };
+        let at = (line.checked_sub(1)?, col.checked_sub(1)?);
+        let next = map.partition_point(|(code, _)| *code <= at);
+        let (code, (line, col)) = map.get(next.checked_sub(1)?)?;
+        (code.0 == at.0).then_some((line + 1, col + 1))
+    }
+
+    /// The `import` statements of each of `files` that has no error.
+    pub fn statements(&self, files: &BTreeSet<FileId>) -> Vec<ModuleImports> {
+        let of_file = |id: &FileId| {
+            let package_module = self.package(id.as_str()).is_some();
+            let mut imports = Vec::new();
+            if is_code_file(id.as_str()) {
+                let file = self.file(id).ok()?;
+                let Content::Module(Ok(_)) = &file.content else { return None };
+                let statements = file.imports.iter().filter(|one| one.written.how == How::Import);
+                imports.extend(statements.filter_map(|one| {
+                    let (line, col) = one.written.at;
+                    let place = Location::new(id.as_str(), line, col);
+                    Some(ModuleImport { module: one.file()?.to_string(), place })
+                }));
+            }
+            Some(ModuleImports { module: id.to_string(), package_module, imports })
+        };
+        files.iter().filter_map(of_file).collect()
+    }
+}
+
+fn is_javascript(path: &str) -> bool {
+    matches!(extension(path).as_str(), "js" | "mjs")
+}
+
+/// The name of a file of code with no extension: `types` for `types.d.ts`.
+fn stem(name: &str) -> &str {
+    let stem = if is_code_file(name) {
+        name.rsplit_once('.').map_or(name, |(stem, _)| stem)
+    } else {
+        name
+    };
+    stem.strip_suffix(".d").unwrap_or(stem)
+}
+
+/// The error of the import of the file `specifier` with no `./`.
+fn no_dot(specifier: &str) -> Diagnostic {
+    Diagnostic::error(format!("{specifier:?} is the name of a package, and not the path of a file"))
+        .code("import-missing")
+        .hint(format!("write \"./{specifier}\""))
 }
