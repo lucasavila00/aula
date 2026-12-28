@@ -273,8 +273,6 @@ const title = async (link: string, session: string): Promise<string> =>
   (await videoPage(link, session)).start.player.title;
 
 /** The files of the repository in git, in the work tree of a clone. */
-const COLUMNS = "two-columns/index.ts";
-const SHORT = "two-columns-short/index.ts";
 const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
 
 /** Code of a video that posts a call of the tool retry, which would make a new build of the ended
@@ -344,9 +342,15 @@ const published = (video: string): string => publishedOf("finance", video);
 /** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. aula-cloud builds only a
  * project that sets `cloud`. */
 const projectJson = (name: string, heading: string, videos: readonly string[]): string => {
-  const listed = videos.map((id) => ({ id, linkId: linkIdOf(name, id), module: `./${id}/index.ts` }));
+  const { playlists: fixtures }: { playlists: { videos: { id: string }[] }[] } = JSON.parse(
+    readFileSync(join(ROOT, "fixtures/aula.json"), "utf8"),
+  );
+  const listed = fixtures
+    .flatMap((playlist) => playlist.videos)
+    .filter(({ id }) => videos.includes(id))
+    .map((video) => ({ ...video, linkId: linkIdOf(name, video.id) }));
   const playlists = [{ id: "all", title: heading, description: "Two videos.", videos: listed }];
-  return `${JSON.stringify({ language: "en", theme: "./theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
+  return `${JSON.stringify({ language: "en", theme: "theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
 };
 
 /** A project `name` in `folder` with the title `heading`, which lists `videos` (of the fixtures two-columns and
@@ -535,8 +539,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   for (const program of programs) await cloud.npm.publish(program);
   const source = await testProject(temp.path, cloud, "finance", "Finance", ["two-columns", "two-columns-short"]);
   const onboardingSource = await testProject(temp.path, cloud, "onboarding", "Onboarding", ["two-columns-short"]);
-  const short = join(onboardingSource, SHORT);
-  await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
+  const short = join(onboardingSource, "aula.json");
+  await writeFile(short, (await readFile(short, "utf8")).replace("Two Columns Short", "Your First Week"));
 
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
@@ -913,16 +917,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(gitOk(onboarding, "ls-remote", "origin", "refs/heads/first-week")).toContain(firstWeek);
     // A repository with a commit is cloned.
     expect((await remoteGit(bearer, "onboarding")).text).not.toContain("git init");
-    await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
+    await branch("bob/columns", base, () => edit("aula.json", '"Two Columns"', '"Two Columns by Bob"'));
     // Carol's chapter also has code that asks every window above it to retry a build: the card of show
     // plays it, and the host gets no such call. Her video has music: its build mixes the stems,
     // which it gets from the app. The track and the seed of a video of the pages fixtures pick its stems, which the
     // asset cache has (build-sites.ts).
     const runOfBase = await runOf(financeId, base, 1);
     await branch("carol/columns", base, async () => {
-      await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
-      const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
-      await edit(COLUMNS, "music: false", music);
+      const music = '"music": { "seed": "a-second-music-video" }, "theme": "two-columns/theme.ts"';
+      await edit(
+        "aula.json",
+        '"Two Columns",\n          "music": false',
+        `"Two Columns by Carol",\n          ${music}`,
+      );
+      await writeFile(join(work, "two-columns/theme.ts"), 'export default { music: { track: "major-125" } };\n');
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(runOfBase)}export default AulaChapter(`);
     });
     // The other video of the project has more than two pages of warnings on the page of the build.
@@ -3164,11 +3172,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the page of a run shows a line of its log while it runs", async () => {
     gitOk(work, "switch", "-c", "frank/log", base);
-    const module = await readFile(join(work, COLUMNS), "utf8");
+    const theme = await readFile(join(work, "theme.ts"), "utf8");
     // It prints a line, then works for a time.
     const code = 'console.log("<b>a line of the code</b>");\nfor (let left = 1e10; left > 0; left--);\n';
-    await writeFile(join(work, COLUMNS), `${module}\n${code}`);
-    gitOk(work, "commit", "-am", "a slow module");
+    await writeFile(join(work, "theme.ts"), `import "@beff/aula";\n${theme}\n${code}`);
+    gitOk(work, "commit", "-am", "a slow theme");
     gitOk(work, "push", "origin", "frank/log");
     await page.goto(`${APP}${await runPageOf(gitOk(work, "rev-parse", "HEAD"), 1)}`);
     const steps = page.getByRole("region", { name: "Steps" });
@@ -3196,7 +3204,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
     const diff = page.getByRole("region", { name: "Code changes" });
-    await expect(diff).toContainText(COLUMNS);
+    await expect(diff).toContainText("aula.json");
     await expect(diff).toContainText("Two Columns by Bob");
     // The row of a run opens the page of the run. The last row is the first run.
     await page.getByRole("tab", { name: "Runs", exact: true }).click();

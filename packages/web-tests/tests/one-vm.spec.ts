@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
-import { aulaJson } from "../../aula-cli/test/aula-json.ts";
+import { aulaJson, videoIn } from "../../aula-cli/test/aula-json.ts";
 import { fakeHost, fakeNpm, findVoice, gitOk, listening, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 
@@ -221,7 +221,10 @@ async function writeProject(project: string, npm: string): Promise<void> {
   await write("theme.ts", "export default {};\n");
   await write(
     "aula.json",
-    aulaJson({ "first-video": { module: "./first-video/index.ts", linkId: LINK } }, { cloud: APP }),
+    aulaJson(
+      { "first-video": { title: "First Video", linkId: LINK, ...videoIn("first-video", "double-the-side.ts") } },
+      { cloud: APP },
+    ),
   );
   const dependencies = { "@beff/aula": version, "@beff/aula-cli": version };
   await write("package.json", JSON.stringify({ private: true, type: "module", dependencies }));
