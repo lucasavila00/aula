@@ -14,8 +14,10 @@ import {
   CHAPTER,
   NO_THEME,
   ONE_CHAPTER,
+  oneVideo,
   thumbnailWith,
   videoModule,
+  videosIn,
   writtenProject,
 } from "./written.ts";
 
@@ -183,13 +185,15 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo(
+        {
+          head: "",
+          fields: "",
+          chapters: '() => import("./clock.ts"), () => import("./random.ts")',
+        },
+        {},
+      ),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", {
-        head: "",
-        fields: "",
-        chapters: '() => import("./clock.ts"), () => import("./random.ts")',
-      }),
       "clock.ts": `${CHAPTER}export const year = new Date().getFullYear();\n`,
       "random.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLength: Math.random() })"),
     });
@@ -212,15 +216,19 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo(
+        {
+          head: 'import { size } from "a-kit";\nimport { side } from "./local-kit/side.ts";\nexport const used = [size, side];',
+          fields: "",
+          chapters: ["no-metaphor", "option", "name", "no-file"]
+            .map((file) => `() => import("./${file}.ts")`)
+            .join(", "),
+        },
+        {},
+      ),
       "theme.ts": NO_THEME,
       // aula does not read it.
       "tsconfig.json": '{ "compilerOptions": { "strict": false, "noCheck": true } }',
-      "index.ts": videoModule("one", {
-        head: 'import { size } from "a-kit";\nimport { side } from "./local-kit/side.ts";\nexport const used = [size, side];',
-        fields: "",
-        chapters: ["no-metaphor", "option", "name", "no-file"].map((file) => `() => import("./${file}.ts")`).join(", "),
-      }),
       "no-metaphor.ts": CHAPTER.replace('  metaphor: "a square",\n', ""),
       "option.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLenght: 2 })"),
       "name.ts": CHAPTER.replace("m.Square()", "m.Sqare()"),
@@ -308,12 +316,14 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo(
+        {
+          ...ONE_CHAPTER,
+          chapters: ["chapter", "wrong", "half"].map((file) => `() => import("./${file}.ts")`).join(", "),
+        },
+        {},
+      ),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", {
-        ...ONE_CHAPTER,
-        chapters: ["chapter", "wrong", "half"].map((file) => `() => import("./${file}.ts")`).join(", "),
-      }),
       "chapter.ts": CHAPTER,
       "wrong.ts": `${CHAPTER.replace('id: "one"', 'id: "two"')}export const text: string = 1;\n`,
       // It has no chapter yet: TypeScript has the error at its import.
@@ -364,9 +374,8 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo({ ...ONE_CHAPTER, head: 'import { m } from "@beff/aula";\nm.Sqare();' }, {}),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", { ...ONE_CHAPTER, head: 'import { m } from "@beff/aula";\nm.Sqare();' }),
       "chapter.ts": CHAPTER,
     });
     expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
@@ -426,11 +435,12 @@ test(
     const prints = 'console.log("the module");\nconsole.error("a warning");';
     const wrong = 'export const side: number = "wrong";';
     await using typed = await writtenProject({
-      "aula.json": aulaJson(inFolders(["one", "two"]), {}),
+      ...videosIn({
+        one: { ...ONE_CHAPTER, head: prints },
+        two: { ...ONE_CHAPTER, head: `console.log("another module");\n${wrong}` },
+      }),
       "theme.ts": NO_THEME,
-      "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: prints }),
       "one/chapter.ts": CHAPTER,
-      "two/index.ts": videoModule("two", { ...ONE_CHAPTER, head: `console.log("another module");\n${wrong}` }),
       "two/chapter.ts": CHAPTER,
     });
     const { code, stdout, stderr } = await typed.run(["check", "--video", "one", "1"]);
@@ -452,9 +462,8 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo(ONE_CHAPTER, {}),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": `console.log("the chapter runs");\nwhile (true) {}\n${CHAPTER}export const text: string = 1;\n`,
     });
     const AULA_CACHE = await newCache(typed.at("cache"));
@@ -510,9 +519,8 @@ test(
     expect(there).toContain("Intl");
     expect(gone).toContain("fetch");
     await using project = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo(ONE_CHAPTER, {}),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": chapterWith(there),
     });
     expect(said(await project.run(["check"]))).toContain("one: 0 errors");
@@ -525,9 +533,8 @@ test(
 
 test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 10_000 }, async () => {
   await using script = await writtenProject({
-    "aula.json": aulaJson(ONE, {}),
+    ...oneVideo({ ...ONE_CHAPTER, chapters: '() => import("./chapter.js")' }, {}),
     "theme.ts": NO_THEME,
-    "index.ts": videoModule("one", { ...ONE_CHAPTER, chapters: '() => import("./chapter.js")' }),
     "chapter.js": CHAPTER.replace("m.Square()", "m.Sqare()"),
   });
   expect(said(await script.run(["check"]))).toMatchInlineSnapshot(`
@@ -588,9 +595,8 @@ test(
       "A file named __, and the rest.",
     ];
     await using signs = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
+      ...oneVideo(ONE_CHAPTER, {}),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": CHAPTER.replace("paragraph, say", "paragraph, pronounce, say")
         .replace("    say`Vello draws a square.`,", says.map((text) => `    say\`${text}\`,`).join("\n"))
         .replace('      s.warn("test-warning", "a warning of a move");\n', ""),
@@ -643,9 +649,8 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using strict = await writtenProject({
-      "aula.json": aulaJson(ONE, { warningsAreErrors: true }),
+      ...oneVideo(ONE_CHAPTER, { warningsAreErrors: true }),
       "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": CHAPTER,
     });
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
@@ -785,14 +790,15 @@ test(
   async () => {
     const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
     await using project = await writtenProject({
-      "aula.json": aulaJson(inFolders(["stops", "goes"]), {}),
+      ...videosIn({
+        stops: { head: "", fields: "", chapters: three },
+        goes: { head: "", fields: "", chapters: three },
+      }),
       "theme.ts": NO_THEME,
-      "stops/index.ts": videoModule("stops", { head: "", fields: "", chapters: three }),
       "stops/a.ts": writes("a", 200),
       // Rust cannot make a list of 2 GB: the engine traps.
       "stops/b.ts": chapter("b", "s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));"),
       "stops/c.ts": writes("c", 1),
-      "goes/index.ts": videoModule("goes", { head: "", fields: "", chapters: three }),
       "goes/a.ts": writes("d", 100),
       "goes/b.ts": writes("e", 10),
       "goes/c.ts": writes("f", 1),

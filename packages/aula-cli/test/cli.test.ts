@@ -7,9 +7,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { AULA } from "./program.ts";
-import { aulaJson } from "./aula-json.ts";
 import { aula, NO_PROGRAMS } from "./program/run.ts";
-import { ONE, CHAPTER, ONE_CHAPTER, videoModule, writtenProject } from "./program/written.ts";
+import { CHAPTER, ONE_CHAPTER, oneVideo, writtenProject } from "./program/written.ts";
 
 describe("aula CLI", () => {
   test(
@@ -17,9 +16,8 @@ describe("aula CLI", () => {
     { timeout: 10_000, tags: "program" },
     async () => {
       await using written = await writtenProject({
-        "aula.json": aulaJson(ONE, {}),
+        ...oneVideo(ONE_CHAPTER, {}),
         "theme.ts": 'export { method as default } from "@beff/aula-method";\n',
-        "index.ts": videoModule("one", ONE_CHAPTER),
         "chapter.ts": CHAPTER.replace(
           "    paragraph({}, {}),",
           '    paragraph`a square`({ sources: ["notes.md", "project/notes.md"] }),',

@@ -176,7 +176,7 @@ export const noJpeg: Rule<NoOptions> = {
 | `themes` | The path of each theme module: that of the project, then those of its playlists. |
 | `files` | Each file, a `ProjectFile`: `{ path, place }`. With `--video <id>`, only the files of `modules`. |
 | `modules` | Each module that a theme or a video loads, a `ProjectModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
-| `videos` | Each video, a `ProjectVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
+| `videos` | Each video, a `ProjectVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`: the place of `module` is its first line, and that of a chapter is its `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
 | `imports` | Each `import` statement between two modules of the project, a `ProjectImport`: `{ from, to, place }`. An `import()` is not here. |
 
 Each path starts at the folder of `aula.json`. A module of a package, or out of this folder, is in none of these fields.

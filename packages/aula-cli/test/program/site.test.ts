@@ -8,9 +8,9 @@ import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson, LINK_ID } from "../aula-json.ts";
+import { aulaJson } from "../aula-json.ts";
 import { type Ran } from "./run.ts";
-import { inFolders, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
+import { inFolders, NO_THEME, ONE_CHAPTER, oneVideo, videoModule, writtenProject } from "./written.ts";
 
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
@@ -161,6 +161,7 @@ test(
     const one = await build();
     expect(one.names).toMatchInlineSnapshot(`
       [
+        "all/index.html",
         "aula-mix/<hash>",
         "aula-mix/<hash>",
         "aula-mix/<hash>",
@@ -223,9 +224,8 @@ test(
   },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({ one: { module: "./index.ts", linkId: LINK_ID } }, {}),
+      ...oneVideo(ONE_CHAPTER, {}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
-      "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": COUNTED,
       "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail(() => {

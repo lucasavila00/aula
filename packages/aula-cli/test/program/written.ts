@@ -2,6 +2,7 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import { aulaJson, LINK_ID } from "../aula-json.ts";
 import { aula, NO_PROGRAMS, type Ran, temporary, writeFiles } from "./run.ts";
 
 const THUMBNAIL_FIELD = 'thumbnail: () => import("./thumbnail.ts")';
@@ -23,7 +24,7 @@ export const inFolders = (ids: readonly string[]): Record<string, string> =>
   Object.fromEntries(ids.map((id) => [id, `./${id}/index.ts`]));
 
 /** The one video of an `aula.json`, whose module is next to it. */
-export const ONE = { one: "./index.ts" };
+export const ONE = { one: { module: "./index.ts", linkId: LINK_ID } };
 
 export const NO_THEME = "export default {};\n";
 
@@ -41,6 +42,21 @@ export default AulaVideo({
   chapters: [${chapters}],
 });
 `;
+
+/** What the module of a video has. */
+type Video = Parameters<typeof videoModule>[1];
+
+/** The files of a project of the one video `one`: its `aula.json`, with the other fields `fields`, and its module next to it. */
+export const oneVideo = (video: Video, fields: Readonly<Record<string, unknown>>): Record<string, string> => ({
+  "aula.json": aulaJson(ONE, fields),
+  "index.ts": videoModule("one", video),
+});
+
+/** The files of a project of the videos `videos`, by their ids: its `aula.json`, and the module of each one in its folder. */
+export const videosIn = (videos: Readonly<Record<string, Video>>): Record<string, string> => ({
+  "aula.json": aulaJson(inFolders(Object.keys(videos)), {}),
+  ...Object.fromEntries(Object.entries(videos).map(([id, video]) => [`${id}/index.ts`, videoModule(id, video)])),
+});
 
 /** A project of `files` in a temporary folder, `write`, which writes more files in it, and `run`, which runs a
  * command in it. */

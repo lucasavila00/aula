@@ -11,7 +11,7 @@ import { copiedFixture } from "../copied-fixture.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
 import { aulaJson, LINK_ID } from "../aula-json.ts";
 import { fixtureJson, aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
-import { ONE, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
+import { ONE, CHAPTER, NO_THEME, ONE_CHAPTER, oneVideo, videoModule, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
 
@@ -200,9 +200,8 @@ export default videoOf({
 
 test("a command that times a chapter writes no file", { tags: ["program"], timeout: 30_000 }, async () => {
   await using one = await writtenProject({
-    "aula.json": aulaJson(ONE, {}),
+    ...oneVideo(ONE_CHAPTER, {}),
     "theme.ts": NO_THEME,
-    "index.ts": videoModule("one", ONE_CHAPTER),
     "chapter.ts": CHAPTER,
   });
   const cache = await newCache(one.at("cache"));

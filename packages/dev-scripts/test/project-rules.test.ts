@@ -46,11 +46,11 @@ test(
         1:1 warning[file-names]: the file name WhatInterestIs.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to what-interest-is.ts
       second/index.ts
-        4:16 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
-             fix: move the video module to two/index.ts
+        1:1 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
+            fix: move the video module to two/index.ts
       one/index.ts
         1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
         1:19 warning[project-import]: video one: the module one/index.ts imports helpers.ts, outside one/ and shared/
              fix: import only files of one/, shared/ and packages
       shared/words.ts
@@ -65,7 +65,7 @@ test(
     expect(said(await files.run(["check", "--video", "one"]))).toMatchInlineSnapshot(`
       "one/index.ts
         1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
         1:19 warning[project-import]: video one: the module one/index.ts imports helpers.ts, outside one/ and shared/
              fix: import only files of one/, shared/ and packages
       project: 1 video, 0 errors, 2 warnings, 0 open moves, 0 notes
