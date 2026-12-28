@@ -11,7 +11,7 @@
     "aula-engine": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^24.19.5",
     "aula-ui": "workspace:*"
   }
 }

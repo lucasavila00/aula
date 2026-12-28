@@ -8,7 +8,7 @@ It is only for tests: the passwords and the secret are public, and only your com
 
 - Linux x64 with Docker Compose. The CPU must have AVX2.
 - The ports 8787, 8082, 5432 and 7070, free.
-- Git and Node 26.
+- Git and Node 24.4 or later.
 - A clone of this repository.
 - [Claude Code](https://code.claude.com/docs), to make your own video.
 
