@@ -225,7 +225,7 @@
 //!
 //! `aula check` needs no sound: the voice predicts the time of each sentence.
 //!
-//! All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
+//! All the runs with the same `Kept` share the weights. George has 104 MB of weights (the language model is 54 MB of it), and a G2P has 11 MB. Each sentence that runs at
 //! the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
 //! the G2P. When the run ends, the sentences that run end first, and those that wait do not start.
 //!
