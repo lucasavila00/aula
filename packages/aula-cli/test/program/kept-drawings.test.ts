@@ -5,9 +5,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aulaJson } from "../aula-json.ts";
-import { aula, cachesWith, projectIn, type Ran, ROOT, SHORT, temporary } from "./run.ts";
-import { thumbnailWith } from "./written.ts";
+import { aulaJson, ONE } from "../aula-json.ts";
+import { aula, cachesWith, projectIn, type Ran, ROOT, SHORT, temporary, writeFiles } from "./run.ts";
+import { CHAPTER, NO_THEME, thumbnailWith } from "./written.ts";
 
 const newCache = await cachesWith("en");
 
@@ -281,5 +281,38 @@ test(
     // The title card and one chapter.
     expect([speech?.length, drawings?.length]).toEqual([4, 2]);
     expect(await run("export", path.join(out, "a.mp4"), "--video", SHORT)).toEqual([speech, drawings]);
+  },
+);
+
+test(
+  "aula check keeps no drawing, and a build does not keep the drawing of a chapter with an error",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using temp = await temporary();
+    const cwd = temp.at("project");
+    const cache = await newCache(temp.at("cache"));
+    const out = temp.at("out");
+    const run = async (...args: string[]) => {
+      const { code } = await aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, PATH } });
+      const folders = await fs.readdir(cache);
+      return { code, drawings: folders.includes("aula-draw") ? await fs.readdir(path.join(cache, "aula-draw")) : [] };
+    };
+    await fs.mkdir(cwd);
+    await writeFiles(cwd, {
+      "aula.json": aulaJson(ONE, {}),
+      "theme.ts": NO_THEME,
+      "thumbnail.ts": thumbnailWith(""),
+      "chapter.ts": CHAPTER,
+    });
+    expect(await run("check")).toEqual({ code: 0, drawings: [] });
+    const site = path.join(out, "site");
+    await writeFiles(cwd, { "chapter.ts": CHAPTER.replace("s.warn(", 'throw new Error("no square");\n      s.warn(') });
+    const failed = await run("build", site);
+    expect(failed.code).toBe(1);
+    await writeFiles(cwd, { "chapter.ts": CHAPTER });
+    const passed = await run("build", site);
+    // The title card and the chapter. The title card can be there from the build that failed.
+    expect([passed.code, passed.drawings.length]).toEqual([0, 2]);
+    expect(failed.drawings.length).toBeLessThan(2);
   },
 );
