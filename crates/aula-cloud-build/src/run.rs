@@ -61,8 +61,12 @@ pub async fn build(
     Ok((out, read))
 }
 
-/// Runs `aula player`: it writes the player of the program of the site in the empty folder `folder`. It gives the list of the
-/// files.
+/// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the
+/// program, so no code of a project can change it. `say` gets each line of the program.
+///
+/// # Errors
+///
+/// The program fails, or it writes no list.
 pub async fn player(
     install: &Install,
     Site { program, work, .. }: &Site,
@@ -84,10 +88,15 @@ pub async fn player(
         .await
 }
 
-/// Runs `aula export-cloud` on the saved files in `folder`: the MP4 file that it wrote.
+/// Makes the MP4 file of a video in the work folder `work`: its path. `program` is of the version that built the video, and
+/// `folder` has the saved files of the video. `say` gets each line of the program. A drop kills the program and its ffmpeg.
+///
+/// # Errors
+///
+/// The program fails.
 pub async fn export(
-    program: &Path,
     install: &Install,
+    program: &Path,
     work: &Work,
     folder: &Path,
     options: &ExportOptions<'_>,

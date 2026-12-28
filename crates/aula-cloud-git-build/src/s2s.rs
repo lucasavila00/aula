@@ -119,7 +119,8 @@ async fn ask_speech(State(server): Server, Json(call): Json<AskSpeech>) -> Respo
     }
 }
 
-fn failed(path: &str, why: &str) -> Response {
+/// The answer of a call that failed. The log has the reason.
+pub fn failed(path: &str, why: &str) -> Response {
     eprintln!("aula-cloud error: the call {path}: {why}");
     (StatusCode::INTERNAL_SERVER_ERROR, "the log of aula-cloud-git-build has the error")
         .into_response()

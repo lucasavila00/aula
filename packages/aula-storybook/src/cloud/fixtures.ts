@@ -658,26 +658,7 @@ export const branchLongNames: BranchProps = {
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
-  codeChanges: DEMO_CHANGES,
-  info: INFO,
-  ...page(inDrafts("demo-videos")),
-  ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
-  org: "acme",
-  address: "demo-videos",
-  branch: "feature/add-docs",
-  commit: DEMO_FEATURE,
-  check: passed,
-  errors: [],
-  current: typicalCurrent,
-  state: "open",
-  name: "Add the docs page and its screenshots",
-  changes: null,
-  base: VERSION_3,
-  threads: [],
-  takesComment: true,
-  issues: [],
-  notPublishable: null,
-  newLinks: [],
+  ...branchTypicalWriter,
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 

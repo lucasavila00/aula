@@ -26,7 +26,11 @@ const TYPESCRIPT: &str = "typescript";
 const TIME: Duration = Duration::from_secs(90);
 
 /// The program of aula `version` in the folder of the programs. The first build of a version gets it from
-/// npm, and never from the packages of the project: other people wrote its lock file.
+/// npm, and never from the packages of the project: other people wrote its lock file. `work` has the download.
+///
+/// # Errors
+///
+/// npm does not give the program.
 pub async fn program(
     install: &Install,
     version: &str,

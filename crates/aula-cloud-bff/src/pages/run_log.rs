@@ -8,7 +8,7 @@ use aula_inertia::{Reply, failure, fault};
 use axum::Json;
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use chrono::Utc;
 
@@ -67,14 +67,7 @@ async fn only_text(
     parts: &Parts,
     answer: Result<Response, Reply>,
 ) -> Result<Response, Failure> {
-    let mut answer = match answer {
-        Ok(answer) => answer,
-        Err(reply) => {
-            let request = aula_inertia::Request::new(app, parts);
-            return Ok(aula_inertia::answer(app, &request, reply).await?);
-        }
-    };
-    let nosniff = HeaderValue::from_static("nosniff");
-    answer.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, nosniff);
-    Ok(answer)
+    const KEPT: [(HeaderName, HeaderValue); 1] =
+        [(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"))];
+    app.answer_of(parts, answer.map(|answer| (KEPT, answer).into_response())).await
 }

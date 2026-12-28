@@ -51,7 +51,7 @@ impl Server {
         if head.is_none() {
             return Ok(None);
         }
-        let before = match commit_of(base) {
+        let before = match base.commit() {
             Some(base) => self.site_of(&project.id, base).await?,
             None => None,
         };
@@ -68,7 +68,7 @@ impl Server {
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
         let Some(head) = head else { return Ok(None) };
-        let base = commit_of(base);
+        let base = base.commit();
         if base.is_some() && before.is_none() {
             return Ok(None);
         }
@@ -109,7 +109,7 @@ impl Server {
     ) -> Result<Before, Failure> {
         let main = self.latest(&project.id).await?;
         let main = main.as_ref().map(|main| main.commit.as_str());
-        let older = match commit_of(base) {
+        let older = match base.commit() {
             Some(base) if Some(base) == main => None,
             Some(base) => Some(self.site_of(&project.id, base).await?),
             None => Some(None),
@@ -152,14 +152,6 @@ fn as_base(version: &VersionRow) -> Base {
 /// The version that `commit` is: its commit of `main`, or the commit of the draft that it published.
 pub fn version_at<'a>(versions: &'a [VersionRow], commit: &CommitId) -> Option<&'a VersionRow> {
     versions.iter().find(|version| version.commit == *commit || version.source == *commit)
-}
-
-/// The commit of a base.
-pub fn commit_of(base: &Base) -> Option<&str> {
-    match base {
-        Base::Version { commit, .. } => Some(commit),
-        Base::First | Base::None => None,
-    }
 }
 
 /// A video that is the same in the base.

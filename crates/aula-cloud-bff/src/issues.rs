@@ -754,15 +754,7 @@ impl Server {
         text: &WrittenText,
         person: &PersonId,
     ) -> Result<(), Failure> {
-        let issue = sqlx::query!(
-            r#"SELECT video, "commit" FROM issues WHERE id = $1 AND project = $2"#,
-            id,
-            project.id.key(),
-        );
-        let Some(issue) = issue.fetch_optional(&self.store.database).await? else {
-            return Ok(());
-        };
-        let on = self.on_issue(project, id, &issue.video, &issue.commit).await?;
+        let Some(on) = self.on_issue(project, id).await? else { return Ok(()) };
         let mut change = self.store.database.begin().await?;
         let closed = sqlx::query!(
             "UPDATE issues SET closed_by = $1, closed_text = $2, closed_at = now()
@@ -782,19 +774,21 @@ impl Server {
         Ok(())
     }
 
-    /// The issue `id` of an action, with the title that its video had in `commit`.
-    pub async fn on_issue(
-        &self,
-        project: &Project,
-        id: &str,
-        video: &str,
-        commit: &str,
-    ) -> Result<OnVideo, Failure> {
-        let site = self.site_of(&project.id, commit).await?;
+    /// The issue `id` of `project` for an action, with the title that its video had in its commit. `None`: there is none.
+    pub async fn on_issue(&self, project: &Project, id: &str) -> Result<Option<OnVideo>, Failure> {
+        let issue = sqlx::query!(
+            r#"SELECT video, "commit" FROM issues WHERE id = $1 AND project = $2"#,
+            id,
+            project.id.key(),
+        );
+        let Some(issue) = issue.fetch_optional(&self.store.database).await? else {
+            return Ok(None);
+        };
+        let site = self.site_of(&project.id, &issue.commit).await?;
         // A commit with no build has no title.
-        let found = site.as_ref().and_then(|site| site.video(video));
-        let title = found.map_or(video, |found| &found.title).to_owned();
-        Ok(on_video(project, video, title, id))
+        let found = site.as_ref().and_then(|site| site.video(&issue.video));
+        let title = found.map_or(&issue.video, |found| &found.title).to_owned();
+        Ok(Some(on_video(project, &issue.video, title, id)))
     }
 
     /// Gives the draft `branch` the list `ids`: the draft, or why not. The first id that is not an issue of the project

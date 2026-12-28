@@ -1,8 +1,8 @@
 //! The organizations of the install, and who is in each one: `docs/adr/77-organizations-own-the-projects.md`.
 //! `aula_cloud_store::orgs` has the rows.
 //!
-//! [`Server::memberships`] is the one place that says if a person is a member, and with which level. [`join`] is the one
-//! place that writes who is in an organization. `people.rs` changes the level of a member.
+//! [`Server::memberships`] is the one place that says if a person is a member, and [`Server::level_of`] with which level.
+//! [`join`] is the one place that writes who is in an organization. `people.rs` changes the level of a member.
 
 use aula_cloud_contract::Level;
 use aula_cloud_store::Store;
@@ -79,7 +79,7 @@ impl Server {
     ) -> Result<()> {
         let SetOrgs { seed, auto_join } = &self.orgs;
         if let Some(seed) = seed.as_ref().filter(|seed| self.is_forced_admin(seed, email)) {
-            // `memberships` makes this person an admin while the settings file names the email.
+            // `level_of` makes this person an admin while the settings file names the email.
             join(change, seed, person, Level::Write).await?;
         }
         if let Some(org) = auto_join {
@@ -92,6 +92,12 @@ impl Server {
     pub fn is_forced_admin(&self, org: &OrgId, email: &str) -> bool {
         self.orgs.seed.as_ref() == Some(org)
             && self.settings.seed_org.as_ref().is_some_and(|seed| seed.admin_email == email)
+    }
+
+    /// The level of the member with `email` in `org`. `kept` is the column `level` of the member.
+    pub fn level_of(&self, org: &OrgId, email: &str, kept: &str) -> Level {
+        let is_admin = self.is_forced_admin(org, email) || kept == column(Level::Admin);
+        if is_admin { Level::Admin } else { Level::Write }
     }
 
     /// The person in each of their organizations, in the order of the names.
@@ -108,9 +114,7 @@ impl Server {
         Ok(rows
             .into_iter()
             .map(|row| {
-                let is_admin = self.is_forced_admin(&row.id, &person.email)
-                    || row.level == column(Level::Admin);
-                let level = if is_admin { Level::Admin } else { Level::Write };
+                let level = self.level_of(&row.id, &person.email, &row.level);
                 let makes_narration_urls =
                     level == Level::Admin && self.orgs.seed.as_ref() == Some(&row.id);
                 let org = Org { id: row.id, address: row.address, name: row.name };

@@ -50,7 +50,7 @@ use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
 use crate::levels::{Allowed, Member};
 use crate::log::plain;
 use crate::narration_urls::{DAYS, Made};
-use crate::pages::changes::{base_of, commit_of};
+use crate::pages::changes::base_of;
 use crate::pages::video::VideoAt;
 use crate::pages::view::{Passed, root};
 use crate::paging::page;
@@ -726,7 +726,7 @@ impl Tools {
             };
             let mut text = format!("{} (build {build}, run {run})", links.join(" · "));
             if draft && let base = base_of(server, project, versions, at).await? {
-                let of_base = commit_of(&base);
+                let of_base = base.commit();
                 let before = match of_base {
                     Some(base) => server.site_of(&project.id, base).await?,
                     None => None,

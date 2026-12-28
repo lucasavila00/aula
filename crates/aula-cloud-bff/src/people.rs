@@ -31,20 +31,19 @@ impl Server {
         )
         .fetch_all(&self.store.database)
         .await?;
-        let is_admin = |email: &str, level: &str| {
-            self.is_forced_admin(&member.org.id, email) || level == column(Level::Admin)
-        };
-        let admins = rows.iter().filter(|row| is_admin(&row.email, &row.level)).count();
+        let level_of = |email: &str, kept: &str| self.level_of(&member.org.id, email, kept);
+        let levels = rows.iter().map(|row| level_of(&row.email, &row.level));
+        let admins = levels.filter(|level| *level == Level::Admin).count();
         Ok(page(cursor, ROWS_OF_PAGE, rows.len(), |range| {
             let rows = rows.into_iter().skip(range.start).take(range.len()).map(|row| {
                 let forced = self.is_forced_admin(&member.org.id, &row.email);
-                let is_admin = is_admin(&row.email, &row.level);
+                let level = level_of(&row.email, &row.level);
                 PersonRow {
                     id: row.id,
-                    level: if is_admin { Level::Admin } else { Level::Write },
+                    level,
                     email: row.email,
                     forced,
-                    last_admin: is_admin && admins == 1,
+                    last_admin: level == Level::Admin && admins == 1,
                     level_set: done_by(row.level_by, row.level_at).filter(|_| !forced),
                 }
             });
@@ -75,11 +74,9 @@ impl Server {
             let why = "The server sets the level of this person (adminEmail).";
             return Err(failure(StatusCode::FORBIDDEN, why));
         }
-        let is_admin = |email: &str, level: &str| {
-            self.is_forced_admin(&by.org.id, email) || level == column(Level::Admin)
-        };
-        let mut others = rows.iter().filter(|row| row.id != id);
-        if level == Level::Write && !others.any(|row| is_admin(&row.email, &row.level)) {
+        let others = rows.iter().filter(|row| row.id != id);
+        let mut others = others.map(|row| self.level_of(&by.org.id, &row.email, &row.level));
+        if level == Level::Write && !others.any(|level| level == Level::Admin) {
             let why = "An organization has one admin or more. Make another person an admin first.";
             return Err(failure(StatusCode::FORBIDDEN, why));
         }

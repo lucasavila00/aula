@@ -15,7 +15,7 @@ use tokio::fs::File;
 use tokio::io::AsyncWriteExt as _;
 
 use crate::answer::{Failure, text};
-use crate::media::{OPEN, put, whole};
+use crate::media::{OPEN, not_found, put, whole};
 use crate::pages::WebApp;
 use crate::server::Server;
 
@@ -65,7 +65,7 @@ pub async fn file(
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
     let Some(sha256) = aula_cdn::hosted_sha256(&key) else {
-        return Ok(text(StatusCode::NOT_FOUND, "not found"));
+        return Ok(not_found());
     };
     if !server.store.bucket.has(&stored(&key)).await? {
         // A client that goes away does not stop this: the next one has the file.

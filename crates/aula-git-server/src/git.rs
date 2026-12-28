@@ -106,7 +106,8 @@ impl Git<'_> {
     }
 }
 
-fn failure(args: &[&str], output: &Output) -> io::Error {
+/// The error of a git command that failed.
+pub(crate) fn failure(args: &[&str], output: &Output) -> io::Error {
     io::Error::other(format!(
         "git {}: {}: {}",
         args.join(" "),

@@ -20,7 +20,7 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use tokio_util::io::ReaderStream;
 
-use crate::answer::{Failure, SAME_ORIGIN, text};
+use crate::answer::{Failure, text};
 use crate::embed;
 use crate::grants::{self, Access};
 use crate::levels::Member;
@@ -239,14 +239,13 @@ async fn player(
     version: &str,
     path: &str,
 ) -> Result<Response, Failure> {
-    let Some(mut answer) =
-        whole(&server.store.bucket, headers, &aula_cloud_store::players::key(version, path))
-            .await?
-    else {
-        return Ok(not_found());
-    };
-    let kind = (header::CONTENT_TYPE, HeaderValue::from_static(content_type(path)));
-    put(&mut answer, [SAME_ORIGIN, kind]);
+    typed(&server.store.bucket, headers, &aula_cloud_store::players::key(version, path)).await
+}
+
+/// The object `key` of the bucket, with the type of its extension.
+pub async fn typed(bucket: &Bucket, headers: &HeaderMap, key: &str) -> Result<Response, Failure> {
+    let Some(mut answer) = whole(bucket, headers, key).await? else { return Ok(not_found()) };
+    put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_static(content_type(key)))]);
     Ok(answer)
 }
 
@@ -268,7 +267,6 @@ async fn stored(
             (answer, HeaderValue::from_str(&file.kind)?)
         }
     };
-    put(&mut answer, [SAME_ORIGIN]);
     if answer.status() != StatusCode::NOT_MODIFIED {
         put(&mut answer, [(header::CONTENT_TYPE, kind)]);
     }

@@ -13,6 +13,7 @@ use chrono::{DateTime, Utc};
 use crate::answer::Failure;
 use crate::levels::Reader;
 use crate::paging::{Asked, asked, page_after};
+use crate::projects::Closed;
 use crate::server::Server;
 
 /// The most runs of a page of their list.
@@ -28,7 +29,7 @@ impl ReadRun {
     /// The project, when it is not archived, for what makes a new run. Or why it makes none.
     pub fn unarchived(&self) -> Result<Unarchived<Project>, String> {
         let open = Owner::of(self.project.clone()).open();
-        open.ok_or_else(|| format!("the project {} is archived", self.project.path()))
+        open.ok_or_else(|| Closed::Archived.why(&self.project.path()))
     }
 }
 
