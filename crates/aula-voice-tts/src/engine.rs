@@ -80,7 +80,7 @@ pub struct Encoding {
 
 /// An engine: one model and its work space. It keeps no state between calls except the work space
 /// (it grows to the longest input, then stays), so every call gives the same bytes for the same input. The work space of a
-/// sentence of 15 seconds is about 60 MB, and the weights are 40 MB: [`Engine::another`] shares the weights, for a
+/// sentence of 15 seconds is about 60 MB, and the weights are up to 104 MB: [`Engine::another`] shares the weights, for a
 /// thread of its own.
 ///
 /// ```no_run

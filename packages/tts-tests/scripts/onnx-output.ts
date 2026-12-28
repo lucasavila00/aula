@@ -16,9 +16,9 @@ import * as ort from "onnxruntime-web";
 
 import { levels } from "../src/mel.ts";
 
-const RELEASE = "v0.0.17-george";
+const RELEASE = "v0.0.18-george";
 /** The SHA-256 of the ONNX export of the release. */
-const MODEL = "ed3076aa375d6c0d3b8d35a51627a491f3562e86e69713e09a1e8b8821197189";
+const MODEL = "94079de3230413861bada606fa7a24048aefd4c65416488dfd4ade8687695078";
 
 /** The phonemes of "Why does the move wait? It starts on the first word of its say, and not before.", the cue of the test. */
 const PHONEMES = "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.";
@@ -32,7 +32,7 @@ const PIECES = [
 
 /** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts):
  * the input of the split into its three parts. */
-const SPECTRUM = "/Add_752_output_0";
+const SPECTRUM = "/Add_756_output_0";
 
 /** A protobuf field with bytes. */
 const field = (id: number, body: readonly number[]): number[] => [(id << 3) | 2, body.length, ...body];
@@ -42,7 +42,7 @@ const field = (id: number, body: readonly number[]): number[] => [(id << 3) | 2,
 function withSpectrum(onnx: Uint8Array): Uint8Array {
   const name = field(1, [...new TextEncoder().encode(SPECTRUM)]);
   // ModelProto.graph (7), GraphProto.output (12), ValueInfoProto.name (1).
-  return Uint8Array.from([...onnx, ...field(7, field(12, name))]);
+  return Uint8Array.from(Buffer.concat([onnx, Uint8Array.from(field(7, field(12, name)))]));
 }
 
 const tokenizer: { model: { vocab: Readonly<Record<string, number>> } } = JSON.parse(

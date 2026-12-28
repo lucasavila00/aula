@@ -743,8 +743,8 @@ mod tests {
                 "aula-npm/assets/index-<hash>.js | page aula-npm/assets/index-<hash>.js\n",
                 "llms.txt | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
-                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
+                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-mix/ab | saved ab\n",
@@ -766,7 +766,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11820128,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
+                "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":28427088,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
                 "\"files\":\"aula-mix/\",\"videos\":{\"next\":{\"narrator\":\"aula/george\"},\"start-here\":{\"narrator\":\"aula/george\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
