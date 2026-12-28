@@ -3773,6 +3773,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await embedded.getByRole("link", { name: "Open the full video" }).click();
     const full = await opened;
     await expect(full).toHaveURL(`${APP}${link}`);
+    await expect(full.locator("iframe")).toBeVisible();
     await plays(full);
     const homepage = context.waitForEvent("page");
     await full.frameLocator("iframe").locator(".player").hover();
