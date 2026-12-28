@@ -526,8 +526,6 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   const ui = open(fakeEdge(memory()), null);
   settingsButton().focus();
   press("ArrowUp");
-  expect(focused()).toBe("info");
-  press("ArrowUp");
   expect(focused()).toBe("advanced");
   // Right on Advanced: its submenu, on its first row; the rows that most viewers do not use are here.
   press("ArrowRight");
@@ -535,6 +533,8 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   expect([panelHidden("main"), panelHidden("advanced")]).toEqual([true, false]);
   expect(focused()).toBe("words");
   press("End");
+  expect(focused()).toBe("info");
+  press("ArrowUp");
   expect(focused()).toBe("mode");
   press("ArrowRight");
   expect(menuName()).toBe("Appearance");
@@ -557,6 +557,13 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   expect(menuName()).toBe("Settings");
   expect([panelHidden("main"), panelHidden("advanced")]).toEqual([false, true]);
   expect(focused()).toBe("advanced");
+  press("ArrowUp");
+  expect(focused()).toBe("resolution");
+  press("ArrowRight");
+  expect(menuName()).toBe("Resolution");
+  press("ArrowLeft");
+  expect(menuName()).toBe("Settings");
+  expect(focused()).toBe("resolution");
   press("ArrowUp");
   expect(focused()).toBe("speed");
   press("ArrowUp");
@@ -636,9 +643,10 @@ test("a video with one voice has no Narrator row and plays with that voice, not 
   expect(shownVoice(ui.state)).toBe("aula/george");
 });
 
-test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
+test("the Info row of the Advanced submenu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
   const ui = open(fakeEdge(memory()), null, { initial: "aula/george", voices: voices(["aula/george"]) });
   settingsButton().click();
+  menuItem("advanced").click();
   expect(menuItem("info").textContent.trim()).toBe("Info");
   menuItem("info").click();
   const info = dialog();

@@ -67,12 +67,14 @@ async function seekFar(page: Document, seconds: number): Promise<void> {
 /** A second in the middle of the third chapter, with a full picture and a caption. */
 const MIDDLE = 225;
 
-/** Opens the row `row` of the settings menu, in the middle of the video. */
-async function openRow(page: Document, row: string): Promise<void> {
+/** Opens the settings menu in the middle of the video, and clicks its rows `rows`, one after the other. */
+async function openRows(page: Document, rows: readonly string[]): Promise<void> {
   await seekFar(page, MIDDLE);
   click(page, ".settings-button");
-  await shows(page, `[data-item=${row}]`);
-  click(page, `[data-item=${row}]`);
+  for (const row of rows) {
+    await shows(page, `[data-item=${row}]`);
+    click(page, `[data-item=${row}]`);
+  }
 }
 
 /** A moment: the folder of its page, its site when it is not `SITE`, and what it does there. */
@@ -106,8 +108,8 @@ const MOMENTS = {
     await seekFar(page, MIDDLE);
     click(page, ".settings-button");
   }),
-  voices: inVideo((page) => openRow(page, "narrator")),
-  info: inVideo((page) => openRow(page, "info")),
+  voices: inVideo((page) => openRows(page, ["narrator"])),
+  info: inVideo((page) => openRows(page, ["advanced", "info"])),
   article: { folder: `${VIDEO}article/` },
   slides: { folder: `${VIDEO}slides/` },
   end: inVideo(async (page) => {

@@ -70,7 +70,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
       captions: "Mostra ou oculta as legendas no vídeo e define o tamanho delas. A tecla C também mostra ou oculta.",
       speed: "Que rapidez o vídeo toca. A voz mantém o tom.",
       advanced:
-        "Configurações que a maioria dos espectadores não muda: a aparência das legendas, a música, a resolução da imagem e a página clara ou escura.",
+        "Configurações que a maioria dos espectadores não muda: a aparência das legendas, a música e a página clara ou escura.",
       words: "Marca cada palavra nas legendas do vídeo enquanto o narrador a diz. A transcrição sempre a marca.",
       colors: "A cor do texto das legendas e da caixa atrás dele.",
       mix: "A que distância sob a voz a música de fundo fica e quanto ela abaixa enquanto o narrador fala ou uma capa de título aparece. Uma mudança refaz o som.",

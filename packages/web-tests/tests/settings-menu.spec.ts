@@ -284,8 +284,8 @@ test("a dialog opens with the focus in it, and gives the focus back to the setti
   await test.step("the Info dialog, with the keyboard", async () => {
     await settings.focus();
     await page.keyboard.press("Enter");
-    // Info is the last row.
-    await page.keyboard.press("ArrowUp");
+    // Advanced is the last row of the menu, and Info is the last row of Advanced.
+    for (const key of ["ArrowUp", "Enter", "End"]) await page.keyboard.press(key);
     await expect(page.getByRole("menuitem", { name: "Info" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(info).toBeVisible();
@@ -297,7 +297,7 @@ test("a dialog opens with the focus in it, and gives the focus back to the setti
   await test.step("the Info dialog in full screen", async () => {
     await press(page.getByRole("button", { name: "Full screen" }));
     await expect.poll(() => page.evaluate(() => document.fullscreenElement != null)).toBe(true);
-    const menu = await openMenu(page);
+    const menu = await openAdvanced(page);
     await menu.getByRole("menuitem", { name: "Info" }).click();
     await expect(info).toBeVisible();
     expect(await info.evaluate((dialog) => document.fullscreenElement?.contains(dialog))).toBe(true);

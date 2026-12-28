@@ -190,8 +190,8 @@ test("items: none while the menu is closed; the rows of the main panel; the Adva
   expect(items(reduce(started("en"), { type: "settings click" }).state)).toEqual([
     "captions",
     "speed",
+    "resolution",
     "advanced",
-    "info",
   ]);
   const open = reduce(started("en"), { type: "settings click" }).state;
   expect(items(reduce(open, { type: "menu click", item: "advanced" }).state)).toEqual([
@@ -199,8 +199,8 @@ test("items: none while the menu is closed; the rows of the main panel; the Adva
     "words",
     "colors",
     "mix",
-    "resolution",
     "mode",
+    "info",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "colors" }).state)).toEqual([
     "back:colors",
@@ -251,11 +251,15 @@ test("items: none while the menu is closed; the rows of the main panel; the Adva
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
   const main = reduce(started("en"), { type: "settings click" }).state;
   expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("speed"));
-  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("advanced"));
-  expect(reduce(main, key("ArrowDown", "advanced")).effects).toEqual(focus("info"));
-  expect(reduce(main, key("ArrowDown", "info")).effects).toEqual(focus("captions"));
-  expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("info"));
-  expect(reduce(main, key("ArrowUp", "info")).effects).toEqual(focus("advanced"));
+  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("resolution"));
+  expect(reduce(main, key("ArrowDown", "resolution")).effects).toEqual(focus("advanced"));
+  expect(reduce(main, key("ArrowDown", "advanced")).effects).toEqual(focus("captions"));
+  expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("advanced"));
+  expect(reduce(main, key("ArrowUp", "advanced")).effects).toEqual(focus("resolution"));
+  // Left and "Back" of Resolution go back to the main panel, on the Resolution row.
+  const resolution = reduce(main, key("ArrowRight", "resolution")).state;
+  for (const back of [key("ArrowLeft", "resolution:1"), { type: "menu click", item: "back:resolution" } as const])
+    expect(reduce(resolution, back)).toEqual({ state: main, effects: focus("resolution") });
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
   expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("size:large"));
@@ -275,7 +279,8 @@ test("the Advanced row: Right and a click open its submenu on its first row; its
   expect(right.effects).toEqual(focus("words"));
   expect(reduce(main, { type: "menu click", item: "advanced" })).toEqual(right);
   // Up and Down move in the Advanced submenu, and wrap.
-  expect(reduce(right.state, key("ArrowDown", "mode")).effects).toEqual(focus("back:advanced"));
+  expect(reduce(right.state, key("ArrowDown", "mode")).effects).toEqual(focus("info"));
+  expect(reduce(right.state, key("ArrowDown", "info")).effects).toEqual(focus("back:advanced"));
   expect(reduce(right.state, key("ArrowUp", "words")).effects).toEqual(focus("back:advanced"));
   // Left and "Back" of Advanced go back to the main panel, on the Advanced row.
   for (const back of [key("ArrowLeft", "words"), { type: "menu click", item: "back:advanced" } as const])
@@ -395,8 +400,8 @@ test("the Narrator row shows only when the video has two or more voices, and the
     "back:advanced",
     "words",
     "colors",
-    "resolution",
     "mode",
+    "info",
   ]);
 });
 

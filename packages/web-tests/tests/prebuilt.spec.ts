@@ -88,6 +88,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   await expect(row(/^Caption colours/)).toBeVisible();
   await expect(row(/^Pauses/)).toHaveCount(0);
   await expect(row(/^Music/)).toHaveCount(0);
+  await expect(row(/^Info/)).toBeVisible();
   await page.keyboard.press("Escape");
 
   // A change of the speed in the last chapter: the video goes on from the same place.
@@ -248,7 +249,8 @@ test("the first picture waits for no file of React, and the files before it keep
   // The controls work before React. The menu that the viewer opens takes the keys at once, and shows when React comes, with
   // the focus where the keys put it: Advanced opens, and its second row has the focus.
   await page.getByRole("button", { name: "Settings" }).focus();
-  for (const key of ["Enter", "ArrowDown", "ArrowDown", "Enter", "ArrowDown"]) await page.keyboard.press(key);
+  for (const key of ["Enter", "ArrowDown", "ArrowDown", "ArrowDown", "Enter", "ArrowDown"])
+    await page.keyboard.press(key);
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   for (const answer of held) answer();
   await expect(page.getByRole("menuitem", { name: /^Caption colours/ })).toBeFocused();

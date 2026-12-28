@@ -184,6 +184,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   ];
   // The Info dialog, for the text in it.
   await press(page.getByRole("button", { name: "Settings" }));
+  await page.locator("#settings-menu [data-item=advanced]").click();
   await page.locator("#settings-menu [data-item=info]").click();
   await expect(page.locator(".dialogs .playing-voice")).toBeVisible();
   const found = await contrasts(page, pairs);

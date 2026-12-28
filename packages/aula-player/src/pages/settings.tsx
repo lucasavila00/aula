@@ -406,7 +406,7 @@ function MixPanel({
   );
 }
 
-/** The settings menu: the main panel (with Info last), the Advanced panel, and the submenu of each
+/** The settings menu: the main panel, the Advanced panel (with Info last), and the submenu of each
  * row. It is always in the DOM (the menu shows it with `data-open`, as it showed it
  * with the expanded settings button): the stage needs no layout when it opens or closes, and the
  * panel that shows while it is closed is the main one, so the next open shows it. A click is a
@@ -460,6 +460,13 @@ function SettingsMenu({
         {rowsIn("main").map((id) => (
           <MenuRow key={id} state={state} id={id} strings={strings} />
         ))}
+      </div>
+      <div className="panel" data-panel="advanced" hidden={shown !== "advanced"}>
+        <Back id="advanced" strings={strings} />
+        <Note id="advanced" strings={strings} />
+        {rowsIn("advanced").map((id) => (
+          <MenuRow key={id} state={state} id={id} strings={strings} />
+        ))}
         <button
           type="button"
           role="menuitem"
@@ -470,13 +477,6 @@ function SettingsMenu({
         >
           <span className="name flex-none whitespace-nowrap">{strings.menu.info}</span>
         </button>
-      </div>
-      <div className="panel" data-panel="advanced" hidden={shown !== "advanced"}>
-        <Back id="advanced" strings={strings} />
-        <Note id="advanced" strings={strings} />
-        {rowsIn("advanced").map((id) => (
-          <MenuRow key={id} state={state} id={id} strings={strings} />
-        ))}
       </div>
       {OPTION_ROWS.map((id) => (
         <OptionsPanel key={id} state={state} id={id} hidden={shown !== id} strings={strings} />

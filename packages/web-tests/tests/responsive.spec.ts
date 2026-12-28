@@ -329,7 +329,7 @@ async function rowsInside(menu: Locator): Promise<Box> {
   return sheet;
 }
 
-/** Opens the settings menu and its Advanced submenu, goes back, and opens the Info dialog with
+/** Opens the settings menu and its Advanced submenu, and opens the Info dialog there with
  * `press`; gives the boxes of the menu and of the dialog, and closes the dialog (the menu closes
  * when the dialog opens). Each row of the menu and of the Advanced submenu can be reached. */
 async function menus(page: Page, press: (target: Locator) => Promise<void>): Promise<{ menu: Box; dialog: Box }> {
@@ -341,8 +341,7 @@ async function menus(page: Page, press: (target: Locator) => Promise<void>): Pro
   const advanced = page.getByRole("menu", { name: "Advanced" });
   await rowsInside(advanced);
   await noScroll(page, "with the Advanced submenu open");
-  await press(advanced.getByRole("menuitem", { name: "Back: Advanced" }));
-  await press(main.getByRole("menuitem", { name: "Info" }));
+  await press(advanced.getByRole("menuitem", { name: "Info" }));
   const dialog = page.getByRole("dialog", { name: "Info" });
   await expect(dialog).toBeVisible();
   // The dialog opens with a move: its box is the one at the end of it.
