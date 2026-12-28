@@ -797,7 +797,7 @@ impl Tools {
         let builds = self.server.store.builds_of(&project.id, &commit).await?;
         let Some(passed) = self.server.passed(current(&builds)).await? else {
             return refused(format!(
-                "{address}@{commit} has no build that passed: for a draft, call draft, and export it when it says passed. For the published version, call project"
+                "{address}@{commit} has no build that passed: call draft or project, and export it when the build passed"
             ));
         };
         let Some(found) = passed.site.video(&video) else {
