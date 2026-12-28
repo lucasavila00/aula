@@ -25,7 +25,7 @@ jobs:
         # No `cache: pnpm`: with the components in the cache, nothing installs, and setup-node fails when it
         # has no pnpm store to save.
         with:
-          node-version: "26"
+          node-version: "24"
       # The same key and folders as .github/actions/setup.
       - id: components-cache
         run: node packages/aula-engine/scripts/components-cache.ts

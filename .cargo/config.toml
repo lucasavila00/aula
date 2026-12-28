@@ -8,7 +8,7 @@ include = [{ path = "sccache.toml", optional = true }]
 # Rust caches of CI: 3
 
 # WebAssembly SIMD for the two components: vello_cpu draws the frames about 3 times faster
-# with it (lucasavila00/aula#14). Node 26 and current browsers support it.
+# with it (lucasavila00/aula#14). Node 24.4 and current browsers support it.
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "target-feature=+simd128"]
 

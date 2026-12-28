@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "26"
+          node-version: "24"
       - run: bash packages/dev-scripts/release-check.sh "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "26"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
       # Trusted publishing needs npm 11.5.1 or newer.
@@ -178,7 +178,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "26"
+          node-version: "24"
       - run: node packages/dev-scripts/release-versions-check.ts after "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
