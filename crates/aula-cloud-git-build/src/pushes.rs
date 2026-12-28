@@ -75,7 +75,7 @@ impl GitBuild {
             None => Ok(None),
         };
         let (started, waits) = started.map_or_else(|why| (None, Some(why)), |run| (run, None));
-        Ok(Followed { draft: Some(draft), started, waits, ..Followed::default() })
+        Ok(Followed { draft: Some(*draft), started, waits, ..Followed::default() })
     }
 
     /// Does what follows a push. It gives what git shows to the agent that pushed: the build that started, and the
