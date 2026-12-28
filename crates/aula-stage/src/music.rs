@@ -1,5 +1,5 @@
 //! The music bed: a few looped stems under the narration. Its level comes from the loudness of the
-//! narration, and its ducks come from the timeline.
+//! narration, its balance from the sound of the voice, and its ducks from the timeline.
 //!
 //! A bed is one take of each instrument of a stem library. All takes have the same key, tempo,
 //! chords and loop length, so any choice of takes plays together. [`pick`] chooses the takes from
@@ -30,7 +30,7 @@
 //!
 //! | Layer | Channel | What it changes | Its place in the code |
 //! | --- | --- | --- | --- |
-//! | `Dip` | Music | A fixed EQ | `dip`, when the bed loads |
+//! | `Equalizer` | Music | The level of the mids and of the highs, for the whole chapter | `Bed::equalizer`; the bands of each loop come from `band`, when the bed loads |
 //! | `Arc` | Music, each instrument | On or off, for the whole chapter | `Loop::plays` |
 //! | `Library` | Music, each instrument | The level | `instrument_db` |
 //! | `Duck` | Music, each instrument | The level | `instrument_db`; its amount at a sample is a `Moment` (`fractions`) |
@@ -59,6 +59,23 @@
 //!   pauses too;
 //! - at another speed ([`Chapter::at_speed`]) the targets are the same, and the level moves as
 //!   fast in real time.
+//!
+//! # The equalizer
+//!
+//! This is the layer `Equalizer`: the balance of the music fits the voice of the chapter, for each voice. There are two bands,
+//! the mids (500 to 2,000 Hz) and the highs (over 4,800 Hz). In the other bands, the music is far under each voice.
+//! - A band of the music is at least [`BAND_UNDER_VOICE`] decibels under the voice. When it is nearer, it goes down, by
+//!   [`DEEPEST_CUT`] at most. It never goes up: the music gets darker with a darker voice.
+//! - The level of the voice in a band is measured with the loudness of each cue ([`crate::loudness::levels`]). The voice of
+//!   a chapter is the mean of its cues, and a long cue counts more. A chapter with no speech has no cut.
+//! - The level of the music in a band is measured one time, when it loads, as its loudness is.
+//! - In a chapter the gains do not change: the words of a cue change its highs more than another voice does. The next
+//!   chapter comes with its gains in the crossfade.
+//! - The distance is that of the mix of aula ([`UNDER_VOICE`]). A person who makes the music louder in the player gets the
+//!   same balance.
+//!
+//! Each loop has its two bands as two more loops, and a chapter adds them with its gains. They have no shift of phase: the
+//! filters go over the loop forward and then backward.
 //!
 //! # The ducks
 //!
@@ -94,11 +111,6 @@
 //!
 //! # The other layers
 //!
-//! `Dip`: the sum of the stems has a fixed dip in the voice band: a peaking filter of −3 dB at 400 Hz,
-//! Q 0.7 ([`DIP`]), at all times. The filter is linear and the loop is periodic, so the bed
-//! filters each loop one time, when it loads (in its steady state, with no start transient). That
-//! is the same as the filter on the sum, and the ducks stay exact curves.
-//!
 //! With the library v0.1.0 of aula-ost, the full bed is about 10 LU louder with no duck than under
 //! speech (`crates/aula-narration/tests/with_models/music.rs` measures both).
 //!
@@ -108,7 +120,7 @@
 //!
 //! The code uses only additions, multiplications, divisions and square roots, which give the same
 //! bits on every machine. It calls no `exp`, `log`, `sin` or `pow` of the platform: [`decibels`] and
-//! [`loudness`] have their own polynomials, and the filters have literal coefficients.
+//! [`crate::loudness`] have their own polynomials, and the filters are those of `aula-kernels`.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -117,16 +129,21 @@ use aula_kernels::{Biquad, Filter, decibels};
 
 use crate::chapter::FPS;
 use crate::clock::Clock;
-use crate::loudness::loudness;
+use crate::loudness::{Levels, bands, levels, loudness, mean_decibels};
 
-/// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
-/// of [`DIP`] are for this rate.
+/// Samples per second of the bed: the rate of the stems and of the narration.
 pub const RATE: f64 = 24_000.0;
 /// The clock of the bed.
 const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 /// The distance of the bed under the voice while the narrator speaks, in LU: it is over the 20 dB
 /// that WCAG 2.2 (1.4.7) asks for, so the voice stays clear.
 pub const UNDER_VOICE: f64 = 28.0;
+/// The least distance of a band of the music under the voice, in decibels. At 15 dB or more, a sound takes nothing from
+/// the speech in a band (the Speech Intelligibility Index, ANSI S3.5).
+pub const BAND_UNDER_VOICE: f64 = 15.0;
+/// The most that a band of the music goes down, in decibels: a band where the voice has nearly nothing does not become
+/// silent.
+pub const DEEPEST_CUT: f64 = -10.0;
 /// The loudness that a quieter cue counts as, in LUFS.
 pub const QUIETEST_CUE: f64 = -32.0;
 /// The loudness that a louder cue counts as, in LUFS.
@@ -281,6 +298,8 @@ impl Mix {
     };
 }
 
+/// The value of a sample of 1 in a stem.
+const FULL: f64 = 32_768.0;
 /// Seconds of the crossfade between the music of two chapters.
 pub const TAIL: f64 = 2.0;
 /// Seconds of the fade in at the start of the first chapter.
@@ -288,20 +307,12 @@ pub const FADE_IN: f64 = 4.0;
 /// Seconds of the fade out at the end of the last chapter, after its last word.
 pub const FADE_OUT: f64 = 5.0;
 
-/// The dip in the voice band on the sum of the stems: a peaking filter (RBJ Audio EQ Cookbook) of
-/// −3 dB at 400 Hz, Q 0.7, at [`RATE`]. The coefficients are literal, so every machine has the
-/// same bits.
-pub const DIP: Biquad = Biquad {
-    b: [0.976_196_167_739_527_8, -1.826_927_093_829_484_4, 0.860_794_151_264_932_1],
-    a: [-1.826_927_093_829_484_4, 0.836_990_319_004_46],
-};
-
 /// One stem of a bed: one take of one instrument.
 #[derive(Clone, Debug)]
 pub struct Stem {
     /// The loop: mono 16-bit samples at [`RATE`]. Sample `n` of a chapter is sample `n % len` of
     /// the loop.
-    pub samples: Vec<i16>,
+    pub samples: Arc<[i16]>,
     /// The level of the instrument in the library, in decibels.
     pub gain_db: f64,
     /// The duck of the instrument under speech and clips, in decibels.
@@ -356,16 +367,18 @@ pub(crate) fn lights(spans: impl Iterator<Item = (u32, u32)>) -> Vec<Span> {
     spans.map(|(start, end)| Span { start, end, kind: SpanKind::Light }).collect()
 }
 
-/// The loudness of the speech of one cue of a chapter.
+/// The speech of one cue of a chapter.
 #[derive(Clone, Copy, Debug)]
 pub struct Voice {
     /// The sample of the chapter where the cue starts.
     pub at: u32,
-    /// The loudness of its samples, in LUFS ([`loudness`]).
-    pub loudness: f64,
+    /// The number of its samples at the speed 1.
+    pub samples: u32,
+    /// The levels of its samples ([`levels`]).
+    pub levels: Levels,
 }
 
-/// One chapter, as the bed needs it: its timeline, and the loudness of its narration.
+/// One chapter, as the bed needs it: its timeline, and the levels of its narration.
 #[derive(Clone, Debug)]
 pub struct Chapter {
     /// Samples per second: the rate of the narration and of the stems.
@@ -382,14 +395,14 @@ pub struct Chapter {
     pub spans: Vec<Span>,
     /// The spans in which the light or the focus of the camera is on.
     pub lights: Vec<Span>,
-    /// The loudness of each spoken cue, in the order of their starts.
+    /// Each spoken cue, in the order of their starts.
     pub voices: Vec<Voice>,
 }
 
 impl Chapter {
     /// Chapter `index` of `count` of a video for the bed: the length of `timeline`, the pieces of
     /// the speech of each cue (the first cue, the title or the heading, is a card), each clip, the lights, and
-    /// the loudness of the speech of each cue (`speeches[i]` of cue `i`; none: not spoken).
+    /// the levels of the speech of each cue (`speeches[i]` of cue `i`; none: not spoken).
     pub fn of(
         timeline: &crate::timeline::ChapterTimeline,
         speeches: &[Option<&[f32]>],
@@ -404,7 +417,11 @@ impl Chapter {
             .iter()
             .zip(speeches)
             .filter_map(|(cue, speech)| {
-                speech.map(|speech| Voice { at: cue.at as u32, loudness: loudness(speech) })
+                speech.map(|speech| Voice {
+                    at: cue.at as u32,
+                    samples: speech.len() as u32,
+                    levels: levels(speech),
+                })
             })
             .collect();
         Chapter {
@@ -486,10 +503,12 @@ fn instrument_db(stem: &Loop, moment: &Moment, mix: &Mix) -> f64 {
     library + duck
 }
 
-/// One stem of a loaded bed: its loop through [`DIP`], and its levels.
+/// One stem of a loaded bed: its loop, and its levels.
 #[derive(Clone, Debug)]
 struct Loop {
-    samples: Vec<f32>,
+    samples: Arc<[i16]>,
+    /// The mids and the highs of the loop.
+    bands: [Vec<i16>; 2],
     gain_db: f64,
     duck_db: f64,
     enter: f64,
@@ -505,13 +524,15 @@ impl Loop {
     }
 }
 
-/// The stems of one bed, checked (all have the same loop length) and filtered, its loudness, and its
+/// The stems of one bed, checked (all have the same loop length), with their bands, its levels, and its
 /// mix. A clone shares the loops.
 #[derive(Clone, Debug)]
 pub struct Bed {
     loops: Arc<[Loop]>,
     /// The loudness of all the stems at the level 0 dB, with the ducks of aula, in LUFS.
     loudness: f64,
+    /// The level of its mids and of its highs over `loudness`, in decibels.
+    bands: [f64; 2],
     mix: Mix,
 }
 
@@ -519,13 +540,13 @@ impl Bed {
     /// The bed of the track `track` with `stems`, one take of each of its instruments in their order, and the mix `mix`
     /// with the ducks `ducks`. An error when the library has no such track, when there is not one stem for each
     /// instrument, and for the errors of [`Bed::new`].
-    pub fn of(track: &str, stems: Vec<Vec<i16>>, mix: Mix, ducks: &Ducks) -> Result<Bed, String> {
+    pub fn of(track: &str, stems: Vec<Arc<[i16]>>, mix: Mix, ducks: &Ducks) -> Result<Bed, String> {
         let found =
             self::track(track).ok_or_else(|| format!("the music library has no track {track}"))?;
         if stems.len() != found.instruments.len() {
             return Err("a music bed has one stem for each instrument".into());
         }
-        let stem = |(samples, instrument): (Vec<i16>, &Instrument)| {
+        let stem = |(samples, instrument): (Arc<[i16]>, &Instrument)| {
             let duck_db = match instrument.name {
                 "pulse" => ducks.pulse,
                 "piano" => ducks.piano,
@@ -560,7 +581,8 @@ impl Bed {
         let loops: Arc<[Loop]> = stems
             .iter()
             .map(|s| Loop {
-                samples: dip(&s.samples),
+                bands: bands().map(|filters| band(&s.samples, &filters)),
+                samples: Arc::clone(&s.samples),
                 gain_db: s.gain_db,
                 duck_db: s.duck_db,
                 enter: s.enter,
@@ -572,19 +594,50 @@ impl Bed {
         for (stem, played) in stems.iter().zip(loops.iter()) {
             let gain = decibels(stem.gain_db + stem.duck_reference_db);
             for (n, value) in whole.iter_mut().enumerate() {
-                *value += (f64::from(played.samples[n % len]) * gain) as f32;
+                *value += (f64::from(played.samples[n % len]) / FULL * gain) as f32;
             }
         }
         let loudness = loudness(&whole);
         if loudness == f64::NEG_INFINITY {
             return Err("the stems of the music bed have no sound".into());
         }
-        Ok(Bed { loops, loudness, mix })
+        drop(whole);
+        let gains: Vec<f64> =
+            stems.iter().map(|s| decibels(s.gain_db + s.duck_reference_db) / FULL).collect();
+        let bands = [0, 1].map(|band| {
+            let sample = |n: usize| -> f64 {
+                loops
+                    .iter()
+                    .zip(&gains)
+                    .map(|(one, gain)| f64::from(one.bands[band][n]) * gain)
+                    .sum()
+            };
+            let power = (0..len).map(|n| sample(n) * sample(n)).sum::<f64>() / len as f64;
+            mean_decibels(power) - loudness
+        });
+        Ok(Bed { loops, loudness, bands, mix })
     }
 
     /// The level of the bed under a cue of `loudness` LUFS, in decibels.
     fn target(&self, loudness: f64) -> f64 {
         loudness.clamp(QUIETEST_CUE, LOUDEST_CUE) - self.mix.under_voice - self.loudness
+    }
+
+    /// The layer `Equalizer`: the gains of the mids and of the highs in `chapter`, in decibels.
+    fn equalizer(&self, chapter: &Chapter) -> [f64; 2] {
+        let samples: f64 = chapter.voices.iter().map(|voice| f64::from(voice.samples)).sum();
+        if samples == 0.0 {
+            return [0.0; 2];
+        }
+        let voice = |level: fn(&Levels) -> f64| {
+            let cues = chapter.voices.iter();
+            cues.map(|one| level(&one.levels) * f64::from(one.samples)).sum::<f64>() / samples
+        };
+        let voice = [voice(|levels| levels.mids), voice(|levels| levels.highs)];
+        [0, 1].map(|band| {
+            let distance = voice[band] - self.bands[band] + UNDER_VOICE;
+            (distance - BAND_UNDER_VOICE).clamp(DEEPEST_CUT, 0.0)
+        })
     }
 
     /// The samples of the music of `chapter`: its own, and [`TAIL`] seconds more when it is not the last chapter.
@@ -605,12 +658,13 @@ impl Bed {
         Ok(self.part(chapter, 0..Bed::samples(chapter)))
     }
 
-    /// The samples `range` of the music of `chapter`, with the bits that they have in [`Bed::chapter`]. The level
-    /// needs only the loudness of the cues that start before the end of the range, and that of the first cue.
+    /// The samples `range` of the music of `chapter`, with the bits that they have in [`Bed::chapter`]. It needs
+    /// the levels of all the cues of the chapter.
     pub fn part(&self, chapter: &Chapter, range: Range<usize>) -> Vec<f32> {
         let total = Bed::samples(chapter);
         let (speech, card) = fractions(&chapter.spans, total, &range, &CLOCK, &self.mix);
         let mut out = vec![0.0f32; range.len()];
+        let [mids, highs] = self.equalizer(chapter).map(|db| decibels(db) - 1.0);
         // The layers of each instrument.
         for stem in self.loops.iter().filter(|stem| stem.plays(chapter)) {
             let len = stem.samples.len();
@@ -621,10 +675,13 @@ impl Bed {
             {
                 let moment = Moment { speech, card };
                 if moment != seen {
-                    gain = decibels(instrument_db(stem, &moment, &self.mix));
+                    gain = decibels(instrument_db(stem, &moment, &self.mix)) / FULL;
                     seen = moment;
                 }
-                *value += (f64::from(stem.samples[n % len]) * gain) as f32;
+                let at = n % len;
+                let [own, mid, high] =
+                    [&*stem.samples, &stem.bands[0], &stem.bands[1]].map(|one| f64::from(one[at]));
+                *value += ((own + mids * mid + highs * high) * gain) as f32;
             }
         }
         // The layers of the channel.
@@ -646,7 +703,7 @@ impl Bed {
     /// The level of the music of `chapter`, for its samples from `from` on. A chapter with no speech has the level of
     /// the quietest cue.
     fn level(&self, chapter: &Chapter, from: usize) -> Level {
-        let moves = chapter.voices.iter().map(|v| (v.at as usize, self.target(v.loudness)));
+        let moves = chapter.voices.iter().map(|v| (v.at as usize, self.target(v.levels.loudness)));
         let moves: Vec<_> = moves.collect();
         let first = moves.first().map_or_else(|| self.target(QUIETEST_CUE), |one| one.1);
         let mut level = Level { moves, next: 0, start: 0, from: first, target: first };
@@ -749,22 +806,25 @@ impl Level {
     }
 }
 
-/// The loop `samples` through [`DIP`], in its steady state: the filter first runs over whole
-/// loops for one second or more, so the first sample has the state that the end of the loop
-/// gives. Its impulse response is gone long before one second.
-fn dip(samples: &[i16]) -> Vec<f32> {
+/// The band of the loop `samples` that `filters` let through. They go over the loop forward and then backward, so the band has
+/// no shift of phase. Each time the loop is in its steady state: the filters first run over whole loops for one second or
+/// more, and their impulse response is gone long before that.
+fn band(samples: &[i16], filters: &[Biquad]) -> Vec<i16> {
     let len = samples.len();
-    // Whole loops, one second or more.
     let warm = len * (RATE as usize).div_ceil(len);
-    let mut filter = Filter::new(DIP);
-    let mut out = Vec::with_capacity(len);
-    for n in 0..warm + len {
-        let y = filter.next(f64::from(samples[n % len]) / 32768.0);
-        if n >= warm {
-            out.push(y as f32);
+    let backward = |next: &dyn Fn(usize) -> f64| -> Vec<f32> {
+        let mut run: Vec<_> = filters.iter().copied().map(Filter::new).collect();
+        let mut out = vec![0.0; len];
+        for n in 0..warm + len {
+            let y = run.iter_mut().fold(next(n % len), |x, filter| filter.next(x));
+            if n >= warm {
+                out[warm + len - 1 - n] = y as f32;
+            }
         }
-    }
-    out
+        out
+    };
+    let once = backward(&|n| samples[n].into());
+    backward(&|n| once[n].into()).iter().map(|x| x.round() as i16).collect()
 }
 
 /// The curve of the ramps: 3t² − 2t³ for t in 0..=1. It goes from 0 to 1 with a slope of 0 at
@@ -874,7 +934,7 @@ mod tests {
 
     /// A stem that plays in every chapter of the arc (`enter` 0).
     fn stem(values: &[i16], gain_db: f64, duck_db: f64) -> Stem {
-        Stem { samples: values.to_vec(), gain_db, duck_db, duck_reference_db: duck_db, enter: 0.0 }
+        Stem { samples: values.into(), gain_db, duck_db, duck_reference_db: duck_db, enter: 0.0 }
     }
 
     /// A bed of `stems` that is at 0 dB in a chapter with no voice.
@@ -883,8 +943,7 @@ mod tests {
         Bed { loudness, ..Bed::new(stems, mix).unwrap() }
     }
 
-    /// A bed of one constant stem of 0.5 with the duck `duck_db`: the dip does not change a
-    /// constant.
+    /// A bed of one constant stem of 0.5 with the duck `duck_db`: a constant has no band.
     fn flat(duck_db: f64) -> Bed {
         bed(vec![stem(&[16384], 0.0, duck_db)], Mix::DEFAULT)
     }
@@ -935,49 +994,42 @@ mod tests {
     }
 
     #[test]
-    fn the_dip_is_the_peaking_filter_of_its_values() {
-        // The RBJ cookbook peaking filter: −3 dB at 400 Hz, Q 0.7, at 24 kHz.
-        let a = 10f64.powf(-3.0 / 40.0);
-        let w = 2.0 * std::f64::consts::PI * 400.0 / RATE;
-        let alpha = w.sin() / (2.0 * 0.7);
-        let a0 = 1.0 + alpha / a;
-        let want = [
-            (1.0 + alpha * a) / a0,
-            -2.0 * w.cos() / a0,
-            (1.0 - alpha * a) / a0,
-            -2.0 * w.cos() / a0,
-            (1.0 - alpha / a) / a0,
-        ];
-        let got = [DIP.b[0], DIP.b[1], DIP.b[2], DIP.a[0], DIP.a[1]];
-        for (g, w) in got.iter().zip(want) {
-            assert!((g - w).abs() < 1e-14, "{g} {w}");
-        }
-    }
-
-    #[test]
-    fn the_dip_cuts_the_voice_band() {
-        // A loop of 240 samples holds a whole number of periods of each tone.
-        let gain = |hz: f64| {
-            let values: Vec<i16> = (0..240)
-                .map(|n| {
-                    let phase = 2.0 * std::f64::consts::PI * hz * f64::from(n) / RATE;
-                    (phase.sin() * 16384.0).round() as i16
-                })
-                .collect();
-            let bed = bed(vec![stem(&values, 0.0, 0.0)], Mix::DEFAULT);
-            let out = bed.chapter(&chapter(at(4.0), 1, 3, vec![])).unwrap();
-            let rms = |x: &[f64]| (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
-            let input: Vec<f64> = values.iter().map(|&v| f64::from(v) / 32768.0).collect();
-            let output: Vec<f64> = out[at(3.0) as usize..at(3.0) as usize + 240]
-                .iter()
-                .map(|&v| f64::from(v))
-                .collect();
-            20.0 * (rms(&output) / rms(&input)).log10()
+    fn a_band_that_is_too_near_to_the_voice_goes_down() {
+        // A loop of 240 samples holds a whole number of periods of each tone: a tone in each band, and one out of them.
+        let tone = |hz: f64, n: i32| (2.0 * std::f64::consts::PI * hz * f64::from(n) / RATE).sin();
+        let tones = [100.0, 1_000.0, 8_000.0];
+        let values = (0..240).map(|n| tones.map(|hz| tone(hz, n) * 8_192.0).iter().sum::<f64>());
+        let values: Vec<i16> = values.map(|x| x.round() as i16).collect();
+        // The change of each tone under a voice whose bands are `over` decibels over the limit.
+        let change = |over: [f64; 2], mix: Mix| {
+            let bed = bed(vec![stem(&values, 0.0, 0.0)], mix);
+            let limit = BAND_UNDER_VOICE - UNDER_VOICE;
+            let [mids, highs] = [0, 1].map(|band| bed.bands[band] + limit + over[band]);
+            let levels = Levels { loudness: QUIETEST_CUE, mids, highs };
+            let voices = vec![Voice { at: 0, samples: 1, levels }];
+            let chapter = Chapter { voices, ..chapter(at(4.0), 1, 3, vec![]) };
+            let out = bed.chapter(&chapter).unwrap();
+            let base = bed.chapter(&Chapter { voices: vec![], ..chapter }).unwrap();
+            let level = |out: &[f32], hz: f64| {
+                (0..240)
+                    .map(|n| f64::from(out[at(3.0) as usize + n as usize]) * tone(hz, n))
+                    .sum::<f64>()
+            };
+            tones.map(|hz| 20.0 * (level(&out, hz) / level(&base, hz)).log10())
         };
-        assert!((gain(400.0) + 3.0).abs() < 0.01, "400 Hz: {}", gain(400.0));
-        assert!((gain(1000.0) + 0.95).abs() < 0.01, "1 kHz: {}", gain(1000.0));
-        assert!(gain(100.0) > -0.4, "100 Hz: {}", gain(100.0));
-        assert!(gain(4000.0) > -0.1, "4 kHz: {}", gain(4000.0));
+        let louder = Mix { under_voice: UNDER_VOICE - 12.0, ..Mix::DEFAULT };
+        for (over, mix, want) in [
+            ([0.0, 0.0], Mix::DEFAULT, [0.0, 0.0, 0.0]),
+            ([5.0, 20.0], Mix::DEFAULT, [0.0, 0.0, 0.0]),
+            ([-4.0, 0.0], Mix::DEFAULT, [0.0, -4.0, 0.0]),
+            ([0.0, -4.0], Mix::DEFAULT, [0.0, 0.0, -4.0]),
+            ([0.0, -4.0], louder, [0.0, 0.0, -4.0]),
+            ([-40.0, -40.0], Mix::DEFAULT, [0.0, DEEPEST_CUT, DEEPEST_CUT]),
+        ] {
+            let got = change(over, mix);
+            // A tone is not alone in its band, and the edges of a band are not steep.
+            assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 2.0), "{over:?}: {got:?}");
+        }
     }
 
     #[test]
@@ -986,7 +1038,7 @@ mod tests {
         let bed = bed(vec![stem(&values, 0.0, 0.0)], Mix::DEFAULT);
         let out = bed.chapter(&chapter(at(5.0), 1, 3, vec![])).unwrap();
         assert_eq!(out.len() as u32, at(5.0) + at(TAIL));
-        // After the crossfade in, the filtered loop repeats: sample n is sample n + 7, the seam
+        // After the crossfade in, the loop repeats: sample n is sample n + 7, the seam
         // of the loop too.
         for n in at(TAIL) as usize..at(5.0) as usize - 7 {
             assert_eq!(out[n].to_bits(), out[n + 7].to_bits(), "{n}");
@@ -1135,8 +1187,8 @@ mod tests {
 
     #[test]
     fn each_chapter_plays_the_instruments_of_its_place_in_the_arc() {
-        // Four constant stems, each with its own value: the sum names the set that plays. The dip
-        // does not change a constant, and the gain of each stem is the level of the bed.
+        // Four constant stems, each with its own value: the sum names the set that plays. A
+        // constant has no band, and the gain of each stem is the level of the bed.
         const PULSE: i16 = 1;
         const PIANO: i16 = 2;
         const PAD: i16 = 4;
@@ -1200,11 +1252,13 @@ mod tests {
         ];
         let bed = Bed::new(stems.to_vec(), Mix::DEFAULT).unwrap();
         let spans = vec![card(0.1, 0.5), speech(1.0, 3.0), speech(9.0, 9.5)];
-        // The level moves in the chapter: the measured loudness of a cue is in the bits too.
+        // The level moves in the chapter, and the voice is dark: the measured levels of a cue and the gains of the bands are in
+        // the bits too.
         let voices = [(0.1, 3), (1.0, 5), (9.0, 2)].map(|(seconds, part)| {
-            let speech: Vec<f32> =
-                (0..24_000).map(|i| ((i * 7919) % 997) as f32 / 997.0 / part as f32).collect();
-            Voice { at: at(seconds), loudness: loudness(&speech) }
+            let speech: Vec<f32> = (0..24_000)
+                .map(|i| ((i % 240) * (240 - i % 240)) as f32 / 14_400.0 / part as f32)
+                .collect();
+            Voice { at: at(seconds), samples: speech.len() as u32, levels: levels(&speech) }
         });
         let voices = voices.to_vec();
         let bits = |x: &[f32]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
@@ -1217,7 +1271,7 @@ mod tests {
         // A chapter of each set of the arc: 1 of 8 is the pad and the bass, 2 of 8 adds the pulse,
         // and 4 of 8 is all four.
         for (index, want) in
-            [(1, 0x6161_9794_3bb4_91fd), (2, 0x3a8d_7646_18f2_1e09), (4, 0xd7b3_d0dd_7a12_8152)]
+            [(1, 0x5c23_3c93_d838_04cd), (2, 0xf80a_780d_e123_b8de), (4, 0x5b88_d1de_af05_61d2)]
         {
             let voices = voices.clone();
             let chapter = Chapter { voices, ..chapter(at(12.0), index, 8, spans.clone()) };
@@ -1233,7 +1287,7 @@ mod tests {
         let last =
             Chapter { voices: vec![voices[0]], ..chapter(at(3.0), 7, 8, vec![card(0.1, 1.0)]) };
         let hash = hash(&bed.chapter(&last).unwrap());
-        assert_eq!(hash, 0x92ce_d736_9f8a_0e4e, "the last chapter of 8: {hash:#x}");
+        assert_eq!(hash, 0x8fae_2c04_9dac_b0c4, "the last chapter of 8: {hash:#x}");
     }
 
     #[test]
@@ -1283,8 +1337,10 @@ mod tests {
     fn the_level_moves_to_each_cue() {
         // The bed is at 0 dB under the quietest cue. Cues of 0, 3 and 60 LU over it: the third one
         // counts as the loudest cue.
-        let voice =
-            |seconds: f64, over: f64| Voice { at: at(seconds), loudness: QUIETEST_CUE + over };
+        let voice = |seconds: f64, over: f64| {
+            let levels = Levels { loudness: QUIETEST_CUE + over, mids: 0.0, highs: 0.0 };
+            Voice { at: at(seconds), samples: 1, levels }
+        };
         let voices = vec![voice(5.0, 0.0), voice(10.0, 3.0), voice(20.0, 60.0)];
         let bed = flat(-10.0);
         // A move that starts in a move starts at the level of the sample before it.

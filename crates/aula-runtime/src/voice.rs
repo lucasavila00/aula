@@ -14,7 +14,7 @@ use aula_contract::{
     MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
 };
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
+use aula_narration::cue::{CueTime, MEASURES, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
@@ -209,7 +209,7 @@ impl Voice {
     fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
         let sentences: Vec<_> =
             sentences.iter().map(|one| SpeechKey::live(self.language, one)).collect();
-        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause))
+        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause, MEASURES))
     }
 
     /// The measured cue in the file `path`, or `None` when it is not there.

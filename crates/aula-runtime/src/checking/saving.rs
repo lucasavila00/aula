@@ -260,6 +260,8 @@ fn spoken(timeline: &SceneTimeline, cues: &[MeasuredCue]) -> Vec<SpokenCue> {
             .collect(),
         gap: cue.gap,
         loudness: cue.loudness,
+        mids: cue.mids,
+        highs: cue.highs,
         sentences: cue.speech.clone(),
     };
     cues.iter().zip(places).map(cue).collect()

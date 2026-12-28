@@ -145,7 +145,9 @@ fn sentence() -> u64 {
 /// The final sound of a chapter with music and speech.
 fn mix(minutes: u32) -> u64 {
     let track = music::track("major-125").expect("a track");
-    let stem = |_: &_| (0..20 * music::RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect();
+    let stem = |_: &_| {
+        (0..20 * music::RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect::<Arc<[i16]>>()
+    };
     let stems = track.instruments.iter().map(stem).collect();
     let bed = Bed::of(track.id, stems, Mix::DEFAULT, &Ducks::DEFAULT).expect("a bed");
     let length = minutes * MINUTE;
