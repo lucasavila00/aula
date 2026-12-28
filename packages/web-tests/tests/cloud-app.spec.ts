@@ -17,6 +17,7 @@ import type {
   CodeProps,
   CommitsProps,
   DownloadsProps,
+  ErrorProps,
   HistoryProps,
   IssuesProps,
   NarrationUrlsProps,
@@ -77,6 +78,8 @@ const {
   codeTreeWriter,
   commitsFrom,
   downloadsPlain,
+  errorConflict,
+  errorNotFound,
   historyTypicalWriter,
   projectCodeModeOff,
   settingsPrivate,
@@ -95,6 +98,8 @@ const {
   codeTreeWriter: CodeProps;
   commitsFrom: (start: number) => CommitsProps;
   downloadsPlain: DownloadsProps;
+  errorConflict: ErrorProps;
+  errorNotFound: ErrorProps;
   historyTypicalWriter: HistoryProps;
   settingsPrivate: ProjectSettingsProps;
   projectCodeModeOff: ProjectProps;
@@ -168,6 +173,9 @@ interface Shown {
   /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
   once?: (() => { prop: string; key: string }) | null | undefined;
   url?: string | null | undefined;
+  /** The status of an answer that the server makes before it compares the version: the error page of a path that does
+   * not exist or of a refusal, and each answer of an action. */
+  status?: number | null | undefined;
 }
 
 /** The server of the web app, with `props` as the page of each path. `log` answers for the log of a run. */
@@ -226,7 +234,7 @@ async function appServer(
         return;
       }
       app.visits.push(url.pathname + url.search);
-      if (visit !== app.version) {
+      if (shown.status == null && visit !== app.version) {
         response.writeHead(409, { "X-Inertia-Location": url.href });
         response.end();
         return;
@@ -237,7 +245,11 @@ async function appServer(
         page.props = Object.fromEntries(
           Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
         );
-      response.writeHead(200, { "Content-Type": "application/json", "X-Inertia": "true", Vary: "X-Inertia" });
+      response.writeHead(shown.status ?? 200, {
+        "Content-Type": "application/json",
+        "X-Inertia": "true",
+        Vary: "X-Inertia",
+      });
       response.end(JSON.stringify(page));
     });
     return true;
@@ -762,6 +774,73 @@ test("a person stops a run on its page, and Retry opens the new run", async ({ p
   await expect(page.getByRole("heading", { level: 1, name: "Run 458" })).toBeVisible();
   await expect(page).toHaveURL(new URL(newPath, server.url).href);
 });
+
+/** The answers that a server makes before it compares the version of the tab, on the page of a run. */
+const FIRST_ANSWERS: Record<string, { answer: (retry: string, home: string) => Record<string, Shown>; posts: number }> =
+  {
+    "the error page of a link": {
+      answer: (_, home) => ({ [home]: { component: "Error", props: () => errorNotFound, status: 404 } }),
+      posts: 0,
+    },
+    "the error page of an action": {
+      answer: (retry) => ({ [retry]: { component: "Error", props: () => errorConflict, url: FILE_PAGE, status: 409 } }),
+      posts: 1,
+    },
+    // The new version has other props for the page.
+    "the page of a form with an error": {
+      answer: (retry) => ({
+        [retry]: { component: "Run", props: () => ({ errors: { run: "no" } }), url: FILE_PAGE, status: 200 },
+      }),
+      posts: 1,
+    },
+    "the error page of a reload in the background": {
+      answer: () => ({ [FILE_PAGE]: { component: "Error", props: () => errorNotFound, status: 404 } }),
+      posts: 0,
+    },
+  };
+
+for (const [name, { answer, posts }] of Object.entries(FIRST_ANSWERS)) {
+  test(`after a deploy, an open tab loads in full when its first answer is ${name}`, async ({ page }) => {
+    const [retry, home] = ["/acme/actions/run/retry", "/acme"];
+    const app: App = { version: "1.0.0", visits: [] };
+    const changed = answer(retry, home);
+    const inBackground = changed[FILE_PAGE] != null;
+    const run: RunProps = { ...RUNNING, run: FILE_RUN };
+    const ended: RunProps = { ...run, run: { ...FILE_RUN, state: "stopped", place: null }, retryable: true };
+    const pages: Record<string, Shown> = {
+      [FILE_PAGE]: { component: "Run", props: () => (inBackground ? run : ended) },
+    };
+    await using server = await appServer(
+      app,
+      pages,
+      () => true,
+      (_, response) => {
+        const log: RunLog = { lines: [], next: 0, until: 0 };
+        response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(log));
+      },
+    );
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    let sent = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST") sent += 1;
+    });
+    const loads = countLoads(page, () => server.url);
+    await page.goto(new URL(FILE_PAGE, server.url).href);
+    await expect(page.getByRole("heading", { level: 1, name: "Run 457" })).toBeVisible();
+    app.version = "1.0.1";
+    Object.assign(pages, changed);
+    if (posts > 0) await page.getByRole("button", { name: "Retry download 123" }).click();
+    else if (!inBackground)
+      await page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true }).click();
+    await expect.poll(loads).toBe(2);
+    await expect.poll(() => page.locator('script[data-page="app"]').textContent()).toContain('"version":"1.0.1"');
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(posts > 0 ? "Stopped Run 457" : "Error 404");
+    await expect(page).toHaveURL(new URL(posts > 0 || inBackground ? FILE_PAGE : home, server.url).href);
+    // The tab has the new version now: nothing loads in full again.
+    expect([loads(), sent, errors]).toEqual([2, posts, []]);
+  });
+}
 
 /** A line of the log of a run. Null: the step starts. */
 const line = (at: number, text: string | null | undefined) => ({ at, step: "check", text, level: null });

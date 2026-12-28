@@ -1,10 +1,9 @@
 // The web app in the browser: Inertia shows the component of each page that the server sends,
 // with its props. `resolve` of aula-inertia checks the props with the parser of the page in
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
-// the next visit of an open tab gets 409 from the server (the version of its web app is old) and
-// loads the page in full. A missing chunk and a message of the player make such a visit (ADR 43).
+// the first page that an open tab gets from the server loads in full (new-version.ts, ADR 43).
 import { Capabilities } from "@beff/diy";
-import { createInertiaApp, router } from "@inertiajs/react";
+import { createInertiaApp, http, router } from "@inertiajs/react";
 import { inertia, resolve } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
@@ -12,7 +11,7 @@ import { appearance } from "./appearance.ts";
 import { calendar } from "./calendar.ts";
 import type { CloudAppCapability } from "./capabilities.ts";
 import { missingChunks } from "./missing-chunks.ts";
-import { versionCheck } from "./new-version.ts";
+import { keepVersion, versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
@@ -94,6 +93,10 @@ void createInertiaApp({
   title: (title) => (title === "" ? "aula-cloud" : title),
   resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {
+    // The document names the files of its own version, so its version is that of the code of this tab.
+    keepVersion(http, props.initialPage.version, (url) => {
+      window.location.assign(url);
+    });
     root.show(<App {...props} />);
   },
 });
