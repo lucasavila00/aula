@@ -21,6 +21,8 @@ export interface Cloud extends TestServer {
   together: number;
   /** It answers a request for speech only after this promise. */
   speaks: Promise<void>;
+  /** It gives the files of aula's CDN whose path has this text only after a request for speech. */
+  late: string | null | undefined;
   /** The number of the requests for speech that `taken` did not give yet. */
   spoken(): number;
   /** The requests that it got, sorted: the order of parallel downloads is not fixed. */
@@ -48,6 +50,7 @@ export async function startCloud(): Promise<Cloud> {
   let requests: string[] = [];
   let spoken = 0;
   const all = Promise.withResolvers<void>();
+  const asked = Promise.withResolvers<void>();
   const answer = async (request: http.IncomingMessage, response: http.ServerResponse): Promise<void> => {
     // A request to a proxy has the whole URL.
     const url = (request.url ?? "").replace(/^http:\/\/[^/]+/, "");
@@ -58,6 +61,7 @@ export async function startCloud(): Promise<Cloud> {
     const at = url.replace(SECRET, "");
     if (at === "/voices") return void response.end(serverVoices());
     if (at === "/speech") {
+      asked.resolve();
       await state.speaks;
       spoken += 1;
       if (spoken >= state.together) all.resolve();
@@ -72,6 +76,7 @@ export async function startCloud(): Promise<Cloud> {
     }
     const sha256 = files.get(url);
     if (sha256 == null) return void response.writeHead(404).end();
+    if (state.late != null && url.includes(state.late)) await asked.promise;
     const bytes = Uint8Array.from(await hostedFile({ sha256 }));
     if (state.mode === "wrong") bytes[0] = 255 - (bytes[0] ?? 0);
     response.end(bytes);
@@ -83,6 +88,7 @@ export async function startCloud(): Promise<Cloud> {
     answers: [],
     together: 0,
     speaks: Promise.resolve(),
+    late: null,
     spoken: () => requests.filter((request) => request.includes("/speech application/json")).length,
     taken: () => {
       const taken = requests.toSorted();
