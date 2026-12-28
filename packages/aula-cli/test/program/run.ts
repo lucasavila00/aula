@@ -112,7 +112,11 @@ export async function cachesWith(
   return async (folder) => {
     await fs.mkdir(folder);
     for (const name of await fs.readdir(ASSET_CACHE))
-      if (!["aula-speech", "aula-measured", "aula-check", "aula-draw", "aula-mix"].includes(name))
+      if (
+        !["aula-speech", "aula-measured", "aula-check", "aula-draw", "aula-mix", "aula-render", "aula-sound"].includes(
+          name,
+        )
+      )
         await fs.symlink(path.join(ASSET_CACHE, name), path.join(folder, name));
     return folder;
   };

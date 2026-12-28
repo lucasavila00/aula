@@ -140,7 +140,7 @@ The program ends a run that goes over a limit, with an exit code that is not `0`
 
 ### The asset cache
 
-`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech, the times of the words, and the checks, the drawings and the final sounds of the chapters. The host keeps it between the builds, and reads nothing in it. It can remove a file that nobody used in the last 2 days: aula-cloud [removes the old results](stored-data.md#the-size-of-the-asset-cache). Several builds can use it at the same time: each sentence and each drawing is made one time, and the other builds wait for it. For this, the file system of the folder must have locks (`flock`). When it is lost, the next build makes its files again.
+`AULA_CACHE` is a folder of the host for the files that the program keeps: the CDN files, the speech, the times of the words, the checks, the drawings and the final sounds of the chapters, and the parts of the MP4 files. The host keeps it between the builds, and reads nothing in it. It can remove a file that nobody used in the last 2 days: aula-cloud [removes the old results](stored-data.md#the-size-of-the-asset-cache). Several builds can use it at the same time: each sentence and each drawing is made one time, and the other builds wait for it. For this, the file system of the folder must have locks (`flock`). When it is lost, the next build makes its files again.
 
 ### The player of a version
 
@@ -172,7 +172,8 @@ The host runs the program of the version that built the video. `<video>` is a fo
 | `--fps` | `30` or `60` frames each second | `60` |
 | `--captions` | `track`: a subtitle track. `picture`: in the picture. `off`: none. | `track` |
 
-- The command needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. `ffmpeg` reads only files, and a clip only as MP4, WebM, WAV or MP3. It needs no project, no asset cache and no network.
+- The command needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. `ffmpeg` reads only files, and a clip only as MP4, WebM, WAV or MP3. It needs no project and no network.
+- It keeps the video of each chapter and the sound of the file in [the asset cache](#the-asset-cache). The next export of the same video makes only the parts that changed, and `ffmpeg` copies the others.
 - The exit code is `0` when the file is complete. With another exit code, the host ignores the file, and the error is on stderr.
 - It keeps its work files in `TMPDIR`. A signal that kills it can leave them and its `ffmpeg` processes. So the host stops the process group and removes `TMPDIR`.
 - Its progress is on stdout. The line `drew <n>/<count> frames` has a fixed form, and comes at most each 5 seconds. The other lines are text for a person.

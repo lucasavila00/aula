@@ -1,5 +1,6 @@
 // `aula export-cloud` of the aula program: the MP4 file of a video from the saved files of a build, with no project.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -30,6 +31,24 @@ export default AulaChapter({
     embed\`a test pattern with a tone\`(demo),
     say\`A tone plays.\`,
     embed\`a green picture while a tone plays\`(tone, { image: tonePng }),
+  ],
+});
+`;
+
+/** A short chapter that plays a video. */
+const SHORT_CLIP = `import { AulaChapter, embed, m, paragraph, say, show } from "@beff/aula";
+import demo from "./clips/clips/demo.mp4";
+
+export default AulaChapter({
+  id: "clip",
+  heading: say\`A clip\`,
+  metaphor: "a square",
+  ambientMotion: "off",
+  timeline: () => [
+    paragraph(),
+    say\`A square.\`,
+    show\`a square\`\`25%\`((s) => s.play(m.FadeIn(m.Square()))),
+    embed\`a test pattern with a tone\`(demo),
   ],
 });
 `;
@@ -72,15 +91,17 @@ async function building() {
   const out = at("out");
   const env = { AULA_CACHE: await newCache(at("cache")) };
   const cwd = await projectIn(at("project"), "short");
+  const exportWith = (variables: Readonly<Record<string, string>>, ...options: string[]) =>
+    aula(["export", at("exported/a.mp4"), "--video", SHORT, ...options], {
+      cwd,
+      out: at("exported"),
+      input: "",
+      env: { ...env, ...variables },
+    });
   return {
     at,
-    export: (...options: string[]) =>
-      aula(["export", at("exported/a.mp4"), "--video", SHORT, ...options], {
-        cwd,
-        out: at("exported"),
-        input: "",
-        env,
-      }),
+    export: (...options: string[]) => exportWith({}, ...options),
+    exportWith,
     /** Builds the site of the project, and writes what its page plays in the folder `video`. */
     save: async (...options: string[]): Promise<PlayerVideo> => {
       const done = await aula(["build", path.join(out, "site"), ...options], {
@@ -103,13 +124,13 @@ async function building() {
         if (file.startsWith(mix)) await fs.writeFile(at("video", file.slice(mix.length)), bytes);
       return video;
     },
-    /** Runs `aula export-cloud` in a folder that has no project, with an asset cache that is not there. */
+    /** Runs `aula export-cloud` in a folder that has no project, with an asset cache of its own. */
     exportCloud: (options: readonly string[], variables: Readonly<Record<string, string>>) =>
       aula(["export-cloud", at("video"), path.join(out, "a.mp4"), ...options], {
         cwd: at(),
         out,
         input: "",
-        env: { AULA_CACHE: at("nothing"), ...variables },
+        env: { AULA_CACHE: at("cloud-cache"), ...variables },
       }),
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
@@ -157,6 +178,8 @@ test.each(["track", "picture"])(
     const [clip] = (await fs.readdir(made.at("video"))).filter((name) => name.endsWith(".mp4"));
     const list = `#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n${other}\n#EXT-X-ENDLIST\n`;
     await fs.writeFile(made.at("video", clip ?? ""), list);
+    // The name of a clip has the hash of its content, so aula does not look at a clip whose video it has.
+    await fs.rm(made.at("cloud-cache"), { recursive: true });
     const refused = await made.exportCloud(options, {});
     expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
     expect(refused.stderr).toBe(
@@ -181,8 +204,9 @@ test(
       fix: give one of its voices: aula/george
       "
     `);
-    // An ffmpeg that writes its arguments as its error, and encodes nothing.
-    const script = '#!/bin/sh\nfor arg; do [ "$arg" = -version ] && exit 0; done\necho "$@" >&2\nexit 3\n';
+    // An ffmpeg that writes the arguments of a video as its error, and encodes nothing.
+    const script =
+      '#!/bin/sh\nfor out; do [ "$out" = -version ] && exit 0; done\ncase "$*" in *rawvideo*) echo "$@" >&2; exit 3;; esac\n: > "$out"\n';
     await fs.mkdir(made.at("bin"));
     await fs.writeFile(made.at("bin/ffmpeg"), script, { mode: 0o755 });
     expect(await refused([], { PATH: made.at("bin") })).toMatch(
@@ -199,5 +223,46 @@ test(
       fix: build it with prebuilt sound
       "
     `);
+  },
+);
+
+test(
+  "an export makes only the parts of the file that changed, with their clips, and the last ffmpeg copies",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using made = await building();
+    await fs.cp(path.join(ROOT, "fixtures/embed-clip"), made.at("project/clips"), { recursive: true });
+    await fs.writeFile(made.at("project/a-cup-shrinks.ts"), SHORT_CLIP);
+    const clip = made.at("project/clips/clips/demo.mp4");
+    outputOf("ffmpeg", ["-v", "error", "-i", clip, "-vf", "negate", "-c:a", "copy", made.at("other.mp4")]);
+    // An ffmpeg that writes down its arguments, with the next one on the PATH.
+    const script = `#!/bin/sh\necho "$*" >> "${made.at("calls")}"\nPATH="\${PATH#*:}" exec ffmpeg "$@"\n`;
+    await fs.mkdir(made.at("bin"));
+    await fs.writeFile(made.at("bin/ffmpeg"), script, { mode: 0o755 });
+    const PATH = `${made.at("bin")}:${process.env["PATH"] ?? ""}`;
+    /** Exports the video: how many videos of a chapter and sounds ffmpeg encoded, and the SHA-256 of the file. */
+    const run = async (fps: string, ...options: string[]) => {
+      await fs.writeFile(made.at("calls"), "");
+      const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", fps, ...options);
+      expect([done.code, done.stderr]).toEqual([0, ""]);
+      const calls = (await fs.readFile(made.at("calls"), "utf8")).split("\n");
+      const callsWith = (text: string) => calls.filter((call) => call.includes(text)).length;
+      expect(callsWith("-c:v copy -c:a copy")).toBe(1);
+      const file = createHash("sha256")
+        .update(done.files.get("a.mp4") ?? "")
+        .digest("hex");
+      return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), file };
+    };
+    const first = await run("30");
+    // The title card and the chapter.
+    expect(first).toMatchObject({ videos: 2, sounds: 1 });
+    expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await run("30")).toEqual({ ...first, videos: 0, sounds: 0 });
+    // Another picture in the clip, with the same sound.
+    await fs.copyFile(made.at("other.mp4"), clip);
+    const edited = await run("30");
+    expect(edited).toMatchObject({ videos: 1, sounds: 1 });
+    expect(edited.file).not.toBe(first.file);
   },
 );

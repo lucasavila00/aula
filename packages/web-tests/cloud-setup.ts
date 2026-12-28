@@ -246,6 +246,8 @@ export async function installImages(
       check: { maxGigabytes: 0.5, unusedDays: 30 },
       draw: { maxGigabytes: 5, unusedDays: 30 },
       mix: { maxGigabytes: 5, unusedDays: 30 },
+      render: { maxGigabytes: 5, unusedDays: 30 },
+      sound: { maxGigabytes: 1, unusedDays: 30 },
     },
     speechServerUrl: fakes?.speech,
     limits,

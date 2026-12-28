@@ -139,7 +139,8 @@ use aula_command::{Command, CommandName, Line};
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_runtime::{
-    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, export_cloud, write_player,
+    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
+    write_player,
 };
 use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
@@ -285,7 +286,7 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 /// `max_memory` with its `ffmpeg`.
 fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
-    let Env { cwd, temp, .. } = environment()?;
+    let Env { cwd, temp, home, variables, .. } = environment()?;
     let to_stdout: fn(&str) = |text| {
         // A closed output does not stop the work.
         let _ = print(io::stdout().lock(), text);
@@ -299,7 +300,9 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
     });
     let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(aula_machine::cores()?, aula_machine::memory_within(max_memory)));
-    let with = ExportCloud { files, cwd, temp, kept, ffmpeg, print: to_stdout };
+    let cache = asset_cache(&home, &variables);
+    let build_id = aula_daemon_contract::build_id(&daemon::program()?)?;
+    let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
     let made = export_cloud(command, &with);
     match made {
         Ok(()) => Ok(0),

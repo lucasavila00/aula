@@ -261,6 +261,7 @@ Open the picture with your image tool.
 - It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video.
 - It needs `ffmpeg` on the `PATH`.
+- It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
 - `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 720).
 
 A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
@@ -352,6 +353,8 @@ The background process removes old results from the asset cache. It does this wh
 | `aula-check/` | `check` | The check of each chapter, how the voice says each text, and the predicted time of each sentence | 30 | 0.5 |
 | `aula-draw/` | `draw` | The drawing of each chapter | 30 | 5 |
 | `aula-mix/` | `mix` | The final sound of each chapter in each prebuilt voice | 30 | 5 |
+| `aula-render/` | `render` | The video of each chapter of an MP4 file | 30 | 5 |
+| `aula-sound/` | `sound` | The sound of each MP4 file | 30 | 1 |
 
 - A file with a use in the last 2 days always stays, also when its folder is too large.
 - The files of `cdn/` always stay. To remove them, delete the folder: the next command downloads what it needs.

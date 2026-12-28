@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::{
-    CHECK_FOLDER, MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
+    MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
 };
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
@@ -27,7 +27,7 @@ use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
 use cached_dag::{Claim, claim, in_order, kept_file};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use crate::chapters::Failed;
@@ -36,7 +36,6 @@ use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
-use crate::kept_answer::Build;
 use crate::mp4::{Ffmpeg, Progress};
 use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::outside::First;
@@ -210,12 +209,6 @@ impl Voice {
         kept_file(&self.cache.join(SPEECH_FOLDER), &SpeechKey::live(self.language, sentence))
     }
 
-    /// The file of a part of a script, whose key is `part` ([`VideoText::part_key`]), or of the time of a sentence. The program
-    /// has the build `build`.
-    pub fn check_file(&self, build: Build<'_>, key: impl Serialize) -> PathBuf {
-        kept_file(&self.cache.join(CHECK_FOLDER), &(build, self.language, key))
-    }
-
     /// The file of the measured cue of `sentences` with `pause` seconds between them.
     fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
         let sentences: Vec<_> =
@@ -318,7 +311,9 @@ impl Narrator {
         let first = First::of(state);
         let context = Context {
             files: Arc::clone(&state.files),
-            ffmpeg: Ffmpeg { command: state.host.ffmpeg(), stop: Arc::clone(&state.programs.0) },
+            cache: voice.cache.clone(),
+            build_id: isolate.build_id.clone(),
+            ffmpeg: Ffmpeg::new(state.host.ffmpeg(), Arc::clone(&state.programs.0)),
             progress: Progress::new(Arc::new(move |line, working| tell(&first, line, working))),
             of_project: Some(OfProject { project, voice: Arc::clone(&voice), isolate }),
         };

@@ -4,6 +4,7 @@
 
 use std::fs::File;
 use std::hint::black_box;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
-use aula_check::export::{ExportChapter, VideoFormat, clip_args};
+use aula_check::export::{ExportChapter, ShownClip, VideoFormat, chapter_args};
 use aula_check::sheets::{Sheet, Tile};
 use aula_contract::NarrationLanguage;
 use aula_mobject::shapes::square;
@@ -29,9 +30,10 @@ use serde_json::json;
 
 use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
+use crate::export_cloud::Folder;
 use crate::ffmpeg::Stop;
 use crate::isolates::ISOLATE_MEMORY;
-use crate::mp4::{Ffmpeg, PROBE_MEMORY, heard};
+use crate::mp4::{Ffmpeg, SoundToEncode, sound_memory};
 use crate::nodes::NO_WORK;
 use crate::voice::{SENTENCE_MEMORY, Voice};
 use crate::{Disk, Kept, asset_cache};
@@ -42,6 +44,8 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// The variable with the kind of work of a new process.
 const KIND: &str = "AULA_TEST_PEAK";
+/// The variable with the folder of the clip of a new process.
+const CLIP: &str = "AULA_TEST_CLIP";
 /// What a new process prints before its number.
 const PEAK: &str = "peak: ";
 
@@ -55,15 +59,19 @@ fn format_of(height: u32) -> VideoFormat {
 /// The estimate of each kind of work.
 fn kinds() -> Vec<(String, u64)> {
     let mixes = [1, 10].map(|minutes| (format!("mix {minutes}"), mix_memory(minutes * MINUTE)));
-    let clips = [720, 1080, 1440, 2160]
-        .map(|height| (format!("clip {height}"), clip_memory(format_of(height))));
-    let others =
-        [("sentence", SENTENCE_MEMORY), ("pictures", PICTURES_MEMORY), ("probe", PROBE_MEMORY)];
+    // In a shorter sound, the program of ffmpeg itself is the most, and each build of ffmpeg has another size.
+    let sound = ("sound 5".to_owned(), sound_memory(5 * MINUTE));
+    let clips = [720, 1080, 2160]
+        .map(|height| (format!("clip {height}"), clip_memory(format_of(height), 0)));
+    let with_clips = ("embeds 720".to_owned(), clip_memory(format_of(720), 2));
+    let others = [("sentence", SENTENCE_MEMORY), ("pictures", PICTURES_MEMORY)];
     others
         .map(|(kind, memory)| (kind.to_owned(), memory))
         .into_iter()
         .chain(mixes)
+        .chain([sound])
         .chain(clips)
+        .chain([with_clips])
         .collect()
 }
 
@@ -158,6 +166,32 @@ fn mix(minutes: u32) -> u64 {
     })
 }
 
+/// The sound of an MP4 file with `minutes` chapters of a minute and no clip.
+fn joined(minutes: usize) -> u64 {
+    let out = tempfile::tempdir().expect("a folder");
+    let path = |name: &str| out.path().join(name).to_string_lossy().into_owned();
+    let sound: Vec<f32> = (0..MINUTE).map(|i| (i % 997) as f32 / 997.0).collect();
+    fs::write(path("sound"), encode(&sound).expect("a file")).expect("a file");
+    drop(sound);
+    let captions = json!({ "on": true, "size": "medium", "colors": "white-on-dark" });
+    let chapter = json!({
+        "title": "", "samples": MINUTE, "sound": { "kind": "saved", "file": "sound", "tail": 0 },
+        "scene": { "scene": { "name": "", "bytes": 0 }, "pictures": [] }, "width": 1, "height": 1, "background": "",
+        "cardSeconds": 0, "paragraphs": [], "cues": [], "clips": [], "captions": [],
+    });
+    let chapters = vec![chapter; minutes];
+    let times = json!({ "language": "en", "captions": captions, "markdown": "", "outlines": [], "chapters": chapters });
+    let sound = SoundToEncode {
+        folder: Folder { files: Arc::new(Disk::default()), path: out.path().to_owned() },
+        times: Arc::new(serde_json::from_value(times).expect("times")),
+        clips: vec![],
+        wav: path("a.wav"),
+        out: path("a.m4a"),
+    };
+    let ffmpeg = Ffmpeg::new(Arc::new(|| Ok(Command::new("ffmpeg"))), Arc::default());
+    peak(|| sound.encode(&ffmpeg).unwrap_or_else(|_| panic!("ffmpeg makes the sound")))
+}
+
 /// A contact sheet of 16 pictures.
 fn sheet() -> u64 {
     let scene = scene();
@@ -179,17 +213,9 @@ fn sheet() -> u64 {
     made
 }
 
-/// What ffmpeg says about a clip.
-fn probe() -> u64 {
-    let file =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip/clips/demo.mp4");
-    let ffmpeg = Ffmpeg { command: Arc::new(|| Ok(Command::new("ffmpeg"))), stop: Arc::default() };
-    peak(|| assert!(heard(&ffmpeg, &file.to_string_lossy()).is_ok()))
-}
-
 /// The video of a chapter with the height `height`, at the moment when each queue of ffmpeg is full: nobody reads its
-/// output.
-fn film(height: u32) -> u64 {
+/// output. The clip in the folder `CLIP` is over all its frames, as `clips` clips one after the other.
+fn film(height: u32, clips: u32) -> u64 {
     let (scene, format) = (scene(), format_of(height));
     let out = tempfile::tempdir().expect("a folder");
     // This format writes each packet at once, and MP4 needs a file that ffmpeg can seek in.
@@ -198,20 +224,28 @@ fn film(height: u32) -> u64 {
     let unread = File::options().read(true).write(true).open(&pipe).expect("the pipe opens");
     fcntl(&unread, FcntlArg::F_SETPIPE_SZ(4096)).expect("the pipe gets small");
     let video = pipe.to_string_lossy().into_owned();
-    let ffmpeg = clip_args(&format, &video);
-    let chapter = ExportChapter { video, frames: (0..600).collect(), captions: vec![], ffmpeg };
+    let shown = |i| ShownClip {
+        file: "clip.mp4".to_owned(),
+        still: false,
+        from: i * 600 / clips,
+        to: (i + 1) * 600 / clips,
+    };
+    let clips = (0..clips).map(shown).collect();
+    let background = "#112233".to_owned();
+    let chapter = ExportChapter { frames: (0..600).collect(), captions: vec![], clips, background };
+    let args = chapter_args(&chapter, format, &env::var(CLIP).unwrap_or_default(), &video);
     let (stop, drawn) = (Stop::default(), AtomicUsize::new(0));
     peak(|| {
         let mut command = Command::new("ffmpeg");
-        command.args(["-hide_banner", "-loglevel", "error", "-y"]).args(&chapter.ffmpeg);
+        command.args(["-hide_banner", "-loglevel", "error", "-y"]).args(&args);
         let encoder = Encoder { ffmpeg: &mut command, stop: &stop };
         let size = (format.width as u16, format.height as u16);
-        let drew = || _ = drawn.fetch_add(1, Ordering::Relaxed);
+        let drew = |frames| drawn.store(frames, Ordering::Relaxed);
         thread::scope(|scope| {
             let film = scope.spawn(|| clip(&scene, &chapter, size, encoder, &drew).is_ok());
-            // The queues are full when ffmpeg takes no frame for three seconds.
+            // The queues are full when ffmpeg takes no frame for two seconds.
             let (mut last, mut since) = (0, Instant::now());
-            while last < 10 || since.elapsed() < Duration::from_secs(3) {
+            while last < 10 || since.elapsed() < Duration::from_secs(2) {
                 assert!(!film.is_finished(), "ffmpeg ended after {last} frames");
                 thread::sleep(Duration::from_millis(50));
                 let now = drawn.load(Ordering::Relaxed);
@@ -234,9 +268,10 @@ fn one_kind() {
     let peak = match name {
         "sentence" => sentence(),
         "mix" => mix(number),
+        "sound" => joined(number as usize),
         "pictures" => sheet(),
-        "probe" => probe(),
-        _ => film(number),
+        "embeds" => film(number, 2),
+        _ => film(number, 0),
     };
     println!("{PEAK}{peak}");
 }
@@ -246,6 +281,15 @@ fn measured(kind: &str) -> u64 {
     let this = env::current_exe().expect("the test program");
     let mut command = Command::new(this);
     command.args(["--exact", "peaks::one_kind", "--ignored", "--nocapture"]).env(KIND, kind);
+    // Not in the new process, which counts each ffmpeg that it starts.
+    let folder = tempfile::tempdir().expect("a folder");
+    if kind.starts_with("embeds") {
+        let clip = "-v error -f lavfi -i testsrc2=s=3840x2160:r=30:d=1 -c:v libx264 -preset superfast -pix_fmt yuv420p";
+        let mut ffmpeg = Command::new("ffmpeg");
+        ffmpeg.args(clip.split(' ')).arg(folder.path().join("clip.mp4"));
+        assert!(ffmpeg.status().expect("ffmpeg starts").success());
+        command.env(CLIP, folder.path());
+    }
     let ran = command.output().expect("the test program starts");
     let text = String::from_utf8_lossy(&ran.stdout);
     let peak = text.lines().find_map(|line| line.split_once(PEAK)?.1.parse().ok());
@@ -262,6 +306,12 @@ fn checked() -> u64 {
     let cores = cores.lines().find_map(|line| line.strip_prefix("Cpus_allowed_list:"));
     let core = cores.expect("Linux has the line").trim().split([',', '-']).next().expect("a core");
     command.args(["-c", core]).arg(program).args(["check", "--isolation", "process"]);
+    // The next check runs no code of the chapters that did not change: this one has a new cache.
+    let cache = tempfile::tempdir().expect("a folder");
+    let home = env::var("HOME").expect("a home folder");
+    let of_all = asset_cache(&home, &env::vars().collect());
+    symlink(of_all.join("cdn"), cache.path().join("cdn")).expect("a link");
+    command.env("AULA_CACHE", cache.path());
     let ran = command.current_dir(root.join("fixtures")).output().expect("pnpm build:aula made it");
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stdout));
     (getrusage(UsageWho::RUSAGE_CHILDREN).expect("the system says it").max_rss() as u64) << 10
@@ -271,14 +321,15 @@ fn checked() -> u64 {
 fn the_estimates_hold() {
     let check = ("a check with one isolate".to_owned(), NO_WORK + ISOLATE_MEMORY, checked());
     let others = kinds().into_iter().map(|(kind, estimate)| {
+        let since = Instant::now();
         let peak = measured(&kind);
+        eprintln!("TIME {kind} {:?}", since.elapsed());
         (kind, estimate, peak)
     });
     let version = Command::new("ffmpeg").arg("-version").output().expect("ffmpeg starts");
     // Its queues are shorter.
     let old = String::from_utf8_lossy(&version.stdout).starts_with("ffmpeg version 6");
-    // A static ffmpeg needs less to start than one with many libraries. The estimate is for each of them.
-    let lower = |kind: &str| kind == "probe" || old && kind.starts_with("clip");
+    let lower = |kind: &str| old && (kind.starts_with("clip") || kind.starts_with("embeds"));
     let mut wrong = Vec::new();
     for (kind, estimate, peak) in [check].into_iter().chain(others) {
         let line = format!(

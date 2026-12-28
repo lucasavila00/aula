@@ -29,7 +29,7 @@ and the old data stays.
 | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
-| `builds` | `cache/` | The asset cache of all builds: the CDN files, which stay, and the speech of each sentence, its times, and the check, the drawing and the final sound of each chapter, which the server cleans (`docs/contracts/stored-data.md`). |
+| `builds` | `cache/` | The asset cache of all builds: the CDN files, which stay, and the speech of each sentence, its times, and the check, the drawing and the final sound of each chapter, and the parts of the MP4 files, which the server cleans (`docs/contracts/stored-data.md`). |
 | `builds` | `sounds/<hash>.wav` | The sound of each sentence of the speech server: with a provider that you pay, this is what costs money. |
 | `builds` | `programs/aula-<version>/` | The aula program of each version that a project pins, with its TypeScript. |
 | `builds` | `tmp/` | The work folder of each run. |
