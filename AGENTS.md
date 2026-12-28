@@ -2,6 +2,14 @@
 
 This file is for the contributor to aula. [README.md](README.md) has what aula is. The docs for the person who asks for a video are [the website](packages/aula-homepage/docs/). The docs for the agent that makes a video are [`@beff/aula-method`](packages/aula-method): the skills, `METHOD.md`, `RULES.md`, `REVIEW.md` and `reference/`. The core packages never import it. A package or crate README says why it exists and how to work on it. A decision is in an ADR (`docs/adr/`).
 
+## Wall of shame
+
+Ideas that agents proposed again after the owner rejected them. Do not design, build or propose them.
+
+| The bad idea | What we do |
+| --- | --- |
+| A paid voice waits until `aula check` has no errors, so that no speech is wasted. | Speech never waits for the checks, with any voice. Each sentence is stored, and the next build uses it ([ADR 79](docs/adr/79-speech-never-waits-for-the-checks.md)). |
+
 ## Setup
 
 Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later. On Linux, install the C compiler of musl too (`musl-tools` on Debian and Ubuntu): the `aula` program is static. Then:
