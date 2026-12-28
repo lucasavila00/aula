@@ -310,7 +310,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
 
 /// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
 /// paragraphs of `projects/`, with no pause between sentences.
-pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
+pub const CHARS_PER_SECOND: f64 = 17.6;
 
 /// Characters a second of the pt-BR aula-voice on the paragraphs of `fixtures/language-pt-br/`
 /// (#1429): 637 characters over 41.9 s of sound (48.0 s measured, less 4 s of pauses between
@@ -353,6 +353,25 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
         })
         .collect();
     narration(lines, &spoken, ESTIMATE_RATE).expect("an estimate has no word starts")
+}
+
+/// The seconds of the narration of a video, from the script `chapters`: the [`estimate_with`] of each chapter, with 1 second or
+/// more for each sentence.
+pub fn estimate_seconds(chapters: &[Vec<Line>], chars_per_second: f64) -> f64 {
+    let missing = |line: &Line| -> f64 {
+        let words = aula_stage::words(&line.text);
+        let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
+        let sentence = |(&start, end): (&usize, usize)| {
+            let chars = words[start..end].join(" ").chars().count();
+            (1.0 - chars as f64 / chars_per_second).max(0.0)
+        };
+        line.sentences.iter().zip(ends).map(sentence).sum()
+    };
+    let chapter = |lines: &Vec<Line>| {
+        let estimate = estimate_with(lines, chars_per_second);
+        estimate.end_frame as f64 / ESTIMATE_RATE + lines.iter().map(missing).sum::<f64>()
+    };
+    chapters.iter().map(chapter).sum()
 }
 
 #[cfg(test)]
