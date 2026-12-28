@@ -119,8 +119,8 @@ fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
 }
 
 /// The lines of the report of a check run of `videos` (the checked videos, in order) and the
-/// findings of the playlist checks. In a run of more than one video, a clean video prints no line
-/// and the last line gives the totals. A run that is not clean ends with one `next:` line, unless
+/// findings of the playlist checks. A clean video prints no line, and the last count line gives the
+/// totals of the project `label`. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
@@ -128,56 +128,37 @@ pub(crate) fn check_report(
     playlist: &[Diagnostic],
     site: bool,
 ) -> Vec<String> {
-    let project_run = videos.len() > 1;
     let mut seen_fixes = HashSet::new();
     let mut lines: Vec<String> = Vec::new();
-    let (mut errors, mut warnings, mut open_moves, mut notes_count) = (0u32, 0u32, 0u32, 0u32);
-    let mut first_non_clean: Option<String> = None;
+    let mut errors =
+        playlist.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
+    let mut warnings = playlist.len() as u32 - errors;
+    let (mut open_moves, mut notes_count) = (0u32, 0u32);
+    let mut first_non_clean: Option<&str> = None;
     for v in videos {
         let count = notes(v).len() as u32;
-        let clean = v.errors == 0 && v.warnings == 0 && v.open_moves == 0 && count == 0;
+        if v.errors == 0 && v.warnings == 0 && v.open_moves == 0 && count == 0 {
+            continue;
+        }
         errors += v.errors;
         warnings += v.warnings;
         open_moves += v.open_moves;
         notes_count += count;
-        if !clean && first_non_clean.is_none() {
-            first_non_clean = Some(v.name.clone());
-        }
-        if !project_run || !clean {
-            let entries = video_entries(v);
-            lines.extend(report::lines(&entries, Some(&v.name), &mut seen_fixes));
-            lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
-        }
+        first_non_clean.get_or_insert(&v.name);
+        lines.extend(report::lines(&video_entries(v), Some(&v.name), &mut seen_fixes));
+        lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
     }
-    if !playlist.is_empty() {
-        let entries: Vec<Entry> = playlist.iter().map(finding_entry).collect();
-        lines.extend(report::lines(&entries, None, &mut seen_fixes));
-        for d in playlist {
-            match d.severity {
-                Severity::Error => errors += 1,
-                Severity::Warning => warnings += 1,
-            }
-        }
-        if first_non_clean.is_none() {
-            first_non_clean = videos.first().map(|v| v.name.clone());
-        }
-    }
-    if project_run {
-        let counts = counts(errors, warnings, open_moves, notes_count);
-        lines.push(format!("{label}: {}, {counts}", plural(videos.len(), "video", "videos")));
-    }
-    let not_clean = errors > 0 || warnings > 0 || open_moves > 0 || notes_count > 0;
-    if !site && not_clean {
-        let id = first_non_clean
-            .or_else(|| videos.first().map(|v| v.name.clone()))
-            .unwrap_or_else(|| label.to_string());
-        if errors > 0 {
-            lines.push(format!(
-                "next: fix the first error of each file, then run aula check --video {id}"
-            ));
+    let entries: Vec<Entry> = playlist.iter().map(finding_entry).collect();
+    lines.extend(report::lines(&entries, None, &mut seen_fixes));
+    let counts = counts(errors, warnings, open_moves, notes_count);
+    lines.push(format!("{label}: {}, {counts}", plural(videos.len(), "video", "videos")));
+    if !site && (first_non_clean.is_some() || !playlist.is_empty()) {
+        let id = first_non_clean.or(videos.first().map(|v| v.name.as_str())).unwrap_or(label);
+        lines.push(if errors > 0 {
+            format!("next: fix the first error of each file, then run aula check --video {id}")
         } else {
-            lines.push(format!("next: aula timeline --video {id}"));
-        }
+            format!("next: aula timeline --video {id}")
+        });
     }
     lines
 }

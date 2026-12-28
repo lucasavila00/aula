@@ -207,6 +207,6 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
         }
     });
     let made = folder.film(&video, voice, &file, &work, &ffmpeg, &runner, say).await?;
-    print(&format!("{}\n", result_line(&file.out, made.seconds, Some(voice), None)));
+    print(&format!("{}\n", result_line(&file.out, made.seconds, voice, None)));
     Ok(())
 }

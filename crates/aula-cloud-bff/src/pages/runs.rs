@@ -176,8 +176,6 @@ pub async fn at(view: &View, path: &RunPath) -> Result<(Project, ListedRun), Rep
 
 /// The most warnings that the page of a run shows at a time.
 const WARNINGS_OF_PAGE: usize = 10;
-/// The most warnings that the page of a run shows with no groups.
-const FEW_WARNINGS: usize = 5;
 
 /// The page at `cursor` of the group `group` of the warnings `all`.
 fn shown_warnings(
@@ -185,7 +183,7 @@ fn shown_warnings(
     group: usize,
     cursor: Option<&str>,
 ) -> Result<ShownWarnings, String> {
-    let groups = if all.len() > FEW_WARNINGS { summary_of(all) } else { Vec::new() };
+    let groups = summary_of(all);
     let of = groups.get(group);
     if of.is_none() && group > 0 {
         return Err(format!("the run has no group {group} of warnings"));

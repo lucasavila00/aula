@@ -1,10 +1,11 @@
 {
-  "name": "errors",
-  "errors": 8,
-  "warnings": 0,
-  "openMoves": 0,
+  "name": "findings",
+  "errors": 26,
+  "warnings": 4,
+  "openMoves": 1,
   "findings": [
     {
+      "video": "errors",
       "severity": "error",
       "code": "before-first-paragraph",
       "message": "say: called before the first paragraph()",
@@ -19,6 +20,7 @@
       "related": []
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "paragraph-no-say",
       "message": "the paragraph before has no say",
@@ -42,6 +44,7 @@
       ]
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "show-before-say",
       "message": "show: called before the first say of its paragraph",
@@ -56,6 +59,7 @@
       "related": []
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "pronounce-word",
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
@@ -69,6 +73,7 @@
       "related": []
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "pronounce-empty",
       "message": "pronounce: the reading of \"GB\" has no spoken words",
@@ -82,6 +87,7 @@
       "related": []
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "asset-kind",
       "message": "embed: \"errors/shot.png\" is not a clip: MP4 or WebM video, WAV or MP3 sound",
@@ -95,6 +101,7 @@
       "related": []
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "api-error",
       "message": "embed: give an imported file, not the string \"clips/demo.mp4\"",
@@ -109,6 +116,7 @@
       "related": []
     },
     {
+      "video": "errors",
       "severity": "error",
       "code": "paragraph-no-spoken",
       "message": "paragraph \"...\" has no spoken words",
@@ -120,17 +128,9 @@
       "stack": [],
       "hint": "give the say items words that the narrator can say",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "move-errors",
-  "errors": 9,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "bad-argument",
       "message": "Circle: radius must be a finite number; got the number NaN",
@@ -144,6 +144,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "thrown",
       "message": "the updater broke",
@@ -157,6 +158,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "thrown",
       "message": "thing: no \"colr\"; use color or size",
@@ -179,6 +181,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "api-error",
       "message": "MathTex: part 2, \"\\frac{b}\", does not parse: Missing argument for \\frac",
@@ -193,6 +196,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "api-error",
       "message": "say: called while a move runs",
@@ -207,6 +211,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "asset-path",
       "message": "m.Image: give an imported file, not the string \"pictures/photo.png\"",
@@ -221,6 +226,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "asset-kind",
       "message": "m.Image: \"move-errors/clip.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG",
@@ -235,6 +241,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "asset-file",
       "message": "m.Image: \"move-errors/broken.png\" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
@@ -248,6 +255,7 @@
       "related": []
     },
     {
+      "video": "move-errors",
       "severity": "error",
       "code": "asset-missing",
       "message": "m.Image: no file \"move-errors/gone.png\"",
@@ -260,17 +268,9 @@
       "stack": [],
       "hint": "add the file, or correct the path of its import",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "unloaded",
-  "errors": 1,
-  "warnings": 1,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "unloaded",
       "severity": "warning",
       "code": "fixture-good-ran",
       "message": "the good chapter ran",
@@ -283,6 +283,7 @@
       "related": []
     },
     {
+      "video": "unloaded",
       "severity": "error",
       "code": "type-error",
       "message": "m.Nothing is not a function",
@@ -294,17 +295,9 @@
       "chapter": 2,
       "stack": [],
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "notes",
-  "errors": 1,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "notes",
       "severity": "error",
       "code": "test-missing-glyph",
       "message": "no glyph for 日本: ok 日本",
@@ -315,61 +308,9 @@
       },
       "stack": [],
       "related": []
-    }
-  ],
-  "notes": [
-    {
-      "word": "Vrelkin",
-      "kind": "unknown",
-      "uses": 2,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 10,
-        "col": 5
-      }
     },
     {
-      "word": "sin",
-      "kind": "ambiguous",
-      "reading": "sine",
-      "uses": 1,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 10,
-        "col": 5
-      }
-    },
-    {
-      "word": "GB",
-      "kind": "ambiguous",
-      "reading": "gigabytes",
-      "uses": 1,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 16,
-        "col": 5
-      }
-    },
-    {
-      "word": "Ca2+",
-      "kind": "unread",
-      "reading": "Ca two",
-      "uses": 1,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 16,
-        "col": 5
-      }
-    }
-  ]
-}
-{
-  "name": "ambient-motion",
-  "errors": 1,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
-    {
+      "video": "ambient-motion",
       "severity": "error",
       "code": "chapter-no-ambient-motion",
       "message": "AulaChapter: the chapter has no ambient motion",
@@ -381,17 +322,9 @@
       "stack": [],
       "hint": "give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: \"breathe\", timeline }); see Ambient motion in the Chapters page",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "held-picture",
-  "errors": 0,
-  "warnings": 3,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "held-picture",
       "severity": "warning",
       "code": "test-clock",
       "message": "the chapter speaks 22 words",
@@ -404,6 +337,7 @@
       "related": []
     },
     {
+      "video": "held-picture",
       "severity": "warning",
       "code": "test-clock",
       "message": "20 words in 8 s, word times true, says at 2.5 7.0 10.7",
@@ -416,6 +350,7 @@
       "related": []
     },
     {
+      "video": "held-picture",
       "severity": "warning",
       "code": "test-clock",
       "message": "the move runs 1.1 s, 1.0 s in Manim",
@@ -426,17 +361,9 @@
       },
       "stack": [],
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "voice-language",
-  "errors": 1,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "voice-language",
       "severity": "error",
       "code": "voice-language",
       "message": "AulaVideo: theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
@@ -448,17 +375,9 @@
       "stack": [],
       "hint": "give a voice of en, for example aula/george",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "bad-font",
-  "errors": 1,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "bad-font",
       "severity": "error",
       "code": "font-file",
       "message": "fonts: \"bad-font/notes.ttf\" is not a font file: aula reads TTF and OTF files",
@@ -470,17 +389,9 @@
       "stack": [],
       "hint": "give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "bad-title",
-  "errors": 2,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "bad-title",
       "severity": "error",
       "code": "pronounce-word",
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
@@ -494,6 +405,7 @@
       "related": []
     },
     {
+      "video": "bad-title",
       "severity": "error",
       "code": "pronounce-empty",
       "message": "pronounce: the reading of \"GB\" has no spoken words",
@@ -505,17 +417,9 @@
       "stack": [],
       "hint": "give the words that the narrator must say: { say: \"…\" }",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "bad-lexicon",
-  "errors": 2,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
+    },
     {
+      "video": "bad-lexicon",
       "severity": "error",
       "code": "lexicon-key",
       "message": "lexicon: the key \"two words\" is not one word",
@@ -529,6 +433,7 @@
       "related": []
     },
     {
+      "video": "bad-lexicon",
       "severity": "error",
       "code": "thumbnail-invalid",
       "message": "the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject",
@@ -542,22 +447,54 @@
       "related": []
     }
   ],
-  "notes": []
-}
-{
-  "name": "clean",
-  "errors": 0,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [],
-  "notes": []
-}
-{
-  "name": "open",
-  "errors": 0,
-  "warnings": 0,
-  "openMoves": 1,
-  "findings": [],
-  "notes": []
+  "notes": [
+    {
+      "video": "notes",
+      "word": "Vrelkin",
+      "kind": "unknown",
+      "uses": 2,
+      "place": {
+        "file": "notes/words.ts",
+        "line": 10,
+        "col": 5
+      }
+    },
+    {
+      "video": "notes",
+      "word": "sin",
+      "kind": "ambiguous",
+      "reading": "sine",
+      "uses": 1,
+      "place": {
+        "file": "notes/words.ts",
+        "line": 10,
+        "col": 5
+      }
+    },
+    {
+      "video": "notes",
+      "word": "GB",
+      "kind": "ambiguous",
+      "reading": "gigabytes",
+      "uses": 1,
+      "place": {
+        "file": "notes/words.ts",
+        "line": 16,
+        "col": 5
+      }
+    },
+    {
+      "video": "notes",
+      "word": "Ca2+",
+      "kind": "unread",
+      "reading": "Ca two",
+      "uses": 1,
+      "place": {
+        "file": "notes/words.ts",
+        "line": 16,
+        "col": 5
+      }
+    }
+  ]
 }
 exit 1

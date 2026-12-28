@@ -143,7 +143,7 @@ impl Checking {
         let Made { seconds, srt } =
             folder.film(&player, voice, &file, &work, &ffmpeg, &self.runner, say).await?;
         let music = video.loaded.look.music.as_ref().map(|music| music.track.as_str());
-        let mut lines = vec![result_line(&file.out, seconds, command.narrator.as_deref(), music)];
+        let mut lines = vec![result_line(&file.out, seconds, voice, music)];
         lines.extend(srt);
         Ok(CheckEnd { lines, ok: true })
     }

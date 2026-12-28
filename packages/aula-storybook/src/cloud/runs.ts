@@ -920,8 +920,6 @@ const place = (draft: StoryDraft, at: number): Place => {
 
 /** The most warnings of the page of a run. */
 const PAGE = 10;
-/** The most warnings with no groups. */
-const FEW = 5;
 /** The warnings of a run as the server gives them first: `shown_warnings` of
  * `crates/aula-cloud-bff/src/pages/builds.rs`. */
 const shownWarnings = (all: readonly Finding[]): RunProps["warnings"] => {
@@ -930,7 +928,7 @@ const shownWarnings = (all: readonly Finding[]): RunProps["warnings"] => {
     const key = JSON.stringify([video, rule]);
     counts.set(key, { video, rule, count: (counts.get(key)?.count ?? 0) + 1 });
   }
-  const groups = all.length <= FEW ? [] : [...counts.values()].toSorted((a, b) => b.count - a.count);
+  const groups = [...counts.values()].toSorted((a, b) => b.count - a.count);
   const [first] = groups;
   const items = first == null ? all : all.filter(({ video, rule }) => video === first.video && rule === first.rule);
   return {
