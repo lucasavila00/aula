@@ -10,10 +10,12 @@ import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.
 import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
 import { BranchRef, RunLink, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RunMenu } from "./run-actions.tsx";
+import { type ListSearch, useListSearch } from "./use-list-search.ts";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
 
@@ -269,8 +271,18 @@ export function RunsList({
 }) {
   const scope = address == null ? "all" : "project";
   const hasQueue = queue.runs.length > 0;
-  const ended = <EndedRuns capabilities={capabilities} org={org} address={address} menus={hasQueue} runs={runs} />;
-  if (!hasQueue) return ended;
+  const search = useListSearch("Search runs");
+  const head = <ListHead search={search} />;
+  const ended = (
+    <EndedRuns capabilities={capabilities} org={org} address={address} menus={hasQueue} runs={runs} search={search} />
+  );
+  if (!hasQueue)
+    return (
+      <>
+        {head}
+        {ended}
+      </>
+    );
   const page =
     address == null
       ? cloudApp.href({ to: "/{org}/runs", params: { org } })
@@ -279,6 +291,7 @@ export function RunsList({
   const only = runs.previousCursor == null ? null : ["queue"];
   return (
     <>
+      {head}
       <ReloadPage every="building" key={String(only)} only={only} />
       <section aria-label="Queue" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -322,6 +335,7 @@ function EndedRuns({
   address,
   menus,
   runs,
+  search,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
   readonly org: string;
@@ -329,11 +343,14 @@ function EndedRuns({
   /** Whether the table has the empty column of the menus, so that its columns are those of the queue. */
   readonly menus: boolean;
   readonly runs: RunsProps["runs"];
+  readonly search: ListSearch;
 }) {
   const scope = address == null ? "all" : "project";
   if (runs.items.length === 0) {
     return (
-      <Empty
+      <EmptyList
+        search={search}
+        what="run"
         title="No run ended yet"
         description="A run starts when an agent pushes to a draft or asks for an MP4 file. It shows here when it ends."
       />

@@ -10,7 +10,6 @@ import type { ReactNode } from "react";
 
 import type { CloudDecl } from "./app.ts";
 import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
-import { ArchivedBadge } from "./archived-badge.tsx";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -261,11 +260,6 @@ export function ProjectBox({
             >
               <Marked text={name} found={found} />
             </InertiaLink>
-            {archived != null && (
-              <span className="inline-flex tracking-normal">
-                <ArchivedBadge />
-              </span>
-            )}
           </h2>
           <ProjectLines
             text={empty ? NOTHING_PUBLISHED : null}

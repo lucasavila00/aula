@@ -135,10 +135,10 @@ const showTab =
 const showComments: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole("tab", { name: /^Comments/ }));
 };
-/** Shows the tab Comments, with the closed ones. */
+/** Shows the tab Comments, and chooses the closed ones. */
 const showClosed: NonNullable<Story["play"]> = async (context) => {
   await showComments(context);
-  await context.userEvent.click(context.canvas.getByRole("button", { name: /^Show \d+ closed$/ }));
+  await context.userEvent.click(context.canvas.getByRole("tab", { name: /^Closed/ }));
 };
 /** The "…" button of a comment. */
 const OF_COMMENT = /^More about the comment of /;

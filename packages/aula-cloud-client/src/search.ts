@@ -80,6 +80,20 @@ function placesOf(word: string, texts: readonly string[]): ReadonlyMap<string, r
   return places;
 }
 
+/** The words of the text of a search. */
+const wordsOf = (search: string): readonly string[] => [...new Set(plain(search).match(/[\p{L}\p{N}]+/gu) ?? [])];
+
+/** The items of a list that match the search: each word of it is in one of the texts of the item. */
+export function searchList<Item>(
+  items: readonly Item[],
+  textsOf: (item: Item) => readonly string[],
+  search: string,
+): readonly Item[] {
+  const all = [...new Set(items.flatMap(textsOf))];
+  const places = wordsOf(search).map((word) => placesOf(word, all));
+  return items.filter((item) => places.every((ofWord) => textsOf(item).some((text) => ofWord.has(text))));
+}
+
 /** The parts of `text`: those in one of `places`, and those between them. */
 function partsOf(text: string, places: readonly (readonly [number, number])[]): readonly TextPart[] {
   const parts: TextPart[] = [];
@@ -95,7 +109,7 @@ function partsOf(text: string, places: readonly (readonly [number, number])[]): 
 /** What the home page shows of `projects` for the text `search`. Each word of it must be in the name or the address of a
  * project, in the title of a playlist of it, or in the title or the id of a video of that playlist. */
 export function searchProjects(projects: readonly ProjectRow[], search: string): SearchResult {
-  const words = [...new Set(plain(search).match(/[\p{L}\p{N}]+/gu) ?? [])];
+  const words = wordsOf(search);
   const texts = new Set(
     projects.flatMap(({ name, address, playlists }) => [
       name,

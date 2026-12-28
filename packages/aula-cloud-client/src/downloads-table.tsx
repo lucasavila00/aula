@@ -1,6 +1,6 @@
 // The downloads of a project, which are the MP4 files of its videos: the list of the Downloads tab.
 import type { Capabilities } from "@beff/diy";
-import { Empty, LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
+import { LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 
@@ -8,12 +8,14 @@ import { cloudApp } from "./app.ts";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
 import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { downloadPrompt } from "./prompts.ts";
 import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
+import { useListSearch } from "./use-list-search.ts";
 
 type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
 
@@ -193,11 +195,15 @@ export function DownloadsList({
   readonly archived: boolean;
   readonly codeMode: boolean;
 }) {
+  const search = useListSearch("Search downloads");
   return (
     <>
+      <ListHead search={search} />
       {query.download != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
       {downloads.items.length === 0 ? (
-        <Empty
+        <EmptyList
+          search={search}
+          what="download"
           title="No download yet"
           description="To get the MP4 file of a video, select Download on the page of the video, or Download video in its menu."
         />

@@ -2,13 +2,13 @@
 // of the draft has it below the video. The server calls such a comment, with its answers, a thread. What a person writes
 // on a published video is an issue: issues.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, DropdownMenu, Empty, LayerCard } from "@cloudflare/kumo";
-import { usePage } from "@inertiajs/react";
+import { Badge, Button, DropdownMenu, LayerCard } from "@cloudflare/kumo";
+import { usePage, useRemember } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { ClosedButton, ListHead } from "./closed-issues.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { CommitRef } from "./git-parts.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
@@ -17,6 +17,8 @@ import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
+import { searchList } from "./search.ts";
+import { useListSearch } from "./use-list-search.ts";
 
 /** What a person writes in a thread. */
 type Writing = "answer" | ThreadChange;
@@ -125,7 +127,7 @@ function ThreadMenu({
   );
 }
 
-/** The comments on a draft: the open ones, which stop its publish. A button shows the closed ones, after the others. */
+/** The comments on a draft: the open ones, which stop its publish, or the closed ones. */
 export function DraftComments({
   capabilities,
   codeMode,
@@ -139,28 +141,34 @@ export function DraftComments({
   readonly belowVideo: boolean;
 }) {
   const [starting, setStarting] = useState(false);
-  const [showsClosed, setShowsClosed] = useState(false);
+  const [view, setView] = useRemember<"open" | "closed">("open", "comments");
+  const search = useListSearch("Search comments");
   const start = useRef<HTMLButtonElement>(null);
-  const closedButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLElement>(null);
   const { ask, dialog } = useWriting(
     capabilities,
     { org, address, branch },
-    () => closedButton.current ?? start.current,
+    // The comment went to the other option.
+    () => list.current?.querySelector<HTMLElement>("[aria-selected=true]"),
   );
   const prompt = usePromptDialog(capabilities);
-  const [open, closed] = [threads.filter((thread) => thread.open), threads.filter((thread) => !thread.open)];
-  const shown = [...open.toReversed(), ...(showsClosed ? closed.toReversed() : [])];
+  const found = searchList(
+    threads,
+    ({ messages }) => messages.flatMap(({ text, person }) => [text, person]),
+    search.text,
+  ).toReversed();
+  const [open, closed] = [found.filter((thread) => thread.open), found.filter((thread) => !thread.open)];
+  const shown = view === "open" ? open : closed;
   const row = (thread: Thread) => {
     const [first, ...answers] = thread.messages;
     if (first == null) return null;
-    const mark = thread.archived ? "Archived" : thread.open ? null : "Closed";
     return (
       <li key={thread.id} className={`px-4 py-3 ${ITEM}`}>
         <MessageText
           text={first.text}
           said={first}
           id={codeMode ? thread.id : null}
-          mark={mark == null ? null : <Badge variant="secondary">{mark}</Badge>}
+          mark={thread.archived ? <Badge variant="secondary">Archived</Badge> : null}
           below={
             answers.length === 0 ? null : (
               <ol className={`mt-2 mb-0 flex list-none flex-col gap-3 p-0 text-[14px] ${BELOW}`}>
@@ -201,18 +209,19 @@ export function DraftComments({
   };
   const how = belowVideo ? "press the speech balloon in the controls of the video" : "press New comment";
   return (
-    <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-4">
+    <section ref={list} aria-label="Comments" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
-        name="Comments"
-        count={belowVideo ? open.length : null}
-        closed={
-          <ClosedButton
-            ref={closedButton}
-            count={closed.length}
-            shown={showsClosed}
-            onClick={() => setShowsClosed(!showsClosed)}
-          />
-        }
+        heading={belowVideo ? "Comments" : null}
+        search={search}
+        choice={{
+          name: "Which comments",
+          value: view,
+          options: [
+            { id: "open", word: "Open", count: open.length },
+            { id: "closed", word: "Closed", count: closed.length },
+          ],
+          onChange: setView,
+        }}
       >
         {takesComment && !belowVideo && (
           <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
@@ -221,7 +230,12 @@ export function DraftComments({
         )}
       </ListHead>
       {shown.length === 0 ? (
-        <Empty title="No open comment" {...(takesComment ? { description: `To write one, ${how}.` } : {})} />
+        <EmptyList
+          search={search}
+          what={`${view} comment`}
+          title={`No ${view} comment`}
+          description={takesComment && view === "open" ? `To write one, ${how}.` : null}
+        />
       ) : (
         <LayerCard render={<ul />}>{shown.map(row)}</LayerCard>
       )}
