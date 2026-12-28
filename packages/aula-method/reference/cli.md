@@ -183,7 +183,7 @@ Open the picture with your image tool.
 - [Share](../METHOD.md#share) says when to use this command, and when the MCP tool `export` of aula-cloud makes the file.
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
-- It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The voice part is there only with `--narrator`, and the music part only when the video has a music bed.
+- It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The music part is there only when the video has a music bed.
 - It narrates the video in the run, with the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
 - It speaks the voice of aula of the language ([Voices](./narration.md#voices)). Each other voice needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - `--narrator <voice>` makes the file with this voice and does not change the source, for example `--narrator aula/george`. Ask the person before you use this option: the file then has another voice than the video. A voice that is not there is the error `wrong-argument`.

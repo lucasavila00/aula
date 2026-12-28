@@ -223,6 +223,6 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let file = Mp4 { out: &out, format, captions: command.captions };
     say("reading the saved files");
     let made = folder.film(times, voice, &file, &work, &ffmpeg, &runner, Arc::new(*say)).await?;
-    say(&result_line(&out, made.seconds, Some(voice), None));
+    say(&result_line(&out, made.seconds, voice, None));
     Ok(())
 }
