@@ -6,8 +6,8 @@
 
   // Each person makes their own organizations.
   "canCreateOrgs": true,
-  // The ways to connect an agent that the web app shows, in this order: "claude", "claudeTeam". Set "claudeTeam" after the
-  // owner of the team of Claude added the connector.
+  // The ways to connect an agent: "claude", "claudeTeam". The web app shows them in the order of this list. Set
+  // "claudeTeam" after the owner of the team of Claude added the connector.
   "agentSetups": ["claude"],
 
   "limits": {
