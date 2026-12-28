@@ -180,10 +180,11 @@ impl Check {
     pub fn errors(&mut self) -> Result<Vec<Diagnostic>, String> {
         let project = Arc::clone(&self.project);
         let graph = &project.graph;
-        let files = graph.reach(&project.start, Reach::Types);
+        // V8 has the error of a chapter that does not load, and the other ones go on.
+        let start = project.start.iter().filter(|id| graph.loads(id)).cloned();
+        let files = graph.reach(&start.collect::<Vec<_>>(), Reach::Types);
         let own = files.iter().filter(|id| is_code_file(id.as_str()));
         let own = own.filter(|id| graph.package(id.as_str()).is_none());
-        // V8 has the error of a file that cannot be read.
         let own = own.filter_map(|id| {
             Some((graph.path(id).to_string_lossy().into_owned(), graph.file(id).ok()?))
         });

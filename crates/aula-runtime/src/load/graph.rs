@@ -5,6 +5,7 @@ use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::{self, Display};
 use std::path::{Path, PathBuf};
+use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_diagnostic::{Diagnostic, Location};
@@ -399,6 +400,14 @@ impl Graph {
         let problem =
             problems.find_map(|one| error_of(file.id.as_str(), one).or_else(|| of_types(one)));
         problem.map_or(Ok(&module.code), Err)
+    }
+
+    /// Whether the module `id` and all that it runs load. V8 can find one more error: a name that a module does not export.
+    pub fn loads(&self, id: &FileId) -> bool {
+        let loads = |id: &FileId| {
+            is_asset_file(id.as_str()) || self.file(id).is_ok_and(|file| self.code(&file).is_ok())
+        };
+        self.reach(slice::from_ref(id), Reach::Runs).iter().all(loads)
     }
 
     /// `problem`, the error of a file with no place in it, at the import of `specifier` in the module `importer`.

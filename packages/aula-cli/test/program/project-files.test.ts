@@ -143,7 +143,7 @@ test(
       "one/chapter.ts": 'export { default } from "some-videos/one";\n',
       "two/chapter.ts": chapter('import { size } from "../shared/size.ts";', "m.Square({ sideLength: size })"),
       "shared/names.ts": "",
-      "../size.ts": "export const size = 2;\n",
+      "sizes/two.ts": "export const size = 2;\n",
       "../videos/package.json":
         '{ "name": "some-videos", "type": "module", "exports": { "./one": "./films/first/chapter.ts" } }',
       "../videos/films/first/chapter.ts": chapter(
@@ -152,8 +152,8 @@ test(
       ),
       "../videos/pictures/photo.svg": SVG,
     });
-    // A link in the folder is a file of the folder.
-    await fs.symlink("../../size.ts", written.at("project/shared/size.ts"));
+    // A link to a file of the folder is that file.
+    await fs.symlink("../sizes/two.ts", written.at("project/shared/size.ts"));
     // As a package manager links a package of a workspace: in a folder above the project.
     await fs.mkdir(written.at("node_modules"));
     await fs.symlink("../videos", written.at("node_modules/some-videos"));
