@@ -238,24 +238,44 @@ echo > "$IDS/$$"
 exec sleep 600
 `;
 
-/** Whether the process `id` runs. */
-const runs = (id: string): boolean => spawnSync("kill", ["-0", id]).status === 0;
-
-test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 }, async () => {
-  await using temp = await temporary();
+/** A folder with an ffmpeg that does not end, and a background process of its own: such an ffmpeg keeps its core, and the
+ * commands of the other tests use the cores of their shared process. */
+async function endless() {
+  const temp = await temporary();
   const { at } = temp;
-  await fs.mkdir(at("bin"));
-  await fs.mkdir(at("ids"));
+  for (const folder of ["bin", "ids", "run"]) await fs.mkdir(at(folder), { mode: 0o700 });
   await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
-  const cwd = await projectIn(at("project"), "short");
   const env = {
     AULA_CACHE: await newCache(at("cache")),
     IDS: at("ids"),
     PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
+    XDG_CONFIG_HOME: at("config"),
+    XDG_RUNTIME_DIR: at("run"),
   };
+  /** Runs `aula <args>` in the folder `cwd`. */
+  const run = async (cwd: string, ...args: string[]) => aula(args, { cwd, out: at("out"), input: "", env });
+  return {
+    at,
+    env,
+    run,
+    /** The process ids of the ffmpegs that started. */
+    started: () => fs.readdir(at("ids")),
+    [Symbol.asyncDispose]: async () => {
+      await run(at(), "daemon", "stop");
+      await temp[Symbol.asyncDispose]();
+    },
+  };
+}
+
+/** Whether the process `id` runs. */
+const runs = (id: string): boolean => spawnSync("kill", ["-0", id]).status === 0;
+
+test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 }, async () => {
+  await using made = await endless();
+  const { at, env, started } = made;
+  const cwd = await projectIn(at("project"), "short");
   const { child, ended } = await startAula(["export", at("a.mp4"), "--video", SHORT], { cwd, env, text: "0 notes" });
   // Two encode at the same time on a computer with two cores. With more cores, a third one can come.
-  const started = () => fs.readdir(at("ids"));
   await expect.poll(async () => (await started()).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
   child.kill("SIGINT");
   await ended();
@@ -264,28 +284,11 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
 });
 
 test("an export with no end stops no other command, also when the process uses all its memory", LIMITS, async () => {
-  await using temp = await temporary();
-  const { at } = temp;
-  for (const folder of ["bin", "ids", "run", "config/aula"])
-    await fs.mkdir(at(folder), { recursive: true, mode: 0o700 });
-  await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
+  await using made = await endless();
+  const { at, env, run, started } = made;
+  await fs.mkdir(at("config/aula"), { recursive: true });
   await fs.writeFile(at("config/aula/config.jsonc"), JSON.stringify({ limits: { maxMemoryGigabytes: 1.1 } }));
-  const env = {
-    AULA_CACHE: await newCache(at("cache")),
-    IDS: at("ids"),
-    PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
-    XDG_CONFIG_HOME: at("config"),
-    XDG_RUNTIME_DIR: at("run"),
-  };
-  /** Runs `aula <args>` in the project `other`. */
-  const run = async (...args: string[]) => aula(args, { cwd: at("other"), out: at("out"), input: "", env });
-  await using daemon = {
-    run,
-    [Symbol.asyncDispose]: async () => {
-      await run("daemon", "stop");
-    },
-  };
-  await projectIn(at("other"), "good");
+  const other = await projectIn(at("other"), "good");
   const large = await projectIn(at("large"), "short");
   // The first isolate of the export has the memory until the end.
   await fs.appendFile(
@@ -294,6 +297,6 @@ test("an export with no end stops no other command, also when the process uses a
   );
   const args = ["export", at("a.mp4"), "--video", SHORT, "--resolution", "720"];
   await startAula(args, { cwd: large, env, text: "0 notes" });
-  await expect.poll(() => fs.readdir(at("ids")), { timeout: 5000 }).not.toEqual([]);
-  expect((await daemon.run("check")).code).toBe(0);
+  await expect.poll(started, { timeout: 5000 }).not.toEqual([]);
+  expect((await run(other, "check")).code).toBe(0);
 });
