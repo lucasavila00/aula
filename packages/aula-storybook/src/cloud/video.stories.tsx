@@ -144,6 +144,19 @@ export const ShareOpen: Story = {
   },
 };
 export const ShareOpenPublic: Story = { ...ShareOpen, args: videoOfPublic };
+/** The dialog **Download video**: the prompt, and the two ways to make the file. */
+export const DownloadOpen: Story = {
+  args: videoTypical,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Download video" }));
+  },
+};
+export const DownloadOpenPhone: Story = {
+  ...DownloadOpen,
+  globals: { viewport: { value: "phone375", isRotated: false } },
+};
+/** The prompt has the commit of the video of a draft. */
+export const DownloadOpenOfDraft: Story = { ...DownloadOpen, args: videoOfOpenDraft };
 export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
 /** The last video of its playlist: the bar has no **Next**. */
 export const Last: Story = { args: videoLast, play: paintPlayer };

@@ -4,6 +4,7 @@ import { Button, ClipboardText, LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import type { Share, Visibility } from "./generated/contract.ts";
+import { BAR_BUTTON } from "./top-bar.tsx";
 
 /** Who can open the link. */
 const WHO: Readonly<Record<Visibility, string>> = {
@@ -26,7 +27,11 @@ export function ShareButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" size={large === true ? "lg" : "base"} onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        {...(large === true ? { size: "lg" } : { className: BAR_BUTTON })}
+        onClick={() => setOpen(true)}
+      >
         Share
       </Button>
       <LayerDialog open={open} onOpenChange={setOpen}>

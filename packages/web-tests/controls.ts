@@ -22,21 +22,13 @@ export async function pickSetting(page: Page, rows: readonly (RegExp | string)[]
   await page.keyboard.press("Escape");
 }
 
-/** Checks the voice that speaks the video, as the Info dialog names it: opens Info from the Advanced submenu,
- * waits for the text, and closes it. `frame` is the iframe of the player, when it is in one. */
-export async function expectPlayingVoice(
-  page: Page,
-  text: string,
-  frame?: FrameLocator | null | undefined,
-  timeout?: number | null | undefined,
-): Promise<void> {
+/** Checks the voice of the Narrator row of the settings menu, which it opens and closes. `frame` is the iframe of the player, when it
+ * is in one. */
+export async function expectNarrator(page: Page, name: string, frame?: FrameLocator | null | undefined): Promise<void> {
   const player = frame ?? page;
   await press(player.locator("main .settings-button"), frame);
-  await player.locator("#settings-menu [data-item=advanced]").click();
-  await player.locator("#settings-menu [data-item=info]").click();
-  // Not the dialog of the voices: it stays in the page while it closes, after a pick.
-  const dialog = player.locator(".dialogs [role=dialog]:has(.playing-voice)");
-  await expect(dialog.locator(".playing-voice")).toHaveText(text, timeout == null ? {} : { timeout });
+  const row = player.locator("#settings-menu [data-item=narrator]");
+  await expect(row.locator(".value")).toContainText(name);
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(row).toBeHidden();
 }

@@ -21,6 +21,7 @@ import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
 import { type PageStart, videoOf } from "./page-start.ts";
+import { BUILD_FACTS } from "./build-facts.ts";
 import type { PageIo } from "./capabilities.ts";
 import { getClipUrlMemoized } from "./clip-url.ts";
 import type { Listing } from "aula-engine";
@@ -29,7 +30,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
-import type { Paragraph, Writing } from "aula-engine/contract";
+import type { Paragraph, ShownView, Writing } from "aula-engine/contract";
 import { playerBugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { createPlayer } from "./player.ts";
@@ -43,7 +44,7 @@ import { getVideosMemoized } from "./saved/page-videos.ts";
 import { getVoiceStartedMemoized } from "./voice/start.ts";
 import { stopWorkers } from "./workers/page-workers.ts";
 import { readSettings } from "./settings.ts";
-import { opensPart, setting, shownVoice, type UiState } from "./ui/state.ts";
+import { opensPart, setting, showsMarkdown, shownVoice, type UiState } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type ProjectEffect,
@@ -93,11 +94,6 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings, fullVideo));
   if (typeof fullVideo === "function")
     capabilities.document.querySelector(".aula-link")?.addEventListener("click", fullVideo);
-  // Vite's `appBuild` inlines the version tag and the commit. The bug report names them.
-  const tagEnv = import.meta.env.AULA_BUILD_TAG;
-  const commitEnv = import.meta.env.AULA_COMMIT_SHA;
-  const tag = typeof tagEnv === "string" ? tagEnv : "";
-  const commit = typeof commitEnv === "string" ? commitEnv : "";
   splash.start();
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL, and says if the first video plays (`firstPlays`) and where it starts (`firstAt`). */
@@ -184,10 +180,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         reload: capabilities.page.reload,
         report: () =>
           playerBugReport({
-            tag,
-            commit,
+            build: BUILD_FACTS,
             url: capabilities.document.URL,
-            voice: page.voiceInUse.state ?? "none yet",
+            voice: page.voiceInUse ?? "none yet",
             browser: capabilities.page.userAgent,
             crash: first,
             later,
@@ -293,6 +288,20 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       around.narrated(narrator);
     });
   }
+  /** The place that the page shows. */
+  let shown: Place = { video: null, view: "video" };
+  /** The view of the last message. */
+  let toldView: ShownView | null | undefined;
+  /** Tells the web app the view, when it is a new one. The Markdown is a state of the article, with no URL of its own. */
+  const tellView = (): void => {
+    const { video, view } = shown;
+    if (webApp == null || video == null) return;
+    const now = view === "article" && showsMarkdown(page.ui.store.state, video) ? "markdown" : view;
+    if (now === toldView) return;
+    toldView = now;
+    webApp.viewed(now);
+  };
+  page.ui.store.subscribe(tellView);
   /** The write button: the player pauses and leaves full screen, then the web app or the card gets the place. */
   const write = async (pressed: (at: Paragraph) => void): Promise<void> => {
     const at = player.paragraph();
@@ -342,13 +351,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     if (listedVideos(listing).length === 0) splash.end();
     page.videos(listing);
   }
-  /** The URL is at `place`: the state of the project and the slides follow it. */
+  /** The URL is at `place`: the state of the project, the slides and the web app follow it. */
   const placed = (place: Place): void => {
     send({ type: "url changed", name: place.video, view: place.view });
     getSlidesMemoized(capabilities).placed(place);
+    tellView();
   };
-  /** The place that the page shows. */
-  let shown: Place = { video: null, view: "video" };
   /** The page follows the URL of `router`. */
   const follow = (router: Router): void => {
     const before = shown;
@@ -382,6 +390,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         splash.end();
       },
     },
+    build: BUILD_FACTS,
   });
   const go = (at: Paragraph): void => {
     if (!listed) firstAt = at;

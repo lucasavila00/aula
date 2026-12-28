@@ -26,6 +26,7 @@ import { PAGE_PART } from "../focus.ts";
 import { ARTICLE, ARTICLE_PLACE, ARTICLE_TEXT } from "../layout.ts";
 import type { Shell } from "../shell.ts";
 import { stillKey } from "../stills.ts";
+import { showsMarkdown } from "../ui/state.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
 function Still({
@@ -63,10 +64,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
     }),
     { compare: shallow },
   );
-  const asMarkdown = useSelector(
-    shell.ui.state,
-    ({ article }) => article?.video === video && article?.markdown === true,
-  );
+  const asMarkdown = useSelector(shell.ui.state, (state) => showsMarkdown(state, video));
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
   // same state of the video (`VideoState`), and the chosen video is this one.
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;

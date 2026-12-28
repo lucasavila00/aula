@@ -7,10 +7,17 @@
 // pressed it and where the video paused. In each card, the aula button asks the card to open the page of the full video.
 //
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
-// app, it shows the write button when a person can write on the video, it says where a person pressed it, and it moves to
-// a paragraph when the web app asks for it.
+// app, it shows the write button when a person can write on the video, it says where a person pressed it and which view shows,
+// and it moves to a paragraph when the web app asks for it.
 
-import { type PageMode, type PlayerMessage, readPageMessage, type Paragraph, type Writing } from "aula-engine/contract";
+import {
+  type PageMode,
+  type PlayerMessage,
+  readPageMessage,
+  type Paragraph,
+  type ShownView,
+  type Writing,
+} from "aula-engine/contract";
 
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -75,6 +82,8 @@ export interface WebApp {
   onTakes(take: (what: Writing) => void): void;
   /** Tells the web app the voice of the viewer (`shownVoice` of ui/state.ts). */
   narrated(narrator: string): void;
+  /** Tells the web app the view that shows. */
+  viewed(view: ShownView): void;
   /** Calls `go` with each paragraph that the web app moves to. */
   onGo(go: (at: Paragraph) => void): void;
 }
@@ -115,6 +124,7 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
       if (takes != null) taken(takes);
     },
     narrated: (narrator) => send({ type: "aula-narrator", narrator }),
+    viewed: (view) => send({ type: "aula-view", view }),
     onGo: (move) => {
       go = move;
     },

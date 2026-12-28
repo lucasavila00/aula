@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
-import { expectPlayingVoice, press, twiceSpeed } from "../controls.ts";
+import { PAGE_DATA_ID } from "aula-engine";
+
+import { press, twiceSpeed } from "../controls.ts";
 import { plays } from "../host-page.ts";
 import { siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
@@ -43,7 +45,10 @@ test("videos with an embed clip, an m.Image and a voice of the speech server pla
     await plays(page);
   }
   // fixtures/server-voice names acme/maeve.
-  await expectPlayingVoice(page, "voice George");
+  const { videos }: { videos: Record<string, { voices: { id: string }[] }> } = JSON.parse(
+    (await page.locator(`#${PAGE_DATA_ID}`).textContent()) ?? "null",
+  );
+  expect(videos["server-voice"]?.voices.map(({ id }) => id)).toEqual(["aula/george"]);
   await press(page.getByRole("button", { name: "Settings" }));
   await expect(page.getByRole("menuitem", { name: /^Speed/ })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();

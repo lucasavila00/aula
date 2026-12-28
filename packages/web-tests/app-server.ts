@@ -1,0 +1,118 @@
+// A server of the web app of aula-cloud for the tests: only the Inertia protocol and the files of the web app, with
+// pages that the test gives (cloud-app.spec.ts, video-page.spec.ts). cloud.spec.ts tests the real server.
+import { execFile } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
+import * as consumers from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+import { PAGE_STYLE } from "aula-engine/page-tokens";
+
+import { MODE_SCRIPT } from "../aula-cloud-client/src/appearance.ts";
+import type { Has } from "./hosted-media.ts";
+import { fileHeaders, sendFile, siteServer } from "./site-server.ts";
+
+export const CLIENT = fileURLToPath(new URL("../aula-cloud-client/", import.meta.url));
+
+/** Builds the web app: the server gives its files. */
+export async function buildApp(): Promise<void> {
+  await promisify(execFile)("pnpm", ["--dir", CLIENT, "build"]);
+}
+
+/** The message of a player whose file did not load. */
+export const FILE_MISSING = { type: "aula-file-missing", file: "a.js" };
+
+/** The answer of the server of the web app: the Inertia page of `path`, and what the server is. */
+export interface App {
+  /** The version of the web app on the server now. */
+  version: string;
+  /** The URL (path and query) of each Inertia visit. */
+  visits: string[];
+}
+
+/** The page of a path, for the query and the body of its request. An action answers with the page of another
+ * `url`. */
+export interface Shown {
+  component: string;
+  props: (query: URLSearchParams, body: unknown) => object;
+  /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
+  once?: (() => { prop: string; key: string }) | null | undefined;
+  url?: string | null | undefined;
+}
+
+/** The server of the web app, with `props` as the page of each path. `log` answers for the log of a run. */
+export async function appServer(
+  app: App,
+  pages: Record<string, Shown>,
+  has: Has,
+  log?: ((after: string, response: ServerResponse) => void) | null | undefined,
+) {
+  const manifest: Record<string, { file: string; isEntry?: boolean | null | undefined }> = JSON.parse(
+    readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
+  );
+  const script = Object.values(manifest).find((one) => one.isEntry === true)?.file ?? "";
+  // With no style, the backdrop of a dialog is over the dialog.
+  const style = readdirSync(join(CLIENT, "dist/app")).find((file) => file.endsWith(".css")) ?? "";
+  const answer = (path: string, response: ServerResponse, request: IncomingMessage): boolean => {
+    const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
+    if (log != null && path.endsWith("/log")) {
+      log(url.searchParams.get("after") ?? "", response);
+      return true;
+    }
+    if (path.startsWith("/app/")) {
+      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"));
+      return true;
+    }
+    const html = (content: string): true => {
+      response.writeHead(200, fileHeaders("index.html"));
+      response.end(`<!doctype html><html>${content}</html>`);
+      return true;
+    };
+    // A page that is no player and sends the message of one.
+    if (path === "/other")
+      return html(
+        `<script>parent.postMessage(${JSON.stringify(FILE_MISSING)}, "*"); parent.postMessage("sent", "*")</script>`,
+      );
+    const shown = pages[path];
+    if (shown == null) return false;
+    void consumers.text(request).then((sent) => {
+      const body: unknown = sent === "" ? null : JSON.parse(sent);
+      const props: Record<string, unknown> = { errors: {}, ...shown.props(url.searchParams, body) };
+      const once = shown.once?.();
+      const kept = request.headers["x-inertia-except-once-props"]?.toString().split(",") ?? [];
+      if (once != null && kept.includes(once.key)) delete props[once.prop];
+      const page = {
+        component: shown.component,
+        props,
+        url: shown.url ?? url.pathname + url.search,
+        version: app.version,
+        ...(once == null ? {} : { onceProps: { [once.key]: { prop: once.prop } } }),
+      };
+      const visit = request.headers["x-inertia-version"];
+      if (visit == null) {
+        const data = JSON.stringify(page).replaceAll("<", "\\u003c");
+        html(`<head><meta name="viewport" content="width=device-width, initial-scale=1"><script>${MODE_SCRIPT}</script><style>${PAGE_STYLE}</style><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
+<body><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
+        return;
+      }
+      app.visits.push(url.pathname + url.search);
+      if (visit !== app.version) {
+        response.writeHead(409, { "X-Inertia-Location": url.href });
+        response.end();
+        return;
+      }
+      // A partial reload gets only the props that it asks for, and the errors.
+      const only = request.headers["x-inertia-partial-data"]?.toString().split(",");
+      if (only != null)
+        page.props = Object.fromEntries(
+          Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
+        );
+      response.writeHead(200, { "Content-Type": "application/json", "X-Inertia": "true", Vary: "X-Inertia" });
+      response.end(JSON.stringify(page));
+    });
+    return true;
+  };
+  return siteServer(join(CLIENT, "dist"), answer);
+}

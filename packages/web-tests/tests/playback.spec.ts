@@ -195,7 +195,9 @@ test("an error of the voice during a wait: the error screen shows, with no indic
   const copied: unknown = await page.evaluate(() => Reflect.get(window, "copied"));
   const browser = await page.evaluate(() => navigator.userAgent);
   expect(copied).toContain("## aula bug report");
-  expect(copied).toMatch(/^- aula: aula v\d+\.\d+\.\d+/m);
+  expect(copied).toMatch(/^- aula: \d+\.\d+\.\d+$/m);
+  expect(copied).toMatch(/^- aula-voice: \d+\.\d+\.\d+/m);
+  expect(copied).toMatch(/^- commit: [\da-f]{40}$/m);
   expect(copied).toContain(`- page: ${page.url()}`);
   expect(copied).toMatch(/^- voice: .+/m);
   expect(copied).toContain(`- browser: ${browser}`);

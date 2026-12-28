@@ -1,14 +1,49 @@
 // The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of an issue, and of a thread of a
 // draft.
 import type { Capabilities } from "@beff/diy";
-import { Button, LayerDialog, Text } from "@cloudflare/kumo";
+import { Button, LayerDialog, Table, Text } from "@cloudflare/kumo";
 import { RobotIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { CopyText } from "./copy-text.tsx";
 import { MessageAction } from "./message.tsx";
-import type { PromptText } from "./prompts.ts";
+import type { PromptText, Ways } from "./prompts.ts";
+
+/** The two ways of a prompt, side by side. */
+function WaysTable({ ways: { names, facts } }: { readonly ways: Ways }) {
+  return (
+    <Table layout="fixed">
+      <colgroup>
+        <col className="w-[76px]" />
+        <col />
+        <col />
+      </colgroup>
+      <Table.Header>
+        <Table.Row>
+          <Table.Head />
+          {names.map((name) => (
+            <Table.Head key={name} className="align-bottom">
+              {name}
+            </Table.Head>
+          ))}
+        </Table.Row>
+      </Table.Header>
+      <Table.Body>
+        {facts.map(({ name, values }) => (
+          <Table.Row key={name} className="align-top">
+            <Table.Cell className="text-kumo-subtle">{name}</Table.Cell>
+            {values.map((value) => (
+              <Table.Cell key={value} className="wrap-anywhere">
+                {value}
+              </Table.Cell>
+            ))}
+          </Table.Row>
+        ))}
+      </Table.Body>
+    </Table>
+  );
+}
 
 export function PromptDialog({
   capabilities,
@@ -34,6 +69,7 @@ export function PromptDialog({
             <div className="flex flex-col gap-3">
               <CopyText capabilities={capabilities} text={prompt.text} label="Copy the prompt" />
               {prompt.example != null && <Text variant="secondary">{prompt.example}</Text>}
+              {prompt.ways != null && <WaysTable ways={prompt.ways} />}
               {prompt.options != null && (
                 <div className="text-[14px] leading-5 text-kumo-subtle">
                   <p className="m-0">You can also ask for:</p>

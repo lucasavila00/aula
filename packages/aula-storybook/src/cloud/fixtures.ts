@@ -1171,7 +1171,6 @@ const small = {
 const downloadsOf = (items: readonly DownloadRow[], other: Partial<DownloadsProps>): DownloadsProps => ({
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   query: {},
-  title: null,
   downloads: { items, previousCursor: null, nextCursor: null },
   ...other,
 });
@@ -1216,10 +1215,6 @@ export const downloadsAllStates: DownloadsProps = downloadsOf(
   {},
 );
 export const downloadsPlain = plain(downloadsAllStates);
-export const downloadsOfOneVideo: DownloadsProps = downloadsOf([readyFile], {
-  query: { video: "bond-prices" },
-  title: "Bond prices",
-});
 export const downloadsOne: DownloadsProps = downloadsOf([readyFile], { query: { download: 124 } });
 export const downloadsLongNames: DownloadsProps = downloadsOf(
   [

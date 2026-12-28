@@ -217,6 +217,8 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
           actions.open(card.page);
           return;
         }
+        // Only the full player says its view.
+        if (message.type === "aula-view") return;
         const paragraph = paragraphAt(message.at);
         if (paragraph == null) return;
         if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));

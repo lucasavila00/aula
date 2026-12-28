@@ -378,7 +378,7 @@ The export runs `ffmpeg` in the git + build server. `ffmpeg` reads only files, a
 
 ### A 4K file
 
-aula-cloud exports up to 1080p and 60 fps. Its build server has the power for builds, not for 4K. For a larger file, a person or their agent runs `aula export <file.mp4> --resolution 2160` on another computer, with the source of the project: refer to [Share](../../packages/aula-method/METHOD.md#share).
+aula-cloud exports up to 1080p and 60 fps. Its build server has the power for builds, not for 4K. For a larger file, a person or their agent runs `aula export <file.mp4> --resolution 2160` on another computer, with the source of the project. [Share](../../packages/aula-method/METHOD.md#share) has the rule by which an agent chooses between its computer and aula-cloud, for each size.
 
 A voice of aula-cloud also needs `--speech-server <url>`. An admin makes this [narration URL](../adr/65-two-access-levels.md#a-narration-url) and gives it to the person, or makes the file.
 

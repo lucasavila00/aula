@@ -180,16 +180,16 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       least: text,
     },
     { name: "link up", fg: [".up-link", "color"], bg: ".side", least: text },
-    { name: "Info: voice", fg: [".dialogs .playing-voice", "color"], bg: ".dialogs .playing-voice", least: text },
+    { name: "Info: name", fg: [".build-facts dt", "color"], bg: ".build-facts", least: text },
   ];
   // The Info dialog, for the text in it.
   await press(page.getByRole("button", { name: "Settings" }));
   await page.locator("#settings-menu [data-item=advanced]").click();
   await page.locator("#settings-menu [data-item=info]").click();
-  await expect(page.locator(".dialogs .playing-voice")).toBeVisible();
+  await expect(page.locator(".build-facts")).toBeVisible();
   const found = await contrasts(page, pairs);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".dialogs .playing-voice")).toBeHidden();
+  await expect(page.locator(".build-facts")).toBeHidden();
 
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.

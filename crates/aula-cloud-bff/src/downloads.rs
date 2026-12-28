@@ -168,7 +168,7 @@ impl Server {
         query: &DownloadsQuery,
         cursor: Option<&str>,
     ) -> Result<Result<PageAfter<Download>, String>, Failure> {
-        let (project, video, only) = (project.key(), query.video.as_deref(), query.download);
+        let (project, only) = (project.key(), query.download);
         let after = match asked::<i64>(cursor) {
             Ok(At::First) => None,
             Ok(At::After(run)) => Some(run),
@@ -177,11 +177,9 @@ impl Server {
                 sqlx::query_scalar!(
                     "SELECT runs.id FROM downloads JOIN tasks ON tasks.id = downloads.task
                        JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id)
-                     WHERE project = $1 AND ($2::TEXT IS NULL OR video = $2) AND ($3::BIGINT IS NULL OR tasks.id = $3)
-                       AND runs.id > $4
-                     ORDER BY runs.id LIMIT 1 OFFSET $5",
+                     WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2) AND runs.id > $3
+                     ORDER BY runs.id LIMIT 1 OFFSET $4",
                     project,
-                    video,
                     only,
                     run,
                     i64::try_from(DOWNLOADS_OF_PAGE)?,
@@ -192,11 +190,9 @@ impl Server {
             Err(why) => return Ok(Err(why)),
         };
         let items = downloads!(
-            "WHERE project = $1 AND ($2::TEXT IS NULL OR video = $2) AND ($3::BIGINT IS NULL OR tasks.id = $3)
-               AND ($4::BIGINT IS NULL OR runs.id < $4)
-             ORDER BY runs.id DESC LIMIT $5",
+            "WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2) AND ($3::BIGINT IS NULL OR runs.id < $3)
+             ORDER BY runs.id DESC LIMIT $4",
             project,
-            video,
             only,
             after,
             i64::try_from(DOWNLOADS_OF_PAGE + 1)?,

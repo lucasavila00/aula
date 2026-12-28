@@ -83,6 +83,9 @@ function Up({
   );
 }
 
+/** A button of the bar with a word: a phone needs the space for the way up. */
+export const BAR_BUTTON = "upto640:px-2";
+
 /** A link in the way up with two levels. A long name is cut. */
 const LEVEL =
   "min-w-0 truncate rounded-md px-1.5 leading-9 text-kumo-default no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2";
@@ -161,7 +164,12 @@ function Draft({
   return (
     <div className="flex flex-none items-center gap-2">
       {state}
-      <LinkButton variant="primary" href={draft.href} onClick={(event) => follow(capabilities, event, draft.href)}>
+      <LinkButton
+        variant="primary"
+        className={BAR_BUTTON}
+        href={draft.href}
+        onClick={(event) => follow(capabilities, event, draft.href)}
+      >
         <span>
           Review<span className="upto640:sr-only"> and publish</span>
         </span>
@@ -308,14 +316,14 @@ export function TopBar({
           {next != null && (
             <LinkButton
               variant="secondary"
+              className={BAR_BUTTON}
               href={next.link}
               title={next.title}
               aria-label={`Next: ${next.title}`}
               onClick={(event) => follow(capabilities, event, next.link)}
             >
-              {/* A phone needs the space for the name of the draft. */}
-              <span className={draft == null ? "" : "upto640:sr-only"}>Next</span>
-              <CaretRightIcon aria-hidden="true" className={`-mr-1 size-4 ${draft == null ? "" : "upto640:mr-0"}`} />
+              <span className="upto640:sr-only">Next</span>
+              <CaretRightIcon aria-hidden="true" className="-mr-1 size-4 upto640:mr-0" />
             </LinkButton>
           )}
           {children}
