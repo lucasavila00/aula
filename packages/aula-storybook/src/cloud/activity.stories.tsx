@@ -1,5 +1,6 @@
-// The page Activity of the aula-cloud web app: a page in the middle of the list, no action, and long names. The
-// first page of the list is in the aula-cloud happy path. The buttons to the other pages work.
+// The page Activity of the aula-cloud web app: the actions of all the people, a page in the middle of the list, no
+// action, and long names. The first page of **Mine** is in the aula-cloud happy path. The choice and the buttons to the
+// other pages work.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Activity } from "../../../aula-cloud-client/src/pages.tsx";
@@ -15,10 +16,15 @@ type Story = StoryObj<typeof meta>;
 
 const bag = { capabilities: storyCapabilities };
 
-export const Empty: Story = {
-  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity, ...bag }} />,
+export const Mine: Story = { render: () => <ActivityPage view="mine" from={0} /> };
+export const All: Story = { render: () => <ActivityPage view="all" from={0} /> };
+export const MineEmpty: Story = {
+  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity("mine"), ...bag }} />,
 };
-export const Pages: Story = { render: () => <ActivityPage from={30} /> };
+export const AllEmpty: Story = {
+  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity("all"), ...bag }} />,
+};
+export const Pages: Story = { render: () => <ActivityPage view="all" from={30} /> };
 export const LongNames: Story = {
   render: () => <PageStory component={Activity} name="Activity" props={{ ...longActivity, ...bag }} />,
 };

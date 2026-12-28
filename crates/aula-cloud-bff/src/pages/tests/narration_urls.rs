@@ -44,7 +44,7 @@ impl Install {
 
     /// The texts of the page of the activity of `person`.
     async fn done(&self, person: &str) -> Vec<String> {
-        let (_, props) = self.page_of(person, "/acme/activity").await;
+        let props = self.activity_of(person, "all").await;
         let items = props["activity"]["items"].as_array().unwrap();
         items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
     }
@@ -145,7 +145,7 @@ async fn only_an_admin_makes_lists_and_expires_a_narration_url() {
     .unwrap();
     let stored = stored.join("\n");
     assert!(stored.contains(&format!("{:x}", Sha256::digest(&secret))), "{stored}");
-    let (_, activity) = install.page("/acme/activity").await;
+    let activity = install.activity_of("ana", "all").await;
     for text in [stored, install.urls().await.to_string(), activity.to_string()] {
         assert!(!text.contains(&secret), "{text}");
     }

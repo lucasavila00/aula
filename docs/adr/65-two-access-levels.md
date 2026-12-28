@@ -13,6 +13,7 @@
 ## The check
 
 - The level is read with each request, so a change works at the next one.
+- A page that only an admin has, and its tab, have the tag **Admin**.
 - An action that needs a right takes the proof of the check as a value.
 
 ## A narration URL

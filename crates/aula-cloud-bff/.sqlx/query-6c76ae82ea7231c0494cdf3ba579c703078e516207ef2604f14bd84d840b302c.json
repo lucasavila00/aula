@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same\n                 FROM activity WHERE org = $4 AND ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)\n                   AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')\n                     OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))\n               ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n               runs AS (\n                 SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs\n               ), rows AS (\n                 SELECT MIN(id) AS first, MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run\n               )\n               SELECT first AS \"first!\", at, email, platform, action AS \"action: Json<Action>\", times AS \"times!\"\n               FROM rows JOIN activity USING (id) JOIN people ON people.id = person\n               ORDER BY activity.id DESC LIMIT $2",
+  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same\n                 FROM activity WHERE org = $4 AND ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)\n                   AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')\n                     OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))\n                   AND ($6::TEXT IS NULL OR person = $6)\n               ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n               runs AS (\n                 SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs\n               ), rows AS (\n                 SELECT MIN(id) AS first, MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run\n               )\n               SELECT first AS \"first!\", at, email, platform, action AS \"action: Json<Action>\", times AS \"times!\"\n               FROM rows JOIN activity USING (id) JOIN people ON people.id = person\n               ORDER BY activity.id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -66,7 +66,8 @@
         "Int8",
         "Bool",
         "Text",
-        "Bool"
+        "Bool",
+        "Text"
       ]
     },
     "nullable": [
@@ -78,5 +79,5 @@
       null
     ]
   },
-  "hash": "d97ca8dd3b2e289b8fee9cd426c1c4a36a1929d34622732ccef9365614a07795"
+  "hash": "6c76ae82ea7231c0494cdf3ba579c703078e516207ef2604f14bd84d840b302c"
 }

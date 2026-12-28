@@ -84,7 +84,7 @@ impl Install {
     }
 
     async fn newest_action(&self) -> Value {
-        let (_, props) = self.page("/acme/activity").await;
+        let props = self.activity_of("ana", "all").await;
         props["activity"]["items"][0].clone()
     }
 }

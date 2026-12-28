@@ -47,7 +47,7 @@ export const Commits: Story = {
 export const Runs: Story = {
   args: versionPassed,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Runs" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Runs Code mode" }));
   },
 };
 export const Running: Story = { args: versionRunning };
