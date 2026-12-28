@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
 use tokio::sync::oneshot;
 
+use crate::runner::kept;
 use crate::state::{Action, Needs, On, Ready, State};
-use crate::{Error, Node, TooLarge};
+use crate::{Error, Making, Node, TooLarge};
 
 /// The places and the memory of a process: each node of each run takes them first. So the runs of a process together do no
 /// more at the same time than the computer has cores, and than the limit of the memory lets.
@@ -47,6 +48,8 @@ pub(crate) enum Started<N: Node> {
 /// A node that is given to a worker.
 pub(crate) struct Given<N: Node> {
     pub node: N,
+    /// The lock of the file of its output.
+    pub making: Option<Making>,
     pub waits: AnswerTo<N>,
 }
 
@@ -81,8 +84,8 @@ pub(crate) struct NewWorker<N: Node> {
 /// The nodes that a worker does, one after the other ([`Node::work`]).
 pub struct Worker<N: Node> {
     nodes: mpsc::Receiver<Given<N>>,
-    /// Who waits for the node that runs.
-    open: Cell<Option<AnswerTo<N>>>,
+    /// The lock of the file of the node that runs, and who waits for the node.
+    open: Cell<Option<(Option<Making>, AnswerTo<N>)>>,
 }
 
 impl<N: Node> Queue<N> {
@@ -128,13 +131,14 @@ impl<N: Node> Queue<N> {
         self.waits.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Waits until `node` of the run `run` can start. An error when it never can.
+    /// Waits until `node` of the run `run` can start. An error when it never can. The caller can drop what it gets and start
+    /// nothing. The drop goes from left to right: a new worker with no thread is then gone before the queue looks for a worker.
     pub(crate) async fn enter(
         self: &Arc<Self>,
         run: u64,
         place: N::Place,
         node: &N,
-    ) -> Result<(Entry<N>, Started<N>), TooLarge> {
+    ) -> Result<(Started<N>, Entry<N>), TooLarge> {
         let memory = node.memory();
         self.holds(node.name(), memory)?;
         let needs = if node.in_worker() { Needs::Worker(memory) } else { Needs::Memory(memory) };
@@ -145,11 +149,11 @@ impl<N: Node> Queue<N> {
                 waits.state.ready(Ready { run, layer: node.layer(), place, needs });
             waits.starts.insert(ticket, starts);
             self.tell(waits, actions);
-            Entry { queue: Arc::clone(self), ticket, more: false }
+            Entry { queue: Arc::clone(self), ticket, more: true }
         };
         // The queue has the sender until the start.
         let started = started.await.expect("the queue starts each node");
-        Ok((entry, started))
+        Ok((started, entry))
     }
 
     /// The run `run` ended: each of its workers ends after its node.
@@ -219,8 +223,8 @@ impl<N: Node> NewWorker<N> {
         let ended = catch_unwind(AssertUnwindSafe(|| N::work(&worker, context)));
         drop(memory);
         // Without `next`, the node still waits.
-        let not_taken = || worker.nodes.try_recv().ok().map(|given| given.waits);
-        let Some(AnswerTo { answer, entry }) = worker.open.take().or_else(not_taken) else {
+        let not_taken = || worker.nodes.try_recv().ok().map(|given| (given.making, given.waits));
+        let Some((_, AnswerTo { answer, entry })) = worker.open.take().or_else(not_taken) else {
             return;
         };
         let error = match ended {
@@ -236,17 +240,21 @@ impl<N: Node> NewWorker<N> {
 impl<N: Node> Worker<N> {
     /// Waits for the next node. `None`: the worker must end, because its run ended or because another node needs its memory.
     pub fn next(&self) -> Option<N> {
-        let Given { node, waits } = self.nodes.recv().ok()?;
-        self.open.set(Some(waits));
+        let Given { node, making, waits } = self.nodes.recv().ok()?;
+        self.open.set(Some((making, waits)));
         Some(node)
     }
 
-    /// Gives what the node of the last `next` made. Without `more`, the worker does no other node and must end now.
-    pub fn made(&self, made: Result<N::Output, N::Failed>, more: bool) {
-        if let Some(AnswerTo { answer, mut entry }) = self.open.take() {
-            entry.more = more;
-            // When the run ended, nobody takes it. The drop gives the place back.
-            let _ = answer.send((made, entry));
-        }
+    /// Gives what `node`, that of the last `next`, made. The file of the node keeps it. Without `more`, the worker does no other
+    /// node and must end now.
+    pub fn made(&self, node: &N, made: Result<N::Output, N::Failed>, more: bool) {
+        let Some((making, AnswerTo { answer, mut entry })) = self.open.take() else { return };
+        let made = made.and_then(|output| {
+            let kept = catch_unwind(AssertUnwindSafe(|| kept(output, node, making)));
+            kept.unwrap_or_else(|panic| Err(Error::Panic(panic).into()))
+        });
+        entry.more = more;
+        // When the run ended, nobody takes it. The drop gives the place back.
+        let _ = answer.send((made, entry));
     }
 }

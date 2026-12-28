@@ -78,7 +78,8 @@
 //! fn work(worker: &Worker<Self>, context: &Context) -> Result<(), Failed> {
 //!     let mut interpreter = Interpreter::new(&context.code)?;
 //!     while let Some(node) = worker.next() {
-//!         worker.made(Ok(Output::Text(interpreter.call(node)?)), true);
+//!         let text = interpreter.call(&node)?;
+//!         worker.made(&node, Ok(Output::Text(text)), true);
 //!     }
 //!     Ok(())
 //! }
@@ -143,9 +144,9 @@
 //!     }
 //! }
 //!
-//! fn bytes(output: &Output) -> Result<Vec<u8>, Failed> {
+//! fn bytes(output: &Output) -> Result<Option<Vec<u8>>, Failed> {
 //!     match output {
-//!         Output::Picture(picture) => Ok(picture.to_bytes()),
+//!         Output::Picture(picture) => Ok(Some(picture.to_bytes())),
 //!     }
 //! }
 //!
@@ -171,7 +172,7 @@
 //! | Rule | Why |
 //! | --- | --- |
 //! | The inputs in the name are all that the output comes from, also the version of a model. | Two different outputs must not have one name. |
-//! | An error is never kept. | The next run tries the node again. |
+//! | An error is never kept. For an output that has the errors of the work in it, `bytes` gives `None`. | The next run tries the node again. |
 //! | A command that stops still keeps the output of a node that runs. | The next command does not make it again. |
 //!
 //! ## Work with no place in the queue
@@ -259,8 +260,7 @@ pub trait Node: Sized + Send + 'static {
     /// The nodes of the least layer start first.
     fn layer(&self) -> u8;
 
-    /// Whether a worker does the node, and not a thread of its own. The output of such a node is not kept: it has no
-    /// [`file`](Node::file).
+    /// Whether a worker does the node, and not a thread of its own.
     fn in_worker(&self) -> bool {
         false
     }
@@ -272,12 +272,12 @@ pub trait Node: Sized + Send + 'static {
     /// The file that keeps the output of the node ([`kept_file`]), or `None`.
     fn file(&self, context: &Self::Context) -> Option<PathBuf>;
 
-    /// The bytes of the file of `output`.
+    /// The bytes of the file of `output`. `None`: the output says why the work failed, so no file keeps it.
     ///
     /// # Errors
     ///
     /// No node keeps an output of this kind.
-    fn bytes(output: &Self::Output) -> Result<Vec<u8>, Self::Failed>;
+    fn bytes(output: &Self::Output) -> Result<Option<Vec<u8>>, Self::Failed>;
 
     /// The output that `bytes`, those of the file of the node, have.
     ///
@@ -300,7 +300,8 @@ pub trait Node: Sized + Send + 'static {
     /// The worker cannot go on. It is the error of the node that runs, and the next node gets a new worker.
     fn work(worker: &Worker<Self>, context: &Self::Context) -> Result<(), Self::Failed> {
         while let Some(mut node) = worker.next() {
-            worker.made(node.run(context), true);
+            let made = node.run(context);
+            worker.made(&node, made, true);
         }
         Ok(())
     }

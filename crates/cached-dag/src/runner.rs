@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, spawn_blocking};
 
 use crate::queue::{AnswerTo, Entry, Given, NewWorker, Started};
-use crate::{Claim, Error, LockFiles, Node, Queue, claim};
+use crate::{Claim, Error, LockFiles, Making, Node, Queue, claim};
 
 /// The stack of the thread of a worker: an interpreter uses more of it than other code.
 const STACK: usize = 4 << 20;
@@ -73,66 +73,50 @@ impl<N: Node> Runner<N> {
     /// # Errors
     ///
     /// The node failed or panicked, its memory is more than the budget of the queue, or its file cannot be read or written.
-    pub async fn run(&self, place: N::Place, mut node: N) -> Result<N::Output, N::Failed> {
+    pub async fn run(&self, place: N::Place, node: N) -> Result<N::Output, N::Failed> {
         let enter = || async {
             let entered = self.queue.enter(self.run, place, &node).await;
             entered.map_err(|error| N::Failed::from(Error::TooLarge(error)))
         };
-        if node.in_worker() {
-            let (entry, started) = enter().await?;
-            return self.give(entry, started, node).await;
-        }
-        let Some(file) = node.file(&self.context) else {
-            let (entry, _) = enter().await?;
-            return self.start(entry, move |context| node.run(context)).await;
+        let (making, (started, entry)) = match node.file(&self.context) {
+            None => (None, enter().await?),
+            Some(file) => match claim(&self.files, &file, enter).await? {
+                Claim::Here(bytes) => return node.read(&bytes),
+                // The thread has the lock: it keeps the output also when the run ends before it.
+                Claim::Own(making, entered) => (Some(making), entered),
+            },
         };
-        match claim(&self.files, &file, enter).await? {
-            Claim::Here(bytes) => node.read(&bytes),
-            // The thread has the lock: it keeps the output also when the run ends before it.
-            Claim::Own(making, (entry, _)) => {
-                let work = move |context: &N::Context| {
-                    let bytes = N::bytes(&node.run(context)?)?;
-                    making.keep(&bytes)?;
-                    node.read(&bytes)
-                };
-                self.start(entry, work).await
+        match started {
+            Started::Thread => self.start(entry, node, making).await,
+            Started::Worker { nodes, new } => {
+                let (answer, made) = oneshot::channel();
+                let _ = nodes.send(Given { node, making, waits: AnswerTo { answer, entry } });
+                if let Some(new) = new {
+                    self.start_worker(new);
+                }
+                // The place comes back here, as in `start`.
+                let made = made.await;
+                let (made, _entry) = made.expect("a worker gives the output of each of its nodes");
+                made
             }
         }
     }
 
-    /// Does `work` on a thread of its own, with the place of `entry` until its end.
+    /// Runs `node` on a thread of its own, with the place of `entry` until its end.
     async fn start(
         &self,
         entry: Entry<N>,
-        work: impl FnOnce(&N::Context) -> Result<N::Output, N::Failed> + Send + 'static,
+        mut node: N,
+        making: Option<Making>,
     ) -> Result<N::Output, N::Failed> {
         let context = Arc::clone(&self.context);
+        let run = move || kept(node.run(&context)?, &node, making);
         let made = joined(spawn_blocking(move || {
-            let made = catch_unwind(AssertUnwindSafe(|| work(&context)));
+            let made = catch_unwind(AssertUnwindSafe(run));
             (made.unwrap_or_else(|panic| Err(Error::Panic(panic).into())), entry)
         }));
         // The place comes back here, on the thread of the futures: no node starts between an error and `in_order`.
         let (made, _entry) = made.await.unwrap_or_else(|panic| resume_unwind(panic));
-        made
-    }
-
-    /// Gives `node` to its worker, with the place of `entry` until its end.
-    async fn give(
-        &self,
-        entry: Entry<N>,
-        started: Started<N>,
-        node: N,
-    ) -> Result<N::Output, N::Failed> {
-        let Started::Worker { nodes, new } = started else {
-            unreachable!("the queue gives a worker to a node of a worker")
-        };
-        let (answer, made) = oneshot::channel();
-        let _ = nodes.send(Given { node, waits: AnswerTo { answer, entry } });
-        if let Some(new) = new {
-            self.start_worker(new);
-        }
-        // The place comes back here, as in `start`.
-        let (made, _entry) = made.await.expect("a worker gives the output of each of its nodes");
         made
     }
 
@@ -153,6 +137,19 @@ impl<N: Node> Runner<N> {
         self.queue.end_workers(self.run);
         std::mem::take(&mut *self.threads.lock().unwrap_or_else(PoisonError::into_inner))
     }
+}
+
+/// Writes `output`, that of `node`, to the file of `making`: the output as the file has it, so the first run and the next ones have
+/// the same one. With no `making`, the node has no file.
+pub(crate) fn kept<N: Node>(
+    output: N::Output,
+    node: &N,
+    making: Option<Making>,
+) -> Result<N::Output, N::Failed> {
+    let Some(making) = making else { return Ok(output) };
+    let Some(bytes) = N::bytes(&output)? else { return Ok(output) };
+    making.keep(&bytes)?;
+    node.read(&bytes)
 }
 
 /// Does `works` at the same time: what each one gave, in their order. The error is the first one in that order, so it is the
@@ -247,6 +244,17 @@ mod tests {
     struct Number {
         file: PathBuf,
         work: Does<f64>,
+        in_worker: bool,
+    }
+
+    impl Number {
+        fn new(
+            file: PathBuf,
+            in_worker: bool,
+            work: impl FnOnce() -> Result<f64, String> + Send + 'static,
+        ) -> Self {
+            Self { file, work: Some(Box::new(work)), in_worker }
+        }
     }
 
     impl Node for Number {
@@ -261,14 +269,17 @@ mod tests {
         fn layer(&self) -> u8 {
             0
         }
+        fn in_worker(&self) -> bool {
+            self.in_worker
+        }
         fn memory(&self) -> u64 {
             MB
         }
         fn file(&self, (): &()) -> Option<PathBuf> {
             Some(self.file.clone())
         }
-        fn bytes(output: &f64) -> Result<Vec<u8>, String> {
-            Ok(vec![*output as u8])
+        fn bytes(output: &f64) -> Result<Option<Vec<u8>>, String> {
+            Ok(Some(vec![*output as u8]))
         }
         fn read(&self, bytes: &[u8]) -> Result<f64, String> {
             Ok(bytes[0].into())
@@ -308,7 +319,7 @@ mod tests {
         fn file(&self, _: &bool) -> Option<PathBuf> {
             None
         }
-        fn bytes(_: &usize) -> Result<Vec<u8>, String> {
+        fn bytes(_: &usize) -> Result<Option<Vec<u8>>, String> {
             Err("it is not kept".to_owned())
         }
         fn read(&self, _: &[u8]) -> Result<usize, String> {
@@ -327,7 +338,7 @@ mod tests {
                 if matches!(step, Self::Fail) {
                     return Err("the step".to_owned());
                 }
-                worker.made(Ok(count), !last);
+                worker.made(&step, Ok(count), !last);
                 if last {
                     break;
                 }
@@ -355,7 +366,7 @@ mod tests {
         fn file(&self, (): &()) -> Option<PathBuf> {
             None
         }
-        fn bytes((): &()) -> Result<Vec<u8>, String> {
+        fn bytes((): &()) -> Result<Option<Vec<u8>>, String> {
             Err("it is not kept".to_owned())
         }
         fn read(&self, _: &[u8]) -> Result<(), String> {
@@ -535,33 +546,28 @@ mod tests {
     }
 
     /// Two programs need one output, and the second one has one core. It waits with no place, so its other node runs.
-    #[test]
-    fn a_kept_output_is_made_one_time_and_an_error_is_not_kept() {
+    fn makes_an_output_one_time(in_worker: bool) {
         let folder = tempfile::tempdir().expect("a folder");
         let file = |name: &str| folder.path().join("numbers").join(name);
-        let made_again = || Number {
-            file: file("a"),
-            work: Some(Box::new(|| Err("made two times".to_owned()))),
-        };
+        let made_again = || Number::new(file("a"), in_worker, || Err("made two times".to_owned()));
         let (one, other) = (runner(1), runner(1));
 
-        let fails =
-            Number { file: file("a"), work: Some(Box::new(|| Err("no number".to_owned()))) };
+        let fails = Number::new(file("a"), in_worker, || Err("no number".to_owned()));
         assert_eq!(ends("the error", one.run((), fails)), Err("no number".to_owned()));
+        let before = Number::new(file("before"), in_worker, || Ok(3.0));
+        assert_eq!(ends("the number before", other.run((), before)), Ok(3.0));
 
         let (starts, started) = channel();
         let (ends_first, end) = mpsc::channel();
-        let first = move || {
+        let first = Number::new(file("a"), in_worker, move || {
             let _ = starts.send(());
             end.recv_timeout(MOST).expect("the test ends the first node");
             Ok(1.5)
-        };
-        let first = Number { file: file("a"), work: Some(Box::new(first)) };
+        });
         let second = async {
             started.await.expect("the first node starts");
             let next = async {
-                let next = Number { file: file("b"), work: Some(Box::new(|| Ok(2.0))) };
-                let next = other.run((), next).await;
+                let next = other.run((), Number::new(file("b"), in_worker, || Ok(2.0))).await;
                 ends_first.send(()).expect("the first node waits");
                 next
             };
@@ -572,29 +578,39 @@ mod tests {
         assert_eq!(made, Ok((1.0, (1.0, 2.0))));
         assert_eq!(ends("the kept number", one.run((), made_again())), Ok(1.0));
         assert_eq!(std::fs::read(file("a")).expect("the file"), [1]);
+        for thread in one.end_workers().into_iter().chain(other.end_workers()) {
+            thread.join().expect("the worker ends");
+        }
+    }
+
+    #[test]
+    fn a_kept_output_is_made_one_time_and_an_error_is_not_kept() {
+        makes_an_output_one_time(false);
+        makes_an_output_one_time(true);
     }
 
     #[test]
     fn a_stop_keeps_the_output_of_a_node_that_runs() {
-        let folder = tempfile::tempdir().expect("a folder");
-        let file = folder.path().join("a");
-        let runner = runner(1);
-        let (starts, started) = channel();
-        let (ends_first, end) = mpsc::channel();
-        let made = ends("the number", async {
-            let first = move || {
-                let _ = starts.send(());
-                end.recv_timeout(MOST).expect("the test ends the first node");
-                Ok(1.0)
-            };
-            let first = Number { file: file.clone(), work: Some(Box::new(first)) };
-            let stopped = select(runner.run((), first).boxed_local(), started).await;
-            assert!(matches!(stopped, Either::Right(_)), "the first node does not end");
-            drop(stopped);
-            ends_first.send(()).expect("the first node waits");
-            let again = Number { file, work: Some(Box::new(|| Err("made two times".to_owned()))) };
-            runner.run((), again).await
-        });
-        assert_eq!(made, Ok(1.0));
+        for in_worker in [false, true] {
+            let folder = tempfile::tempdir().expect("a folder");
+            let file = folder.path().join("a");
+            let runner = runner(1);
+            let (starts, started) = channel();
+            let (ends_first, end) = mpsc::channel();
+            let made = ends("the number", async {
+                let first = Number::new(file.clone(), in_worker, move || {
+                    let _ = starts.send(());
+                    end.recv_timeout(MOST).expect("the test ends the first node");
+                    Ok(1.0)
+                });
+                let stopped = select(runner.run((), first).boxed_local(), started).await;
+                assert!(matches!(stopped, Either::Right(_)), "the first node does not end");
+                drop(stopped);
+                ends_first.send(()).expect("the first node waits");
+                let again = Number::new(file, in_worker, || Err("made two times".to_owned()));
+                runner.run((), again).await
+            });
+            assert_eq!(made, Ok(1.0));
+        }
     }
 }
