@@ -3,8 +3,8 @@
 // closes them (`dialog` and `info`); Kumo has the rest: the focus stays in the open dialog, and Escape,
 // the cross and a click beside it ask the state to close it. The dialog of the voices opens with the
 // focus on the current voice, and each dialog gives the focus back to the settings button, which opened
-// it, unless the person moved the focus while the dialog closed. settings.tsx loads this file when the viewer can open a dialog: a page that only plays a video
-// does not download it.
+// it, unless the person moved the focus while the dialog closed. settings.tsx loads this file when the
+// viewer can open a dialog: a page that only plays a video does not download it.
 
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
