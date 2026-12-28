@@ -72,8 +72,8 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/commit/<commit>/videos/<video>`                                        | A video of the latest passed build of a commit                            |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
-| `P/downloads`                                                             | The MP4 files that people asked for. `?video=<video>` shows those of one video, and `?file=<job>` shows that of one [job](stored-data.md#jobs). |
-| `P/downloads/<job>`                                                       | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
+| `P/downloads`                                                             | The MP4 files that people asked for. `?video=<video>` shows those of one video, and `?download=<download>` shows one [download](stored-data.md#downloads). |
+| `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `<org>/activity`                                                               | The actions in all projects.                                              |
@@ -204,7 +204,7 @@ A link id opens only these paths of a site. The site is the one of a published v
 
 ## The link of an MP4 file
 
-An agent gets `<org>/download/<token>` from the MCP tool `export`, and gives it to the person in the chat. The link downloads one MP4 file, with no sign-in.
+An agent gets `<org>/download/<token>` from the MCP tool `download`, and gives it to the person in the chat. The link downloads one MP4 file, with no sign-in.
 
 | Rule | Value |
 | --- | --- |
@@ -215,8 +215,8 @@ An agent gets `<org>/download/<token>` from the MCP tool `export`, and gives it 
 | After its end, or when the file is expired | `410`, and one sentence that says to ask for a new link in the chat |
 | A token that aula-cloud did not sign | `404` |
 
-- The token has the id of the file and the end of the link, and is signed. It opens nothing else. The token of a card opens no MP4 file.
-- The tool gives a new link at each call with the id of the file. It makes no new file.
+- The token has the number of the download and the end of the link, and is signed. It opens nothing else. The token of a card opens no MP4 file.
+- The tool gives a new link at each call with the number of the download. It makes no new file.
 - The link does not say who opens it, so the activity has no row for its downloads.
 
 ## Files for anyone

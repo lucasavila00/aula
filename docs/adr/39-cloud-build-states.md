@@ -1,78 +1,80 @@
-# ADR 39: One function does a job, and the rows are the queue
+# ADR 39: One function does a run, and the rows are the queue
 
 A person can retry each failed commit, and a crash of the server loses no build.
 
-## A job
+[ADR 78](78-a-run-makes-a-build-or-a-download.md) has the words: a build or a download is a task, and a run is one try to make it.
 
-The git + build server runs jobs. A job is one row of the table `jobs` and one function, which runs from the start to the end. A person, an agent and the log of the server name it by its number.
+## A run
 
-- There are two kinds of job: a build, and the export of an MP4 file.
-- `jobs` has what each job has: who asked for it, what it makes, its place, its state, its step, its times, its result and its log. The table of the kind has only the rest: `builds` has the commit and the site, and `exports` has the video and the options of the file.
-- The queue does not know a kind. It gives the job to the code of its kind ([`jobs.rs`](../../crates/aula-cloud-git-build/src/jobs.rs)). The kinds are a list in the code, and there is no plug-in system.
-- A job is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended job never changes.
+A run is one row of the table `runs` and one function, which goes from the start to the end.
 
-## What a person or an agent does with a job
+- `runs` has what each run has: who asked for it, its place, its state, its step, its times, its report and its log. The input and the result are in the table of the task.
+- The queue does not know a kind. It gives the work to the code of the kind ([`tasks.rs`](../../crates/aula-cloud-git-build/src/tasks.rs)). The kinds are one enum, and there is no plug-in system.
+- A run is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended run never changes.
 
-Each of these is one function for all the kinds ([`jobs.rs`](../../crates/aula-cloud-store/src/jobs.rs)). It only writes rows.
+## What a person or an agent does
+
+Each of these is one function for all the kinds, in [`tasks.rs`](../../crates/aula-cloud-store/src/tasks.rs) and [`runs.rs`](../../crates/aula-cloud-store/src/runs.rs). It only writes rows.
 
 | Action | What it does |
 | --- | --- |
-| Ask | Gives the job that already makes the same, or makes a new one. Two equal requests at the same time have one job: the column `makes` says what a job makes, and a unique index lets only one job with that text wait or run. |
-| Retry | Makes a new job that does the work of an ended job again. It works for the newest job that makes the thing, when its result is not there: the job failed, stopped or was refused, or its MP4 file is expired. |
-| Stop | Ends a job that waits or runs. |
-| Restart | Stop and Retry in one transaction. |
-| Move to top | Puts a job that waits before the others. |
+| Ask | Finds the task, or makes it. It starts a run when the task has no run that waits or runs, and a new request needs one. Two equal requests at the same time have one task and one run: the column `key` says what a task is, and it is unique. |
+| Retry | Starts a new run of a task. It works when no run of the task waits or runs, and the result is not there: the last run failed, stopped or was refused, or the MP4 file is expired. |
+| Stop | Ends a run that waits or runs. |
+| Move to top | Puts a run that waits before the others. |
 
-A number is easy to guess. So a job of a project that the person cannot read has the same answer as a job that does not exist.
+There is one way for each thing. To do a run again from its start, stop it and then retry.
+
+A number is easy to guess. So a run or a download of a project that the person cannot read has the same answer as one that does not exist.
 
 ## A build
 
-- A build that does not pass gives no links.
-- A commit gets one build. After it, only Retry makes another one. It runs the function from the start, and makes only the files that are not stored. A build that passed is not made again: its files are in the bucket, and a new video is a new commit.
-- **Publish** copies the result of the passed build of the draft. It runs no build.
+- A build has links when a run of it passed.
+- A commit has one build. A push gives it the first run. After it, only Retry starts another one. A run starts from the beginning, and makes only the files that are not stored. A build with a site gets no more runs: its files are in the bucket, and a new video is a new commit.
+- **Publish** makes no build and no run. The new commit of `main` has the files of the head of the draft (`source` of the version). So the build of that head is the build of the version.
 
-## An export
+## A download
 
 - The program of the version that built the video makes the file (`aula export-cloud`), from the files of the build in the bucket. So it runs no code of the project.
-- Equal requests have one job and one file, also from two commits with the same video. When the job failed, was stopped, or its file is expired, a new request makes a new job, as Retry does.
-- The hourly limit of the builds does not count it.
+- Equal requests have one download and one file, also from two commits with the same video. When the last run did not pass, or the file is expired, a new request starts a new run of the same download.
+- The hourly limit of the builds does not count its runs.
 
-## The first build of a commit
+## The first run of a build
 
 Git has a commit before the database has its build. So the server can stop between the two.
 
-- `copy_from_git` writes the rows of a branch from git, and `follow` then gives the head of a draft its first build.
+- `copy_from_git` writes the rows of a branch from git, and `follow` then asks for the build of the head of a draft.
 - Both can run again and make no second build. They run after a push, in [the check of each minute](46-cloud-server.md#the-check-of-each-minute).
-- One transaction writes a build and all that comes with it.
+- One transaction writes a task, its first run and all that comes with them.
 
 ## The queue
 
-The rows are the queue ([`queue.rs`](../../crates/aula-cloud-git-build/src/queue.rs)). No memory has a job that waits, so it keeps its place when the server stops.
+The rows are the queue ([`queue.rs`](../../crates/aula-cloud-git-build/src/queue.rs)). No memory has a run that waits, so it keeps its place when the server stops.
 
 - First in, first out, for all the kinds together.
-- One task of the server, the queue task, starts a job when fewer than `buildsAtOnce` run.
-- A job stops after 60 minutes.
+- The queue starts a run when fewer than `buildsAtOnce` run.
+- A run stops after 60 minutes.
 
-A task writes to the rows of its job only while the job is `running`. So the first end stays, and after a stop by a person the task writes nothing more.
+The code of a run writes to its rows only while the run is `running`. So the first end stays, and after a stop by a person it writes nothing more.
 
-## A job that the server stopped
+## A run that the server stopped
 
-When the server stops, its jobs end as `stopped`. The same transaction puts one new job with the same work at the top of the queue, for the same person. The new row names the stopped job in `retry_of`.
+When the server stops, its runs end as `stopped`. The same transaction puts one new run of the same task at the top of the queue, for the same person. The column `by_server` marks it.
 
-A step stops at once. The sentences that are complete stay in the volume `builds`, and the next build makes only the others.
+A step stops at once. The sentences that are complete stay in the volume `builds`, and the next run makes only the others.
 
-### A lost job
+### A lost run
 
-One server has the queue ([ADR 46](46-cloud-server.md)). So a job that is `running` and has no task in the memory of this server is lost, for example after a crash. The queue task ends it in the same way.
+One server has the queue ([ADR 46](46-cloud-server.md)). So a run that is `running` and that this server does not know in its memory is lost, for example after a crash. The queue ends it in the same way.
 
-- After a lost job there is one new job at most. So a build that makes the server crash runs two times, and then a person retries.
-- An archived project gets no new job.
+- After a lost run there is one new run at most. So a build that makes the server crash runs two times, and then a person retries.
+- An archived project gets no new run.
 
 ## The stop by a person
 
-Each member of the organization of a project can stop a job that waits or runs.
+Each member of the organization of a project can stop a run that waits or runs.
 
-- A stop is always a kill. **Restart** also puts a new job in the queue, for the person who asks.
-- The agent of a member has the tools `stop` and `retry`. The job shows the person of the agent as the one who stopped it.
+- A stop is always a kill.
+- The agent of a member has the tools `stop` and `retry`. The run shows the person of the agent as the one who stopped it.
 
-`git` and aula each lead a process group. The server kills the group at each end of a job, so no process stays.
+`git` and aula each lead a process group. The server kills the group at each end of a run, so no process stays.
