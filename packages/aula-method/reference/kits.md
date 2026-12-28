@@ -94,21 +94,15 @@ The rules of the method, their default severity, their options and their values 
 | `music-same-seed` | `warn` | — | — | Two videos of the playlist have the same music seed. |
 | `music-same-bed` | `warn` | — | — | Two videos of the playlist with different seeds get the same music bed. |
 | `file-names` | `warn` | `names = {"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}":"kebab-case"}` | — | The name of a file does not have the style of its pattern. |
-| `project-layout` | `warn` | — | — | A module is not in the folder of its video or in `shared/`. |
-| `project-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
 <!-- rules:end -->
 
 ### Rules of the project
 
-Three rules of the method read the project, and not one video:
+The rule `file-names` reads the project, and not one video. It checks the name of each code file: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`. A kit can give a style to other files.
 
-- `file-names` checks the name of each code file: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`. A kit can give a style to other files.
-- `project-layout` checks the place of each module. Refer to [Project layout](cli.md#project-layout).
-- `project-import` checks what each module imports.
+`aula check` runs a rule of the project one time. With `--video <id>`, the rule checks only the files that the themes and that video load. `aula check` does not run it when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
 
-`aula check` runs them one time for the project. With `--video <id>`, they check only the files that the themes and that video load. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
-
-A kit sets the rules in its theme. Each project that uses this theme gets them:
+A kit sets the rule in its theme. Each project that uses this theme gets it:
 
 ```ts
 export default m.mergeTheme(method, {
@@ -122,8 +116,6 @@ export default m.mergeTheme(method, {
         },
       },
     ],
-    "project-layout": "error",
-    "project-import": "off",
   },
 });
 ```
@@ -171,15 +163,7 @@ export const noJpeg: Rule<NoOptions> = {
 };
 ```
 
-| Field of `ProjectFacts` | Meaning |
-| --- | --- |
-| `themes` | The path of each theme module: that of the project, then those of its playlists. |
-| `files` | Each file, a `ProjectFile`: `{ path, place }`. With `--video <id>`, only the files of `modules`. |
-| `modules` | Each module that a theme or a video loads, a `ProjectModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
-| `videos` | Each video, a `ProjectVideo`: `{ id, theme, thumbnail, chapters }`: its modules in `aula.json`. `theme`, `thumbnail` and each chapter are a `ProjectModule`. `theme` is `null` when the video has none. |
-| `imports` | Each `import` statement between two modules of the project, a `ProjectImport`: `{ from, to, place }`. |
-
-Each path starts at the folder of `aula.json`. A module of a package, or out of this folder, is in none of these fields.
+`ProjectFacts` has one field, `files`: each file of the project, a `ProjectFile`: `{ path, place }`. `path` starts at the folder of `aula.json`. With `--video <id>`, only the files that the themes and that video load are here.
 
 ### Check the sources
 

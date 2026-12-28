@@ -1,7 +1,7 @@
 //! Prints the types of the check as TypeScript. The build of the TypeScript packages
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/check.ts` of packages/aula-engine.
 
-use aula_check::modules::ProjectFacts;
+use aula_check::project::ProjectFacts;
 use aula_check::sheets::PreviewDrawn;
 use aula_check::steps::{
     ListedVideo, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn, ThumbnailDrawn,

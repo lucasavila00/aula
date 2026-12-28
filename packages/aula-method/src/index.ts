@@ -20,7 +20,7 @@ export {
 export { unlitText } from "./rules/light.ts";
 export { fastChapter, heavyObject, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
-export { fileNames, type FileNamesOptions, type NameStyle, projectImport, projectLayout } from "./rules/project.ts";
+export { fileNames, type FileNamesOptions, type NameStyle } from "./rules/project.ts";
 export { musicSameBed, musicSameSeed } from "./rules/playlist.ts";
 export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";
 export { method } from "./base.ts";

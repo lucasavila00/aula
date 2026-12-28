@@ -7,7 +7,7 @@ use aula_stage::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::modules::ProjectFacts;
+use crate::project::ProjectFacts;
 use crate::types::SnapshotLook;
 
 /// A step on the videos of a project.

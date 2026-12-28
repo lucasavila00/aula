@@ -1520,7 +1520,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       cloud.host.corrupt.add(`/${CDN_FOLDER}${wrong}`);
       const changedFile = await fetch(`${APP}/${CDN_FOLDER}${wrong}`);
       expect([changedFile.status, await changedFile.text()]).toEqual([
-        404,
+        502,
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
       ]);
       expect(local.hasObject(`cdn/${wrong}`)).toBe(false);

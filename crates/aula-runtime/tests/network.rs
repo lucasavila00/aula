@@ -137,9 +137,13 @@ fn a_request_follows_the_redirects_and_gives_the_answer() {
     });
     let request =
         |path: &str| format!("GET {path} HTTP/1.1 user-agent: aula, accept-encoding: identity");
-    assert_eq!(error(&url), "HTTP 404");
+    let not_there = |install: &str| {
+        format!("HTTP 404: the install at {install} does not have the files of aula 1.0.0")
+    };
+    assert_eq!(error(&url), not_there(&url));
     assert_eq!(seen.try_iter().collect::<Vec<_>>(), [request(&path())]);
-    assert_eq!(error(&format!("{url}/moved")), "HTTP 404");
+    let moved = format!("{url}/moved");
+    assert_eq!(error(&moved), not_there(&moved));
     let both = [request(&format!("/moved{}", path())), request("/other")];
     assert_eq!(seen.try_iter().collect::<Vec<_>>(), both);
     let without_end = error(&format!("{url}/loop"));

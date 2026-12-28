@@ -10,8 +10,9 @@ import { serverVoices, speechWav } from "../fixtures/speech-wav.ts";
 import { aula, NO_PROGRAMS } from "./run.ts";
 import { startServer, type TestServer } from "./server.ts";
 
-/** What the server does with a request of a file: it gives the file, other bytes, or an error. */
-type Mode = "good" | "wrong" | "down";
+/** What the server does with a request of a file: it gives the file, other bytes, an error, or 404 as an install of an older
+ * version (`old`). */
+type Mode = "good" | "wrong" | "down" | "old";
 
 export interface Cloud extends TestServer {
   mode: Mode;
@@ -74,7 +75,7 @@ export async function startCloud(): Promise<Cloud> {
       const text = `This narration URL expired on 3 January. Ask an admin of the install for a new one. (${url})`;
       return void response.writeHead(410).end(text);
     }
-    const sha256 = files.get(url);
+    const sha256 = state.mode === "old" ? null : files.get(url);
     if (sha256 == null) return void response.writeHead(404).end();
     if (state.late != null && url.includes(state.late)) await asked.promise;
     const bytes = Uint8Array.from(await hostedFile({ sha256 }));

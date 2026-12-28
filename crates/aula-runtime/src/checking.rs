@@ -15,11 +15,10 @@ mod speaking;
 pub use self::mixing::{ChapterToMix, FinalSound, mix_memory};
 pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use aula_check::modules::{ProjectInfo, project_facts};
+use aula_check::project::project_facts;
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
@@ -382,14 +381,15 @@ impl Checking {
     ) -> Result<Vec<Diagnostic>, Failed> {
         let Project { cwd, declared, graph, start, .. } = &*self.project;
         let ids = &selected.ids;
-        let all = ids.len() == declared.videos.len();
         let facts = if whole {
-            let files = if all { Some(self.files()) } else { None };
-            let files = files.transpose()?;
-            let info =
-                ProjectInfo { themes: declared.themes(), folder: &declared.folder, cwd, files };
-            let modules = graph.statements(&graph.reach(start, Reach::Runs));
-            Some(project_facts(&modules, &declared.videos, &info))
+            let files = if ids.len() == declared.videos.len() {
+                self.files()?
+            } else {
+                let loaded = graph.reach(start, Reach::Runs).into_iter();
+                let own = loaded.filter(|id| graph.package(id.as_str()).is_none());
+                own.map(|id| id.to_string()).collect()
+            };
+            Some(project_facts(&declared.folder, cwd, files))
         } else {
             None
         };
@@ -397,12 +397,6 @@ impl Checking {
         let step = RulesStep { videos: videos.collect(), facts: facts.as_ref() };
         let (RuleFindings { mut playlist, project: mut of_project }, ..) =
             self.step(&ProjectStep::Rules(step)).await?;
-        if let Some(facts) = facts.filter(|_| !all) {
-            // No finding is in a file that only another video loads.
-            let files: HashSet<_> = facts.files.iter().map(|file| &file.place.file).collect();
-            of_project
-                .retain(|one| one.location.as_ref().is_none_or(|at| files.contains(&at.file)));
-        }
         playlist.append(&mut of_project);
         Ok(playlist)
     }

@@ -56,7 +56,8 @@ async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Failure>
     Ok(server.store.bucket.put_file(&stored(key), &file).await?)
 }
 
-/// `/aula-cdn/<key>`. The first request of a file gets it from aula's CDN.
+/// `/aula-cdn/<key>`. The first request of a file gets it from aula's CDN. The answer 404 is only for a key that this version
+/// does not have.
 pub async fn file(
     WebApp { server, .. }: WebApp,
     (): (),
@@ -73,7 +74,7 @@ pub async fn file(
         let got = tokio::spawn(async move { mirror(&got, &name, sha256).await });
         if let Err(why) = got.await? {
             let refused = format!("this app cannot get this CDN file: {why}");
-            return Ok(text(StatusCode::NOT_FOUND, refused));
+            return Ok(text(StatusCode::BAD_GATEWAY, refused));
         }
     }
     let Some(mut answer) = whole(&server.store.bucket, &parts.headers, &stored(&key)).await? else {

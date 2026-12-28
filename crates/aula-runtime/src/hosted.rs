@@ -2,13 +2,15 @@
 //! file comes from aula's host, or from an aula-cloud install. It gets its place only after the check of its SHA-256, so a
 //! file at its place is not checked again.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use aula_cdn::HOSTED_ORIGIN;
 use aula_diagnostic::Diagnostic;
-use aula_site::{CDN_FOLDER, HostedFile, catalog};
+use aula_site::{CDN_FOLDER, HostedFile, SITE_CDN, catalog};
 use futures_util::future::{BoxFuture, FutureExt, Shared, ready};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -54,15 +56,36 @@ pub type Got = Result<(), Failed>;
 pub struct Failed {
     pub url: String,
     pub reason: String,
+    pub hint: Cow<'static, str>,
+}
+
+/// What to do about each failure but a file that an install does not have.
+const TRY_AGAIN: &str =
+    "check the network, and run the command again; if it fails again, report it";
+
+/// Why an aula-cloud install answers 404 for `file`, and what to do: it does not have the files of aula `version`. `None`: the
+/// file is of aula's own host.
+fn not_in_install(file: &HostedFile, version: &str) -> Option<Failed> {
+    let HostedFile { url, key, .. } = file;
+    let install = url.strip_suffix(&format!("/{SITE_CDN}{key}"))?;
+    (install != HOSTED_ORIGIN).then(|| Failed {
+        url: url.clone(),
+        reason: format!(
+            "HTTP 404: the install at {install} does not have the files of aula {version}"
+        ),
+        hint: format!(
+            "update the install to aula {version} first; until then, a command on your computer works with --cloud {HOSTED_ORIGIN}"
+        )
+        .into(),
+    })
 }
 
 impl Failed {
     /// `cannot download <file> from <url>: <reason>`, with what to do.
     pub fn diagnostic(&self) -> Diagnostic {
-        let Failed { url, reason } = self;
+        let Failed { url, reason, hint } = self;
         let file = url.rsplit('/').next().unwrap_or(url);
-        Diagnostic::error(format!("cannot download {file} from {url}: {reason}"))
-            .hint("check the network, and run the command again; if it fails again, report it")
+        Diagnostic::error(format!("cannot download {file} from {url}: {reason}")).hint(&**hint)
     }
 }
 
@@ -98,14 +121,25 @@ impl Missing {
         (!is_there(files, &path)).then_some(Self { file, path })
     }
 
-    /// Gets the file with one request, while `going` goes on.
-    async fn download(&self, client: &Client, files: &dyn Files, going: &Going) -> Got {
+    /// Gets the file with one request, while `going` goes on. `version` is that of the aula whose command needs the file.
+    async fn download(
+        &self,
+        client: &Client,
+        files: &dyn Files,
+        going: &Going,
+        version: Option<&str>,
+    ) -> Got {
         let HostedFile { url, sha256, .. } = &self.file;
-        let failed = |reason| Failed { url: url.clone(), reason };
+        let failed = |reason| Failed { url: url.clone(), reason, hint: TRY_AGAIN.into() };
         let headers = vec![("Connection".to_owned(), "close".to_owned())];
         let method = "GET".to_owned();
         let answer = client.fetch(Request { url: url.clone(), method, headers, body: None }).await;
         let answer = answer.map_err(|failure| failed(failure.message))?;
+        if answer.status == 404
+            && let Some(failed) = version.and_then(|version| not_in_install(&self.file, version))
+        {
+            return Err(failed);
+        }
         if !(200..300).contains(&answer.status) {
             return Err(failed(format!("HTTP {}", answer.status)));
         }
@@ -125,7 +159,7 @@ fn downloads(
     state: &mut State,
     wanted: Vec<HostedFile>,
 ) -> Option<impl FnOnce(Going) -> Pin<Box<dyn Future<Output = Got> + Send>> + Send + 'static> {
-    let State { host, files, hosted, outside, .. } = state;
+    let State { host, files, hosted, outside, version, .. } = state;
     let missing: Vec<_> = wanted
         .into_iter()
         .filter_map(|file| {
@@ -134,9 +168,11 @@ fn downloads(
         })
         .collect();
     let first = missing.first()?;
-    let client = outside
-        .client(&mut **host, &**files)
-        .map_err(|failure| Failed { url: first.file.url.clone(), reason: failure.message });
+    let client = outside.client(&mut **host, &**files).map_err(|failure| Failed {
+        url: first.file.url.clone(),
+        reason: failure.message,
+        hint: TRY_AGAIN.into(),
+    });
     let missing: Vec<_> = missing
         .into_iter()
         .map(|one| {
@@ -145,11 +181,15 @@ fn downloads(
         })
         .collect();
     let files = Arc::clone(&hosted.files);
-    Some(|going: Going| -> Pin<Box<dyn Future<Output = Got> + Send>> {
+    let version = Arc::clone(version);
+    Some(move |going: Going| -> Pin<Box<dyn Future<Output = Got> + Send>> {
         Box::pin(async move {
             let client = client?;
             for (one, download) in missing {
-                download.get_or_init(|| one.download(&client, &*files, &going)).await.clone()?;
+                download
+                    .get_or_init(|| one.download(&client, &*files, &going, Some(&version)))
+                    .await
+                    .clone()?;
             }
             Ok(())
         })
@@ -191,7 +231,7 @@ pub fn get_alone(host: &mut dyn Host, file: HostedFile) -> Result<PathBuf, Diagn
         let failed = |failure: Failure| Diagnostic::error(failure.message);
         let client = new_client(host, &*outside).map_err(failed)?;
         let going = Going::default();
-        let download = missing.download(&client, &*files, &going);
+        let download = missing.download(&client, &*files, &going, None);
         let got = new_runtime().map_err(failed)?.block_on(download);
         got.map_err(|failed| failed.diagnostic())?;
     }

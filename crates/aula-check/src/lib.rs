@@ -5,7 +5,7 @@
 //! | --- | --- |
 //! | `targets` | The videos and the chapters of a command, from its arguments |
 //! | `steps` | The steps that run the code of a project, and what each one gives |
-//! | `modules` | A chapter that loads with its video, and the facts of a project for the rules of a theme |
+//! | `project` | The facts of a project for the rules of a theme |
 //! | `video` | The check of one video |
 //! | `types` | What a check takes and gives |
 //! | `model` | The model: each finding on its item, on its chapter or on the video, and the counts |
@@ -25,8 +25,8 @@
 pub mod export;
 mod items;
 pub mod model;
-pub mod modules;
 pub mod preview;
+pub mod project;
 pub mod run;
 pub mod saved;
 pub mod sheets;

@@ -84,10 +84,33 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   const requests = server.taken();
   expect(requests).toEqual([...new Set(requests)]);
   server.mode = "down";
-  expect(await failed()).toMatch(/error\[voice-download\]: .*HTTP 503/);
+  expect(await failed()).toMatch(/error\[voice-download\]: .*HTTP 503\n.*fix: check the network/);
   await server[Symbol.asyncDispose]();
   expect(await failed()).toMatch(/Connection refused/);
 });
+
+test(
+  "an install that does not have the files of this version is not an error of the network",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using made = await online();
+    const { server, run, cold } = made;
+    server.mode = "old";
+    const url = server.url.replaceAll(".", "\\.");
+    const version = "\\d+\\.\\d+\\.\\d+";
+    const { code, stdout } = await run(["check"], cold, {});
+    expect(code).toBe(1);
+    expect(stdout).toMatch(
+      new RegExp(
+        `error\\[voice-download\\]: cannot download \\S+ from ${url}/aula-cdn/\\S+: HTTP 404: the install at ${url} does not have the files of aula ${version}\\n` +
+          `.*fix: update the install to aula ${version} first; until then, a command on your computer works with --cloud https://\\S+\\n`,
+      ),
+    );
+    // The option of the fix, with a server that has the files.
+    await using other = await startCloud();
+    expect(await run(["check", "--cloud", other.url], cold, {})).toMatchObject({ code: 0, stdout: CHECKED });
+  },
+);
 
 /** `answer` for each sentence: the command asks for 8 at the same time. */
 const all = (answer: Cloud["answers"][number]) => Array.from({ length: 8 }, () => answer);

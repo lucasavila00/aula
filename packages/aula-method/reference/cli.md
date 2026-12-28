@@ -170,7 +170,7 @@ No setting turns off the error `import-outside`. Move the file into the folder. 
 
 ### The layout of the method
 
-The method has one layout for a project. The rules `project-layout` and `project-import` of the method report each module or import that is not in it, and the rule `file-names` reports each code file whose name is not in `kebab-case`. The theme sets the severity of each rule and the styles of the names. Refer to [Rules of the project](kits.md#rules-of-the-project).
+Use this layout for a new video. No rule checks the folders. The rule `file-names` reports each code file whose name is not in `kebab-case`, also one that no module imports. The theme sets the severity of the rule and the styles of the names. Refer to [Rules of the project](kits.md#rules-of-the-project).
 
 ```text
 finance/
@@ -184,10 +184,6 @@ finance/
     └── assets.ts  chart.svg    the other files of the video
 ```
 
-- The chapters, the thumbnail and the theme of a video are files directly in its folder, `<id>/` (`project-layout`).
-- Each other module of the project is in a video folder or in `shared/`, or is a theme of `aula.json` (`project-layout`).
-- A file of a video imports only its own folder, `shared/` and packages. `shared/` and the themes import only `shared/` and packages (`project-import`).
-- These two rules read only the modules that a theme or a video loads. A module of a package is not a module of the project. `file-names` checks each code file, also one that no module imports.
 
 ## check
 

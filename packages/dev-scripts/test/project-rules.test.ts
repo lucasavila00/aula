@@ -13,19 +13,16 @@ export default m.mergeTheme(method, { rules: ${rules} });
 `;
 
 test(
-  "the rules of the theme read the files, the modules and the imports of the project",
+  "the rule of the theme reads the names of the files of the project",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using files = await writtenProject({
-      "aula.json": aulaJson({ one: videoIn("one"), two: videoIn("second") }, {}),
+      "aula.json": aulaJson({ one: videoIn("one"), two: videoIn("two") }, {}),
       "theme.ts": methodTheme("{}"),
-      "one/thumbnail.ts": thumbnailWith('import { a } from "../helpers.ts";\nexport const b = a;'),
-      "second/thumbnail.ts": thumbnailWith('import { c } from "../shared/words.ts";\nexport const d = c;'),
-      "shared/words.ts": 'import { b } from "../one/thumbnail.ts";\nexport const c = b;\n',
-      "helpers.ts": 'export { a } from "a-kit";\n',
-      // Not a module of the project: no finding.
-      "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./index.ts" }',
-      "node_modules/a-kit/index.ts": "export const a = 1;\n",
+      "one/thumbnail.ts": thumbnailWith(""),
+      "two/thumbnail.ts": thumbnailWith(""),
+      // Not a file of the project.
+      "node_modules/a-kit/BadName.ts": "",
       // No module imports these. Only the names of the code files have a check.
       "README.md": "",
       Dockerfile: "",
@@ -42,31 +39,14 @@ test(
       "one/OldDrafts/WhatInterestIs.ts
         1:1 warning[file-names]: the file name WhatInterestIs.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to what-interest-is.ts
-      second/thumbnail.ts
-        1:1 warning[project-layout]: video two: the thumbnail second/thumbnail.ts is not in the folder two/
-            fix: move the modules of the video into two/, and correct their paths in aula.json
-      one/thumbnail.ts
-        1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
-        1:19 warning[project-import]: video one: the module one/thumbnail.ts imports helpers.ts, outside one/ and shared/
-             fix: import only files of one/, shared/ and packages
-      shared/words.ts
-        1:19 warning[project-import]: the shared module shared/words.ts imports one/thumbnail.ts, which is not in shared/ or a package
-             fix: import only files of shared/ and packages from shared/
-      project: 2 videos, 0 errors, 5 warnings, 0 open moves, 0 notes
+      project: 2 videos, 0 errors, 1 warning, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0
       "
     `);
     // One video: its files, and no file of another video.
     expect(said(await files.run(["check", "--video", "one"]))).toMatchInlineSnapshot(`
-      "one/thumbnail.ts
-        1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
-        1:19 warning[project-import]: video one: the module one/thumbnail.ts imports helpers.ts, outside one/ and shared/
-             fix: import only files of one/, shared/ and packages
-      project: 1 video, 0 errors, 2 warnings, 0 open moves, 0 notes
-      next: aula timeline --video one
+      "project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
       exit 0
       "
     `);
@@ -76,8 +56,6 @@ test(
     await files.write({
       "theme.ts": methodTheme(`{
         "file-names": ["error", { names: { "one/**": "snake_case", "one/**/*.ts": "any" } }],
-        "project-layout": "off",
-        "project-import": "off",
       }`),
     });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
@@ -93,8 +71,6 @@ test(
     await files.write({
       "theme.ts": methodTheme(`{
         "file-names": ["warn", { names: { "**/*.ts": "kebab" as never } }],
-        "project-layout": "off",
-        "project-import": "off",
       }`),
     });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`

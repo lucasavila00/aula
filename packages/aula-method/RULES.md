@@ -139,9 +139,7 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, and th
 
 ## Files
 
-1. **Each module is at its place.** The chapters, the thumbnail and the theme of a video are directly in the folder `<id>/`. Code that two or more videos use is in `shared/`. Refer to [Project layout](reference/cli.md#project-layout). [check: `project-layout`]
-2. **A video imports only its own folder, `shared/` and packages.** [check: `project-import`]
-3. **Each code file (`.ts`, `.js` and the like) has a name in `kebab-case`,** unless the theme gives another style. [check: `file-names`]
+1. **Each code file (`.ts`, `.js` and the like) has a name in `kebab-case`,** unless the theme gives another style. [check: `file-names`]
 
 ## Priorities
 

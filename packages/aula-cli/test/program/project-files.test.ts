@@ -176,13 +176,11 @@ test(
   async () => {
     await using written = await writtenProject({
       "aula.json": aulaJson(
-        { one: videoIn("one", "chapter.ts"), two: videoIn("two", "more/chapter.ts"), three: videoIn("second") },
+        { one: videoIn("one", "chapter.ts"), two: videoIn("two", "more/chapter.ts"), three: videoIn("three") },
         {},
       ),
-      "theme.ts": `import { fileNames, projectImport, projectLayout } from "@beff/aula-method";
-export default {
-  rules: { "file-names": fileNames, "project-import": projectImport, "project-layout": projectLayout },
-};
+      "theme.ts": `import { fileNames } from "@beff/aula-method";
+export default { rules: { "file-names": fileNames } };
 `,
       "one/chapter.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLength: size })").replace(
         /^/,
@@ -190,8 +188,10 @@ export default {
       ),
       "two/more/chapter.ts": `import { used } from "../../one/sizeOfOne.ts";\nexport const kept = used;\n${CHAPTER}`,
       "one/sizeOfOne.ts": "export const used = 1;\n",
-      "shared/size.ts": 'export { size } from "../loose.ts";\n',
-      "loose.ts": "export const size = 2;\n",
+      "shared/size.ts": 'export { size } from "./TheSize.ts";\n',
+      "shared/TheSize.ts": "export const size = 2;\n",
+      // No module imports it.
+      "three/OldSize.ts": "",
       "../next/a.txt": "",
     });
     const inside = said(await written.run(["check"]));
@@ -205,20 +205,13 @@ export default {
       one/sizeOfOne.ts
         1:1 warning[file-names]: the file name sizeOfOne.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to size-of-one.ts
-      shared/size.ts
-        1:22 warning[project-import]: the shared module shared/size.ts imports loose.ts, which is not in shared/ or a package
-             fix: import only files of shared/ and packages from shared/
-        1:22 warning[project-layout]: the module loose.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
-      two/more/chapter.ts
-        1:22 warning[project-import]: video two: the module two/more/chapter.ts imports one/sizeOfOne.ts, outside two/ and shared/
-             fix: import only files of two/, shared/ and packages
-        1:1 warning[project-layout]: video two: the module two/more/chapter.ts is not directly in two/
-            fix: move the module into two/, and correct its path in aula.json
-      second/thumbnail.ts
-        1:1 warning[project-layout]: video three: the thumbnail second/thumbnail.ts is not in the folder three/
-            fix: move the modules of the video into three/, and correct their paths in aula.json
-      project: 3 videos, 0 errors, 8 warnings, 0 open moves, 0 notes
+      shared/TheSize.ts
+        1:1 warning[file-names]: the file name TheSize.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
+            fix: rename it to the-size.ts
+      three/OldSize.ts
+        1:1 warning[file-names]: the file name OldSize.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
+            fix: rename it to old-size.ts
+      project: 3 videos, 0 errors, 5 warnings, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0
       "
@@ -237,7 +230,7 @@ export default {
     expect(await from(".", "project")).toBe(placed("project/"));
     expect(await from("next", "../project")).toBe(placed("../project/"));
 
-    // With `--video`, the rules read each module that the video loads, also that of another video.
+    // With `--video`, the rule reads each file that the video loads, also that of another video.
     await written.write({
       "two/more/chapter.ts": `import one from "../../one/chapter.ts";\nexport const other = one.id;\n${CHAPTER}`,
     });
@@ -245,17 +238,10 @@ export default {
       "two/more/chapter.ts
         13:9 warning[test-warning]: a warning of a move
       two: 0 errors, 1 warning, 0 open moves, 0 notes
-      shared/size.ts
-        1:22 warning[project-import]: the shared module shared/size.ts imports loose.ts, which is not in shared/ or a package
-             fix: import only files of shared/ and packages from shared/
-        1:22 warning[project-layout]: the module loose.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
-      two/more/chapter.ts
-        1:17 warning[project-import]: video two: the module two/more/chapter.ts imports one/chapter.ts, outside two/ and shared/
-             fix: import only files of two/, shared/ and packages
-        1:1 warning[project-layout]: video two: the module two/more/chapter.ts is not directly in two/
-            fix: move the module into two/, and correct its path in aula.json
-      project: 1 video, 0 errors, 5 warnings, 0 open moves, 0 notes
+      shared/TheSize.ts
+        1:1 warning[file-names]: the file name TheSize.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
+            fix: rename it to the-size.ts
+      project: 1 video, 0 errors, 2 warnings, 0 open moves, 0 notes
       next: aula timeline --video two
       exit 0
       "

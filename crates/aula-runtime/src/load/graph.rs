@@ -9,11 +9,10 @@ use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::Diagnostic;
 use aula_media::{Clip, extension, is_asset_file, probe_clip};
 use aula_site::modules::{
-    ModuleImport, ModuleImports, is_code_file, is_known_file, is_relative, missing_file,
-    outside_file, unknown_file,
+    is_code_file, is_known_file, is_relative, missing_file, outside_file, unknown_file,
 };
 use aula_site::paths::{relative, resolve};
 use sha2::{Digest as _, Sha256};
@@ -559,26 +558,6 @@ impl Graph {
         let next = map.partition_point(|(code, _)| *code <= at);
         let (code, (line, col)) = map.get(next.checked_sub(1)?)?;
         (code.0 == at.0).then_some((line + 1, col + 1))
-    }
-
-    /// The `import` statements of each of `files` that has no error.
-    pub fn statements(&self, files: &BTreeSet<FileId>) -> Vec<ModuleImports> {
-        let of_file = |id: &FileId| {
-            let package_module = self.package(id.as_str()).is_some();
-            let mut imports = Vec::new();
-            if is_code_file(id.as_str()) {
-                let file = self.file(id).ok()?;
-                let Content::Module(Ok(_)) = &file.content else { return None };
-                let statements = file.imports.iter().filter(|one| one.written.how == How::Import);
-                imports.extend(statements.filter_map(|one| {
-                    let (line, col) = one.written.at;
-                    let place = Location::new(id.as_str(), line, col);
-                    Some(ModuleImport { module: one.file()?.to_string(), place })
-                }));
-            }
-            Some(ModuleImports { module: id.to_string(), package_module, imports })
-        };
-        files.iter().filter_map(of_file).collect()
     }
 }
 
