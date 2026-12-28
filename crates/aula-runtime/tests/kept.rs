@@ -97,6 +97,8 @@ fn host_of(starts: Sender<()>) -> TestHost {
     };
     let (mut host, _) = host(Seen { files: Disk::default(), read });
     host.cwd = opened::folder("kept", &["v", "a"]).display().to_string();
+    // The run keeps its checks there.
+    host.variables.insert("AULA_CACHE".to_owned(), format!("{}/cache", host.cwd));
     host
 }
 

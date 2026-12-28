@@ -1,5 +1,5 @@
-// The drawings that the asset cache keeps (`aula-draw/`): a build with them writes the same files as a build with none, and an
-// edit draws only the chapters that it changes.
+// The checks and the drawings that the asset cache keeps (`aula-check/` and `aula-draw/`): a build with them writes the same
+// files as a build with none, and an edit runs the code of only the chapters that it changes.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -12,6 +12,9 @@ import { CHAPTER, NO_THEME, thumbnailWith } from "./written.ts";
 const newCache = await cachesWith("en");
 
 const PATH = process.env["PATH"] ?? "";
+
+/** The folders of what the code of the chapters gave. */
+const KEPT = ["aula-check", "aula-draw"];
 
 /** Random numbers that `seed` gives (mulberry32): each call gives a whole number less than `below`. */
 function randomFrom(seed: number): (below: number) => number {
@@ -145,24 +148,27 @@ const filesOf = ({ versions, videos }: Project): Record<string, string | Buffer>
   ),
 });
 
-/** A text for each drawing of `project`: it has all that decides the drawing. */
-function drawingsOf({ versions, videos }: Project): string[] {
+/** A text for each file of `project` in the two folders: it has all that decides the file. */
+function keptOf({ versions, videos }: Project): { drawings: string[]; checks: string[] } {
   const lines = jsonOf(videos).split("\n");
-  return videos.flatMap(({ id, title, theme, chapters }) => {
-    const themes = [versions.theme, versions.font, theme === 0 ? null : [id, theme]];
+  const of = videos.map(({ id, title, theme, chapters }) => {
+    const themes = [versions.theme, versions.font, theme === 0 ? null : [id, theme], chapters.length];
     const line = lines.findIndex((text) => text.includes(JSON.stringify(title)));
-    return [
-      JSON.stringify([themes, chapters.length, title, line]),
-      ...chapters.map(({ name, uses, sentence }, at) => {
-        const used = uses.map((use) => versions[use]);
-        return JSON.stringify([themes, chapters.length, id, name, at, sentence, used]);
-      }),
-    ];
+    const card = JSON.stringify([themes, title, line]);
+    const slides = JSON.stringify([themes, chapters.map(({ sentence }) => sentence)]);
+    const own = chapters.map(({ name, uses, sentence }, at) => {
+      const used = uses.map((use) => versions[use]);
+      return JSON.stringify([themes, id, name, at, sentence, used]);
+    });
+    // The title card has no text to read.
+    const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
+    return { drawings: [card, slides, ...own], checks };
   });
+  return { drawings: of.flatMap((one) => one.drawings), checks: of.flatMap((one) => one.checks) };
 }
 
 test(
-  "after edits, a build with the kept drawings gives the files of a build with none, and draws only what changed",
+  "after edits, a build with the kept chapters gives the files of a build with none, and runs only what changed",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     const seed = Number(process.env["AULA_SEED"] ?? Math.floor(Math.random() * 2 ** 31));
@@ -219,6 +225,7 @@ test(
       return await aula(["build", path.join(out, "site")], { cwd, out, input: "", env: { AULA_CACHE, PATH } });
     };
     const drawn = new Set<string>();
+    const checked = new Set<string>();
     // The second build comes after no edit. Each other one comes after some of the edits, in a random order.
     const rounds: (typeof edits)[] = [[], []];
     while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
@@ -232,9 +239,12 @@ test(
         await fs.writeFile(path.join(cwd, file), bytes);
       }
       const kept = await build(cache);
-      for (const drawing of drawingsOf(project)) drawn.add(drawing);
-      const drawings = await fs.readdir(path.join(cache, "aula-draw"));
-      await fs.rm(path.join(empty, "aula-draw"), { recursive: true, force: true });
+      const { drawings, checks } = keptOf(project);
+      for (const one of drawings) drawn.add(one);
+      for (const one of checks) checked.add(one);
+      const counts = KEPT.map(async (folder) => (await fs.readdir(path.join(cache, folder))).length);
+      const counted = await Promise.all(counts);
+      for (const folder of KEPT) await fs.rm(path.join(empty, folder), { recursive: true, force: true });
       const made = await build(empty);
       const differ = [...made.files].filter(([file, bytes]) => kept.files.get(file)?.equals(bytes) !== true);
       // `stdout` has the warnings and the lines of `console.log` of each chapter. `says` has the seed of a failed test.
@@ -247,7 +257,7 @@ test(
         stdout,
         files,
         differ: differ.map(([file]) => file),
-        drawn: drawings.length,
+        counted,
       }).toEqual({
         says,
         code: 0,
@@ -255,7 +265,7 @@ test(
         stdout: made.stdout,
         files: [...made.files.keys()],
         differ: [],
-        drawn: drawn.size,
+        counted: [checked.size, drawn.size],
       });
     }
   },
@@ -282,40 +292,48 @@ test(
     const run = async (...args: string[]) => {
       const { code, stderr } = await aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, PATH } });
       expect([code, stderr]).toEqual([0, ""]);
-      const folders = ["aula-speech", "aula-draw"].map((folder) => fs.readdir(path.join(cache, folder)));
+      const folders = ["aula-speech", ...KEPT].map((folder) => fs.readdir(path.join(cache, folder)));
       return await Promise.all(folders);
     };
-    const [speech, drawings] = await run("build", path.join(out, "site"), "--prebuilt");
-    // The title card and one chapter.
-    expect([speech?.length, drawings?.length]).toEqual([3, 2]);
-    expect(await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30")).toEqual([speech, drawings]);
+    const [speech, checks, drawings] = await run("build", path.join(out, "site"), "--prebuilt");
+    // The checks of one chapter and of the title card. Then their drawings, and that of the texts of the slides.
+    expect([speech?.length, checks?.length, drawings?.length]).toEqual([3, 5, 3]);
+    const exported = await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30");
+    expect(exported).toEqual([speech, checks, drawings]);
   },
 );
 
 test(
-  "aula check keeps no drawing, and a build does not keep the drawing of a chapter with an error",
+  "only a command on the whole project keeps its checks, and an error is not kept",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
     const cwd = temp.at("project");
     const cache = await newCache(temp.at("cache"));
     const out = temp.at("out");
+    /** Runs the command: its code, its text, and the number of the files in each folder of `KEPT`. */
     const run = async (...args: string[]) => {
-      const { code } = await aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, PATH } });
+      const { code, stdout } = await aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, PATH } });
       const folders = await fs.readdir(cache);
-      return { code, drawings: folders.includes("aula-draw") ? await fs.readdir(path.join(cache, "aula-draw")) : [] };
+      const counts = KEPT.map(async (one) =>
+        folders.includes(one) ? (await fs.readdir(path.join(cache, one))).length : 0,
+      );
+      return { code, stdout, counted: await Promise.all(counts) };
     };
     await fs.mkdir(cwd);
-    await writeFiles(cwd, SQUARE);
-    expect(await run("check")).toEqual({ code: 0, drawings: [] });
+    const wrong = CHAPTER.replace("s.warn(", 'throw new Error("no square");\n      s.warn(');
+    await writeFiles(cwd, { ...SQUARE, "chapter.ts": wrong });
     const site = path.join(out, "site");
-    await writeFiles(cwd, { "chapter.ts": CHAPTER.replace("s.warn(", 'throw new Error("no square");\n      s.warn(') });
-    const failed = await run("build", site);
-    expect(failed.code).toBe(1);
+    // The read of the chapter and the title card in order. The build can draw the title card before the error.
+    const drawings: unknown = expect.any(Number);
+    expect(await run("build", site)).toMatchObject({ code: 1, counted: [2, drawings] });
     await writeFiles(cwd, { "chapter.ts": CHAPTER });
-    const passed = await run("build", site);
-    // The title card and the chapter. The title card can be there from the build that failed.
-    expect([passed.code, passed.drawings.length]).toEqual([0, 2]);
-    expect(failed.drawings.length).toBeLessThan(2);
+    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings] });
+    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings] });
+    // The three steps of the chapter, and the drawing of the title card.
+    const checked = await run("check");
+    expect(checked).toMatchObject({ code: 0, counted: [6, drawings] });
+    expect(await run("check")).toEqual(checked);
+    expect(await run("build", site)).toMatchObject({ code: 0, counted: [6, 3] });
   },
 );

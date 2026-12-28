@@ -308,9 +308,14 @@ fn it_cleans_the_asset_cache_of_a_command() {
     let limit =
         "{ \"cache\": { \"speech\": { \"maxGigabytes\": 1, \"unusedDays\": 35 } } } // for all";
     write("config/aula/config.jsonc", limit);
-    let files =
-        ["cache/cdn/a", "cache/aula-speech/a", "cache/aula-measured/a", "cache/aula-draw/a"]
-            .map(|at| write(at, "a"));
+    let files = [
+        "cache/cdn/a",
+        "cache/aula-speech/a",
+        "cache/aula-measured/a",
+        "cache/aula-check/a",
+        "cache/aula-draw/a",
+    ]
+    .map(|at| write(at, "a"));
     let mut client = daemon.run("prints");
     while next(&mut client).is_some() {}
     let start = Instant::now();

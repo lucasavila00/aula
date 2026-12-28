@@ -14,7 +14,7 @@ use std::time::Duration;
 use std::{env, fs, thread};
 
 use aula_command::{Line, read};
-use aula_contract::DRAW_FOLDER;
+use aula_contract::{CHECK_FOLDER, DRAW_FOLDER};
 use aula_media::float_wav;
 
 use crate::times::Times;
@@ -193,7 +193,9 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let run = |command: &aula_command::Command, seed| {
         // Each build predicts the times again, and draws each chapter again.
         *kept.times.lock().expect("no panic") = Times::default();
-        let _ = fs::remove_dir_all(cache.join(DRAW_FOLDER));
+        for folder in [CHECK_FOLDER, DRAW_FOLDER] {
+            let _ = fs::remove_dir_all(cache.join(folder));
+        }
         kept.queue.shuffle(seed);
         let (stdout, stderr) = <(Rc<RefCell<String>>, Rc<RefCell<String>>)>::default();
         let host = InMemory {
