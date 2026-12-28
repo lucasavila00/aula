@@ -277,7 +277,7 @@ test.afterAll(async () => {
 /** The list of videos that the playlist button opens. */
 const videos = () => playlistItems(page);
 
-/** The fixture videos of `fixtures/pages/`, in the order of `videos` in its index.ts: the name of each
+/** The fixture videos of `fixtures/pages/`, in the order of `videos` in its aula.json: the name of each
  * button (its number and its title), its id, and its count of chapters, which shows under its
  * title (#1642). */
 const LISTED = [
@@ -286,10 +286,10 @@ const LISTED = [
   { name: "3. A Late Video Arrives Slowly", id: "a-late-video", chapters: CHAPTERS["a-late-video"] },
 ];
 
-/** The list shows the fixture videos in the order of the code, each with its count of chapters. */
+/** The list shows the fixture videos in the order of aula.json, each with its count of chapters. */
 const expectListed = async () => {
   await openPlaylist(page);
-  await expect(page.locator(".playlist-page h1")).toHaveText("Pages fixtures");
+  await expect(page.locator(".playlist-page h1")).toHaveText("Music and time");
   await expect(videos()).toHaveCount(LISTED.length);
   for (const [index, { name, chapters }] of LISTED.entries()) {
     await expect(videos().nth(index).locator(".title")).toHaveText(name);
@@ -298,7 +298,7 @@ const expectListed = async () => {
 };
 
 test("the page lists the fixture videos; one click speaks a video and plays it without loading a source", async () => {
-  await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their counts of chapters", async () => {
+  await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/aula.json, with numbers and their counts of chapters", async () => {
     await expectListed();
   });
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
