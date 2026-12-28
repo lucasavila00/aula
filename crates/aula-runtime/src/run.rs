@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain, report};
+use serde::{Deserialize, Serialize};
 use v8::script_compiler::CompileOptions;
 
 use crate::ffmpeg::Programs;
@@ -30,6 +31,7 @@ pub struct Timer {
 }
 
 /// A text for stdout, or for stderr with `message`.
+#[derive(Serialize, Deserialize)]
 pub struct Printed {
     pub message: bool,
     pub text: String,

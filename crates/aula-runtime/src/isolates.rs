@@ -7,7 +7,6 @@
 use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
@@ -20,7 +19,7 @@ use crate::nodes::{Runner, VideoNode};
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
 use crate::web::contents;
-use crate::{Env, Files, Host, MayFetch, Module, Program, RunError};
+use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, StartFfmpeg};
 
 /// The memory of an isolate, with the steps that it does.
 pub const ISOLATE_MEMORY: u64 = 224 << 20;
@@ -70,6 +69,8 @@ pub struct IsolateStart {
     modules: BTreeMap<String, Module>,
     entry: String,
     version: Arc<str>,
+    /// That of the program.
+    pub build_id: String,
     env: Env,
     files: Arc<dyn Files>,
     project: Arc<OnceLock<Arc<Project>>>,
@@ -96,6 +97,7 @@ impl Isolates {
             modules: program.modules.clone(),
             entry: program.entry.to_owned(),
             version: program.version.into(),
+            build_id: program.build_id.to_owned(),
             env: host.env(),
             files: host.files(),
             project,
@@ -150,7 +152,7 @@ impl IsolateStart {
                 let Stepped { value, bytes, last } = stepped(scope, made)?;
                 let printed = std::mem::take(&mut State::of(scope).printed);
                 clock.stop();
-                worker.made(Ok(output(Answer { value, bytes, printed })), !last);
+                worker.made(&node, Ok(output(Answer { value, bytes, printed })), !last);
                 next = if last { None } else { worker.next() };
                 if next.is_some() {
                     clock.start();
@@ -193,8 +195,8 @@ impl Host for Worker {
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| Err("only the first isolate of a run does this".to_owned()))
     }
-    fn ffmpeg(&self) -> io::Result<Command> {
-        refused()
+    fn ffmpeg(&self) -> StartFfmpeg {
+        Arc::new(refused)
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         refused()

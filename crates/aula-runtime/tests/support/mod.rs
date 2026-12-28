@@ -4,13 +4,12 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use aula_runtime::{Env, Files, Host, Kept, MayFetch, Module, Program, RunStop};
+use aula_runtime::{Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg};
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
 const MEMORY: u64 = 256 << 20;
@@ -31,6 +30,7 @@ pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
         modules,
         entry: "main.js",
         version: "1.0.0",
+        build_id: "0123",
         memory: MEMORY,
         step: Duration::from_secs(10),
         speech_requests_at_once: 8.try_into().unwrap(),
@@ -115,8 +115,8 @@ impl Host for TestHost {
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
     }
-    fn ffmpeg(&self) -> io::Result<Command> {
-        Err(io::ErrorKind::PermissionDenied.into())
+    fn ffmpeg(&self) -> StartFfmpeg {
+        Arc::new(|| Err(io::ErrorKind::PermissionDenied.into()))
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         Ok(self.tsc.clone())

@@ -31,11 +31,14 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use crate::chapters::Failed;
+use crate::checking::tell;
 use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
+use crate::mp4::{Ffmpeg, Progress};
 use crate::nodes::{Context, OfProject, Place, Runner, run};
+use crate::outside::First;
 use crate::project::Project;
 use crate::run::State;
 use crate::{Files, Host};
@@ -305,9 +308,11 @@ impl Narrator {
         let voice = Arc::new(Voice::new(state, call));
         let closed = || "only the first isolate of a run has a voice".to_owned();
         let isolate = Arc::clone(&state.isolates.as_ref().ok_or_else(closed)?.start);
+        let first = First::of(state);
         let context = Context {
             files: Arc::clone(&state.files),
-            stop: Arc::clone(&state.programs.0),
+            ffmpeg: Ffmpeg { command: state.host.ffmpeg(), stop: Arc::clone(&state.programs.0) },
+            progress: Progress::new(Arc::new(move |line, working| tell(&first, line, working))),
             of_project: Some(OfProject { project, voice: Arc::clone(&voice), isolate }),
         };
         let files = lock_files(&state.hosted.files);

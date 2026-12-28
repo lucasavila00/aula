@@ -61,6 +61,12 @@ impl<N: Node> Runner<N> {
         Self { queue, run, files, context, threads: Arc::default() }
     }
 
+    /// What the nodes of the run use.
+    #[must_use]
+    pub fn context(&self) -> &N::Context {
+        &self.context
+    }
+
     /// Runs `node` when the queue lets it start: on a thread of its own, or in a worker of the run ([`Node::in_worker`]). `place`
     /// is its place among the nodes of its layer.
     ///
@@ -148,6 +154,7 @@ pub(crate) fn kept<N: Node>(
 ) -> Result<N::Output, N::Failed> {
     let Some(making) = making else { return Ok(output) };
     let Some(bytes) = N::bytes(&output)? else { return Ok(output) };
+    drop(output);
     making.keep(&bytes)?;
     node.read(&bytes)
 }

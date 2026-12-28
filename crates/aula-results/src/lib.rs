@@ -19,7 +19,7 @@
 
 use std::path::Path;
 
-use aula_contract::{MEASURED_FOLDER, SPEECH_FOLDER};
+use aula_contract::{DRAW_FOLDER, MEASURED_FOLDER, SPEECH_FOLDER};
 use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
 
@@ -35,6 +35,8 @@ pub struct CacheLimits<L = FolderLimit> {
     pub speech: L,
     /// The measured times of the speech.
     pub measured: L,
+    /// The drawings of the chapters.
+    pub draw: L,
 }
 
 impl<L: Copy + Into<Option<FolderLimit>>> CacheLimits<L> {
@@ -44,8 +46,8 @@ impl<L: Copy + Into<Option<FolderLimit>>> CacheLimits<L> {
     ///
     /// The setting with the number, and what it must be.
     pub fn check(&self) -> Result<(), String> {
-        let Self { speech, measured } = *self;
-        for (name, limit) in [("speech", speech), ("measured", measured)] {
+        let Self { speech, measured, draw } = *self;
+        for (name, limit) in [("speech", speech), ("measured", measured), ("draw", draw)] {
             let Some(limit) = limit.into() else { continue };
             let FolderLimit { max_gigabytes, unused_days } = limit;
             if limit.bytes() == 0 {
@@ -68,10 +70,11 @@ impl CacheLimits<Option<FolderLimit>> {
     /// These limits, and those of aula for the other folders.
     #[must_use]
     pub fn or_built_in(self) -> CacheLimits {
-        let Self { speech, measured } = self;
+        let Self { speech, measured, draw } = self;
         CacheLimits {
             speech: speech.unwrap_or(BUILT_IN.speech),
             measured: measured.unwrap_or(BUILT_IN.measured),
+            draw: draw.unwrap_or(BUILT_IN.draw),
         }
     }
 }
@@ -83,12 +86,14 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     speech: FolderLimit { max_gigabytes: 10.0, unused_days: 90 },
     // 4 KB of the disk for a file: about 120,000 cues. The voice of the computer makes them again.
     measured: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
+    // DRAW_SIZE
+    draw: FolderLimit { max_gigabytes: 5.0, unused_days: 30 },
 };
 
 /// The folder of each layer, in the asset cache `cache`.
 #[must_use]
-pub fn folders(cache: &Path, limits: &CacheLimits) -> [Folder; 2] {
-    let CacheLimits { speech, measured } = *limits;
+pub fn folders(cache: &Path, limits: &CacheLimits) -> [Folder; 3] {
+    let CacheLimits { speech, measured, draw } = *limits;
     let folder = |name: &str, limit| Folder { path: cache.join(name), limit };
-    [folder(SPEECH_FOLDER, speech), folder(MEASURED_FOLDER, measured)]
+    [folder(SPEECH_FOLDER, speech), folder(MEASURED_FOLDER, measured), folder(DRAW_FOLDER, draw)]
 }

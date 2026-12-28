@@ -49,7 +49,6 @@ use self::cloud::Out;
 use self::running::Ahead;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
-use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
 use crate::load::Reach;
@@ -72,8 +71,6 @@ pub struct Checking {
     narrator: Narrator,
     kept: Arc<Kept>,
     runner: Runner,
-    /// What stops the ffmpeg of the run.
-    stop: Arc<Stop>,
     /// The folder of the temporary files.
     temp: String,
     /// The aula-cloud install that the hosted files of the command come from.
@@ -221,7 +218,6 @@ impl Checking {
             files: Arc::clone(&state.files),
             version: Arc::clone(&state.version),
             kept: Arc::clone(&state.kept),
-            stop: Arc::clone(&state.programs.0),
             temp: state.host.env().temp,
             cloud: cloud_of(state, &project),
             page: state.modules.next_to_entry("../web/site").into(),
@@ -600,7 +596,7 @@ impl Checking {
 
 /// Shows a line of the progress of the command that works for `first`, or with `working` one that says only that the command
 /// goes on.
-fn tell(first: &First, line: String, working: bool) {
+pub fn tell(first: &First, line: String, working: bool) {
     first.tell(move |scope| {
         let state = State::of(scope);
         // A terminal that is closed does not stop the command.

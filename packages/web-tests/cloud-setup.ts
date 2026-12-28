@@ -243,6 +243,7 @@ export async function installImages(
     cache: {
       speech: { maxGigabytes: 10, unusedDays: 90 },
       measured: { maxGigabytes: 0.5, unusedDays: 30 },
+      draw: { maxGigabytes: 5, unusedDays: 30 },
     },
     speechServerUrl: fakes?.speech,
     limits,

@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use aula_check::export::{
     ClipFile, ExportChapter, ExportOptions, VideoFormat, clip_input, export_plan, export_sync,
@@ -11,20 +12,20 @@ use aula_check::export::{
 };
 use aula_check::types::SnapshotLook;
 use aula_command::{Captions, Command};
-use aula_contract::NarrationLanguage;
+use aula_contract::{DrawnFrames, NarrationLanguage};
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
 use aula_stage::music;
 use cached_dag::in_order;
-use futures_util::future::LocalBoxFuture;
 
-use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
-use crate::ffmpeg::{Ran, Stop};
+use crate::ffmpeg::{Ran, Stop, cannot_run};
 use crate::host::{Failure, remove};
 use crate::kept::Kept;
-use crate::nodes::{MORE, Place, Runner, run, too_large};
+use crate::nodes::{Context, MORE, Place, Runner, run, too_large};
+use crate::progress::Say;
+use crate::{Files, StartFfmpeg};
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
@@ -65,9 +66,8 @@ fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
 }
 
 /// The ffmpeg on the PATH.
-pub struct Ffmpeg<'a> {
-    /// Gives its command, with no argument.
-    pub command: &'a dyn Fn() -> LocalBoxFuture<'a, Result<process::Command, Failed>>,
+pub struct Ffmpeg {
+    pub command: StartFfmpeg,
     pub stop: Arc<Stop>,
 }
 
@@ -78,31 +78,51 @@ fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
     ran.ok_or_else(|| missing().into())
 }
 
-impl Ffmpeg<'_> {
-    async fn with(&self, args: &[&str]) -> Result<process::Command, Failed> {
-        let mut command = (self.command)().await?;
+impl Ffmpeg {
+    fn with(&self, args: &[&str]) -> Result<process::Command, Failed> {
+        let mut command = (self.command)().map_err(|error| cannot_run(&error))?;
         command.args(args);
         Ok(command)
     }
 
     /// Runs it with `args`, and gives an error when it fails.
-    async fn run(&self, args: &[String]) -> Result<(), Failed> {
-        let mut command = self.with(&QUIET).await?;
+    fn run(&self, args: &[String]) -> Result<(), Failed> {
+        let mut command = self.with(&QUIET)?;
         command.args(args);
         started(self.stop.run(&mut command, None)?)?.passed()
     }
 
     /// An error when it does not start.
-    pub async fn starts(&self) -> Result<(), Failed> {
-        self.run(&["-version".to_owned()]).await
+    pub fn starts(&self) -> Result<(), Failed> {
+        self.run(&["-version".to_owned()])
     }
 }
 
-/// Whether the clip `file` has sound. `ffmpeg` is its command with no argument. With no output file, it always ends with an
-/// error.
-pub fn heard(ffmpeg: &mut process::Command, stop: &Stop, file: &str) -> Result<bool, Failed> {
-    ffmpeg.args(clip_input(file));
-    let ran = started(stop.run(ffmpeg, None)?)?;
+/// The progress of the pictures of an MP4 file.
+pub struct Progress {
+    pub say: Arc<Say>,
+    drawn: AtomicUsize,
+    count: AtomicUsize,
+}
+
+impl Progress {
+    pub fn new(say: Arc<Say>) -> Self {
+        Self { say, drawn: AtomicUsize::new(0), count: AtomicUsize::new(0) }
+    }
+
+    /// A frame is drawn.
+    fn drew(&self) {
+        let drawn = self.drawn.fetch_add(1, Ordering::Relaxed) + 1;
+        let count = self.count.load(Ordering::Relaxed);
+        (self.say)(DrawnFrames { drawn, count }.to_string(), drawn < count);
+    }
+}
+
+/// Whether the clip `file` has sound. With no output file, ffmpeg always ends with an error.
+pub fn heard(ffmpeg: &Ffmpeg, file: &str) -> Result<bool, Failed> {
+    let mut command = ffmpeg.with(&[])?;
+    command.args(clip_input(file));
+    let ran = started(ffmpeg.stop.run(&mut command, None)?)?;
     if ran.reads() {
         return Ok(ran.sound());
     }
@@ -111,28 +131,24 @@ pub fn heard(ffmpeg: &mut process::Command, stop: &Stop, file: &str) -> Result<b
 }
 
 /// The clip `file` with its `picture`, and whether it has sound.
-pub fn probe(
-    ffmpeg: &mut process::Command,
-    stop: &Stop,
-    file: &str,
-    picture: Option<&str>,
-) -> Result<ClipFile, Failed> {
-    let heard = heard(ffmpeg, stop, file)?;
+pub fn probe(ffmpeg: &Ffmpeg, file: &str, picture: Option<&str>) -> Result<ClipFile, Failed> {
+    let heard = heard(ffmpeg, file)?;
     Ok(ClipFile { file: file.to_owned(), picture: picture.map(str::to_owned), heard })
 }
 
-/// Makes the video of `chapter`. `ffmpeg` has its arguments. `did` gets each frame.
+/// Makes the video of `chapter`. `progress` gets each frame.
 pub fn render(
-    ffmpeg: &mut process::Command,
-    stop: &Stop,
+    ffmpeg: &Ffmpeg,
+    progress: &Progress,
     scene: &Scene,
     chapter: &ExportChapter,
     format: VideoFormat,
-    did: &dyn Fn(Did),
 ) -> Result<(), Failed> {
     let size = (format.width as u16, format.height as u16);
-    let encoder = Encoder { ffmpeg, stop };
-    started(clip(scene, chapter, size, encoder, &|| did(Did::Frame))?)?.passed()
+    let mut command = ffmpeg.with(&QUIET)?;
+    command.args(&chapter.ffmpeg);
+    let encoder = Encoder { ffmpeg: &mut command, stop: &ffmpeg.stop };
+    started(clip(scene, chapter, size, encoder, &|| progress.drew())?)?.passed()
 }
 
 /// What a video shows and says.
@@ -166,15 +182,6 @@ pub struct Made {
     pub srt: Option<String>,
 }
 
-/// What the command did now.
-#[derive(Clone, Copy)]
-pub enum Did {
-    /// It drew a frame.
-    Frame,
-    /// It encoded each chapter, and starts to put them in one file with the sound.
-    Chapters,
-}
-
 impl Mp4 {
     /// The file `out` of `command`, which gives a relative path from the folder `cwd`. `height` is its height with no
     /// `--resolution`. An error when the memory of `kept` cannot hold a chapter of it.
@@ -191,22 +198,22 @@ impl Mp4 {
         Ok(Self { out, format, captions: command.captions })
     }
 
-    /// Writes the file of `film`. `did` gets the progress.
+    /// Writes the file of `film`.
     pub async fn write(
         &self,
         film: Film<'_>,
         files: &dyn Files,
         work: &WorkFolder<'_>,
-        ffmpeg: &Ffmpeg<'_>,
         runner: &Runner,
-        did: &Arc<dyn Fn(Did) + Send + Sync>,
     ) -> Result<Made, Failed> {
+        let Context { ffmpeg, progress, .. } = runner.context();
+        let count = film.times.video.chapters.iter().map(|one| one.frames.len()).sum();
+        progress.count.store(count, Ordering::Relaxed);
         let Self { ref out, format, captions } = *self;
         let clips =
             in_order(film.clips.into_iter().enumerate().map(async |(at, (file, picture))| {
                 let place = Place { sentence: at, ..Place::default() };
-                let ffmpeg = ffmpeg.with(&[]).await?;
-                run!(runner, place, Probe { ffmpeg, file, picture })
+                run!(runner, place, Probe { file, picture })
             }));
         let clips = clips.await?;
         let plan = export_plan(
@@ -227,20 +234,18 @@ impl Mp4 {
         write(files, Path::new(&plan.audio), &sound)?;
         let videos = plan.chapters.into_iter().zip(film.scenes).enumerate();
         let videos = videos.map(async |(at, (chapter, scene))| {
-            let mut command = ffmpeg.with(&QUIET).await?;
-            command.args(&chapter.ffmpeg);
-            let (scene, did) = (Arc::clone(scene), Arc::clone(did));
+            let scene = Arc::clone(scene);
             let place = Place { chapter: at, ..Place::default() };
-            run!(runner, place, Render { ffmpeg: command, scene, chapter, format, did })
+            run!(runner, place, Render { scene, chapter, format })
         });
         // The other programs end before the work folder goes.
         in_order(videos).await.inspect_err(|_| ffmpeg.stop.end())?;
-        did(Did::Chapters);
+        (progress.say)("writing the MP4 file".to_owned(), false);
         make_folder(files, Path::new(out).parent().unwrap_or(Path::new("/")))?;
         write(files, Path::new(&plan.concat.0), plan.concat.1.as_bytes())?;
         write(files, Path::new(&plan.captions.0), plan.captions.1.as_bytes())?;
-        ffmpeg.run(&plan.ffmpeg).await?;
-        let written = started(ffmpeg.stop.run(&mut ffmpeg.with(&["-i", out]).await?, None)?)?;
+        ffmpeg.run(&plan.ffmpeg)?;
+        let written = started(ffmpeg.stop.run(&mut ffmpeg.with(&["-i", out])?, None)?)?;
         let seconds = written.seconds(out)?;
         export_sync(out, seconds, film.times.video.end.seconds, format.fps)?;
         if let Some(srt) = &plan.srt {

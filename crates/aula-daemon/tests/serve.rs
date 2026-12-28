@@ -112,6 +112,7 @@ impl Served {
             modules: [("main.js".to_owned(), self::program().into())].into(),
             entry: "main.js",
             version: "1.0.0".to_owned(),
+            build_id: "0123".to_owned(),
             files: Box::new(move |files| {
                 assert!(!for_files.load(Ordering::Relaxed), "a panic of the test");
                 files
@@ -121,7 +122,6 @@ impl Served {
         };
         let daemon = Daemon {
             commands,
-            build_id: "0123".to_owned(),
             typescript: "7.0.0",
             place,
             max_memory: MAX_MEMORY,
@@ -309,15 +309,16 @@ fn it_cleans_the_asset_cache_of_a_command() {
         "{ \"cache\": { \"speech\": { \"maxGigabytes\": 1, \"unusedDays\": 35 } } } // for all";
     write("config/aula/config.jsonc", limit);
     let files =
-        ["cache/aula-speech/a", "cache/aula-measured/a", "cache/cdn/a"].map(|at| write(at, "a"));
+        ["cache/cdn/a", "cache/aula-speech/a", "cache/aula-measured/a", "cache/aula-draw/a"]
+            .map(|at| write(at, "a"));
     let mut client = daemon.run("prints");
     while next(&mut client).is_some() {}
     let start = Instant::now();
-    while files[0].exists() || files[1].exists() {
+    while files[1..].iter().any(|file| file.exists()) {
         assert!(start.elapsed() < SOON, "the results stay");
         thread::sleep(Duration::from_millis(5));
     }
-    assert!(files[2].exists());
+    assert!(files[0].exists());
     daemon.stop();
     daemon.ends("stop");
 }

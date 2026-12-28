@@ -39,7 +39,7 @@
   // npm: the packages of the projects, and the program of each version of aula. The URL ends with a slash.
   "npmRegistryUrl": "https://registry.npmjs.org/",
   // The two volumes. `dataFolder` has the git repositories: back it up together with the database.
-  // `buildsFolder` has the speech and the programs that a build can make again: it needs no backup. With a speech
+  // `buildsFolder` has the asset cache and the programs that a build can make again: it needs no backup. With a speech
   // server that you pay, back up its folder `sounds`.
   "dataFolder": "/data",
   // The folder of the git repositories, in `dataFolder`. To start with no data, write a new name here and a new name of a
@@ -53,6 +53,8 @@
     "speech": { "maxGigabytes": 10, "unusedDays": 90 },
     // The measured times of the speech.
     "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
+    // The drawings of the chapters.
+    "draw": { "maxGigabytes": 5, "unusedDays": 30 },
   },
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.
