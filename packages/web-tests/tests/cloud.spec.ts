@@ -2670,10 +2670,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.waitForURL(published("two-columns"));
     }
     if (desktop != null) await page.setViewportSize(desktop);
-    // A project of one video has no playlist: the bar has only the project.
+    // The one video of a project is in a playlist too.
     await page.goto(publishedOf("onboarding", "two-columns-short"));
     await expect(page.locator("main iframe")).toBeVisible();
-    await expect(bar).toHaveText("Project onboarding");
+    await expect(bar).toHaveText("Project onboarding/Playlist Onboarding");
   });
 
   await step("a person writes an issue on a paragraph from the player, goes to it, and closes the issue", async () => {
@@ -2911,9 +2911,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(renamePlaylist).toBeHidden();
     await expect(ofPlaylist).toBeFocused();
-    // The menu of a video does not open the video. A project of one video has no playlist.
+    // The menu of a video does not open the video. The one video of a project is in a playlist too.
     const onboardingSection = section("onboarding");
-    await expect(onboardingSection.getByRole("button", { name: /^More about the playlist/ })).toHaveCount(0);
+    await expect(onboardingSection.getByRole("button", { name: "More about the playlist Onboarding" })).toBeVisible();
     await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
     await expect(page.getByRole("menuitem")).toHaveText([
       "Rename",
