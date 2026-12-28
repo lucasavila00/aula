@@ -1291,12 +1291,12 @@ export const allRuns: RunsProps = {
 };
 export const allRunsNoQueue: RunsProps = { ...allRuns, queue: queueOf([]) };
 export const allRunsEmpty: RunsProps = { ...allRunsNoQueue, runs: pageOf([], 50) };
-/** One run is on one of the three places. */
+/** One run runs. */
 export const allRunsOneRuns: RunsProps = {
   ...allRuns,
   queue: queueOf(activeOf(ROWS.filter(({ state }) => state === "running").slice(0, 1))),
 };
-/** Three runs have a place and eleven wait. The person cannot see the project of the second one that waits. */
+/** Three runs run and eleven wait. The person cannot see the project of the second one that waits. */
 export const allRunsLongQueue: RunsProps = {
   ...allRuns,
   queue: queueOf([
