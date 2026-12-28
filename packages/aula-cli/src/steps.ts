@@ -1,6 +1,6 @@
 // The steps that run the code of a project. The program (crates/aula-runtime/src/checking.rs and chapters.rs) asks for them:
 // a step takes data and gives data. The first isolate of a run does the steps of the videos, and the other isolates do the
-// steps of the chapters (ADR 02).
+// steps of the chapters and the texts of the slides (ADR 02).
 
 import {
   checkFonts,
