@@ -172,7 +172,7 @@ impl Checking {
         command: &Command,
         out: Out,
     ) -> Result<CheckEnd, Failed> {
-        let folder = || Ok(Folder::new(Arc::clone(&out.files), out.path.join(FILES))?);
+        let folder = async || Ok(Folder::new(Arc::clone(&out.files), out.path.join(FILES))?);
         let ran = match self.right_language(command.language.as_deref().unwrap_or_default()) {
             Ok(()) => self.run(command, folder).await,
             Err(problem) => Err(NotSaved::Refused(vec![problem])),

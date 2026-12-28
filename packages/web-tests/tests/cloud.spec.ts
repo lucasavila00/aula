@@ -1041,7 +1041,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · check \\d+ s · speak \\d+ s · save \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1117,7 +1117,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toMatch(/\) at speak\n/);
+    expect(mute).toMatch(/\) at build\n/);
     expect(mute).toMatch(
       /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
     );
@@ -3199,11 +3199,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${ORG}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^check running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^build running/ })).toBeVisible();
     await expect(page.getByRole("status")).toHaveText(/^Running/);
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^save passed/ }).click();
+    await steps.getByRole("button", { name: /^build passed/ }).click();
     await expect(steps).toContainText(/built \d+ videos?/);
     await page.goto(`${ORG}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();

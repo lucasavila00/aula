@@ -111,7 +111,7 @@ impl Checking {
     pub(super) async fn run(
         &self,
         command: &Command,
-        folder: impl Fn() -> Result<Folder, Failed>,
+        folder: impl AsyncFn() -> Result<Folder, Failed>,
     ) -> Result<(ProjectChecked, Vec<SavedVideo>), NotSaved> {
         let server = self.speech_server(command).await?;
         let only = command.video.as_deref();
@@ -150,7 +150,7 @@ impl Checking {
             Ok(checked)
         };
         let save = async {
-            let folder = Arc::new(folder()?);
+            let folder = Arc::new(folder().await?);
             let speech = match prebuilt {
                 true => {
                     let voices = match known {

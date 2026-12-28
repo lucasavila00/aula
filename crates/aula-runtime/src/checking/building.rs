@@ -157,7 +157,7 @@ impl Checking {
         let work = self.work_folder()?;
         // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a
         // file that cannot be read, stops the command with the old site in place.
-        let folder = || {
+        let folder = async || {
             site_out(project, &out)?;
             Ok(Folder::new(Arc::clone(&self.files), work.path.clone())?)
         };

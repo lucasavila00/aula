@@ -140,10 +140,12 @@ impl Checking {
         holds_clip(&self.kept, format)?;
         let command_of = || self.ffmpeg().boxed_local();
         let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::clone(&self.stop) };
-        ffmpeg.starts().await?;
-
         let work = self.work_folder()?;
-        let folder = || Ok(Folder::new(Arc::clone(&self.files), work.path.clone())?);
+        let folder = async || {
+            // Before the speech and the drawings, which take long.
+            ffmpeg.starts().await?;
+            Ok(Folder::new(Arc::clone(&self.files), work.path.clone())?)
+        };
         let (checked, saved) = match self.run(command, folder).await {
             Ok(ran) => ran,
             Err(NotSaved::Refused(problems) | NotSaved::Unspoken(_, problems)) => {
