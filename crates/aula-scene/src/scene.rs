@@ -9,7 +9,7 @@
 //! - where the camera frame is, when the chapter moves it ([`Scene::camera_frame`]): the part of
 //!   the scene that the frame of the picture shows;
 //! - where the small frame of the zoomed camera is ([`Scene::zoomed_frame`]): the part of the scene that
-//!   the zoomed display ([`ZoomedRole::Display`]) shows larger;
+//!   the zoomed display ([`Space::ZoomedDisplay`]) shows larger;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
 //!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
 //!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
@@ -347,18 +347,21 @@ impl Content {
     }
 }
 
-/// What a layer is of the zoomed camera (`s.zoomedCamera`, `s.zoomedDisplay`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ZoomedRole {
-    /// An object of the scene, also the small frame: the zoomed display shows it.
-    #[default]
-    Not,
+/// Where a layer is. A frame draws the world, then the zoomed display, then screen space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Space {
+    /// The world: the camera and the ambient motion move it. The zoomed display shows it a second
+    /// time, also the small frame.
+    World,
     /// A member of the zoomed display, which does not show it.
-    Member,
-    /// The display. The first three vertices of its outline are its top right, its top left and its
-    /// bottom left corner. After its fill, the part of the scene in [`Scene::zoomed_frame`] is drawn
-    /// between these corners and in the outline, with the opacity of the fill.
-    Display,
+    ZoomedMember,
+    /// The zoomed display (`s.zoomedDisplay`). The first three vertices of its outline are its top
+    /// right, its top left and its bottom left corner. After its fill, the part of the world in
+    /// [`Scene::zoomed_frame`] is drawn between these corners and in the outline, with the opacity of
+    /// the fill.
+    ZoomedDisplay,
+    /// The screen: nothing moves it, and no effect changes it.
+    Screen,
 }
 
 /// One layer: what it draws, and when.
@@ -368,10 +371,9 @@ pub struct Layer {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// In screen space: the ambient motion does not move it.
-    pub fixed_in_frame: bool,
-    /// What it is of the zoomed camera.
-    pub zoomed: ZoomedRole,
+    /// Where it is. Of an area of the light or of the focus, where the area is: the effect is always on
+    /// the world.
+    pub space: Space,
     /// The loop layer that it is in, by its place in [`Scene::layers`]; none for a layer of the
     /// frame. The two show at the same times.
     pub parent: Option<u32>,
@@ -833,8 +835,7 @@ impl Recording {
             let layer = Layer {
                 start: start as f64,
                 stop: stop as f64,
-                fixed_in_frame: self.fixed_in_frame.contains(&span.leaf),
-                zoomed: self.zoomed_role(span.leaf),
+                space: self.space(span.leaf),
                 parent: None,
                 content: self.content(span, end, &mut pictures),
             };
@@ -880,13 +881,12 @@ impl Recording {
     fn round_of(&self, span: &Span, layers: &mut Vec<(Layer, usize)>, pictures: &mut Vec<Picture>) {
         let Some(run) = span.run else { return };
         let at = layers.len() as u32 - 1;
-        let Layer { start, stop, fixed_in_frame, zoomed, .. } = layers[at as usize].0;
+        let Layer { start, stop, space, .. } = layers[at as usize].0;
         for layer in &self.runs[run].layers {
             let mut layer = Layer {
                 start,
                 stop,
-                fixed_in_frame,
-                zoomed,
+                space,
                 parent: Some(layer.parent.map_or(at, |p| at + 1 + p)),
                 content: layer.content.clone(),
             };
@@ -897,12 +897,13 @@ impl Recording {
         }
     }
 
-    /// What the leaf `id` is of the zoomed camera.
-    fn zoomed_role(&self, id: usize) -> ZoomedRole {
+    /// Where the leaf `id` is.
+    fn space(&self, id: usize) -> Space {
         match &self.zoomed {
-            Some(zoomed) if zoomed.display.id() == id => ZoomedRole::Display,
-            _ if self.zoomed_members.contains(&id) => ZoomedRole::Member,
-            _ => ZoomedRole::Not,
+            _ if self.fixed_in_frame.contains(&id) => Space::Screen,
+            Some(zoomed) if zoomed.display.id() == id => Space::ZoomedDisplay,
+            _ if self.zoomed_members.contains(&id) => Space::ZoomedMember,
+            _ => Space::World,
         }
     }
 

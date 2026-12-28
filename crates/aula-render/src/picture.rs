@@ -145,7 +145,7 @@ mod tests {
     use aula_mobject::rate::Named;
     use aula_scene::scene::{
         Clock, Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, Scene,
-        Segment, TIME, Timing,
+        Segment, Space, TIME, Timing,
     };
     use aula_stage::chapter::FPS;
     use vello_cpu::Pixmap;
@@ -241,8 +241,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 10.0 / FPS,
-                fixed_in_frame: false,
-                zoomed: Default::default(),
+                space: Space::World,
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
@@ -454,8 +453,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 100.0 / FPS,
-                fixed_in_frame: false,
-                zoomed: Default::default(),
+                space: Space::World,
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
@@ -496,8 +494,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 100.0 / FPS,
-                fixed_in_frame: false,
-                zoomed: Default::default(),
+                space: Space::World,
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,

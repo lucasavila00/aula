@@ -51,7 +51,7 @@
 use crate::sample::picture_reach;
 use crate::scene::{
     AmbientMotionKey, Clock, Content, Kind, Layer, Paint, Picture, Place, Placed, Scene, Segment,
-    Timing, View, ViewKind, ViewSegment, ZoomedRole,
+    Space, Timing, View, ViewKind, ViewSegment,
 };
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
@@ -73,13 +73,13 @@ const CLOCK: usize = 24;
 /// The parent of a clock that follows the time.
 pub const TIME: u32 = crate::scene::TIME;
 
-/// A layer flag: a layer in screen space, which the ambient motion does not move.
+/// A layer flag: a layer in screen space ([`Space::Screen`]).
 pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
-/// A layer flag: a member of the zoomed display, which does not show it.
+/// A layer flag: a member of the zoomed display ([`Space::ZoomedMember`]).
 pub const ZOOMED_MEMBER: u32 = 4;
-/// A layer flag: the zoomed display ([`crate::scene::ZoomedRole::Display`]).
+/// A layer flag: the zoomed display ([`Space::ZoomedDisplay`]).
 pub const ZOOMED_DISPLAY: u32 = 8;
 /// A layer flag: an area of the light of the camera ([`crate::scene::AreaLayer`]).
 pub const LIGHT: u32 = 16;
@@ -390,12 +390,12 @@ pub(crate) fn bytes_of(
         let layer: &Layer = layer.borrow();
         let first = w.segment_count;
         let (flags, extra) = content(&mut w, &layer.content);
-        let flags = flags | if layer.fixed_in_frame { FIXED_IN_FRAME } else { 0 };
         let flags = flags
-            | match layer.zoomed {
-                ZoomedRole::Not => 0,
-                ZoomedRole::Member => ZOOMED_MEMBER,
-                ZoomedRole::Display => ZOOMED_DISPLAY,
+            | match layer.space {
+                Space::World => 0,
+                Space::ZoomedMember => ZOOMED_MEMBER,
+                Space::ZoomedDisplay => ZOOMED_DISPLAY,
+                Space::Screen => FIXED_IN_FRAME,
             };
         let parent = layer.parent.unwrap_or(NO_LOOP);
         layers.extend(layer.start.to_le_bytes());
@@ -573,6 +573,27 @@ pub struct LayerRef {
     pub segments: u32,
     /// The loop layer that it is in, or [`NO_LOOP`].
     pub parent: u32,
+}
+
+impl LayerRef {
+    /// Where it is.
+    pub fn space(&self) -> Space {
+        match self.flags {
+            flags if flags & FIXED_IN_FRAME != 0 => Space::Screen,
+            flags if flags & ZOOMED_DISPLAY != 0 => Space::ZoomedDisplay,
+            flags if flags & ZOOMED_MEMBER != 0 => Space::ZoomedMember,
+            _ => Space::World,
+        }
+    }
+
+    /// The effect of the camera that it is an area of; none for a layer that draws an object.
+    pub fn effect(&self) -> Option<CameraEffect> {
+        match self.flags {
+            flags if flags & LIGHT != 0 => Some(CameraEffect::Light),
+            flags if flags & FOCUS != 0 => Some(CameraEffect::Focus),
+            _ => None,
+        }
+    }
 }
 
 /// A segment, read in place.
@@ -801,7 +822,7 @@ impl<'a> SceneView<'a> {
 
     /// True when the scene has a zoomed display.
     pub(crate) fn zoomed_displays(&self) -> bool {
-        (0..self.layers()).any(|i| self.layer(i).flags & ZOOMED_DISPLAY != 0)
+        (0..self.layers()).any(|i| self.layer(i).space() == Space::ZoomedDisplay)
     }
 
     /// The segments of the small frame of the zoomed camera: the first one, and their number.

@@ -1,6 +1,6 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
-// The chapter after the-logo.ts, which then ends with a fade: the golden frame end-fade is in it.
+// The last chapter, so the two before it end with a fade: the golden frames end-fade and each-layer are in the fades.
 export default AulaChapter({
   id: "the-end-of-a-chapter",
   heading: say`The end of a chapter`,

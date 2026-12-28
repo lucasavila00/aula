@@ -329,6 +329,7 @@
           "thumbnail": "kit-logo/talk/thumbnail.ts",
           "chapters": [
             "kit-logo/talk/the-logo.ts",
+            "kit-logo/talk/each-layer.ts",
             "kit-logo/talk/the-end-of-a-chapter.ts"
           ]
         }

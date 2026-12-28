@@ -21,6 +21,7 @@
 
 pub mod binary;
 mod keys;
+mod layers;
 mod looping;
 mod record;
 pub mod sample;
