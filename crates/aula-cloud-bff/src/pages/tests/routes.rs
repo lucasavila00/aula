@@ -48,7 +48,7 @@ pub struct Examples<'a> {
     pub org: &'a str,
     pub address: &'a str,
     pub link_id: &'a str,
-    /// The job of an MP4 file.
+    /// The run of an MP4 file.
     pub film: i64,
 }
 
@@ -155,10 +155,10 @@ impl Examples<'_> {
             Name::SHOW_NARRATION_URLS => action!(SHOW_NARRATION_URLS),
             Name::SHOW_PROJECTS => action!(SHOW_PROJECTS),
             Name::SET_LEVEL => action!(SET_LEVEL),
-            Name::RETRY_JOB => action!(RETRY_JOB),
-            Name::STOP_JOB => action!(STOP_JOB),
-            Name::RESTART_JOB => action!(RESTART_JOB),
-            Name::MOVE_JOB_TO_TOP => action!(MOVE_JOB_TO_TOP),
+            Name::RETRY_RUN => action!(RETRY_RUN),
+            Name::STOP_RUN => action!(STOP_RUN),
+            Name::RESTART_RUN => action!(RESTART_RUN),
+            Name::MOVE_RUN_TO_TOP => action!(MOVE_RUN_TO_TOP),
             Name::SHOW_ISSUES => action!(SHOW_ISSUES),
             Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),

@@ -9,17 +9,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_contract::{
-    BuildState, Captions, DoneBy, DownloadState, DraftThreads, Issue, JobErrors, JobWarnings, MCP,
-    NarrationUrls, ProjectIssues, Right, Visibility,
+    Captions, DoneBy, DraftThreads, Issue, MCP, NarrationUrls, ProjectIssues, Right, RunErrors,
+    RunState, RunWarnings, Visibility,
 };
 use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::exports::Options;
+use aula_cloud_store::downloads::Options;
 use aula_cloud_store::iso;
-use aula_cloud_store::jobs::{Job, JobId};
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{Build, DraftRow, ShownBuild, VersionRow, current, open_threads};
-use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
+use aula_cloud_store::runs::Run;
+use aula_cloud_store::stored::{RunReport, SiteFile, StepTime};
+use aula_cloud_store::tasks::{Asked, TaskId};
 use aula_contract::{ChangeState, ServerVoice, SiteVideo};
 use aula_diagnostic::plural;
 use aula_site::catalog;
@@ -40,13 +41,14 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::activity::duration_text;
 use crate::answer::Failure;
-use crate::exports::Export;
+use crate::downloads::size_text;
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, download_url};
 use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
-use crate::jobs::ReadJob;
 use crate::levels::{Allowed, Member};
+use crate::log::plain;
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::video::VideoAt;
@@ -54,6 +56,7 @@ use crate::pages::view::{Passed, root};
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
+use crate::runs::ReadRun;
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::threads::{NO_MESSAGE, Write};
@@ -126,30 +129,36 @@ struct WatchInput {
     link: String,
 }
 
-/// The input of the tools that only take a job.
+/// The input of the tools that only take a run.
 #[derive(Deserialize, JsonSchema)]
-struct JobInput {
-    /// The number of the job, as list, retry, export and git push give it.
-    job: i64,
+struct RunInput {
+    /// The number of the run: list, retry, export and git push give it.
+    run: i64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DownloadInput {
+    /// The number of the download: export gives it.
+    id: i64,
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct ErrorsInput {
-    /// The number of the job, as list, retry, export and git push give it.
-    job: i64,
-    /// The nextCursor of the answer before, with the same job. With no cursor, the first page.
+    /// The number of the run: list, retry, export and git push give it.
+    run: i64,
+    /// The nextCursor of the answer before, with the same run. With no cursor, the first page.
     cursor: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct WarningsInput {
-    /// The number of the job, as list, retry and git push give it.
-    job: i64,
+    /// The number of the run of a build: list, retry and git push give it.
+    run: i64,
     /// Only the warnings of this video, by its id.
     video: Option<String>,
     /// Only the warnings of this rule.
     rule: Option<String>,
-    /// The nextCursor of the answer before, with the same job, video and rule. With no cursor, the first page.
+    /// The nextCursor of the answer before, with the same run, video and rule. With no cursor, the first page.
     cursor: Option<String>,
 }
 
@@ -157,10 +166,8 @@ struct WarningsInput {
 struct ExportInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The number of a job, as the first answer of export gave it: gives the state of its file, and asks for no new one. Give job alone with the address.
-    job: Option<i64>,
-    /// For a file: the id of the video, as list gives it.
-    video: Option<String>,
+    /// The id of the video, as list gives it.
+    video: String,
     /// The whole id of the commit, as list gives it. With no commit, the published version.
     commit: Option<String>,
     /// The id of the voice: one of theme.narration.prebuiltVoices of the video. With no narrator, the first narrator of the video.
@@ -298,11 +305,13 @@ impl ServerHandler for Tools {
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
-            tool::<JobInput>("retry", include_str!("mcp/retry.txt")),
-            tool::<JobInput>("stop", include_str!("mcp/stop.txt")),
-            tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<JobErrors>(),
-            tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<JobWarnings>(),
+            tool::<RunInput>("run", include_str!("mcp/run.txt")),
+            tool::<RunInput>("retry", include_str!("mcp/retry.txt")),
+            tool::<RunInput>("stop", include_str!("mcp/stop.txt")),
+            tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<RunErrors>(),
+            tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<RunWarnings>(),
             tool::<ExportInput>("export", include_str!("mcp/export.txt")),
+            tool::<DownloadInput>("download", include_str!("mcp/download.txt")),
             tool::<IssuesInput>("issues", include_str!("mcp/issues.txt")).with_output_schema::<ProjectIssues>(),
             tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
             tool::<ThreadsInput>("threads", include_str!("mcp/threads.txt")).with_output_schema::<DraftThreads>(),
@@ -379,6 +388,10 @@ impl ServerHandler for Tools {
                 Ok(input) => self.remote(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
+            "run" => match read(input) {
+                Ok(input) => self.run(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
             "retry" => match read(input) {
                 Ok(input) => self.retry(person, input).await,
                 Err(reason) => Ok(Err(reason)),
@@ -397,6 +410,10 @@ impl ServerHandler for Tools {
             },
             "export" => match read(input) {
                 Ok(input) => self.export(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "download" => match read(input) {
+                Ok(input) => self.download(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "issues" => match read(input) {
@@ -676,7 +693,7 @@ impl Tools {
     }
 
     /// What `list` says of a commit: the links of its current build, or else the state of its newest
-    /// build, then a line for each other build. With it, the site of its current build.
+    /// run, then a line for each other run of its build. With it, the site of its current build.
     async fn commit(
         &self,
         project: &Project,
@@ -692,12 +709,12 @@ impl Tools {
             }
             ShownBuild::None => return Ok(("not built".to_owned(), None)),
         };
-        let job = shown.id;
-        let result = server.result(shown.result.as_deref()).await?;
+        let (build, run) = (shown.task, shown.run);
+        let report = server.report(shown.report.as_deref()).await?;
         let site = server.passed(Some(shown)).await?.map(|Passed { site, .. }| site);
-        let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
-        let mut text = if shown.is_active() {
-            format!("{} (job {job})", building(shown))
+        let steps = report.as_ref().map(|report| step_line(&report.steps)).unwrap_or_default();
+        let mut text = if shown.state.is_active() {
+            format!("{} (build {build}, run {run})", building(shown))
         } else if let Some(site) = &site {
             let links: Vec<_> = if draft {
                 self.commit_links(project, commit, site)
@@ -707,7 +724,7 @@ impl Tools {
                 };
                 site.videos.iter().map(link).collect()
             };
-            let mut text = format!("{} (job {job})", links.join(" · "));
+            let mut text = format!("{} (build {build}, run {run})", links.join(" · "));
             if draft && let base = base_of(server, project, versions, at).await? {
                 let of_base = commit_of(&base);
                 let before = match of_base {
@@ -730,29 +747,29 @@ impl Tools {
             text + &steps + &warnings_line(shown, draft)
         } else {
             let state = match shown.state {
-                BuildState::Refused => "the build was refused".to_owned(),
-                BuildState::Stopped => match &shown.stopped_by {
+                RunState::Refused => "the build was refused".to_owned(),
+                RunState::Stopped => match &shown.stopped_by {
                     Some(person) => format!(
                         "the build was stopped by {person}: do not retry it unless the person asks"
                     ),
-                    None => format!("the build stopped: retry job {job}"),
+                    None => format!("the build stopped: retry run {run}"),
                 },
                 _ => "the build failed".to_owned(),
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-            let errors = errors_text(result.as_ref()).replace('\n', "\n    ");
+            let errors = errors_text(report.as_ref()).replace('\n', "\n    ");
             let warnings = warnings_line(shown, draft);
-            format!("{state} (job {job}){at}{steps}\n    {errors}{warnings}")
+            format!("{state} (build {build}, run {run}){at}{steps}\n    {errors}{warnings}")
         };
-        for other in builds.iter().filter(|other| other.n != shown.n) {
-            let state = if other.is_active() {
+        for other in builds.iter().filter(|other| other.run != run) {
+            let state = if other.state.is_active() {
                 building(other)
             } else {
                 state_name(other.state).to_owned()
             };
             let error = other.why().filter(|error| !error.is_empty());
             let error = error.map(|error| format!(": {error}")).unwrap_or_default();
-            write!(text, "\n    build {} {state}{error} (job {})", other.n, other.id)?;
+            write!(text, "\n    run {} {state}{error}", other.run)?;
         }
         Ok((text, site))
     }
@@ -763,18 +780,56 @@ impl Tools {
         site.videos.iter().map(|video| named(&video.id, &link(&video.id))).collect()
     }
 
-    /// The job with the number `number` and its project, when the person can read the project.
-    async fn job(&self, person: &Person, number: i64) -> Answer<ReadJob> {
+    /// The run with the number `number` and its project, when the person can read the project.
+    async fn run_of(&self, person: &Person, number: i64) -> Answer<ReadRun> {
         let members = self.server.memberships(person).await?;
         let readers: Vec<_> = members.iter().map(Member::in_chat).collect();
-        self.server.job(number, &readers).await
+        self.server.run(number, &readers).await
     }
 
-    /// Does the work of a job again. It does not wait for the new job.
-    async fn retry(&self, person: &Person, JobInput { job }: JobInput) -> Answer {
+    /// The state of a run, and the end of its log.
+    async fn run(&self, person: &Person, RunInput { run }: RunInput) -> Answer {
+        let ReadRun { run, project } = match self.run_of(person, run).await? {
+            Ok(found) => found,
+            Err(why) => return Ok(Err(why)),
+        };
+        let Run { id, task, state, .. } = &run;
+        let mut text = format!("run {id} of {task} in {}: {}", project.path(), state_name(*state));
+        if let Some(place) = run.place {
+            write!(text, ", place {place} in the queue")?;
+        } else if let Some(step) = &run.step {
+            write!(text, " at {step}")?;
+        }
+        if let Some(percent) = run.percent.filter(|_| state.is_active()) {
+            write!(text, ", {percent}%")?;
+        }
+        if let Some(start) = run.started_at {
+            let took = run.ended_at.unwrap_or_else(Utc::now) - start;
+            write!(text, ", {}", duration_text(took.num_seconds()))?;
+        }
+        write!(text, ". {} asked for it.", run.person)?;
+        if let Some(why) = run.why() {
+            write!(text, "\n{why}")?;
+        }
+        if let Some(next) = run.next {
+            write!(text, "\nRun {next} is the next run of {}.", task.name())?;
+        } else if !state.is_active() && self.server.store.can_retry(task).await? {
+            write!(text, "\nTo do it again, call retry with {id}.")?;
+        }
+        let (lines, _) = self.server.log(*id, 0).await?;
+        let first = lines.len().saturating_sub(LINES_OF_RUN);
+        write!(text, "\nThe log, the last {} of {} lines:", lines.len() - first, lines.len())?;
+        for line in &lines[first..] {
+            write!(text, "\n{}", plain(line))?;
+        }
+        Ok(Ok(text))
+    }
+
+    /// Starts a new run of the build or the download of a run. It does not wait for the new run.
+    async fn retry(&self, person: &Person, RunInput { run }: RunInput) -> Answer {
         let server = &self.server;
         let refused = |why: String| Ok(Err(format!("retry refused: {why}")));
-        let found = match self.job(person, job).await? {
+        let found = match self.run_of(person, run).await? {
             Ok(found) => found,
             Err(why) => return refused(why),
         };
@@ -782,68 +837,62 @@ impl Tools {
             Ok(project) => project,
             Err(why) => return refused(why),
         };
-        let by = Actor::agent(&person.id);
+        let (task, by) = (&found.run.task, Actor::agent(&person.id));
         let most = server.settings.limits.builds_per_person_per_hour;
-        let next = match server.store.retry(&project, &found.job, by, most).await? {
+        let next = match server.store.retry(&project, task, by, most).await? {
             Ok(next) => next,
             Err(why) => return refused(why),
         };
-        let next = server.store.job(next).await?.ok_or("a new job has no row")?;
-        if next.state == BuildState::Refused {
-            let result = server.result(next.result.as_deref()).await?;
-            return refused(format!("job {}: {}", next.id, errors_text(result.as_ref())));
+        let next = server.store.run(next).await?.ok_or("a new run has no row")?;
+        if next.state == RunState::Refused {
+            let report = server.report(next.report.as_deref()).await?;
+            return refused(format!("run {}: {}", next.id, errors_text(report.as_ref())));
         }
-        Ok(Ok(format!(
-            "job {} does the work of job {job} again ({}). For its state, call list for a build, or export with the address {} and this job for an MP4 file.",
-            next.id,
-            next.title,
-            project.path(),
-        )))
+        Ok(Ok(format!("{task}, run {next}. For its state, call run with {next}.", next = next.id)))
     }
 
-    /// Stops a job, when it waits or runs.
-    async fn stop(&self, person: &Person, JobInput { job }: JobInput) -> Answer {
+    /// Stops a run, when it waits or runs.
+    async fn stop(&self, person: &Person, RunInput { run }: RunInput) -> Answer {
         let store = &self.server.store;
-        let found = match self.job(person, job).await? {
-            Ok(found) => found.job,
+        let found = match self.run_of(person, run).await? {
+            Ok(found) => found.run,
             Err(why) => return Ok(Err(why)),
         };
+        let name = found.task.name();
         if store.stop(&found, Actor::agent(&person.id)).await? {
             return Ok(Ok(format!(
-                "stopped: job {job} ({}). To do it again, call retry with {job}.",
-                found.title
+                "stopped: run {run} ({name}). To do it again, call retry with {run}."
             )));
         }
         // It can have its end from after the read.
-        let ended = store.job(found.id).await?.unwrap_or(found);
-        let person = ended.stopped_by.as_ref().map(|person| format!(" by {person}"));
-        let next = ended.next.map(|next| format!(" Job {next} does it again."));
+        let ended = store.run(found.id).await?.unwrap_or(found);
+        let why = ended.why().map(|why| format!(", {why}")).unwrap_or_default();
+        let next = ended.next.map(|next| format!(" Run {next} is the next run of {name}."));
         Ok(Ok(format!(
-            "job {job} ended before: {}{}. Nothing changed.{}",
+            "run {run} ended before: {}{why}. Nothing changed.{}",
             state_name(ended.state),
-            person.unwrap_or_default(),
             next.unwrap_or_default(),
         )))
     }
 
-    /// The job with the number `number`, when it is ended, and its result. `tool` reads it.
-    async fn ended(&self, person: &Person, number: i64, tool: &str) -> Answer<(Job, BuildResult)> {
-        let job = match self.job(person, number).await? {
-            Ok(found) => found.job,
+    /// The run with the number `number`, when it is ended, and its report. `tool` reads it.
+    async fn ended(&self, person: &Person, number: i64, tool: &str) -> Answer<(Run, RunReport)> {
+        let run = match self.run_of(person, number).await? {
+            Ok(found) => found.run,
             Err(why) => return Ok(Err(why)),
         };
-        if job.is_active() {
-            return Ok(Err(format!("job {number} has not ended: call {tool} when it ends")));
+        if run.state.is_active() {
+            return Ok(Err(format!("run {number} has not ended: call {tool} when it ends")));
         }
-        let result = self.server.result(job.result.as_deref()).await?;
-        let result = result.ok_or_else(|| format!("job {number} has no result"))?;
-        Ok(Ok((job, result)))
+        let report = self.server.report(run.report.as_deref()).await?;
+        let report = report.ok_or_else(|| format!("run {number} has no report"))?;
+        Ok(Ok((run, report)))
     }
 
-    /// A page of the errors of a job, and the step that they are of.
+    /// A page of the errors of a run, and the step that they are of.
     async fn errors(&self, person: &Person, input: ErrorsInput) -> Answer<card::Told> {
-        let (job, BuildResult { errors: all, .. }) =
-            match self.ended(person, input.job, "errors").await? {
+        let (run, RunReport { errors: all, .. }) =
+            match self.ended(person, input.run, "errors").await? {
                 Ok(ended) => ended,
                 Err(why) => return Ok(Err(why)),
             };
@@ -852,15 +901,15 @@ impl Tools {
             Ok(errors) => errors,
             Err(reason) => return Ok(Err(reason)),
         };
-        let data = serde_json::to_value(JobErrors { job: input.job, step: job.step, errors })?;
+        let data = serde_json::to_value(RunErrors { run: input.run, step: run.step, errors })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
-    /// A page of the warnings of a job, and the number of them for each video and rule.
+    /// A page of the warnings of a run, and the number of them for each video and rule.
     async fn warnings(&self, person: &Person, input: WarningsInput) -> Answer<card::Told> {
-        let WarningsInput { job, video, rule, cursor } = &input;
-        let (_, BuildResult { warnings: all, .. }) =
-            match self.ended(person, *job, "warnings").await? {
+        let WarningsInput { run, video, rule, cursor } = &input;
+        let (_, RunReport { warnings: all, .. }) =
+            match self.ended(person, *run, "warnings").await? {
                 Ok(ended) => ended,
                 Err(why) => return Ok(Err(why)),
             };
@@ -870,29 +919,14 @@ impl Tools {
             Err(reason) => return Ok(Err(reason)),
         };
         let summary = builds::summary_of(&all);
-        let data = serde_json::to_value(JobWarnings { job: *job, summary, warnings })?;
+        let data = serde_json::to_value(RunWarnings { run: *run, summary, warnings })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
-    /// Asks for the MP4 file of a video, or gives the state of a file.
+    /// Asks for the MP4 file of a video.
     async fn export(&self, person: &Person, input: ExportInput) -> Answer {
         let refused = |why: String| Ok(Err(format!("export refused: {why}")));
-        let ExportInput { address, job, video, commit, narrator, height, fps, captions } = input;
-        let video = match (job, video) {
-            (Some(job), None) => {
-                return match self.readable(person, &address).await? {
-                    Ok(project) => self.export_state(&project, JobId::of(job)).await,
-                    Err(reason) => refused(reason),
-                };
-            }
-            (None, Some(video)) => video,
-            _ => {
-                return refused(
-                    "give video for a file, or job for the state of a file, one of the two"
-                        .to_owned(),
-                );
-            }
-        };
+        let ExportInput { address, video, commit, narrator, height, fps, captions } = input;
         let height = match height_of(height.as_ref()) {
             Ok(height) => height,
             Err(why) => return Ok(Err(why)),
@@ -939,53 +973,67 @@ impl Tools {
         let captions = captions.unwrap_or(Captions::Track);
         let options = Options { narrator, height, fps, captions };
         let by = Actor::agent(&person.id);
-        let job = self.server.export(&project, &passed, found, options, by).await?;
-        self.export_state(&project, job).await
+        let Asked { task, run, started } =
+            self.server.export(&project, &passed, found, options, by).await?;
+        let id = task.id;
+        let ready = match self.server.download(id).await? {
+            Some(download) if started.is_none() => self.server.ready(&download).await?.is_some(),
+            _ => false,
+        };
+        Ok(Ok(if ready {
+            format!("{task}, run {run}. The file is ready: for the link, call download with {id}.")
+        } else {
+            format!(
+                "{task}, run {run}. For the state, call run with {run}. When it passes, call download with {id} for the link."
+            )
+        }))
     }
 
-    /// The state of the MP4 file of the job `job` of a project, and what to do next.
-    async fn export_state(&self, project: &Project, job: JobId) -> Answer {
-        let found = self.server.export_of(job).await?;
-        let Some(export) = found.filter(|export| export.project == project.id) else {
-            return Ok(Err(format!(
-                "export refused: job {job} makes no file of {}",
-                project.path()
-            )));
+    /// The link of the file of a download, or why there is none.
+    async fn download(&self, person: &Person, DownloadInput { id }: DownloadInput) -> Answer {
+        let server = &self.server;
+        let mut project = None;
+        let download = server.download(TaskId::of(id)).await?;
+        if let Some(download) = &download {
+            for member in server.memberships(person).await? {
+                let projects = server.readable_projects(&member.in_chat()).await?;
+                project =
+                    project.or_else(|| projects.into_iter().find(|one| one.id == download.project));
+            }
+        }
+        let (Some(download), Some(project)) = (download, project) else {
+            return Ok(Err(format!("there is no download {id} in the projects that you can read")));
         };
-        let Export { title, version, options, .. } = &export;
-        let of = format!("the file of job {job} (\"{title}\", {version}, {})", options.text());
-        let call =
-            format!("call export with only the address {} and the job {job}", project.path());
-        let again = format!("For its state, {call}, after about 30 seconds.");
-        Ok(match self.server.state_of(project, &export).await? {
-            DownloadState::Waits { place } => {
-                Ok(format!("waits: {of} has the place {place} in the queue. {again}"))
-            }
-            DownloadState::Runs { percent } => {
-                let percent = percent.unwrap_or_default();
-                Ok(format!("runs, {percent}%: {of}. {again}"))
-            }
-            DownloadState::Ready { size, until, .. } => {
-                let link = download_url(&self.server, project, job, Utc::now() + DOWNLOAD)?;
-                let until = until.replace('T', " ");
-                Ok(format!(
-                    "ready, {size}: {of}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, {call}: the file is there until {} UTC.\n{link}",
-                    DOWNLOAD.num_minutes(),
-                    until.get(..16).unwrap_or(&until)
-                ))
-            }
-            DownloadState::Expired => Err(format!(
-                "expired: {of} is not there any more. For a new file, call retry with {job}."
-            )),
-            DownloadState::Failed { error } => {
-                let next = self.server.store.job(job).await?.and_then(|job| job.next);
-                let next = match next {
-                    Some(next) => format!("Job {next} does it again: call export with it."),
-                    None => format!("To do it again, call retry with {job}."),
-                };
-                Err(format!("failed: {of}: {}. {next}", error.trim_end_matches('.')))
-            }
-        })
+        let run = download.run;
+        let again = format!("Call retry with {run}.");
+        if download.state.is_active() {
+            let percent = download.percent.map(|percent| format!(", {percent}%"));
+            return Ok(Err(format!(
+                "download {id} is not ready: run {run} {}{}. Call run with {run} for its state.",
+                if download.state == RunState::Queued { "waits" } else { "works" },
+                percent.unwrap_or_default(),
+            )));
+        }
+        if let Some(why) = &download.why {
+            let why = why.trim_end_matches('.');
+            return Ok(Err(format!(
+                "download {id} has no file: run {run} {}: {why}. {again}",
+                state_name(download.state)
+            )));
+        }
+        let Some((size, until)) = server.ready(&download).await? else {
+            return Ok(Err(format!("download {id} expired. {again}")));
+        };
+        let link = download_url(server, &project, download.id, Utc::now() + DOWNLOAD)?;
+        Ok(Ok(format!(
+            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, call download again: the file is there until {} UTC.\n{link}",
+            download.title,
+            download.version,
+            download.options.text(),
+            size_text(size),
+            DOWNLOAD.num_minutes(),
+            until.format("%Y-%m-%d %H:%M"),
+        )))
     }
 
     /// A page of the open issues of a project.
@@ -1355,34 +1403,39 @@ fn named(video: &str, link: &str) -> String {
 /// What a build that is not ended does, and the seconds since its push.
 fn building(build: &Build) -> String {
     let doing = match build.state {
-        BuildState::Queued => "in the queue",
+        RunState::Queued => "in the queue",
         _ => build.step.as_deref().unwrap_or("starting"),
     };
     let since = Utc::now().signed_duration_since(build.created_at).num_seconds();
     format!("building: {doing}, {since} s")
 }
 
-const fn state_name(state: BuildState) -> &'static str {
+const fn state_name(state: RunState) -> &'static str {
     match state {
-        BuildState::Passed => "passed",
-        BuildState::Refused => "refused",
-        BuildState::Stopped => "stopped",
-        _ => "failed",
+        RunState::Queued => "queued",
+        RunState::Running => "running",
+        RunState::Passed => "passed",
+        RunState::Failed => "failed",
+        RunState::Refused => "refused",
+        RunState::Stopped => "stopped",
     }
 }
+
+/// The most lines of the log that the tool `run` gives.
+const LINES_OF_RUN: usize = 100;
 
 /// The most errors of a build that the text of an answer has.
 const ERRORS_OF_TEXT: usize = 10;
 
 /// The first errors of a build, and the number of the others.
-fn errors_text(result: Option<&BuildResult>) -> String {
-    let errors = builds::errors(result);
+fn errors_text(report: Option<&RunReport>) -> String {
+    let errors = builds::errors(report);
     let shown = errors.iter().take(ERRORS_OF_TEXT).map(ToString::to_string);
     let shown = shown.collect::<Vec<_>>().join("\n");
     match errors.len().saturating_sub(ERRORS_OF_TEXT) {
         0 => shown,
         more => format!(
-            "{shown}\n{}: call errors with this job",
+            "{shown}\n{}: call errors with this run",
             plural(more, "more error", "more errors")
         ),
     }
@@ -1394,7 +1447,7 @@ fn warnings_line(build: &Build, draft: bool) -> String {
     if count == 0 {
         return String::new();
     }
-    let passed = matches!(build.state, BuildState::Passed);
+    let passed = matches!(build.state, RunState::Passed);
     let them = if count == 1 { "it if it is right" } else { "those that are right" };
     let (passed, then) = match (passed, draft) {
         (true, true) => ("passed with ", format!("correct {them}, and push again")),
@@ -1402,7 +1455,7 @@ fn warnings_line(build: &Build, draft: bool) -> String {
         (false, _) => ("", format!("and correct {them} in the same push as the errors")),
     };
     let count = plural(count, "warning", "warnings");
-    format!("\n    {passed}{count}: call warnings with this job, {then}")
+    format!("\n    {passed}{count}: call warnings with this run, {then}")
 }
 
 /// The most errors of an answer of the tool `errors`, and the most warnings of one of the tool `warnings`.

@@ -3,10 +3,11 @@
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::jobs::{BuildWork, JobId, JobKind, ask};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{self, DraftRow};
+use aula_cloud_store::runs::RunId;
+use aula_cloud_store::tasks::{BuildInput, Task, TaskKind, ask};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::{ARCHIVED, GitBuild};
@@ -153,7 +154,7 @@ impl GitBuild {
     }
 
     /// Starts the build of the head of a draft, when the head has none. `subject` is the first line of the message of the
-    /// head. `new`: the draft had no row. It gives the job that it made, or why the head waits, and does not wait for the
+    /// head. `new`: the draft had no row. It gives the build and its run, or why the head waits, and does not wait for the
     /// build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
@@ -162,7 +163,7 @@ impl GitBuild {
         subject: &str,
         new: bool,
         by: By<'_>,
-    ) -> Result<Result<Option<JobId>, String>, Failure> {
+    ) -> Result<Result<Option<(Task, RunId)>, String>, Failure> {
         if !self.store.builds_of(&project.id, draft.head.as_str()).await?.is_empty() {
             return Ok(Ok(None));
         }
@@ -184,7 +185,7 @@ impl GitBuild {
                 Actor::agent(&of_git)
             }
         };
-        let build = JobKind::Build(BuildWork {
+        let build = TaskKind::Build(BuildInput {
             branch: draft.branch.clone(),
             commit: draft.head.clone(),
             subject: subject.to_owned(),
@@ -192,14 +193,12 @@ impl GitBuild {
         let most = self.settings.limits.builds_per_person_per_hour;
         let mut change = self.store.database.begin().await?;
         let asked = ask(&mut change, &self.store.bucket, project, &build, by, most).await?;
-        if !asked.new {
-            return Ok(Ok(None));
-        }
+        let Some(started) = asked.started else { return Ok(Ok(None)) };
         let of = Draft::of(&mut *change, &project.id, &draft.branch).await?;
         let action = if new { Action::DraftCreated(of) } else { Action::DraftPushed(of) };
         record(&mut change, by, &action).await?;
         change.commit().await?;
-        asked.tell();
-        Ok(Ok(Some(asked.id)))
+        started.tell();
+        Ok(Ok(Some((asked.task, started.id))))
     }
 }

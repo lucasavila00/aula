@@ -129,8 +129,8 @@ impl GitBuild {
         let archived = self.store.unarchived_now(id).await?.is_none();
         let refs = self.git.refs(id).await?;
         let rows = sqlx::query!(
-            r#"SELECT branch, head, closed_at, EXISTS (SELECT 1 FROM builds JOIN jobs ON jobs.id = job
-                 WHERE jobs.project = drafts.project AND builds."commit" = drafts.head) AS "built!"
+            r#"SELECT branch, head, closed_at, EXISTS (SELECT 1 FROM builds JOIN tasks ON tasks.id = task
+                 WHERE tasks.project = drafts.project AND builds."commit" = drafts.head) AS "built!"
                FROM drafts WHERE project = $1"#,
             id.key(),
         )

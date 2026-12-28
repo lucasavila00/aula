@@ -14,7 +14,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{draft_of, level_of, retry_job};
+use super::drafts::{draft_of, level_of};
 use super::view::{View, info, milliseconds_of, missing, page_head, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
@@ -49,7 +49,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     }
     let row = |build: &Build| Some(listed(projects.get(&build.project)?, build));
     let places = server.settings.limits.builds_at_once.get();
-    let in_use = server.running_jobs().await?;
+    let in_use = server.running_runs().await?;
     let mut builds = Vec::new();
     for build in &queue {
         builds.push(match row(build) {
@@ -165,7 +165,7 @@ async fn newer(
         }
         _ => Vec::new(),
     };
-    let found = newest(&of_head).or_else(|| newest(all)).filter(|found| found.id != build.id);
+    let found = newest(&of_head).or_else(|| newest(all)).filter(|found| found.run != build.run);
     Ok(found.map(|Build { commit, subject, n, state, .. }| {
         let (commit, subject) = (commit.clone(), subject.clone());
         NewestBuild { commit, n: *n, state: *state, subject }
@@ -183,9 +183,9 @@ pub async fn build_page(
     let (server, commit) = (&view.server, &path.commit);
     let (project, build) = at(view, path).await?;
     let all = server.store.builds_of(&project.id, commit).await?;
-    let result = server.result(build.result.as_deref()).await?;
+    let report = server.report(build.report.as_deref()).await?;
     let passed = server.passed(Some(&build)).await?;
-    let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
+    let warnings = report.as_ref().map_or(&[][..], |report| &report.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let row = View::row_of(&project, &build);
@@ -201,7 +201,7 @@ pub async fn build_page(
     } else {
         level_of(&project, &build.branch, &name)
     };
-    let errors = errors(result.as_ref()).to_vec();
+    let errors = errors(report.as_ref()).to_vec();
     let videos =
         passed.as_ref().map(|passed| server.commit_videos(&project, passed, &passed.site.videos));
     // With code mode off, the way up is the draft.
@@ -219,7 +219,7 @@ pub async fn build_page(
         warnings,
         new_sentences: build.new_sentences,
         new_characters: build.new_characters,
-        retry_job: retry_job(&project, &all),
+        retry_run: server.retry_run(&project, &all).await?,
         build: BuildDetail {
             build: row,
             errors,

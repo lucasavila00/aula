@@ -9,7 +9,7 @@ import type { BuildRow } from "./generated/contract.ts";
 import { MoreMenu } from "./more-menu.tsx";
 
 interface ActiveBuild {
-  readonly build: Pick<BuildRow, "org" | "job" | "place">;
+  readonly build: Pick<BuildRow, "org" | "run" | "place">;
   /** A build of an archived project does not restart. */
   readonly archived: boolean;
   /** The page after an action. */
@@ -42,13 +42,13 @@ export const stopWork = (pending: boolean, run: () => Promise<void>): Action => 
 /** What a person can do with the build. The first one of the queue is at the top already. */
 function useBuildActions(
   capabilities: Capabilities<CloudInertiaCapability>,
-  { build: { org, job, place }, archived, back, afterRestart }: ActiveBuild,
+  { build: { org, run, place }, archived, back, afterRestart }: ActiveBuild,
 ): readonly Action[] {
-  const move = useAction(capabilities, "/{org}/actions/job/move-to-top", { org });
-  const restart = useAction(capabilities, "/{org}/actions/job/restart", { org });
-  const stop = useAction(capabilities, "/{org}/actions/job/stop", { org });
+  const move = useAction(capabilities, "/{org}/actions/run/move-to-top", { org });
+  const restart = useAction(capabilities, "/{org}/actions/run/restart", { org });
+  const stop = useAction(capabilities, "/{org}/actions/run/stop", { org });
   return [
-    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ job, back }))] : []),
+    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ run, back }))] : []),
     ...(archived
       ? []
       : [
@@ -56,10 +56,10 @@ function useBuildActions(
             name: "Restart",
             Icon: ArrowClockwiseIcon,
             pending: restart.pending,
-            run: () => restart.submit({ job, back: afterRestart }),
+            run: () => restart.submit({ run, back: afterRestart }),
           },
         ]),
-    stopWork(stop.pending, () => stop.submit({ job, back })),
+    stopWork(stop.pending, () => stop.submit({ run, back })),
   ];
 }
 

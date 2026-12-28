@@ -12,8 +12,8 @@
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
 //! The crate also has seven answers of the MCP server: those to the cards of the videos in a chat, of the tools
-//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`JobErrors`), `warnings`
-//! (`JobWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
+//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`RunErrors`), `warnings`
+//! (`RunWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
 //! (`NarrationUrls`).
 //!
 //! # Change a page or an action
@@ -108,6 +108,13 @@ impl Base {
             Self::Version { commit, .. } => Some(commit),
             Self::First | Self::None => None,
         }
+    }
+}
+
+impl RunState {
+    /// Whether the run waits or works.
+    pub const fn is_active(self) -> bool {
+        matches!(self, Self::Queued | Self::Running)
     }
 }
 
@@ -395,21 +402,21 @@ pub enum Level {
     Admin,
 }
 
-/// Stops a job that waits or runs, or puts a job that waits at the top of the queue. Each other job stays as it is.
+/// Stops a run that waits or runs, or puts a run that waits at the top of the queue. Each other run stays as it is.
 #[derive(Deserialize, TS)]
-pub struct JobAction {
-    /// The number of the job.
-    pub job: i64,
+pub struct RunAction {
+    /// The number of the run.
+    pub run: i64,
     /// The page to show again.
     pub back: String,
 }
 
-/// Does the work of a job again, in a new job. Restart first stops the job.
+/// Starts a new run of the build or the download of a run. Restart first stops the run.
 #[derive(Deserialize, TS)]
-pub struct JobAgain {
-    /// The number of the job.
-    pub job: i64,
-    /// The page to show while the new job runs. `null`: the page of the new job.
+pub struct RunAgain {
+    /// The number of the run.
+    pub run: i64,
+    /// The page to show while the new run runs. `null`: the page of the new run.
     pub back: Option<String>,
 }
 
@@ -600,8 +607,8 @@ pub struct VideoQuery {
 pub struct DownloadsQuery {
     /// Only the files of this video, by its id.
     pub video: Option<String>,
-    /// Only the file of this job.
-    pub file: Option<i64>,
+    /// Only this download, by its number.
+    pub download: Option<i64>,
 }
 
 /// The path of an MP4 file of a project.
@@ -609,8 +616,8 @@ pub struct DownloadsQuery {
 pub struct DownloadPath {
     pub org: String,
     pub address: String,
-    /// The number of the job that made the file.
-    pub file: i64,
+    /// The number of the download.
+    pub download: i64,
 }
 
 /// The changes of the files between two commits. The git + build server makes them, and a page shows them.
@@ -770,11 +777,11 @@ data! {
     /// over `buildsPerPersonPerHour` is refused. A build whose cause is the install (it did not start, its run
     /// stopped, or it passed its deadline) is stopped: retry it.
     pub struct Check {
-        /// The number of the job of the build.
-        pub job: i64,
+        /// The number of the run of the build.
+        pub run: i64,
         pub commit: String,
         pub n: i64,
-        pub state: BuildState,
+        pub state: RunState,
         /// As in `BuildRow`.
         pub place: Option<i64>,
         /// The number of the warnings of the build.
@@ -828,10 +835,10 @@ data! {
         pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
     }
-    /// The state of a build (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
+    /// The state of a run (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
     /// `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
-    pub enum BuildState { Queued, Running, Passed, Failed, Refused, Stopped }
+    pub enum RunState { Queued, Running, Passed, Failed, Refused, Stopped }
     /// A line of the log of a build.
     pub struct LogLine {
         /// Its time, in milliseconds since 1970-01-01 UTC.
@@ -861,8 +868,10 @@ data! {
     }
     /// An MP4 file that a person asked for, or their agent.
     pub struct DownloadRow {
-        /// The number of its job.
-        pub job: i64,
+        /// The number of the download.
+        pub id: i64,
+        /// The number of its newest run. The state is of it.
+        pub run: i64,
         /// The id of the video.
         pub video: String,
         /// The title of the video.
@@ -910,8 +919,8 @@ data! {
     pub struct BuildRow {
         /// The address of the organization.
         pub org: String,
-        /// The number of its job.
-        pub job: i64,
+        /// The number of its run.
+        pub run: i64,
         /// The main address of the project.
         pub address: String,
         /// The name of the project: what people read.
@@ -919,7 +928,7 @@ data! {
         pub branch: String,
         pub commit: String,
         pub n: i64,
-        pub state: BuildState,
+        pub state: RunState,
         /// The place in the queue of a build that waits: 1 for the next one that starts. Null: it does not wait.
         pub place: Option<i64>,
         pub step: Option<String>,
@@ -946,9 +955,9 @@ data! {
     }
     /// The builds of all the projects that are not ended.
     pub struct BuildQueue {
-        /// How many jobs can run at the same time.
+        /// How many runs can run at the same time.
         pub places: u32,
-        /// How many places are in use: by the builds that run, and by the exports of MP4 files.
+        /// How many places are in use: by the runs of the builds and of the downloads.
         pub in_use: usize,
         /// Those that run, then those that wait, in the order in which they start.
         pub builds: Vec<QueuedBuild>,
@@ -959,7 +968,7 @@ data! {
         /// `archived`: its project is archived, so the build can stop and not restart.
         Shown { build: Box<ListedBuild>, archived: bool },
         /// The person cannot see the project of the build.
-        Hidden { state: BuildState, place: Option<i64>, milliseconds: Option<i64> },
+        Hidden { state: RunState, place: Option<i64>, milliseconds: Option<i64> },
     }
     /// One build: its row and its result.
     pub struct BuildDetail {
@@ -980,7 +989,7 @@ data! {
     pub struct NewestBuild {
         pub commit: String,
         pub n: i64,
-        pub state: BuildState,
+        pub state: RunState,
         /// The first line of the message of the commit.
         pub subject: String,
     }
@@ -1004,10 +1013,10 @@ data! {
     }
     /// The `structuredContent` of the tool `warnings`.
     #[derive(JsonSchema)]
-    pub struct JobWarnings {
-        /// The number of the job.
-        pub job: i64,
-        /// The number of the warnings of the job for each video and rule, most first. The filters do
+    pub struct RunWarnings {
+        /// The number of the run.
+        pub run: i64,
+        /// The number of the warnings of the run for each video and rule, most first. The filters do
         /// not change it.
         pub summary: Vec<WarningCount>,
         /// The warnings that the filters keep.
@@ -1015,10 +1024,10 @@ data! {
     }
     /// The `structuredContent` of the tool `errors`.
     #[derive(JsonSchema)]
-    pub struct JobErrors {
-        /// The number of the job.
-        pub job: i64,
-        /// The step that ended the job: `npm ci`. The errors of the check are of `aula build`.
+    pub struct RunErrors {
+        /// The number of the run.
+        pub run: i64,
+        /// The step that ended the run: `npm ci`. The errors of `aula check` are of `check`.
         pub step: Option<String>,
         pub errors: Page<Finding>,
     }
@@ -1623,9 +1632,9 @@ data! {
         pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
-        /// The job that Retry does again: that of the newest build of the commit, when it failed, stopped or was refused. Null: the
+        /// The newest run of the build of the commit, when Retry works for the build. Null: the
         /// page shows no Retry.
-        pub retry_job: Option<i64>,
+        pub retry_run: Option<i64>,
     }
     /// The History tab: the versions of main, newest first.
     pub struct HistoryProps {
@@ -1862,9 +1871,9 @@ data! {
         pub new_sentences: i64,
         /// The number of the characters of these sentences.
         pub new_characters: i64,
-        /// The job that Retry does again: that of the newest build of the commit, when it failed, stopped or was refused. Null: the
+        /// The newest run of the build of the commit, when Retry works for the build. Null: the
         /// page shows no Retry.
-        pub retry_job: Option<i64>,
+        pub retry_run: Option<i64>,
     }
     /// The page `/`: the organizations of the person.
     pub struct OrgsProps {

@@ -3,9 +3,8 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use aula_cloud_contract::{BuildState, Page, WarningCount};
-use aula_cloud_store::records::Build;
-use aula_cloud_store::stored::BuildResult;
+use aula_cloud_contract::{Page, WarningCount};
+use aula_cloud_store::stored::RunReport;
 use aula_contract::Finding;
 
 use crate::paging::page;
@@ -45,14 +44,9 @@ pub fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
     summary
 }
 
-/// Why the build with the result `result` has no site. A build that did not end has no error.
-pub fn errors(result: Option<&BuildResult>) -> &[Finding] {
-    result.map_or(&[], |result| &result.errors)
-}
-
-/// Whether the pages offer Retry for a commit whose newest build is `newest`: the build ended, and did not pass.
-pub fn retries(newest: &Build) -> bool {
-    matches!(newest.state, BuildState::Failed | BuildState::Stopped | BuildState::Refused)
+/// Why the run with the report `report` did not pass. A run that did not end has no error.
+pub fn errors(report: Option<&RunReport>) -> &[Finding] {
+    report.map_or(&[], |report| &report.errors)
 }
 
 #[cfg(test)]

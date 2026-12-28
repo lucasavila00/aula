@@ -2,7 +2,6 @@
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::jobs::{BuildWork, JobKind};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
@@ -83,10 +82,9 @@ impl GitBuild {
         Ok(Ok(wrote))
     }
 
-    /// Writes the row of `version`, and gives its commit of `main` the newest build of the draft that passed, because the two
-    /// commits have the same tree: the project has its link ids already. It also closes the issues that the draft fixes.
-    /// `false`: the commit has its build already. It gives why it cannot, and then it wrote nothing: the draft has no build
-    /// that passed, or nobody has the email of the publisher.
+    /// Writes the row of `version`. Its commit of `main` has the files of the head of the draft, so it has the build of that head
+    /// too. It also closes the issues that the draft fixes. `false`: the version has its row. It gives why it cannot, and then it
+    /// wrote nothing: the build of the draft has no site, or nobody has the email of the publisher.
     async fn write_version(
         &self,
         change: &mut PgConnection,
@@ -95,13 +93,13 @@ impl GitBuild {
     ) -> Result<Result<bool, String>, Failure> {
         let Version { number, source, commit: main, draft, published_by, .. } = version;
         let of_draft = Draft::of(&mut *change, project, draft).await?;
-        let passed = sqlx::query!(
-            r#"SELECT site AS "site!", result, warnings FROM builds JOIN jobs ON jobs.id = job
-               WHERE project = $1 AND "commit" = $2 AND state = 'passed' ORDER BY n DESC LIMIT 1"#,
+        let site = sqlx::query_scalar!(
+            r#"SELECT site AS "site!" FROM builds JOIN tasks ON tasks.id = task
+               WHERE project = $1 AND "commit" = $2 AND site IS NOT NULL"#,
             project.key(),
             source.as_str(),
         );
-        let Some(passed) = passed.fetch_optional(&mut *change).await? else {
+        let Some(site) = site.fetch_optional(&mut *change).await? else {
             return Ok(Err(format!(
                 "version {number} needs the build of its draft \"{}\", and no build of the draft is there: retry the build of the draft first",
                 of_draft.draft_name,
@@ -112,7 +110,7 @@ impl GitBuild {
                 "version {number} needs its publisher, and nobody has the email {published_by}: that person must sign in first",
             )));
         };
-        let site = self.site(&passed.site).await?;
+        let site = self.site(&site).await?;
         let summary = match site_before(&mut *change, project, *number).await? {
             Some(before) => {
                 let before = self.site(&before).await?;
@@ -122,41 +120,13 @@ impl GitBuild {
             None => "The first version.".to_owned(),
         };
         let by = Actor::web(&person);
-        let build = JobKind::Build(BuildWork {
-            branch: "main".to_owned(),
-            commit: main.clone(),
-            subject: version.title.clone(),
-        });
-        let (main, platform) = (main.as_str(), by.column());
-        // The caller has the lock of the project, so no other call writes the commit at the same time.
-        let id = sqlx::query_scalar!(
-            "INSERT INTO jobs (kind, project, makes, asked_by, platform, state, result, warnings, created_at, ended_at)
-             SELECT 'build', $1, $2, $3, $4, 'passed', $5, $6, now(), now()
-             WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE makes = $2) RETURNING id",
-            project.key(),
-            build.makes(project),
-            by.person.key(),
-            platform,
-            passed.result,
-            passed.warnings,
-        );
-        let Some(id) = id.fetch_optional(&mut *change).await? else { return Ok(Ok(false)) };
-        sqlx::query!(
-            r#"INSERT INTO builds (job, branch, "commit", subject, n, site)
-               VALUES ($1, 'main', $2, $3, 1, $4)"#,
-            id,
-            main,
-            version.title,
-            passed.site,
-        )
-        .execute(&mut *change)
-        .await?;
+        // The caller has the lock of the project, so no other call writes the version at the same time.
         sqlx::query!(
             r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
             project.key(),
             i64::try_from(*number)?,
-            main,
+            main.as_str(),
             draft,
             source.as_str(),
             version.title,
@@ -167,20 +137,21 @@ impl GitBuild {
         .execute(&mut *change)
         .await?;
         record(change, by, &Action::DraftPublished(of_draft)).await?;
-        close_fixed(change, project, draft, main).await?;
+        close_fixed(change, project, draft, main.as_str()).await?;
         Ok(Ok(true))
     }
 }
 
-/// The hash of the site file of the version before the version `number`: the newest build that passed of its commit.
+/// The hash of the site file of the version before the version `number`.
 async fn site_before(
     change: &mut PgConnection,
     project: &ProjectId,
     number: usize,
 ) -> Result<Option<String>, Failure> {
     let before = sqlx::query_scalar!(
-        r#"SELECT site AS "site!" FROM builds JOIN jobs ON jobs.id = job JOIN versions USING (project, "commit")
-           WHERE project = $1 AND number = $2 AND state = 'passed' ORDER BY n DESC LIMIT 1"#,
+        r#"SELECT site AS "site!" FROM builds JOIN tasks ON tasks.id = task
+             JOIN versions ON versions.project = tasks.project AND versions.source = builds."commit"
+           WHERE tasks.project = $1 AND number = $2 AND site IS NOT NULL"#,
         project.key(),
         i64::try_from(number)? - 1,
     );

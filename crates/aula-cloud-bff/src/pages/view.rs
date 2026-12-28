@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath,
-    PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
+    BuildRow, Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead,
+    ProjectHead, ProjectPath, RunState, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
     TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::activity::platform;
@@ -233,7 +233,7 @@ impl View {
     pub fn row_of(project: &Project, build: &Build) -> BuildRow {
         let Project { org, address, name, .. } = project;
         BuildRow {
-            job: build.id.key(),
+            run: build.run.key(),
             org: org.to_string(),
             address: address.to_string(),
             project_name: name.clone(),
@@ -267,7 +267,7 @@ pub fn milliseconds_of(build: &Build) -> Option<i64> {
 /// What a build that is not ended does.
 fn step_of(build: &Build) -> Option<String> {
     match build.state {
-        BuildState::Queued => Some("In the queue".to_owned()),
+        RunState::Queued => Some("In the queue".to_owned()),
         _ => build.step.clone(),
     }
 }
@@ -305,7 +305,7 @@ impl Server {
             ShownBuild::Ended(build) => (build, build.step.clone()),
         };
         Some(Check {
-            job: shown.id.key(),
+            run: shown.run.key(),
             commit: shown.commit.clone(),
             n: shown.n,
             state: shown.state,

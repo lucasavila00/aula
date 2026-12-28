@@ -89,7 +89,7 @@ pub struct Limits {
     /// The sentences that the whole install asks of the speech server at the same time. The next one waits.
     pub speech_requests_at_once: NonZeroU32,
     /// The days that people can download an MP4 file.
-    pub export_days: NonZeroU16,
+    pub download_days: NonZeroU16,
     /// The clips and the pictures of all the videos of a project together, in 10^6 bytes.
     pub max_project_media_megabytes: NonZeroU32,
     /// The largest file in a push, in 10^6 bytes.
