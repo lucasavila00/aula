@@ -19,7 +19,7 @@ Each of them works with no other one. [The install page](../cloud/install.md#the
 
 | Setting | What it does |
 | --- | --- |
-| `seedOrg` | The server makes this organization at its start. One person is always an admin of it. |
+| `seedOrg` | The server makes this organization at its start, and gives it its name. One person is always an admin of it. |
 | `autoJoinOrg` | Each person joins this organization at the sign-in. |
 | `canCreateOrgs` | People can make organizations. |
 
@@ -35,7 +35,9 @@ The install of a team has the first two, and nobody makes another organization. 
 
 ## A rename
 
-An admin changes the name and the address of the organization. Each old address continues to work, in pages, public links, embeds, MCP and git. The settings find a renamed organization by its old address.
+An admin changes the name and the address of the organization. Each old address continues to work, in pages, public links, embeds, MCP and git. `autoJoinOrg` finds a renamed organization by its old address.
+
+Nobody can rename the organization of `seedOrg`. Its name and its address come only from the settings, and the server writes the name at each start.
 
 ## The URLs with no organization
 

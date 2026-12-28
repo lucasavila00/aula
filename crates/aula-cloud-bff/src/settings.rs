@@ -79,9 +79,9 @@ pub struct Settings {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Seed {
-    /// Its first address. After a rename, the server still finds the organization by it.
+    /// Another address makes another organization.
     pub address: OrgAddress,
-    /// What people read. An admin can change it.
+    /// What people read. The server writes it at each start.
     pub name: String,
     /// The email of the person who is always an admin of it, in lower case.
     pub admin_email: String,

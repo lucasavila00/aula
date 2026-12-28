@@ -619,10 +619,19 @@ async fn an_organization_keeps_an_admin() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn each_old_address_of_an_organization_works() {
-    let finance = Finance::new().await;
+    let install = Install::with(|settings| {
+        (settings.seed_org, settings.auto_join_org) = (None, None);
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.git_tokens_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.sign_in("bruno").await;
+    assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
+    install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
+    let finance = Finance::of(install).await;
     let install = &finance.install;
     install.agent().await;
-    install.sign_in("bruno").await;
+    assert_eq!(install.page("/acme").await.1["canRename"], json!(true));
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
     let rename = |address: &str| json!({ "address": address, "name": "Videos", "back": "/acme" });
@@ -668,12 +677,12 @@ async fn each_old_address_of_an_organization_works() {
     let git = install.answered(git.body(Body::empty()).unwrap()).await;
     assert!(git.body.starts_with("001e# service=git-upload-pack"), "{git:?}");
 
-    // No other organization gets the old address, and the settings still name it at the next start.
+    // No other organization gets the old address, and `autoJoinOrg` can still name it at the next start.
     let bruno = PersonId::of("bruno".to_owned());
     assert!(!install.server.create_org(&address("acme"), "Other", &bruno).await.unwrap());
-    let set =
-        crate::orgs::SetOrgs::open(&install.server.store, &install.server.settings).await.unwrap();
-    assert_eq!(set.seed.unwrap(), install.server.org("videos").await.id);
+    let mut next = install.settings();
+    next.seed_org = None;
+    assert!(crate::orgs::SetOrgs::open(&install.server.store, &next).await.is_ok());
     let orgs: i64 = sqlx::query_scalar("SELECT count(*) FROM orgs")
         .fetch_one(&install.server.store.database)
         .await
@@ -682,4 +691,46 @@ async fn each_old_address_of_an_organization_works() {
     let back = json!({ "address": "acme", "name": "Videos", "back": "/acme" });
     assert_eq!(install.act("org/rename", back).await.0, StatusCode::SEE_OTHER);
     assert_eq!(read("/videos", ANAS).await.header("location"), Some("/acme"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_settings_name_the_organization_of_seed_org() {
+    let mut install = Install::new().await;
+    install.sign_in("bruno").await;
+    install.finance().await;
+    let kept = async |install: &Install| {
+        let (org, rows) = (install.server.org("acme").await, "SELECT count(*) FROM");
+        let count = async |table: &str| {
+            let count = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("{rows} {table}")));
+            count.fetch_one(&install.server.store.database).await.unwrap()
+        };
+        let counts: [i64; 4] = [
+            count("orgs").await,
+            count("org_addresses").await,
+            count("projects").await,
+            count("members").await,
+        ];
+        (org.id, counts)
+    };
+    let before = kept(&install).await;
+    let (_, props) = install.page("/acme").await;
+    assert_eq!((&props["bar"]["level"], &props["canRename"]), (&json!("admin"), &json!(false)));
+    for (address, name) in [("acme", "Videos"), ("videos", "ACME")] {
+        let body = json!({ "address": address, "name": name, "back": "/acme" });
+        let (status, page) = install.act("org/rename", body).await;
+        let why = "The settings of the server give this organization its name and its address.";
+        assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
+    }
+    assert_eq!(kept(&install).await, before);
+    assert_eq!(install.page("/acme").await.1["orgName"], json!("ACME"));
+
+    let mut next = install.settings();
+    next.seed_org.as_mut().unwrap().name = "Acme Videos".to_owned();
+    install.server = Server::open(next, web_app(install.folder.path(), OF_AULA)).await.unwrap();
+    let (_, props) = install.page("/acme").await;
+    assert_eq!(
+        (&props["orgName"], &props["projects"][0]["address"]),
+        (&json!("Acme Videos"), &json!("finance"))
+    );
+    assert_eq!(kept(&install).await, before);
 }
