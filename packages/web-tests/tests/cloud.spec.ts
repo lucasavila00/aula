@@ -349,7 +349,7 @@ const projectJson = (name: string, heading: string, videos: readonly string[]): 
     .flatMap((playlist) => playlist.videos)
     .filter(({ id }) => videos.includes(id))
     .map((video) => ({ ...video, linkId: linkIdOf(name, video.id) }));
-  const playlists = [{ id: "all", title: heading, description: "Two videos.", videos: listed }];
+  const playlists = [{ id: name, title: heading, description: "Two videos.", videos: listed }];
   return `${JSON.stringify({ language: "en", theme: "theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
 };
 
@@ -2926,7 +2926,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” with the tool export. Give me the link of the file when it is ready.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” of the playlist “Onboarding” with the tool export. Give me the link of the file when it is ready.",
     );
     await expect(download.getByRole("listitem")).toHaveCount(4);
     await page.keyboard.press("Escape");
@@ -2935,7 +2935,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(
-      "In the aula-cloud project “onboarding” (address: acme/onboarding), remove the video “Your First Week”. Show me the draft.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), remove the video “Your First Week” of the playlist “Onboarding”. Show me the draft.",
     );
     expect(page.url()).toBe(ORG);
     await page.keyboard.press("Escape");
