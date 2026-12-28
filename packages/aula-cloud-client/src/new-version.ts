@@ -16,7 +16,11 @@ type Answer = Parameters<Parameters<Answers["onResponse"]>[0]>[0];
  * the old code never reads it. Inertia gets each page of the server through this check: a visit, a reload in the
  * background, the answer of an action and an error page. So the page of Inertia, whose version it sends with each
  * visit, always has the version of this tab. */
-export function keepVersion(answers: Answers, version: string | null, loadInFull: (url: string) => void): void {
+export function keepVersion(
+  answers: Answers,
+  version: string | null | undefined,
+  loadInFull: (url: string) => void,
+): void {
   const check = async ({ data, headers }: Answer): Promise<void> => {
     if (headers["x-inertia"] == null) return;
     const page = parseJson(data);

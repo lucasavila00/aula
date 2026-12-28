@@ -834,8 +834,8 @@ for (const [name, { answer, posts }] of Object.entries(FIRST_ANSWERS)) {
     else if (!inBackground)
       await page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true }).click();
     await expect.poll(loads).toBe(2);
-    await expect(page.locator('script[data-page="app"]')).toContainText('"version":"1.0.1"');
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(posts > 0 ? "Run 457" : "Error 404");
+    await expect.poll(() => page.locator('script[data-page="app"]').textContent()).toContain('"version":"1.0.1"');
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(posts > 0 ? "Stopped Run 457" : "Error 404");
     await expect(page).toHaveURL(new URL(posts > 0 || inBackground ? FILE_PAGE : home, server.url).href);
     // The tab has the new version now: nothing loads in full again.
     expect([loads(), sent, errors]).toEqual([2, posts, []]);
