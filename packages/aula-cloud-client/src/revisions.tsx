@@ -19,7 +19,7 @@ function RevisionNumber({ number, newest }: { readonly number: number; readonly 
   return (
     <>
       <span className="tabular-nums">Revision {number}</span>
-      {newest && <Badge variant="secondary">Newest</Badge>}
+      {newest && <Badge variant="outline">Newest</Badge>}
     </>
   );
 }
