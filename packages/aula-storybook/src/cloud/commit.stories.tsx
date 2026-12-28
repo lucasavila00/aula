@@ -1,5 +1,5 @@
-// The Commit page of the aula-cloud web app, with the commits and the builds of builds.ts: one commit's message, author,
-// time and videos, and in code mode its parent, its builds with their Retry button and its code diff.
+// The Commit page of the aula-cloud web app, with the commits and the runs of runs.ts: one commit's message, author,
+// time and videos, and in code mode its parent, its build with its runs and Retry and its code diff.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
@@ -21,7 +21,7 @@ import {
   commitRetried,
   commitStopped,
   commitTooLong,
-} from "./builds.ts";
+} from "./runs.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -44,14 +44,14 @@ export const FailedInCheck: Story = { args: commitFailedInCheck };
 export const FailedInPackages: Story = { args: commitFailedInPackages };
 export const FailedInNarration: Story = { args: commitFailedInNarration };
 export const TooLong: Story = { args: commitTooLong };
-/** The second build of the commit: the first one failed. */
+/** The second run of its build: the first one failed. */
 export const Stopped: Story = { args: commitStopped };
 export const Refused: Story = { args: commitRefused };
 export const Queued: Story = { args: commitQueued };
 export const RunningAtStart: Story = { args: commitAtStart };
 export const RunningInCheck: Story = { args: commitInCheck };
 export const RunningInNarration: Story = { args: commitInNarration };
-/** Three builds: failed, stopped and passed. */
+/** Three runs: failed, stopped and passed. */
 export const Retried: Story = { args: commitRetried };
 export const NotBuilt: Story = { args: commitNotBuilt };
 export const LongNames: Story = { args: commitLongNames };

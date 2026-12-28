@@ -8,7 +8,7 @@ import {
   downloadsEmpty,
   downloadsLongNames,
   downloadsOfOneVideo,
-  downloadsOneFile,
+  downloadsOne,
 } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
@@ -27,5 +27,5 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = { args: downloadsEmpty };
 export const AllStates: Story = { args: downloadsAllStates };
 export const OneVideo: Story = { args: downloadsOfOneVideo };
-export const OneFile: Story = { args: downloadsOneFile };
+export const OneDownload: Story = { args: downloadsOne };
 export const LongNames: Story = { args: downloadsLongNames };

@@ -1,5 +1,5 @@
-// The builds of the project "Explainer videos" of the happy path (`happy-path/team.ts`), from 12 December to "now": each
-// story of the build pages shows them, so a build of a list has the same name, state, time and error on its own page.
+// The runs of the project "Explainer videos" of the happy path (`happy-path/team.ts`), from 12 December to "now": each
+// story of the pages of the runs shows them, so a run of a list has the same name, state, time and error on its own page.
 //
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
@@ -7,10 +7,6 @@
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchProps,
-  BuildLog,
-  BuildProps,
-  BuildRow,
-  BuildsProps,
   ChapterChange,
   CodeChanges,
   Changes,
@@ -18,11 +14,14 @@ import type {
   Finding,
   CommitProps,
   Info,
-  ListedBuild,
   LogLine,
   PageHead,
-  ProjectBuildsProps,
-  QueuedBuild,
+  ProjectRunsProps,
+  QueuedRun,
+  RunLog,
+  RunProps,
+  RunRow,
+  RunsProps,
   TabVideos,
   VersionProps,
   VideoChange,
@@ -67,11 +66,11 @@ interface Recorded {
   readonly errors: readonly Finding[];
   readonly warnings: readonly Finding[];
 }
-/** One build of a commit. `at` is the time of its start. */
+/** One run of a build or of a download. `at` is the time of its start. */
 interface Run {
-  readonly state: BuildRow["state"];
+  readonly state: RunRow["state"];
   readonly at: string;
-  /** A build that runs has the lines until now. */
+  /** A run that is not ended has the lines until now. */
   readonly recorded?: Recorded | null | undefined;
 }
 interface StoryCommit {
@@ -96,7 +95,7 @@ interface StoryDraft {
 
 const pass = (at: string, recorded: Recorded): Run => ({ state: "passed", at, recorded });
 const fail = (at: string, recorded: Recorded): Run => ({ state: "failed", at, recorded });
-/** A build that ended after `ms` with the error `message`: it has the first lines of `from`. */
+/** A run that ended after `ms` with the error `message`: it has the first lines of `from`. */
 const ended = (
   state: "failed" | "stopped" | "refused",
   message: string,
@@ -122,7 +121,7 @@ const ended = (
 };
 const SERVER_STOPPED = ended(
   "stopped",
-  "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.",
+  "the run stopped before it ended: the server stopped, or it lost the run.",
   passedSentence.lines,
   9000,
 );
@@ -363,7 +362,7 @@ const rateLabel: StoryDraft = {
           at: "2026-12-21T17:52:07Z",
           recorded: ended(
             "refused",
-            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe build did not start. Retry it after 18:04 UTC.`,
+            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe run did not start. Retry the build after 18:04 UTC.`,
             [QUEUE],
             6,
           ),
@@ -486,6 +485,108 @@ const DRAFTS: readonly StoryDraft[] = [
   insuredLine,
 ];
 
+/** A download, with its runs: the oldest first. */
+interface StoryDownload {
+  readonly id: number;
+  readonly title: string;
+  readonly branch: string;
+  readonly commit: string;
+  readonly options: string;
+  readonly person: string;
+  readonly place?: number | null | undefined;
+  readonly percent?: number | null | undefined;
+  readonly runs: readonly Run[];
+}
+/** The log of a run that makes an MP4 file. */
+const fileLines = (video: string, narrator: string, frames: number): readonly RecordedLine[] => [
+  QUEUE,
+  { ms: 10, step: "queue", text: "the run has a place" },
+  { ms: 20, step: "files" },
+  { ms: 260, step: "files", text: "got the 38 files of the build" },
+  { ms: 270, step: "aula program" },
+  { ms: 290, step: "aula program", text: "aula 0.53.1, from the store" },
+  { ms: 300, step: "export" },
+  { ms: 320, step: "export", text: `$ aula export ${video} --narrator ${narrator}` },
+  ...Array.from({ length: Math.floor(frames / 1800) }, (_, at) => ({
+    ms: 9000 + at * 8200,
+    step: "export",
+    text: `drew ${String((at + 1) * 1800)}/${String(frames)} frames`,
+  })),
+];
+const BAD_CLIP = "ffmpeg cannot read the clip demo.mp4 as an MP4, WebM, WAV or MP3 file";
+const BOND_FILE = fileLines("bond-prices", "aula/george", 18_000);
+const CARD_FILE = fileLines("card-payment", "aula/emma", 18_000);
+const PASSED_FILE: Recorded = {
+  ms: 96_000,
+  lines: [...BOND_FILE, { ms: 92_000, step: "store" }, { ms: 95_600, step: "store", text: "stored the file: 84 MB" }],
+  errors: [],
+  warnings: [],
+};
+const DOWNLOADS: readonly StoryDownload[] = [
+  {
+    id: 31,
+    title: "Mortgage",
+    branch: "main",
+    commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
+    options: "v3, George, 1080p, 60 fps",
+    person: CLARA,
+    runs: [
+      fail("2026-12-20T10:02:00Z", ended("failed", BAD_CLIP, BOND_FILE, 31_000)),
+      pass("2026-12-20T10:14:00Z", PASSED_FILE),
+    ],
+  },
+  {
+    id: 32,
+    title: "Card payment",
+    branch: "main",
+    commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
+    options: "v3, Emma, 720p, 30 fps, captions in the picture",
+    person: BEN,
+    runs: [fail("2026-12-22T15:31:00Z", ended("failed", BAD_CLIP, CARD_FILE, 31_000))],
+  },
+  {
+    id: 33,
+    title: "Bond prices",
+    branch: "diego-old-bond-1221",
+    commit: "72c43f729e98e06db06f436b58caf2da6c841261",
+    options: "Say the price of an old bond, George, 2160p, 60 fps",
+    person: DIEGO,
+    runs: [
+      {
+        state: "stopped",
+        at: "2026-12-22T16:20:00Z",
+        recorded: { ...PASSED_FILE, ms: 48_000, lines: BOND_FILE.slice(0, 13) },
+      },
+    ],
+  },
+  {
+    id: 34,
+    title: "Bond prices",
+    branch: "main",
+    commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
+    options: "v3, George, 1080p, 60 fps",
+    person: ANA,
+    percent: 40,
+    runs: [{ state: "running", at: "2026-12-22T16:59:18Z", recorded: PASSED_FILE }],
+  },
+  {
+    id: 35,
+    title: "Central bank",
+    branch: "main",
+    commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
+    options: "v3, George, 1080p, 60 fps",
+    person: ANA,
+    place: 2,
+    runs: [
+      {
+        state: "queued",
+        at: "2026-12-22T16:59:55Z",
+        recorded: { ms: 0, lines: [QUEUE], errors: [], warnings: [] },
+      },
+    ],
+  },
+];
+
 /** The files of version 3 that a draft changes. */
 const FILES: Files = {
   [PACKAGE]: packageFile("0.53.0"),
@@ -505,35 +606,54 @@ const codeOf = ({ draft, commit }: Place, from: "version" | "parent"): CodeChang
   return codeChangesOf(from === "version" ? FILES : filesAt(draft, at - 1), filesAt(draft, at));
 };
 
-/** The time of a build as the server gives it: `relative_time` of `crates/aula-cloud-bff/src/pages/view.rs`. */
-const ago = (time: string): string => {
-  const minutes = Math.floor((window.Date.parse(NOW) - window.Date.parse(time)) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${String(minutes)} min ago`;
-  if (minutes < 1440) return `${String(Math.floor(minutes / 60))} h ago`;
-  return `${String(Math.floor(minutes / 1440))} d ago`;
-};
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
 const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
-/** The number of the job of the build `n` of a commit. */
-const jobOf = (hash: string, n: number): number => Number.parseInt(hash.slice(0, 3), 16) * 10 + n;
-/** The job that a page offers to retry: that of the newest build of its commit, when it ended and did not pass. */
-const retryJobOf = ({ hash, runs }: StoryCommit): number | null | undefined => {
+/** The name of the run `n` of a commit or of a download, for its number. */
+const nameOf = (of: string, n: number): string => `${of}/${String(n)}`;
+/** The numbers of the runs and of the builds: each new one has the next number. */
+const numbersOf = (all: readonly { readonly name: string; readonly at: string }[], first: number) =>
+  new Map(all.toSorted((a, b) => (a.at < b.at ? -1 : 1)).map(({ name }, at) => [name, first + at]));
+// The commits of another project.
+const FIRST_WEEK = "5d2b7f0e9c41a836d07e5b2f94c1a8e36f70d2b9";
+const SAFE_ACCOUNT = "b81e40c7d36f925a0e4c7b19f58d2a63c90e7f14";
+const RUN_NUMBERS = numbersOf(
+  [
+    ...DRAFTS.flatMap(({ commits, version }) => [
+      ...commits.flatMap(({ hash, runs }) => runs.map(({ at }, n) => ({ name: nameOf(hash, n + 1), at }))),
+      ...(version == null ? [] : [{ name: nameOf(version.commit, 1), at: version.at }]),
+    ]),
+    { name: nameOf(FIRST_WEEK, 1), at: "2026-12-18T12:10:00Z" },
+    { name: nameOf(SAFE_ACCOUNT, 1), at: "2026-12-20T16:33:00Z" },
+    ...DOWNLOADS.flatMap(({ id, runs }) => runs.map(({ at }, n) => ({ name: nameOf(String(id), n + 1), at }))),
+  ],
+  431,
+);
+const BUILD_NUMBERS = numbersOf(
+  DRAFTS.flatMap(({ commits, version }) => [
+    ...commits.map(({ hash, time }) => ({ name: hash, at: time })),
+    ...(version == null ? [] : [{ name: version.commit, at: version.at }]),
+  ]),
+  98,
+);
+const runOf = (of: string, n: number): number => RUN_NUMBERS.get(nameOf(of, n)) ?? 0;
+const buildOf = (hash: string): number => BUILD_NUMBERS.get(hash) ?? 0;
+/** Whether a page offers Retry: its newest run ended and gave nothing. */
+const isRetryable = (runs: readonly Run[]): boolean => {
   const state = runs.at(-1)?.state;
-  return state === "failed" || state === "stopped" || state === "refused" ? jobOf(hash, runs.length) : null;
+  return state === "failed" || state === "stopped" || state === "refused";
 };
-/** The log of a build: all of it, or until now. */
+/** The log of a run: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
   const lines = run.recorded?.lines ?? [];
   const now = window.Date.parse(NOW) - window.Date.parse(run.at);
   return isActive(run) ? lines.filter(({ ms }) => ms <= now) : lines;
 };
-/** The step of a build that waits, or the last step that started. A build that passed or did not start has none. */
+/** The step of a run that waits, or the last step that started. A run that passed or did not start has none. */
 const stepOf = (run: Run): string | null | undefined => {
   switch (run.state) {
     case "queued":
-      return "In the queue";
+      return null;
     case "passed":
     case "refused":
       return null;
@@ -542,7 +662,7 @@ const stepOf = (run: Run): string | null | undefined => {
   }
 };
 
-/** The first line of an error, as the server writes it in the row of the build. */
+/** The first line of an error, as the server writes it in the row of the run. */
 const rowError = (error: Finding | null | undefined): string | null | undefined => {
   if (error == null) return null;
   const { video, chapterNumber, file, line, rule, message } = error;
@@ -555,23 +675,29 @@ const rowError = (error: Finding | null | undefined): string | null | undefined 
   return `${place.length === 0 ? "" : `${place.join(" ")}: `}${message.split("\n")[0] ?? ""}`;
 };
 
-/** How long a build ran, or runs until now. */
+/** How long a run took, or runs until now. */
 const millisecondsOf = (run: Run): number | null | undefined => {
   if (run.state === "refused") return null;
   return isActive(run) ? window.Date.parse(NOW) - window.Date.parse(run.at) : run.recorded?.ms;
 };
 
-const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
-  job: jobOf(commit.hash, n),
+const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): RunRow => ({
   org: "acme",
+  run: runOf(commit.hash, n),
   address: ADDRESS,
   projectName: PROJECT_NAME,
+  kind: "build",
+  id: buildOf(commit.hash),
+  detail: commit.subject,
+  href: cloudApp.href({
+    to: "/{org}/projects/{address}/commit/{commit}",
+    params: { org: "acme", address: ADDRESS, commit: commit.hash },
+  }),
   branch: draft.branch,
-  commit: commit.hash,
-  n,
   state: run.state,
   // The other builds that are not ended run.
   place: run.state === "queued" ? 1 : null,
+  percent: null,
   step: stepOf(run),
   error: rowError(run.recorded?.errors[0]),
   warningCount: run.recorded?.warnings.length ?? 0,
@@ -580,39 +706,52 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   milliseconds: millisecondsOf(run),
   createdAt: run.at,
   endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
-  time: ago(run.at),
-  version: null,
 });
-/** The builds of a commit, the newest first. */
-const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly BuildRow[] =>
+/** The runs of the build of a commit, the newest first. */
+const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly RunRow[] =>
   commit.runs.map((run, at) => rowOf(draft, commit, run, at + 1)).toReversed();
+/** The run `n` of a download. */
+const fileRow = (download: StoryDownload, run: Run, n: number): RunRow => ({
+  ...rowOf(
+    { branch: download.branch, name: "", author: download.person, commits: [] },
+    { hash: download.commit, subject: "", time: run.at, runs: [] },
+    run,
+    n,
+  ),
+  run: runOf(String(download.id), n),
+  kind: "download",
+  id: download.id,
+  detail: `${download.title}, ${download.options}`,
+  href: cloudApp.href({
+    to: "/{org}/projects/{address}/downloads",
+    params: { org: "acme", address: ADDRESS },
+    search: { download: download.id },
+  }),
+  place: download.place,
+  percent: download.percent,
+  error: run.state === "stopped" ? `stopped by ${BEN}` : rowError(run.recorded?.errors[0]),
+});
 
 /** The build of a version is a copy of that of the head of its draft: the publish started it, and it did not run. */
-const versionRows = (draft: StoryDraft): readonly ListedBuild[] => {
+const versionRows = (draft: StoryDraft): readonly RunRow[] => {
   const { version, commits } = draft;
   const head = commits.at(-1);
   const run = head?.runs.at(-1);
   if (head == null || run == null || version == null) return [];
-  const { at, number, commit } = version;
-  const row = rowOf(draft, { ...head, hash: commit }, { ...run, at }, 1);
-  const of = { branch: "main", version: number, platform: "web", milliseconds: null, endedAt: at } as const;
-  return [{ ...row, ...of, subject: draft.name }];
+  const { at, commit } = version;
+  const row = rowOf(draft, { ...head, hash: commit, subject: draft.name }, { ...run, at }, 1);
+  const of = { branch: "main", platform: "web", milliseconds: null, endedAt: at } as const;
+  return [{ ...row, ...of }];
 };
 
-const byTime = (rows: readonly ListedBuild[]): readonly ListedBuild[] =>
+const byTime = (rows: readonly RunRow[]): readonly RunRow[] =>
   rows.toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-const ROWS = byTime(
-  DRAFTS.flatMap((draft) => [
-    ...draft.commits.flatMap((commit) =>
-      rowsOf(draft, commit)
-        .slice(0, 1)
-        .map((row) => ({ ...row, subject: commit.subject })),
-    ),
-    ...versionRows(draft),
-  ]),
-);
-/** A build of another project, for the page of all the builds. */
-const otherRow = (branch: string, hash: string, at: string, subject: string): ListedBuild => ({
+const ROWS = byTime([
+  ...DRAFTS.flatMap((draft) => [...draft.commits.flatMap((commit) => rowsOf(draft, commit)), ...versionRows(draft)]),
+  ...DOWNLOADS.flatMap((download) => download.runs.map((run, at) => fileRow(download, run, at + 1))),
+]);
+/** The run of the build `id` of another project, for the page of all the runs. */
+const otherRow = (id: number, branch: string, hash: string, at: string, subject: string): RunRow => ({
   ...rowOf(
     { branch, name: branch, author: CLARA, commits: [] },
     { hash, subject, time: at, runs: [] },
@@ -622,44 +761,38 @@ const otherRow = (branch: string, hash: string, at: string, subject: string): Li
   org: "acme",
   address: "team-onboarding",
   projectName: "Team onboarding",
-  subject,
+  id,
+  href: cloudApp.href({
+    to: "/{org}/projects/{address}/commit/{commit}",
+    params: { org: "acme", address: "team-onboarding", commit: hash },
+  }),
 });
 const OTHER_ROWS = [
-  otherRow(
-    "clara-first-week-1218",
-    "5d2b7f0e9c41a836d07e5b2f94c1a8e36f70d2b9",
-    "2026-12-18T12:10:00Z",
-    "Tell what the first week is",
-  ),
-  otherRow(
-    "clara-safe-account-1220",
-    "b81e40c7d36f925a0e4c7b19f58d2a63c90e7f14",
-    "2026-12-20T16:33:00Z",
-    "Show how to make an account safe",
-  ),
+  otherRow(88, "clara-first-week-1218", FIRST_WEEK, "2026-12-18T12:10:00Z", "Tell what the first week is"),
+  otherRow(96, "clara-safe-account-1220", SAFE_ACCOUNT, "2026-12-20T16:33:00Z", "Show how to make an account safe"),
 ];
-/** The queue with `builds`, on `places` places. */
-const queueOf = (places: number, builds: readonly QueuedBuild[]): BuildsProps["queue"] => ({
+/** The queue with `runs`, on `places` places. */
+const queueOf = (places: number, runs: readonly QueuedRun[]): RunsProps["queue"] => ({
   places,
-  inUse: builds.filter((one) => (one.kind === "shown" ? one.build : one).state === "running").length,
-  builds: [...builds],
+  inUse: runs.filter((one) => (one.kind === "shown" ? one.run : one).state === "running").length,
+  runs: [...runs],
 });
 /** The rows of the queue: those that run, then those that wait. */
-const activeOf = (rows: readonly ListedBuild[]): readonly QueuedBuild[] =>
+const activeOf = (rows: readonly RunRow[]): readonly QueuedRun[] =>
   rows
     .filter(isActive)
     .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0) || (a.createdAt < b.createdAt ? -1 : 1))
-    .map((build) => ({ kind: "shown", build, archived: false }));
-const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.filter((row) => !isActive(row));
+    .map((run) => ({ kind: "shown", run }));
+const endedOf = (rows: readonly RunRow[]): readonly RunRow[] => rows.filter((row) => !isActive(row));
 
-/** The first page of a list, with `size` builds on a page. */
-const pageOf = (rows: readonly ListedBuild[], size: number): BuildsProps["builds"] => ({
+/** The first page of a list, with `size` runs on a page. */
+const pageOf = (rows: readonly RunRow[], size: number): RunsProps["runs"] => ({
   items: rows.slice(0, size),
   previousCursor: null,
   nextCursor: rows.length > size ? `after:${rows[size - 1]?.createdAt ?? ""}` : null,
 });
 
-type Bar = BuildProps["bar"];
+type Bar = RunProps["bar"];
 /** The title of the tab, as the server gives it. */
 const headOf = (...parts: readonly string[]): PageHead => ({
   title: [...parts, "aula-cloud"].join(" · "),
@@ -688,9 +821,9 @@ const draftLevel = ({ name, branch }: Pick<StoryDraft, "name" | "branch">) => ({
     params: { org: "acme", address: ADDRESS, branch },
   }),
 });
-const BUILDS_LEVEL = {
-  title: "Builds",
-  href: cloudApp.href({ to: "/{org}/projects/{address}/builds", params: { org: "acme", address: ADDRESS } }),
+const RUNS_LEVEL = {
+  title: "Runs",
+  href: cloudApp.href({ to: "/{org}/projects/{address}/runs", params: { org: "acme", address: ADDRESS } }),
 };
 
 const VIDEOS = happyPath.draft.current?.videos ?? [];
@@ -700,16 +833,6 @@ const videosAt = (commit: string): TabVideos["videos"] =>
     ...video,
     link: video.link.replace(HEAD, commit),
     chapters: video.chapters.map((chapter) => ({ ...chapter, link: chapter.link.replace(HEAD, commit) })),
-  }));
-const builtAt = (commit: string): BuildProps["build"]["videos"] =>
-  videosAt(commit).map(({ id, title, link, still, seconds, chapters }) => ({
-    video: id,
-    title,
-    description: null,
-    chapters: chapters.length,
-    seconds,
-    link,
-    still,
   }));
 const BOND = "bond-prices";
 const INFO: Info = {
@@ -783,9 +906,8 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const { state, recorded } = run;
   const place = state === "queued" ? 1 : null;
   return {
-    job: jobOf(hash, at + 1),
+    run: runOf(hash, at + 1),
     commit: hash,
-    n: at + 1,
     state,
     place,
     warningCount: recorded?.warnings.length ?? 0,
@@ -806,14 +928,14 @@ const place = (draft: StoryDraft, at: number): Place => {
   return { draft, commit };
 };
 
-/** The most warnings of the page of a build. */
+/** The most warnings of the page of a run. */
 const PAGE = 10;
 /** The most warnings with no groups. */
 const FEW = 5;
-/** The warnings of a build as the server gives them first: `shown_warnings` of
+/** The warnings of a run as the server gives them first: `shown_warnings` of
  * `crates/aula-cloud-bff/src/pages/builds.rs`. */
-const shownWarnings = (all: readonly Finding[]): BuildProps["warnings"] => {
-  const counts = new Map<string, BuildProps["warnings"]["groups"][number]>();
+const shownWarnings = (all: readonly Finding[]): RunProps["warnings"] => {
+  const counts = new Map<string, RunProps["warnings"]["groups"][number]>();
   for (const { video, rule } of all) {
     const key = JSON.stringify([video, rule]);
     counts.set(key, { video, rule, count: (counts.get(key)?.count ?? 0) + 1 });
@@ -834,57 +956,45 @@ const shownWarnings = (all: readonly Finding[]): BuildProps["warnings"] => {
     },
   };
 };
-/** The newest build of the draft when build `n` of `commit` is not it. */
-const newestOf = ({ draft, commit }: Place, n: number): BuildProps["newest"] => {
-  const head = draft.commits.at(-1);
-  const at = head == null || head.hash === commit.hash ? commit : head;
-  const run = at.runs.at(-1);
-  if (run == null || (at.hash === commit.hash && at.runs.length === n)) return null;
-  return { commit: at.hash, n: at.runs.length, state: run.state, subject: at.subject };
-};
-/** The page of build `n` of a commit. Each page here is in code mode. */
-const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
-  const run = commit.runs[n - 1];
-  if (run == null) throw new Error(`${commit.subject} has no build ${String(n)}`);
-  const row = rowOf(draft, commit, run, n);
-  const isPassed = run.state === "passed";
-  const isOpen = isPassed && draft.version == null;
+const runPageOf = (row: RunRow, commit: string, runs: readonly Run[], run: Run): RunProps => {
+  const path = `/acme/projects/${ADDRESS}/runs/${String(row.run)}`;
   return {
-    bar: {
-      ...barBelow(BUILDS_LEVEL),
-      draft: isOpen ? { state: "open", href: draftLevel(draft).href } : null,
-    },
-    head: headOf(`Build of ${draft.name}`, PROJECT_NAME),
-    subject: commit.subject,
-    attempts: rowsOf(draft, commit),
-    newest: newestOf({ draft, commit }, n),
-    build: {
+    bar: barBelow(RUNS_LEVEL),
+    head: headOf(`Run ${String(row.run)}`, PROJECT_NAME),
+    run: {
       ...row,
       errors: isActive(run) ? [] : (run.recorded?.errors ?? []),
-      videos: isPassed ? builtAt(commit.hash) : [],
-      log: `/acme/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
       stoppedBy: null,
-      rawLog: `/acme/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
+      log: `${path}/log`,
+      rawLog: `${path}/log.txt`,
     },
+    commit,
     warnings: shownWarnings(run.recorded?.warnings ?? []),
-    name: draft.name,
-    info: isPassed ? INFO : null,
     newSentences: 0,
     newCharacters: 0,
-    retryJob: retryJobOf(commit),
+    retryable: run === runs.at(-1) && isRetryable(runs),
   };
 };
-/** The page of the newest build of a commit. */
-const buildPage = (at: Place): BuildProps => attemptPage(at, at.commit.runs.length);
+/** The page of the run `n` of the build of a commit. */
+const attemptPage = ({ draft, commit }: Place, n: number): RunProps => {
+  const run = commit.runs[n - 1];
+  if (run == null) throw new Error(`${commit.subject} has no run ${String(n)}`);
+  return runPageOf(rowOf(draft, commit, run, n), commit.hash, commit.runs, run);
+};
+/** The page of the newest run of the build of a commit. */
+const runPage = (at: Place): RunProps => attemptPage(at, at.commit.runs.length);
+/** The page of the newest run of a download. */
+const filePage = (id: number): RunProps => {
+  const download = DOWNLOADS.find((one) => one.id === id);
+  const run = download?.runs.at(-1);
+  if (download == null || run == null) throw new Error(`no download ${String(id)}`);
+  return runPageOf(fileRow(download, run, download.runs.length), download.commit, download.runs, run);
+};
 /** The page of a commit. */
 const commitPage = (at: Place): CommitProps => {
   const { draft, commit } = at;
   const check = checkOf(commit);
   const isPassed = check?.state === "passed";
-  const builds = rowsOf(draft, commit).map((build) => ({
-    ...build,
-    errors: commit.runs[build.n - 1]?.recorded?.errors ?? [],
-  }));
   const parent = draft.commits[draft.commits.findIndex(({ hash }) => hash === commit.hash) - 1];
   const newest = draft.commits.at(-1);
   return {
@@ -902,7 +1012,8 @@ const commitPage = (at: Place): CommitProps => {
       time: commit.time,
       check,
       video: isPassed ? videosAt(commit.hash)[0]?.link : null,
-      builds,
+      build: commit.runs.length === 0 ? null : buildOf(commit.hash),
+      runs: rowsOf(draft, commit),
       parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
     newest: newest == null || newest.hash === commit.hash ? null : { commit: newest.hash, subject: newest.subject },
@@ -910,7 +1021,6 @@ const commitPage = (at: Place): CommitProps => {
     codeChanges: codeOf(at, "parent"),
     base: baseOf(draft),
     info: isPassed ? INFO : null,
-    retryJob: retryJobOf(commit),
   };
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
@@ -948,8 +1058,8 @@ const draftPage = (at: Place): BranchProps => {
     closed: null,
     version: null,
     check,
-    errors: check == null ? [] : (commit.runs[check.n - 1]?.recorded?.errors ?? []),
-    builds: byTime(commits.flatMap((one) => rowsOf(draft, one).map((row) => ({ ...row, subject: one.subject })))),
+    errors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
+    runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
     commits: commits.toReversed().map((one) => {
       const { hash, subject, time } = one;
       return { hash, subject, body: "", author, time, check: checkOf(one) };
@@ -971,9 +1081,6 @@ const draftPage = (at: Place): BranchProps => {
 
 /** A page with code mode off. */
 const plain = <P extends { readonly bar: Bar }>(page: P): P => ({ ...page, bar: { ...page.bar, codeMode: false } });
-/** The page of a build with code mode off: the project has no tab Builds, so the way up is the draft. */
-const plainBuild = (page: BuildProps): BuildProps =>
-  plain({ ...page, bar: barBelow(draftLevel({ name: page.name, branch: page.build.branch })) });
 
 /** `place` when only its first `count` builds were there. */
 const early = ({ draft, commit }: Place, count: number): Place => ({
@@ -1026,17 +1133,16 @@ const levelOf = (text: LogLine["text"], failed: boolean): LogLine["level"] => {
   return kind === "error" || kind === "warning" ? kind : null;
 };
 
-/** The log of a build of the commit `hash`, as the server gives it. */
-const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
+/** The log of `run`, as the server gives it. `commit` is the line of its commit. */
+const logOf = (commit: string, run: Run): RunLog => {
   const start = window.Date.parse(run.at);
   return {
-    steps: ["queue", "git checkout", "npm ci", "aula program", "check", "speak", "save", "store"],
     lines: linesOf(run).flatMap(({ ms, step, text, error }) => {
       const line = { at: start + ms, step, text, level: levelOf(text, error === true) };
       // The recorded commit is that of another repository.
       return text === "commit"
         ? [
-            { ...line, text: `commit ${hash} ${subject}` },
+            { ...line, text: commit },
             { ...line, text: "38 files" },
           ]
         : [line];
@@ -1045,62 +1151,68 @@ const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
     until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
   };
 };
-const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), atStart.commit, longLog.commit].flatMap((commit) =>
-  commit.runs.map((run) => ({ commit, run })),
-);
-/** The fake `http` of the page of `build`: its log. */
+const RUNS = [
+  ...[...DRAFTS.flatMap(({ commits }) => commits), atStart.commit, longLog.commit].flatMap(({ hash, subject, runs }) =>
+    runs.map((run) => ({ commit: `commit ${hash} ${subject}`, run })),
+  ),
+  ...DOWNLOADS.flatMap(({ runs }) => runs.map((run) => ({ commit: "", run }))),
+];
+/** The fake `http` of the page of `run`: its log. */
 export const logHttp =
-  ({ createdAt, errors, stoppedBy }: BuildProps["build"]): typeof storyCapabilities.http =>
+  ({ createdAt, errors, stoppedBy }: RunProps["run"]): typeof storyCapabilities.http =>
   async (input) => {
     const found = RUNS.find(({ run }) => run.at === createdAt);
-    if (found == null) throw new Error(`no build started at ${createdAt}`);
+    if (found == null) throw new Error(`no run started at ${createdAt}`);
     const log = logOf(found.commit, found.run);
-    // The recorded build is one that the server stopped.
+    // The recorded run is one that the server stopped.
     const lines = log.lines.map((line, at) =>
-      stoppedBy != null && at === log.lines.length - 1 ? { ...line, text: errors[0]?.message } : line,
+      stoppedBy != null && errors.length > 0 && at === log.lines.length - 1
+        ? { ...line, text: errors[0]?.message }
+        : line,
     );
     // The page asked for the lines after these ones.
     const more = !new Request(input).url.endsWith("after=0");
     return Response.json({ ...log, lines: more ? [] : lines });
   };
 
-export const buildPassed = buildPage(passedLast);
+export const runPassed = runPage(passedLast);
 /** The speech server spoke a part of its sentences. */
-export const buildNewSpeech: BuildProps = { ...buildPassed, newSentences: 42, newCharacters: 3100 };
-export const buildNewSpeechPlain = plainBuild(buildNewSpeech);
-export const buildManyWarnings = buildPage(manyWarnings);
-export const buildFailedInCheck = buildPage(failedInCheck);
-export const buildFailedInPackages = buildPage(failedInPackages);
-export const buildFailedInNarration = buildPage(failedInNarration);
-export const buildLongLog = buildPage(longLog);
-export const buildTooLong = buildPage(tooLong);
-export const buildStopped = buildPage(stopped);
+export const runNewSpeech: RunProps = { ...runPassed, newSentences: 42, newCharacters: 3100 };
+export const runManyWarnings = runPage(manyWarnings);
+export const runWarnings = runPage(someWarnings);
+export const runFailedInCheck = runPage(failedInCheck);
+export const runFailedInPackages = runPage(failedInPackages);
+export const runFailedInNarration = runPage(failedInNarration);
+export const runLongLog = runPage(longLog);
+export const runTooLong = runPage(tooLong);
+export const runStopped = runPage(stopped);
 /** A person stopped it. The server writes who in the row, and the page shows only that. */
-export const buildStoppedByPerson: BuildProps = {
-  ...buildStopped,
-  build: {
-    ...buildStopped.build,
+export const runStoppedByPerson: RunProps = {
+  ...runStopped,
+  run: {
+    ...runStopped.run,
     error: `stopped by ${BEN}`,
-    errors: [{ message: "a person stopped the job" }],
+    errors: [{ message: "a person stopped the run" }],
     stoppedBy: BEN,
   },
 };
-export const buildRefused = buildPage(refused);
-export const buildQueued = buildPage(queued);
-/** The third build of the queue. */
-export const buildQueuedThird: BuildProps = { ...buildQueued, build: { ...buildQueued.build, place: 3 } };
-export const buildAtStart = buildPage(atStart);
-export const buildInCheck = buildPage(inCheck);
-export const buildInNarration = buildPage(inNarration);
-export const buildRetried = buildPage(retried);
-export const buildOlder = attemptPage(retried, 1);
-export const buildWarningsPlain = plainBuild(buildPage(someWarnings));
-export const buildManyWarningsPlain = plainBuild(buildPage(manyWarnings));
-export const buildFailedPlain = plainBuild(buildPage(failedInTypes));
-export const buildFailedWarningsPlain = plainBuild(buildPage(failedInCheck));
-export const buildStoppedPlain = plainBuild(buildPage(stopped));
-export const buildRefusedPlain = plainBuild(buildPage(refused));
-export const buildRunningPlain = plainBuild(buildPage(inCheck));
+export const runRefused = runPage(refused);
+export const runQueued = runPage(queued);
+/** The third run of the queue. */
+export const runQueuedThird: RunProps = { ...runQueued, run: { ...runQueued.run, place: 3 } };
+export const runAtStart = runPage(atStart);
+export const runInCheck = runPage(inCheck);
+export const runInNarration = runPage(inNarration);
+/** The first run of a build that has two newer ones. */
+export const runOlder = attemptPage(retried, 1);
+export const runOfFilePassed = filePage(31);
+export const runOfFileFailed = filePage(32);
+const fileStopped = filePage(33);
+export const runOfFileStopped: RunProps = { ...fileStopped, run: { ...fileStopped.run, stoppedBy: BEN } };
+export const runOfFileRunning = filePage(34);
+export const runOfFileQueued = filePage(35);
+export const runFailedPlain = plain(runPage(failedInTypes));
+export const runOfFileFailedPlain = plain(runOfFileFailed);
 
 export const commitPassed = commitPage(passedLast);
 export const commitManyWarnings = commitPage(manyWarnings);
@@ -1148,16 +1260,14 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
     state == null
       ? null
       : {
-          job: jobOf(happyPath.version.version.commit, 1),
+          run: happyPath.version.runs[0]?.run ?? 0,
           commit: happyPath.version.version.commit,
-          n: 1,
           state,
           place: null,
           warningCount: 0,
           step: null,
         },
-  builds:
-    state == null ? [] : happyPath.version.builds.map((build) => ({ ...build, state, error, milliseconds: null })),
+  runs: state == null ? [] : happyPath.version.runs.map((run) => ({ ...run, state, error, milliseconds: null })),
   current: null,
   changes: null,
   info: null,
@@ -1167,50 +1277,51 @@ export const versionRunning = versionWith("running");
 /** The server lost the build. */
 export const versionStopped = versionWith(
   "stopped",
-  "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.",
+  "the run stopped before it ended: the server stopped, or it lost the run.",
 );
 export const versionNotBuilt = versionWith(null);
 
 const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
-export const allBuilds: BuildsProps = {
+export const allRuns: RunsProps = {
   org: "acme",
   bar: homeBar,
-  head: headOf("Builds"),
-  queue: queueOf(2, activeOf(ROWS)),
-  builds: pageOf(endedOf(byTime([...ROWS, ...OTHER_ROWS])), 50),
+  head: headOf("Runs"),
+  queue: queueOf(3, activeOf(ROWS)),
+  runs: pageOf(endedOf(byTime([...ROWS, ...OTHER_ROWS])), 50),
 };
-export const allBuildsNoQueue: BuildsProps = { ...allBuilds, queue: queueOf(2, []) };
-export const allBuildsEmpty: BuildsProps = { ...allBuildsNoQueue, builds: pageOf([], 50) };
-/** One build runs on one of the two places. */
-export const allBuildsOneRuns: BuildsProps = {
-  ...allBuilds,
-  queue: queueOf(2, activeOf(ROWS.filter(({ state }) => state === "running").slice(0, 1))),
+export const allRunsNoQueue: RunsProps = { ...allRuns, queue: queueOf(3, []) };
+export const allRunsEmpty: RunsProps = { ...allRunsNoQueue, runs: pageOf([], 50) };
+/** One run is on one of the three places. */
+export const allRunsOneRuns: RunsProps = {
+  ...allRuns,
+  queue: queueOf(3, activeOf(ROWS.filter(({ state }) => state === "running").slice(0, 1))),
 };
-/** Two builds run and eleven wait. The person cannot see the project of the second one that waits. */
-export const allBuildsLongQueue: BuildsProps = {
-  ...allBuilds,
-  queue: queueOf(2, [
+/** Three runs have a place and eleven wait. The person cannot see the project of the second one that waits. */
+export const allRunsLongQueue: RunsProps = {
+  ...allRuns,
+  queue: queueOf(3, [
     ...activeOf(ROWS.filter(({ state }) => state === "running")),
     ...endedOf(ROWS)
       .slice(0, 11)
-      .map((row, at): QueuedBuild => {
+      .map((row, at): QueuedRun => {
         const turn = at + 1;
         const milliseconds = 20_000 - turn * 1500;
         if (turn === 2) return { kind: "hidden", state: "queued", place: turn, milliseconds };
-        const waits = { state: "queued", place: turn, milliseconds, n: 1, version: null, warningCount: 0 } as const;
+        const waits = { state: "queued", place: turn, milliseconds, warningCount: 0, step: null, error: null } as const;
         const createdAt = later("2026-12-22T16:59:40.000Z", turn * 1500);
-        const build = { ...row, ...waits, step: "In the queue", error: null, createdAt };
-        return { kind: "shown", build, archived: false };
+        return { kind: "shown", run: { ...row, ...waits, run: 480 + at, createdAt } };
       }),
   ]),
 };
-export const projectBuilds: ProjectBuildsProps = {
+export const projectRuns: ProjectRunsProps = {
   bar: { ...happyPath.project.bar, codeMode: true },
-  head: headOf("Builds", PROJECT_NAME),
+  head: headOf("Runs", PROJECT_NAME),
   project: { ...happyPath.project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
-  builds: pageOf(ROWS, 50),
+  queue: queueOf(3, activeOf(ROWS)),
+  runs: pageOf(endedOf(ROWS), 50),
 };
-export const projectBuildsEmpty: ProjectBuildsProps = { ...projectBuilds, builds: pageOf([], 50) };
+export const projectRunsPlain = plain(projectRuns);
+export const projectRunsEmpty: ProjectRunsProps = { ...projectRuns, queue: queueOf(3, []), runs: pageOf([], 50) };
 
 // Very long names: the project, the branch, the draft and the person.
 const LONG_DRAFT = "Add a very long draft name that describes the whole change and keeps going to the end of the line";
@@ -1219,19 +1330,18 @@ const longBar = (of: Bar): Bar => ({
   user: LONG_AUTHOR,
   up: of.up?.project == null ? of.up : { ...of.up, project: LONG_ADDRESS },
 });
-const longRow = <R extends BuildRow>(row: R): R => ({
+const longRow = <R extends RunRow>(row: R): R => ({
   ...row,
   org: "acme",
   address: LONG_ADDRESS,
   projectName: LONG_ADDRESS,
   branch: row.branch === "main" ? row.branch : LONG_BRANCH,
+  detail: LONG_DRAFT,
 });
-export const buildLongNames: BuildProps = {
-  ...buildFailedInCheck,
-  bar: longBar(buildFailedInCheck.bar),
-  build: longRow(buildFailedInCheck.build),
-  subject: LONG_DRAFT,
-  name: LONG_DRAFT,
+export const runLongNames: RunProps = {
+  ...runFailedInCheck,
+  bar: longBar(runFailedInCheck.bar),
+  run: longRow(runFailedInCheck.run),
 };
 export const commitLongNames: CommitProps = {
   ...commitRetried,
@@ -1242,21 +1352,22 @@ export const commitLongNames: CommitProps = {
     ...commitRetried.commit,
     subject: LONG_DRAFT,
     author: LONG_AUTHOR,
-    builds: commitRetried.commit.builds.map((build) => ({ ...longRow(build), person: LONG_AUTHOR })),
+    runs: commitRetried.commit.runs.map((run) => ({ ...longRow(run), person: LONG_AUTHOR })),
   },
   newest: { commit: HEAD, subject: LONG_DRAFT },
 };
-const LONG_ROWS = ROWS.map((row) => ({ ...longRow(row), subject: LONG_DRAFT, person: LONG_AUTHOR }));
-export const allBuildsLongNames: BuildsProps = {
-  ...allBuilds,
+const LONG_ROWS = ROWS.map((row) => ({ ...longRow(row), person: LONG_AUTHOR }));
+export const allRunsLongNames: RunsProps = {
+  ...allRuns,
   bar: longBar(homeBar),
-  queue: queueOf(2, activeOf(LONG_ROWS)),
-  // Its pages have 8 builds, for the controls of the pages.
-  builds: pageOf(endedOf(LONG_ROWS), 8),
+  queue: queueOf(3, activeOf(LONG_ROWS)),
+  // Its pages have 8 runs, for the controls of the pages.
+  runs: pageOf(endedOf(LONG_ROWS), 8),
 };
-export const projectBuildsLongNames: ProjectBuildsProps = {
-  ...projectBuilds,
-  bar: longBar(projectBuilds.bar),
-  project: { ...projectBuilds.project, address: LONG_ADDRESS, name: LONG_ADDRESS },
-  builds: pageOf(LONG_ROWS, 8),
+export const projectRunsLongNames: ProjectRunsProps = {
+  ...projectRuns,
+  bar: longBar(projectRuns.bar),
+  project: { ...projectRuns.project, address: LONG_ADDRESS, name: LONG_ADDRESS },
+  queue: queueOf(3, activeOf(LONG_ROWS)),
+  runs: pageOf(endedOf(LONG_ROWS), 8),
 };

@@ -14,7 +14,6 @@ import type {
   Changes,
   HistoryProps,
   Info,
-  BuildRow,
   PageHead,
   PlaylistProps,
   IssuesProps,
@@ -24,6 +23,7 @@ import type {
   TabVideos,
   TopBarData,
   Version,
+  RunRow,
   VersionProps,
   VideoProps,
   VideosProps,
@@ -513,16 +513,19 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
   };
 };
 
-const build: BuildRow = {
-  job: 1240,
+const run: RunRow = {
   org: "acme",
+  run: 456,
   address: ADDRESS,
   projectName: PROJECT_NAME,
+  kind: "build",
+  id: 122,
+  detail: COMMITS.at(-1)?.subject ?? "",
+  href: `/acme/projects/${ADDRESS}/commit/${HEAD}`,
   branch: BRANCH,
-  commit: HEAD,
-  n: 1,
   state: "passed",
   place: null,
+  percent: null,
   step: null,
   error: null,
   warningCount: 0,
@@ -531,13 +534,10 @@ const build: BuildRow = {
   milliseconds: 60_000,
   createdAt: TIME,
   endedAt: "2026-12-19T14:06:00Z",
-  time: "1 h ago",
-  version: null,
 };
 
-const PASSED: Check = { job: 1240, commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null };
+const PASSED: Check = { run: 456, commit: HEAD, state: "passed", place: null, warningCount: 0, step: null };
 
-const LAST_SUBJECT = COMMITS.at(-1)?.subject ?? "";
 /** The commits of the draft, the newest first. Only the newest one of the push has a build. */
 const commitRows: readonly CommitRow[] = COMMITS.toReversed().map(({ commit, subject }) => ({
   hash: commit,
@@ -571,7 +571,7 @@ export const draft: BranchProps = {
   version: null,
   check: PASSED,
   errors: [],
-  builds: [{ ...build, subject: LAST_SUBJECT }],
+  runs: [run],
   commits: commitRows,
   commitCount: commitRows.length,
   current: videosOf(HEAD, TIME, draftLink),
@@ -720,16 +720,16 @@ export const version: VersionProps = {
   check: PASSED,
   commits: commitRows,
   commitCount: commitRows.length,
-  builds: [
+  runs: [
     {
-      ...build,
-      job: 1241,
+      ...run,
+      run: 457,
+      id: 123,
+      detail: DRAFT,
+      href: `/acme/projects/${ADDRESS}/commit/${VERSION_3}`,
       branch: "main",
-      commit: VERSION_3,
       platform: "web",
       createdAt: PUBLISHED,
-      version: 3,
-      subject: DRAFT,
     },
   ],
   current: videosOf(VERSION_3, PUBLISHED, videoLink),

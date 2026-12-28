@@ -31,16 +31,15 @@
   "org": "acme",
   "address": "test123",
   "check": {
-    "job": 1240,
+    "run": 456,
     "commit": "96909c2857523fefae9184faf631f3e925d805e1",
-    "n": 1,
     "state": "passed",
     "warningCount": 0,
     "errors": []
   },
   "commits": [],
   "commitCount": 8,
-  "builds": [],
+  "runs": [],
   "version": {
     "number": 1,
     "title": "aula 0.43.0",

@@ -29,13 +29,12 @@ import {
 } from "@cloudflare/kumo";
 import { MODE_FRAME } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
-import { CaretDownIcon, DownloadSimpleIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { PageLink } from "aula-inertia";
 import { InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
-import { BuildButtons } from "./active-build.tsx";
 import { CodeBrowser, CodeDiff } from "./code.tsx";
 import type {
   ActivityProps,
@@ -43,7 +42,6 @@ import type {
   AuthorizeProps,
   BranchProps,
   BranchesProps,
-  BuildsProps,
   CodeChanges,
   CodeProps,
   CommitProps,
@@ -59,11 +57,12 @@ import type {
   PlaylistProps,
   ProjectHead,
   TabVideos,
-  BuildProps,
   Base,
-  BuildRow,
+  RunProps,
+  RunRow,
+  RunsProps,
   CommitRow,
-  ProjectBuildsProps,
+  ProjectRunsProps,
   ProjectProps,
   ProjectSettingsProps,
   Squashed,
@@ -91,10 +90,8 @@ import {
   shortTime,
   videoChangesLine,
 } from "./page-texts.ts";
-import { Annotations, DraftErrors } from "./annotations.tsx";
-import { BuildReport } from "./build-report.tsx";
+import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
-import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar, type TopBarProps } from "./top-bar.tsx";
@@ -121,19 +118,20 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { BranchRef, BuildStateLabel, CommitRef, stateText, WarningBadge } from "./git-parts.tsx";
-import { CommitBuilds } from "./commit-builds.tsx";
+import { BranchRef, CommitRef, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { RetryButton } from "./retry-button.tsx";
-import { RowsPart, WHOLE_ROW } from "./part.tsx";
+import { RunButtons } from "./run-actions.tsx";
+import { RunReport } from "./run-report.tsx";
+import { BranchRuns, RunsList, RunTask, RunTime } from "./runs-table.tsx";
+import { WHOLE_ROW } from "./part.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { NarrationUrlsList } from "./narration-urls.tsx";
-import { buildPrompt, NEW_NARRATION_URL } from "./prompts.ts";
-import { clockOf } from "./clock.ts";
+import { NEW_NARRATION_URL, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -153,7 +151,7 @@ import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
-import { CodeId, VideoList } from "./videos.tsx";
+import { VideoList } from "./videos.tsx";
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
@@ -186,7 +184,7 @@ function OpenVideo({
 }
 
 /** Whether a build ended and did not pass. */
-const isBroken = (build: Pick<BuildRow, "state">): boolean => !isActive(build) && build.state !== "passed";
+const isBroken = (run: Pick<RunRow, "state">): boolean => !isActive(run) && run.state !== "passed";
 
 /** What the profile menu of the bar does. A page of no organization of the person has no settings. After a change of a
  * setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
@@ -283,14 +281,13 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "builds";
+type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "runs";
 
-/** The tabs of the home pages: Projects, Activity and People, Narration URLs for who makes them, then Builds with code mode
- * on. */
+/** The tabs of the home pages: Projects, Activity and People, Narration URLs for who makes them, then Runs. */
 function HomeTabs({
   capabilities,
   org,
-  bar: { codeMode, narrationUrls },
+  bar: { narrationUrls },
   current,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -309,15 +306,11 @@ function HomeTabs({
       link: { to: "/{org}/narration-urls", params: { org } },
       label: "Narration URLs",
     });
-  const codeTabs: TabItem<HomeTab>[] = [
-    { id: "builds", link: { to: "/{org}/builds", params: { org } }, label: "Builds" },
-  ];
-  // The tab of this page stays when a person turns code mode off on it.
-  tabs.push(...codeTabs.filter(({ id }) => codeMode || id === current));
+  tabs.push({ id: "runs", link: { to: "/{org}/runs", params: { org } }, label: "Runs" });
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type ProjectTab = "videos" | "code" | "branches" | "issues" | "builds" | "history" | "downloads" | "settings";
+type ProjectTab = "videos" | "code" | "branches" | "issues" | "history" | "downloads" | "runs" | "settings";
 
 /** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
@@ -348,7 +341,7 @@ function Shell({
 }
 
 /** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, Issues, History, Downloads,
- * then Code and Builds with code mode on, then Settings), then the content of the tab. */
+ * Runs, then Code with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
@@ -381,10 +374,10 @@ function ProjectShell({
     },
     { id: "history", link: { to: "/{org}/projects/{address}/history", params }, label: "History" },
     { id: "downloads", link: { to: "/{org}/projects/{address}/downloads", params }, label: "Downloads" },
+    { id: "runs", link: { to: "/{org}/projects/{address}/runs", params }, label: "Runs" },
   ];
   const codeTabs: TabItem<ProjectTab>[] = [
     { id: "code", link: { to: "/{org}/projects/{address}/tree", params }, label: "Code" },
-    { id: "builds", link: { to: "/{org}/projects/{address}/builds", params }, label: "Builds" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
@@ -727,12 +720,11 @@ export function Branches({
                           </InertiaLink>
                           <DraftBadge state={draft.state} />
                           {draft.state === "open" && draft.check?.state !== "passed" && (
-                            <BuildStateLabel
+                            <RunStateLabel
                               capabilities={capabilities}
                               org={org}
                               address={address}
-                              build={draft.check}
-                              place={bar.codeMode ? draft.check?.place : null}
+                              run={draft.check}
                               link={bar.codeMode}
                             />
                           )}
@@ -889,29 +881,20 @@ const gitFacts = (
   {
     org,
     address,
-    build,
+    check,
     commit,
     branch,
   }: {
     readonly org: string;
     readonly address: string;
-    readonly build: BuildRow | null | undefined;
+    readonly check: BranchProps["check"];
     readonly commit: string;
     readonly branch: string;
   },
 ) => [
   {
     id: "state",
-    fact: (
-      <BuildStateLabel
-        capabilities={capabilities}
-        org={org}
-        address={address}
-        build={build}
-        place={build?.place}
-        link
-      />
-    ),
+    fact: <RunStateLabel capabilities={capabilities} org={org} address={address} run={check} link />,
   },
   { id: "commit", fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} /> },
   { id: "branch", fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} /> },
@@ -922,7 +905,7 @@ const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
 /** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). Only a draft has comments and
  * issues. */
-type PageView = "changes" | "videos" | "comments" | "issues" | "commits" | "builds";
+type PageView = "changes" | "videos" | "comments" | "issues" | "commits" | "runs";
 
 /** The tabs of a draft page and of a version page. The page has the data of all of them. */
 const viewTabs = (
@@ -940,14 +923,14 @@ const viewTabs = (
           label: "Commits",
           counter: { count: commitCount, name: plural(commitCount, "commit", "commits") },
         },
-        { id: "builds", label: "Builds" },
+        { id: "runs", label: "Runs" },
       ] as const)
     : []),
 ];
 
 /** The tab on the screen: a person can turn code mode off on one of its tabs. */
 const shownView = (view: PageView, codeMode: boolean): PageView =>
-  !codeMode && (view === "commits" || view === "builds") ? "changes" : view;
+  !codeMode && (view === "commits" || view === "runs") ? "changes" : view;
 
 /** The tab Commits of a draft and of a version. */
 function CommitsView({
@@ -1082,8 +1065,8 @@ function HeadBanner({
     <StateBanner tone={tone} building={building}>
       <InertiaLink
         capabilities={capabilities}
-        to="/{org}/projects/{address}/builds/{commit}/{n}"
-        params={{ org, address, commit: check.commit, n: check.n }}
+        to="/{org}/projects/{address}/runs/{run}"
+        params={{ org, address, run: check.run }}
         className={`font-medium underline underline-offset-2 ${TONE_COLOR[tone]}`}
       >
         {title}
@@ -1182,7 +1165,7 @@ export function Branch({
   version,
   check,
   errors,
-  builds,
+  runs,
   commits,
   commitCount,
   current,
@@ -1264,7 +1247,7 @@ export function Branch({
                   ? gitFacts(capabilities, {
                       org,
                       address,
-                      build: builds.find((build) => build.commit === commit),
+                      check,
                       commit,
                       branch,
                     })
@@ -1293,12 +1276,12 @@ export function Branch({
       </PageHeader>
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
-        {((check != null && isActive(check)) || builds.some(isActive)) && <ReloadWhileBuilding />}
+        {((check != null && isActive(check)) || runs.some(isActive)) && <ReloadWhileBuilding />}
         {bar.codeMode && check != null && errors.length > 0 && (
           <DraftErrors
             capabilities={capabilities}
             archived={bar.archived}
-            build={{ ...check, org, address, branch }}
+            run={{ ...check, org, address }}
             errors={errors}
           />
         )}
@@ -1345,8 +1328,8 @@ export function Branch({
             />
           ) : view === "commits" ? (
             <CommitsView capabilities={capabilities} org={org} address={address} branch={branch} commits={commits} />
-          ) : view === "builds" ? (
-            <BranchBuilds capabilities={capabilities} builds={builds} />
+          ) : view === "runs" ? (
+            <BranchRuns capabilities={capabilities} scope="branch" runs={runs} />
           ) : (
             <>
               <VideoChanges
@@ -1501,12 +1484,11 @@ export function Commit({
   base,
   codeChanges,
   info,
-  retryJob,
 }: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
-  const build = commit.builds[0];
+  const newestRun = commit.runs[0];
   const { hash, parent } = commit;
   const files = cloudApp.href(codeLink({ org, address }, { ref: hash }));
   return (
@@ -1540,16 +1522,7 @@ export function Commit({
           facts={[
             {
               id: "state",
-              fact: (
-                <BuildStateLabel
-                  capabilities={capabilities}
-                  org={org}
-                  address={address}
-                  build={build}
-                  place={bar.codeMode ? build?.place : null}
-                  link
-                />
-              ),
+              fact: <RunStateLabel capabilities={capabilities} org={org} address={address} run={newestRun} link />,
             },
             ...(bar.codeMode
               ? [
@@ -1596,12 +1569,20 @@ export function Commit({
           ]}
         />
       </ItemHead>
-      {commit.builds.some(isActive) && <ReloadWhileBuilding />}
+      {commit.runs.some(isActive) && <ReloadWhileBuilding />}
       {bar.codeMode && newest != null && (
         <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />
       )}
-      {bar.codeMode && (
-        <CommitBuilds capabilities={capabilities} org={org} builds={commit.builds} retryJob={retryJob} />
+      {bar.codeMode && newestRun != null && (
+        <section aria-label={`Build ${String(newestRun.id)}`} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <Text variant="heading" as="h2">
+              Build {newestRun.id}
+            </Text>
+            {isBroken(newestRun) && !bar.archived && <RetryButton capabilities={capabilities} run={newestRun} />}
+          </div>
+          <BranchRuns capabilities={capabilities} scope="build" runs={commit.runs} />
+        </section>
       )}
       <VideoChanges
         capabilities={capabilities}
@@ -1867,359 +1848,152 @@ export function NarrationUrls({
   );
 }
 
-/** The global page of the builds: the queue, then each commit whose newest build ended, newest first. */
-export function Builds({
+/** The page of the runs of all the projects: the queue, then those that ended, newest first. */
+export function Runs({
   capabilities,
   bar,
   head,
   org,
   queue,
-  builds,
-}: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  runs,
+}: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Builds" />
-      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="builds" />
-      <QueueAndBuilds capabilities={capabilities} org={org} queue={queue} builds={builds} />
+      <PageHeader title="Runs" />
+      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="runs" />
+      <RunsList
+        capabilities={capabilities}
+        org={org}
+        address={null}
+        codeMode={bar.codeMode}
+        queue={queue}
+        runs={runs}
+      />
     </Shell>
   );
 }
 
-/** The page of the builds of one project. */
-export function ProjectBuilds({
+/** The page of the runs of one project. */
+export function ProjectRuns({
   capabilities,
   bar,
   head,
   project,
-  builds,
-}: ProjectBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  queue,
+  runs,
+}: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="builds">
-      <BuildsList capabilities={capabilities} builds={builds} org={project.org} address={project.address} />
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
+      <RunsList
+        capabilities={capabilities}
+        org={project.org}
+        address={project.address}
+        codeMode={bar.codeMode}
+        queue={queue}
+        runs={runs}
+      />
     </ProjectShell>
   );
 }
 
-/** What a build is of: the version that it published, or its draft by its name. */
-function BuildSubject({
-  capabilities,
-  build,
-  name,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  build: BuildRow;
-  name: string;
-}) {
-  if (build.version != null) {
-    return (
-      <Link
-        variant="plain"
-        render={
-          <InertiaLink
-            capabilities={capabilities}
-            to="/{org}/projects/{address}/history/{version}"
-            params={{ org: build.org, address: build.address, version: build.version }}
-          />
-        }
-      >
-        version {String(build.version)}
-      </Link>
-    );
-  }
-  if (build.branch === "main") return "the published version";
-  return (
-    <DraftLink capabilities={capabilities} org={build.org} address={build.address} branch={build.branch} name={name} />
-  );
-}
-
-/** The menu of the builds of the commit, newest first. */
-function Attempts({
-  capabilities,
-  build,
-  attempts,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly build: BuildRow;
-  readonly attempts: readonly BuildRow[];
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger
-        render={
-          <Button variant="secondary" size="sm">
-            {`Attempt ${String(build.n)} of ${String(attempts.length)}`}
-            <CaretDownIcon size={12} aria-hidden="true" />
-          </Button>
-        }
-      />
-      <DropdownMenu.Content
-        align="end"
-        sideOffset={6}
-        className="max-w-[min(420px,calc(100vw-16px))] min-w-[260px] font-app"
-      >
-        {attempts.map((attempt) => (
-          <DropdownMenu.Item
-            key={attempt.n}
-            onClick={() =>
-              navigate(capabilities, {
-                to: "/{org}/projects/{address}/builds/{commit}/{n}",
-                params: { org: attempt.org, address: attempt.address, commit: attempt.commit, n: attempt.n },
-              })
-            }
-          >
-            <span className="flex w-full items-center gap-2">
-              <BuildStateLabel
-                capabilities={capabilities}
-                org={attempt.org}
-                address={attempt.address}
-                build={attempt}
-                link={false}
-                word="label"
-              />
-              <span className={attempt.n === build.n ? "font-semibold" : ""}>Attempt {String(attempt.n)}</span>
-              <span className="ml-auto flex min-w-0 pl-4 whitespace-pre text-kumo-subtle">
-                <Person email={attempt.person} />
-                {` · ${attempt.time}`}
-              </span>
-            </span>
-          </DropdownMenu.Item>
-        ))}
-      </DropdownMenu.Content>
-    </DropdownMenu>
-  );
-}
-
-/** Who made a build: a push, a retry, or the publish of a version. */
-const madeBy = ({ person, n, branch }: Pick<BuildRow, "person" | "n" | "branch">): string => {
-  if (n > 1) return `${person} retried on`;
-  return `${person} ${branch === "main" ? "published" : "pushed"} to`;
-};
-
-/** How a build is now, after "The newest attempt". */
-const SAYS: Readonly<Record<BuildRow["state"], string>> = {
-  queued: "waits for its turn",
-  running: "is running",
-  passed: "passed",
-  failed: "failed",
-  stopped: "was stopped",
-  refused: "was refused",
-};
-
-/** The banner of a build that is not the newest one of its draft, with the way to that one. */
-function OlderBuild({
-  capabilities,
-  build,
-  attempts,
-  newest,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly build: BuildRow;
-  readonly attempts: number;
-  readonly newest: NonNullable<BuildProps["newest"]>;
-}) {
-  const { org, address } = build;
-  const { commit, n, state } = newest;
-  const href = cloudApp.href({
-    to: "/{org}/projects/{address}/builds/{commit}/{n}",
-    params: { org, address, commit, n },
-  });
-  const open = (
-    <LinkButton variant="secondary" size="sm" href={href} onClick={(event) => follow(capabilities, event, href)}>
-      Open the newest build
-    </LinkButton>
-  );
-  if (commit !== build.commit) {
-    return <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} action={open} />;
-  }
-  return (
-    <StateBanner tone="default" action={open}>
-      This is attempt {String(build.n)} of {String(attempts)} of this commit. The newest attempt {SAYS[state]}.
-    </StateBanner>
-  );
-}
-
-/** Why a build stopped or did not start: a person or the install is the cause, and not what the commit has. */
+/** Why a run stopped or did not start: a person or the install is the cause, and not what the commit has. */
 function NotTheCommit({
   state,
   errors,
   stoppedBy,
-  codeMode,
-}: Pick<BuildProps["build"], "errors" | "stoppedBy"> & {
-  readonly state: "stopped" | "refused";
-  readonly codeMode: boolean;
-}) {
+}: Pick<RunProps["run"], "errors" | "stoppedBy"> & { readonly state: "stopped" | "refused" }) {
   if (stoppedBy != null) {
     return (
       <StateBanner tone="alert">
-        <span className={`font-medium wrap-anywhere ${TONE_COLOR.alert}`}>{stoppedBy} stopped this build</span>
+        <span className={`font-medium wrap-anywhere ${TONE_COLOR.alert}`}>{stoppedBy} stopped this run</span>
       </StateBanner>
     );
   }
   return (
     <StateBanner tone="alert">
-      <span className={`font-medium ${TONE_COLOR.alert}`}>The server {state} this build</span>
+      <span className={`font-medium ${TONE_COLOR.alert}`}>The server {state} this run</span>
       <span className="block wrap-anywhere whitespace-pre-line first-letter:uppercase">
         {errors.map(({ message }) => message).join("\n")}
       </span>
-      {state === "stopped" && <span className="block">The {codeMode ? "commit is" : "videos are"} not the cause.</span>}
+      {state === "stopped" && <span className="block">The videos are not the cause.</span>}
     </StateBanner>
   );
 }
 
-/** The videos that a build made. */
-function BuiltVideos({
-  capabilities,
-  videos,
-  codeMode,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly videos: BuildProps["build"]["videos"];
-  readonly codeMode: boolean;
-}) {
-  return (
-    <RowsPart title="Videos" count={String(videos.length)}>
-      <Table>
-        <Table.Body>
-          {videos.map(({ video, title, link, chapters, seconds }) => (
-            <Table.Row key={video}>
-              <Table.Cell className="wrap-anywhere">
-                <Link
-                  variant="plain"
-                  className="font-medium"
-                  render={<InertiaLink capabilities={capabilities} href={link} />}
-                >
-                  {title}
-                </Link>
-                {codeMode && (
-                  <span className="hidden upto640:block">
-                    <CodeId>{video}</CodeId>
-                  </span>
-                )}
-              </Table.Cell>
-              {codeMode && (
-                <Table.Cell className="upto640:hidden">
-                  <CodeId>{video}</CodeId>
-                </Table.Cell>
-              )}
-              <Table.Cell className="text-right whitespace-nowrap text-kumo-subtle tabular-nums">
-                {plural(chapters, "chapter", "chapters")} · {clockOf(seconds)}
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table>
-    </RowsPart>
-  );
-}
-
-/** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent**, and Retry when the newest build of the commit did not pass, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
- * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
- * ends. */
-export function Build({
+/** The page of one run, the same for a build and for a download: its number, its build or its download, its state, its
+ * errors, its warnings, and its steps with their log. It has Stop and Move to top while it is not ended, and then Retry
+ * when its build or its download has no result. The page loads again until the run ends. */
+export function Run({
   capabilities,
   bar,
   head,
-  build,
+  run,
+  commit,
   warnings,
-  name,
-  subject,
-  attempts,
-  newest,
-  info,
   newSentences,
   newCharacters,
-  retryJob,
-}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
-  const { codeMode } = bar;
-  const { state, org, address, commit } = build;
-  const active = isActive(build);
-  const errors = state === "failed" ? build.errors : [];
-  const copy = (text: string): void => void capabilities.clipboard.writeText(text);
+  retryable,
+}: RunProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+  const { state, org, address } = run;
+  const errors = state === "failed" ? run.errors : [];
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
         title={
           <span className="flex items-center gap-2.5">
-            <BuildStateLabel
+            <RunStateLabel
               capabilities={capabilities}
               org={org}
               address={address}
-              build={build}
+              run={run}
               link={false}
               word="label"
               size={20}
             />
-            <span className="min-w-0 wrap-anywhere">
-              Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
-            </span>
+            Run {run.run}
           </span>
         }
         actions={
           <>
-            {codeMode && attempts.length > 1 && (
-              <Attempts capabilities={capabilities} build={build} attempts={attempts} />
-            )}
             {!bar.archived && state === "failed" && (
-              <AskAgent capabilities={capabilities} prompt={buildPrompt(build, errors)} place="page" />
+              <AskAgent capabilities={capabilities} prompt={runPrompt(run, errors)} place="page" />
             )}
-            {active ? (
-              <BuildButtons
+            {isActive(run) && (
+              <RunButtons
                 capabilities={capabilities}
-                build={build}
-                archived={bar.archived}
+                run={run}
                 back={cloudApp.href({
-                  to: "/{org}/projects/{address}/builds/{commit}/{n}",
-                  params: { org, address, commit, n: build.n },
+                  to: "/{org}/projects/{address}/runs/{run}",
+                  params: { org, address, run: run.run },
                 })}
               />
-            ) : (
-              retryJob != null && <RetryButton capabilities={capabilities} org={org} job={retryJob} size="sm" />
             )}
-            {(codeMode || info != null) && (
-              <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>
-                {codeMode && (
-                  <>
-                    <DropdownMenu.Item onClick={() => copy(String(build.job))}>Copy the job number</DropdownMenu.Item>
-                    <DropdownMenu.Item onClick={() => copy(commit)}>Copy the commit hash</DropdownMenu.Item>
-                  </>
-                )}
-              </InfoMenu>
-            )}
+            {retryable && <RetryButton capabilities={capabilities} run={run} />}
           </>
         }
       >
-        {codeMode && (
-          <p className="m-0 flex min-w-0 items-start gap-2">
-            <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />
-            <span className="min-w-0 wrap-anywhere">{subject}</span>
-          </p>
-        )}
+        <p className="m-0 wrap-anywhere">
+          <RunTask capabilities={capabilities} run={run} />
+        </p>
         <FactsLine
           facts={[
             {
               id: "state",
-              // With code mode off, the banner of a build that runs is the status.
               fact: (
-                <span
-                  {...(codeMode ? { role: "status" } : {})}
-                  className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"
-                >
-                  <span className="font-medium text-kumo-default">
-                    {stateText(state, codeMode ? build.place : null)}
-                  </span>
-                  {build.warningCount > 0 && <WarningBadge count={build.warningCount} />}
+                <span role="status" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-medium text-kumo-default">{stateText(state, run)}</span>
+                  {run.warningCount > 0 && <WarningBadge count={run.warningCount} />}
                 </span>
               ),
             },
-            ...(codeMode && build.place != null
+            ...(run.place != null
               ? [
                   {
                     id: "queue",
                     fact: (
                       <Link
                         variant="plain"
-                        render={<InertiaLink capabilities={capabilities} to="/{org}/builds" params={{ org }} />}
+                        render={<InertiaLink capabilities={capabilities} to="/{org}/runs" params={{ org }} />}
                       >
                         See the queue
                       </Link>
@@ -2227,24 +2001,21 @@ export function Build({
                   },
                 ]
               : []),
-            ...(codeMode
+            { id: "person", fact: actorOf(run) },
+            ...(bar.codeMode
               ? [
                   {
-                    id: "person",
-                    fact: (
-                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <span className="min-w-0">{madeBy(build)}</span>{" "}
-                        <BranchRef capabilities={capabilities} org={org} address={address} branch={build.branch} />
-                      </span>
-                    ),
+                    id: "commit",
+                    fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />,
                   },
                   {
-                    id: "start",
-                    fact: <LocalTime capabilities={capabilities} time={build.createdAt} />,
+                    id: "branch",
+                    fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />,
                   },
                 ]
               : []),
-            ...(codeMode && build.milliseconds != null ? [{ id: "duration", fact: <BuildTime build={build} /> }] : []),
+            { id: "start", fact: <LocalTime capabilities={capabilities} time={run.createdAt} /> },
+            ...(run.milliseconds != null ? [{ id: "duration", fact: <RunTime run={run} /> }] : []),
             ...(newSentences > 0
               ? [
                   {
@@ -2256,36 +2027,18 @@ export function Build({
           ]}
         />
       </ItemHead>
-      {active && !codeMode && (
-        <>
-          <ReloadWhileBuilding />
-          <StateBanner tone="default" building>
-            <span className={`font-medium ${TONE_COLOR.default}`}>
-              {state === "running" ? "This build is running" : "This build waits for its turn"}
-            </span>
-            . Its result shows here when it ends.
-          </StateBanner>
-        </>
-      )}
       {(state === "stopped" || state === "refused") && (
-        <NotTheCommit state={state} errors={build.errors} stoppedBy={build.stoppedBy} codeMode={codeMode} />
+        <NotTheCommit state={state} errors={run.errors} stoppedBy={run.stoppedBy} />
       )}
-      {codeMode && newest != null && (
-        <OlderBuild capabilities={capabilities} build={build} attempts={attempts.length} newest={newest} />
-      )}
-      {codeMode ? (
-        <BuildReport key={build.job} capabilities={capabilities} build={build} errors={errors} warnings={warnings} />
-      ) : (
-        <Annotations
-          key={build.job}
-          capabilities={capabilities}
-          build={build}
-          codeMode={false}
-          errors={errors}
-          warnings={warnings}
-        />
-      )}
-      {build.videos.length > 0 && <BuiltVideos capabilities={capabilities} videos={build.videos} codeMode={codeMode} />}
+      <RunReport
+        key={run.run}
+        capabilities={capabilities}
+        run={run}
+        commit={commit}
+        codeMode={bar.codeMode}
+        errors={errors}
+        warnings={warnings}
+      />
     </Shell>
   );
 }
@@ -2572,7 +2325,6 @@ export function Downloads({
   project,
   ...files
 }: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const { url } = usePage();
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
       <DownloadsList
@@ -2581,7 +2333,6 @@ export function Downloads({
         address={project.address}
         archived={bar.archived}
         {...files}
-        back={url}
       />
     </ProjectShell>
   );
@@ -2617,7 +2368,7 @@ export function Version({
   check,
   commits,
   commitCount,
-  builds,
+  runs,
   current,
   changes,
   base,
@@ -2628,14 +2379,14 @@ export function Version({
   const view = shownView(chosen, bar.codeMode);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      {((check != null && isActive(check)) || builds.some(isActive)) && <ReloadWhileBuilding />}
+      {((check != null && isActive(check)) || runs.some(isActive)) && <ReloadWhileBuilding />}
       <PageHeader
         title={`Version ${String(version.number)}`}
         below={
           <FactsLine
             facts={[
               ...(bar.codeMode
-                ? gitFacts(capabilities, { org, address, build: builds[0], commit: version.commit, branch: "main" })
+                ? gitFacts(capabilities, { org, address, check, commit: version.commit, branch: "main" })
                 : []),
               { id: "author", fact: `${version.publishedBy} published it` },
               {
@@ -2704,8 +2455,8 @@ export function Version({
               branch={version.draft}
               commits={commits}
             />
-          ) : view === "builds" ? (
-            <BranchBuilds capabilities={capabilities} builds={builds} />
+          ) : view === "runs" ? (
+            <BranchRuns capabilities={capabilities} scope="branch" runs={runs} />
           ) : (
             <>
               <VideoChanges
@@ -2907,13 +2658,13 @@ export const pages = {
   Branch,
   Commits,
   Commit,
-  Builds,
-  ProjectBuilds,
+  Runs,
+  ProjectRuns,
   Activity,
   People,
   NarrationUrls,
   Issues,
-  Build,
+  Run,
   History,
   Downloads,
   ProjectSettings,

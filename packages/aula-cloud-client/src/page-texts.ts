@@ -5,7 +5,7 @@ import type { PageLink } from "aula-inertia";
 import type { CloudDecl } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
-import type { BuildRow, ChapterChange, Finding, OpenIssue, Platform, VideoChange } from "./generated/contract.ts";
+import type { ChapterChange, Finding, OpenIssue, Platform, RunRow, VideoChange } from "./generated/contract.ts";
 
 /** An issue, in each list of issues. */
 export type Issue = Omit<OpenIssue, "place">;
@@ -54,8 +54,8 @@ export const duration = (ms: number): string => {
   ].join("");
 };
 
-/** Whether a build is not ended. */
-export const isActive = ({ state }: Pick<BuildRow, "state">): boolean => state === "queued" || state === "running";
+/** Whether a run is not ended. */
+export const isActive = ({ state }: Pick<RunRow, "state">): boolean => state === "queued" || state === "running";
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
