@@ -308,7 +308,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
       }),
     ],
   });
-  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 8;
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 6;
   const found = checkChapter(project, 1, {}).diagnostics[0];
   expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);
 });

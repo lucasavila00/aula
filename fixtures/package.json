@@ -4,7 +4,12 @@
   "type": "module",
   "description": "The fixtures and test fixtures of aula: aula.json lists every video.",
   "exports": {
-    "./bank-funding-and-solvency/*": "./bank-funding-and-solvency/*.ts"
+    "./bank-funding-and-solvency/a-bank-in-two-columns": "./bank-funding-and-solvency/a-bank-in-two-columns.ts",
+    "./bank-funding-and-solvency/how-a-run-feeds-itself": "./bank-funding-and-solvency/how-a-run-feeds-itself.ts",
+    "./bank-funding-and-solvency/insured-up-to-a-line": "./bank-funding-and-solvency/insured-up-to-a-line.ts",
+    "./bank-funding-and-solvency/the-contract-and-the-court": "./bank-funding-and-solvency/the-contract-and-the-court.ts",
+    "./bank-funding-and-solvency/theme": "./bank-funding-and-solvency/theme.ts",
+    "./bank-funding-and-solvency/who-absorbs-the-loss": "./bank-funding-and-solvency/who-absorbs-the-loss.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

@@ -64,7 +64,7 @@ The check of the script and the storyboard. Read the output of `aula timeline` a
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
    7. Does the `ambientMotion` of the chapter fit its metaphor (Storyboards 8)? `aula timeline` gives it in the `Ambient motion:` line of the chapter. `"breathe"` on a wide picture, or on one that reads from left to right, is a finding: it needs `"drift"`. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
    8. Is the light or the active colour (Storyboards 9) on a part that moves, changes or is new, or is a way the only move of its paragraph? Then it goes away. Does a note say that nothing changes, while the `say` is about some parts of the picture? Then the note needs a way.
-4. **The video:** Does the video module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The brief gives the `music` line of the video module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)? Do two meanings differ only in colour (Storyboards 5)?
+4. **The video:** Does the video in `aula.json` set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The brief gives the `music` line of the video. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)? Do two meanings differ only in colour (Storyboards 5)?
 5. **Verdict:** `PASS`, or the list of findings.
 
 ## The picture review

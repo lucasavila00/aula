@@ -1,7 +1,7 @@
 # ADR 66: The link of a video is in `aula.json`
 
 ```json
-{ "id": "first-week", "linkId": "3q2-7wAAECk0NTY3ODkxMg", "module": "./first-week/index.ts" }
+{ "id": "first-week", "linkId": "3q2-7wAAECk0NTY3ODkxMg", "title": "The First Week" }
 ```
 
 On aula-cloud, `<app>/<org>/v/<link id>` opens the published video that has this `linkId`.

@@ -88,7 +88,7 @@ A reading is `{ say: "…" }`: the word as it sounds, in words. Each voice says 
 
 ### A reading that depends on the context
 
-Use `pronounce` in a `say`. The title and a heading are `say`s too.
+Use `pronounce` in a `say`. A heading is a `say` too. The title is a text in `aula.json`: give its words a reading in the video lexicon.
 
 ```ts
 say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
@@ -134,12 +134,12 @@ To remove a note, give the word its reading in the video lexicon or with `pronou
 
 ## The music bed
 
-`music` is a required field of `AulaVideo`:
+`music` is a required field of a video in `aula.json`:
 
-```ts
-AulaVideo({ title, music: { seed: "my-video" }, chapters }); // a bed
-AulaVideo({ title, music: false, chapters }); // no music
-```
+| Value | The video has |
+| --- | --- |
+| `"music": { "seed": "my-video" }` | A music bed |
+| `"music": false` | No music |
 
 - The seed picks one take of each instrument. Give each video its own seed, such as its folder name. With the method rules, `aula check` warns on the same seed (`music-same-seed`) or the same bed (`music-same-bed`).
 - `theme.music.track` is the track: `"major-107"` (the default), `"major-125"` or `"minor-94"`. Another value is `track-unknown`.

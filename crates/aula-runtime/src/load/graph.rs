@@ -191,7 +191,7 @@ impl Graph {
         let at = self.at(path);
         let inside = |at: &Path| at.starts_with(&self.folder);
         if inside(&at) && self.files.kind(&at) != Some(Kind::File) {
-            return Err(Diagnostic::error(format!("{path:?} is no file"))
+            return Err(Diagnostic::error(format!("{path:?} does not exist"))
                 .hint("create the module, or correct the path"));
         }
         match self.files.real(&at) {
