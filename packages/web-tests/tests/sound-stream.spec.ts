@@ -39,7 +39,7 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   await expect.poll(at).toBeGreaterThan(0.5);
 
   // The middle of the last chapter that is longer than 20 seconds.
-  const lengths = chapters.map(({ samples }) => samples / 24_000);
+  const lengths = chapters.map(({ samples }) => samples / 48_000);
   const chapter = lengths.findLastIndex((seconds) => seconds > 20);
   expect(chapter).toBeGreaterThan(0);
   const inside = (lengths[chapter] ?? 0) / 2;
@@ -66,7 +66,7 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
 test("a video plays when the HTTP cache has the second part of a sound and not the first", async ({ page }) => {
   /** The bytes of a request: 10 seconds. */
   const part = 10 * SECOND;
-  const sound = soundFiles()[videoTimes().chapters.findIndex(({ samples }) => samples > 20 * 24_000)] ?? "";
+  const sound = soundFiles()[videoTimes().chapters.findIndex(({ samples }) => samples > 20 * 48_000)] ?? "";
   expect(sound).not.toBe("");
   await using media = await mediaServer(
     () => "http://localhost",

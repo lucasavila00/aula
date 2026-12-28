@@ -12,7 +12,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 
 declare global {
   interface Window {
-    /** The speech of the next sentence, which has `length` samples at 24 kHz: its samples, or the message of an error
+    /** The speech of the next sentence, which has `length` samples at 48 kHz: its samples, or the message of an error
      * that stops the voice worker. */
     testVoice(length: number): Promise<Float32Array<ArrayBuffer> | string>;
   }
@@ -34,8 +34,9 @@ function voiceSwap(): void {
     postMessage({ id, arg: { port } }: { id: number; arg: { port: MessagePort } }): void {
       // oxlint-disable-next-line typescript/no-misused-promises -- the worker of the page has the same handler of an error
       port.addEventListener("message", async ({ data: [start = 0, end = 0] }: MessageEvent<Uint32Array>) => {
-        // The voice gives 0.15 s before the sound of a sentence and 0.2 s after it.
-        const samples = await window.testVoice(end - start + 0.35 * 24_000);
+        // The voice gives 0.15 s before the sound of a sentence and 0.2 s after it. The sound has the 24,000 samples a
+        // second of the model, and the speech has 48,000.
+        const samples = await window.testVoice(2 * (end - start) + 0.35 * 48_000);
         if (typeof samples === "string")
           this.say({ kind: "crash", crash: { message: samples, place: null, stack: [] } });
         else port.postMessage({ kind: "speech", samples }, [samples.buffer]);
@@ -83,7 +84,7 @@ export function idleVoice(): void {
 
 /** A voice that says a tone of 220 Hz, 0.25 s long, in each 0.3 s, `ms` milliseconds after each request. */
 export function toneVoice(ms: number): void {
-  const rate = 24_000;
+  const rate = 48_000;
   const edge = 0.02 * rate;
   window.testVoice = (length) => {
     const samples = new Float32Array(length);

@@ -13,9 +13,6 @@ pub use aula_cdn::Pin;
 pub use aula_contract::NarrationLanguage;
 use aula_contract::{Gender, PinnedFile, PlayerVoice, ServerVoice, ServerVoices};
 
-/// The samples a second of each voice and of the mix (`aula-voice-tts`).
-pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;
-
 /// The most words of one sentence, for each voice (ADR 22). The model of a speech server can have a limit, for example 200
 /// tokens, with 9 tokens for the longest word. A voice of aula has none.
 pub const SENTENCE_WORDS: usize = 22;

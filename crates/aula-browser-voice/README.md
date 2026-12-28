@@ -18,7 +18,7 @@ The exports, in the order of use:
 - `speak() -> n`: speaks the staged sentence, a list of `u32`: the first sample of its sound in the audio of
   the model and the sample after its last one, the number of its tokens, the tokens, the frames of each one, the number of
   the word of each one, then the characters of the words (`SpeechSentence` of `aula-contract`). The `n` samples
-  (`f32`, mono, 24,000 a second) are at `samples_ptr()` until the next call.
+  (`f32`, mono, 48,000 a second) are at `samples_ptr()` until the next call.
 
 The pointers are byte addresses in the memory of the module. The memory can grow in `stage`, `load` and `speak`:
 after them, the caller makes its views of the memory again.

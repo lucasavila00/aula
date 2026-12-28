@@ -14,13 +14,15 @@ aula-diagnostic.workspace = true
 aula-media.workspace = true
 aula-stage.workspace = true
 aula-typescript.workspace = true
-aula-voice-tts.workspace = true
 base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 similar.workspace = true
 ts-rs = "12"
+
+[dev-dependencies]
+aula-voice-tts.workspace = true
 
 [lints]
 workspace = true

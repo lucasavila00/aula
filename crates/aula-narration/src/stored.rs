@@ -4,11 +4,12 @@
 
 use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
 use aula_diagnostic::Diagnostic;
-use aula_site::catalog::{SAMPLE_RATE, live_voice};
+use aula_site::catalog::live_voice;
+use aula_stage::resample::resampled;
 use serde::Serialize;
 
 use crate::cue::MeasuredCue;
-use crate::speech::SentenceSpeech;
+use crate::speech::{RATE, SentenceSpeech};
 
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
@@ -18,6 +19,8 @@ const FULL: f32 = 32_767.0;
 /// [ADR 59]: ../../../docs/adr/59-speech-is-one-sentence.md
 #[derive(Clone, Serialize)]
 pub struct SpeechKey {
+    /// The samples a second of the speech: releases with another rate can use the same cache.
+    rate: u32,
     /// The language of the project.
     pub language: NarrationLanguage,
     /// The sentence.
@@ -29,16 +32,22 @@ pub struct SpeechKey {
 }
 
 impl SpeechKey {
+    /// That of `sentence` in `language` by the voice `voice` of the version `version`.
+    #[must_use]
+    pub fn new(
+        language: NarrationLanguage,
+        sentence: &SpokenSentence,
+        version: String,
+        voice: String,
+    ) -> Self {
+        Self { rate: RATE as u32, language, sentence: sentence.clone(), version, voice }
+    }
+
     /// That of `sentence` by the live voice of `language`.
     #[must_use]
     pub fn live(language: NarrationLanguage, sentence: &SpokenSentence) -> Self {
         let voice = live_voice(language);
-        Self {
-            language,
-            sentence: sentence.clone(),
-            version: voice.version.to_owned(),
-            voice: voice.id.to_owned(),
-        }
+        Self::new(language, sentence, voice.version.to_owned(), voice.id.to_owned())
     }
 }
 
@@ -93,21 +102,15 @@ impl MeasuredCue {
     }
 }
 
-/// The samples of the speech `wav` of a voice service, mono, at the rate of the voices: resampled
-/// by the resampler of the mix when the file has another rate.
+/// The samples of the speech `wav` of a voice service, mono, at the rate of the video: resampled
+/// when the file has another rate.
 ///
 /// # Errors
 ///
 /// `wav` is not a WAV file of speech.
 pub fn speech_wav(wav: &[u8]) -> Result<Vec<f32>, Diagnostic> {
     let (rate, samples) = aula_media::speech_samples(wav).map_err(Diagnostic::error)?;
-    if rate == SAMPLE_RATE {
-        return Ok(samples);
-    }
-    let resampler =
-        aula_stage::resample::Resampler::new(rate, SAMPLE_RATE).map_err(Diagnostic::error)?;
-    let count = resampler.length(samples.len());
-    Ok(resampler.resample(&samples, 0, 0, count))
+    resampled(samples, rate, RATE as u32).map_err(Diagnostic::error)
 }
 
 #[cfg(test)]
@@ -115,11 +118,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_speech_at_another_rate_comes_back_at_the_rate_of_the_voices() {
-        let rate = 2 * SAMPLE_RATE;
+    fn a_speech_at_another_rate_comes_back_at_the_rate_of_the_video() {
         let samples: Vec<f32> = (0..1000).map(|i| (i as f32 / 10.0).sin() / 4.0).collect();
-        assert_eq!(speech_wav(&aula_media::float_wav(&samples, rate)).unwrap().len(), 500);
-        let same = aula_media::float_wav(&samples, SAMPLE_RATE);
+        assert_eq!(speech_wav(&aula_media::float_wav(&samples, 24_000)).unwrap().len(), 2000);
+        let same = aula_media::float_wav(&samples, RATE as u32);
         assert_eq!(speech_wav(&same).unwrap(), samples);
         assert!(speech_wav(&[0; 10]).is_err());
     }

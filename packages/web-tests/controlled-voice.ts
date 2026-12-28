@@ -21,7 +21,7 @@ declare global {
 
 export function controlledVoice(): void {
   let asked = 0;
-  window.testVoice = async (length) => (await window.narrate(asked++, length / 24_000)) ?? new Float32Array(length);
+  window.testVoice = async (length) => (await window.narrate(asked++, length / 48_000)) ?? new Float32Array(length);
   window.sounds = [];
   // Each start of the sound: a segment of the clock of the player's worklet where the position
   // moves, from audio time `time`.
