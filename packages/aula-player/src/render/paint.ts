@@ -623,7 +623,10 @@ export function paint<P extends PathLike, I>(
       }
       i += OP_WORDS.PICTURE;
     } else if (op === OP.AREA) {
-      const effects = effectsOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
+      let first = i;
+      while (words[first] === OP.AREA) first += OP_WORDS.AREA;
+      const blur = words[first] === OP.FOCUS ? scale * (floats[first + 1] ?? 0) : 0;
+      const effects = effectsOf(tools.canvas, fit.width, fit.height, scale * scene.info.height, blur);
       let blurred = false;
       while (words[i] === OP.AREA) {
         const areas = areasFrom(frame, i, scene, fit, tools);
