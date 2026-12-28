@@ -73,9 +73,9 @@ impl Checking {
             failed: loaded.findings.iter().any(is_error),
         };
         let steps = Steps::new(&self.runner, id, Place::default(), None);
-        let made = checked(&steps, &self.narrator, check).await;
+        let made = checked(&steps, &self.narrator, check, |_, _| ()).await;
         self.print(steps.printed());
-        let Checked { chapters: passes, drawn, .. } = made?;
+        let Checked { chapters: passes, drawn } = made?;
         let mut timing = HashMap::new();
         let mut scenes = HashMap::new();
         for (chapter, (value, bytes)) in chapters.into_iter().zip(drawn) {

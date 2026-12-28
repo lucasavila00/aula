@@ -470,12 +470,6 @@ pub struct BuildJson {
     pub end: BuildEnd,
 }
 
-/// The line on stdout of `aula build-cloud` when it starts to speak: the check ended. The code of a project can print it too, so
-/// a host only shows the step.
-pub const SPEAK_LINE: &str = "step: speak";
-/// The line when it starts to save the videos.
-pub const SAVE_LINE: &str = "step: save";
-
 /// The result of `aula build-cloud`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "result", rename_all = "lowercase")]

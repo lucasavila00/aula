@@ -11,8 +11,6 @@ use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
-use aula_command::BuildStep;
-
 use crate::chapters::Failed;
 use crate::host::serve;
 use crate::kept::Kept;
@@ -187,9 +185,6 @@ impl Host for Worker {
         refused()
     }
     fn stdin(&mut self) -> io::Result<String> {
-        refused()
-    }
-    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
         refused()
     }
     fn files(&self) -> Arc<dyn Files> {

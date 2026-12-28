@@ -100,7 +100,7 @@
 //! | What | Limit |
 //! | --- | --- |
 //! | The memory of a process | The setting `limits.maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
-//! | The time of a command | Only `--isolation sandbox` has one. |
+//! | The time of a command | Only `--isolation sandbox` has one: 60 minutes. |
 //! | One step of the code | The code of a chapter that runs for 60 s with no end stops the command. |
 //! | The JavaScript heap | What V8 chooses for the memory of the computer: 4 GB with 16 GB or more. |
 //!
@@ -135,7 +135,7 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{env, process, thread};
 
-use aula_command::{BuildStep, Command, CommandName, Line};
+use aula_command::{Command, CommandName, Line};
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_runtime::{
@@ -233,9 +233,6 @@ impl Host for Terminal {
     fn stdin(&mut self) -> io::Result<String> {
         Err(only_with_a_video())
     }
-    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
-        Err(only_with_a_video())
-    }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
     }
@@ -295,10 +292,8 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
     };
     let ffmpeg = || process::Command::new("ffmpeg");
     thread::spawn(move || {
-        let (clock, messages) = channel();
-        // It has no most time.
-        let _ = clock.send(None);
-        let over = until_over(process::id(), Limits::new(max_memory), &messages);
+        let (_runs, ended) = channel();
+        let over = until_over(process::id(), Limits::new(max_memory), &ended);
         eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
         process::exit(1);
     });

@@ -120,7 +120,7 @@ impl Install {
         let id = self.build(commit, n).await;
         until(BUILT, "a build that runs the code of its video", async || {
             let build = self.server.store.build(id).await.unwrap();
-            build.is_some_and(|build| build.step.as_deref() == Some("check"))
+            build.is_some_and(|build| build.step.as_deref() == Some("build"))
                 && !processes(&self.work()).is_empty()
         })
         .await;
@@ -262,7 +262,7 @@ async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
         // It keeps the time of each step that ran.
         let steps = install.report(id).await.unwrap().steps.into_iter();
         let steps: Vec<_> = steps.map(|time| time.step).collect();
-        assert_eq!(steps, ["queue", "git checkout", "npm ci", "aula program", "check"]);
+        assert_eq!(steps, ["queue", "git checkout", "npm ci", "aula program", "build"]);
         assert!(error.ends_with(AGAIN), "{error}");
         let waiting = install.server.queue().await.unwrap().into_iter();
         let waiting: Vec<_> = waiting.map(|one| (one.id, one.place)).collect();

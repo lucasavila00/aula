@@ -350,12 +350,6 @@ pub fn stopped_line(name: &str) -> String {
     format!("export {name}: stopped at check: fix the errors above")
 }
 
-/// The progress of the drawing: the chapter `name`, the `done`th of `total`, is drawn, or failed.
-#[must_use]
-pub fn drawn_line(done: usize, total: usize, name: &str, ok: bool) -> String {
-    format!("[{done}/{total}] {name}: {}", if ok { "drawn" } else { "FAILED" })
-}
-
 /// The result of an export: the MP4 file, its length in seconds and the track of its music.
 #[must_use]
 pub fn result_line(file: &str, seconds: f64, voice: Option<&str>, music: Option<&str>) -> String {
@@ -469,8 +463,6 @@ mod tests {
     #[test]
     fn the_lines_of_an_export() {
         assert_eq!(stopped_line("demo"), "export demo: stopped at check: fix the errors above");
-        assert_eq!(drawn_line(2, 5, "intro", true), "[2/5] intro: drawn");
-        assert_eq!(drawn_line(2, 5, "intro", false), "[2/5] intro: FAILED");
         let music = Some("major-125");
         assert_eq!(
             result_line("out.mp4", 252.0, None, music),

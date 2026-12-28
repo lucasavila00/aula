@@ -1,6 +1,5 @@
 //! `aula build-cloud`: what an aula-cloud server runs to build a project (docs/contracts/build-play.md). It checks the
-//! videos, speaks the sentences that the asset cache does not have, and saves the videos with their final sounds. Each step
-//! gives its values to the next one. The folder of the command then has all that the server keeps.
+//! videos, speaks the sentences that the asset cache does not have, and saves the videos with their final sounds. The folder of the command then has all that the server keeps.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,7 +16,7 @@ use aula_site::out::site_out;
 use serde::Serialize;
 
 use super::building::first_paragraph;
-use super::running::Ran;
+use super::running::NotSaved;
 use super::saving::{Folder, SavedVideo};
 use super::{Checking, ProjectChecked, Written, findings_of, say};
 use crate::Files;
@@ -174,18 +173,14 @@ impl Checking {
         command: &Command,
         out: Out,
     ) -> Result<CheckEnd, Failed> {
-        let folder = || {
-            for folder in [TEXTS, PLAYS] {
-                make_folder(&*out.files, &out.path.join(folder))?;
-            }
-            Ok(Folder::new(Arc::clone(&out.files), out.path.join(FILES))?)
-        };
+        let folder = async || Ok(Folder::new(Arc::clone(&out.files), out.path.join(FILES))?);
         let ran = match self.right_language(command.language.as_deref().unwrap_or_default()) {
-            Ok(()) => self.run(command, Some(&folder)).await?,
-            Err(problem) => Ran::Refused(vec![problem]),
+            Ok(()) => self.run(command, folder).await,
+            Err(problem) => Err(NotSaved::Refused(vec![problem])),
         };
         let (ProjectChecked { findings, videos, texts, .. }, saved) = match ran {
-            Ran::Refused(problems) => {
+            Ok(ran) => ran,
+            Err(NotSaved::Refused(problems)) => {
                 self.may_change().await?;
                 let printed = self.take_printed();
                 let refused = self
@@ -193,18 +188,21 @@ impl Checking {
                     .ask(move |scope| refused(State::of(scope), printed, &out, &problems));
                 return Ok(refused.await?);
             }
-            Ran::Checked(checked) => {
+            Err(NotSaved::Wrong(checked)) => {
                 self.may_change().await?;
                 let (errors, warnings) = split(checked.findings);
                 out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
                 return Ok(CheckEnd { lines: vec![], ok: true });
             }
-            Ran::Unspoken(checked, problems) => {
+            Err(NotSaved::Unspoken(checked, problems)) => {
                 return self.unspoken(&out, split(checked.findings).1, problems).await;
             }
-            Ran::Saved(checked, saved) => (checked, saved),
+            Err(NotSaved::Failed(failed)) => return Err(failed),
         };
         let (_, warnings) = split(findings);
+        for folder in [TEXTS, PLAYS] {
+            make_folder(&*out.files, &out.path.join(folder))?;
+        }
         let listed = videos.iter().zip(texts).zip(saved);
         let json = &self.project.declared.json;
         let link_id = |video: &Written| json.video(&video.listed.id)?.link_id.clone();

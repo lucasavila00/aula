@@ -285,9 +285,18 @@ the run, so it must not wait for memory, and nothing must wait for its memory.
 A command is one future: the graph. A `VideoNode` is one call of `run!`, and what it depends on is an `await` before that call.
 A piece that waits for other work, for a download or for the speech server has no place.
 
-`aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
-the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
-writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):
+`aula build`, `aula build-cloud` and `aula export` have one path (`src/checking/running.rs`). They differ only in the folder of
+their files and in what they make of them. There are no stages:
+
+| Work | What it waits for |
+| --- | --- |
+| The check of a video | The load of the project. |
+| The speech of a sentence, by each voice | The script of its video. [It does not wait for the checks](../../docs/adr/79-speech-never-waits-for-the-checks.md). |
+| The picture of a chapter | The speech of that chapter. |
+| The saved files of a chapter | Its picture, its speech and the music. |
+| The site, `build.json` or the MP4 file | The checks with no error, and all the chapters. |
+
+When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):
 
 1. The checks.
 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
@@ -299,8 +308,10 @@ The order changes no file and no text: `src/orders.rs` builds a project in other
 | Event | What happens |
 | --- | --- |
 | An error of a piece | No piece after it starts. The pieces before it end. The command shows the first error in the order of the project, so it is the same in each run. |
-| An error of a sentence of the speech server | The requests that run end, and their speech is saved. |
-| The end of the run: a stop, a limit, wrong types | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
+| An error of a check | The other checks go on to their end, and the command shows all their errors. The speech and the save stop then. |
+| A chapter that cannot be drawn on its speech | The other chapters of its voice go on. The command shows the errors of all of them. |
+| Each end of the run but a stop: an error of a check or of a sentence, wrong types, a limit of the code | No new request to the speech server starts. The requests that run end, and their speech is saved. Then the command shows its errors. |
+| A stop, wrong types, a limit of the code | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
 | A panic in a piece | It is the error of that piece. |
 
 `src/peaks.rs` measures the largest memory of each kind of work in a new process. It fails when an estimate is under it, or

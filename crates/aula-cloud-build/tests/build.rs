@@ -65,18 +65,14 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "package-lock.json has 1 package to install",
         "installed 1/1 node_modules/@beff/aula-cli",
         "-- aula program",
-        "-- check",
+        "-- build",
         "$ aula build-cloud",
         "loading the project",
         "checking the types",
         "loading the videos",
         "drawing the thumbnails",
         "checking 1/1 one",
-        "checked 1/1 one",
         "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
-        "-- speak",
-        "-- save",
-        "saving the chapters",
         "built 1 video",
     ];
     // On a slow computer, a long step says each part that ended. The other build can get the program first, and speak some of
@@ -89,7 +85,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     said.retain(|line| {
         let parts = [" chapters", " thumbnails", " parts of the narration", " sentences"];
         !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
-            && !line.starts_with("speaking ")
+            && !line.starts_with("checked ")
             && !program.contains(line)
     });
     assert_eq!(said, expected);
@@ -134,7 +130,8 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     });
     three.await.result.unwrap();
     // By each of the two voices.
-    for line in [&*program[2], "speaking 2 sentences"] {
+    let last = "checked 1/1 videos, spoke 2/2 sentences, saved 4/4 chapters";
+    for line in [&*program[2], last] {
         assert!(said.iter().any(|one| one == line), "{line}: {said:?}");
     }
     assert_eq!(server.spoken(), [support::asked("Vello draws one square.")]);
@@ -161,7 +158,7 @@ async fn a_build_has_the_memory_of_the_install() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech() {
+async fn a_project_that_the_install_does_not_build_is_refused() {
     let id = "linkId: \"b25lLW9uZS1vbmUtb25lLQ\",";
     for (file, from, to, rule) in [
         ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
@@ -178,7 +175,8 @@ async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech(
         let rules: Vec<_> =
             failure.errors.iter().filter_map(|error| error.rule.as_deref()).collect();
         assert_eq!((rules, failure.printed), (vec![rule], true), "{failure}");
-        assert!(server.spoken().is_empty());
+        // The speech does not wait for the other errors of the check.
+        assert!(rule == "link-id-missing" || server.spoken().is_empty());
     }
 }
 

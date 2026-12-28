@@ -11,8 +11,7 @@ mod running;
 mod saving;
 mod speaking;
 
-pub use self::export::{mix_memory, mixed, no_music};
-pub use self::saving::{ChapterToSave, SavedChapter, StoredVoice};
+pub use self::saving::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
 
 use std::collections::HashSet;
 use std::iter;
@@ -34,20 +33,21 @@ use aula_check::types::{
     ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotChapter, SnapshotMusic, VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
-use aula_command::{BuildStep, Command, CommandName};
+use aula_command::{Command, CommandName};
 use aula_contract::{Finding, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Location, Severity, report};
 use aula_narration::chapters::DrawKeeps;
-use aula_narration::script::{Cue, VideoText};
+use aula_narration::script::{Cue, Script, VideoText};
 use aula_site::catalog;
 use aula_site::paths::resolve;
 use aula_site::project::{ENTRY, VideoModules};
 use aula_site::stems;
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
+use tokio::sync::oneshot;
 
 use self::cloud::Out;
-use self::running::Ran;
+use self::running::Ahead;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
@@ -110,7 +110,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(stems::pick(track, seed).map_err(export::no_music)?.name))
+    Ok(Some(stems::pick(track, seed).map_err(saving::no_music)?.name))
 }
 
 /// The scene of a thumbnail, or its findings.
@@ -129,16 +129,8 @@ struct Written {
     text: Arc<VideoText>,
     /// The cues of each chapter, the title card first.
     cues: Arc<Vec<Vec<Cue>>>,
-    thumbnail: Scene,
-}
-
-/// The build that a check is for.
-#[derive(Clone, Copy, PartialEq)]
-enum BuildCheck {
-    /// `aula build`. With `only_aula`, each prebuilt voice must be one that this computer speaks.
-    Site { only_aula: bool },
-    /// `aula build-cloud`. The check gives what each one says and shows.
-    Cloud,
+    /// `None`: it has an error.
+    thumbnail: Option<Scene>,
 }
 
 /// What the check of a project gives.
@@ -146,9 +138,10 @@ struct ProjectChecked {
     end: CheckEnd,
     /// The findings of the videos in their order, then those of the project.
     findings: Vec<(Severity, Finding)>,
+    selected: Selected,
     /// The videos, for a build whose check found no error.
-    videos: Vec<Written>,
-    /// What each of `videos` says and shows, for `BuildCheck::Cloud`.
+    videos: Vec<Arc<Written>>,
+    /// What each of `videos` says and shows, for `aula build-cloud`.
     texts: Vec<SnapshotVideo>,
 }
 
@@ -156,14 +149,14 @@ struct ProjectChecked {
 struct Scope<'a> {
     /// The targets `<chapter>` or `<chapter>:<line>` of one video: the whole videos when none.
     given: &'a [String],
-    /// The build that checks them.
-    build: Option<BuildCheck>,
+    /// The command that checks them.
+    command: CommandName,
 }
 
 /// The errors of `failed`.
 pub fn problems(failed: Failed) -> Vec<Diagnostic> {
     match failed {
-        Failed::Problems(problems) => problems,
+        Failed::Problems(problems) | Failed::Unspoken(problems) => problems,
         Failed::Isolate(error) => vec![Diagnostic::error(error).code("thrown")],
     }
 }
@@ -209,11 +202,11 @@ async fn made_of(
     steps: &Steps,
     narrator: &Narrator,
     video: VideoToCheck,
-) -> Result<(Made, Arc<VideoText>, Vec<Vec<Cue>>), Failed> {
-    let Checked { chapters, drawn, text } = checked(steps, narrator, video.passes()).await?;
+    known: impl FnOnce(&Arc<VideoText>, &Script),
+) -> Result<Made, Failed> {
+    let Checked { chapters, drawn } = checked(steps, narrator, video.passes(), known).await?;
     let drawn = drawn.into_iter().map(drawing).collect::<Result<Vec<_>, _>>()?;
-    let cues = chapters.script.cues.clone();
-    Ok((video.model(chapters, drawn)?, text, cues))
+    Ok(video.model(chapters, drawn)?)
 }
 
 impl Checking {
@@ -362,9 +355,9 @@ impl Checking {
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
         let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
-        let made = made_of(&steps, &self.narrator, video).await;
+        let made = made_of(&steps, &self.narrator, video, |_, _| ()).await;
         self.print(steps.printed());
-        let ((model, _), ..) = made?;
+        let (model, _) = made?;
         let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
         Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 })
     }
@@ -494,20 +487,19 @@ impl Checking {
         chapters.zip(&said.chapters).map(of).collect()
     }
 
-    /// Loads the videos of `selected` and checks them at the same time.
-    async fn project(&self, scope: &Scope<'_>, json: bool) -> Result<ProjectChecked, Failed> {
-        let Scope { given, build } = scope;
+    /// Loads the videos of the command and checks them at the same time. A build has `ahead`.
+    async fn project(
+        &self,
+        selected: Selected,
+        scope: &Scope<'_>,
+        json: bool,
+        ahead: Option<Ahead<'_>>,
+    ) -> Result<ProjectChecked, Failed> {
+        let Scope { given, command } = scope;
         let whole = given.is_empty();
-        let selected = self.select().await?;
+        let cloud = *command == CommandName::BuildCloud;
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
-        if *build == Some(BuildCheck::Site { only_aula: true }) {
-            let not_live = |video: &ListedVideo| catalog::not_live(video.voices(), "");
-            let problems: Vec<_> = selected.videos.iter().filter_map(not_live).collect();
-            if !problems.is_empty() {
-                return Err(Failed::Problems(problems));
-            }
-        }
         // Chapters need one video. A wrong one fails its check, and not the command.
         let chapters = selected.videos.iter().next().map_or(0, |video| video.chapters);
         let plan = run_targets(chapters, given);
@@ -532,7 +524,11 @@ impl Checking {
             vec![vec![]; loaded.len()]
         };
         let count = selected.ids.len();
-        let one = async |at, id: &String, loaded: Loaded, parts, scene: Option<ThumbnailScene>| {
+        let (to, progress) = match ahead {
+            Some(Ahead { videos, progress }) => (videos, Some(progress)),
+            None => (vec![], None),
+        };
+        let one = async |at, id: &String, loaded: Loaded, parts, scene, to: Option<_>| {
             let place = Place { video: at, ..Place::default() };
             let loaded = match loaded {
                 Ok(loaded) => loaded,
@@ -543,51 +539,60 @@ impl Checking {
             let steps = Steps::new(&self.runner, id, place, Some(working));
             let made = guarded(async {
                 let plan = run_targets(loaded.last_chapter(), given)?;
-                let keeps = match build {
-                    Some(BuildCheck::Cloud) => DrawKeeps::Files,
-                    _ => DrawKeeps::Timeline,
-                };
-                let kept = build.map(|_| loaded.clone());
+                let keeps = if cloud { DrawKeeps::Files } else { DrawKeeps::Timeline };
+                let kept = to.as_ref().map(|_| loaded.clone());
                 let listed = selected.videos.iter().find(|video| video.id == *id).cloned();
-                let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
-                let ((model, snapshot), text, cues) =
-                    made_of(&steps, &self.narrator, video).await?;
+                let open_moves_are_errors = *command == CommandName::Export;
+                let video = self.video(id, loaded, plan);
+                let video = VideoToCheck { parts, keeps, open_moves_are_errors, ..video };
+                let (scene, module) = match scene {
+                    Some(ThumbnailScene { scene, module }) => (Some(scene), module),
+                    None => (None, None),
+                };
+                let mut written = None;
+                let known = |text: &Arc<VideoText>, script: &Script| {
+                    let Some(((listed, loaded), to)) = listed.zip(kept).zip(to) else { return };
+                    let (text, cues) = (Arc::clone(text), Arc::new(script.cues.clone()));
+                    let video = Arc::new(Written { listed, loaded, text, cues, thumbnail: scene });
+                    // An error: the save ended.
+                    let _ = oneshot::Sender::send(to, Arc::clone(&video));
+                    written = Some(video);
+                };
+                let (model, snapshot) = made_of(&steps, &self.narrator, video, known).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
-                let written = listed.zip(kept).zip(scene);
-                let said = snapshot.zip(written.as_ref());
-                let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
-                    bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
-                    let module = thumbnail.module.as_ref();
-                    let files = self.shown(listed, loaded, module, &video)?;
-                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
-                        chapter.files = files;
-                    }
-                    Ok::<_, Failed>(snapshot_video(&video, &bytes))
-                });
-                let said = said.transpose()?;
-                let written = written.map(|((listed, loaded), thumbnail)| Written {
-                    listed,
-                    loaded,
-                    text,
-                    cues: Arc::new(cues),
-                    thumbnail: thumbnail.scene,
-                });
-                Ok((model, said, written))
+                let said = snapshot.zip(written.as_deref());
+                let said =
+                    said.map(|((video, mut bytes), Written { listed, loaded, thumbnail, .. })| {
+                        if let Some(thumbnail) = thumbnail {
+                            bytes.thumbnail.clone_from(&thumbnail.bytes);
+                        }
+                        let module = module.as_ref();
+                        let files = self.shown(listed, loaded, module, &video)?;
+                        for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
+                            chapter.files = files;
+                        }
+                        Ok::<_, Failed>(snapshot_video(&video, &bytes))
+                    });
+                Ok((model, said.transpose()?, written))
             });
             (made.await.map_err(problems), steps.printed())
         };
         let scenes = thumbnails.into_iter().map(Result::ok).chain(std::iter::repeat_with(|| None));
-        let of_videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes);
-        let running = (1..).zip(of_videos).map(|(at, (((id, loaded), parts), thumbnail))| {
+        let to = to.into_iter().map(Some).chain(std::iter::repeat_with(|| None));
+        let of_videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes).zip(to);
+        let running = (1..).zip(of_videos).map(|(at, ((((id, loaded), parts), thumbnail), to))| {
             self.told(format!("checking {at}/{count} {id}"), false);
-            one(at, id, loaded, parts, thumbnail)
+            one(at, id, loaded, parts, thumbnail, to)
         });
         let mut running: FuturesOrdered<_> = running.collect();
         let mut ends = Vec::with_capacity(count);
         while let Some(end) = running.next().await {
             ends.push(end);
             let at = ends.len();
-            self.told(format!("checked {at}/{count} {}", selected.ids[at - 1]), false);
+            match progress {
+                Some(progress) => self.checked(progress),
+                None => self.told(format!("checked {at}/{count} {}", selected.ids[at - 1]), false),
+            }
         }
         drop(running);
         let mut findings = Vec::new();
@@ -624,9 +629,16 @@ impl Checking {
             playlist,
             json,
             warnings_are_errors,
-            site: build.is_some(),
+            site: matches!(command, CommandName::Build | CommandName::BuildCloud),
         });
-        Ok(ProjectChecked { end, findings, videos: all_written, texts })
+        Ok(ProjectChecked { end, findings, selected, videos: all_written, texts })
+    }
+
+    /// `aula check`.
+    async fn check(&self, command: &Command) -> Result<CheckEnd, Failed> {
+        let scope = Scope { given: &command.positional, command: command.name };
+        let selected = self.select().await?;
+        Ok(self.project(selected, &scope, command.json, None).await?.end)
     }
 
     /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder.
@@ -652,12 +664,7 @@ impl Checking {
                 CommandName::Preview => self.preview(cwd, command).await,
                 CommandName::Export => self.export(cwd, command).await,
                 CommandName::Build => self.build(cwd, command).await,
-                _ => match self.run(command, None).await? {
-                    Ran::Refused(problems) | Ran::Unspoken(_, problems) => {
-                        Err(Failed::Problems(problems))
-                    }
-                    Ran::Checked(checked) | Ran::Saved(checked, _) => Ok(checked.end),
-                },
+                _ => self.check(command).await,
             }
         });
         (made.await, self.take_printed())
@@ -743,8 +750,6 @@ fn made(
     if command.name == CommandName::BuildCloud {
         let state = State::of(scope);
         state.for_server();
-        let begun = state.host.begins(BuildStep::Check);
-        begun.map_err(|error| error.to_string())?;
         let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
         match Out::new(state, &out, folder) {
             Ok(out) => cloud = Some(out),

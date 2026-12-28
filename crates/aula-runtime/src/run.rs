@@ -132,12 +132,12 @@ impl State {
     }
 
     /// Shows `line` as the progress of a command of the native code. For a server, it is a line of the output. On a terminal,
-    /// it is in place of the line before it, and `None` removes the line.
+    /// it is in place of the line before it, and `None` removes the line. It does not wait for the types, as `progress`.
     pub fn show(&mut self, line: Option<&str>) -> Result<(), Failure> {
         if let Some(last) = &mut self.server {
             let Some(line) = line else { return Ok(()) };
             *last = Instant::now();
-            return self.say(&format!("{line}\n"), false);
+            return self.write(&format!("{line}\n"), false);
         }
         let terminal = self.host.env().terminal;
         if !terminal || (line.is_none() && !self.showing) {
