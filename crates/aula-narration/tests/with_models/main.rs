@@ -80,7 +80,7 @@ impl Model {
         let lexicon = Lexicon::default();
         let mut reader = self.reader();
         let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
-        text.script(parts, &lexicon, front_end)
+        text.script(parts, front_end)
     }
 
     /// The unclear words of a paragraph with the text `text`.

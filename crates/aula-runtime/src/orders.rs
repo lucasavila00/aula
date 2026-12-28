@@ -14,10 +14,9 @@ use std::time::Duration;
 use std::{env, fs, thread};
 
 use aula_command::{Line, read};
-use aula_contract::{CHECK_FOLDER, DRAW_FOLDER};
+use aula_contract::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
 use aula_media::float_wav;
 
-use crate::times::Times;
 use crate::{
     Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, asset_cache,
     compile,
@@ -191,9 +190,8 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let export = command(&["export", &mp4.to_string_lossy(), "--video", "one", "--fps", "30"]);
 
     let run = |command: &aula_command::Command, seed| {
-        // Each build predicts the times again, and draws each chapter again.
-        *kept.times.lock().expect("no panic") = Times::default();
-        for folder in [CHECK_FOLDER, DRAW_FOLDER] {
+        // Each build checks, draws and mixes each chapter again.
+        for folder in [CHECK_FOLDER, DRAW_FOLDER, CACHED_MIX_FOLDER] {
             let _ = fs::remove_dir_all(cache.join(folder));
         }
         kept.queue.shuffle(seed);

@@ -3,7 +3,7 @@
 //! all the runs of the process use the same weights. Each call that runs at the same time as another one has a work space of
 //! its own.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::io::ErrorKind;
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::{
-    MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
+    CHECK_FOLDER, MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
 };
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
@@ -26,8 +26,8 @@ use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
-use cached_dag::{Claim, claim, in_order, inputs_hash, kept_file};
-use serde::Deserialize;
+use cached_dag::{Claim, claim, in_order, kept_file};
+use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 use crate::chapters::Failed;
@@ -36,6 +36,7 @@ use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
+use crate::kept_answer::Build;
 use crate::mp4::{Ffmpeg, Progress};
 use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::outside::First;
@@ -209,6 +210,12 @@ impl Voice {
         kept_file(&self.cache.join(SPEECH_FOLDER), &SpeechKey::live(self.language, sentence))
     }
 
+    /// The file of a part of a script, whose key is `part` ([`VideoText::part_key`]), or of the time of a sentence. The program
+    /// has the build `build`.
+    pub fn check_file(&self, build: Build<'_>, key: impl Serialize) -> PathBuf {
+        kept_file(&self.cache.join(CHECK_FOLDER), &(build, self.language, key))
+    }
+
     /// The file of the measured cue of `sentences` with `pause` seconds between them.
     fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
         let sentences: Vec<_> =
@@ -329,11 +336,6 @@ impl Narrator {
         })
     }
 
-    /// The predicted time of `sentence`.
-    async fn time(&self, place: Place, sentence: SpokenSentence) -> Result<SentenceTime, Failed> {
-        run!(self.runner, place, Time { sentence })
-    }
-
     /// The speech of `sentence`, to measure it.
     async fn measured(
         &self,
@@ -353,7 +355,7 @@ impl Narrator {
             run!(self.runner, place, ReadScript { text, part, lexicon })
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
-        Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
+        Ok(text.script(parts, FrontEnd::of(self.voice.language)))
     }
 
     /// Waits for the model files of the speech.
@@ -421,9 +423,9 @@ impl Narrator {
         in_order(all.into_iter().enumerate().map(cue)).await
     }
 
-    /// The predicted time of each of `cues`: `None` for one with nothing to say. A sentence that the process timed before is
-    /// in its table, and needs no place. `file` is that of an error of the voice file. `done` gets the number of the cues that
-    /// have their time. `place` is that of the video.
+    /// The predicted time of each of `cues`: `None` for one with nothing to say. The time of a sentence is in the asset cache
+    /// after the first call. `file` is that of an error of the voice file. `done` gets the number of the cues that have their
+    /// time. `place` is that of the video.
     pub async fn times(
         &self,
         place: Place,
@@ -436,43 +438,17 @@ impl Narrator {
         }
         let got = self.weights.clone().await;
         got.map_err(|failed| no_file(&failed).at(file.clone()))?;
-        let Voice { language, kept, .. } = &*self.voice;
-        let mut all = Vec::new();
-        for cue in cues {
-            let sentences = cue.spoken_sentences()?.into_iter();
-            let sentences = sentences.map(|sentence| {
-                (inputs_hash(&SpeechKey::live(*language, &sentence)), sentence, None)
-            });
-            all.push((cue.sentence_pause, sentences.collect::<Vec<_>>()));
-        }
-        {
-            let table = lock(&kept.times);
-            for (key, _, time) in all.iter_mut().flat_map(|(_, sentences)| sentences) {
-                *time = table.get(key);
-            }
-        }
-        let (ends, new) = (Cell::new(0), RefCell::new(Vec::new()));
-        let times = in_order(all.into_iter().enumerate().map(async |(at, (pause, sentences))| {
+        let ends = Cell::new(0);
+        let cue = async |(at, cue): (usize, &&Cue)| {
             let place = Place { sentence: at, ..place };
-            let times = sentences.into_iter().map(async |(key, sentence, time)| {
-                if let Some(time) = time {
-                    return Ok::<_, Failed>(time);
-                }
-                let time = self.time(place, sentence).await?;
-                new.borrow_mut().push((key, time.clone()));
-                Ok(time)
-            });
-            let time = time(in_order(times).await?, pause);
+            let sentences = cue.spoken_sentences()?.into_iter();
+            let times = sentences.map(async |sentence| run!(self.runner, place, Time { sentence }));
+            let time = time(in_order(times).await?, cue.sentence_pause);
             ends.set(ends.get() + 1);
             done(ends.get());
             Ok(time)
-        }));
-        let times = times.await;
-        let mut table = lock(&kept.times);
-        for (key, time) in new.take() {
-            table.put(key, &time);
-        }
-        times
+        };
+        in_order(cues.iter().enumerate().map(cue)).await
     }
 }
 
@@ -488,5 +464,5 @@ pub(crate) fn script_alone(
     let mut reader = Reader { front_end, g2p: &mut g2p };
     let lexicon = Lexicon::default();
     let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
-    Ok(text.script(parts, &lexicon, front_end))
+    Ok(text.script(parts, front_end))
 }

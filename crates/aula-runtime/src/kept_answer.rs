@@ -8,6 +8,7 @@ use aula_diagnostic::Location;
 use aula_site::paths::relative;
 use aula_site::project::RunVideo;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::chapters::Failed;
 use crate::isolates::Answer;
@@ -103,7 +104,7 @@ impl<'a, I> AnswerKey<'a, I> {
 /// length in 8 bytes.
 pub fn bytes(answer: &Answer) -> Result<Vec<u8>, Failed> {
     let Answer { value, bytes, printed } = answer;
-    let printed = serde_json::to_vec(printed).map_err(|error| wrong(&error))?;
+    let printed = json(printed)?;
     let mut out = Vec::new();
     for part in [value, &printed].into_iter().chain(bytes) {
         out.extend_from_slice(&(part.len() as u64).to_le_bytes());
@@ -127,8 +128,18 @@ pub fn read(mut bytes: &[u8]) -> Result<Answer, Failed> {
     let (Some(value), Some(printed)) = (parts.next(), parts.next()) else {
         return Err(wrong(&"it is not whole"));
     };
-    let printed = serde_json::from_slice(&printed).map_err(|error| wrong(&error))?;
+    let printed = of_json(&printed)?;
     Ok(Answer { value, bytes: parts.collect(), printed })
+}
+
+/// The bytes of the file of `value`, which native code made.
+pub fn json(value: &impl Serialize) -> Result<Vec<u8>, Failed> {
+    serde_json::to_vec(value).map_err(|error| wrong(&error))
+}
+
+/// The value that [`json`] made `bytes` of.
+pub fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failed> {
+    serde_json::from_slice(bytes).map_err(|error| wrong(&error))
 }
 
 fn wrong(why: &dyn Display) -> Failed {

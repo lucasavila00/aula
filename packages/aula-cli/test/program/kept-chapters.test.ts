@@ -161,6 +161,10 @@ function keptOf({ versions, videos }: Project): string[][] {
     });
     // The title card has no text to read.
     const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
+    // The script of the title and of each chapter, with the places of its texts. Then the time of each sentence.
+    const scripts = chapters.map(({ name, uses, sentence }) => JSON.stringify([id, name, uses.length, sentence]));
+    const sentences = [title, "A part", ...chapters.map(({ sentence }) => sentence)];
+    checks.push(JSON.stringify([title, line]), ...scripts, ...sentences.map((text) => `time ${text}`));
     // A picture, a colour or a font changes no sound: all the animations of a chapter play at the same time.
     const mixes = chapters.map(({ uses, sentence }, at) =>
       JSON.stringify([music, at, chapters.length, sentence, uses.includes("clip") && versions.clip]),
@@ -301,14 +305,14 @@ test(
       return await Promise.all(folders);
     };
     const built = await run("build", path.join(out, "site"), "--prebuilt");
-    // The speech. The checks of one chapter and of the title card. Their drawings, and that of the texts of the slides. Their sounds.
-    expect(built.map((files) => files.length)).toEqual([3, 5, 3, 2]);
+    // The speech. The checks of one chapter and of the title card, their two scripts, and the times of three sentences. Their drawings, and that of the texts of the slides. Their sounds.
+    expect(built.map((files) => files.length)).toEqual([3, 10, 3, 2]);
     expect(await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30")).toEqual(built);
   },
 );
 
 test(
-  "only a command on the whole project keeps its checks, and an error is not kept",
+  "only a command on the whole project keeps what the code of its chapters gave, and an error is not kept",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
@@ -328,16 +332,17 @@ test(
     const wrong = CHAPTER.replace("s.warn(", 'throw new Error("no square");\n      s.warn(');
     await writeFiles(cwd, { ...SQUARE, "chapter.ts": wrong });
     const site = path.join(out, "site");
-    // The read of the chapter and the title card in order. The build can draw the title card before the error.
-    const drawings: unknown = expect.any(Number);
-    expect(await run("build", site)).toMatchObject({ code: 1, counted: [2, drawings, 0] });
+    // The build can draw the title card and predict times before the error.
+    const some: unknown = expect.any(Number);
+    expect(await run("build", site)).toMatchObject({ code: 1, counted: [some, some, 0] });
     await writeFiles(cwd, { "chapter.ts": CHAPTER });
-    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings, 0] });
-    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [2, drawings, 0] });
+    // The read of the chapter and the title card in order, from the build. Then two scripts and the times of three sentences.
+    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [7, some, 0] });
+    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [7, some, 0] });
     // The three steps of the chapter, and the drawing of the title card.
     const checked = await run("check");
-    expect(checked).toMatchObject({ code: 0, counted: [6, drawings, 0] });
+    expect(checked).toMatchObject({ code: 0, counted: [11, some, 0] });
     expect(await run("check")).toEqual(checked);
-    expect(await run("build", site)).toMatchObject({ code: 0, counted: [6, 3, 0] });
+    expect(await run("build", site)).toMatchObject({ code: 0, counted: [11, 3, 0] });
   },
 );
