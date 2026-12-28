@@ -332,14 +332,7 @@ export function QueueAndBuilds({
                 scope="all"
                 attempts={queued.build.n}
                 menu={
-                  <BuildMenu
-                    capabilities={capabilities}
-                    name={queued.build.subject}
-                    build={queued.build}
-                    archived={queued.archived}
-                    back={page}
-                    afterRestart={page}
-                  />
+                  <BuildMenu capabilities={capabilities} name={queued.build.subject} build={queued.build} back={page} />
                 }
               />
             ) : (

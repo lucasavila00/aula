@@ -2,7 +2,7 @@
 //! `runs` says who asked, its place, its state, its times and its report. It knows only its task: `tasks.rs` has what the task
 //! wants. `docs/adr/39-cloud-build-states.md` has the states.
 //!
-//! Each side starts, stops, restarts and moves a run with the functions of this file: they only write rows, and the queue finds
+//! Each side starts, stops and moves a run with the functions of this file: they only write rows, and the queue finds
 //! them.
 
 use std::fmt::{self, Display, Formatter};
@@ -19,10 +19,9 @@ use crate::activity::{Action, Actor, OnRun, record};
 use crate::bucket::Bucket;
 use crate::log::{self, Log, QUEUE};
 use crate::people::PersonId;
-use crate::projects::{Project, Unarchived};
 use crate::records::StateColumn;
 use crate::stored::{RunReport, StepTime};
-use crate::tasks::{Task, TaskId, TaskKind, one_at_a_time};
+use crate::tasks::{Task, TaskId, TaskKind};
 use crate::{Failure, Store};
 
 /// The number of a run: 1234. The database, the pages, the agents and the log of the server have this one form.
@@ -146,37 +145,6 @@ impl Run {
     /// Why it did not pass, in one line.
     pub fn why(&self) -> Option<String> {
         why(self.stopped_by.as_deref(), self.error.as_deref())
-    }
-
-    /// Ends the run, which `by` stops, when it waits or runs. The first end stays: with an ended run, it writes nothing and
-    /// gives `None`. The queue sees it, and ends the task of the run.
-    async fn stop(
-        &self,
-        change: &mut PgConnection,
-        bucket: &Bucket,
-        by: Actor<'_>,
-    ) -> Result<Option<RunReport>, Failure> {
-        let errors = vec![Finding::text("a person stopped the run")];
-        let error = errors[0].to_string();
-        let report = RunReport { errors, warnings: Vec::new(), steps: Vec::new() };
-        let kept = report.keep(bucket).await?;
-        let stopped = sqlx::query!(
-            "UPDATE runs SET state = 'stopped', stopped_by = $1, error = $2, report = $3, ended_at = now()
-             WHERE id = $4 AND state IN ('queued', 'running')",
-            by.person.key(),
-            error,
-            kept,
-            self.id.key(),
-        );
-        if stopped.execute(&mut *change).await?.rows_affected() == 0 {
-            return Ok(None);
-        }
-        let mut log = Log::open(&mut *change, self.id).await?;
-        log.errors(&error);
-        log::write(change, self.id, log.news().lines()).await?;
-        let on = OnRun::of(&mut *change, self).await?;
-        record(change, by, &Action::RunStopped(on)).await?;
-        Ok(Some(report))
     }
 
     /// Starts the next run of its task at the top of the queue, after a stop of the server ended this one. `stalled` is how many
@@ -344,12 +312,30 @@ impl Store {
         Run::newest(&mut *self.database.acquire().await?, task).await
     }
 
-    /// Stops `run`, when it waits or runs. It gives whether it did: an ended run does not change.
+    /// Stops `run`, when it waits or runs. It gives whether it did: the first end stays, and an ended run does not change. The
+    /// queue sees the end, and ends the work of the run.
     pub async fn stop(&self, run: &Run, by: Actor<'_>) -> Result<bool, Failure> {
+        let errors = vec![Finding::text("a person stopped the run")];
+        let error = errors[0].to_string();
+        let report = RunReport { errors, warnings: Vec::new(), steps: Vec::new() };
+        let kept = report.keep(&self.bucket).await?;
         let mut change = self.database.begin().await?;
-        let Some(report) = run.stop(&mut change, &self.bucket, by).await? else {
+        let stopped = sqlx::query!(
+            "UPDATE runs SET state = 'stopped', stopped_by = $1, error = $2, report = $3, ended_at = now()
+             WHERE id = $4 AND state IN ('queued', 'running')",
+            by.person.key(),
+            error,
+            kept,
+            run.id.key(),
+        );
+        if stopped.execute(&mut *change).await?.rows_affected() == 0 {
             return Ok(false);
-        };
+        }
+        let mut log = Log::open(&mut *change, run.id).await?;
+        log.errors(&error);
+        log::write(&mut change, run.id, log.news().lines()).await?;
+        let on = OnRun::of(&mut *change, run).await?;
+        record(&mut change, by, &Action::RunStopped(on)).await?;
         change.commit().await?;
         run.tell_end(RunState::Stopped, &report.errors, &report.steps);
         Ok(true)
@@ -368,29 +354,5 @@ impl Store {
             change.commit().await?;
         }
         Ok(())
-    }
-
-    /// Stops `run` of `project`, when it waits or runs, and starts a new run of its task: the new run, or why nothing changed. A run
-    /// of a build counts for the hour of the person.
-    pub async fn restart(
-        &self,
-        project: &Unarchived<Project>,
-        run: &Run,
-        by: Actor<'_>,
-        most: NonZeroU32,
-    ) -> Result<Result<RunId, String>, Failure> {
-        let mut change = self.database.begin().await?;
-        one_at_a_time(&mut change, &project.id).await?;
-        let Some(report) = run.stop(&mut change, &self.bucket, by).await? else {
-            return Ok(Err(format!("run {} ended: load its page again", run.id)));
-        };
-        let next = run.task.again(&mut change, &self.bucket, by, most).await?;
-        if let Some(refused) = &next.refused {
-            let why = refused.errors.first().map(ToString::to_string).unwrap_or_default();
-            return Ok(Err(format!("{why}\nRun {} continues.", run.id)));
-        }
-        change.commit().await?;
-        run.tell_end(RunState::Stopped, &report.errors, &report.steps);
-        Ok(Ok(next.id))
     }
 }

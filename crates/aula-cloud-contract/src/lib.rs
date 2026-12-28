@@ -411,7 +411,7 @@ pub struct RunAction {
     pub back: String,
 }
 
-/// Starts a new run of the build or the download of a run. Restart first stops the run.
+/// Starts a new run of the build or the download of a run.
 #[derive(Deserialize, TS)]
 pub struct RunAgain {
     /// The number of the run.
@@ -965,8 +965,8 @@ data! {
     /// A build of the queue.
     #[serde(tag = "kind")]
     pub enum QueuedBuild {
-        /// `archived`: its project is archived, so the build can stop and not restart.
-        Shown { build: Box<ListedBuild>, archived: bool },
+        /// A build of a project that the person can read.
+        Shown { build: Box<ListedBuild> },
         /// The person cannot see the project of the build.
         Hidden { state: RunState, place: Option<i64>, milliseconds: Option<i64> },
     }

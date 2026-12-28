@@ -2113,7 +2113,7 @@ function BuiltVideos({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent**, and Retry when the newest build of the commit did not pass, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
+ * warnings, its videos, **Ask agent**, and Retry when the newest build of the commit did not pass, or Move to top and Stop while it is not ended. Code mode adds the commit, the branch,
  * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
  * ends. */
 export function Build({
@@ -2167,7 +2167,6 @@ export function Build({
               <BuildButtons
                 capabilities={capabilities}
                 build={build}
-                archived={bar.archived}
                 back={cloudApp.href({
                   to: "/{org}/projects/{address}/builds/{commit}/{n}",
                   params: { org, address, commit, n: build.n },
@@ -2180,7 +2179,9 @@ export function Build({
               <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>
                 {codeMode && (
                   <>
-                    <DropdownMenu.Item onClick={() => copy(String(build.run))}>Copy the number of the run</DropdownMenu.Item>
+                    <DropdownMenu.Item onClick={() => copy(String(build.run))}>
+                      Copy the number of the run
+                    </DropdownMenu.Item>
                     <DropdownMenu.Item onClick={() => copy(commit)}>Copy the commit hash</DropdownMenu.Item>
                   </>
                 )}

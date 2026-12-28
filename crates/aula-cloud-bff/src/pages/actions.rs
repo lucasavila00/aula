@@ -461,30 +461,17 @@ pub async fn move_to_top(
     Ok(redirect(back))
 }
 
-/// Starts a new run of the build or the download of a run.
+/// Starts a new run of the build or the download of a run. It shows the page `back`, or the page of the new run. The run runs
+/// now: each page loads again until it ends.
 pub async fn retry(app: WebApp, view: View, _: Request, body: RunAgain) -> Result<Reply, Reply> {
-    again(&app, &view, body, false).await
-}
-
-/// Stops a run, and starts a new one of its build or its download.
-pub async fn restart(app: WebApp, view: View, _: Request, body: RunAgain) -> Result<Reply, Reply> {
-    again(&app, &view, body, true).await
-}
-
-/// Retry, or Restart when `stops`. It shows the page `back`, or the page of the new run. The run runs now: each page loads
-/// again until it ends.
-async fn again(app: &WebApp, view: &View, body: RunAgain, stops: bool) -> Result<Reply, Reply> {
     let server = &app.server;
-    let back = body.back.map(|back| page_of(app, &back)).transpose()?;
-    let found = run_of(view, body.run).await?;
+    let back = body.back.map(|back| page_of(&app, &back)).transpose()?;
+    let found = run_of(&view, body.run).await?;
     let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
     let by = Actor::web(&view.member.person.id);
     let most = server.settings.limits.builds_per_person_per_hour;
-    let next = if stops {
-        server.store.restart(&project, &found.run, by, most).await.map_err(Failure::from)?
-    } else {
-        server.store.retry(&project, &found.run.task, by, most).await.map_err(Failure::from)?
-    };
+    let next =
+        server.store.retry(&project, &found.run.task, by, most).await.map_err(Failure::from)?;
     let next = next.map_err(|why| failure(StatusCode::CONFLICT, why))?;
     Ok(redirect(match back {
         Some(back) => back,

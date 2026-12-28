@@ -48,8 +48,8 @@ pub struct Examples<'a> {
     pub org: &'a str,
     pub address: &'a str,
     pub link_id: &'a str,
-    /// The run of an MP4 file.
-    pub film: i64,
+    /// The number of a download.
+    pub download: i64,
 }
 
 impl Examples<'_> {
@@ -157,7 +157,6 @@ impl Examples<'_> {
             Name::SET_LEVEL => action!(SET_LEVEL),
             Name::RETRY_RUN => action!(RETRY_RUN),
             Name::STOP_RUN => action!(STOP_RUN),
-            Name::RESTART_RUN => action!(RESTART_RUN),
             Name::MOVE_RUN_TO_TOP => action!(MOVE_RUN_TO_TOP),
             Name::SHOW_ISSUES => action!(SHOW_ISSUES),
             Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
@@ -174,7 +173,7 @@ impl Examples<'_> {
                 )
             }
             Name::DOWNLOAD => {
-                endpoint!(DOWNLOAD, DownloadPath { org, address, file: self.film })
+                endpoint!(DOWNLOAD, DownloadPath { org, address, download: self.download })
             }
             Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { org, token }),
             Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { org, address, commit, n: 1 }),
@@ -266,8 +265,6 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
     const SIGN_IN: StatusCode = StatusCode::FOUND;
     const NO: StatusCode = StatusCode::FORBIDDEN;
     let passed = match route.kind {
-        // The source of the version has no build here, so the version has no changes to show.
-        _ if route.name == Name::VERSION_VIDEO => StatusCode::NOT_FOUND,
         Kind::Page | Kind::Endpoint => StatusCode::OK,
         Kind::Action => StatusCode::BAD_REQUEST,
     };
@@ -314,15 +311,20 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     let install = &finance.install;
     install.has_cdn_file().await;
     install.agent().await;
-    let film = finance.film().await;
+    let download = finance.film().await.id;
     let of = |cache| ROUTES.iter().filter(move |row| row.cache == cache).map(|row| row.name);
     assert_eq!(of(Cache::CdnAndBrowser).collect::<Vec<_>>(), KEPT_BY_ANYONE);
     assert_eq!(of(Cache::BrowserOnly).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
-    let examples =
-        Examples { finance: &finance, org: "acme", address: "finance", link_id: &link_id, film };
+    let examples = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "finance",
+        link_id: &link_id,
+        download,
+    };
     for (visibility, public) in [("public-listed", true), ("private", false)] {
         finance.set(visibility).await;
         for route in ROUTES {
@@ -370,11 +372,16 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     let install = &finance.install;
     install.has_cdn_file().await;
     install.agent().await;
-    let film = finance.film().await;
+    let download = finance.film().await.id;
     finance.set("public-unlisted").await;
     let link_id = finance.link_id("bonds").await;
-    let examples =
-        Examples { finance: &finance, org: "acme", address: "finance", link_id: &link_id, film };
+    let examples = Examples {
+        finance: &finance,
+        org: "acme",
+        address: "finance",
+        link_id: &link_id,
+        download,
+    };
     let asks = async |path: &str, asked: &[(&str, &str)]| {
         let mut request = Request::builder().uri(path).header(header::HOST, "app.test");
         for (name, value) in asked {
@@ -478,14 +485,14 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
         org: "acme",
         address: "finance",
         link_id: &link_id,
-        film: 7000,
+        download: 7000,
     };
     let main = Examples {
         finance: &finance,
         org: "acme",
         address: "money",
         link_id: &link_id,
-        film: 7000,
+        download: 7000,
     };
     let mut pages = 0;
     for (visibility, public) in [("public-listed", true), ("public-unlisted", false)] {
@@ -524,7 +531,7 @@ async fn a_link_is_of_one_row() {
         org: "acme",
         address: "finance",
         link_id: "none",
-        film: 7000,
+        download: 7000,
     };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);

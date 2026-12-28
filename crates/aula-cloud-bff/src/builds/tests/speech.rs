@@ -22,7 +22,7 @@ impl Said {
 impl Install {
     /// The new sentences of each build and their characters, in the order of the builds.
     pub async fn new_speech(&self) -> Vec<(i64, usize)> {
-        let rows = "SELECT new_sentences, new_characters FROM builds JOIN runs ON id = run ORDER BY created_at";
+        let rows = "SELECT new_sentences, new_characters FROM builds";
         self.numbers(rows).await
     }
 

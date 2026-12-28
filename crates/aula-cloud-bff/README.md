@@ -32,10 +32,11 @@ runs them.
 not start with another `videoLanguage`. `appUrl` is the one origin of the install: the web app, the videos,
 MCP and git. A proxy in front of the server must keep the `Host` header.
 
-## The builds
+## The builds and the downloads
 
-A build is a job. `src/jobs.rs` finds the job that a person or an agent names by its number, when they can read its project.
-`aula_cloud_store::jobs` stops it, retries it and moves it. Each one is only a row, and the queue of the other server
+`docs/adr/78-a-run-makes-a-build-or-a-download.md` has the words. `src/runs.rs` finds the run that a person or an agent
+names by its number, when they can read its project. `aula_cloud_store::runs` stops it and moves it, and
+`aula_cloud_store::tasks` retries its build or its download. Each one is only a row, and the queue of the other server
 reads the rows. `src/media.rs` serves the files of the builds from the bucket.
 
 ## A new page
@@ -49,7 +50,8 @@ reads the rows. `src/media.rs` serves the files of the builds from the bucket.
 ## What a person does
 
 `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a
-project, a draft, Publish, Retry, Stop and Restart. Publish makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
+project, a draft, Publish, Retry and Stop. Publish makes no build: the new commit of `main` has the files of
+the head of the draft, so its build is the build of that head.
 
 `src/sign_in.rs` says who has a sign-in, and `src/orgs.rs` in which organizations this person is. Only the guard in
 `src/routes.rs` and the MCP tools ask the two: `docs/adr/77-organizations-own-the-projects.md`.

@@ -122,7 +122,6 @@ aula_inertia::routes! {
         // The runs of each kind.
         action "/{org}/actions/run/stop" => STOP_RUN(path: OrgPath, body: RunAction);
         action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: RunAgain);
-        action "/{org}/actions/run/restart" => RESTART_RUN(path: OrgPath, body: RunAgain);
         action "/{org}/actions/run/move-to-top" => MOVE_RUN_TO_TOP(path: OrgPath, body: RunAction);
 
         // The MP4 files of the videos.

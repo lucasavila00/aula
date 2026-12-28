@@ -94,7 +94,6 @@ impl Routes {
             SET_LEVEL: action_handler(actions::set_level),
             RETRY_RUN: action_handler(actions::retry),
             STOP_RUN: action_handler(actions::stop),
-            RESTART_RUN: action_handler(actions::restart),
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
             SHOW_DOWNLOADS: action_handler(downloads::show),
             SET_CODE_MODE: action_handler(actions::code_mode),

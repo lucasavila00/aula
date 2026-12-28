@@ -679,7 +679,7 @@ interface InstallLimits {
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
   readonly speechRequestsAtOnce: number;
-  readonly exportDays: number;
+  readonly downloadDays: number;
   readonly maxProjectMediaMegabytes: number;
   readonly maxFileMegabytes: number;
 }
@@ -692,7 +692,7 @@ export const LOW_LIMITS: InstallLimits = {
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
   speechRequestsAtOnce: 1,
-  exportDays: 1,
+  downloadDays: 1,
   maxProjectMediaMegabytes: 1,
   maxFileMegabytes: 1,
 };

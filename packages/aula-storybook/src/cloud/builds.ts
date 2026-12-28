@@ -649,7 +649,7 @@ const activeOf = (rows: readonly ListedBuild[]): readonly QueuedBuild[] =>
   rows
     .filter(isActive)
     .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0) || (a.createdAt < b.createdAt ? -1 : 1))
-    .map((build) => ({ kind: "shown", build, archived: false }));
+    .map((build) => ({ kind: "shown", build }));
 const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.filter((row) => !isActive(row));
 
 /** The first page of a list, with `size` builds on a page. */
@@ -1200,7 +1200,7 @@ export const allBuildsLongQueue: BuildsProps = {
         const waits = { state: "queued", place: turn, milliseconds, n: 1, version: null, warningCount: 0 } as const;
         const createdAt = later("2026-12-22T16:59:40.000Z", turn * 1500);
         const build = { ...row, ...waits, step: "In the queue", error: null, createdAt };
-        return { kind: "shown", build, archived: false };
+        return { kind: "shown", build };
       }),
   ]),
 };

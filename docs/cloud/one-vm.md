@@ -151,7 +151,7 @@ The app stops for some seconds. The last line says the date of the backup, for e
 | `days/<date>.tar.gz` | The databases of aula-cloud and of Keycloak, and the git repositories, all of the same moment |
 | `files/` | The files of the videos. A file never changes, so each one goes to the bucket one time. |
 
-The MP4 files that people download are not in the backup. The script deletes those that are older than `exportDays` of `aula-cloud.jsonc`.
+The MP4 files that people download are not in the backup. The script deletes those that are older than `downloadDays` of `aula-cloud.jsonc`.
 
 When a step fails, the servers of the app start again, and the script ends with an error. To see what the backup of each night said:
 
