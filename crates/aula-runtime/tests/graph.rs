@@ -286,8 +286,7 @@ impl Project {
     fn reach(&self, from: usize, types: bool) -> BTreeSet<usize> {
         let mut found = BTreeSet::from([from]);
         // Each import is of a later module.
-        for at in from..self.modules.len() {
-            let one = &self.modules[at];
+        for (at, one) in self.modules.iter().enumerate().skip(from) {
             if found.contains(&at) && !(types && one.package.is_some()) {
                 let next = one.imports.iter().filter(|(_, form, _)| types || form.runs());
                 found.extend(next.map(|(to, ..)| *to));

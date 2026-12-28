@@ -5,7 +5,7 @@ The projects of an install come from other people, and its server has the files 
 | | A command on a computer | A command in aula-cloud (`--isolation sandbox`) |
 | --- | --- | --- |
 | The files | All that the person can read or write | The current folder and a new temporary folder. The files that aula downloads (`cdn/` of the asset cache), only to read. |
-| A link that leaves the project | Works: npm and pnpm make such links | An error |
+| A link of a package that leaves the project | Works: npm and pnpm make such links | An error |
 | The addresses | All | One: that of the install |
 
 - The code of a project has no function that reaches a file or an address. Native code outside the isolates does it ([the runtime](../../crates/aula-runtime/README.md)), so the code cannot change the rule.
