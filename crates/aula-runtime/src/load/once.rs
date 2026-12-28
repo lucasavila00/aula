@@ -2,12 +2,12 @@
 //! threads ask at the same time.
 
 use std::collections::HashMap;
-use std::io::{self, ErrorKind, Read};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::lock;
-use crate::{Files, Kind};
+use crate::{Files, Kind, ReadSeek};
 
 /// The bytes of a file, or why there are none.
 type Kept = Result<Arc<[u8]>, (ErrorKind, String)>;
@@ -44,7 +44,7 @@ impl Once {
     }
 
     /// The file `path`, to read it in parts. It keeps no byte.
-    pub fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+    pub fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
         self.files.open(path)
     }
 

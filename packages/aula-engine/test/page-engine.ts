@@ -13,7 +13,7 @@ import type { Assets, AssetsCapability, Highlight, HighlightCapability } from ".
 import { type Either, Problems } from "../src/errors.ts";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
 import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
-import type { Diagnostic, Narration } from "../src/index.ts";
+import type { ClipSource, Diagnostic, Narration } from "../src/index.ts";
 import { getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { texClient } from "../src/tex-mathjax.ts";
@@ -62,6 +62,12 @@ function hostCall(name: string, args: readonly unknown[]) {
     throw new Error(`${PROGRAM} --host ${name} failed (pnpm build:aula makes it): ${stderr}`, { cause: error });
   return JSON.parse(stdout);
 }
+
+/** What the files of an `embed` are: the program reads them. Each has its path on the disk. */
+export const diskClips: ClipSource = {
+  clip: (...args) => hostCall("clip", args),
+  clipImage: (...args) => hostCall("clipImage", args),
+};
 
 /** The paths of the hosted files, by their SHA-256. */
 const paths = new Map<string, string>();
