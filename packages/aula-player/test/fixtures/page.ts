@@ -27,7 +27,12 @@ import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
 import { playlistListing, video } from "./listing.ts";
 import { MIX } from "./voices.ts";
+import type { BuildFacts } from "../../src/build-facts.ts";
+
 import { fakePageBag, paragraphTimes } from "./page-bag.ts";
+
+/** What made the player of a test. */
+export const BUILD: BuildFacts = { aula: "0.56.2", voice: "0.0.18-george", commit: "53220c158".padEnd(40, "0") };
 
 /** A store that keeps nothing. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
@@ -208,6 +213,7 @@ export function pageShell(
         settled.count += 1;
       },
     },
+    build: BUILD,
   });
   return {
     page,

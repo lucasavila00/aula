@@ -1,8 +1,8 @@
 // The messages between the web app and the player in the frame of a video page
 // (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, and the
-// paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do three things: ask the
+// paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do four things: ask the
 // server if it has a new version of the web app, open the dialog of an issue or of a comment on a paragraph that the page
-// knows, and choose the voice whose times the page shows.
+// knows, choose the voice whose times the page shows, and hide the lists below the frame.
 
 import {
   type PageMessage,
@@ -10,6 +10,7 @@ import {
   type PlayerMessage,
   readPlayerMessage,
   type Paragraph,
+  type ShownView,
   type Writing,
 } from "aula-engine/contract";
 
@@ -62,9 +63,11 @@ export function playerMessage(
 /** What the page does with the messages of its player. */
 export interface PlayerHeard {
   /** A person pressed the write button in the paragraph `at`. */
-  readonly onWrite: (at: Paragraph) => void;
+  readonly onWrite?: ((at: Paragraph) => void) | null | undefined;
   /** The player has this voice now. */
-  readonly onNarrator: (narrator: string) => void;
+  readonly onNarrator?: ((narrator: string) => void) | null | undefined;
+  /** The player shows this view now. */
+  readonly onView: (view: ShownView) => void;
 }
 
 /** Calls the functions of `page` for the messages of the player in `frame`, until the function that it gives is
@@ -73,8 +76,9 @@ export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => voi
   const window = frame.ownerDocument.defaultView;
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
-    if (message?.type === "aula-write") page.onWrite(message.at);
-    if (message?.type === "aula-narrator") page.onNarrator(message.narrator);
+    if (message?.type === "aula-write") page.onWrite?.(message.at);
+    if (message?.type === "aula-narrator") page.onNarrator?.(message.narrator);
+    if (message?.type === "aula-view") page.onView(message.view);
   };
   window?.addEventListener("message", heard);
   return () => window?.removeEventListener("message", heard);

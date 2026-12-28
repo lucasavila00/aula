@@ -29,7 +29,7 @@ import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
-import { type ListPanel, TABS, type UiState } from "../ui/state.ts";
+import { type ListPanel, showsMarkdown, TABS, type UiState } from "../ui/state.ts";
 import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
@@ -79,7 +79,7 @@ function ViewSwitch({
   view: ViewName;
 }) {
   const navigate = useNavigate();
-  const asMarkdown = useSelector(shell.ui.state, ({ article }) => article?.video === video.id && article.markdown);
+  const asMarkdown = useSelector(shell.ui.state, (state) => showsMarkdown(state, video.id));
   const markdown = view === "article" && asMarkdown;
   const names = shell.strings.views;
   const params = { video: video.id };

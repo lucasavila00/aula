@@ -11,13 +11,16 @@ const EDGES = edges();
 const WITH_TESTS = testFolders();
 const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [] };
 const PLAYER_GROUPS = "player pages site golden base offline";
-/** The web job of a change of only the aula-cloud tests or their app. */
-const CLOUD_APP_JOB = {
-  browsers: "chromium",
-  shard: 1,
-  shards: 1,
-  select: "--project=cloud-app-chromium --workers=2",
-} as const;
+/** The web jobs of a change of only the aula-cloud tests or their app. */
+const CLOUD_APP_JOBS = [
+  {
+    browsers: "chromium firefox",
+    shard: 1,
+    shards: 2,
+    select: "--project=cloud-app-chromium --project=cloud-app-firefox --workers=2",
+  },
+  { browsers: "webkit", shard: 2, shards: 2, select: "--project=cloud-app-webkit --workers=2" },
+] as const;
 /** The player groups in the 3 browsers. */
 const PLAYER_JOBS = [
   {
@@ -81,14 +84,14 @@ test.each<[string, string[], CiJobs]>([
       pack: true,
       vitest: "packages/aula-cloud-client/ packages/dev-scripts/ packages/tts-tests/",
       web: "cloud cloud-app",
-      webJobs: [CLOUD_APP_JOB],
+      webJobs: [...CLOUD_APP_JOBS],
     },
   ],
   ["a Storybook story", ["packages/aula-storybook/src/cloud/videos.stories.tsx"], { ...NONE, lint: true, pack: true }],
   [
     "the data of the stories",
     ["packages/aula-storybook/src/cloud/plain.ts"],
-    { ...NONE, lint: true, pack: true, web: "cloud-app", webJobs: [CLOUD_APP_JOB] },
+    { ...NONE, lint: true, pack: true, web: "cloud-app", webJobs: [...CLOUD_APP_JOBS] },
   ],
   ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
   [

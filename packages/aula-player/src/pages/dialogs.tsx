@@ -154,16 +154,24 @@ const shownOf = ({ dialog, info, settings, offered }: UiState) => ({
 type DialogState = ReturnType<typeof shownOf>;
 
 /** What the dialogs use. */
-export type DialogsShell = "mounts" | "ui" | "strings" | "voice";
+export type DialogsShell = "mounts" | "ui" | "strings" | "build";
 
-/** The dialog of the voices, which the Narrator row opens, and the Info dialog (#1203): the "Made with
- * aula" line, then the name of the voice that speaks the video, as the Narrator row names it (#2422). The
- * versions and the commit are in the bug report only. */
+/** One row of the Info dialog. */
+function Fact({ name, value }: { name: string; value: string }) {
+  return (
+    <>
+      <dt className="text-kumo-subtle">{name}</dt>
+      <dd className="m-0 select-text">{value}</dd>
+    </>
+  );
+}
+
+/** The dialog of the voices, which the Narrator row opens, and the Info dialog (#1203): the versions and the commit that
+ * made the player. They are the same for each video, voice and place. */
 export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
   const state = useSelector(shell.ui.state, shownOf, { compare: shallow });
-  const voice = useSelector(shell.voice, (value) => value);
   const row = useRef<HTMLButtonElement>(null);
-  const { strings } = shell;
+  const { build, strings } = shell;
   const send = (event: UiEvent): void => {
     shell.ui.send(event);
   };
@@ -198,12 +206,11 @@ export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
         <LayerDialog.Content {...place} size="sm">
           <LayerDialog.Title>{strings.menu.info}</LayerDialog.Title>
           <LayerDialog.Body>
-            <p className="made-with m-0">{strings.menu.madeWith}</p>
-            {voice == null || voice === "" ? null : (
-              <p className="playing-voice m-0 text-kumo-subtle">
-                {fill(strings.menu.voiceTag, { voice: shownName(state, voice) })}
-              </p>
-            )}
+            <dl className="build-facts m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 wrap-anywhere">
+              <Fact name="aula" value={build.aula} />
+              <Fact name="aula-voice" value={build.voice} />
+              <Fact name={strings.menu.commit} value={build.commit.slice(0, 9)} />
+            </dl>
           </LayerDialog.Body>
         </LayerDialog.Content>
       </LayerDialog>

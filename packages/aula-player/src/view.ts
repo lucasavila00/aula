@@ -10,7 +10,7 @@
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
 // worker samples and paints it off the page's thread.
 
-import { createStore, type Store } from "@tanstack/store";
+import type { Store } from "@tanstack/store";
 
 import { type Behind, type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
@@ -210,9 +210,8 @@ export class Page implements View {
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
    * the voice setting and its dialog, the toast, and the tab of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
-  /** The voice that speaks the video, in the Info dialog (pages/dialogs.tsx):
-   * null before its times came. */
-  readonly voiceInUse = createStore<string | null | undefined>(null);
+  /** The voice that speaks the video, for the bug report: null before its times came. */
+  voiceInUse: string | null | undefined = null;
   /** The chapters of the transcript, with their caption blocks. */
   private transcribed: readonly Transcribed[] = [];
   /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
@@ -341,7 +340,7 @@ export class Page implements View {
   }
 
   /** The shell of the page: this island, and what the app gives in `app`. */
-  shell(app: Pick<Shell, "slides" | "splash" | "stills">): Shell {
+  shell(app: Pick<Shell, "slides" | "splash" | "stills" | "build">): Shell {
     return {
       mounts: { main: this.main, player: this.box, dialogs: find(this.box, ".dialogs", HTMLElement) },
       strings: this.strings,
@@ -363,7 +362,7 @@ export class Page implements View {
       stills: app.stills,
       slides: app.slides,
       splash: app.splash,
-      voice: this.voiceInUse,
+      build: app.build,
     };
   }
 
@@ -396,14 +395,9 @@ export class Page implements View {
     if (key !== "Tab") event.preventDefault();
   }
 
-  /** Names the voice that speaks the video in the Info dialog. */
-  playingVoice(voice: string): void {
-    if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
-  }
-
-  /** Names the voice of the video `name`, and shows its theme and its notice. */
+  /** Keeps the voice of the video `name`, and shows its theme and its notice. */
   watched(name: string, state: VideoState): void {
-    this.playingVoice(state.voice);
+    this.voiceInUse = state.voice;
     this.send({ type: "video", name, theme: state.theme });
     this.notice(state.theme?.notice);
   }

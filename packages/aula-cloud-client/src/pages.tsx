@@ -26,9 +26,9 @@ import {
   Tabs,
   Text,
 } from "@cloudflare/kumo";
-import { MODE_FRAME } from "aula-engine/contract";
+import { MODE_FRAME, type ShownView } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
-import { DownloadSimpleIcon, FolderOpenIcon } from "@phosphor-icons/react";
+import { FolderOpenIcon } from "@phosphor-icons/react";
 import type { PageLink } from "aula-inertia";
 import { InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -64,6 +64,7 @@ import type {
   ProjectSettingsProps,
   Squashed,
   TopBarData,
+  TopBarDraft,
   VersionProps,
   VideoDiffProps,
   VideoProps,
@@ -90,8 +91,9 @@ import {
 import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
+import { DownloadButton } from "./download-button.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
-import { FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
+import { DraftName, FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
 import type {
   AppearanceCapability,
   CalendarCapability,
@@ -128,7 +130,7 @@ import { WHOLE_ROW } from "./part.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { NarrationUrlsList } from "./narration-urls.tsx";
-import { NEW_NARRATION_URL, notReadyPrompt, runPrompt } from "./prompts.ts";
+import { NEW_NARRATION_URL, notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -400,24 +402,22 @@ function VideoFrame({
   capabilities,
   title,
   src,
-  full,
   takes,
-  heard,
-}: {
+  onWrite,
+  onNarrator,
+  onView,
+}: PlayerHeard & {
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
   src: string;
-  full?: boolean | null | undefined;
   /** What a person can write: the player shows its write button. */
   takes?: VideoProps["takes"] | null | undefined;
-  /** What the page does with the messages of the player. */
-  heard?: PlayerHeard | null | undefined;
 }) {
   const { subscribe, mode } = capabilities.appearance;
   return (
     <iframe
       {...{ [PLAYER_FRAME]: "" }}
-      ref={(frame) => (frame == null || heard == null ? undefined : onPlayer(frame, heard))}
+      ref={(frame) => (frame == null ? undefined : onPlayer(frame, { onWrite, onNarrator, onView }))}
       name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
       title={title}
       src={src}
@@ -426,8 +426,7 @@ function VideoFrame({
         if (takes != null) sendTakes(frame, takes);
       }}
       allow="autoplay *; fullscreen *; screen-wake-lock *"
-      className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
-      {...(full ? {} : { style: { height: 480 } })}
+      className="block h-full w-full border-0"
     />
   );
 }
@@ -2008,8 +2007,73 @@ export function ListedProject({
   );
 }
 
+/** The page of a player: the top bar and the frame, which fill the window less 4 rem, so the start of `below` is in view.
+ * The Article and the Markdown are longer than the window. There, the frame goes to the end of the window and `below` does
+ * not show, so only the text scrolls. */
+function PlayerPage({
+  capabilities,
+  bar,
+  frame,
+  below,
+  children,
+}: {
+  readonly capabilities: Capabilities<AppearanceCapability>;
+  readonly bar: ReactNode;
+  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "onView">;
+  readonly below: ReactNode;
+  /** The dialogs. */
+  readonly children?: ReactNode | null | undefined;
+}) {
+  /** The view of the last message, and its video: the next video starts at its picture. */
+  const [shown, setShown] = useState<{ src: string; view: ShownView }>({ src: frame.src, view: "video" });
+  const reads = shown.src === frame.src && (shown.view === "article" || shown.view === "markdown");
+  return (
+    <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
+      <div className={`flex flex-col ${reads ? "h-dvh" : "h-[calc(100dvh-4rem)]"}`}>
+        {bar}
+        <main className="grid min-h-0 flex-1">
+          <VideoFrame
+            key={frame.src}
+            capabilities={capabilities}
+            {...frame}
+            onView={(view) => setShown({ src: frame.src, view })}
+          />
+        </main>
+      </div>
+      {/* It keeps what a person wrote in it. */}
+      <div hidden={reads}>{below}</div>
+      {children}
+    </div>
+  );
+}
+
+/** The line below the bar of a video of a draft: the revision that shows. On a phone, it starts with the name of the draft,
+ * which has no space in the bar. */
+function DraftLine({
+  capabilities,
+  bar: { up, archived },
+  draft,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly bar: TopBarData;
+  readonly draft: TopBarDraft;
+}) {
+  return (
+    <div
+      className={`px-4 py-2 medium:px-aula-6 wide:px-aula-3 upto640:flex upto640:flex-wrap upto640:items-center upto640:gap-x-3 upto640:gap-y-1 ${FOCUS}`}
+    >
+      {up?.level != null && <DraftName capabilities={capabilities} level={up.level} />}
+      <ShownRevisionLine
+        capabilities={capabilities}
+        revision={draft.revision}
+        ended={draft.state !== "open" || archived}
+      />
+    </div>
+  );
+}
+
 /** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
- * video in a frame, then its issues and, on a draft, first its comments. The bar and the frame fill the window less 4 rem, so the heading of the first list is in view. Each video gets a new frame. The address
+ * video in a frame, then its issues and, on a draft, first its comments. Each video gets a new frame. The address
  * bar keeps the app's URL. */
 export function Video({
   capabilities,
@@ -2038,100 +2102,83 @@ export function Video({
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const paragraph = paragraphs[at];
-  const downloads = cloudApp.href({
-    to: "/{org}/projects/{address}/downloads",
-    params: { org, address },
-    search: { video: video.video },
-  });
+  const project = quoted(bar.up?.project ?? address);
+  // The link to share is that of the published video. A video of a draft or of a version is at a commit.
+  const names = {
+    project: bar.codeMode ? `${project} (address: ${org}/${address})` : project,
+    it: `the video ${quoted(title)}${share == null ? ` at the commit ${video.commit}` : ""}`,
+  };
   return (
-    <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
-      <DocumentHead head={head} />
-      <div className="flex h-[calc(100dvh-4rem)] flex-col">
-        <TopBar
-          capabilities={capabilities}
-          full
-          data={bar}
-          next={next}
-          {...profileActions(capabilities, bar, url)}
-          onCopy={(text) => capabilities.clipboard.writeText(text)}
-        >
-          <LinkButton
-            variant="ghost"
-            shape="square"
-            aria-label="Downloads of this video"
-            title="Downloads of this video"
-            icon={<DownloadSimpleIcon size={20} aria-hidden="true" />}
-            href={downloads}
-            onClick={(event) => follow(capabilities, event, downloads)}
-          />
-          {share != null && <ShareButton title={title} share={share} />}
-        </TopBar>
-        {bar.draft != null && (
-          <div className="px-4 py-2 medium:px-aula-6 wide:px-aula-3">
-            <ShownRevisionLine
-              capabilities={capabilities}
-              revision={bar.draft.revision}
-              ended={bar.draft.state !== "open" || bar.archived}
-            />
-          </div>
-        )}
-        <main className="grid min-h-0 flex-1">
-          <VideoFrame
-            key={frame}
+    <PlayerPage
+      capabilities={capabilities}
+      bar={
+        <>
+          <DocumentHead head={head} />
+          <TopBar
             capabilities={capabilities}
-            title={title}
-            src={frame}
             full
-            takes={takes}
-            heard={{
-              onWrite: ({ chapterNumber, number }) => {
-                if (takes == null) return;
-                // The frame can send a false paragraph.
-                const index = paragraphs.findIndex(
-                  (one) => one.chapterNumber === chapterNumber && one.number === number,
-                );
-                if (index < 0) return;
-                setAt(index);
-                setWriting(true);
-                // The dialog can be open: the person then writes on the new paragraph.
-                field.current?.focus();
-              },
-              onNarrator: setNarrator,
-            }}
-          />
-        </main>
-      </div>
-      <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
-        {draft == null || state == null ? (
-          <VideoIssues
-            capabilities={capabilities}
-            codeMode={bar.codeMode}
-            org={org}
-            address={address}
-            archived={bar.archived}
-            issues={issues}
-            closed={closed}
-            video={{ link, paragraphs, narrator, way }}
-          />
-        ) : (
-          <div className="flex flex-col gap-8">
-            <DraftComments
+            data={bar}
+            next={next}
+            {...profileActions(capabilities, bar, url)}
+            onCopy={(text) => capabilities.clipboard.writeText(text)}
+          >
+            {!bar.archived && <DownloadButton capabilities={capabilities} names={names} />}
+            {share != null && <ShareButton title={title} share={share} />}
+          </TopBar>
+          {bar.draft != null && <DraftLine capabilities={capabilities} bar={bar} draft={bar.draft} />}
+        </>
+      }
+      frame={{
+        title,
+        src: frame,
+        takes,
+
+        onWrite: ({ chapterNumber, number }) => {
+          if (takes == null) return;
+          // The frame can send a false paragraph.
+          const index = paragraphs.findIndex((one) => one.chapterNumber === chapterNumber && one.number === number);
+          if (index < 0) return;
+          setAt(index);
+          setWriting(true);
+          // The dialog can be open: the person then writes on the new paragraph.
+          field.current?.focus();
+        },
+        onNarrator: setNarrator,
+      }}
+      below={
+        <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
+          {draft == null || state == null ? (
+            <VideoIssues
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ org, address, branch: draft, threads, takesComment: takes != null }}
-              belowVideo
-            />
-            <DraftVideoIssues
-              capabilities={capabilities}
-              codeMode={bar.codeMode}
-              draft={{ org, address, branch: draft, state, issues: draftIssues }}
+              org={org}
+              address={address}
               archived={bar.archived}
+              issues={issues}
               closed={closed}
               video={{ link, paragraphs, narrator, way }}
             />
-          </div>
-        )}
-      </div>
+          ) : (
+            <div className="flex flex-col gap-8">
+              <DraftComments
+                capabilities={capabilities}
+                codeMode={bar.codeMode}
+                draft={{ org, address, branch: draft, threads, takesComment: takes != null }}
+                belowVideo
+              />
+              <DraftVideoIssues
+                capabilities={capabilities}
+                codeMode={bar.codeMode}
+                draft={{ org, address, branch: draft, state, issues: draftIssues }}
+                archived={bar.archived}
+                closed={closed}
+                video={{ link, paragraphs, narrator, way }}
+              />
+            </div>
+          )}
+        </div>
+      }
+    >
       {draft == null ? (
         <NewIssueDialog
           capabilities={capabilities}
@@ -2155,7 +2202,7 @@ export function Video({
           onOpenChange={setWriting}
         />
       )}
-    </div>
+    </PlayerPage>
   );
 }
 
@@ -2450,27 +2497,30 @@ export function Watch({
 }: WatchProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { title, description } = head;
   return (
-    <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
-      <div className="flex h-[calc(100dvh-4rem)] flex-col">
-        <DocumentHead head={head} />
-        <TopBar
-          capabilities={capabilities}
-          full
-          data={bar}
-          next={next}
-          onCopy={(text) => capabilities.clipboard.writeText(text)}
-        />
-        <main className="grid min-h-0 flex-1">
-          <VideoFrame key={frame} capabilities={capabilities} title={title} src={frame} full />
-        </main>
-      </div>
-      <div className="max-w-[960px] px-4 py-4 medium:px-aula-6 wide:px-aula-3">
-        <PageHeader
-          title={title}
-          below={description != null && <p className="m-0 text-[17px] leading-6 wrap-anywhere">{description}</p>}
-        />
-      </div>
-    </div>
+    <PlayerPage
+      capabilities={capabilities}
+      bar={
+        <>
+          <DocumentHead head={head} />
+          <TopBar
+            capabilities={capabilities}
+            full
+            data={bar}
+            next={next}
+            onCopy={(text) => capabilities.clipboard.writeText(text)}
+          />
+        </>
+      }
+      frame={{ title, src: frame }}
+      below={
+        <div className="max-w-[960px] px-4 py-4 medium:px-aula-6 wide:px-aula-3">
+          <PageHeader
+            title={title}
+            below={description != null && <p className="m-0 text-[17px] leading-6 wrap-anywhere">{description}</p>}
+          />
+        </div>
+      }
+    />
   );
 }
 

@@ -6,7 +6,8 @@
 // also has the next video of its playlist, and for a draft its state and the way to publish it.
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
-// name of the nearest level is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
+// name of the nearest level is cut. On a phone, the name of a draft is not in the bar but in the line below it
+// (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
 // (automatic, light or dark), Code mode, for an admin Show archived projects, About
 // (about-dialog.tsx) and sign out.
 
@@ -83,6 +84,9 @@ function Up({
   );
 }
 
+/** A button of the bar with a word: a phone needs the space for the way up. */
+export const BAR_BUTTON = "upto640:px-2";
+
 /** A link in the way up with two levels. A long name is cut. */
 const LEVEL =
   "min-w-0 truncate rounded-md px-1.5 leading-9 text-kumo-default no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2";
@@ -128,10 +132,34 @@ function LevelUp({
       <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
         /
       </span>
-      <a href={href} onClick={(event) => follow(capabilities, event, href)} className={`${LEVEL} font-semibold`}>
+      <a
+        href={href}
+        onClick={(event) => follow(capabilities, event, href)}
+        className={`${LEVEL} font-semibold ${draft == null ? "" : "upto640:hidden"}`}
+      >
         {title}
       </a>
     </>
+  );
+}
+
+/** The name of a draft in the line below the bar, on a phone: there, the bar has no space for it (`LevelUp`). A long name
+ * takes more lines. */
+export function DraftName({
+  capabilities,
+  level: { title, href },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly level: TopBarLevel;
+}) {
+  return (
+    <a
+      href={href}
+      onClick={(event) => follow(capabilities, event, href)}
+      className="hidden min-w-0 rounded-md font-semibold wrap-anywhere text-kumo-default no-underline upto640:block"
+    >
+      {title}
+    </a>
   );
 }
 
@@ -161,7 +189,12 @@ function Draft({
   return (
     <div className="flex flex-none items-center gap-2">
       {state}
-      <LinkButton variant="primary" href={draft.href} onClick={(event) => follow(capabilities, event, draft.href)}>
+      <LinkButton
+        variant="primary"
+        className={BAR_BUTTON}
+        href={draft.href}
+        onClick={(event) => follow(capabilities, event, draft.href)}
+      >
         <span>
           Review<span className="upto640:sr-only"> and publish</span>
         </span>
@@ -308,14 +341,14 @@ export function TopBar({
           {next != null && (
             <LinkButton
               variant="secondary"
+              className={BAR_BUTTON}
               href={next.link}
               title={next.title}
               aria-label={`Next: ${next.title}`}
               onClick={(event) => follow(capabilities, event, next.link)}
             >
-              {/* A phone needs the space for the name of the draft. */}
-              <span className={draft == null ? "" : "upto640:sr-only"}>Next</span>
-              <CaretRightIcon aria-hidden="true" className={`-mr-1 size-4 ${draft == null ? "" : "upto640:mr-0"}`} />
+              <span className="upto640:sr-only">Next</span>
+              <CaretRightIcon aria-hidden="true" className="-mr-1 size-4 upto640:mr-0" />
             </LinkButton>
           )}
           {children}

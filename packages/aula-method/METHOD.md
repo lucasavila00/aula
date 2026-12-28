@@ -172,18 +172,31 @@ The person watches the video, and approves it or asks for changes. A change goes
 
 Make a file only when the person asks for one. An MP4 file plays in browsers, chat apps and video players.
 
-| The file | How to make it |
-| --- | --- |
-| A video on aula-cloud, up to 1080p and 60 fps | Call the MCP tool `export` of aula-cloud. When the file is ready, give its link to the person in the chat. The link needs no sign-in and works for 15 minutes: call `export` again with the id for a new one. The file is also on the page **Downloads** of the project, until the time that the answer gives. |
-| A video on aula-cloud, in 1440p or 4K or with an SRT file | Run `aula export <file.mp4>` with `--resolution 1440`, `--resolution 2160` or `--captions srt`, on a computer with sufficient power, for example a rented one. For a cloud voice, add `--speech-server <url>`. |
-| A video that is not on aula-cloud | Run `aula export <file.mp4>`. For a different size, add `--resolution`. |
+For a video that is not on aula-cloud, run `aula export <file.mp4>`. A video on aula-cloud has two ways:
 
-aula-cloud makes no larger file: its build server has the power for builds, not for 4K.
+| | On your computer: `aula export <file.mp4>` | On aula-cloud: the MCP tool `export` |
+| --- | --- | --- |
+| Size | Up to 4K (`--resolution 2160`) | Up to 1080p, 60 fps |
+| Needs | `ffmpeg` and the source of the project (the MCP tool `remote`). For 4K, 8 GB of memory or more | Nothing |
+| Voices | The voices of aula. A voice of the server needs `--speech-server <url>` | Each voice of the video |
+| Captions in an SRT file | Yes (`--captions srt`) | No |
 
-The `<url>` for a cloud voice is a narration URL of aula-cloud. Only an admin of the install can make one:
+Choose in this order:
+
+1. Look at your computer: its memory, and if `ffmpeg` is there.
+2. With 8 GB of memory or more, `ffmpeg`, and a voice of aula: use your computer. With no `--resolution`, the file is 720p, so give `--resolution 1080` for the size that aula-cloud makes.
+3. With less memory, no `ffmpeg`, or a voice of the server and no narration URL: use aula-cloud.
+4. For 4K, 1440p or an SRT file, only your computer can do it. When it cannot, say why, and ask before you make a different file.
+5. Say which of the two you used, and give the file or its link.
+
+aula uses only 4 GB of memory when no file sets it, also on a computer that has more. For 4K, set `"limits": { "maxMemoryGigabytes": 8 }`, or more, in `~/.config/aula/config.jsonc`, from the memory that the computer has.
+
+The link of a file of aula-cloud needs no sign-in and works for 15 minutes: call the MCP tool `download` for a new one. The file is also on the page **Downloads** of the project, until the time that the answer gives.
+
+The `<url>` for a voice of the server is a narration URL of aula-cloud. Only an admin of the install can make one:
 
 - The person is an admin: make the URL with the MCP tool `make_narration_url`.
-- The person is not an admin: stop, and tell them to ask an admin for a narration URL or for the file. There is no other way.
+- The person is not an admin: use aula-cloud. For 4K, stop, and tell them to ask an admin for a narration URL or for the file.
 
 Do not make a smaller file, or a file with a different voice, in place of the one that the person wants. Ask first. [export](reference/cli.md#export) has the options.
 

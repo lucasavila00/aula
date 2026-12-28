@@ -127,8 +127,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     female: "femenina",
     male: "masculina",
     voiceLabel: "{name} ({gender})",
-    madeWith: "Hecho con aula.",
-    voiceTag: "voz {voice}",
+    commit: "Commit",
   },
   side: {
     views: "Vistas",

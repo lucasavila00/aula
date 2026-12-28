@@ -10,6 +10,7 @@
 
 import type { Readable } from "@tanstack/store";
 
+import type { BuildFacts } from "./build-facts.ts";
 import type { Listing } from "aula-engine";
 import type { TimelineChapter } from "./saved/state.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
@@ -87,8 +88,8 @@ export interface Shell {
   slides: () => Slides;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
-  /** The voice that speaks the video, in the Info dialog (null before its times came). */
-  voice: Readable<string | null | undefined>;
+  /** What made the player, in the Info dialog. */
+  build: BuildFacts;
 }
 
 /** The React part of the page, when its code is there and it shows. */

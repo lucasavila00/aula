@@ -819,6 +819,10 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
 
+/** Whether the article of `video` shows its Markdown. */
+export const showsMarkdown = ({ article }: Pick<UiState, "article">, video: string | null | undefined): boolean =>
+  article != null && article.video === video && article.markdown;
+
 /** The name of the voice `id` of the video in the menu and in the dialog of the voices: none before the page
  * chose a video. */
 export const shownName = ({ offered }: Pick<UiState, "offered">, id: string): string =>

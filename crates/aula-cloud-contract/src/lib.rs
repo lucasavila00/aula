@@ -605,8 +605,6 @@ pub struct VideoQuery {
 #[derive(Clone, Default, Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct DownloadsQuery {
-    /// Only the files of this video, by its id.
-    pub video: Option<String>,
     /// Only this download, by its number.
     pub download: Option<i64>,
 }
@@ -1686,8 +1684,6 @@ data! {
         pub project: ProjectHead,
         /// The query of the page.
         pub query: DownloadsQuery,
-        /// The title of the video of the query. Null: the query has no video.
-        pub title: Option<String>,
         pub downloads: PageAfter<DownloadRow>,
     }
     /// The Settings tab: what a person changes of the project. `bar.level` says what they can change.

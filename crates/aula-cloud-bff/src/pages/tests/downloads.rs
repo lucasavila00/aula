@@ -333,8 +333,6 @@ async fn a_request_that_is_wrong_makes_no_file() {
         files.iter().map(|file| file["id"].as_i64().unwrap()).collect()
     };
     assert_eq!(ids(install.files("").await), [second, first]);
-    assert_eq!(ids(install.files("?video=bonds").await), [second, first]);
-    assert_eq!(ids(install.files("?video=loans").await), Vec::<i64>::new());
     assert_eq!(ids(install.files(&format!("?download={first}")).await), [first]);
     // The project of a file is a part of its link.
     let (_, props) = install.page("/acme/projects/empty/downloads").await;

@@ -129,8 +129,7 @@ export const ENGLISH_CATALOG = {
     female: "female",
     male: "male",
     voiceLabel: "{name} ({gender})",
-    madeWith: "Made with aula.",
-    voiceTag: "voice {voice}",
+    commit: "Commit",
   },
   side: {
     views: "Views",

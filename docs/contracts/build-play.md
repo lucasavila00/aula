@@ -281,6 +281,7 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-file-missing` | Each player | Its page | A file did not load. The player shows its error by itself. |
 | `aula-write` | Each player | Its page | A person pressed the write button at this paragraph. The player stopped and left full screen. |
 | `aula-narrator` | Each player | Its page | The player has this voice now. |
+| `aula-view` | The full player | The web app | The player shows this view now: `video`, `article`, `slides` or `markdown`. It says it when it opens, and at each change. |
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
 | `aula-open` | The lite player | The card | A person pressed the aula button. The card opens the page of the video, as its own button does. The message has no URL. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
@@ -289,6 +290,7 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads. |
 
 - **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
+- **Only the text scrolls in the Article and the Markdown.** The page then gives the frame all its height below the top bar, and hides what is below the frame. In the other views, the start of that is in the window.
 - With no `takes`, the lite player sends only `aula-file-missing`, and `aula-open` in a card. It sends nothing when its entry script is the missing file.
 - With no `chapters` in its start, the lite player listens to no message.
 - **A message has the paragraph and no time** ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). The page knows the times from `starts` and the last `aula-narrator`.
