@@ -566,10 +566,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         .iter()
         .map(|step| step["step"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        steps,
-        ["queue", "git checkout", "npm ci", "aula program", "check", "speak", "save", "store",]
-    );
+    assert_eq!(steps, ["queue", "git checkout", "npm ci", "aula program", "build", "store"]);
     let speech = support::asked("Vello draws a square.");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(requests.contains(&speech), "{requests:?}");
@@ -1161,7 +1158,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
             let log = install.lines(&page, 0).await;
             let lines = log["lines"].as_array().unwrap();
             if let Some(line) = lines.iter().find(|line| line["text"] == script) {
-                assert_eq!((&line["step"], &line["level"]), (&json!("check"), &json!(null)));
+                assert_eq!((&line["step"], &line["level"]), (&json!("build"), &json!(null)));
                 let level = |text: &str| {
                     let line = lines.iter().find(|line| line["text"] == text);
                     line.unwrap_or_else(|| panic!("no {text}: {lines:?}"))["level"].clone()

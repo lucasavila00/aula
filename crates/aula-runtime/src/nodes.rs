@@ -16,19 +16,17 @@ use aula_check::sheets::Sheet;
 use aula_contract::{SpokenSentence, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{ChapterDrawing, ChapterStep, DrawKeeps, StepWork};
-use aula_narration::cue::{CueSpeech, CueTime};
+use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
-use aula_stage::music::Bed;
-use aula_stage::timeline::ChapterTimeline;
 use cached_dag::{Error, TooLarge};
 use futures_util::future::FutureExt;
 use serde_json::Value;
 
 use crate::Files;
 use crate::chapters::Failed;
-use crate::checking::{ChapterToSave, SavedChapter, StoredVoice, mix_memory, mixed, no_music};
+use crate::checking::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
 use crate::draw::{PICTURES_MEMORY, Pictures, Scene, clip_memory, pictures};
 use crate::export_cloud::Folder;
 use crate::ffmpeg::Stop;
@@ -91,7 +89,7 @@ macro_rules! nodes {
     };
 }
 
-/// Runs a node: `run!(runner, place, Mix { … })?` is the output of `Mix`. The output of another node is a defect of aula.
+/// Runs a node: `run!(runner, place, Speak { … })?` is the output of `Speak`. The output of another node is a defect of aula.
 macro_rules! run {
     ($runner:expr, $place:expr, $node:ident $inputs:tt) => {
         $runner.run($place, $crate::nodes::VideoNode::$node $inputs).await.map(|output| match output {
@@ -121,14 +119,6 @@ nodes! {
     StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize } -> Vec<CueTime>,
     /// Draws a contact sheet and its pictures into the folder `out`.
     Sheet { scene: Arc<Scene>, out: String, page: Sheet, guides: bool } -> (),
-    /// Mixes the final sound of the chapter `index` of `count`.
-    Mix {
-        bed: Option<Arc<Bed>>,
-        chapter: ChapterTimeline,
-        speech: Arc<Vec<CueSpeech>>,
-        index: usize,
-        count: usize,
-    } -> Vec<f32>,
     /// Reads the final sound of `chapter` from the files that a build saved.
     SavedSound { folder: Folder, times: Arc<VideoTimes>, chapter: usize } -> Vec<f32>,
     /// Makes the final sound of a chapter, and writes its saved files.
@@ -208,9 +198,7 @@ impl cached_dag::Node for VideoNode {
             }
             Self::ReadScript { .. } | Self::Time { .. } => "a check",
             Self::Probe { .. } | Self::Render { .. } => "the video of a chapter",
-            Self::Save { .. } | Self::Mix { .. } | Self::SavedSound { .. } => {
-                "the sound of a chapter"
-            }
+            Self::Save { .. } | Self::SavedSound { .. } => "the sound of a chapter",
             Self::Sheet { .. } => "a sheet of pictures",
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => "a sentence",
         }
@@ -226,7 +214,7 @@ impl cached_dag::Node for VideoNode {
             Self::ReadScript { .. } | Self::Time { .. } => Layer::Check,
             Self::Probe { .. } | Self::Render { .. } => Layer::Render,
             Self::Save { .. } => Layer::Save,
-            Self::Mix { .. } | Self::SavedSound { .. } => Layer::Mix,
+            Self::SavedSound { .. } => Layer::Mix,
             Self::Sheet { .. } => Layer::Draw,
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => Layer::Speech,
         };
@@ -252,7 +240,6 @@ impl cached_dag::Node for VideoNode {
             | Self::Measure { .. }
             | Self::StoredTimes { .. } => SENTENCE_MEMORY,
             Self::Sheet { .. } => PICTURES_MEMORY,
-            Self::Mix { chapter, .. } => mix_memory(chapter.samples as u32),
             Self::SavedSound { times, chapter, .. } => mix_memory(times.chapters[*chapter].samples),
             Self::Save { chapter } => mix_memory(chapter.samples_to_mix()),
             Self::Probe { .. } => PROBE_MEMORY,
@@ -272,7 +259,6 @@ impl cached_dag::Node for VideoNode {
             | Self::Measure { .. }
             | Self::StoredTimes { .. }
             | Self::Sheet { .. }
-            | Self::Mix { .. }
             | Self::SavedSound { .. }
             | Self::Save { .. }
             | Self::Probe { .. }
@@ -291,7 +277,6 @@ impl cached_dag::Node for VideoNode {
             | Output::Measure(_)
             | Output::StoredTimes(_)
             | Output::Sheet(())
-            | Output::Mix(_)
             | Output::SavedSound(_)
             | Output::Save(_)
             | Output::Probe(_)
@@ -310,7 +295,6 @@ impl cached_dag::Node for VideoNode {
             | Self::Measure { .. }
             | Self::StoredTimes { .. }
             | Self::Sheet { .. }
-            | Self::Mix { .. }
             | Self::SavedSound { .. }
             | Self::Save { .. }
             | Self::Probe { .. }
@@ -339,10 +323,6 @@ impl cached_dag::Node for VideoNode {
                 let stop = || context.stop.check();
                 pictures(&*context.files, sheet, |name| project.file(name), stop)?;
                 Output::Sheet(())
-            }
-            Self::Mix { bed, chapter, speech, index, count } => {
-                let sound = mixed(bed.as_deref(), chapter, speech, (*index, *count));
-                Output::Mix(sound.map_err(no_music)?)
             }
             Self::SavedSound { folder, times, chapter } => {
                 Output::SavedSound(folder.sound(&times.chapters[*chapter])?)

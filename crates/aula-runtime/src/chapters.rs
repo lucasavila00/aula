@@ -29,6 +29,8 @@ pub enum Failed {
     Problems(Vec<Diagnostic>),
     /// The text of an error that is not one of the video: an isolate that does not start, or a defect.
     Isolate(String),
+    /// Why a sentence cannot be spoken: the voice is not there, or its server gave an error.
+    Unspoken(Vec<Diagnostic>),
 }
 
 impl From<Failure> for Failed {
@@ -162,8 +164,6 @@ pub struct Checked {
     pub chapters: CheckedChapters,
     /// The drawing of each chapter of `ChaptersToCheck::draws`: none when the chapters have no times.
     pub drawn: Vec<Drawn>,
-    /// The text of the video. A chapter that did not load or is not checked has none.
-    pub text: Arc<VideoText>,
 }
 
 fn timed_parts(done: usize, count: usize) -> String {
@@ -190,7 +190,8 @@ fn passes_of(
 
 /// The check of `call`.
 ///
-/// 1. It reads the chapters at the same time. `narrator` makes the script of the video from their texts.
+/// 1. It reads the chapters at the same time. `narrator` makes the script of the video from their texts. With no error in
+///    the texts, `known` gets the two.
 /// 2. With no error in the texts, it runs each chapter in order with no clock. At the same time, `narrator` gives the times of
 ///    the cues of the chapters to draw.
 /// 3. With no error in the video, it draws those chapters.
@@ -198,6 +199,7 @@ pub async fn checked(
     steps: &Steps,
     narrator: &Narrator,
     call: ChaptersToCheck,
+    known: impl FnOnce(&Arc<VideoText>, &Script),
 ) -> Result<Checked, Failed> {
     let ChaptersToCheck { mut text, count, chapters, draws, keeps, failed } = call;
     let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
@@ -224,6 +226,7 @@ pub async fn checked(
     let mut drawn = Vec::new();
     let mut timed = false;
     if !passes.iter().any(of_texts) {
+        known(&text, &script);
         let cues = |&chapter: &u32| script.cues.get(chapter as usize).into_iter().flatten();
         let all: Vec<_> = draws.iter().flat_map(cues).collect();
         let done = |done| steps.say(|| timed_parts(done, all.len()));
@@ -273,7 +276,7 @@ pub async fn checked(
     }
     passes.extend(unread);
     passes.sort_by_key(|one| one.chapter);
-    Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn, text })
+    Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn })
 }
 
 /// The aula-cloud install that the hosted files of the open project come from: the server that builds, or the `cloud` of

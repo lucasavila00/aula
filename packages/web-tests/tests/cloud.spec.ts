@@ -1044,7 +1044,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · check \\d+ s · speak \\d+ s · save \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1065,7 +1065,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toMatch(/\) at check\n/);
+    expect(broken).toMatch(/\) at build\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain("/videos/");
     expect(broken).toContain(`\n    draft page: ${ORG}/projects/finance/drafts/broken`);
@@ -1120,7 +1120,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toMatch(/\) at speak\n/);
+    expect(mute).toMatch(/\) at build\n/);
     expect(mute).toMatch(
       /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
     );
@@ -1132,7 +1132,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The command refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
-    expect(portuguese).toMatch(/\) at check\n/);
+    expect(portuguese).toMatch(/\) at build\n/);
     const noVersion = await listed("finance", "no-version");
     const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
@@ -1165,7 +1165,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const html = await writerHtml(session, "/acme/runs");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"check"');
+    expect(html).toContain('"step":"build"');
   });
 
   await step(
@@ -1643,7 +1643,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // version its rows.
     await local.run(
       `CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
-       CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()`,
+       CREATE TRIGGER broken BEFORE INSERT ON versions FOR EACH ROW EXECUTE FUNCTION broken()`,
     );
     const draftPage = `${ORG}/projects/onboarding/drafts/first-week`;
     await page.goto(draftPage);
@@ -1864,6 +1864,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Activity",
       "People",
       "Narration URLs",
+      "Runs",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -2351,7 +2352,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^check failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps.getByRole("button", { name: /^build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
     await steps.getByRole("button", { name: /^npm ci passed/ }).click();
@@ -2477,8 +2478,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a retry by the MCP tool or the web app is refused while a newer run builds the commit", async () => {
     const carol = commits["carol/columns"] ?? "";
-    // A retry of a commit whose newest build is not ended is refused, and its pages have no
-    // Retry. A request with no session goes to the sign-in page.
+    // A retry of a build whose newest run is not ended is refused, and its pages have no Retry. A request with no
+    // session goes to the sign-in page. Only a build with no site takes a new run, so this one has none until the
+    // end of the step.
+    const [passed] = await local.rows(`SELECT site FROM builds WHERE "commit" = '${carol}'`);
+    await local.run(`UPDATE builds SET site = NULL WHERE "commit" = '${carol}'`);
     await local.run(
       `INSERT INTO runs (task, asked_by, platform, state, created_at)
        SELECT id, '${await personId("alice@example.com")}', 'web', 'running', now() FROM tasks WHERE key = '${financeId}@${carol}'`,
@@ -2496,7 +2500,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}${await runPageOf(carol, 2)}`);
     await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toHaveCount(0);
-    // The page of the commit loads again while the build runs, also when an older build passed.
+    // The page of the commit has the run that is not ended.
     await page.goto(`${ORG}/projects/finance/commit/${carol}`);
     const build = page.getByRole("region", { name: /^Build \d+$/ });
     const retryOfCommit = build.getByRole("button", { name: /^Retry build \d+$/ });
@@ -2510,7 +2514,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${ORG}/projects/finance/commit/${carol}`);
     await expect(retryOfCommit).toBeEnabled();
     await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'runStopped'");
-    await local.run(`DELETE FROM runs WHERE id = ${String(third)}`);
+    await local.run(
+      `DELETE FROM runs WHERE id = ${String(third)};
+       UPDATE builds SET site = '${String(passed?.["site"])}' WHERE "commit" = '${carol}'`,
+    );
   });
 
   await step("the volume, the captions and the speed of a viewer stay in another build of the video", async () => {
@@ -2994,7 +3001,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // its props (`resolve` of aula-inertia) refuses them.
     await page.route(ORG, async (route) => {
       const answer = await route.fetch();
-      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Build"');
+      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Run"');
       await route.fulfill({ response: answer, body });
     });
     await page.goto(ORG);
@@ -3002,7 +3009,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const crash = page.getByRole("alert");
     await expect(crash).toContainText("The app stopped because of an error.");
     const message = (await crash.locator(".message").textContent()) ?? "";
-    expect(message).toMatch(/^the page Build got props that are not of its type: /);
+    expect(message).toMatch(/^the page Run got props that are not of its type: /);
     await crash.getByRole("button", { name: "Copy a bug report" }).click();
     await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
     const report = await page.evaluate(() => navigator.clipboard.readText());
@@ -3184,11 +3191,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}${await runPageOf(gitOk(work, "rev-parse", "HEAD"), 1)}`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^check running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^build running/ })).toBeVisible();
     await expect(page.getByRole("status")).toHaveText(/^Running/);
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^save passed/ }).click();
+    await steps.getByRole("button", { name: /^build passed/ }).click();
     await expect(steps).toContainText(/built \d+ videos?/);
     await page.goto(`${ORG}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
@@ -3882,7 +3889,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           await local.rows(`SELECT state FROM runs WHERE id = ${String(await runOf(financeId, refusedCommit, 1))}`)
         )[0]?.["state"],
       ).toBe("refused");
-      // The build page, the draft page and the commit page show the state and the message.
+      // The page of the run, the draft page and the commit page show the state and the message.
       expect(await writerHtml(session, await runPageOf(refusedCommit, 1))).toContain('"state":"refused"');
       await page.goto(`${ORG}/projects/finance/drafts/limits/refused`);
       await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(

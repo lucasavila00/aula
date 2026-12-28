@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, fs, thread};
 
-use aula_command::{BuildStep, Line, read};
+use aula_command::{Line, read};
 use aula_media::float_wav;
 
 use crate::times::Times;
@@ -84,9 +84,6 @@ impl Host for InMemory {
     fn stdin(&mut self) -> io::Result<String> {
         Ok(String::new())
     }
-    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
-        Ok(())
-    }
     fn files(&self) -> Arc<dyn Files> {
         Arc::new(Disk { umask: 0o022 })
     }
@@ -94,7 +91,7 @@ impl Host for InMemory {
         Arc::new(|_| Ok(()))
     }
     fn ffmpeg(&self) -> io::Result<Command> {
-        Err(io::ErrorKind::PermissionDenied.into())
+        Ok(Command::new("ffmpeg"))
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         // The types of the project are not of this test.
@@ -184,10 +181,19 @@ fn each_start_order_gives_the_same_files_and_texts() {
     // With one place, the number of an order gives the same order in each run of the test.
     let kept = Arc::new(Kept::new(1, 16 << 30));
     let url = speech_server();
-    let args = ["build-cloud", &out.to_string_lossy(), "--speech-server", &url, "--language", "en"];
-    let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };
+    let command = |args: &[&str]| {
+        let args = [args, &["--speech-server", &url]].concat();
+        let Ok(Line::Run(command)) = read(&args.into_iter().map(str::to_owned).collect::<Vec<_>>())
+        else {
+            panic!("a command")
+        };
+        command
+    };
+    let build = command(&["build-cloud", &out.to_string_lossy(), "--language", "en"]);
+    let mp4 = out.join("one.mp4");
+    let export = command(&["export", &mp4.to_string_lossy(), "--video", "one", "--fps", "30"]);
 
-    let build = |seed| {
+    let run = |command: &aula_command::Command, seed| {
         // Each build predicts the times again.
         *kept.times.lock().expect("no panic") = Times::default();
         kept.queue.shuffle(seed);
@@ -213,7 +219,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
             kept: Arc::clone(&kept),
             stop: RunStop::default(),
         };
-        let ran = program.run(&command, host);
+        let ran = program.run(command, host);
         assert_eq!(ran, Ok(0), "{}{}", stdout.take(), stderr.take());
         let files = files_in(&out);
         fs::remove_dir_all(&out).expect("the files of the build");
@@ -223,7 +229,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
         (text, files)
     };
     // The order of the commands. This build also saves the speech for the next ones.
-    let (text, files) = build(0);
+    let (text, files) = run(&build, 0);
     assert_eq!(
         text.len(),
         10,
@@ -231,10 +237,15 @@ fn each_start_order_gives_the_same_files_and_texts() {
     );
     assert!(files.len() > 10, "{:?}", files.keys());
     for seed in 1..=ORDERS {
-        let (other_text, other_files) = build(seed);
+        let (other_text, other_files) = run(&build, seed);
         assert_eq!(other_text, text, "the order {seed}");
         assert!(files.keys().eq(other_files.keys()), "the order {seed}");
         let changed = files.iter().find(|(name, bytes)| other_files[*name] != **bytes);
         assert!(changed.is_none(), "the order {seed}: {:?}", changed.map(|(name, _)| name));
+    }
+    let (_, file) = run(&export, 0);
+    assert!(file[&mp4].len() > 1000);
+    for seed in 1..=2 {
+        assert!(run(&export, seed).1 == file, "the MP4 file of the order {seed}");
     }
 }

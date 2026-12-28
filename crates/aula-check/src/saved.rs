@@ -1,5 +1,5 @@
-//! The timeline of a video from the times that a build saved ([`VideoTimes`]), for `aula export-cloud`. It is the timeline that
-//! [`captioned`](aula_narration::captions::captioned) makes of the drawn chapters in `aula export`.
+//! The timeline of a video from the times that a build saved ([`VideoTimes`]), for `aula export` and `aula export-cloud`. It is the timeline that
+//! [`captioned`](aula_narration::captions::captioned) makes of the drawn chapters.
 
 use aula_contract::{ClipKind, ClipTimes, VideoSample, VideoTimes};
 use aula_narration::captions::{Block, CaptionedVideo};
