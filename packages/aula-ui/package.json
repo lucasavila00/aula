@@ -10,6 +10,7 @@
     "./up-link": "./src/up-link.tsx",
     "./page-header": "./src/page-header.tsx",
     "./kumo": "./src/kumo.ts",
+    "./clock": "./src/clock.ts",
     "./crash": "./src/crash.ts",
     "./crash-screen": "./src/crash-screen.tsx",
     "./report": "./src/report.ts",

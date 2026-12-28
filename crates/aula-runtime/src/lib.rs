@@ -364,6 +364,7 @@ mod outside;
 mod peaks;
 mod platform;
 mod player;
+mod progress;
 mod project;
 mod run;
 mod speech_server;

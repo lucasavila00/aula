@@ -22,13 +22,13 @@ import { Fragment, type ReactElement, type Ref, type RefCallback, useRef, useSta
 import { flushSync } from "react-dom";
 
 import { type SiteListVideo, type ViewName, VIEWS } from "aula-engine";
+import { clockOf } from "aula-ui/clock";
 import { shownAt } from "../library.ts";
 import { chapterLabel, viewOf } from "../views.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
-import { clock } from "../timeline.ts";
 import { type ListPanel, TABS, type UiState } from "../ui/state.ts";
 import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
@@ -229,7 +229,7 @@ function Chapters({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "
         }}
         rows={chapters.map((chapter, at) => ({
           title: chapter.title,
-          start: clock(chapter.start),
+          start: clockOf(chapter.start),
           loading: at === busy ? shell.strings.splash.loading : null,
           control: (
             <button
@@ -281,12 +281,12 @@ function TranscriptChapter({
             <button
               type="button"
               className="at cursor-pointer self-start rounded-s border-0 bg-transparent p-0 text-left text-[13px] leading-[22px] text-kumo-subtle tabular-nums hover:text-kumo-default hover:underline"
-              aria-label={fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) })}
+              aria-label={fill(shell.strings.side.playFrom, { clock: clockOf(block.start.seconds) })}
               onClick={() => {
                 shell.playback.seek(block.start.seconds);
               }}
             >
-              {clock(block.start.seconds)}
+              {clockOf(block.start.seconds)}
             </button>
             <span className="text col-start-2">
               {block.words.map((word, k) => (

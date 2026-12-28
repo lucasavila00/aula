@@ -16,6 +16,7 @@ use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region};
 use aws_sdk_s3::error::SdkError;
 use aws_sdk_s3::primitives::ByteStream;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use sha2::{Digest as _, Sha256};
 use url::Url;
 
@@ -125,6 +126,11 @@ impl Bucket {
         let hash = file_name(&bytes);
         self.put(&format!("{folder}/{hash}"), bytes.into()).await?;
         Ok(hash)
+    }
+
+    /// The JSON file `<folder>/<hash>` of [`Bucket::keep`], which must be there.
+    pub async fn kept<T: DeserializeOwned>(&self, folder: &str, hash: &str) -> Result<T, Failure> {
+        Ok(serde_json::from_str(&self.text(&format!("{folder}/{hash}")).await?)?)
     }
 
     /// Writes the file at `path` as the object `key`, as a stream.

@@ -58,6 +58,7 @@ use crate::isolates::{ISOLATE_MEMORY, Stepped};
 use crate::load::{FullGraph, Modules};
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
+use crate::progress::{ProgressLine, Reader};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
 use crate::voice::Narrator;
@@ -701,7 +702,7 @@ fn tell(first: &First, line: String, working: bool) {
     first.tell(move |scope| {
         let state = State::of(scope);
         // A terminal that is closed does not stop the command.
-        let _ = if working { state.working(&line) } else { state.show(Some(&line)) };
+        let _ = state.show(&line, working);
     });
 }
 
@@ -732,7 +733,7 @@ fn text_of(lines: &[String]) -> String {
 
 /// Writes what the code of the chapters wrote, then `text`, in place of the line of the progress.
 fn say(state: &mut State, printed: Vec<Printed>, text: &str, message: bool) -> Result<(), Failure> {
-    state.show(None)?;
+    state.clear()?;
     for Printed { message, text } in printed {
         state.say(&text, message)?;
     }
@@ -752,9 +753,13 @@ fn made(
     let failed = |failure: Failure| failure.message;
     let cwd = State::of(scope).host.env().cwd;
     let mut cloud = None;
+    let state = State::of(scope);
+    state.progress = ProgressLine::new(match command.name {
+        CommandName::BuildCloud => Reader::Server,
+        _ if state.host.env().terminal => Reader::Terminal,
+        _ => Reader::Nobody,
+    });
     if command.name == CommandName::BuildCloud {
-        let state = State::of(scope);
-        state.for_server();
         let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
         match Out::new(state, &out, folder) {
             Ok(out) => cloud = Some(out),
@@ -762,7 +767,7 @@ fn made(
         }
     }
     let exports = load(scope, entry)?;
-    State::of(scope).show(Some("loading the project")).map_err(failed)?;
+    State::of(scope).show("loading the project", false).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command, None).map_err(failed)? {
         let ended = match cloud {
             Some(out) => {
@@ -772,8 +777,8 @@ fn made(
         };
         return Ok((ended, vec![]));
     }
-    State::of(scope).show(Some("checking the types")).map_err(failed)?;
-    State::of(scope).show(Some("loading the videos")).map_err(failed)?;
+    State::of(scope).show("checking the types", false).map_err(failed)?;
+    State::of(scope).show("loading the videos", false).map_err(failed)?;
     let steps = serve(scope, exports)?;
     let checking = Checking::new(scope, steps).map_err(failed)?;
     let command = command.clone();
