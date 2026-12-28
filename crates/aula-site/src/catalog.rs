@@ -172,10 +172,23 @@ fn unknown(id: &str) -> Diagnostic {
     ))
 }
 
+/// Why the voice `id` cannot speak a video in `language`: aula does not have it (`voice-unknown`), or it speaks another
+/// language (`voice-language`). A voice that is not of aula gives no error: only a speech server knows its voices.
+pub fn voice_problem(id: &str, language: NarrationLanguage) -> Option<Diagnostic> {
+    if !of_aula(id) && is_voice_id(id) {
+        return None;
+    }
+    let Some(voice) = voice(id) else { return Some(unknown(id)) };
+    let tag = language.tag();
+    (!speaks(voice.locale, language)).then(|| {
+        Diagnostic::error(format!("\"{id}\" cannot speak a {tag} video"))
+            .code("voice-language")
+            .hint(format!("give a voice of {tag}, for example {}", default_voice(language)))
+    })
+}
+
 /// The errors of the voices of a video in `language`, at `place`, that of the video in `aula.json`: `narrator` is not one of
-/// `prebuilt_voices` (`narrator-not-prebuilt`), each id `aula/<speaker>` that aula does not have, or that is not an id
-/// (`voice-unknown`), and each voice of aula that speaks another language (`voice-language`). Any other voice gives no error:
-/// only a speech server knows its voices.
+/// `prebuilt_voices` (`narrator-not-prebuilt`), and the error of each voice ([`voice_problem`]).
 pub fn voice_problems(
     narrator: &str,
     prebuilt_voices: Option<&[String]>,
@@ -191,18 +204,8 @@ pub fn voice_problems(
     }
     let mut seen = HashSet::new();
     let all = std::iter::once(narrator).chain(prebuilt.iter().map(String::as_str));
-    let own = |id: &&str| of_aula(id) || !is_voice_id(id);
-    for id in all.filter(own).filter(|id| seen.insert(*id)) {
-        let mut problem = match voice(id) {
-            None => unknown(id),
-            Some(voice) if !speaks(voice.locale, language) => {
-                let tag = language.tag();
-                Diagnostic::error(format!("\"{id}\" cannot speak a {tag} video"))
-                    .code("voice-language")
-                    .hint(format!("give a voice of {tag}, for example {}", default_voice(language)))
-            }
-            Some(_) => continue,
-        };
+    for id in all.filter(|id| seen.insert(*id)) {
+        let Some(mut problem) = voice_problem(id, language) else { continue };
         let field = if id == narrator { "narrator" } else { "prebuiltVoices" };
         problem.message = format!("theme.narration.{field}: {}", problem.message);
         problems.push(problem);

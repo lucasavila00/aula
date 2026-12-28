@@ -8,7 +8,7 @@ import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
 import { outputOf } from "./output-of.ts";
-import { aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
+import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -75,7 +75,12 @@ async function building() {
   return {
     at,
     export: (...options: string[]) =>
-      aula(["export", at("exported/a.mp4"), ...options], { cwd, out: at("exported"), input: "", env }),
+      aula(["export", at("exported/a.mp4"), "--video", SHORT, ...options], {
+        cwd,
+        out: at("exported"),
+        input: "",
+        env,
+      }),
     /** Builds the site of the project, and writes what its page plays in the folder `video`. */
     save: async (...options: string[]): Promise<PlayerVideo> => {
       const done = await aula(["build", path.join(out, "site"), ...options], {
@@ -85,7 +90,7 @@ async function building() {
         env: { ...env, ...NO_PROGRAMS },
       });
       expect([done.code, done.stderr]).toEqual([0, ""]);
-      const page = String(done.files.get("site/index.html"));
+      const page = String(done.files.get(`site/${SHORT}/index.html`));
       const data: PageData = JSON.parse(
         /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
       );

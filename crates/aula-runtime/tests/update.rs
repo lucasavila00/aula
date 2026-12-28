@@ -53,7 +53,10 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("a file");
     for (name, text) in [
-        ("aula.json", r#"{ "entry": "./index.ts", "theme": "./index.ts", "language": "en" }"#),
+        (
+            "aula.json",
+            r#"{ "theme": "./index.ts", "language": "en", "title": "All", "playlists": [{ "id": "all", "title": "All", "videos": [{ "id": "v", "title": "V", "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": [] }] }] }"#,
+        ),
         ("index.ts", "export default {};\n"),
     ] {
         fs::write(folder.join(name), text).expect("a file");
@@ -79,7 +82,10 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
             ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
         ]);
-        let positional = vec![out.to_string_lossy().into_owned()];
+        let positional = match name {
+            CommandName::BuildCloud => vec![out.to_string_lossy().into_owned()],
+            _ => vec![],
+        };
         let command = Command { positional, ..Command::new(name) };
         (support::program(&modules).run(&command, host), output.stderr.take())
     };

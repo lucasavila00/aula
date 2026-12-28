@@ -2,14 +2,15 @@
 //! `aula export` saves the scenes and the sound in its run, and `aula export-cloud` has those that a build saved.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process;
 use std::sync::Arc;
 
 use aula_check::export::{
     ClipFile, ExportChapter, ExportOptions, VideoFormat, clip_input, export_plan, export_sync,
+    mp4_file,
 };
 use aula_check::types::SnapshotLook;
-use aula_command::Captions;
+use aula_command::{Captions, Command};
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
@@ -56,7 +57,7 @@ impl Drop for WorkFolder<'_> {
 }
 
 /// An error when no chapter of `format` ever fits in the memory of the process.
-pub fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
+fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
     let what = format!("a chapter at --resolution {}", format.height);
     let fix = format!("use a lower --resolution, {MORE}");
     let held = kept.queue.holds(&what, clip_memory(format));
@@ -66,7 +67,7 @@ pub fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
 /// The ffmpeg on the PATH.
 pub struct Ffmpeg<'a> {
     /// Gives its command, with no argument.
-    pub command: &'a dyn Fn() -> LocalBoxFuture<'a, Result<Command, Failed>>,
+    pub command: &'a dyn Fn() -> LocalBoxFuture<'a, Result<process::Command, Failed>>,
     pub stop: Arc<Stop>,
 }
 
@@ -78,7 +79,7 @@ fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
 }
 
 impl Ffmpeg<'_> {
-    async fn with(&self, args: &[&str]) -> Result<Command, Failed> {
+    async fn with(&self, args: &[&str]) -> Result<process::Command, Failed> {
         let mut command = (self.command)().await?;
         command.args(args);
         Ok(command)
@@ -99,7 +100,7 @@ impl Ffmpeg<'_> {
 
 /// Whether the clip `file` has sound. `ffmpeg` is its command with no argument. With no output file, it always ends with an
 /// error.
-pub fn heard(ffmpeg: &mut Command, stop: &Stop, file: &str) -> Result<bool, Failed> {
+pub fn heard(ffmpeg: &mut process::Command, stop: &Stop, file: &str) -> Result<bool, Failed> {
     ffmpeg.args(clip_input(file));
     let ran = started(stop.run(ffmpeg, None)?)?;
     if ran.reads() {
@@ -111,7 +112,7 @@ pub fn heard(ffmpeg: &mut Command, stop: &Stop, file: &str) -> Result<bool, Fail
 
 /// The clip `file` with its `picture`, and whether it has sound.
 pub fn probe(
-    ffmpeg: &mut Command,
+    ffmpeg: &mut process::Command,
     stop: &Stop,
     file: &str,
     picture: Option<&str>,
@@ -122,7 +123,7 @@ pub fn probe(
 
 /// Makes the video of `chapter`. `ffmpeg` has its arguments. `did` gets each frame.
 pub fn render(
-    ffmpeg: &mut Command,
+    ffmpeg: &mut process::Command,
     stop: &Stop,
     scene: &Scene,
     chapter: &ExportChapter,
@@ -152,8 +153,8 @@ pub struct Film<'a> {
 }
 
 /// The file to write.
-pub struct Mp4<'a> {
-    pub out: &'a str,
+pub struct Mp4 {
+    pub out: String,
     pub format: VideoFormat,
     pub captions: Option<Captions>,
 }
@@ -174,7 +175,22 @@ pub enum Did {
     Chapters,
 }
 
-impl Mp4<'_> {
+impl Mp4 {
+    /// The file `out` of `command`, which gives a relative path from the folder `cwd`. `height` is its height with no
+    /// `--resolution`. An error when the memory of `kept` cannot hold a chapter of it.
+    pub fn new(
+        command: &Command,
+        cwd: &str,
+        out: Option<&String>,
+        height: u32,
+        kept: &Kept,
+    ) -> Result<Self, Failed> {
+        let out = mp4_file(cwd, out.map_or("", String::as_str))?;
+        let format = VideoFormat::new(command.resolution.unwrap_or(height), command.fps);
+        holds_clip(kept, format)?;
+        Ok(Self { out, format, captions: command.captions })
+    }
+
     /// Writes the file of `film`. `did` gets the progress.
     pub async fn write(
         &self,
@@ -185,7 +201,7 @@ impl Mp4<'_> {
         runner: &Runner,
         did: &Arc<dyn Fn(Did) + Send + Sync>,
     ) -> Result<Made, Failed> {
-        let Self { out, format, captions } = *self;
+        let Self { ref out, format, captions } = *self;
         let clips =
             in_order(film.clips.into_iter().enumerate().map(async |(at, (file, picture))| {
                 let place = Place { sentence: at, ..Place::default() };

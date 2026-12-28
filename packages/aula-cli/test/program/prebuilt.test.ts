@@ -17,7 +17,7 @@ import { expect, test } from "vitest";
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { decodePng } from "../png.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
+import { SHORT, aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -82,7 +82,7 @@ async function narrating() {
       const files = new Map(
         [...done.files].flatMap(([file, bytes]) => (file.startsWith(MIX) ? [[file.slice(MIX.length), bytes]] : [])),
       );
-      const page = String(done.files.get("site/index.html"));
+      const page = String(done.files.get(`site/${SHORT}/index.html`));
       const saved = dataOf(page);
       const [mix] = Object.values(saved.videos);
       if (mix == null) throw new Error("the page names no saved video");
@@ -245,11 +245,9 @@ test(
     for (const file of ["tone.wav", "tone.png"]) {
       await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples", file), path.join(made.cwd, file));
     }
-    const index = await fs.readFile(path.join(made.cwd, "index.ts"), "utf8");
-    await fs.writeFile(
-      path.join(made.cwd, "index.ts"),
-      index.replace('import("./a-cup-shrinks.ts")', 'import("./a-cup-shrinks.ts"), () => import("./a-second-cup.ts")'),
-    );
+    const json = path.join(made.cwd, "aula.json");
+    const text = await fs.readFile(json, "utf8");
+    await fs.writeFile(json, text.replace('"a-cup-shrinks.ts"', '"a-cup-shrinks.ts","a-second-cup.ts"'));
     const site = path.join(made.out, "site");
     const copied = await made.run("build", site, "--copy-cdn", "--prebuilt");
     expect([copied.code, copied.stderr]).toEqual([0, ""]);
@@ -264,7 +262,7 @@ test(
       expect(copied.files.get(`${MIX}${copy}`)).toEqual(bytes);
       return copy;
     };
-    const mix = dataOf(String(copied.files.get("site/index.html"))).videos["one-frame-streak"];
+    const mix = dataOf(String(copied.files.get(`site/${SHORT}/index.html`))).videos["one-frame-streak"];
     const { chapters }: VideoTimes = JSON.parse(String(copied.files.get(`${MIX}${mix?.times["aula/george"] ?? ""}`)));
     expect(chapters.flatMap(({ clips }) => clips)).toMatchObject([
       { path: "tone.wav", file: await copyOf("tone.wav"), image: await copyOf("tone.png"), kind: "sound" },
@@ -299,7 +297,7 @@ test(
       ]),
     );
     expect(await wrongHashes(new Map(named))).toEqual([]);
-    const page = String(copied.files.get("site/index.html"));
+    const page = String(copied.files.get(`site/${SHORT}/index.html`));
     expect(page).not.toContain("data-aula-voice");
     expect(page).not.toContain('"live":');
     // `aula player` writes the same player, with the list of its files. It needs no project.

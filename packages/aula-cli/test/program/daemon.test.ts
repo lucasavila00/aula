@@ -121,7 +121,7 @@ test("the code of a video has one time zone and one language", LIMITS, async () 
 const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
 console.log(["here", new Date(0).getHours(), timeZone, locale].join(" "));
 `;
-  await fs.appendFile(path.join(cwd, "index.ts"), code);
+  await fs.appendFile(path.join(cwd, "theme.ts"), code);
   const env = { ...daemon.env, TZ: "America/Sao_Paulo", LC_ALL: "pt_BR.UTF-8" };
   for (const level of ["none", "process"]) {
     const { stdout } = await aula(["check", "--isolation", level], { cwd, out: daemon.at("out"), input: "", env });

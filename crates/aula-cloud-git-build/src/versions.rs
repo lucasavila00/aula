@@ -59,8 +59,7 @@ impl GitBuild {
 
     /// The site file with the hash `hash`.
     async fn site(&self, hash: &str) -> Result<SiteFile, Failure> {
-        let file = self.store.bucket.text(&format!("{SITES}/{hash}")).await?;
-        Ok(serde_json::from_str(&file)?)
+        self.store.bucket.kept(SITES, hash).await
     }
 
     /// Writes the rows of each version of git that has none, oldest first, and stops at the first one that it cannot

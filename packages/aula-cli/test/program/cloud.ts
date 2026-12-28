@@ -93,9 +93,6 @@ export async function startCloud(): Promise<Cloud> {
   return state;
 }
 
-/** The field with a link id. An aula-cloud builds only a video that has one. */
-export const LINKED = 'linkId: "3q2-7wAAECk0NTY3ODkxMg",';
-
 /** Runs `aula build-cloud` in `cwd` for the install `cloud`: its exit code, its output, `build.json` when it wrote one, and
  * its other files by their paths. With `cache`, that folder is the asset cache. `program` is that of `aula`. */
 export async function buildCloud(

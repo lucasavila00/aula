@@ -72,7 +72,7 @@ async function measure(c: StressCase, place: Place): Promise<Measured> {
     Array.from({ length: count }, () => ({ name: c.name, place })),
   );
   const start = performance.now();
-  const child = spawn(PROGRAM, ["preview", "out"], {
+  const child = spawn(PROGRAM, ["preview", "out", "--video", "stress"], {
     cwd: folder.path,
     stdio: ["ignore", "pipe", "pipe"],
     timeout: TIMEOUT_SECONDS * 1000,

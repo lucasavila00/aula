@@ -25,10 +25,7 @@ const STEPS: &str = r#"
     };
     const steps = (ids, task, first, chapters = 1) => {
         const own = {
-            list: () => right({
-                root: 'playlist', title: '', playlists: [{ id: 'all', title: '' }],
-                videos: ids.map((id) => ({ id, linkId: null, playlist: 'all', place, module: place.file, entryTheme: false, chapters, narrator: 'aula/george' })),
-            }),
+            list: () => right(ids.map((id) => ({ id, place, chapters, narrator: 'aula/george' }))),
             load: ({ videos }) => right(videos.map(() => ({
                 _tag: 'Right',
                 right: { ...loaded, names: loaded.names.slice(0, chapters + 1), ambientMotions: loaded.ambientMotions.slice(0, chapters + 1) },

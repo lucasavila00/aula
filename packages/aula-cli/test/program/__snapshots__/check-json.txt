@@ -1,6 +1,6 @@
 {
   "name": "findings",
-  "errors": 26,
+  "errors": 25,
   "warnings": 4,
   "openMoves": 1,
   "findings": [
@@ -366,11 +366,11 @@
       "video": "voice-language",
       "severity": "error",
       "code": "voice-language",
-      "message": "AulaVideo: theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
+      "message": "theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
       "location": {
-        "file": "voice-language/index.ts",
-        "line": 5,
-        "col": 16
+        "file": "aula.json",
+        "line": 87,
+        "col": 20
       },
       "stack": [],
       "hint": "give a voice of en, for example aula/george",
@@ -382,9 +382,9 @@
       "code": "font-file",
       "message": "fonts: \"bad-font/notes.ttf\" is not a font file: aula reads TTF and OTF files",
       "location": {
-        "file": "bad-font/index.ts",
-        "line": 5,
-        "col": 16
+        "file": "aula.json",
+        "line": 95,
+        "col": 20
       },
       "stack": [],
       "hint": "give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]",
@@ -393,29 +393,15 @@
     {
       "video": "bad-title",
       "severity": "error",
-      "code": "pronounce-word",
-      "message": "pronounce: the written part must be one word: \"lead pipes\"",
+      "code": "title-no-spoken",
+      "message": "the title \"…\" has no spoken words",
       "location": {
-        "file": "bad-title/index.ts",
-        "line": 8,
-        "col": 10
+        "file": "aula.json",
+        "line": 103,
+        "col": 20
       },
       "stack": [],
-      "hint": "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
-      "related": []
-    },
-    {
-      "video": "bad-title",
-      "severity": "error",
-      "code": "pronounce-empty",
-      "message": "pronounce: the reading of \"GB\" has no spoken words",
-      "location": {
-        "file": "bad-title/index.ts",
-        "line": 8,
-        "col": 10
-      },
-      "stack": [],
-      "hint": "give the words that the narrator must say: { say: \"…\" }",
+      "hint": "give the title words that the narrator can say",
       "related": []
     },
     {
@@ -424,9 +410,9 @@
       "code": "lexicon-key",
       "message": "lexicon: the key \"two words\" is not one word",
       "location": {
-        "file": "bad-lexicon/index.ts",
-        "line": 3,
-        "col": 16
+        "file": "aula.json",
+        "line": 110,
+        "col": 20
       },
       "stack": [],
       "hint": "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
@@ -436,14 +422,14 @@
       "video": "bad-lexicon",
       "severity": "error",
       "code": "thumbnail-invalid",
-      "message": "the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject",
+      "message": "the function of the thumbnail does not give a mobject",
       "location": {
         "file": "bad-lexicon/thumbnail.ts",
         "line": 4,
         "col": 16
       },
       "stack": [],
-      "hint": "write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more",
+      "hint": "give one mobject: m.VGroup(a, b) for more",
       "related": []
     }
   ],

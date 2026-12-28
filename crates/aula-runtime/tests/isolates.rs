@@ -7,14 +7,28 @@ use std::time::Duration;
 
 use crate::opened::host_in;
 use crate::steps::modules;
-use crate::support::{Output, kept as kept_of, program};
+use crate::support::{Output, TestHost, kept as kept_of, program};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Program, RunError};
+use serde_json::json;
 
-/// Checks the project `name`, whose code is `main` after that of the steps.
-fn ran(name: &str, main: &str) -> Result<(i32, Output), RunError> {
-    let modules = modules(main);
+/// The host of a run in a new project of the test `name`, with the videos `ids`.
+fn host_with(name: &str, ids: &[&str]) -> (TestHost, Output) {
     let (host, output) = host_in(name, &[]);
+    let video = |id| json!({ "id": id, "title": id, "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": ["index.ts"] });
+    let videos: Vec<_> = ids.iter().map(video).collect();
+    let playlists = json!([{ "id": "all", "title": "All", "videos": videos }]);
+    let text =
+        json!({ "theme": "theme.ts", "language": "en", "title": "All", "playlists": playlists });
+    let file = Path::new(&host.cwd).join("aula.json");
+    fs::write(file, text.to_string()).expect("the file is written");
+    (host, output)
+}
+
+/// Checks the project `name` with the videos `ids`, whose code is `main` after that of the steps.
+fn ran(name: &str, ids: &[&str], main: &str) -> Result<(i32, Output), RunError> {
+    let modules = modules(main);
+    let (host, output) = host_with(name, ids);
     program(&modules).run(&Command::new(CommandName::Check), host).map(|code| (code, output))
 }
 
@@ -37,10 +51,11 @@ fn isolates_do_the_steps_of_a_run() {
             await new Promise((done) => setTimeout(done, 5));
             return { value: id };
         });";
-    let (code, output) = ran("calls", main).expect("the run ends");
-    let output = output.stdout.take();
     let ids: Vec<String> = (0..20).map(|i| format!("v{i}")).collect();
-    assert_eq!((code, values(&output)), (1, ids.iter().map(|id| id.as_str().into()).collect()));
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let (code, output) = ran("calls", &ids, main).expect("the run ends");
+    let output = output.stdout.take();
+    assert_eq!((code, values(&output)), (1, ids.iter().map(|id| (*id).into()).collect()));
     let printed: Vec<_> = output.lines().filter_map(|line| line.strip_prefix("step ")).collect();
     assert_eq!(printed, ids);
 }
@@ -58,9 +73,11 @@ fn an_isolate_that_ended_gets_a_new_one() {
             if (at === 1) throw new Error('error[step]: ' + JSON.stringify(value));
             return { value, last: at === 2 };
         });";
-    let (_, output) = ran("ended", main).expect("the run ends");
+    let ids: Vec<String> = (0..12).map(|i| format!("v{i}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let (_, output) = ran("ended", &ids, main).expect("the run ends");
     let values = values(&output.stdout.take());
-    assert_eq!(values, vec![serde_json::json!({ "ended": false }); 12]);
+    assert_eq!(values, vec![json!({ "ended": false }); 12]);
 }
 
 #[test]
@@ -70,7 +87,7 @@ fn a_program_with_no_steps_is_an_error_of_the_run() {
         ("export const serve = () => 1;", "serve gave no function"),
         ("", "the program exports no function serve"),
     ] {
-        let Err(RunError::Code(error)) = ran("start", main) else { panic!("no error") };
+        let Err(RunError::Code(error)) = ran("start", &["v"], main) else { panic!("no error") };
         assert_eq!(error.lines().next(), Some(expected));
     }
 }
@@ -83,7 +100,7 @@ fn a_full_heap_ends_all_the_isolates() {
         const all = [];
         for (;;) all.push({ all });
     });";
-    let ran = ran("full", main);
+    let ran = ran("full", &["endless", "full"], main);
     assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
 }
 
@@ -99,7 +116,7 @@ const GLOBALS: &str = "AggregateError Array ArrayBuffer BigInt BigInt64Array Big
 #[test]
 fn an_isolate_has_only_the_functions_of_the_project() {
     let main = "export const serve = async (declared, host) => {
-            const names = (await host.project.load()).default;
+            const names = (await host.project.load()).default['index.ts'].default;
             const all = () => [Object.getOwnPropertyNames(host), Object.getOwnPropertyNames(host.project), names()]
                 .map((names) => names.sort().join(' '));
             const list = () => left(JSON.stringify(all()));
@@ -107,13 +124,13 @@ fn an_isolate_has_only_the_functions_of_the_project() {
         };";
     for first in ["{}", "{ list }"] {
         let modules = modules(&main.replace("FIRST", first));
-        let (host, output) = host_in("functions", &[]);
+        let (host, output) = host_with("functions", &["other"]);
         let index = "export default () => Object.getOwnPropertyNames(globalThis);\n";
         fs::write(Path::new(&host.cwd).join("index.ts"), index).expect("the file is written");
         let ran = program(&modules).run(&Command::new(CommandName::Check), host);
         ran.expect("the run ends");
         let output = output.stdout.take() + &output.stderr.take();
-        let expected = serde_json::json!([[
+        let expected = json!([[
             "highlight project wasm",
             "exists load mediaSize name place readMedia",
             GLOBALS,
@@ -130,7 +147,7 @@ fn a_step_with_no_end_ends_its_run() {
     let ran = |main: &str| {
         let modules = modules(main);
         let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
-        let (host, output) = host_in("step", &[]);
+        let (host, output) = host_with("step", &["v"]);
         program.run(&Command::new(CommandName::Check), host).map(|_| values(&output.stdout.take()))
     };
     let chapter = "export const serve = () => steps(['v'], () => { for (;;); });";
@@ -151,7 +168,7 @@ fn with_little_free_memory_one_isolate_does_all_the_steps() {
             return { value: ++count };
         });",
     );
-    let (host, output) = host_in("memory", &[]);
+    let (host, output) = host_with("memory", &["a", "b", "c", "d"]);
     let program = Program { kept: kept_of(4, 700 << 20), ..program(&modules) };
     assert_eq!(program.run(&Command::new(CommandName::Check), host), Ok(1));
     let mut counts = values(&output.stdout.take());

@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
 import { EXPIRED, SECRET, startCloud } from "./cloud.ts";
-import { aula, cachesWith, projectIn, said, temporary } from "./run.ts";
+import { SHORT, aula, cachesWith, projectIn, said, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -35,7 +35,7 @@ async function speaking(voice: string) {
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     export: (url: string | null | undefined, ...args: string[]) =>
-      run(["export", path.join(out, "a.mp4"), "--fps", "30", ...args], url),
+      run(["export", path.join(out, "a.mp4"), "--video", SHORT, "--fps", "30", ...args], url),
     [Symbol.asyncDispose]: async () => {
       await server[Symbol.asyncDispose]();
       await temp[Symbol.asyncDispose]();
@@ -52,7 +52,7 @@ test(
     await using made = await speaking(SERVER_VOICE);
     const built = await made.build(made.url);
     expect([built.code, built.stderr]).toEqual([0, ""]);
-    expect(String(built.files.get("site/index.html"))).toContain('"name":"Maeve"');
+    expect(String(built.files.get(`site/${SHORT}/index.html`))).toContain('"name":"Maeve"');
     const [list, ...sentences] = built.asked;
     expect(list).toBe(LIST);
     expect(sentences).toHaveLength(4);
@@ -139,10 +139,12 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     fix: ask for a new URL, then run the command again
     exit 1
 
+    project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
+    project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: HTTP 404
     fix: ask for a new URL, then run the command again
     exit 1
@@ -151,6 +153,7 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     fix: give the whole URL of the speech server, with http:// or https://
     exit 1
 
+    project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: error sending request for url (<server>/…/voices): client error (Connect): tcp connect error: Connection refused (os error 111)
     fix: correct the speech server, or ask the person who runs it, then run the command again
     exit 1
