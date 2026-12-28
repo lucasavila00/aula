@@ -278,6 +278,27 @@ test("a video with no chapters and no thumbnail yet", { tags: ["program"], timeo
   expect(grouped([...all].filter(([name]) => name.startsWith("draft")))).toMatchSnapshot();
 });
 
+test(
+  "the forms of a command with a missing thumbnail and chapter",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using edited = await project();
+    await edited.edit({ "draft/thumbnail.ts": null, "draft/two.ts": null });
+    const out = edited.at("out");
+    const texts: string[] = [];
+    for (const args of [
+      ["check", "--video", "draft", "--json"],
+      ["timeline", "--video", "draft", "2"],
+      ["preview", out, "--video", "draft", "2"],
+      // The place of a line in a chapter, and a chapter with the thumbnail.
+      ["check", "--video", "draft", "1:9"],
+      ["preview", out, "--video", "draft", "1", "thumbnail"],
+    ])
+      texts.push(said(await aula(args, { cwd: edited.cwd, out, input: "", env: NO_PROGRAMS })));
+    expect(texts.join("\n")).toMatchSnapshot();
+  },
+);
+
 test("draw stops for a file that its code imports", { tags: ["program"], timeout: 10_000 }, async () => {
   await using edited = await project();
   await edited.edit({ "draft/two.ts": null, "kit/side.ts": TYPE_ERROR });

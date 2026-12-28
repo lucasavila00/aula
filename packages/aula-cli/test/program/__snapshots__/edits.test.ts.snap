@@ -1575,6 +1575,68 @@ exit 1
 "
 `;
 
+exports[`the forms of a command with a missing thumbnail and chapter 1`] = `
+"{
+  "name": "project",
+  "errors": 2,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "bad-module",
+      "message": "playlists[1].videos[0].thumbnail: \\"draft/thumbnail.ts\\" does not exist",
+      "location": {
+        "file": "aula.json",
+        "line": 29,
+        "col": 24
+      },
+      "stack": [],
+      "hint": "create the module, or correct the path",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "bad-module",
+      "message": "playlists[1].videos[0].chapters[1]: \\"draft/two.ts\\" does not exist",
+      "location": {
+        "file": "aula.json",
+        "line": 30,
+        "col": 40
+      },
+      "stack": [],
+      "hint": "create the module, or correct the path",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+exit 1
+
+aula.json
+  30:40 error[bad-module]: playlists[1].videos[0].chapters[1]: "draft/two.ts" does not exist
+        fix: create the module, or correct the path
+exit 1
+
+aula.json
+  30:40 error[bad-module]: playlists[1].videos[0].chapters[1]: "draft/two.ts" does not exist
+        fix: create the module, or correct the path
+exit 1
+
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft: 0 errors, 1 warning, 0 open moves, 0 notes
+project: 1 video, 0 errors, 1 warning, 0 open moves, 0 notes
+next: aula timeline --video draft
+exit 0
+
+aula.json
+  29:24 error[bad-module]: playlists[1].videos[0].thumbnail: "draft/thumbnail.ts" does not exist
+        fix: create the module, or correct the path
+exit 1
+"
+`;
+
 exports[`the picture of a thumbnail is cut short 1`] = `
 "[draft: preview thumbnail, draft: preview]
 draft/thumbnail.ts
