@@ -135,7 +135,7 @@ Docker starts the database in a box.	dˈɒkə stˈɑːts ðə dˈeɪtəbˌeɪs �
 Kubernetes moves the work to another machine.	kˌuːbənˈɛtiːz mˈuːvz ðə wˈɜːk tu ənˈʌðə məʃˈiːn.	
 Postgres stores the rows, and Redis keeps the hot ones.	pˈəʊstɡɹɛs stˈɔːz ðə ɹˈəʊz, ənd ɹˈɛdɪs kˈiːps ðə hˈɒt wˈʌnz.	
 SQLite is one file with a whole database in it.	ˌɛskjˌuːˈɛlaɪt ɪz wˈʌn fˈaɪl wɪð ə hˈəʊl dˈeɪtəbˌeɪs ɪn ɪt.	
-MySQL and PostgreSQL both speak SQL.	mˌaɪˌɛskjˌuːˈɛl ənd pˌəʊstɡɹɛskjˌuːˈɛl bˈəʊθ spˈiːk ˌɛskjˌuːˈɛl.	
+MySQL and PostgreSQL both speak SQL.	mˌaɪˌɛskjˌuːˈɛl ənd pˌəʊstɡɹɛskjˌuːˈɛl bˈəʊθ spˈiːk ˌɛskjˌuːˈɛl.	unsure both bˈəʊθ
 GraphQL asks for the fields by name.	ɡɹˌæfkjˌuːˈɛl ˈɑːsks fə ðə fˈiːldz baɪ nˈeɪm.	
 PyTorch computes the gradients for us.	pˈaɪtɔːʧ kəmpjˈuːts ðə ɡɹˈeɪdiənts fə ʌs.	
 NumPy adds the two arrays in one step.	nˈʌmpaɪ ˈædz ðə tˈuː əɹˈeɪz ɪn wˈʌn stˈɛp.	
@@ -179,7 +179,7 @@ Nobody reads the log until it breaks.	nˈəʊbədi ɹˈiːdz ðə lˈɒɡ ʌntˈ
 Our data has two holes in it.	aʊə dˈeɪtə hˈæz tˈuː hˈəʊlz ɪn ɪt.	
 The tilde points to your home folder.	ðə tˈɪldə pˈɔɪnts tə jɔː hˈəʊm fˈəʊldə.	
 The rhythm of the voice follows the commas.	ðə ɹˈɪðəm əv ðə vˈɔɪs fˈɒləʊz ðə kˈɒməz.	
-Two threads read the same buffer.	tˈuː θɹˈɛdz ɹˈiːd ðə sˈeɪm bˈʌfə.	unsure read ɹˈiːd
+Two threads read the same buffer.	tˈuː θɹˈɛdz ɹˈiːd ðə sˈeɪm bˈʌfə.	
 The script read the wrong file last night.	ðə skɹˈɪpt ɹˈɛd ðə ɹˈɒŋ fˈaɪl lˈɑːst nˈaɪt.	
 The cache holds the last ten answers.	ðə kˈæʃ hˈəʊldz ðə lˈɑːst tˈɛn ˈɑːnsəz.	
 A semaphore lets two workers in.	ə sˈɛməfˌɔː lˈɛts tˈuː wˈɜːkəz ɪn.	
@@ -187,7 +187,7 @@ The daemon wakes up each minute.	ðə dˈiːmən wˈeɪks ˈʌp ˈiːʧ mˈɪnɪ
 The hash of the file is in the manifest.	ðə hˈæʃ əv ðə fˈaɪl ɪz ɪn ðə mˈænɪfɛst.	
 Emacs opens the same file with other colours.	ˈiːmæks ˈəʊpənz ðə sˈeɪm fˈaɪl wɪð ˈʌðə kˈʌləz.	
 The Raspberry Pi in the kitchen runs Debian.	ðə ɹˈɑːzbəɹi pˈaɪ ɪn ðə kˈɪʧən ɹˈʌnz dˈɛbiən.	
-Ubuntu ships a new kernel in April.	ʊbˈʊntuː ʃˈɪps ə njˈuː kˈɜːnəl ɪn ˈeɪpɹəl.	unsure ships ʃˈɪps
+Ubuntu ships a new kernel in April.	ʊbˈʊntuː ʃˈɪps ə njˈuː kˈɜːnəl ɪn ˈeɪpɹəl.	
 The MP4 plays in every browser.	ði ˌɛmpˈiː fˈɔː plˈeɪz ɪn ˈɛvəɹi bɹˈaʊzə.	
 Export it as an MP3 for the radio.	ɪkspˈɔːt ɪt əz ən ˌɛmpˈiː θɹˈiː fə ðə ɹˈeɪdɪˌəʊ.	
 A 4K screen has four times the pixels.	ə fˈɔː kˈeɪ skɹˈiːn hˈæz fˈɔː tˈaɪmz ðə pˈɪksəlz.	
@@ -225,7 +225,7 @@ Please close the door.	plˈiːz klˈəʊz ðə dˈɔː.
 The shop is close to the station.	ðə ʃˈɒp ɪz klˈəʊs tə ðə stˈeɪʃən.	
 The bass is too loud in this mix.	ðə bˈeɪs ɪz tˈuː lˈaʊd ɪn ðˈɪs mˈɪks.	
 He caught a bass in the river.	hi kˈɔːt ə bˈæs ɪn ðə ɹˈɪvə.	
-Take a bow, you earned it.	tˈeɪk ə bˈəʊ, ju ˈɜːnd ɪt.	
+Take a bow, you earned it.	tˈeɪk ə bˈaʊ, ju ˈɜːnd ɪt.	
 The archer drew his bow.	ði ˈɑːʧə dɹˈuː hɪz bˈəʊ.	
 They had a row about money.	ðeɪ hˈæd ə ɹˈaʊ əbˈaʊt mˈʌni.	
 Each row of the table is one customer.	ˈiːʧ ɹˈəʊ əv ðə tˈeɪbəl ɪz wˈʌn kˈʌstəmə.	
@@ -491,7 +491,7 @@ My coat is in locker I near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə aɪ nˈɪə
 My coat is in locker I	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ	
 Barrel I holds more water.	bˈæɹəl ˈaɪ hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel I	bˈæɹəl ˈaɪ	
-Trail I goes through the forest.	tɹˈeɪl aɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+Trail I goes through the forest.	tɹˈeɪl aɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure I aɪ
 We walked along trail I	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈaɪ	
 We met at kiosk I this morning.	wi mˈɛt ət kˈiːɒsk aɪ ðˈɪs mˈɔːnɪŋ.	
 Kiosk I	kˈiːɒsk ˈaɪ	
@@ -559,7 +559,7 @@ The books on shelf M are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛm ɑː ˈəʊld.
 Shelf M	ʃˈɛlf ˈɛm	
 Put the cups on tray M now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm nˈaʊ.	
 Put the cups on tray M	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm	
-The train leaves from platform M at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛm ət nˈuːn.	
+The train leaves from platform M at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛm ət nˈuːn.	unsure at ət
 Platform M	plˈætfˌɔːm ˈɛm	
 Lane M was slower today.	lˈeɪn ˈɛm wəz slˈəʊə tədˈeɪ.	
 We drove in lane M	wi dɹˈəʊv ɪn lˈeɪn ˈɛm	
@@ -591,7 +591,7 @@ My coat is in locker N near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn nˈɪ
 My coat is in locker N	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn	
 Barrel N holds more water.	bˈæɹəl ˈɛn hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel N	bˈæɹəl ˈɛn	
-Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure goes ɡˈəʊz
+Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
 We walked along trail N	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛn	
 We met at kiosk N this morning.	wi mˈɛt ət kˈiːɒsk ˈɛn ðˈɪs mˈɔːnɪŋ.	
 Kiosk N	kˈiːɒsk ˈɛn	
@@ -1089,7 +1089,7 @@ It is a 'quoted' word, not the 'end of "it"'.	ɪt ɪz ə "kwˈəʊtɪd" wˈɜːd
 Wait... what? Yes -- that is it--really.	wˈeɪt… wˈɒt? jˈɛs — ðˈæt ɪz ɪt — ɹˈɪəli.	
 Mr. Smith and Mrs. Jones met Ms. Lee. (Mr. Brown was late.)	mˈɪstə smˈɪθ ənd mˈɪsɪz ʤˈəʊnz mˈɛt mˈɪz lˈiː. (mˈɪstə bɹˈaʊn wəz lˈeɪt.)	
 The range is 10–20, or 10 – 20, or 10 - 20.	ðə ɹˈeɪnʤ ɪz tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti.	
-A - - b --- c ---- d.	ˈeɪ — ˈaɪ-pbˈiː —sˈiː — dˈiː.	unsure c sˈiː
+A - - b --- c ---- d.	ˈeɪ — p-pbˈiː —sˈiː — dˈiː.	
 He said "Stop!" Then he left. "Why?" she asked. e.g. this one.	hi sˈɛd "stˈɒp!" ðˈɛn hi lˈɛft. "wˈaɪ?" ʃi ˈɑːskt. fə ɪɡzˈɑːmpəl ðˈɪs wˈʌn.	
 “Curly quotes,” he said, “are common.”	“kˈɜːli kwˈəʊts,” hi sˈɛd, “ɑː kˈɒmən.”	
 A soft­hyphen and a zero​width space.	ə sˈɒfθˌaɪfən ənd ə zˈɪəɹəʊɪdθ spˈeɪs.	new softhyphen sˈɒfθˌaɪfən|new zerowidth zˈɪəɹəʊɪdθ
@@ -1097,12 +1097,12 @@ Café, naïve, über, façade, jalapeño and Zürich.	kˈæfeɪ, nˌaɪˈiːv, �
 What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.	wˈɒt ɪz ˈɛks skwˈɛəd plˈʌs wˈaɪ kjˈuːbd? ɪt ɪz fˈaɪv dɪɡɹˈiːz sˈɛlsiəs, ə hˈɑːf əv θɹˈiː pˈaʊndz ənd fˈɪfti pˈɛns ɔː twˈɛnti jˈʊəɹəʊz, əbˈaʊt fˈɪfti pəsˈɛnt.	
 Tabs and   many    spaces .	tˈæbz ənd mˈɛni spˈeɪsɪz .	
 “Is it?” “It is!” … “Good.”	“ɪz ɪt?” “ɪt ˈɪz!” … “ɡˈʊd.”	
-I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˈɛt ənd ˌaɪˌeɪdˈeɪ, ə nd ɪmˈəʊʤi tˈuː.	new 日本語 ˈɛt|new Привет ˌaɪˌeɪdˈeɪ|unsure and nd
+I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˌaɪˈɛt ənd ˌaɪˌiːˈɑː, ə nd ɪmˈəʊʤi tˈuː.	new 日本語 ˌaɪˈɛt|new Привет ˌaɪˌiːˈɑː|unsure and nd
 Rock 'n' roll in the '90s, and the dogs' owner's.	ɹˈɒk "ˈɛn" ɹˈəʊl ɪn ðə "nˈaɪntiz, ənd ðə dˈɒɡz" ˈəʊnəz.	
 'Twas the night. The cat's 'meow'!	"twəz ðə nˈaɪt. ðə kˈæts mɪˈaʊ"!	
 no capital here. and here. But here.	nˈəʊ kˈæpɪtəl hˈɪə. ənd hˈɪə. bət hˈɪə.	
 The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈɛd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	
-Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈiːd; jˌuːˈɛs; ʌs.	unsure LEAD lˈiːd
+Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈɛd; jˌuːˈɛs; ʌs.	unsure LEAD lˈɛd
 I will present the present, and object to the object.	aɪ wɪl pɹɪzˈɛnt ðə pɹˈɛzənt, ənd əbʤˈɛkt tə ði ˈɒbʤɛkt.	
 ...		
 —		
@@ -1175,7 +1175,7 @@ A text node makes no font call. Its children are the outlines of its letters, sh
 A Mob is Rust's shared handle to one node. Clone the handle, and both names change the same node. Copy makes a new tree. Move a group through its handle, and every point of every node under it moves.	ə mˈɒb ɪz ɹˈʌsts ʃˈɛəd hˈændəl tə wˈʌn nˈəʊd. klˈəʊn ðə hˈændəl, ənd bˈəʊθ nˈeɪmz ʧˈeɪnʤ ðə sˈeɪm nˈəʊd. kˈɒpi mˈeɪks ə njˈuː tɹˈiː. mˈuːv ə ɡɹˈuːp θɹˈuː ɪts hˈændəl, ənd ˈɛvəɹi pˈɔɪnt əv ˈɛvəɹi nˈəʊd ˈʌndə ɪt mˈuːvz.	
 The stage lists the top-level nodes in drawing order.	ðə stˈeɪʤ lˈɪsts ðə tˈɒp-lˈɛvəl nˈəʊdz ɪn dɹˈɔːɪŋ ˈɔːdə.	
 After every play, the engine inspects the frame. It measures each visible text and puts a box around it.	ˈɑːftə ˈɛvəɹi plˈeɪ, ði ˈɛnʤɪn ɪnspˈɛkts ðə fɹˈeɪm. ɪt mˈɛʒəz ˈiːʧ vˈɪzɪbəl tˈɛkst ənd pˈʊts ə bˈɒks əɹˈaʊnd ɪt.	
-A text below size twenty-eight is a finding. So is a text that leaves the frame. So are two texts nearer than six hundredths of a unit.	ə tˈɛkst bɪlˈəʊ sˈaɪz twˈɛnti-ˈeɪt ɪz ə fˈaɪndɪŋ. sˈəʊ ɪz ə tˈɛkst ðət lˈiːvz ðə fɹˈeɪm. sˈəʊ ɑː tˈuː tˈɛksts nˈɪəɹə ðən sˈɪks hˈʌndɹədθs əv ə jˈuːnɪt.	new hundredths hˈʌndɹədθs
+A text below size twenty-eight is a finding. So is a text that leaves the frame. So are two texts nearer than six hundredths of a unit.	ə tˈɛkst bɪlˈəʊ sˈaɪz twˈɛnti-ˈeɪt ɪz ə fˈaɪndɪŋ. sˈəʊ ɪz ə tˈɛkst ðət lˈiːvz ðə fɹˈeɪm. sˈəʊ ɑː tˈuː tˈɛksts nˈɪəɹə ðən sˈɪks hˈʌndɹədθs əv ə jˈuːnɪt.	
 Another finding is an arrow that crosses a text. A text that one move shows and removes is too brief to read.	ənˈʌðə fˈaɪndɪŋ ɪz ən ˈæɹəʊ ðət kɹˈɒsɪz ə tˈɛkst. ə tˈɛkst ðˈæt wˈʌn mˈuːv ʃˈəʊz ənd ɹɪmˈuːvz ɪz tˈuː bɹˈiːf tə ɹˈiːd.	
 Each finding carries the file and line of the call that played it, so it points at your chapter.	ˈiːʧ fˈaɪndɪŋ kˈæɹiz ðə fˈaɪl ənd lˈaɪn əv ðə kˈɔːl ðət plˈeɪd ɪt, sˈəʊ ɪt pˈɔɪnts ət jɔː ʧˈæptə.	
 These checks need no voice and no clock. The engine runs the moves in order, and each animation jumps to its end.	ðˈiːz ʧˈɛks nˈiːd nˈəʊ vˈɔɪs ənd nˈəʊ klˈɒk. ði ˈɛnʤɪn ɹˈʌnz ðə mˈuːvz ɪn ˈɔːdə, ənd ˈiːʧ ˌænɪmˈeɪʃən ʤˈʌmps tu ɪts ˈɛnd.	
@@ -1191,7 +1191,7 @@ The engine hands each frame to a recorder. On every frame, the recorder reads ea
 Each stretch of frames that a leaf is on screen becomes one layer of the scene. The scene is one binary file.	ˈiːʧ stɹˈɛʧ əv fɹˈeɪmz ðət ə lˈiːf ɪz ɒn skɹˈiːn bɪkˈʌmz wˈʌn lˈeɪə əv ðə sˈiːn. ðə sˈiːn ɪz wˈʌn bˈaɪnəɹi fˈaɪl.	
 A change that only moves or scales the outline leaves the path fixed. The layer gets position and scale keyframes. Any other change keyframes the path.	ə ʧˈeɪnʤ ðət ˈəʊnli mˈuːvz ɔː skˈeɪlz ði ˈaʊtlˌaɪn lˈiːvz ðə pˈɑːθ fˈɪkst. ðə lˈeɪə ɡˈɛts pəzˈɪʃən ənd skˈeɪl kˈiːfɹeɪmz. ˈɛni ˈʌðə ʧˈeɪnʤ kˈiːfɹeɪmz ðə pˈɑːθ.	
 Text is already letter outlines, so the scene has no fonts and no text layers. A letter is only a path and a fill colour.	tˈɛkst ɪz ɔːlɹˈɛdi lˈɛtə ˈaʊtlˌaɪnz, sˈəʊ ðə sˈiːn hˈæz nˈəʊ fˈɒnts ənd nˈəʊ tˈɛkst lˈeɪəz. ə lˈɛtə ɪz ˈəʊnli ə pˈɑːθ ənd ə fˈɪl kˈʌlə.	
-The renderer loads the scene of a chapter, and reads it in place with a sampler. Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.	ðə ɹˈɛndəɹə lˈəʊdz ðə sˈiːn əv ə ʧˈæptə, ənd ɹˈiːdz ɪt ɪn plˈeɪs wɪð ə sˈɑːmplə. ˈɑːsk fə ə fɹˈeɪm nˈʌmbə. ðə sˈɑːmplə ɡˈɪvz ðə dɹˈɔː kəmˈɑːndz əv ðˈæt fɹˈeɪm. vˈɛləʊ sˌiːpˌiːjˈuː dɹˈɔːz ðəm ɒn ðə pɹˈəʊsˌɛsə, əz ə ɡɹˈɪd əv pˈɪksəlz.	new sampler sˈɑːmplə|new sampler sˈɑːmplə
+The renderer loads the scene of a chapter, and reads it in place with a sampler. Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.	ðə ɹˈɛndəɹə lˈəʊdz ðə sˈiːn əv ə ʧˈæptə, ənd ɹˈiːdz ɪt ɪn plˈeɪs wɪð ə sˈɑːmplə. ˈɑːsk fə ə fɹˈeɪm nˈʌmbə. ðə sˈɑːmplə ɡˈɪvz ðə dɹˈɔː kəmˈɑːndz əv ðˈæt fɹˈeɪm. vˈɛləʊ sˌiːpˌiːjˈuː dɹˈɔːz ðəm ɒn ðə pɹˈəʊsˌɛsə, əz ə ɡɹˈɪd əv pˈɪksəlz.	new sampler sˈɑːmplə|new sampler sˈɑːmplə|unsure draws dɹˈɔːz
 It can draw any frame directly, and it does not play the earlier frames.	ɪt kən dɹˈɔː ˈɛni fɹˈeɪm dɪɹˈɛktli, ənd ɪt dəz nˈɒt plˈeɪ ði ˈɜːliə fɹˈeɪmz.	
 The processor draws the reference. Every run of the same scene gives the same pixels. A test draws the same frames two times and compares every pixel.	ðə pɹˈəʊsˌɛsə dɹˈɔːz ðə ɹˈɛfəɹəns. ˈɛvəɹi ɹˈʌn əv ðə sˈeɪm sˈiːn ɡˈɪvz ðə sˈeɪm pˈɪksəlz. ə tˈɛst dɹˈɔːz ðə sˈeɪm fɹˈeɪmz tˈuː tˈaɪmz ənd kəmpˈɛəz ˈɛvəɹi pˈɪksəl.	
 The renderer also tiles named review stills into a contact sheet.	ðə ɹˈɛndəɹə ˈɔːlsəʊ tˈaɪlz nˈeɪmd ɹɪvjˈuː stˈɪlz ˈɪntə ə kˈɒntˌækt ʃˈiːt.	
