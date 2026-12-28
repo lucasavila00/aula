@@ -42,7 +42,7 @@ function DownloadStateCell({
   return (
     <div className="flex flex-col items-start gap-1.5">
       {state.kind === "run" && !codeMode ? (
-        <StateLabel words={READY_WORDS} state={state.state} percent={state.percent} />
+        <StateLabel capabilities={capabilities} words={READY_WORDS} state={state.state} percent={state.percent} />
       ) : state.kind === "run" ? (
         <span className="flex flex-wrap items-center gap-x-1.5">
           <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link={false} />

@@ -694,7 +694,7 @@ function DraftBuild({
   return codeMode ? (
     <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />
   ) : (
-    <StateLabel words={READY_WORDS} state={buildState(check, archived)} />
+    <StateLabel capabilities={capabilities} words={READY_WORDS} state={buildState(check, archived)} />
   );
 }
 

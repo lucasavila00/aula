@@ -24,7 +24,7 @@ const WEB_TESTS = "packages/web-tests";
 
 /** The data of the stories. The browser tests of the web app (`cloud-app`) show the same data. */
 const isStoryData = (file: string): boolean =>
-  file.startsWith("packages/aula-storybook/src/") && !/\.stories\.tsx$/u.test(file);
+  file.startsWith("packages/aula-storybook/src/") && !file.endsWith(".stories.tsx");
 
 /** One job of the web matrix of CI: its browsers, separated by spaces, and the Playwright options of its projects. */
 type WebJob = { browsers: string; shard: number; shards: number; select: string };

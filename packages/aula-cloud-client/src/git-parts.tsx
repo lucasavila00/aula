@@ -108,6 +108,7 @@ export function WarningBadge({ count }: { readonly count: number }) {
 
 /** A state: its icon and its word of `words`. With `run`, it is a link to the page of the run. */
 export function StateLabel({
+  capabilities,
   words,
   state,
   place,
@@ -117,13 +118,11 @@ export function StateLabel({
   word,
   size,
 }: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly words: Words;
   readonly state: RunState | "none";
   readonly title?: string | null | undefined;
-  readonly run?:
-    | (Pick<RunRow, "org" | "address" | "run"> & { readonly capabilities: Capabilities<CloudInertiaCapability> })
-    | null
-    | undefined;
+  readonly run?: Pick<RunRow, "org" | "address" | "run"> | null | undefined;
   readonly word?: Word | null | undefined;
   /** The size of the icon in pixels. Null: 16. */
   readonly size?: number | null | undefined;
@@ -150,7 +149,7 @@ export function StateLabel({
   if (run == null) return <span {...box}>{look}</span>;
   return (
     <InertiaLink
-      capabilities={run.capabilities}
+      capabilities={capabilities}
       to="/{org}/projects/{address}/runs/{run}"
       params={{ org: run.org, address: run.address, run: run.run }}
       {...box}
@@ -187,12 +186,13 @@ export function RunStateLabel({
   const warnings = run?.warningCount ?? 0;
   const part = (
     <StateLabel
+      capabilities={capabilities}
       words={RUN_WORDS}
       state={state}
       place={run?.place}
       percent={run?.percent}
       title={run == null ? text : `Run ${String(run.run)}: ${text}`}
-      run={run == null || !link ? null : { capabilities, org, address, run: run.run }}
+      run={run == null || !link ? null : { org, address, run: run.run }}
       word={word}
       size={size}
     />
