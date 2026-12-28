@@ -1,7 +1,7 @@
 //! `aula export`: its files, the arguments of its ffmpeg and its lines.
 
 use aula_command::Captions;
-use aula_contract::{CaptionColors, CaptionSize, NarrationLanguage};
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{CaptionedVideo, srt};
 use aula_stage::timeline::{Video, VideoChapter};
@@ -296,23 +296,6 @@ pub fn mp4_file(cwd: &str, out: &str) -> Result<String, Diagnostic> {
     Err(error.hint(format!("the path is {file}")))
 }
 
-/// The caption size of the theme (`theme.captions.size`).
-fn caption_size(size: CaptionSize) -> aula_caption::Size {
-    match size {
-        CaptionSize::Small => aula_caption::Size::Small,
-        CaptionSize::Medium => aula_caption::Size::Medium,
-        CaptionSize::Large => aula_caption::Size::Large,
-    }
-}
-
-/// The caption colours of the theme (`theme.captions.colors`).
-fn caption_colors(colors: CaptionColors) -> aula_caption::Colors {
-    match colors {
-        CaptionColors::WhiteOnDark => aula_caption::Colors::WhiteOnDark,
-        CaptionColors::YellowOnDark => aula_caption::Colors::YellowOnDark,
-    }
-}
-
 /// The plan of the export of `video`. The last ffmpeg only copies: it joins the videos of the chapters, and adds the sound
 /// (AAC-LC at 48 kHz, 256 kb/s, mono). The captions are a `mov_text` track in the language of the video with the `default`
 /// disposition (`track`, the default). The file has its index at the start (`+faststart`) and the notice in its `comment` and
@@ -329,8 +312,6 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
     let srt_file = (captions_mode == Captions::Srt)
         .then(|| format!("{}.srt", options.out.strip_suffix(".mp4").unwrap_or(options.out)));
     let work = |file: &str| format!("{}/{file}", options.work);
-    let size = caption_size(theme.size);
-    let colors = caption_colors(theme.colors);
     let chapters: Vec<(String, ExportChapter)> = options
         .chapters
         .iter()
@@ -345,8 +326,8 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
                         let drawn = aula_caption::picture(
                             outlines,
                             &block.shape,
-                            size,
-                            colors,
+                            theme.size,
+                            theme.colors,
                             None,
                             height,
                         );
@@ -439,7 +420,7 @@ pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -
 
 #[cfg(test)]
 mod tests {
-    use aula_contract::ThemeCaptions;
+    use aula_contract::{CaptionColors, CaptionSize, ThemeCaptions};
     use aula_narration::captions::Block;
     use aula_stage::timeline::{Time, VideoClip};
 

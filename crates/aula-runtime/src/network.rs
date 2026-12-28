@@ -1,11 +1,10 @@
 //! The requests of a run: HTTP/1.1, on a thread of their own.
 
 use std::collections::BTreeMap;
-use std::error::Error;
-use std::iter;
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_diagnostic::causes;
 use reqwest::header::{
     ACCEPT_ENCODING, HeaderMap, HeaderName, HeaderValue, RETRY_AFTER, USER_AGENT,
 };
@@ -118,10 +117,8 @@ impl Client {
     }
 }
 
-/// The text of `error` with its causes.
 fn failure(error: &reqwest::Error) -> Failure {
-    let causes = iter::successors(Some(error as &dyn Error), |error| (*error).source());
-    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ").into()
+    causes(error).into()
 }
 
 /// The proxies of the environment variables `variables`.

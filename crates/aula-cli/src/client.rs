@@ -16,6 +16,9 @@ use rustix::process::umask;
 
 use crate::{daemon, environment, print, variables};
 
+/// The fix of a background process that does not start.
+const OWN_PROCESS: &str = "add --isolation process to the command. It then runs in a process of its own, and starts slower.";
+
 /// The lines of the log that an error shows.
 const LOG_LINES: usize = 60;
 
@@ -181,7 +184,7 @@ impl SharedDaemon {
         format!(
             "error: aula cannot use its background process here: {why}
   aula keeps one process open for its commands, and talks to it through the socket {socket}
-  fix: add --isolation process to the command. It then runs in a process of its own, and starts slower."
+  fix: {OWN_PROCESS}"
         )
     }
 
@@ -218,7 +221,7 @@ impl Runner for SharedDaemon {
         match why {
             Failed::NotStarted => self.ended(
                 "the aula daemon ended two times at its start",
-                "add --isolation process to the command. It then runs in a process of its own, and starts slower.",
+                OWN_PROCESS,
             ),
             Failed::Ended => self.ended(
                 "the aula daemon ended while it ran this command",

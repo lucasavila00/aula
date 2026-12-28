@@ -16,14 +16,14 @@ use aula_stage::ChapterText;
 use cached_dag::in_order;
 
 use super::Checking;
-use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
+use crate::chapters::{Checked, Failed, Steps, checked, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::remove;
 use crate::nodes::{Place, run};
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
-    let problems: Vec<_> = problems.into_iter().filter(is_error).collect();
+    let problems: Vec<_> = problems.into_iter().filter(Diagnostic::is_error).collect();
     CheckEnd { lines: report::error_lines(&problems), ok: false }
 }
 
@@ -70,7 +70,7 @@ impl Checking {
             chapters: chapters.clone(),
             draws: chapters.clone(),
             keeps: DrawKeeps::Pictures,
-            failed: loaded.findings.iter().any(is_error),
+            failed: loaded.findings.iter().any(Diagnostic::is_error),
         };
         let steps = Steps::new(&self.runner, id, Place::default(), None);
         let made = checked(&steps, &self.narrator, check, |_, _| ()).await;

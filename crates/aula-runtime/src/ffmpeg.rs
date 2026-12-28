@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use aula_diagnostic::Diagnostic;
@@ -12,6 +12,7 @@ use nix::sys::signal::Signal;
 
 use crate::chapters::Failed;
 use crate::host::Failure;
+use crate::lock;
 
 /// How ffmpeg ended.
 pub struct Ran {
@@ -117,7 +118,7 @@ impl Stop {
     }
 
     fn children(&self) -> MutexGuard<'_, Vec<Child>> {
-        self.children.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.children)
     }
 
     /// Runs `command` to its end, with the input that `feed` writes. `None` when no program has its name.

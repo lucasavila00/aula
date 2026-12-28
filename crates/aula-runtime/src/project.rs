@@ -13,7 +13,7 @@ use aula_site::paths::{relative, resolve};
 use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aula_json};
 
 use crate::chapters::Failed;
-use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
+use crate::host::{Args, Failure, Return, Scope, answer, arguments, is_there, read, settled, text};
 use crate::load::{FileId, Graph, Package, TREE};
 use crate::modules;
 use crate::run::{State, string};
@@ -51,7 +51,7 @@ impl Project {
         code: Option<String>,
         provided: Vec<String>,
     ) -> Result<Self, Vec<Diagnostic>> {
-        let exists = |path: &str| matches!(look(&*files, Path::new(path), true), Ok(Some(_)));
+        let exists = |path: &str| is_there(&*files, Path::new(path));
         let file = format!("{folder}/aula.json");
         if !exists(&file) {
             let from = relative(&cwd, folder);
@@ -269,8 +269,7 @@ fn exists(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
     let at = resolve(&project.declared.folder, &path);
-    let found = look(&*State::of(scope).files, Path::new(&at), true);
-    given.set_bool(matches!(found, Ok(Some(_))));
+    given.set_bool(is_there(&*State::of(scope).files, Path::new(&at)));
 }
 
 /// `project.mediaSize(file)`: the size of a picture, a clip or a font that an import names, or null.

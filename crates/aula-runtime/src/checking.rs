@@ -17,7 +17,7 @@ pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use aula_check::modules::{ProjectInfo, project_facts};
 use aula_check::run::{end, findings_json, timeline_json};
@@ -51,7 +51,7 @@ use self::cloud::Out;
 use self::running::Ahead;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
-use crate::host::{Either, Failure, files_of, look, serve};
+use crate::host::{Either, Failure, files_of, is_there, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
 use crate::load::Reach;
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
@@ -60,7 +60,7 @@ use crate::progress::{ProgressLine, Reader};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
 use crate::voice::Narrator;
-use crate::{Files, Kept};
+use crate::{Files, Kept, lock};
 
 /// The check of a project.
 pub struct Checking {
@@ -145,8 +145,8 @@ struct Scope<'a> {
 }
 
 /// The errors of `failed`.
-pub fn problems(failed: Failed) -> Vec<Diagnostic> {
-    match failed {
+pub fn problems(failed: impl Into<Failed>) -> Vec<Diagnostic> {
+    match failed.into() {
         Failed::Problems(problems) | Failed::Unspoken(problems) => problems,
         Failed::Isolate(error) => vec![Diagnostic::error(error).code("thrown")],
     }
@@ -313,11 +313,11 @@ impl Checking {
 
     /// What the code of the chapters wrote since the last call.
     fn take_printed(&self) -> Vec<Printed> {
-        std::mem::take(&mut *self.printed.lock().unwrap_or_else(PoisonError::into_inner))
+        std::mem::take(&mut *lock(&self.printed))
     }
 
     fn print(&self, printed: Vec<Printed>) {
-        self.printed.lock().unwrap_or_else(PoisonError::into_inner).extend(printed);
+        lock(&self.printed).extend(printed);
     }
 
     /// The video `id` with the targets of `plan`.
@@ -368,9 +368,7 @@ impl Checking {
 
     /// The files of the project. A folder with an `aula.json` of its own is of another one.
     fn files(&self) -> Result<Vec<String>, Failure> {
-        let is_project = |folder: &Path| {
-            matches!(look(&*self.files, &folder.join("aula.json"), true), Ok(Some(_)))
-        };
+        let is_project = |folder: &Path| is_there(&*self.files, &folder.join("aula.json"));
         files_of(&*self.files, Path::new(&self.project.declared.folder), is_project)
     }
 
@@ -387,9 +385,7 @@ impl Checking {
         let all = ids.len() == declared.videos.len();
         let facts = if whole {
             let files = if all { Some(self.files()) } else { None };
-            let files = files
-                .transpose()
-                .map_err(|failure| Diagnostic::error(failure.message).code("thrown"))?;
+            let files = files.transpose()?;
             let info =
                 ProjectInfo { themes: declared.themes(), folder: &declared.folder, cwd, files };
             let modules = graph.statements(&graph.reach(start, Reach::Runs));

@@ -6,6 +6,7 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use aula_diagnostic::Diagnostic;
 
 use crate::limits::Own;
+use crate::lock;
 
 /// Why a run ends: its type errors, or the text of a check that failed.
 pub type Wrong = Result<Vec<Diagnostic>, String>;
@@ -25,7 +26,7 @@ struct Said {
 
 impl Verdict {
     fn state(&self) -> MutexGuard<'_, Said> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.state)
     }
 
     /// A question starts.

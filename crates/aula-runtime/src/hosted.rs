@@ -14,7 +14,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
-use crate::host::{Failure, look, write_whole};
+use crate::host::{Failure, is_there, write_whole};
 use crate::network::{Client, Request};
 use crate::outside::{Going, new_client, new_runtime};
 use crate::run::State;
@@ -95,7 +95,7 @@ struct Missing {
 impl Missing {
     /// `None`: the file is there.
     fn new(files: &dyn Files, file: HostedFile, path: PathBuf) -> Option<Self> {
-        (!matches!(look(files, &path, true), Ok(Some(_)))).then_some(Self { file, path })
+        (!is_there(files, &path)).then_some(Self { file, path })
     }
 
     /// Gets the file with one request, while `going` goes on.

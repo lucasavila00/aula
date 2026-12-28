@@ -26,6 +26,7 @@
 //! 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When
 //! a line is wider than 90 % of a small player, the words of the block break into more lines.
 
+use aula_contract::{CaptionColors, CaptionSize};
 use aula_mobject::color::{BLACK, Color};
 use aula_mobject::shapes::rounded_path;
 use aula_mobject::{P, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
@@ -34,26 +35,6 @@ use aula_scene::sample::op;
 mod words;
 
 pub use words::{EM, Outlines, Span, Word, fill_lines, longest, shape, unclosed, width};
-
-/// The size of a caption.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Size {
-    /// 15 pixels of a picture 860 pixels high.
-    Small,
-    /// 18 pixels.
-    Medium,
-    /// 24 pixels.
-    Large,
-}
-
-/// The colours of a caption.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Colors {
-    /// White text on the dark box.
-    WhiteOnDark,
-    /// Yellow text on the dark box.
-    YellowOnDark,
-}
 
 /// The draw commands of a caption, and the outlines that they name (path id 0), as the
 /// sampler's: `u32` words, a number as the bits of an `f32`.
@@ -85,10 +66,10 @@ pub const EXPORT_HEIGHT: f64 = 1080.0;
 const WIDEST: f64 = 0.9;
 
 /// The text and the dim words of `colors`.
-fn inks(colors: Colors) -> (Color, Color) {
+fn inks(colors: CaptionColors) -> (Color, Color) {
     match colors {
-        Colors::WhiteOnDark => (Color::hex("#ffffff"), Color::hex("#b8bcc4")),
-        Colors::YellowOnDark => (Color::hex("#ffe14d"), Color::hex("#b8a64a")),
+        CaptionColors::WhiteOnDark => (Color::hex("#ffffff"), Color::hex("#b8bcc4")),
+        CaptionColors::YellowOnDark => (Color::hex("#ffe14d"), Color::hex("#b8a64a")),
     }
 }
 
@@ -138,17 +119,17 @@ fn ink(outlines: &[i32], glyphs: &[[i32; 3]]) -> Option<[[i32; 2]; 2]> {
 pub fn picture(
     outlines: &[i32],
     shape: &[i32],
-    size: Size,
-    colors: Colors,
+    size: CaptionSize,
+    colors: CaptionColors,
     mark: Option<u32>,
     height: f64,
 ) -> Commands {
     let block = words::read(shape);
     let mut out = Commands::default();
     let px = match size {
-        Size::Small => 15.0,
-        Size::Medium => 18.0,
-        Size::Large => 24.0,
+        CaptionSize::Small => 15.0,
+        CaptionSize::Medium => 18.0,
+        CaptionSize::Large => 24.0,
     };
     // The pixels of the 860 picture per CSS pixel of the screen, as a factor of the sizes: 1 at
     // the export's height.
@@ -244,8 +225,8 @@ mod tests {
     /// The picture of the caption block of `lines`.
     fn picture(
         lines: &[&str],
-        size: Size,
-        colors: Colors,
+        size: CaptionSize,
+        colors: CaptionColors,
         mark: Option<u32>,
         height: f64,
     ) -> Commands {
@@ -330,8 +311,8 @@ mod tests {
     fn one_rounded_box_centred_above_the_bottom_with_the_lines_in_it() {
         let c = picture(
             &["A square", "with sides of one."],
-            Size::Medium,
-            Colors::WhiteOnDark,
+            CaptionSize::Medium,
+            CaptionColors::WhiteOnDark,
             None,
             EXPORT_HEIGHT,
         );
@@ -357,16 +338,16 @@ mod tests {
     #[test]
     fn the_size_the_colours_and_the_mark_of_the_spoken_word() {
         let height = |size| {
-            let c = picture(&["One line."], size, Colors::WhiteOnDark, None, EXPORT_HEIGHT);
+            let c = picture(&["One line."], size, CaptionColors::WhiteOnDark, None, EXPORT_HEIGHT);
             let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
             bottom - top
         };
-        assert!(near(height(Size::Small), player(1.35 * 15.0 + 8.0)));
-        assert!(near(height(Size::Large), player(1.35 * 24.0 + 8.0)));
+        assert!(near(height(CaptionSize::Small), player(1.35 * 15.0 + 8.0)));
+        assert!(near(height(CaptionSize::Large), player(1.35 * 24.0 + 8.0)));
         let c = picture(
             &["One two three."],
-            Size::Medium,
-            Colors::YellowOnDark,
+            CaptionSize::Medium,
+            CaptionColors::YellowOnDark,
             Some(1),
             EXPORT_HEIGHT,
         );
@@ -375,14 +356,14 @@ mod tests {
         let is = |a: [f64; 3], b: Color| {
             a.iter().zip([b.r, b.g, b.b]).all(|(x, y)| (x - y).abs() < 1e-3)
         };
-        let (ink, dim) = inks(Colors::YellowOnDark);
+        let (ink, dim) = inks(CaptionColors::YellowOnDark);
         // "One" dim, "two" in the ink, "three." dim.
         assert!(colors[..3].iter().all(|&c| is(c, dim)));
         assert!(colors[3..6].iter().all(|&c| is(c, ink)));
         assert!(colors[6..].iter().all(|&c| is(c, dim)));
         // No text, no commands.
         assert_eq!(
-            picture(&[], Size::Medium, Colors::WhiteOnDark, None, EXPORT_HEIGHT),
+            picture(&[], CaptionSize::Medium, CaptionColors::WhiteOnDark, None, EXPORT_HEIGHT),
             Commands::default()
         );
     }
@@ -417,7 +398,13 @@ mod tests {
             }
         }
         let line = line.join(" ");
-        let c = picture(&[&line, &line], Size::Large, Colors::WhiteOnDark, None, EXPORT_HEIGHT);
+        let c = picture(
+            &[&line, &line],
+            CaptionSize::Large,
+            CaptionColors::WhiteOnDark,
+            None,
+            EXPORT_HEIGHT,
+        );
         let f = fills(&c);
         let [left, top, right, bottom] = bounds(&c, &f[0]);
         let band = 480.0 - aula_mobject::CAPTION_BAND * SCALE;
@@ -434,7 +421,7 @@ mod tests {
         // of one scene pixel at that player height. At 1080 it is today's size of a 1080 player.
         let one = &["One line."];
         let css = |height: f64| {
-            let c = picture(one, Size::Medium, Colors::WhiteOnDark, None, height);
+            let c = picture(one, CaptionSize::Medium, CaptionColors::WhiteOnDark, None, height);
             let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
             (bottom - top) * height / 480.0
         };
@@ -447,7 +434,7 @@ mod tests {
     #[test]
     fn on_a_small_player_the_words_break_into_lines_that_fit_the_frame() {
         let long = &["The sun spreads through the quiet shade of the row", "and waits."];
-        let c = picture(long, Size::Large, Colors::WhiteOnDark, None, 300.0);
+        let c = picture(long, CaptionSize::Large, CaptionColors::WhiteOnDark, None, 300.0);
         let f = fills(&c);
         let [left, _, right, _] = bounds(&c, &f[0]);
         assert!(left >= 0.05 * 854.0 - 0.5 && right <= 0.95 * 854.0 + 0.5, "{left} {right}");

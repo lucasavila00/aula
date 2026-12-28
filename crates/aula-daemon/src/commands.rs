@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io::{self, ErrorKind, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::{process, thread};
 
@@ -13,6 +13,7 @@ use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
 use aula_runtime::{Files, Kept, Module, Program, RunError, RunStop};
 
 use crate::remote;
+use crate::serve::lock;
 
 /// The commands of the program.
 pub struct Commands {
@@ -37,7 +38,7 @@ pub(crate) type Writer = Arc<Mutex<dyn Write + Send>>;
 
 /// Writes `answer` to a client.
 pub(crate) fn answer(writer: &Mutex<dyn Write + Send>, answer: &Answer) -> io::Result<()> {
-    let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut writer = lock(writer);
     write(&mut &mut *writer, answer)
 }
 

@@ -86,7 +86,8 @@
 
 use std::cell::RefCell;
 
-use aula_caption::{Colors, Commands, Size};
+use aula_caption::Commands;
+use aula_contract::{CaptionColors, CaptionSize};
 use aula_scene::Sampler;
 use aula_stage::music::{Ducks, Mix};
 use aula_stage::saved::{CLOCK, Piece, SavedVideo};
@@ -228,8 +229,8 @@ pub extern "C" fn caption_outlines() {
 pub extern "C" fn caption(size: u32, colors: u32, mark: u32, height: f64) -> u32 {
     with(|s| {
         let shape = staged(s);
-        let size = [Size::Small, Size::Medium, Size::Large][size as usize];
-        let colors = [Colors::WhiteOnDark, Colors::YellowOnDark][colors as usize];
+        let size = [CaptionSize::Small, CaptionSize::Medium, CaptionSize::Large][size as usize];
+        let colors = [CaptionColors::WhiteOnDark, CaptionColors::YellowOnDark][colors as usize];
         let mark = (mark != u32::MAX).then_some(mark);
         s.caption = aula_caption::picture(&s.outlines, &shape, size, colors, mark, height);
         s.caption.commands.len() as u32

@@ -6,8 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use super::lock;
-use crate::{Files, Kind, ReadSeek};
+use crate::{Files, Kind, ReadSeek, lock};
 
 /// The bytes of a file, or why there are none.
 type Kept = Result<Arc<[u8]>, (ErrorKind, String)>;

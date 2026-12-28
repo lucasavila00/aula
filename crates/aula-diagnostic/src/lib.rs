@@ -134,6 +134,12 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// Whether it is an error, and not a warning.
+    #[must_use]
+    pub fn is_error(&self) -> bool {
+        self.severity == Severity::Error
+    }
+
     fn new(severity: Severity, message: impl Into<String>) -> Diagnostic {
         Diagnostic {
             severity,

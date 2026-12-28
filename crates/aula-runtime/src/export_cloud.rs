@@ -2,7 +2,7 @@
 //! project, runs no JavaScript, makes no speech and sends no request.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use aula_check::export::result_line;
 use aula_check::saved::saved_video;
@@ -18,14 +18,14 @@ use crate::chapters::Failed;
 use crate::checking::problems;
 use crate::draw::Scene;
 use crate::files::lock_files;
-use crate::host::{Failure, read};
+use crate::host::read;
 use crate::kept::Kept;
 use crate::mp4::{Ffmpeg, Film, Made, Mp4, Progress, WorkFolder};
 use crate::nodes::{Context, Runner, guarded};
 use crate::outside::new_runtime;
 use crate::progress::{ProgressLine, Reader};
 use crate::run::Printed;
-use crate::{Files, StartFfmpeg};
+use crate::{Files, StartFfmpeg, lock};
 
 /// The height of the file, in pixels, with no `--resolution`.
 const HEIGHT: u32 = 1080;
@@ -148,9 +148,8 @@ impl Folder {
 ///
 /// An argument is wrong, a saved file is not there or is not right, or ffmpeg fails.
 pub fn export_cloud(command: &Command, with: &ExportCloud) -> Result<(), Vec<Diagnostic>> {
-    let failed = |failure: Failure| problems(failure.into());
     // Its drop waits for the native work that runs.
-    let runtime = new_runtime().map_err(failed)?;
+    let runtime = new_runtime().map_err(problems)?;
     runtime.block_on(guarded(export(command, with))).map_err(problems)
 }
 
@@ -166,7 +165,7 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
 
     let (print, progress) = (*print, Mutex::new(ProgressLine::new(Reader::Server)));
     let say = Arc::new(move |line: String, working| {
-        let mut progress = progress.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut progress = lock(&progress);
         if let Some(Printed { text, .. }) = progress.show(&line, working) {
             print(&text);
         }

@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Files;
-use crate::chapters::{Failed, is_error, of_json};
+use crate::chapters::{Failed, of_json};
 use crate::checking::{
     ChapterToMix, ChapterToSave, FinalSound, SAVE_MEMORY, SavedChapter, StoredVoice, mix_memory,
 };
@@ -356,9 +356,9 @@ impl cached_dag::Node for VideoNode {
                 // An error is not kept.
                 (!has_error(output)?).then(|| kept_answer::bytes(answer)).transpose()
             }
-            Output::ReadScript(part) => {
-                (!part.problems().any(is_error)).then(|| kept_answer::json(part)).transpose()
-            }
+            Output::ReadScript(part) => (!part.problems().any(Diagnostic::is_error))
+                .then(|| kept_answer::json(part))
+                .transpose(),
             Output::Time(time) => kept_answer::json(time).map(Some),
             Output::Measure(_) | Output::StoredTimes(_) | Output::Sheet(()) | Output::Save(_) => {
                 not_kept()
@@ -446,7 +446,7 @@ fn has_error(output: &Output) -> Result<bool, Failed> {
         _ => not_kept(),
     };
     match found {
-        Ok((nothing, diagnostics)) => Ok(nothing || diagnostics.iter().any(is_error)),
+        Ok((nothing, diagnostics)) => Ok(nothing || diagnostics.iter().any(Diagnostic::is_error)),
         Err(Failed::Problems(_)) => Ok(true),
         Err(failed) => Err(failed),
     }
