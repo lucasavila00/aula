@@ -6,7 +6,7 @@ import path from "node:path";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { aula, NO_PROGRAMS, projectIn, said, temporary } from "./run.ts";
+import { fixtureJson, GOOD, aula, NO_PROGRAMS, projectIn, said, temporary } from "./run.ts";
 import { startServer } from "./server.ts";
 
 /** Each test starts the program some times. */
@@ -30,7 +30,7 @@ async function sandboxFolder() {
     at: temp.at,
     cwd,
     run,
-    /** Adds `code` to the entry module. */
+    /** Adds `code` to the module of the video. */
     add: (code: string) => fs.appendFile(path.join(cwd, "index.ts"), `\n${code}\n`),
     [Symbol.asyncDispose]: () => temp[Symbol.asyncDispose](),
   };
@@ -41,7 +41,7 @@ test("a command in the sandbox gives the same answer", LIMITS, async () => {
   await using made = await sandboxFolder();
   const [own, sandbox] = await Promise.all(
     ["process", "sandbox"].map((level) =>
-      aula(["timeline", "--isolation", level], {
+      aula(["timeline", "--video", GOOD, "--isolation", level], {
         cwd: made.cwd,
         out: made.at(`out-${level}`),
         input: "",
@@ -117,7 +117,12 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
 
 test("export needs ffmpeg, which the sandbox does not start", LIMITS, async () => {
   await using made = await sandboxFolder();
-  const { code, stderr } = await made.run("sandbox", ["export", path.join(made.cwd, "a.mp4")], made.cwd, "");
+  const { code, stderr } = await made.run(
+    "sandbox",
+    ["export", path.join(made.cwd, "a.mp4"), "--video", GOOD],
+    made.cwd,
+    "",
+  );
   expect(code).toBe(1);
   expect(stderr).toContain("a command with --isolation sandbox starts no other program (ffmpeg)");
 });
@@ -129,8 +134,7 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
     requests += 1;
     response.end();
   });
-  const json = { entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: server.url };
-  await fs.writeFile(path.join(made.cwd, "aula.json"), JSON.stringify(json));
+  await fs.writeFile(path.join(made.cwd, "aula.json"), fixtureJson(GOOD, { cloud: server.url }));
   const check = (n: number, ...more: string[]) =>
     aula(["check", "--isolation", "sandbox", ...more], {
       cwd: made.cwd,

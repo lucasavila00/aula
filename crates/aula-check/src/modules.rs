@@ -72,14 +72,14 @@ pub struct ProjectImport {
 }
 
 /// A video of the project: its id, its `module` in `aula.json`, and each chapter module at its `AulaChapter`
-/// call. With `--video <id>`, each other video has no chapters here.
+/// call. A chapter of a package is not here. With `--video <id>`, each other video has no chapters here.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ProjectVideo {
     /// The id.
     pub id: String,
     /// The module of the video.
     pub module: ProjectModule,
-    /// The module of each chapter.
+    /// The module of each chapter that is not in a package.
     pub chapters: Vec<ProjectModule>,
 }
 
@@ -138,13 +138,13 @@ pub fn project_facts(
         |place: &Location| Location { file: name(&place.file), line: place.line, col: place.col };
     let start = |file: String| Location { file, line: 1, col: 1 };
     let own = || loaded.iter().filter(|m| !m.package_module);
-    let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
+    let own_modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
     let mut imports = Vec::new();
     let mut first: HashMap<&str, &Location> = HashMap::new();
     for record in own() {
         for imported in &record.imports {
             let target = imported.module.as_str();
-            if !modules.contains(target) {
+            if !own_modules.contains(target) {
                 continue;
             }
             let place = &imported.place;
@@ -188,6 +188,7 @@ pub fn project_facts(
                 chapters: video
                     .chapters
                     .iter()
+                    .filter(|place| own_modules.contains(place.file.as_str()))
                     .map(|place| ProjectModule { path: path(&place.file), place: named(place) })
                     .collect(),
             })

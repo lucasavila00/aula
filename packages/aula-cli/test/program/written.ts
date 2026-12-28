@@ -18,13 +18,16 @@ function withThumbnails(files: Readonly<Record<string, string>>): Record<string,
   return { ...Object.fromEntries(modules), ...files };
 }
 
-/** The text of `aula.json`, with `fields`. */
-export const aulaJson = (fields: Readonly<Record<string, unknown>>): string =>
-  JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", ...fields });
+/** The videos `ids` of an `aula.json`, each with its module in the folder with its id. */
+export const inFolders = (ids: readonly string[]): Record<string, string> =>
+  Object.fromEntries(ids.map((id) => [id, `./${id}/index.ts`]));
+
+/** The one video of an `aula.json`, whose module is next to it. */
+export const ONE = { one: "./index.ts" };
 
 export const NO_THEME = "export default {};\n";
 
-/** The module of a video, with `head` before it, the fields `fields` and the chapters `chapters`. */
+/** The module of a video whose title has `id`, with `head` before it, the fields `fields` and the chapters `chapters`. */
 export const videoModule = (
   id: string,
   { head, fields, chapters }: { head: string; fields: string; chapters: string },
@@ -32,7 +35,6 @@ export const videoModule = (
 import { AulaVideo, say } from "@beff/aula";
 export default AulaVideo({
   ${THUMBNAIL_FIELD},
-  id: "${id}",
   music: false,
   title: say\`The video ${id}\`,
   ${fields}

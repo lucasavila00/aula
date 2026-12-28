@@ -45,16 +45,38 @@ export async function temporaryIn(parent: string) {
   };
 }
 
+/** A link id: with `cloud` in `aula.json`, each video has one. */
+export const LINK_ID = "3q2-7wAAECk0NTY3ODkxMg";
+
+/** The text of an `aula.json` with one playlist: `videos` has the module of each video by its id, and `fields` the other
+ * fields. */
+export const aulaJson = (
+  videos: Readonly<Record<string, string | { module: string; linkId: string }>>,
+  fields: Readonly<Record<string, unknown>>,
+): string => {
+  const listed = Object.entries(videos).map(([id, video]) => ({
+    id,
+    ...(typeof video === "string" ? { module: video } : video),
+  }));
+  const playlists = [{ id: "all", title: "All", videos: listed }];
+  return JSON.stringify({ language: "en", theme: "./theme.ts", title: "Project", playlists, ...fields });
+};
+
+/** The id of the one video of `projectIn`, and of that of `short`. */
+export const GOOD = "two-columns";
+export const SHORT = "one-frame-streak";
+
+/** The `aula.json` of the project of `projectIn` whose video is `id`, with `fields`. */
+export const fixtureJson = (id: string, fields: Readonly<Record<string, unknown>>): string =>
+  aulaJson({ [id]: { module: "./index.ts", linkId: LINK_ID } }, fields);
+
 /** Makes a project of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
  * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
  * early. */
 export async function projectIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
-  const fixture = kind === "short" ? "one-frame-streak" : "two-columns";
+  const fixture = kind === "short" ? SHORT : GOOD;
   await copiedFixture(fixture, folder, path.join(folder, "shared/example-kit"));
-  await fs.writeFile(
-    path.join(folder, "aula.json"),
-    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
-  );
+  await fs.writeFile(path.join(folder, "aula.json"), fixtureJson(fixture, {}));
   await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
   if (kind === "good" || kind === "short") return folder;
   const chapter = path.join(folder, "a-bank-in-two-columns.ts");

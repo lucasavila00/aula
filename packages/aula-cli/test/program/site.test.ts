@@ -1,4 +1,4 @@
-// The site of `aula build`: the pages of a library and a playlist, the imported files, and a second
+// The site of `aula build`: the pages of a project and its playlists, the imported files, and a second
 // build in the same folder. commands.test.ts has the files of the site of one video, and the tests of
 // packages/web-tests open the pages.
 import * as fs from "node:fs/promises";
@@ -7,9 +7,9 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { buildCloud, LINKED, startCloud } from "./cloud.ts";
-import type { Ran } from "./run.ts";
-import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
+import { buildCloud, startCloud } from "./cloud.ts";
+import { aulaJson, LINK_ID, type Ran } from "./run.ts";
+import { inFolders, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
@@ -36,31 +36,27 @@ export default AulaChapter({
 });
 `;
 
-const playlist = (ids: readonly string[]): string => `import { AulaPlaylist } from "@beff/aula";
-${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
-export default AulaPlaylist({ id: "all", title: 'A & "B" <c>', videos: [${ids.join(", ")}] });
-`;
+/** The videos `ids` of a playlist, each with its module in the folder with its id. */
+const videos = (...ids: string[]) => ids.map((id) => ({ id, module: `./${id}/index.ts` }));
 
 test(
   "a site has the pages of its playlists and videos and the files that they import, and a second build takes the others away",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      // The order of the file is the order of the site.
+      "aula.json": aulaJson(
+        {},
+        {
+          title: "My videos",
+          description: "Two logos.",
+          playlists: [
+            { id: "last", title: "The last playlist", videos: videos("two") },
+            { id: "first", title: "The first playlist", videos: videos("one") },
+          ],
+        },
+      ),
       "theme.ts": NO_THEME,
-      // The order of the code is the order of the site.
-      "index.ts": `import { AulaLibrary, AulaPlaylist } from "@beff/aula";
-import one from "./one/index.ts";
-import two from "./two/index.ts";
-export default AulaLibrary({
-  id: "library",
-  title: "My videos",
-  playlists: [
-    AulaPlaylist({ id: "last", title: "The last playlist", videos: [two] }),
-    AulaPlaylist({ id: "first", title: "The first playlist", videos: [one] }),
-  ],
-});
-`,
       "one/index.ts": videoModule("one", ONE_CHAPTER),
       "one/chapter.ts": logoChapter("../kit"),
       "one/notes.md": "# Notes\n",
@@ -132,6 +128,7 @@ export default AulaLibrary({
       "
     `);
     const page = (name: string): string => String(library.files.get(name));
+    expect(page("index.html")).toContain('<meta property="og:description" content="Two logos." />');
     expect(page("last/index.html")).toContain("<title>The last playlist</title>");
     expect(page("last/index.html")).toContain('<base href="/videos/" />');
     expect(page("one/index.html")).toContain('<meta property="og:title" content="The video one" />');
@@ -154,8 +151,12 @@ export default AulaLibrary({
       ]
     `);
 
-    // A playlist has no page of its own: it is the root page. No file of the library stays.
-    await written.write({ "index.ts": playlist(["one", "three"]), "three/index.ts": videoModule("three", NONE) });
+    // No file of the old playlists stays.
+    const title = 'A & "B" <c>';
+    await written.write({
+      "aula.json": aulaJson(inFolders(["one", "three"]), { title }),
+      "three/index.ts": videoModule("three", NONE),
+    });
     const one = await build();
     expect(one.names).toMatchInlineSnapshot(`
       [
@@ -221,9 +222,9 @@ test(
   },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson({ one: { module: "./index.ts", linkId: LINK_ID } }, {}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
-      "index.ts": videoModule("one", { ...ONE_CHAPTER, fields: LINKED }),
+      "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": COUNTED,
       "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail(() => {
@@ -250,11 +251,9 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson({}, { playlists: [{ id: "one", title: "One", videos: videos("one", "one") }] }),
       "theme.ts": NO_THEME,
-      "index.ts": playlist(["one", "two"]),
       "one/index.ts": videoModule("one", NONE),
-      "two/index.ts": videoModule("one", NONE),
     });
     const out = written.at("site");
     await fs.mkdir(path.join(out, "old"), { recursive: true });
@@ -269,6 +268,7 @@ test(
     // Two videos with one id.
     await build(out);
     await written.write({
+      "aula.json": aulaJson(inFolders(["one", "two"]), {}),
       "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "acme/hugh" } },' }),
     });
     // A folder in the project.
@@ -278,7 +278,7 @@ test(
     const exported = await written.run(["export", written.at("two.mp4"), "--video", "two"]);
     errors.push(`${exported.stderr}exit ${String(exported.code)}`);
     // A site list that names no files.
-    await written.write({ "index.ts": playlist(["one"]) });
+    await written.write({ "aula.json": aulaJson(inFolders(["one"]), {}) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
     await build(out);
     // A thumbnail that throws.
@@ -288,9 +288,12 @@ test(
     });
     await build(out);
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
-      "two/index.ts
-        3:16 error[id-duplicate]: two parts of the site have the id "one": the video "The video one" and the video "The video one"
-             fix: list each video and each playlist one time, and give each one its own id: the id is its URL
+      "aula.json
+        1:112 error[id-duplicate]: two parts of the site have the id "one"
+              fix: give each playlist and each video its own id: the id is its URL
+        1:151 error[id-duplicate]: two parts of the site have the id "one"
+        1:166 error[id-duplicate]: two videos have the module "./one/index.ts"
+              fix: list each video one time, and give each one its own module
       exit 1
 
       project: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes

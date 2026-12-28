@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aula, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
+import { aula, fixtureJson, GOOD, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -42,7 +42,7 @@ const times = (count: number): `${string}.png`[] =>
 
 test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await project("good");
-  const drawn = await good.run(["preview", good.out], "");
+  const drawn = await good.run(["preview", good.out, "--video", GOOD], "");
   expect({ ...drawn, files: null }).toEqual({
     code: 0,
     stdout: `<out>/title: stills/sheet-00.png, motion/sheet-00.png
@@ -84,7 +84,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     oneTime: [854, 480],
   });
 
-  const thumbnail = await good.run(["preview", good.out, "thumbnail"], "");
+  const thumbnail = await good.run(["preview", good.out, "--video", GOOD, "thumbnail"], "");
   expect({ ...thumbnail, files: [...thumbnail.files.keys()] }).toEqual({
     code: 0,
     stdout: "<out>/thumbnail.png\n",
@@ -93,7 +93,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
   });
 
   await using undrawable = await project("undrawable");
-  expect(await undrawable.run(["preview", undrawable.out, "1"], "")).toEqual({
+  expect(await undrawable.run(["preview", undrawable.out, "--video", GOOD, "1"], "")).toEqual({
     code: 1,
     stdout: `a-bank-in-two-columns.ts
   26:24 error[asset-file]: m.Image: "photo.png" is cut short: it is not a complete PNG file
@@ -111,7 +111,7 @@ async function pictures(theme: string) {
   const out = temp.at("out");
   await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
   await writeFiles(cwd, {
-    "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+    "aula.json": fixtureJson("image-scene", {}),
     "theme.ts": theme,
   });
   await fs.mkdir(temp.at("tmp"));
@@ -128,7 +128,7 @@ async function pictures(theme: string) {
 test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_000 }, async () => {
   await using files = await pictures("export default {};\n");
   const { cwd, out } = files;
-  const preview = () => files.run(["preview", out, "thumbnail"], "");
+  const preview = () => files.run(["preview", out, "--video", "image-scene", "thumbnail"], "");
 
   const drawn = await preview();
   expect({ ...drawn, files: null }).toEqual({ code: 0, stdout: "<out>/thumbnail.png\n", stderr: "", files: null });
@@ -300,7 +300,7 @@ test("build-cloud writes its result, and says the progress", { tags: ["program"]
 
   // With `warningsAreErrors`, a warning is an error of the file too.
   await writeFiles(good.cwd, {
-    "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", warningsAreErrors: true }),
+    "aula.json": fixtureJson(GOOD, { warningsAreErrors: true }),
     "theme.ts": `const pace = {
   summary: "A test rule.",
   options: {},
@@ -388,7 +388,7 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
   ];
   const said: string[] = [];
   for (const text of errors) {
-    const { code, stdout, stderr } = await run(text, "check", "1");
+    const { code, stdout, stderr } = await run(text, "check", "--video", GOOD, "1");
     expect([code, stdout]).toEqual([1, ""]);
     said.push(stderr.replaceAll(file, "<file>"));
   }
@@ -414,6 +414,8 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
   const right = await run(
     `// The speech of my videos.\n${speechLimit('{ "maxGigabytes": 20, "unusedDays": 90 }')}`,
     "check",
+    "--video",
+    GOOD,
     "1",
   );
   expect([right.code, right.stderr]).toEqual([0, ""]);
@@ -427,7 +429,12 @@ test(
     // With no settings file, aula uses 4 GB at most.
     const env = { ...NO_PROGRAMS, XDG_CONFIG_HOME: good.at("config") };
     const run = (...args: string[]) =>
-      aula(["export", path.join(good.out, "a.mp4"), ...args], { cwd: good.cwd, out: good.out, input: "", env });
+      aula(["export", path.join(good.out, "a.mp4"), "--video", GOOD, ...args], {
+        cwd: good.cwd,
+        out: good.out,
+        input: "",
+        env,
+      });
     const refused = await run("--resolution", "2160");
     expect([refused.code, refused.stdout]).toEqual([1, ""]);
     expect(refused.stderr).toMatchInlineSnapshot(`

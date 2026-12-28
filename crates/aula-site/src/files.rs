@@ -105,7 +105,7 @@ pub struct SiteFilesOptions {
 }
 
 /// The attribute of the root element of a page that plays a video: the player, the article and
-/// the slides of a video, and the root of a site whose root is a video. The script in the head of
+/// the slides of a video. The script in the head of
 /// the page starts the download of the voice only on such a page (`VIDEO_PAGE_MARK` of aula-site).
 pub const VIDEO_PAGE_MARK: &str = "data-aula-video";
 /// The root element of the template, with the slot of the language.
@@ -233,9 +233,9 @@ impl Template {
     }
 }
 
-/// The tags of the head of a video page after its title: its Open Graph tags (its title and,
+/// The tags of the head of a page after its title: its Open Graph tags (its title and,
 /// when it has one, its description).
-fn video_head(title: &str, description: Option<&str>) -> String {
+fn head_tags(title: &str, description: Option<&str>) -> String {
     let mut head =
         format!("\n    <meta property=\"og:title\" content=\"{}\" />", escape_html(title));
     if let Some(description) = description {
@@ -319,14 +319,13 @@ fn loading_screen(page: &HtmlPage<'_>) -> &'static str {
 }
 
 /// A page of a site: its path, its title, the video that it plays with its view (its root element has
-/// `VIDEO_PAGE_MARK`; none: a page of the list), its `<base href>`, which is the site root, and the tags of its head
-/// after the title.
+/// `VIDEO_PAGE_MARK`; none: a page of the list), its `<base href>`, which is the site root, and its description.
 struct HtmlPage<'a> {
     path: &'a str,
     title: &'a str,
     video: Option<(&'a str, View)>,
     base: Option<&'a str>,
-    head: String,
+    description: Option<&'a str>,
 }
 
 /// The HTML of `page` with the data `data`: the template `template` (the `index.html` of a player, with its slots
@@ -348,7 +347,7 @@ fn player_page(template: &str, page: &HtmlPage<'_>, data: &PageData) -> Result<S
         page.title,
         page.video.is_some(),
         page.base,
-        &page.head,
+        &head_tags(page.title, page.description),
     ))
 }
 
@@ -494,7 +493,7 @@ pub fn site_files(
         title: &source.title,
         video: None,
         base,
-        head: String::new(),
+        description: source.description.as_deref(),
     });
     for (playlist, playlist_page) in playlists.iter().zip(&paths.playlists) {
         pages.push(HtmlPage {
@@ -502,7 +501,7 @@ pub fn site_files(
             title: &playlist.title,
             video: None,
             base: Some(base.unwrap_or(&playlist_page.root)),
-            head: String::new(),
+            description: playlist.description.as_deref(),
         });
     }
     for (video, views) in projects.iter().zip(&paths.videos) {
@@ -512,7 +511,7 @@ pub fn site_files(
                 title: &video.title,
                 video: Some((&video.id, view)),
                 base: Some(base.unwrap_or(&view_page.root)),
-                head: video_head(&video.title, video.description.as_deref()),
+                description: video.description.as_deref(),
             });
         }
     }
@@ -624,7 +623,7 @@ mod tests {
     }
 
     fn source() -> AulaJson {
-        let text = r#"{"language": "en", "theme": "./theme.ts", "title": "Course", "playlists": [
+        let text = r#"{"language": "en", "theme": "./theme.ts", "title": "Course", "description": "Two lessons.", "playlists": [
             {"id": "basics", "title": "The basics", "videos": [
                 {"id": "start-here", "module": "./start-here/index.ts"},
                 {"id": "next", "module": "./next/index.ts"}
@@ -780,7 +779,14 @@ mod tests {
         );
         let root = text(&files, "index.html");
         assert!(root.contains("<html lang=\"en\">\n  <head>\n    <script"), "{root}");
-        assert!(root.contains("<title>Course</title>\n  </head>"), "{root}");
+        assert!(
+            root.contains(concat!(
+                "<title>Course</title>\n",
+                "    <meta property=\"og:title\" content=\"Course\" />\n",
+                "    <meta property=\"og:description\" content=\"Two lessons.\" />\n  </head>",
+            )),
+            "{root}"
+        );
         assert!(text(&files, "next/index.html").contains("<title>The next</title>"));
         // `llms.txt` links the article page of each video.
         assert_eq!(

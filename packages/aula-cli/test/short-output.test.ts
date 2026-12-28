@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 import { AULA } from "./program.ts";
-import { writeFiles } from "./program/run.ts";
+import { aulaJson, writeFiles } from "./program/run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = path.join(ROOT, "fixtures");
@@ -23,13 +23,11 @@ function run(
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
 }
 
-const AULA_JSON = '{"entry":"./index.ts","theme":"./theme.ts","language":"en"}';
 const THUMBNAIL = 'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n';
 const INDEX = `import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "one",
   music: false,
   title: say\`One\`,
   chapters: [() => import("./chapter.ts")],
@@ -40,7 +38,7 @@ export default AulaVideo({
 async function projectWithChapter(theme: string, chapter: string): Promise<string> {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
   await writeFiles(folder, {
-    "aula.json": AULA_JSON,
+    "aula.json": aulaJson({ one: "./index.ts" }, {}),
     "theme.ts": theme,
     "thumbnail.ts": THUMBNAIL,
     "index.ts": INDEX,

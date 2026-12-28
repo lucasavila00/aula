@@ -159,12 +159,12 @@ async fn a_build_has_the_memory_of_the_install() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_project_that_the_install_does_not_build_is_refused() {
-    let id = "linkId: \"b25lLW9uZS1vbmUtb25lLQ\",";
+    let id = r#""linkId":"b25lLW9uZS1vbmUtb25lLQ","#;
     for (file, from, to, rule) in [
         ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
         ("theme.ts", "acme/zoey", "aula/nobody", "voice-unknown"),
         ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-server"),
-        ("index.ts", id, "", "link-id-missing"),
+        ("aula.json", id, "", "link-id-missing"),
     ] {
         let mut server = Server::start().await;
         server.keep_program();
@@ -378,13 +378,14 @@ async fn each_error_of_the_check_has_its_fields() {
         good.replace("\"square\"", "\"scene\"").replace("m.FadeIn(", "Object(undefined).FadeIn(");
     server.files.extend([("chapter.ts".into(), silent), ("scene.ts".into(), scene)]);
     // An error in the order of the narration stops the drawing of its video, so the scene is of another video.
-    let index = r#"import { AulaPlaylist, AulaVideo, say } from "@beff/aula";
-const thumbnail = () => import("./thumbnail.ts");
-const silent = AulaVideo({ id: "silent", linkId: "c2lsZW50LXNpbGVudC1zaQ", title: say`One`, music: false, thumbnail, chapters: [() => import("./chapter.ts")] });
-const drawn = AulaVideo({ id: "drawn", linkId: "ZHJhd24tZHJhd24tZHJhdw", title: say`Two`, music: false, thumbnail, chapters: [() => import("./scene.ts")] });
-export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] });
-"#;
-    server.files.insert("index.ts".into(), index.into());
+    let videos = json!([
+        { "id": "silent", "linkId": "c2lsZW50LXNpbGVudC1zaQ", "module": "./index.ts" },
+        { "id": "drawn", "linkId": "ZHJhd24tZHJhd24tZHJhdw", "module": "./drawn.ts" },
+    ]);
+    let cloud: serde_json::Value = serde_json::from_str(&server.files["aula.json"]).unwrap();
+    server.files.insert("aula.json".into(), support::aula_json(cloud["cloud"].as_str(), videos));
+    let drawn = support::video("").replace("./chapter.ts", "./scene.ts");
+    server.files.insert("drawn.ts".into(), drawn);
     let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
     let of = |video: &str, rule: &str, file: &str, line: u32| {
         let text = |text: &str| Some(text.to_owned());

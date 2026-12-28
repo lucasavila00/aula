@@ -8,8 +8,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
-import { temporary, writeFiles } from "./run.ts";
-import { aulaJson, NO_THEME } from "./written.ts";
+import { aulaJson, temporary, writeFiles } from "./run.ts";
+import { inFolders, NO_THEME } from "./written.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -210,7 +210,6 @@ test.each(CASES)("install in $name", { tags: ["program"], timeout: 10_000 }, asy
 const VIDEO = {
   "a-circle/index.ts": `import { AulaVideo, say } from "@beff/aula";
 export default AulaVideo({
-  id: "a-circle",
   title: say\`A circle\`,
   music: false,
   thumbnail: () => import("./thumbnail.ts"),
@@ -243,7 +242,7 @@ test("a video in a new folder has no type error", { tags: ["program"], timeout: 
   expect(spawnSync(AULA, ["install"], { cwd: folder, env }).status).toBe(0);
   await writeFiles(folder, {
     ...VIDEO,
-    "aula.json": aulaJson({ entry: "./a-circle/index.ts" }),
+    "aula.json": aulaJson(inFolders(["a-circle"]), {}),
     "theme.ts": NO_THEME,
   });
   const { status, stderr } = spawnSync(AULA, ["check"], { cwd: folder, env, encoding: "utf8" });

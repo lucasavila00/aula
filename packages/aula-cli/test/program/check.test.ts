@@ -6,8 +6,17 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenProject } from "./written.ts";
+import { aulaJson, LINK_ID, aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
+import {
+  ONE,
+  inFolders,
+  CHAPTER,
+  NO_THEME,
+  ONE_CHAPTER,
+  thumbnailWith,
+  videoModule,
+  writtenProject,
+} from "./written.ts";
 
 const newCache = await cachesWith("en");
 
@@ -25,48 +34,36 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
 });
 
 test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 10_000 }, async () => {
-  const linkIds = {
-    missing: "",
-    wrong: 'linkId: "my-first-video",',
-    first: 'linkId: "3q2-7wAAECk0NTY3ODkxMg",',
-    copy: 'linkId: "3q2-7wAAECk0NTY3ODkxMg",',
+  const cloud = "https://videos.example.com";
+  /** An `aula.json` with a line for each video, with these link ids. */
+  const json = (
+    linkIds: Readonly<Record<string, string | null>>,
+    fields: Readonly<Record<string, unknown>>,
+  ): string => {
+    const videos = Object.entries(linkIds).map(([id, linkId]) => ({ id, linkId, module: `./${id}/index.ts` }));
+    return aulaJson({}, { playlists: [{ id: "all", title: "All", videos }], ...fields }).replaceAll('{"id"', '\n{"id"');
   };
-  const ids = Object.keys(linkIds);
+  const [copied, wrongId] = [LINK_ID, "my-first-video"];
+  const ids = ["missing", "wrong", "first", "copy"];
   await using written = await writtenProject({
-    "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
+    "aula.json": json({ missing: null, wrong: wrongId, first: copied, copy: copied }, { cloud }),
     "theme.ts": NO_THEME,
-    "index.ts": `import { AulaPlaylist } from "@beff/aula";
-${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
-export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.join(", ")}] });
-`,
-    ...Object.fromEntries(
-      Object.entries(linkIds).map(([id, fields]) => [
-        `${id}/index.ts`,
-        videoModule(id, { head: "", fields, chapters: "" }),
-      ]),
-    ),
+    ...Object.fromEntries(ids.map((id) => [`${id}/index.ts`, videoModule(id, { head: "", fields: "", chapters: "" })])),
   });
   const given: string[] = [];
   const check = async (): Promise<string> =>
-    said(await written.run(["check"])).replace(/(?<=fix: .*linkId: ")[\w-]{22}(?=",)/g, (linkId) => {
+    said(await written.run(["check"])).replace(/(?<=fix: .*"linkId": ")[\w-]{22}(?=")/g, (linkId) => {
       given.push(linkId);
       return "<new>";
     });
   expect(await check()).toMatchInlineSnapshot(`
-    "missing/index.ts
-      3:16 error[link-id-missing]: the video missing has no linkId: with cloud in aula.json, each video needs one for its link
-           fix: add this line to the AulaVideo: linkId: "<new>",
-    missing: 1 error, 0 warnings, 0 open moves, 0 notes
-    wrong/index.ts
-      3:16 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
-           fix: write this line in the AulaVideo: linkId: "<new>",
-    wrong: 1 error, 0 warnings, 0 open moves, 0 notes
-    copy/index.ts
-      3:16 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
-           fix: in the video that is the copy, write this line: linkId: "<new>",
-    copy: 1 error, 0 warnings, 0 open moves, 0 notes
-    project: 4 videos, 3 errors, 0 warnings, 0 open moves, 0 notes
-    next: fix the first error of each file, then run aula check --video missing
+    "aula.json
+      3:26 error[link-id-missing]: the video missing has no linkId: with cloud in aula.json, each video needs one for its link
+           fix: write in the video missing of aula.json: "linkId": "<new>"
+      4:24 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
+           fix: write in the video wrong of aula.json: "linkId": "<new>"
+      6:23 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
+           fix: write in the video copy of aula.json: "linkId": "<new>"
     exit 1
     "
   `);
@@ -74,14 +71,9 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.join(", ")
 
   // The new ones pass. With no `cloud`, a video needs none.
   const [missing = "", wrong = "", copy = ""] = given;
-  const linkId = async (id: string, text: string): Promise<void> =>
-    written.write({ [`${id}/index.ts`]: videoModule(id, { head: "", fields: text, chapters: "" }) });
-  await linkId("missing", `linkId: "${missing}",`);
-  await linkId("wrong", `linkId: "${wrong}",`);
-  await linkId("copy", `linkId: "${copy}",`);
+  await written.write({ "aula.json": json({ missing, wrong, first: copied, copy }, { cloud }) });
   expect(await written.run(["check"])).toMatchObject({ code: 0 });
-  await linkId("missing", "");
-  await written.write({ "aula.json": aulaJson({}) });
+  await written.write({ "aula.json": json({ missing: null, wrong, first: copied, copy }, {}) });
   expect(await written.run(["check"])).toMatchObject({ code: 0 });
 });
 
@@ -91,12 +83,8 @@ test(
   async () => {
     const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "pair", "good"];
     await using loaded = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(inFolders(ids), {}),
       "theme.ts": NO_THEME,
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-${ids.map((id, i) => `import v${String(i)} from "./${id}/index.ts";`).join("\n")}
-export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i) => `v${String(i)}`).join(", ")}] });
-`,
       "no-file/index.ts": videoModule("no-file", ONE_CHAPTER),
       "no-file/chapter.ts": `import photo from "./gone.png";\n${CHAPTER.replace("m.Square()", "m.Image(photo)")}`,
       "not-a-module/index.ts": videoModule("not-a-module", ONE_CHAPTER),
@@ -116,9 +104,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       "drawn/thumbnail.ts": thumbnailWith('import { RADIUS } from "./chapter.ts";\nexport const size = RADIUS;'),
       "linked/index.ts": videoModule("linked", ONE_CHAPTER),
       "linked/chapter.ts": CHAPTER,
-      "linked/thumbnail.ts": thumbnailWith(
-        'import video from "./index.ts";\nexport const id = (): string => video.id;',
-      ),
+      "linked/thumbnail.ts": thumbnailWith('import video from "./index.ts";\nexport const music = () => video.music;'),
       "kit/index.ts": videoModule("kit", {
         head: 'import { card } from "a-kit";',
         fields: "theme: { picture: { card } },",
@@ -150,12 +136,12 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
         15:3 error[module-error]: Expected \`,\` or \`)\` but found \`;\`
       not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
       static/chapter.ts
-        2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
+        2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the videos of the project: an import statement in static/index.ts imports it
              fix: write chapters: [() => import("./chapter.ts")], and import the chapter nowhere else
         11:9 warning[test-warning]: a warning of a move
       static: 1 error, 1 warning, 0 open moves, 0 notes
       drawn/chapter.ts
-        3:16 error[chapter-static-import]: video drawn: the chapter module drawn/chapter.ts loads with the entry of the site: an import statement in drawn/thumbnail.ts imports it
+        3:16 error[chapter-static-import]: video drawn: the chapter module drawn/chapter.ts loads with the videos of the project: an import statement in drawn/thumbnail.ts imports it
         12:9 warning[test-warning]: a warning of a move
       drawn: 1 error, 1 warning, 0 open moves, 0 notes
       linked/chapter.ts
@@ -195,7 +181,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", {
         head: "",
@@ -224,7 +210,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       // aula does not read it.
       "tsconfig.json": '{ "compilerOptions": { "strict": false, "noCheck": true } }',
@@ -269,7 +255,7 @@ test(
       "
     `);
     expect(said(await typed.run(["build", typed.out]))).toBe(checked);
-    expect(said(await typed.run(["check", "4"]))).toMatchInlineSnapshot(`
+    expect(said(await typed.run(["check", "--video", "one", "4"]))).toMatchInlineSnapshot(`
       "no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
@@ -320,7 +306,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", {
         ...ONE_CHAPTER,
@@ -331,9 +317,9 @@ test(
       // It has no chapter yet: TypeScript has the error at its import.
       "half.ts": "export const words = 3;\n",
     });
-    const first = await typed.run(["check", "1"]);
+    const first = await typed.run(["check", "--video", "one", "1"]);
     expect({ code: first.code, stderr: first.stderr }).toEqual({ code: 0, stderr: "" });
-    expect(said(await typed.run(["check", "2"]))).toMatchInlineSnapshot(`
+    expect(said(await typed.run(["check", "--video", "one", "2"]))).toMatchInlineSnapshot(`
       "wrong.ts
         16:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
       exit 1
@@ -341,7 +327,7 @@ test(
     `);
     expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
       "index.ts
-        9:78 error[TS2322]: Type 'Promise<typeof import("half")>' is not assignable to type 'Promise<{ readonly default: AulaChapter; }>'.
+        8:78 error[TS2322]: Type 'Promise<typeof import("half")>' is not assignable to type 'Promise<{ readonly default: AulaChapter; }>'.
                Property 'default' is missing in type 'typeof import("half")' but required in type '{ readonly default: AulaChapter; }'.
       wrong.ts
         16:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
@@ -357,10 +343,10 @@ test(
         chapters: "...list",
       }),
     });
-    expect((await typed.run(["check", "1"])).code).toBe(0);
+    expect((await typed.run(["check", "--video", "one", "1"])).code).toBe(0);
     expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
       "index.ts
-        9:3 error[TS2322]: Type '((() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>))[]' is not assignable to type 'readonly Lazy<AulaChapter>[]'.
+        8:3 error[TS2322]: Type '((() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>))[]' is not assignable to type 'readonly Lazy<AulaChapter>[]'.
               Type '(() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>)' is not assignable to type 'Lazy<AulaChapter>'.
                 Type '() => Promise<typeof import("./half.ts")>' is not assignable to type 'Lazy<AulaChapter>'.
                   Type 'Promise<typeof import("half")>' is not assignable to type 'Promise<{ readonly default: AulaChapter; }>'.
@@ -376,7 +362,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", { ...ONE_CHAPTER, head: 'import { m } from "@beff/aula";\nm.Sqare();' }),
       "chapter.ts": CHAPTER,
@@ -391,7 +377,7 @@ test(
     await typed.write({
       "index.ts": videoModule("one", { ...ONE_CHAPTER, head: 'export const side: number = "wrong";' }),
     });
-    const wrong = await typed.run(["check", "0"]);
+    const wrong = await typed.run(["check", "--video", "one", "0"]);
     expect(said(wrong)).toMatchInlineSnapshot(`
       "index.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
@@ -399,11 +385,11 @@ test(
       "
     `);
     for (const args of [
-      ["timeline", "0"],
-      ["preview", typed.out, "0"],
+      ["timeline", "--video", "one", "0"],
+      ["preview", typed.out, "--video", "one", "0"],
     ])
       expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
-    expect(said(await typed.run(["check", "0", "--json"]))).toMatchInlineSnapshot(`
+    expect(said(await typed.run(["check", "--video", "one", "0", "--json"]))).toMatchInlineSnapshot(`
       "{
         "name": "project",
         "errors": 1,
@@ -432,44 +418,27 @@ test(
 );
 
 test(
-  "check of one chapter shows the text of the entry, and no type error of another video",
+  "check of one chapter shows the text of its video, and no type error of another video",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const wrong = 'export const side: number = "wrong";\n';
-    const entry = `import { AulaPlaylist } from "@beff/aula";
-import one from "./one/index.ts";
-import two from "./two/index.ts";
-console.log("the entry");
-console.error("a warning");
-export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
-`;
+    const prints = 'console.log("the module");\nconsole.error("a warning");';
+    const wrong = 'export const side: number = "wrong";';
     await using typed = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(inFolders(["one", "two"]), {}),
       "theme.ts": NO_THEME,
-      "index.ts": entry,
-      "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: "" }),
+      "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: prints }),
       "one/chapter.ts": CHAPTER,
-      "two/index.ts": videoModule("two", { ...ONE_CHAPTER, head: wrong }),
+      "two/index.ts": videoModule("two", { ...ONE_CHAPTER, head: `console.log("another module");\n${wrong}` }),
       "two/chapter.ts": CHAPTER,
     });
     const { code, stdout, stderr } = await typed.run(["check", "--video", "one", "1"]);
     expect({ code, stderr }).toEqual({ code: 0, stderr: "a warning\n" });
-    expect(stdout).toMatch(/^the entry\n[^]*one: 0 errors/);
-    // A type error of the command: only that shows. So it is with an entry that throws after its text.
-    await typed.write({ "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: wrong }) });
-    const first = said(await typed.run(["check", "--video", "one", "1"]));
-    expect(first).toMatchInlineSnapshot(`
-      "one/index.ts
-        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
-      exit 1
-      "
-    `);
-    await typed.write({ "index.ts": `${entry}throw new Error("the end");\n` });
+    expect(stdout).toMatch(/^the module\none\/chapter[^]*one: 0 errors/);
+    // A type error of the command: only that shows.
+    await typed.write({ "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: `${prints}\n${wrong}` }) });
     expect(said(await typed.run(["check", "--video", "one", "1"]))).toMatchInlineSnapshot(`
       "one/index.ts
-        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
-      two/index.ts
-        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+        3:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
       exit 1
       "
     `);
@@ -481,7 +450,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": `console.log("the chapter runs");\nwhile (true) {}\n${CHAPTER}export const text: string = 1;\n`,
@@ -490,7 +459,13 @@ test(
     const TMPDIR = typed.at("temporary");
     await fs.mkdir(TMPDIR);
     const kept = await fs.readdir(AULA_CACHE);
-    const commands = [["check"], ["timeline"], ["preview", typed.out], ["export", path.join(typed.out, "a.mp4")]];
+    const one = ["--video", "one"];
+    const commands = [
+      ["check"],
+      ["timeline", ...one],
+      ["preview", typed.out, ...one],
+      ["export", path.join(typed.out, "a.mp4"), ...one],
+    ];
     for (const args of commands) {
       const { files, ...ran } = await aula(args, {
         cwd: typed.cwd,
@@ -533,7 +508,7 @@ test(
     expect(there).toContain("Intl");
     expect(gone).toContain("fetch");
     await using project = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": chapterWith(there),
@@ -548,7 +523,7 @@ test(
 
 test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 10_000 }, async () => {
   await using script = await writtenProject({
-    "aula.json": aulaJson({}),
+    "aula.json": aulaJson(ONE, {}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("one", { ...ONE_CHAPTER, chapters: '() => import("./chapter.js")' }),
     "chapter.js": CHAPTER.replace("m.Square()", "m.Sqare()"),
@@ -579,13 +554,8 @@ test(
     );
     const lexicon = 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }';
     await using project = await writtenProject({
-      "aula.json": aulaJson({ language: "pt-BR" }),
+      "aula.json": aulaJson(inFolders(["guessed", "read"]), { language: "pt-BR" }),
       "theme.ts": NO_THEME,
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import guessed from "./guessed/index.ts";
-import read from "./read/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [guessed, read] });
-`,
       "guessed/index.ts": portugueseVideo("guessed", ""),
       "guessed/chapter.ts": chapter,
       "read/index.ts": portugueseVideo("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
@@ -616,7 +586,7 @@ test(
       "A file named __, and the rest.",
     ];
     await using signs = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": CHAPTER.replace("paragraph, say", "paragraph, pronounce, say")
@@ -646,14 +616,14 @@ test(
     const long =
       "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure responsibilities, notwithstanding comprehensive interdisciplinary documentation requirements concerning administrative authorization.";
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER).replace("The video one", long),
       "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long}`),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "index.ts
-        7:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
+        6:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
              fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
@@ -671,7 +641,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using strict = await writtenProject({
-      "aula.json": aulaJson({ warningsAreErrors: true }),
+      "aula.json": aulaJson(ONE, { warningsAreErrors: true }),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
       "chapter.ts": CHAPTER,
@@ -685,14 +655,14 @@ test(
       exit 1
       "
     `);
-    expect((await strict.run(["timeline"])).code).toBe(0);
+    expect((await strict.run(["timeline", "--video", "one"])).code).toBe(0);
   },
 );
 
 /** A project of one video whose move runs `move`. */
 const moving = (move: string) =>
   writtenProject({
-    "aula.json": aulaJson({}),
+    "aula.json": aulaJson({ stops: "./index.ts" }, {}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("stops", ONE_CHAPTER),
     "chapter.ts": CHAPTER.replace('s.warn("test-warning", "a warning of a move");', move),
@@ -813,13 +783,8 @@ test(
   async () => {
     const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
     await using project = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(inFolders(["stops", "goes"]), {}),
       "theme.ts": NO_THEME,
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import stops from "./stops/index.ts";
-import goes from "./goes/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [stops, goes] });
-`,
       "stops/index.ts": videoModule("stops", { head: "", fields: "", chapters: three }),
       "stops/a.ts": writes("a", 200),
       // Rust cannot make a list of 2 GB: the engine traps.
