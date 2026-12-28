@@ -4,17 +4,15 @@
 //! the files, `player/<aula version>.json`, is written last: with it, the bucket has the whole player.
 
 use aula_cloud_build::{BuildFailure, Say, Site, player};
-use aula_cloud_store::Failure;
 use aula_cloud_store::players::{key, list};
-use aula_diagnostic::causes;
 use serde_json::json;
 
 use crate::GitBuild;
+use crate::tasks::lost;
 
 /// Makes sure that the bucket has the player of the aula version of `site`.
 pub async fn store(server: &GitBuild, site: &Site, say: Say<'_>) -> Result<(), BuildFailure> {
     let version = &site.aula;
-    let lost = |error: Failure| BuildFailure::stopped(causes(&*error));
     if server.store.bucket.has(&list(version)).await.map_err(lost)? {
         say(&format!("the server has the player of aula {version}"));
         return Ok(());

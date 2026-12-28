@@ -10,10 +10,10 @@ use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::tasks::{BuildInput, TaskId};
 use aula_contract::Finding;
-use aula_diagnostic::causes;
 use sqlx::PgConnection;
 
 use crate::steps::Steps;
+use crate::tasks::lost;
 use crate::versions::take_link_ids;
 use crate::{GitBuild, players, sites};
 
@@ -55,10 +55,9 @@ impl Making {
         let git = git.ok_or_else(|| {
             BuildFailure::stopped("the project has no git repository on the server")
         })?;
-        let secret = server.speech.of_build(self.run);
-        let secret = secret.map_err(|error| BuildFailure::stopped(causes(&*error)))?;
+        let secret = server.speech.of_build(self.run).map_err(lost)?;
         let speech = secret.as_ref().map(|secret| secret.url(server.port)).transpose();
-        let speech = speech.map_err(|error| BuildFailure::stopped(causes(&error)))?;
+        let speech = speech.map_err(|error| lost(error.into()))?;
         let commit = Commit { git, id: self.commit.as_str(), subject: &self.subject, speech };
         let report = build(&server.install, commit, &work, |event| match event {
             Event::Started(step) => steps.next(step.name()),
