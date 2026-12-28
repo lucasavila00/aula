@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT thread, open AND archived_at IS NULL AS \"open!\",\n                 archived_at IS NOT NULL AS \"archived!\", people.email, platform, at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n                 JOIN people ON people.id = person\n               WHERE project = $1 AND branch = $2 ORDER BY draft_messages.id",
+  "query": "SELECT thread, open AND archived_at IS NULL AS \"open!\",\n                 archived_at IS NOT NULL AS \"archived!\", people.email, platform, at, text, did,\n                 revisions.\"commit\", revisions.number AS revision\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n                 JOIN people ON people.id = person\n                 JOIN revisions USING (project, branch, \"commit\")\n               WHERE project = $1 AND branch = $2 ORDER BY draft_messages.id",
   "describe": {
     "columns": [
       {
@@ -72,23 +72,34 @@
       },
       {
         "ordinal": 7,
-        "name": "commit",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "draft_messages",
-            "name": "commit"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
         "name": "did",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "draft_messages",
             "name": "did"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "commit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "revision",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "number"
           }
         }
       }
@@ -107,9 +118,10 @@
       false,
       false,
       false,
+      true,
       false,
-      true
+      false
     ]
   },
-  "hash": "f8a777b697b24e2d05a67fc1ec13d9f726b0be771e505ba14b6150d32dd59732"
+  "hash": "cc7e10c0661570ed98a2b5e24c3536d47c5ded4c79c435a0f53c901a363993dc"
 }

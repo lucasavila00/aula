@@ -114,6 +114,7 @@ mod people;
 mod players;
 mod projects;
 mod records;
+mod revisions;
 mod routes;
 mod runs;
 mod sealed;

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE drafts SET closed_at = $3,\n                   closed_by = CASE WHEN $3::TIMESTAMPTZ IS NOT NULL THEN COALESCE($4, closed_by) END\n                 WHERE project = $1 AND branch = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fee80b8fd5ff833d04d25de5e09b5b7f36f7feccdb702e527e2b56a45775292f"
+}

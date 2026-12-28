@@ -273,7 +273,7 @@ fn is_readme(entry: &Entry) -> bool {
 /// The drafts, then `main` when it has a version.
 async fn branches(view: &View, project: &Project) -> Result<Vec<CodeBranch>, Failure> {
     let drafts = view.server.drafts(&project.id).await?.into_iter();
-    let drafts = drafts.map(|draft| (draft.branch, draft.head));
+    let drafts = drafts.map(|draft| (draft.branch, draft.newest.commit));
     let latest = view.server.latest(&project.id).await?;
     let main = latest.map(|version| ("main".to_owned(), version.commit));
     let heads = drafts.chain(main);

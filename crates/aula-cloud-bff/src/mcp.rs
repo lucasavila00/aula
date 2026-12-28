@@ -17,7 +17,9 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
-use aula_cloud_store::records::{Build, DraftRow, ShownBuild, VersionRow, current, open_threads};
+use aula_cloud_store::records::{
+    Build, DraftRow, Revision, ShownBuild, VersionRow, current, open_threads,
+};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::{RunReport, SiteFile, StepTime};
 use aula_cloud_store::tasks::{Asked, TaskId};
@@ -661,10 +663,13 @@ impl Tools {
                     ended += 1;
                     continue;
                 }
-                let DraftRow { branch, name, head, .. } = &draft;
-                let (state, site) = self.commit(&project, &versions, head, true).await?;
-                let by = draft.pushed_by.as_deref().unwrap_or_default();
-                lines.push(format!("  {name} ({branch}) @{head}, pushed by {by}: {state}"));
+                let DraftRow { branch, name, newest, .. } = &draft;
+                let Revision { number, commit, pushed_by, .. } = newest;
+                let (state, site) = self.commit(&project, &versions, commit, true).await?;
+                let by = pushed_by.as_deref().unwrap_or_default();
+                lines.push(format!(
+                    "  {name} ({branch}) revision {number} @{commit}, pushed by {by}: {state}"
+                ));
                 lines.extend(self.issues_of_draft(&project, &draft, site.as_ref()).await?);
                 let open = open_threads(&server.store.database, &project.id, branch).await?;
                 if open > 0 {
@@ -1093,7 +1098,7 @@ impl Tools {
         };
         let count = plural(issues.len(), "issue", "issues");
         let mut lines = vec![format!("The draft {branch} fixes {count}.")];
-        let site = self.server.site_of(&project.id, draft.head.as_str()).await?;
+        let site = self.server.site_of(&project.id, draft.newest.commit.as_str()).await?;
         lines.extend(self.issues_of_draft(&project, &draft, site.as_ref()).await?);
         Ok(Ok(lines.join("\n")))
     }

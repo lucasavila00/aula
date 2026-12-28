@@ -228,11 +228,19 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         if matches!(state, DraftState::Open) {
             page = server.draft_link(&project, &row.branch);
         }
-        draft = Some(CardDraft { name: row.name, state });
+        let shown = server.shown_revision(&project, &row.branch, commit.as_str(), |_, _| None);
+        if let Some(shown) = shown.await? {
+            let (revision, ready) = (shown.number, shown.ready.map(|ready| ready.number));
+            draft = Some(CardDraft { name: row.name, state, revision, ready });
+        }
     }
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();
     states.extend(branch.iter().map(|branch| format!("draft {branch}")));
+    if let Some(CardDraft { revision, ready, .. }) = &draft {
+        states.push(format!("revision {revision}"));
+        states.extend(ready.map(|ready| format!("revision {ready} is ready")));
+    }
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
     let base = base.commit().unwrap_or("none");
     let line = format!("{title} ({name}{mark} · {state} · base {base}): {link}");

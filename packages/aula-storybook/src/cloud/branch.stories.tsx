@@ -208,6 +208,7 @@ export const PlainQueued: Story = { args: draftQueuedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };
 /** The server starts the build by itself. */
 export const PlainNotBuilt: Story = { args: draftNotBuiltPlain };
+/** Nobody retries the build of a closed draft. */
 export const PlainClosed: Story = { args: draftClosedPlain };
 /** The warnings are only in code mode. */
 export const PlainWarnings: Story = { args: draftWarningsPlain };

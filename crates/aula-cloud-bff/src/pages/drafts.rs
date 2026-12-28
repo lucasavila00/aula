@@ -4,7 +4,7 @@
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Check, CommitBuild,
     CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    DraftState, ProjectPath, RunRow, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
+    DraftState, ProjectPath, Revision, RunRow, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
     BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
@@ -12,8 +12,9 @@ use aula_cloud_s2s_contract::{
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
-    DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
+    self, Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
 };
+use aula_cloud_store::stored::SiteFile;
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
@@ -29,6 +30,7 @@ use crate::answer::Failure;
 use crate::builds::errors;
 use crate::issues::{DraftSaid, takes};
 use crate::paging::page;
+use crate::revisions::ready;
 use crate::server::Server;
 
 /// The most commits of the page of a draft or of a version.
@@ -50,15 +52,19 @@ fn video_href(project: &Project, branch: &str, video: &str) -> String {
     aula_cloud_contract::DRAFT_VIDEO.href(&path, &())
 }
 
-/// The draft of a build of the branch `branch`: its state and its page. `None` for a build of `main`.
+/// The draft of the build `build`: its state, its page and the revision of the build. `None` for a build of `main`.
+/// `link` is as in `shown_revision`.
 pub async fn draft_of(
     server: &Server,
     project: &Project,
-    branch: &str,
-) -> sqlx::Result<Option<TopBarDraft>> {
-    let draft = server.store.draft(&project.id, branch).await?;
-    let href = draft_href(project, branch);
-    Ok(draft.map(|draft| TopBarDraft { state: draft.state(), href }))
+    build: &Build,
+    link: impl Fn(&Build, &SiteFile) -> Option<String>,
+) -> Result<Option<TopBarDraft>, Failure> {
+    let branch = &build.branch;
+    let Some(draft) = server.store.draft(&project.id, branch).await? else { return Ok(None) };
+    let revision = server.shown_revision(project, branch, &build.commit, link).await?;
+    let revision = revision.ok_or("a build of a draft has no revision")?;
+    Ok(Some(TopBarDraft { state: draft.state(), href: draft_href(project, branch), revision }))
 }
 
 /// The level above the pages of the branch `branch` with the name `name`: its draft, or History for `main`.
@@ -80,13 +86,15 @@ pub async fn drafts(
     let project = view.project(&path.address).await?;
     let mut branches = Vec::new();
     for draft in app.server.drafts(&project.id).await? {
-        let builds = app.server.store.builds_of(&project.id, draft.head.as_str()).await?;
+        let newest = &draft.newest;
+        let builds = app.server.store.builds_of(&project.id, newest.commit.as_str()).await?;
         branches.push(BranchRow {
             state: draft.state(),
+            revision: newest.number,
             check: view.check(&builds),
-            author: draft.pushed_by.unwrap_or_default(),
-            updated: relative_time(draft.pushed_at),
-            time: iso(draft.pushed_at),
+            updated: relative_time(newest.pushed_at),
+            time: iso(newest.pushed_at),
+            author: draft.newest.pushed_by.unwrap_or_default(),
             name: draft.name,
             branch: draft.branch,
         });
@@ -125,19 +133,21 @@ pub async fn draft_page(
     }
     let draft = server.store.draft(id, branch).await?;
     let draft = draft.ok_or_else(|| missing("no draft at this link"))?;
-    let (head, state) = (&draft.head, draft.state());
+    let revisions = server.store.revisions(id, branch).await?;
+    let mut rows = Vec::new();
+    for revision in &revisions {
+        rows.push(view.revision(&project, revision).await?);
+    }
+    let first = revisions.first();
+    let (newest, builds) = first.ok_or_else(|| Failure::from("a draft has no revision"))?;
+    let (head, state) = (&newest.commit, draft.state());
     let commit = head.as_str();
     let versions = server.store.versions(id).await?;
-    let builds = server.store.builds_of(id, commit).await?;
-    let passed = current(&builds);
-    let older = match passed {
-        Some(_) => None,
-        None => server.newest_passed(id, branch).await?,
-    };
-    let shown = server.passed(passed.or(older.as_ref())).await?;
+    let ready = ready(&revisions);
+    let shown = server.passed(ready.map(|(_, build)| build)).await?;
     let current_videos = shown.as_ref().map(|shown| server.tab_videos(&project, shown));
-    // An older build of the draft is not of this commit.
-    let of_head = shown.as_ref().filter(|_| passed.is_some());
+    // An older revision is not of this commit.
+    let of_head = shown.as_ref().filter(|_| current(builds).is_some());
     let site = of_head.map(|passed| &passed.site);
     let published = server.published(id).await?;
     let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
@@ -165,7 +175,7 @@ pub async fn draft_page(
     let threads = server.threads(id, branch).await?;
     let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
-    let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
+    let not_publishable = not_publishable(&draft, ShownBuild::of(builds), open_threads);
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
     // The commits of a published draft are in its version.
     let repository = id.repository().clone();
@@ -179,7 +189,7 @@ pub async fn draft_page(
             view.squashed(&project, &versions, call).await?
         }
     };
-    let errors = match ShownBuild::of(&builds) {
+    let errors = match ShownBuild::of(builds) {
         ShownBuild::Ended(build) if view.member.person.code_mode => {
             errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()
         }
@@ -191,13 +201,13 @@ pub async fn draft_page(
         org: project.org.to_string(),
         address: project.address.to_string(),
         commit: commit.to_owned(),
-        time: iso(draft.pushed_at),
-        author: draft.pushed_by.unwrap_or_default(),
+        shown: ready.map(|(revision, _)| revision.number),
+        newest: rows.remove(0),
+        older: rows,
         closed: draft.closed.filter(|_| matches!(state, DraftState::Closed)),
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
-        check: view.check(&builds),
-        retry: view.retry_of(&project, &builds).await?,
+        retry: view.retry_of(&project, builds).await?,
         errors,
         runs: squashed.runs,
         commits: squashed.commits,
@@ -232,7 +242,8 @@ pub async fn video(
         return Err(redirect(project_href(&project)));
     }
     let draft = app.server.store.draft(&project.id, branch).await?;
-    let DraftRow { head, name, .. } = draft.ok_or_else(|| missing("no draft at this link"))?;
+    let DraftRow { newest: records::Revision { commit: head, .. }, name, .. } =
+        draft.ok_or_else(|| missing("no draft at this link"))?;
     let versions = app.server.store.versions(&project.id).await?;
     let href = |video: &str| Some(video_href(&project, branch, video));
     let base = base_of(&app.server, &project, &versions, &head).await?;
@@ -329,6 +340,27 @@ pub struct SquashedCommits {
 }
 
 impl View {
+    /// A row of the tab Revisions.
+    async fn revision(
+        &self,
+        project: &Project,
+        (revision, builds): &(records::Revision, Vec<Build>),
+    ) -> Result<Revision, Failure> {
+        let server = &self.server;
+        let commit = revision.commit.as_str();
+        let passed = server.passed(current(builds)).await?;
+        let first = passed.as_ref().and_then(|passed| passed.site.videos.first());
+        Ok(Revision {
+            number: revision.number,
+            subject: revision.subject.clone(),
+            author: revision.pushed_by.clone().unwrap_or_default(),
+            time: iso(revision.pushed_at),
+            check: self.check(builds),
+            video: first.map(|video| server.commit_link(project, commit, &video.id)),
+            commit: self.member.person.code_mode.then(|| commit.to_owned()),
+        })
+    }
+
     /// The commits that `call` gives. None with code mode off: the page does not show them.
     pub async fn squashed(
         &self,
@@ -408,15 +440,13 @@ pub async fn commit(
     let name = draft.as_ref().map_or(&branch, |draft| &draft.name).clone();
     let versions = server.store.versions(&project.id).await?;
     let is_head = match &draft {
-        Some(draft) => draft.head == id,
+        Some(draft) => draft.newest.commit == id,
         None => versions.first().is_some_and(|version| version.commit == id),
     };
     // The newest commit of the draft, when it is another one.
     let newest = match draft.filter(|_| !is_head) {
-        Some(DraftRow { head, .. }) => {
-            let repository = project.id.repository().clone();
-            let newest = server.git.call(OneCommit { repository, commit: head.clone() }).await?;
-            newest.map(|newest| Squashed { commit: head, subject: newest.subject_and_body().0 })
+        Some(DraftRow { newest: records::Revision { commit, subject, .. }, .. }) => {
+            Some(Squashed { commit, subject })
         }
         None => None,
     };

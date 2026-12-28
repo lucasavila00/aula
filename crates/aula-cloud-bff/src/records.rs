@@ -2,28 +2,16 @@
 //! `aula_cloud_store::records` has the rows.
 
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::drafts;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
-use aula_cloud_store::records::{Build, DraftRow, VersionRow, latest};
-use aula_cloud_store::{builds, drafts};
+use aula_cloud_store::records::{DraftRow, VersionRow, latest};
 use sqlx::Result;
 
 use crate::answer::Failure;
 use crate::server::Server;
 
 impl Server {
-    /// The newest build of a draft that passed, of any of its commits.
-    pub async fn newest_passed(&self, project: &ProjectId, branch: &str) -> Result<Option<Build>> {
-        builds!(
-            "WHERE project = $1 AND branch = $2 AND state = 'passed'
-             ORDER BY runs.id DESC LIMIT 1",
-            project.key(),
-            branch,
-        )
-        .fetch_optional(&self.store.database)
-        .await
-    }
-
     /// The number of the runs that run, of each kind: each one has a place of `buildsAtOnce`.
     pub async fn running_runs(&self) -> Result<usize, Failure> {
         let running =
@@ -33,7 +21,7 @@ impl Server {
 
     /// The drafts of a project, the one with the newest push first.
     pub async fn drafts(&self, project: &ProjectId) -> Result<Vec<DraftRow>> {
-        drafts!("WHERE drafts.project = $1 ORDER BY pushed_at DESC, branch", project.key())
+        drafts!("WHERE drafts.project = $1 ORDER BY pushed_at DESC, drafts.branch", project.key())
             .fetch_all(&self.store.database)
             .await
     }
