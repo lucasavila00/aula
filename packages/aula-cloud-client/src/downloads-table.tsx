@@ -1,88 +1,50 @@
-// The MP4 files of a project: the list of the Downloads tab.
+// The downloads of a project, which are the MP4 files of its videos: the list of the Downloads tab.
 import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
-import { InertiaLink, useAction } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 
-import { ActionsMenu, moveToTop, stopWork } from "./active-build.tsx";
-import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { DownloadRow, DownloadsProps, DownloadState } from "./generated/contract.ts";
-import { StateIcon } from "./git-parts.tsx";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
+import { RunLink, RunStateLabel, StateIcon } from "./git-parts.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
-import { actorOf, day, ordinal, shortTime } from "./page-texts.ts";
-import { AskAgent } from "./prompt-dialog.tsx";
-import { filePrompt } from "./prompts.ts";
+import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
+import { RetryButton } from "./retry-button.tsx";
 
-type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
+type ListCapability = CloudInertiaCapability | CalendarCapability;
 
-/** The icon of each state, as that of a build. */
-const ICONS = { waits: "queued", runs: "running", ready: "passed", failed: "failed", expired: "none" } as const;
+const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "run" && isActive(state);
 
-/** The state in words. */
-const stateText = (state: DownloadState): string => {
-  if (state.kind === "waits") return `Queued, ${ordinal(state.place)}`;
-  if (state.kind === "runs") return `Generating, ${String(state.percent ?? 0)}%`;
-  if (state.kind === "ready") return `Ready, ${state.size}`;
-  return state.kind === "failed" ? "Failed" : "Expired";
-};
-
-const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "waits" || state.kind === "runs";
-
-/** The menu of a file that waits or runs. The first one of the queue is at the top already. */
-function FileMenu({
-  capabilities,
-  org,
-  row: { run, title, state },
-  back,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly org: string;
-  readonly row: DownloadRow;
-  readonly back: string;
-}) {
-  const move = useAction(capabilities, "/{org}/actions/run/move-to-top", { org });
-  const stop = useAction(capabilities, "/{org}/actions/run/stop", { org });
-  const body = { run, back };
-  return (
-    <ActionsMenu
-      name={`the file of ${title}`}
-      actions={[
-        ...(state.kind === "waits" && state.place > 1 ? [moveToTop(move.pending, () => move.submit(body))] : []),
-        stopWork(stop.pending, () => stop.submit(body)),
-      ]}
-    />
-  );
-}
-
-/** The state of a file, and what a person can do with it. */
-function FileState({
+/** The state of a download: that of its newest run, or of its file, with Download or Retry. */
+function DownloadStateCell({
   capabilities,
   org,
   address,
   archived,
   row,
-  back,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   readonly row: DownloadRow;
-  readonly back: string;
 }) {
-  const { state, title } = row;
+  const { id, run, state, title } = row;
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums upto640:flex-wrap">
-        <StateIcon state={ICONS[state.kind]} size={16} />
-        {stateText(state)}
-        {isWaiting(row) && (
-          <span className="-my-1.5">
-            <FileMenu capabilities={capabilities} org={org} row={row} back={back} />
-          </span>
-        )}
-      </span>
+      {state.kind === "run" ? (
+        <span className="flex flex-wrap items-center gap-x-1.5">
+          <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link={false} />
+          <span aria-hidden="true">·</span>
+          <RunLink capabilities={capabilities} run={{ org, address, run }} />
+        </span>
+      ) : (
+        <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+          <StateIcon state={state.kind === "ready" ? "passed" : "none"} size={16} />
+          {state.kind === "ready" ? `Ready, ${state.size}` : "Expired"}
+        </span>
+      )}
       {state.kind === "ready" && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <LinkButton
@@ -99,32 +61,27 @@ function FileState({
           </time>
         </span>
       )}
-      {state.kind === "failed" && <span className="wrap-anywhere text-kumo-subtle">{state.error}</span>}
       {/* Nobody exports a video of an archived project. */}
-      {(state.kind === "failed" || state.kind === "expired") && !archived && (
-        <span className="-ml-2">
-          <AskAgent capabilities={capabilities} prompt={filePrompt({ org, address }, row)} place="card" />
-        </span>
+      {!isWaiting(row) && state.kind !== "ready" && !archived && (
+        <RetryButton capabilities={capabilities} run={{ org, run, kind: "download", id }} />
       )}
     </div>
   );
 }
 
-/** One file. On a phone, its version, options, person and time are under the title of its video. */
-function FileRow({
+/** One download. On a phone, its version, options, person and time are under the title of its video. */
+function DownloadItem({
   capabilities,
   org,
   address,
   archived,
   row,
-  back,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   readonly row: DownloadRow;
-  readonly back: string;
 }) {
   const time = (
     <time dateTime={row.askedAt} title={shortTime(row.askedAt)}>
@@ -147,6 +104,7 @@ function FileRow({
         >
           {row.title}
         </Link>
+        <span className="block text-kumo-subtle">Download {row.id}</span>
         <span className="mt-1 hidden flex-col gap-0.5 text-kumo-subtle upto640:flex">
           <span>{row.version}</span>
           <span>{row.options}</span>
@@ -159,13 +117,13 @@ function FileRow({
       <Table.Cell className="wrap-anywhere upto640:hidden">{actorOf(row)}</Table.Cell>
       <Table.Cell className="whitespace-nowrap upto640:hidden">{time}</Table.Cell>
       <Table.Cell>
-        <FileState capabilities={capabilities} org={org} address={address} archived={archived} row={row} back={back} />
+        <DownloadStateCell capabilities={capabilities} org={org} address={address} archived={archived} row={row} />
       </Table.Cell>
     </Table.Row>
   );
 }
 
-/** Which files the list has, when it does not have all of them, and the link to all. */
+/** Which downloads the list has, when it does not have all of them, and the link to all. */
 function Filter({
   capabilities,
   org,
@@ -185,7 +143,7 @@ function Filter({
           <InertiaLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }} />
         }
       >
-        Show all the files
+        Show all the downloads
       </Link>
     </p>
   );
@@ -199,22 +157,20 @@ export function DownloadsList({
   query,
   title,
   downloads,
-  back,
 }: Pick<DownloadsProps, "query" | "title" | "downloads"> & {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
-  /** The page after an action. */
-  readonly back: string;
 }) {
-  const filter = query.download == null ? (title == null ? null : `The files of the video ${title}`) : "One download";
+  const filter =
+    query.download == null ? (title == null ? null : `The downloads of the video ${title}`) : "One download";
   return (
     <>
       {filter != null && <Filter capabilities={capabilities} org={org} address={address} text={filter} />}
       {downloads.items.length === 0 ? (
         <Empty
-          title="No file yet"
+          title="No download yet"
           description="To get the MP4 file of a video, select Download video in the menu of the video."
         />
       ) : (
@@ -240,14 +196,13 @@ export function DownloadsList({
             </Table.Header>
             <Table.Body>
               {downloads.items.map((row) => (
-                <FileRow
+                <DownloadItem
                   key={row.id}
                   capabilities={capabilities}
                   org={org}
                   address={address}
                   archived={archived}
                   row={row}
-                  back={back}
                 />
               ))}
             </Table.Body>

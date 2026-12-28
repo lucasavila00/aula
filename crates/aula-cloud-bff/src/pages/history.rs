@@ -6,12 +6,12 @@ use aula_cloud_contract::{
 };
 use aula_cloud_s2s_contract::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
-use aula_cloud_store::records::{VersionRow, current};
+use aula_cloud_store::records::{VersionRow, current, newest};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::builds::listed;
 use super::changes::base_of_version;
+use super::runs::rows_of;
 use super::view::{View, info, missing, page_head, path_of, project_href, version_of};
 use crate::server::Server;
 
@@ -97,14 +97,15 @@ pub async fn version(
     let squashed =
         app.server.git.call(VersionCommits { repository, commit: version.commit.clone() }).await?;
     let (commits, _) = view.squashed_commits(&project, &versions, &squashed).await?;
-    let listed = builds.iter().map(|build| listed(&project, build));
+    let tasks: Vec<_> = newest(&builds).map(|build| build.task).into_iter().collect();
+    let runs = app.server.runs_of(&tasks).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project)),
         head: page_head(&[&format!("Version {}", version.number), &project.name]),
         check: Server::check(&builds),
         commits,
         commit_count: squashed.len(),
-        builds: listed.collect(),
+        runs: rows_of(&project, &runs),
         version: version_of(version),
         draft_name: app.server.store.branch_name(&project.id, &version.draft).await?,
         current: videos,

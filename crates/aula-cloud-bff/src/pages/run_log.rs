@@ -1,10 +1,9 @@
-//! The log of a build: the lines that its page asks for, and the whole log as plain text.
+//! The log of a run: the lines that its page asks for, and the whole log as plain text.
 //!
-//! Who can open the page of the build can read it, and no one else. The code of a video can write a line: each answer
+//! Who can open the page of the run can read it, and no one else. The code of a video can write a line: each answer
 //! has a type that is not HTML, and tells the browser to keep it.
 
-use aula_cloud_contract::{BuildLog, BuildPath};
-use aula_cloud_store::log::ORDER;
+use aula_cloud_contract::{RunLog, RunPath};
 use aula_inertia::{Reply, failure, fault};
 use axum::Json;
 use axum::extract::Request;
@@ -14,7 +13,7 @@ use axum::response::{IntoResponse as _, Response};
 use chrono::Utc;
 
 use super::WebApp;
-use super::builds;
+use super::runs;
 use super::view::View;
 use crate::answer::{Failure, text};
 use crate::log::plain;
@@ -25,23 +24,22 @@ pub async fn lines(
     app: WebApp,
     view: View,
     request: Request,
-    path: BuildPath,
+    path: RunPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
     let query = parts.uri.query();
     only_text(&app, &parts, lines_of(&view, &path, query).await).await
 }
 
-async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<Response, Reply> {
+async fn lines_of(view: &View, path: &RunPath, query: Option<&str>) -> Result<Response, Reply> {
     let after = parameter(query, "after").unwrap_or_else(|| "0".to_owned());
     let wrong = |_| failure(StatusCode::BAD_REQUEST, "after is not the next of an answer");
     let after = after.parse().map_err(wrong)?;
-    // The build is read before its log: with an end, the log has each line.
-    let (_, build) = builds::at(view, path).await?;
-    let (lines, next) = view.server.log(build.run, after).await.map_err(fault)?;
-    let until = build.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
-    let steps = ORDER.map(ToOwned::to_owned).to_vec();
-    let log = BuildLog { steps, lines, next, until };
+    // The run is read before its log: with an end, the log has each line.
+    let (_, run) = runs::at(view, path).await?;
+    let (lines, next) = view.server.log(run.id, after).await.map_err(fault)?;
+    let until = run.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
+    let log = RunLog { lines, next, until };
     Ok(Json(log).into_response())
 }
 
@@ -50,15 +48,15 @@ pub async fn raw(
     app: WebApp,
     view: View,
     request: Request,
-    path: BuildPath,
+    path: RunPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
     only_text(&app, &parts, raw_of(&view, &path).await).await
 }
 
-async fn raw_of(view: &View, path: &BuildPath) -> Result<Response, Reply> {
-    let (_, build) = builds::at(view, path).await?;
-    let (lines, _) = view.server.log(build.run, 0).await.map_err(fault)?;
+async fn raw_of(view: &View, path: &RunPath) -> Result<Response, Reply> {
+    let (_, run) = runs::at(view, path).await?;
+    let (lines, _) = view.server.log(run.id, 0).await.map_err(fault)?;
     let lines: Vec<_> = lines.iter().map(plain).collect();
     Ok(text(StatusCode::OK, lines.join("\n")))
 }

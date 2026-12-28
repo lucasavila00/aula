@@ -265,8 +265,9 @@ async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
         assert_eq!(steps, ["queue", "git checkout", "npm ci", "aula program", "check"]);
         assert!(error.ends_with(AGAIN), "{error}");
         let waiting = install.server.queue().await.unwrap().into_iter();
-        let waiting: Vec<_> = waiting.map(|one| (one.commit, one.n, one.place)).collect();
-        assert_eq!(waiting, [(first.clone(), n + 1, Some(1)), (second.clone(), 1, Some(2))]);
+        let waiting: Vec<_> = waiting.map(|one| (one.id, one.place)).collect();
+        let next = [install.build(&first, n + 1).await, install.build(&second, 1).await];
+        assert_eq!(waiting, [(next[0], Some(1)), (next[1], Some(2))]);
     }
     install.queue = start(&install.git_build).await;
     install.runs(&first, 4).await;
@@ -306,12 +307,12 @@ async fn the_builds_start_in_the_order_of_their_places() {
     // The builds that wait, as the pages give them.
     let waiting = async || -> Vec<_> {
         let builds = install.server.queue().await.unwrap().into_iter();
-        builds.filter_map(|build| Some((build.place?, build.commit, build.n))).collect()
+        builds.filter_map(|build| Some((build.place?, build.commit))).collect()
     };
-    let expected = |builds: &[(&String, i64)]| -> Vec<_> {
-        (1..).zip(builds).map(|(place, (commit, n))| (place, (*commit).clone(), *n)).collect()
+    let expected = |builds: &[&String]| -> Vec<_> {
+        (1..).zip(builds).map(|(place, commit)| (place, (*commit).clone())).collect()
     };
-    assert_eq!(waiting().await, expected(&[(one, 1), (two, 1), (three, 1)]));
+    assert_eq!(waiting().await, expected(&[one, two, three]));
 
     // A server that stopped in the second one left it so: its next build is at the top.
     let stopped = "UPDATE runs SET state = 'stopped', ended_at = now() WHERE id = $1";
@@ -322,7 +323,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     for change in [stopped, next] {
         sqlx::query(change).bind(first.key()).execute(database).await.unwrap();
     }
-    assert_eq!(waiting().await, expected(&[(two, 2), (one, 1), (three, 1)]));
+    assert_eq!(waiting().await, expected(&[two, one, three]));
 
     // A person moves two builds to the top: the newest move is the first one.
     let person = ana();
@@ -334,17 +335,17 @@ async fn the_builds_start_in_the_order_of_their_places() {
     // The build that the queue made does not count for the hour, also after the move: the person has one more.
     install.fakes.files.insert("push.txt".to_owned(), "3".to_owned());
     let four = &install.push().await;
-    let places = expected(&[(three, 1), (two, 2), (one, 1), (four, 1)]);
+    let places = expected(&[three, two, one, four]);
     assert_eq!(waiting().await, places);
 
     install.free().await;
-    for (_, commit, n) in &places {
-        assert_eq!(install.ended(install.build(commit, *n).await).await.0, "Failed");
+    for (commit, n) in [(three, 1), (two, 2), (one, 1), (four, 1)] {
+        assert_eq!(install.ended(install.build(commit, n).await).await.0, "Failed");
     }
     let started = r#"SELECT "commit" FROM builds JOIN runs USING (task) WHERE started_at IS NOT NULL ORDER BY started_at"#;
     let started: Vec<String> =
         sqlx::query_scalar(started).fetch_all(&install.server.store.database).await.unwrap();
-    let places: Vec<_> = places.into_iter().map(|(_, commit, _)| commit).collect();
+    let places: Vec<_> = places.into_iter().map(|(_, commit)| commit).collect();
     assert_eq!(started, places);
 
     // A build that does not wait does not move.

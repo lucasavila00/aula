@@ -1,4 +1,4 @@
-// The state of a build, a commit and a branch: one form on each page, and each opens its own page.
+// The state of a run, a commit and a branch: one form on each page, and each opens its own page.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Link, Loader } from "@cloudflare/kumo";
 import {
@@ -15,14 +15,14 @@ import {
 import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { BuildRow, RunState } from "./generated/contract.ts";
+import type { RunRow, RunState } from "./generated/contract.ts";
 import { ordinal, plural } from "./page-texts.ts";
 
 type Look = {
   readonly word: string;
   /** The color of the icon. */
   readonly color: string;
-  /** None: the build runs, and its icon is the `Loader` of Kumo. */
+  /** None: it runs, and its icon is the `Loader` of Kumo. */
   readonly icon?: Icon | null | undefined;
   readonly weight?: "fill" | "bold" | null | undefined;
 };
@@ -38,11 +38,20 @@ const LOOKS: { readonly [Name in RunState | "none"]: Look } = {
   refused: { word: "Refused", icon: ProhibitIcon, weight: "bold", color: "text-kumo-subtle" },
 };
 
-/** The word of a state of a build, and the place in the queue of a build that waits. */
-export const stateText = (state: RunState | "none", place: number | null | undefined): string =>
-  place == null ? LOOKS[state].word : `${LOOKS[state].word}, ${ordinal(place)}`;
+/** What a state says more: the place in the queue of a run that waits, or how much of the work of a run is done. */
+interface Progress {
+  readonly place?: number | null | undefined;
+  readonly percent?: number | null | undefined;
+}
 
-/** The icon of a state of a build, or of an MP4 file. */
+/** The state of a run in words: `Queued, 2nd`, or `Running, 40%`. */
+export const stateText = (state: RunState | "none", { place, percent }: Progress): string => {
+  const { word } = LOOKS[state];
+  if (place != null) return `${word}, ${ordinal(place)}`;
+  return percent == null ? word : `${word}, ${String(percent)}%`;
+};
+
+/** The icon of a state of a run. */
 export function StateIcon({
   state,
   size,
@@ -63,38 +72,36 @@ export function StateIcon({
  * the warnings are not beside the state. */
 type Word = "wide" | "label";
 
-/** The number of the warnings of a build. */
+/** The number of the warnings of a run. */
 export function WarningBadge({ count }: { readonly count: number }) {
   return <Badge variant="warning">{plural(count, "warning", "warnings")}</Badge>;
 }
 
-/** The state of a build: its icon and its word, and the number of its warnings. */
-export function BuildStateLabel({
+/** The state of a run: its icon and its word, and the number of its warnings. */
+export function RunStateLabel({
   capabilities,
   org,
   address,
-  build,
+  run,
   link,
   word,
   size,
-  place,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
   /** Null: the commit has no build. */
-  readonly build: Pick<BuildRow, "commit" | "n" | "state" | "warningCount"> | null | undefined;
-  /** Whether a click opens the build. Not on the page of the build. */
+  readonly run: (Pick<RunRow, "run" | "state"> & Progress & Partial<Pick<RunRow, "warningCount">>) | null | undefined;
+  /** Whether a click opens the run. Not on the page of the run. */
   readonly link: boolean;
   readonly word?: Word | null | undefined;
   /** The size of the icon in pixels. Null: 16. */
   readonly size?: number | null | undefined;
-  /** The place of a build that waits, as `Queued, 2nd`. Only in code mode. */
-  readonly place?: number | null | undefined;
 }) {
-  const state = build?.state ?? "none";
-  const text = stateText(state, place);
-  const warnings = build?.warningCount ?? 0;
+  const state = run?.state ?? "none";
+  const text = stateText(state, run ?? {});
+  const title = run == null ? text : `Run ${String(run.run)}: ${text}`;
+  const warnings = run?.warningCount ?? 0;
   const box = "group inline-flex flex-none align-middle items-center gap-1.5 whitespace-nowrap text-kumo-default";
   const look = (
     <>
@@ -110,17 +117,17 @@ export function BuildStateLabel({
     </>
   );
   const part =
-    build == null || !link ? (
-      <span className={box} title={text}>
+    run == null || !link ? (
+      <span className={box} title={title}>
         {look}
       </span>
     ) : (
       <InertiaLink
         capabilities={capabilities}
-        to="/{org}/projects/{address}/builds/{commit}/{n}"
-        params={{ org, address, commit: build.commit, n: build.n }}
+        to="/{org}/projects/{address}/runs/{run}"
+        params={{ org, address, run: run.run }}
         className={box}
-        title={text}
+        title={title}
         onClick={(event) => event.stopPropagation()}
       >
         {look}
@@ -132,6 +139,31 @@ export function BuildStateLabel({
       {part}
       <WarningBadge count={warnings} />
     </span>
+  );
+}
+
+/** `Run 456`, with the link to its page. */
+export function RunLink({
+  capabilities,
+  run: { org, address, run },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly run: Pick<RunRow, "org" | "address" | "run">;
+}) {
+  return (
+    <Link
+      variant="plain"
+      render={
+        <InertiaLink
+          capabilities={capabilities}
+          to="/{org}/projects/{address}/runs/{run}"
+          params={{ org, address, run }}
+          onClick={(event) => event.stopPropagation()}
+        />
+      }
+    >
+      Run {run}
+    </Link>
   );
 }
 

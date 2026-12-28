@@ -31,16 +31,15 @@
   "org": "acme",
   "address": "test123",
   "check": {
-    "run": 1240,
+    "run": 456,
     "commit": "96909c2857523fefae9184faf631f3e925d805e1",
-    "n": 1,
     "state": "passed",
     "warningCount": 0,
     "errors": []
   },
   "commits": [],
   "commitCount": 8,
-  "builds": [],
+  "runs": [],
   "version": {
     "number": 1,
     "title": "aula 0.43.0",
@@ -202,7 +201,6 @@
   },
   "current": {
     "commit": "96909c2857523fefae9184faf631f3e925d805e1",
-    "n": 1,
     "time": "2026-12-20T02:29:24.000Z",
     "videos": [
       {

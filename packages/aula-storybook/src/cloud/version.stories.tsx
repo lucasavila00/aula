@@ -1,12 +1,12 @@
 // The page of one version in the aula-cloud web app. RealFirst is the page of the first version of the
 // live install (real.ts); DerivedLater is a version 2 derived from it. Passed, Running, Stopped and NotBuilt
-// (builds.ts, with code mode on) are the states of its build. The other stories (fixtures.ts, with code mode on)
+// (runs.ts, with code mode on) are the states of its build. The other stories (fixtures.ts, with code mode on)
 // are the cases of the changes section. Design is the frame of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { versionNotBuilt, versionPassed, versionRunning, versionStopped } from "./builds.ts";
+import { versionNotBuilt, versionPassed, versionRunning, versionStopped } from "./runs.ts";
 import { designVersion, versionNoChange, versionTypicalWriter, versionWholeAndRemoved } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
@@ -35,10 +35,10 @@ export const Commits: Story = {
     await userEvent.click(canvas.getByRole("tab", { name: /^Commits/ }));
   },
 };
-export const Builds: Story = {
+export const Runs: Story = {
   args: versionPassed,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Builds" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Runs" }));
   },
 };
 export const Running: Story = { args: versionRunning };

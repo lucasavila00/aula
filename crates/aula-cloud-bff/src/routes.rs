@@ -24,8 +24,8 @@ use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
-    Visitor, WebApp, actions, activity, build_log, builds, closed, closed_home, code, downloads,
-    drafts, history, issues, narration_urls, orgs, people, playlist, projects, video,
+    Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
+    issues, narration_urls, orgs, people, playlist, projects, run_log, runs, video,
 };
 use crate::server::{Server, health};
 use crate::sign_in::Person;
@@ -59,9 +59,9 @@ impl Routes {
             TREE_ROOT: page_handler(code::root),
             TREE: page_handler(code::folder),
             BLOB: page_handler(code::file),
-            PROJECT_BUILDS: page_handler(builds::project_builds),
-            BUILD: page_handler(builds::build),
-            BUILDS: page_handler(builds::builds),
+            PROJECT_RUNS: page_handler(runs::project_runs),
+            RUN: page_handler(runs::run),
+            RUNS: page_handler(runs::runs),
             ACTIVITY: page_handler(activity::activity),
             PEOPLE: page_handler(people::people),
             DOWNLOADS: page_handler(downloads::downloads),
@@ -85,7 +85,7 @@ impl Routes {
             SHOW_ISSUES: action_handler(issues::show),
             SHOW_CLOSED_ISSUES: action_handler(actions::show_closed_issues),
             SHOW_COMMITS: action_handler(actions::show_commits),
-            SHOW_BUILDS: action_handler(actions::show_builds),
+            SHOW_RUNS: action_handler(actions::show_runs),
             SHOW_WARNINGS: action_handler(actions::show_warnings),
             SHOW_ACTIVITY: action_handler(actions::show_activity),
             SHOW_PEOPLE: action_handler(actions::show_people),
@@ -106,8 +106,8 @@ impl Routes {
             RAW_CODE: endpoint_handler(code::raw),
             DOWNLOAD: endpoint_handler(downloads::file),
             DOWNLOAD_LINK: endpoint_handler(downloads::file_of_link),
-            BUILD_LOG: endpoint_handler(build_log::lines),
-            RAW_BUILD_LOG: endpoint_handler(build_log::raw),
+            RUN_LOG: endpoint_handler(run_log::lines),
+            RAW_RUN_LOG: endpoint_handler(run_log::raw),
             LOGIN: endpoint_handler(session::login),
             CALLBACK: endpoint_handler(session::callback),
             AUTHORIZE: endpoint_handler(oauth::authorize),

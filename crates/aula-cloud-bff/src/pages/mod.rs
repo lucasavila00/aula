@@ -7,8 +7,6 @@
 
 pub mod actions;
 pub mod activity;
-pub mod build_log;
-pub mod builds;
 pub mod changes;
 pub mod code;
 pub mod downloads;
@@ -21,6 +19,8 @@ pub mod orgs;
 pub mod people;
 pub mod playlist;
 pub mod projects;
+pub mod run_log;
+pub mod runs;
 #[cfg(test)]
 pub mod tests;
 pub mod video;

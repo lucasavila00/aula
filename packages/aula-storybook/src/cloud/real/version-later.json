@@ -31,16 +31,15 @@
   "org": "acme",
   "address": "test123",
   "check": {
-    "run": 1240,
+    "run": 456,
     "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72",
-    "n": 1,
     "state": "passed",
     "warningCount": 0,
     "errors": []
   },
   "commits": [],
   "commitCount": 1,
-  "builds": [],
+  "runs": [],
   "version": {
     "number": 2,
     "title": "Narration: one place for the videos",
@@ -155,7 +154,6 @@
   },
   "current": {
     "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72",
-    "n": 1,
     "time": "2026-12-21T10:12:40.000Z",
     "videos": [
       {

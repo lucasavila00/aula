@@ -94,7 +94,7 @@ test("the focus has its own area and blur, and the light is over it", async () =
     const [left, right] = [box(-4), box(3)];
     s.add(left, right);
     s.play(s.camera.autoFocus(left), { runTime: 1 });
-    s.play(s.camera.focus.animate.set({ blur: 0.5 }), { runTime: 1 });
+    s.play(s.camera.focus.animate.set({ blur: 1 }), { runTime: 1 });
     s.camera.light.set({ area: right });
     s.play(m.Restore(s.camera.focus), { runTime: 1 });
   });
@@ -102,12 +102,28 @@ test("the focus has its own area and blur, and the light is over it", async () =
   expect(lights[59]?.areas).toHaveLength(1);
   expect(lights[59]?.areas[0]?.x).toBeCloseTo(middle(-4), 0);
   expect(lights[59]?.ops).not.toContain("LIGHT");
-  expect(lights[119]?.blur).toBeCloseTo((lights[59]?.blur ?? 0) / 2, 1);
+  // The blur is half of the strongest one at the start of a chapter.
+  expect(lights[119]?.blur).toBeCloseTo((lights[59]?.blur ?? 0) * 2, 1);
   const both = lights[121]?.ops.filter((op) => ["AREA", "FOCUS", "LIGHT"].includes(op));
   expect(both).toEqual(["AREA", "FOCUS", "AREA", "LIGHT"]);
   expect(lights[121]?.areas.map((area) => Math.round(area.x))).toEqual([middle(-4), middle(3)]);
   expect(lights.at(-1)?.ops).not.toContain("FOCUS");
   expect(lights.at(-1)?.ops).toContain("LIGHT");
+});
+
+test("the focus comes on in 1.5 seconds, and the runTime of the play replaces it", async () => {
+  const lights = await lightsOf((s) => {
+    const part = box(0);
+    s.add(part);
+    s.play(s.camera.autoFocus(part));
+    s.play(m.Restore(s.camera.focus), { runTime: 0.5 });
+    s.wait(0.2);
+  });
+  const full = lights[89]?.blur ?? 0;
+  expect(full).toBeGreaterThan(2);
+  expect(lights[44]?.blur).toBeCloseTo(full / 2, 0);
+  expect(lights[104]?.blur).toBeCloseTo(full / 2, 0);
+  expect(lights[120]?.ops).not.toContain("FOCUS");
 });
 
 test.each(["light", "focus"] as const)(

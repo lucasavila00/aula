@@ -139,6 +139,8 @@ pub struct Finance {
     pub project: RepositoryId,
     pub main: String,
     pub draft: String,
+    /// The run of the build of `main`.
+    pub run: i64,
     /// The picture of the videos of the draft.
     of_draft: String,
     /// The site of `main`, and that of `draft`.
@@ -177,7 +179,8 @@ impl Finance {
         let thread = json!({ "address": "finance", "branch": "ana/more-bonds", "text": "Say who speaks.",
             "back": "/acme/projects/finance/drafts/ana/more-bonds" });
         assert_eq!(install.act("thread/start", thread).await.0, StatusCode::SEE_OTHER);
-        Self { install, project, main, draft, of_draft, site, draft_site }
+        let run = install.run("finance", &main).await;
+        Self { install, project, main, draft, run, of_draft, site, draft_site }
     }
 
     pub async fn set(&self, visibility: &str) {
@@ -227,7 +230,7 @@ impl Finance {
                     .replace("{video}", "bonds")
                     .replace("{playlist}", "money")
                     .replace("{...path}", "videos/index.ts")
-                    .replace("{n}", "1")
+                    .replace("{run}", &self.run.to_string())
             })
             .collect();
         assert!(closed.iter().all(|path| !path.contains('{')), "{closed:?}");

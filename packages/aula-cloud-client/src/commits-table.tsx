@@ -7,7 +7,7 @@ import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.
 import { FactsLine } from "./facts-line.tsx";
 import { Person } from "./done-by.tsx";
 import type { CommitRow } from "./generated/contract.ts";
-import { BuildStateLabel, CommitRef } from "./git-parts.tsx";
+import { RunStateLabel, CommitRef } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 
 export function CommitsTable({
@@ -67,12 +67,11 @@ export function CommitsTable({
                 {codeMode && (
                   <Table.Cell>
                     <div className="flex items-center justify-end gap-4">
-                      <BuildStateLabel
+                      <RunStateLabel
                         capabilities={capabilities}
                         org={org}
                         address={address}
-                        build={check}
-                        place={check?.place}
+                        run={check}
                         link
                         word="wide"
                       />
