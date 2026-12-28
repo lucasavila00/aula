@@ -288,7 +288,7 @@ test(
     const [speech, drawings] = await run("build", path.join(out, "site"), "--prebuilt");
     // The title card and one chapter.
     expect([speech?.length, drawings?.length]).toEqual([3, 2]);
-    expect(await run("export", path.join(out, "a.mp4"), "--video", "one")).toEqual([speech, drawings]);
+    expect(await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30")).toEqual([speech, drawings]);
   },
 );
 
