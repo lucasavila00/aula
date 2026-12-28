@@ -210,7 +210,7 @@ finance/
 - A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
-- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `video` is the id of the video of a finding or a note. An error of a theme that stops more than one video has the ids in `videos` in place of `video`. A finding of the project has neither. Assert on `code`, never on `message`.
+- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `video` is the id of the video of a finding or a note. A finding of the project has no `video`, and an error of the theme of more than one video too. Assert on `code`, never on `message`.
 
 ## timeline
 

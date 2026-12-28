@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { LINK_ID } from "../aula-json.ts";
+import { aulaJson, LINK_ID, videoIn } from "../aula-json.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aula, cachesWith, NO_PROGRAMS, type Ran, said, temporary, writeFiles } from "./run.ts";
 import { CHAPTER, NO_THEME, thumbnailWith } from "./written.ts";
@@ -175,12 +175,14 @@ async function project(signal?: AbortSignal | null | undefined) {
 }
 
 /** What each command does in the whole project. */
-let whole: ReadonlyMap<Name, Ran> = new Map();
+const whole = new Map<Name, Ran>();
 const hook = new AbortController();
-beforeAll(async () => {
-  await using good = await project(hook.signal);
-  whole = await good.runAll(NAMES);
-}, 30_000);
+// Some commands in each hook: a hook has the time limit of a test.
+for (let start = 0; start < NAMES.length; start += 4)
+  beforeAll(async () => {
+    await using good = await project(hook.signal);
+    for (const [name, ran] of await good.runAll(NAMES.slice(start, start + 4))) whole.set(name, ran);
+  }, 10_000);
 afterAll(() => {
   hook.abort();
 });
@@ -246,6 +248,14 @@ const CASES: readonly Case[] = [
   [
     "a theme has a setting of a rule that is not there",
     { "new/theme.ts": 'export default { rules: { "no-rule": "warn" } };\n' },
+    DRAFT,
+  ],
+  [
+    "a theme has a wrong option of a rule",
+    {
+      "theme.ts": "export default { rules: { known: { options: { most: 1 }, create: () => ({}) } } };\n",
+      "new/theme.ts": 'export default { rules: { known: ["warn", { least: 1 }] } };\n',
+    },
     DRAFT,
   ],
   // Each command reads all of `aula.json`.
@@ -350,6 +360,16 @@ test(
   },
 );
 
+test("check --json gives an error of a playlist theme one time", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using edited = await project();
+  await edited.edit({ "new/theme.ts": THROW });
+  const { cwd, at } = edited;
+  const { code, stdout } = await aula(["check", "--json"], { cwd, out: at("out"), input: "", env: NO_PROGRAMS });
+  expect(code).toBe(1);
+  expect(JSON.parse(stdout)).toMatchObject({ errors: 1 });
+  expect(stdout).toMatchSnapshot();
+});
+
 /** The first video has a theme, and the last one has music: a new seed would be a new download. */
 const FIRST_AND_MUSIC = AULA_JSON.replace('"title": "Ready",', '"title": "Ready", "theme": "ready/theme.ts",').replace(
   '"title": "Later",\n          "music": false,',
@@ -388,7 +408,7 @@ test(
 
 test(
   "a build after one whose first video failed saves each video with its own files",
-  { tags: ["program"], timeout: 30_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using edited = await project();
     const build = async (cache: string): Promise<Ran> => {
@@ -398,7 +418,16 @@ test(
     };
     await newCache(edited.at("kept"));
     await newCache(edited.at("empty"));
-    await edited.edit({ "aula.json": FIRST_AND_MUSIC, "ready/theme.ts": THROW });
+    await edited.edit({
+      "aula.json": aulaJson(
+        {
+          ready: { ...videoIn("ready", "one.ts"), theme: "ready/theme.ts" },
+          later: { ...videoIn("later", "one.ts"), music: { seed: "warm-field" } },
+        },
+        {},
+      ),
+      "ready/theme.ts": THROW,
+    });
     const { code, files } = await build("kept");
     expect([code, files.size]).toEqual([1, 0]);
     await edited.edit({ "ready/theme.ts": NO_THEME });

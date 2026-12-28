@@ -20,14 +20,12 @@ struct CheckJson<'a> {
     notes: Vec<InVideo<'a, &'a WordNote>>,
 }
 
-/// A finding or a note, with the id of its video, or the ids of the videos that it stopped. A finding of the project has
-/// none.
+/// A finding or a note, with the id of its video. A finding of the project has none, and an error that stopped more than
+/// one video too.
 #[derive(Serialize)]
 struct InVideo<'a, T> {
     #[serde(skip_serializing_if = "Option::is_none")]
     video: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    videos: Option<&'a [String]>,
     #[serde(flatten)]
     of: T,
 }
@@ -96,18 +94,15 @@ pub fn end(run: CheckRun) -> CheckEnd {
 /// `aula check --json` of `videos`, with the findings `project` that no video has.
 fn check_json(name: &str, videos: &[Outcome], project: Vec<Diagnostic>) -> String {
     let of_videos = videos.iter().flat_map(|Outcome { names, model }| {
-        let (video, videos) = match &names[..] {
-            [name] => (Some(name.as_str()), None),
-            names => (None, Some(names)),
-        };
-        findings(model).into_iter().map(move |of| InVideo { video, videos, of })
+        let video = if let [name] = &names[..] { Some(name.as_str()) } else { None };
+        findings(model).into_iter().map(move |of| InVideo { video, of })
     });
-    let of_project = project.into_iter().map(|of| InVideo { video: None, videos: None, of });
+    let of_project = project.into_iter().map(|of| InVideo { video: None, of });
     let findings: Vec<_> = of_videos.chain(of_project).collect();
     let errors = findings.iter().filter(|one| one.of.is_error()).count();
     let notes = videos.iter().flat_map(|Outcome { model, .. }| {
         let video = Some(model.name.as_str());
-        notes(model).into_iter().map(move |of| InVideo { video, videos: None, of })
+        notes(model).into_iter().map(move |of| InVideo { video, of })
     });
     json_text(&CheckJson {
         name,

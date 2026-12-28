@@ -19,7 +19,7 @@ import {
 import { type AulaChapter, isAulaChapter, type Weight } from "./engine.ts";
 import { runDefaultVoice } from "./run-engine.ts";
 import type { Rule } from "./rules.ts";
-import { theme as defaultTheme, mergeTheme, type Theme, type ThemePart, type Track } from "./theme.ts";
+import { theme as defaultTheme, mergeTheme, mergeThemeFiles, type Theme, type ThemeFile, type Track } from "./theme.ts";
 
 // A frame of this module is never the line of a use.
 ownModule(new Error("video.ts"));
@@ -59,12 +59,6 @@ export const badPart = (part: VideoPart, name: string): AulaError =>
     null,
     { file: part.file, line: 1, col: 0 },
   );
-
-/** A part of the theme of a video, and the name of its module. */
-export interface ThemeFile {
-  readonly file: string;
-  readonly part: ThemePart;
-}
 
 /** What `aula.json` gives a video: `resolveVideo` derives the video of a run from it. */
 export interface VideoInputs {
@@ -229,7 +223,7 @@ function checkRules(theme: Theme, files: readonly ThemeFile[]): void {
 /** The video of `inputs`. */
 export function resolveVideo({ seed, themes, ...video }: VideoInputs): LazyVideo {
   const narrator = { narration: { narrator: runDefaultVoice(video.language) } };
-  const theme = mergeTheme(defaultTheme, narrator, ...themes.map(({ part }) => part));
+  const theme = mergeThemeFiles(mergeTheme(defaultTheme, narrator), themes);
   checkRules(theme, themes);
   return { ...video, theme, music: seed == null ? false : { seed, track: theme.music.track } };
 }
