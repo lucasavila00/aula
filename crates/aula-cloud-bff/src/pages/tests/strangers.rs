@@ -155,6 +155,11 @@ impl Finance {
             settings.limits.git_tokens_per_person_per_hour = NonZeroU32::MAX;
         })
         .await;
+        Self::of(install).await
+    }
+
+    /// The same in `install`, where Ana is an admin of `acme`.
+    pub async fn of(install: Install) -> Self {
         let project = install.finance().await;
         let first = install.commit("ana/bonds", "first").await;
         let main = publish(&install, &project, "ana/bonds", &first, None).await;

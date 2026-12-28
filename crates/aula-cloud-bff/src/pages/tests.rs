@@ -165,6 +165,12 @@ impl Install {
         install
     }
 
+    /// The settings of the tests, for another start of the server of this install.
+    fn settings(&self) -> Settings {
+        let git_build_url = self.server.settings.git_build_url.clone();
+        settings(self._databases.url("054"), &self._bucket, git_build_url)
+    }
+
     async fn sql(&self, text: &'static str) {
         sqlx::raw_sql(text).execute(&self.server.store.database).await.unwrap();
     }

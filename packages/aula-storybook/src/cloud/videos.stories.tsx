@@ -77,6 +77,8 @@ export const RenameOrganization: Story = {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
   },
 };
+/** The organization that the settings of the server name: nobody can rename it, so it has no menu. */
+export const OrganizationOfTheSettings: Story = { args: { ...home, canRename: false } };
 /** The steps to connect an agent, on the page with projects. */
 export const ConnectOpen: Story = {
   args: home,

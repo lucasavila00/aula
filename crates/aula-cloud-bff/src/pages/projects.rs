@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, PublishedVideo, VideosProps,
+    ProjectSettingsProps, PublishedVideo, Right, VideosProps,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request, page_here};
@@ -52,6 +52,7 @@ pub async fn videos(
         head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
+        can_rename: view.member.has(Right::RenameOrg),
         app,
         connector: view.connector(),
         projects,

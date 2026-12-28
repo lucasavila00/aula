@@ -1507,6 +1507,8 @@ data! {
         pub org: String,
         /// The name of the organization.
         pub org_name: String,
+        /// Whether the person can rename the organization.
+        pub can_rename: bool,
         /// The URL of the organization, for the address of a new project.
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.

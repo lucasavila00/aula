@@ -20,8 +20,8 @@ pub struct Member {
     pub person: Person,
     pub org: Org,
     pub level: Level,
-    /// Whether the person makes the narration URLs: only an admin of the organization of `seedOrg` does.
-    pub makes_narration_urls: bool,
+    /// Whether `org` is the organization of `seedOrg`.
+    pub in_seed_org: bool,
 }
 
 /// The proof of a check. Only [`Member::allow`] makes it.
@@ -64,6 +64,19 @@ impl Member {
         Reader { org: self.org.id.clone(), archived: self.level == Level::Admin }
     }
 
+    /// Whether the person has the right in the organization.
+    pub fn has(&self, right: Right) -> bool {
+        self.level == Level::Admin
+            && match right {
+                Right::NarrationUrls => self.in_seed_org,
+                Right::RenameOrg => !self.in_seed_org,
+                Right::ArchiveProject
+                | Right::ChangeVisibility
+                | Right::ChangeLevels
+                | Right::ShowArchived => true,
+            }
+    }
+
     /// `Err` is the answer 403, with a text for the right.
     pub fn allow(&self, right: Right) -> Result<Allowed, Reply> {
         let refusal = match right {
@@ -71,14 +84,13 @@ impl Member {
             Right::ChangeVisibility => "Only an admin can change who watches a project.",
             Right::ChangeLevels => "Only an admin can change the level of a person.",
             Right::ShowArchived => "Only an admin can see the archived projects.",
+            Right::RenameOrg if self.in_seed_org => {
+                "The settings of the server give this organization its name and its address."
+            }
             Right::RenameOrg => "Only an admin can rename the organization.",
             Right::NarrationUrls => "Only an admin can see the narration URLs.",
         };
-        let has_right = match right {
-            Right::NarrationUrls => self.makes_narration_urls,
-            _ => self.level == Level::Admin,
-        };
-        if !has_right {
+        if !self.has(right) {
             return Err(failure(StatusCode::FORBIDDEN, refusal));
         }
         Ok(Allowed { person: self.person.id.clone(), org: self.org.clone(), _checked: () })

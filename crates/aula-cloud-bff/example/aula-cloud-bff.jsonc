@@ -21,8 +21,8 @@
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "oidcClientId": "aula-cloud",
   // Optional: an organization that the server makes at its start. The address is the first part of each of its URLs:
-  // https://videos.example.com/acme. The person with adminEmail is always an admin of it. An admin can rename it in the web app:
-  // do not change it here.
+  // https://videos.example.com/acme. The person with adminEmail is always an admin of it. To change
+  // the name, write another one here and start the server again. Another address makes another organization.
   "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "ana@example.com" },
   // Optional: the address of the organization that each person joins when they sign in.
   "autoJoinOrg": "acme",

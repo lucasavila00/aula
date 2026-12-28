@@ -21,11 +21,12 @@ pub struct SetOrgs {
     /// That of `seedOrg`.
     pub seed: Option<OrgId>,
     /// That of `autoJoinOrg`.
-    auto_join: Option<OrgId>,
+    pub auto_join: Option<OrgId>,
 }
 
 impl SetOrgs {
     /// Finds the organizations of `settings`. That of `seedOrg` is made when no organization has its address, or had it.
+    /// The settings give it its name at each start.
     pub async fn open(store: &Store, settings: &Settings) -> Result<Self, Failure> {
         let seed = match &settings.seed_org {
             None => None,
@@ -34,7 +35,13 @@ impl SetOrgs {
                 if make_org(&mut change, address, name).await?.is_some() {
                     change.commit().await?;
                 }
-                store.org(address.as_str()).await?.map(|org| org.id)
+                let org = store.org(address.as_str()).await?;
+                if let Some(org) = &org {
+                    sqlx::query!("UPDATE orgs SET name = $1 WHERE id = $2", name, org.id.key())
+                        .execute(&store.database)
+                        .await?;
+                }
+                org.map(|org| org.id)
             }
         };
         let auto_join = match &settings.auto_join_org {
@@ -115,10 +122,9 @@ impl Server {
             .into_iter()
             .map(|row| {
                 let level = self.level_of(&row.id, &person.email, &row.level);
-                let makes_narration_urls =
-                    level == Level::Admin && self.orgs.seed.as_ref() == Some(&row.id);
+                let in_seed_org = self.orgs.seed.as_ref() == Some(&row.id);
                 let org = Org { id: row.id, address: row.address, name: row.name };
-                Member { person: person.clone(), org, level, makes_narration_urls }
+                Member { person: person.clone(), org, level, in_seed_org }
             })
             .collect())
     }

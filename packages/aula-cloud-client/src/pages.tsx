@@ -456,6 +456,7 @@ export function Videos({
   head,
   org,
   orgName,
+  canRename,
   app,
   connector,
   projects,
@@ -469,7 +470,7 @@ export function Videos({
       New project
     </Button>
   );
-  const menu = bar.level === "admin" && (
+  const menu = canRename && (
     <MoreMenu name={orgName}>
       <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
     </MoreMenu>

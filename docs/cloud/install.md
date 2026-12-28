@@ -122,7 +122,9 @@ Two installs that are possible:
 
 An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL of the app, for example `app` or `login`.
 
-An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work. Do not change `seedOrg.address` or `autoJoinOrg` after a rename: the server finds the organization by the old address. Another `seedOrg.address` makes another organization.
+An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work. Do not change `autoJoinOrg` after a rename: the server finds the organization by the old address.
+
+The organization of `seedOrg` has no **Rename**: only the settings give it its name and its address. To change the name, write another `seedOrg.name` and start the server again. Another `seedOrg.address` makes another organization.
 
 The language, the limits, the speech servers and the queue of the builds are of the whole install.
 
