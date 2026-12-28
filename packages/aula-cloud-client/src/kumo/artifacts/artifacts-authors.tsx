@@ -1,8 +1,24 @@
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { ArtifactsAuthor, ArtifactsAuthorsArgs, ArtifactsLoader, ArtifactsPerson } from "./artifacts-types";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import type {
+  ArtifactsAuthor,
+  ArtifactsAuthorsArgs,
+  ArtifactsLoader,
+  ArtifactsPerson,
+} from "./artifacts-types";
 interface Directory {
   getAuthor?: (person: ArtifactsPerson) => ArtifactsAuthor | undefined;
-  loadAuthors?: ArtifactsLoader<Record<string, ArtifactsAuthor | undefined>, ArtifactsAuthorsArgs>;
+  loadAuthors?: ArtifactsLoader<
+    Record<string, ArtifactsAuthor | undefined>,
+    ArtifactsAuthorsArgs
+  >;
 }
 
 export const AuthorDirectory = createContext<Directory>({});
@@ -12,9 +28,13 @@ export function Authors({ children }: { children: ReactNode }) {
   const props = useContext(AuthorDirectory);
   const loadAuthors = useRef(props.loadAuthors);
   loadAuthors.current = props.loadAuthors;
-  const [authors] = useState(() => createAuthorStore(() => loadAuthors.current));
+  const [authors] = useState(() =>
+    createAuthorStore(() => loadAuthors.current),
+  );
   useEffect(() => () => authors.abort(), [authors]);
-  return <AuthorCache.Provider value={authors}>{children}</AuthorCache.Provider>;
+  return (
+    <AuthorCache.Provider value={authors}>{children}</AuthorCache.Provider>
+  );
 }
 type AuthorAnswer = ArtifactsAuthor | null | undefined;
 
@@ -24,7 +44,9 @@ const emailKey = (email: string) => email.trim().toLowerCase();
  * One per root, so answers outlive navigation. People asked for in the same
  * render go out in one `loadAuthors` call on the next task.
  */
-function createAuthorStore(getLoader: () => Directory["loadAuthors"] | undefined) {
+function createAuthorStore(
+  getLoader: () => Directory["loadAuthors"] | undefined,
+) {
   const answers = new Map<string, ArtifactsAuthor | null>();
   const queued = new Map<string, ArtifactsPerson>();
   const asked = new Set<string>();
@@ -95,7 +117,8 @@ export interface ArtifactsShownAuthor {
 }
 
 /** `dependabot[bot]`-style names and emails, the git convention for bots. */
-const looksLikeBot = (person: ArtifactsPerson) => /\[bot\]/i.test(person.name) || /\[bot\]@/i.test(person.email);
+const looksLikeBot = (person: ArtifactsPerson) =>
+  /\[bot\]/i.test(person.name) || /\[bot\]@/i.test(person.email);
 
 /**
  * How the block shows `person`: `getAuthor` first, then what `loadAuthors`

@@ -7,7 +7,7 @@ import { InertiaLink } from "aula-inertia/react";
 import { cloudApp } from "./app.ts";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
-import { ReadyLabel, RunLink, RunStateLabel, StateIcon } from "./git-parts.tsx";
+import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { downloadPrompt } from "./prompts.ts";
@@ -42,7 +42,7 @@ function DownloadStateCell({
   return (
     <div className="flex flex-col items-start gap-1.5">
       {state.kind === "run" && !codeMode ? (
-        <ReadyLabel state={state.state} percent={state.percent} />
+        <StateLabel words={READY_WORDS} state={state.state} percent={state.percent} />
       ) : state.kind === "run" ? (
         <span className="flex flex-wrap items-center gap-x-1.5">
           <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link={false} />

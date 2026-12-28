@@ -19,7 +19,6 @@ import type { Check, RunRow, RunState } from "./generated/contract.ts";
 import { ordinal, plural } from "./page-texts.ts";
 
 type Look = {
-  readonly word: string;
   /** The color of the icon. */
   readonly color: string;
   /** None: it runs, and its icon is the `Loader` of Kumo. */
@@ -27,15 +26,15 @@ type Look = {
   readonly weight?: "fill" | "bold" | null | undefined;
 };
 
-/** The word and the icon of each state. */
+/** The icon of each state. */
 const LOOKS: { readonly [Name in RunState | "none"]: Look } = {
-  none: { word: "No build", icon: CircleDashedIcon, color: "text-kumo-subtle" },
-  queued: { word: "Queued", icon: ClockIcon, color: "text-kumo-warning" },
-  running: { word: "Running", color: "text-kumo-warning" },
-  passed: { word: "Passed", icon: CheckCircleIcon, weight: "fill", color: "text-kumo-success" },
-  failed: { word: "Failed", icon: XCircleIcon, weight: "fill", color: "text-kumo-danger" },
-  stopped: { word: "Stopped", icon: StopCircleIcon, weight: "fill", color: "text-kumo-subtle" },
-  refused: { word: "Refused", icon: ProhibitIcon, weight: "bold", color: "text-kumo-subtle" },
+  none: { icon: CircleDashedIcon, color: "text-kumo-subtle" },
+  queued: { icon: ClockIcon, color: "text-kumo-warning" },
+  running: { color: "text-kumo-warning" },
+  passed: { icon: CheckCircleIcon, weight: "fill", color: "text-kumo-success" },
+  failed: { icon: XCircleIcon, weight: "fill", color: "text-kumo-danger" },
+  stopped: { icon: StopCircleIcon, weight: "fill", color: "text-kumo-subtle" },
+  refused: { icon: ProhibitIcon, weight: "bold", color: "text-kumo-subtle" },
 };
 
 /** What a state says more: the place in the queue of a run that waits, or how much of the work of a run is done. */
@@ -44,12 +43,38 @@ interface Progress {
   readonly percent?: number | null | undefined;
 }
 
-/** The state of a run in words: `Queued, 2nd`, or `Running, 40%`. */
-export const stateText = (state: RunState | "none", { place, percent }: Progress): string => {
-  const { word } = LOOKS[state];
-  if (place != null) return `${word}, ${ordinal(place)}`;
-  return percent == null ? word : `${word}, ${String(percent)}%`;
+/** A word for each state. */
+type Words = { readonly [Name in RunState | "none"]: string };
+
+/** The words of code mode: a run, or the build of a commit. */
+const RUN_WORDS: Words = {
+  none: "No build",
+  queued: "Queued",
+  running: "Running",
+  passed: "Passed",
+  failed: "Failed",
+  stopped: "Stopped",
+  refused: "Refused",
 };
+
+/** The words for a person with code mode off: the videos of a draft, or the file of a download. */
+export const READY_WORDS: Words = {
+  none: "Not ready",
+  queued: "Waiting",
+  running: "Preparing",
+  passed: "Ready",
+  failed: "Failed",
+  stopped: "Stopped",
+  refused: "Not ready",
+};
+
+const textOf = (words: Words, state: RunState | "none", { place, percent }: Progress): string => {
+  if (place != null) return `${words[state]}, ${ordinal(place)}`;
+  return percent == null ? words[state] : `${words[state]}, ${String(percent)}%`;
+};
+
+/** The state of a run in words: `Queued, 2nd`, or `Running, 40%`. */
+export const stateText = (state: RunState | "none", progress: Progress): string => textOf(RUN_WORDS, state, progress);
 
 /** The icon of a state of a run. */
 export function StateIcon({
@@ -72,28 +97,6 @@ export function StateIcon({
 export const runOfCheck = (check: Check | null | undefined) =>
   check?.detail == null ? null : { ...check.detail, state: check.state };
 
-/** The state of the videos of a draft and of the file of a download, for a person with code mode off. */
-const READY: { readonly [Name in RunState | "none"]: string } = {
-  none: "Not ready",
-  queued: "Waiting",
-  running: "Preparing",
-  passed: "Ready",
-  failed: "Failed",
-  stopped: "Stopped",
-  refused: "Not ready",
-};
-
-/** The state in the words of a person: `Waiting`, or `Preparing, 40%`. `RunStateLabel` is for code mode. */
-export function ReadyLabel({ state, percent }: { readonly state: RunState | "none" } & Pick<Progress, "percent">) {
-  return (
-    <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap text-kumo-default tabular-nums">
-      <StateIcon state={state} size={16} />
-      {READY[state]}
-      {percent != null && `, ${String(percent)}%`}
-    </span>
-  );
-}
-
 /** How a list has the state: the word is beside the icon but not on a phone, or it is only the label of the icon. Then
  * the warnings are not beside the state. */
 type Word = "wide" | "label";
@@ -103,7 +106,62 @@ export function WarningBadge({ count }: { readonly count: number }) {
   return <Badge variant="warning">{plural(count, "warning", "warnings")}</Badge>;
 }
 
-/** The state of a run: its icon and its word, and the number of its warnings. */
+/** A state: its icon and its word of `words`. With `run`, it is a link to the page of the run. */
+export function StateLabel({
+  words,
+  state,
+  place,
+  percent,
+  title,
+  run,
+  word,
+  size,
+}: {
+  readonly words: Words;
+  readonly state: RunState | "none";
+  readonly title?: string | null | undefined;
+  readonly run?:
+    | (Pick<RunRow, "org" | "address" | "run"> & { readonly capabilities: Capabilities<CloudInertiaCapability> })
+    | null
+    | undefined;
+  readonly word?: Word | null | undefined;
+  /** The size of the icon in pixels. Null: 16. */
+  readonly size?: number | null | undefined;
+} & Progress) {
+  const text = textOf(words, state, { place, percent });
+  const box = {
+    className:
+      "group inline-flex flex-none align-middle items-center gap-1.5 whitespace-nowrap text-kumo-default tabular-nums",
+    ...(title == null ? {} : { title }),
+  };
+  const look = (
+    <>
+      <StateIcon state={state} size={size ?? 16} />
+      <span
+        className={
+          word === "label" ? "sr-only" : `group-[a]:group-hover:underline ${word === "wide" ? "upto640:sr-only" : ""}`
+        }
+      >
+        {/* The space keeps the hidden word apart from the text after it. */}
+        {word === "label" ? `${text} ` : text}
+      </span>
+    </>
+  );
+  if (run == null) return <span {...box}>{look}</span>;
+  return (
+    <InertiaLink
+      capabilities={run.capabilities}
+      to="/{org}/projects/{address}/runs/{run}"
+      params={{ org: run.org, address: run.address, run: run.run }}
+      {...box}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {look}
+    </InertiaLink>
+  );
+}
+
+/** The state of a run in code mode: its icon and its word, and the number of its warnings. */
 export function RunStateLabel({
   capabilities,
   org,
@@ -121,44 +179,24 @@ export function RunStateLabel({
   /** Whether a click opens the run. Not on the page of the run. */
   readonly link: boolean;
   readonly word?: Word | null | undefined;
-  /** The size of the icon in pixels. Null: 16. */
+  /** As in `StateLabel`. */
   readonly size?: number | null | undefined;
 }) {
   const state = run?.state ?? "none";
   const text = stateText(state, run ?? {});
-  const title = run == null ? text : `Run ${String(run.run)}: ${text}`;
   const warnings = run?.warningCount ?? 0;
-  const box = "group inline-flex flex-none align-middle items-center gap-1.5 whitespace-nowrap text-kumo-default";
-  const look = (
-    <>
-      <StateIcon state={state} size={size ?? 16} />
-      <span
-        className={
-          word === "label" ? "sr-only" : `group-[a]:group-hover:underline ${word === "wide" ? "upto640:sr-only" : ""}`
-        }
-      >
-        {/* The space keeps the hidden word apart from the text after it. */}
-        {word === "label" ? `${text} ` : text}
-      </span>
-    </>
+  const part = (
+    <StateLabel
+      words={RUN_WORDS}
+      state={state}
+      place={run?.place}
+      percent={run?.percent}
+      title={run == null ? text : `Run ${String(run.run)}: ${text}`}
+      run={run == null || !link ? null : { capabilities, org, address, run: run.run }}
+      word={word}
+      size={size}
+    />
   );
-  const part =
-    run == null || !link ? (
-      <span className={box} title={title}>
-        {look}
-      </span>
-    ) : (
-      <InertiaLink
-        capabilities={capabilities}
-        to="/{org}/projects/{address}/runs/{run}"
-        params={{ org, address, run: run.run }}
-        className={box}
-        title={title}
-        onClick={(event) => event.stopPropagation()}
-      >
-        {look}
-      </InertiaLink>
-    );
   if (warnings === 0 || word != null) return part;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">

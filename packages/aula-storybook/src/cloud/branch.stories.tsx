@@ -29,6 +29,7 @@ import {
   draftRefusedPlain,
   draftQueuedPlain,
   draftNotBuiltPlain,
+  draftClosedPlain,
   draftWarningsPlain,
   draftStopped,
   draftTooLong,
@@ -205,6 +206,8 @@ export const PlainStopped: Story = { args: draftStoppedPlain };
 export const PlainRefused: Story = { args: draftRefusedPlain };
 export const PlainQueued: Story = { args: draftQueuedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };
+/** The server starts the build by itself. */
 export const PlainNotBuilt: Story = { args: draftNotBuiltPlain };
+export const PlainClosed: Story = { args: draftClosedPlain };
 /** The warnings are only in code mode. */
 export const PlainWarnings: Story = { args: draftWarningsPlain };

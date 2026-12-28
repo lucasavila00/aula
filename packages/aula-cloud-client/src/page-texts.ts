@@ -5,7 +5,7 @@ import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
-import type { ChapterChange, Finding, OpenIssue, Platform, RunRow, VideoChange } from "./generated/contract.ts";
+import type { ChapterChange, Finding, OpenIssue, Platform, RunState, VideoChange } from "./generated/contract.ts";
 
 /** An issue, in each list of issues. */
 export type Issue = Omit<OpenIssue, "place">;
@@ -55,7 +55,8 @@ export const duration = (ms: number): string => {
 };
 
 /** Whether a run is not ended. */
-export const isActive = ({ state }: Pick<RunRow, "state">): boolean => state === "queued" || state === "running";
+export const isActive = ({ state }: { readonly state: RunState | "none" }): boolean =>
+  state === "queued" || state === "running";
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>

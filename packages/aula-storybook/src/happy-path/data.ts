@@ -65,8 +65,9 @@ import {
 import { finishedReview, review } from "./threads.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
- * when the story loads: a page of Inertia changes the URL of the document. */
-const PLAYER_FILES = new URL("player-site/", document.baseURI);
+ * when the story loads: a page of Inertia changes the URL of the document. The browser tests read this data in Node, with no
+ * document. */
+const PLAYER_FILES = new URL("player-site/", typeof document === "undefined" ? APP : document.baseURI);
 export const playerFile = (path: string): string => new URL(path, PLAYER_FILES).href;
 
 /** The chapter that the draft changes. */

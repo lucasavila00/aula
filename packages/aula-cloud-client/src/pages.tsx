@@ -60,6 +60,7 @@ import type {
   Base,
   RunProps,
   RunsProps,
+  RunState,
   CommitRow,
   ProjectRunsProps,
   ProjectProps,
@@ -118,7 +119,16 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { BranchRef, CommitRef, ReadyLabel, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
+import {
+  BranchRef,
+  CommitRef,
+  READY_WORDS,
+  runOfCheck,
+  RunStateLabel,
+  StateLabel,
+  stateText,
+  WarningBadge,
+} from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
@@ -660,6 +670,11 @@ export function Project({
   );
 }
 
+/** The state of the build of a draft or of a version. The server starts a build that is not there by itself, so it waits for
+ * its turn. `ended`: the draft is closed, or the project is archived, and the server starts no build. */
+const buildState = (check: BranchRow["check"], ended: boolean): RunState | "none" =>
+  check?.state ?? (ended ? "none" : "queued");
+
 /** The state of an open draft whose videos are not ready, in the list of the drafts. In code mode, it opens the run. */
 function DraftBuild({
   capabilities,
@@ -667,17 +682,19 @@ function DraftBuild({
   org,
   address,
   check,
+  archived,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly org: string;
   readonly address: string;
   readonly check: BranchRow["check"];
+  readonly archived: boolean;
 }) {
   return codeMode ? (
     <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />
   ) : (
-    <ReadyLabel state={check?.state ?? "none"} />
+    <StateLabel words={READY_WORDS} state={buildState(check, archived)} />
   );
 }
 
@@ -740,6 +757,7 @@ export function Branches({
                               org={org}
                               address={address}
                               check={draft.check}
+                              archived={bar.archived}
                             />
                           )}
                         </span>
@@ -775,7 +793,9 @@ export function Branches({
           </Table>
         </LayerCard>
       )}
-      {branches.some((branch) => branch.check != null && isActive(branch.check)) && <ReloadWhileBuilding />}
+      {branches.some(({ state, check }) =>
+        isActive({ state: buildState(check, bar.archived || state !== "open") }),
+      ) && <ReloadWhileBuilding />}
     </ProjectShell>
   );
 }
@@ -875,7 +895,7 @@ function NewerCommit({
 
 /** What a person reads when the videos of a draft or of a version are not ready. */
 const NOT_READY = {
-  none: { tone: "alert", title: "are not ready", why: null },
+  none: { tone: "default", title: "are not ready", why: null },
   queued: { tone: "default", title: "wait for their turn", why: null },
   running: { tone: "default", title: "are being prepared", why: null },
   failed: { tone: "error", title: "could not be prepared", why: null },
@@ -890,22 +910,21 @@ function NotReadyBanner({
   org,
   address,
   of,
-  check,
+  state,
   retry,
-  archived,
+  ended,
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly org: string;
   readonly address: string;
   readonly of: Parameters<typeof notReadyPrompt>[1];
-  readonly check: BranchProps["check"];
+  readonly state: RunState | "none";
   readonly retry: BranchProps["retry"];
-  /** Nobody changes an archived project. */
-  readonly archived: boolean;
+  /** The draft is closed, or the project is archived: a person can do nothing here. */
+  readonly ended: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
-  const state = check?.state ?? "none";
   if (state === "passed") return null;
   const { tone, title, why } = NOT_READY[state];
   const params = { org, address };
@@ -917,17 +936,17 @@ function NotReadyBanner({
         })
       : cloudApp.href({ to: "/{org}/projects/{address}/history/{version}", params: { ...params, version: of.number } });
   const action =
-    archived || state === "queued" || state === "running" ? null : state === "failed" || state === "none" ? (
-      <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of, state)} place="state" />
+    ended || isActive({ state }) ? null : state === "failed" ? (
+      <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of)} place="state" />
     ) : retry == null ? null : (
       <RetryButton capabilities={capabilities} org={org} run={retry} back={back} />
     );
   return (
-    <StateBanner tone={tone} building={state === "queued" || state === "running"} action={action}>
+    <StateBanner tone={tone} building={isActive({ state })} action={action}>
       <span className={`font-medium ${TONE_COLOR[tone]}`}>
         The videos of this {of.kind} {title}
       </span>
-      .{why != null && ` ${why}`}
+      .{!ended && why != null && ` ${why}`}
       {children}
     </StateBanner>
   );
@@ -1226,6 +1245,8 @@ export function Branch({
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const [chosen, setView] = useState<PageView>("changes");
   const view = shownView(chosen, bar.codeMode);
+  const ended = bar.archived || state === "closed";
+  const build = buildState(check, ended);
   const views = useRef<HTMLDivElement>(null);
   const openComments = threads.filter((thread) => thread.open).length;
   const tabs = viewTabs(bar.codeMode, commitCount, [
@@ -1320,7 +1341,7 @@ export function Branch({
       </PageHeader>
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
-        {((check != null && isActive(check)) || runs.some(isActive)) && <ReloadWhileBuilding />}
+        {(isActive({ state: build }) || runs.some(isActive)) && <ReloadWhileBuilding />}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <NotReadyBanner
@@ -1328,9 +1349,9 @@ export function Branch({
             org={org}
             address={address}
             of={{ kind: "draft", branch }}
-            check={check}
+            state={build}
             retry={retry}
-            archived={bar.archived}
+            ended={ended}
           >
             {view === "videos" && current != null && (
               <>
@@ -2377,9 +2398,10 @@ export function Version({
 }: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const [chosen, setView] = useState<PageView>("changes");
   const view = shownView(chosen, bar.codeMode);
+  const build = buildState(check, bar.archived);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      {((check != null && isActive(check)) || runs.some(isActive)) && <ReloadWhileBuilding />}
+      {(isActive({ state: build }) || runs.some(isActive)) && <ReloadWhileBuilding />}
       <PageHeader
         title={`Version ${String(version.number)}`}
         below={
@@ -2432,9 +2454,9 @@ export function Version({
             org={org}
             address={address}
             of={{ kind: "version", number: version.number }}
-            check={check}
+            state={build}
             retry={retry}
-            archived={bar.archived}
+            ended={bar.archived}
           />
           <GitView
             capabilities={capabilities}

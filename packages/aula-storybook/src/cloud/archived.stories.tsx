@@ -54,9 +54,11 @@ export const ProjectPage: Story = {
     />
   ),
 };
-/** The comments of a draft that was open: the page has no Publish, and nobody answers. */
+/** The comments of a draft that was open: the page has no Publish, and nobody comments or answers. */
 export const DraftPage: Story = {
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...archived(draftInReview), ...bag }} />,
+  render: () => (
+    <PageStory component={Branch} name="Branch" props={{ ...archived(draftInReview), takesComment: false, ...bag }} />
+  ),
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },

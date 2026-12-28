@@ -41,7 +41,7 @@ const VIDEO_OF: Record<"builds" | "failed" | "plays" | "refused" | "waits", () =
   failed: async () => ({ state: "error" }),
   plays: async () => ({ frame: await picturePage(), paragraphs: PARAGRAPHS }),
   refused: async () => ({
-    refused: "The card did not get the video. Press Full player.\nThe person did not allow the tool.",
+    refused: "The card did not get the video. Open the full player.\nThe person did not allow the tool.",
   }),
   waits: () => new Promise(() => undefined),
 };
