@@ -42,6 +42,8 @@ use aula_site::paths::{relative, resolve};
 use aula_site::project::RunVideo;
 use aula_site::stems;
 use aula_stage::timeline::Clip;
+use cached_dag::both;
+use futures_util::future::{FutureExt, Shared};
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 use tokio::sync::oneshot;
@@ -112,6 +114,16 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
 /// The scene of a thumbnail, or its findings.
 type Thumbnail = Result<Scene, Vec<Diagnostic>>;
 
+/// A thumbnail that can still be in work. Each work that needs it awaits it.
+#[derive(Clone)]
+struct ComingThumbnail(Shared<oneshot::Receiver<Arc<Thumbnail>>>);
+
+impl ComingThumbnail {
+    async fn get(&self) -> Result<Arc<Thumbnail>, Failed> {
+        self.0.clone().await.map_err(|error| Failed::Isolate(error.to_string()))
+    }
+}
+
 /// A video whose text is read.
 struct Written {
     listed: ListedVideo,
@@ -119,8 +131,8 @@ struct Written {
     text: Arc<VideoText>,
     /// The cues of each chapter, the title card first.
     cues: Arc<Vec<Vec<Cue>>>,
-    /// `None`: it has an error.
-    thumbnail: Option<Scene>,
+    /// `None`: the command checks only some chapters.
+    thumbnail: Option<ComingThumbnail>,
 }
 
 /// What the check of a project gives.
@@ -187,14 +199,17 @@ fn drawing((value, bytes): (Vec<u8>, Vec<Vec<u8>>)) -> Result<Drawing, Failed> {
     of_json::<ChapterDrawn>(&value).map(|drawn| (drawn, bytes))
 }
 
-/// The passes of the chapters of `video`: its model, its text and its cues.
+/// The passes of the chapters of `video`: its model, its text and its cues. `parts` are the findings of its thumbnail, which
+/// the passes do not wait for.
 async fn made_of(
     steps: &Steps,
     narrator: &Narrator,
     video: VideoToCheck,
     known: impl FnOnce(&Arc<VideoText>, &Script),
+    parts: impl Future<Output = Result<Vec<Diagnostic>, Failed>>,
 ) -> Result<Made, Failed> {
     let Checked { chapters, drawn } = checked(steps, narrator, video.passes(), known).await?;
+    let video = VideoToCheck { parts: parts.await?, ..video };
     let drawn = drawn.into_iter().map(drawing).collect::<Result<Vec<_>, _>>()?;
     Ok(video.model(chapters, drawn)?)
 }
@@ -277,20 +292,27 @@ impl Checking {
         Ok((Scene::of(bytes, pictures).ok_or(diagnostics), last))
     }
 
-    /// Draws the thumbnails of the videos `ids`, and says whether one of them stopped the engine: the next ones then have no
-    /// scene and no finding.
-    async fn thumbnails(&self, ids: &[String]) -> Result<(Vec<Thumbnail>, bool), Failed> {
-        let mut drawn = Vec::new();
-        for (at, id) in (1..).zip(ids) {
-            let (thumbnail, last) = self.thumbnail_of(id).await?;
-            drawn.push(thumbnail);
-            if last {
-                drawn.resize_with(ids.len(), || Err(vec![]));
-                return Ok((drawn, true));
-            }
-            self.told(format!("drew {at}/{} thumbnails", ids.len()), true);
+    /// Draws the thumbnails of the videos `ids` into `to`, and says whether one of them stopped the engine: the next ones then
+    /// have no scene and no finding.
+    async fn thumbnails(
+        &self,
+        ids: &[String],
+        to: Vec<oneshot::Sender<Arc<Thumbnail>>>,
+    ) -> Result<bool, Failed> {
+        let mut stopped = false;
+        for ((at, id), to) in (1..).zip(ids).zip(to) {
+            let thumbnail = if stopped {
+                Err(vec![])
+            } else {
+                let (thumbnail, last) = self.thumbnail_of(id).await?;
+                stopped = last;
+                self.told(format!("drew {at}/{} thumbnails", ids.len()), true);
+                thumbnail
+            };
+            // An error: the check of the video ended.
+            let _ = to.send(Arc::new(thumbnail));
         }
-        Ok((drawn, false))
+        Ok(stopped)
     }
 
     /// Loads the one video of `selected`, with only `chapters` when it has some.
@@ -342,15 +364,15 @@ impl Checking {
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
         let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
-        let made = made_of(&steps, &self.narrator, video, |_, _| ()).await;
+        let made = made_of(&steps, &self.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
         self.print(steps.printed());
         let (model, _) = made?;
         let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
         Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 })
     }
 
-    /// The findings of each of `thumbnails`, with files from the folder of `aula.json`.
-    fn of_thumbnails(&self, thumbnails: &[Thumbnail]) -> Vec<Vec<Diagnostic>> {
+    /// The findings of `thumbnail`, with files from the folder of `aula.json`.
+    fn of_thumbnail(&self, thumbnail: &Thumbnail) -> Vec<Diagnostic> {
         let Project { cwd, declared, .. } = &*self.project;
         let named = |mut one: Diagnostic| {
             if let Some(at) = &mut one.location {
@@ -358,11 +380,8 @@ impl Checking {
             }
             one
         };
-        let of = |one: &Thumbnail| {
-            let found = one.as_ref().err().cloned().unwrap_or_default();
-            found.into_iter().map(named).collect()
-        };
-        thumbnails.iter().map(of).collect()
+        let found = thumbnail.as_ref().err().cloned().unwrap_or_default();
+        found.into_iter().map(named).collect()
     }
 
     /// The files of the project. A folder with an `aula.json` of its own is of another one.
@@ -431,28 +450,24 @@ impl Checking {
         // Chapters need one video. A wrong one fails its check, and not the command.
         let one = selected.ids.first().map(|id| self.project.video(id)).transpose()?;
         let plan = run_targets(one.map_or(0, RunVideo::count), given);
-        let (loaded, (thumbnails, stopped)) = match plan {
-            Err(problem) => (vec![Err(vec![problem])], Default::default()),
-            Ok(plan) => {
-                if whole {
-                    self.told("drawing the thumbnails".to_owned(), false);
-                }
-                match self.load(&selected, plan.chapters).await {
-                    Err(failed) if !whole => (vec![Err(problems(failed))], Default::default()),
-                    Ok(loaded) if !whole => (loaded, Default::default()),
-                    loaded => (loaded?, self.thumbnails(&selected.ids).await?),
-                }
-            }
+        let loaded = match plan {
+            Err(problem) => vec![Err(vec![problem])],
+            Ok(plan) => match self.load(&selected, plan.chapters).await {
+                Err(failed) if !whole => vec![Err(problems(failed))],
+                loaded => loaded?,
+            },
         };
         let beds = loaded.iter().map(bed_name).collect::<Result<Vec<_>, _>>()?;
-        let parts =
-            if whole { self.of_thumbnails(&thumbnails) } else { vec![vec![]; loaded.len()] };
         let count = selected.ids.len();
         let (to, progress) = match ahead {
             Some(Ahead { videos, progress }) => (videos, Some(progress)),
             None => (vec![], None),
         };
-        let one = async |at, id: &String, loaded: Loaded, parts, scene, to: Option<_>| {
+        let one = async |at,
+                         id: &String,
+                         loaded: Loaded,
+                         thumbnail: Option<ComingThumbnail>,
+                         to: Option<_>| {
             let place = Place { video: at, ..Place::default() };
             let loaded = match loaded {
                 Ok(loaded) => loaded,
@@ -468,8 +483,13 @@ impl Checking {
                 let listed = selected.videos.iter().find(|video| video.id == *id).cloned();
                 let open_moves_are_errors = *command == CommandName::Export;
                 let video = self.video(id, loaded, plan);
-                let video = VideoToCheck { parts, keeps, open_moves_are_errors, ..video };
+                let video = VideoToCheck { keeps, open_moves_are_errors, ..video };
                 let mut written = None;
+                let (scene, coming) = (thumbnail.clone(), thumbnail);
+                let parts = async {
+                    let Some(thumbnail) = &coming else { return Ok(vec![]) };
+                    Ok(self.of_thumbnail(&*thumbnail.get().await?))
+                };
                 let known = |text: &Arc<VideoText>, script: &Script| {
                     let Some(((listed, loaded), to)) = listed.zip(kept).zip(to) else { return };
                     let (text, cues) = (Arc::clone(text), Arc::new(script.cues.clone()));
@@ -478,12 +498,17 @@ impl Checking {
                     let _ = oneshot::Sender::send(to, Arc::clone(&video));
                     written = Some(video);
                 };
-                let (model, snapshot) = made_of(&steps, &self.narrator, video, known).await?;
+                let (model, snapshot) =
+                    made_of(&steps, &self.narrator, video, known, parts).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
-                let said = snapshot.zip(written.as_deref());
-                let said = said.map(|((video, mut bytes), Written { thumbnail, .. })| {
-                    if let Some(thumbnail) = thumbnail {
-                        bytes.thumbnail.clone_from(&thumbnail.bytes);
+                let said = snapshot.filter(|_| written.is_some());
+                let drawn = match &coming {
+                    Some(thumbnail) => Some(thumbnail.get().await?),
+                    None => None,
+                };
+                let said = said.map(|(video, mut bytes)| {
+                    if let Some(Ok(scene)) = drawn.as_deref() {
+                        bytes.thumbnail.clone_from(&scene.bytes);
                     }
                     let clips = self.clips(&video)?;
                     for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
@@ -495,23 +520,36 @@ impl Checking {
             });
             (made.await.map_err(problems), steps.printed())
         };
-        let scenes = thumbnails.into_iter().map(Result::ok).chain(std::iter::repeat_with(|| None));
+        let own = if whole { &*selected.ids } else { &[] };
+        if whole {
+            self.told("drawing the thumbnails".to_owned(), false);
+        }
+        let (drawn, coming): (Vec<_>, Vec<_>) = own.iter().map(|_| oneshot::channel()).unzip();
+        let coming = coming.into_iter().map(|one| Some(ComingThumbnail(one.shared())));
+        let coming = coming.chain(std::iter::repeat_with(|| None));
         let to = to.into_iter().map(Some).chain(std::iter::repeat_with(|| None));
-        let of_videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes).zip(to);
-        let running = (1..).zip(of_videos).map(|(at, ((((id, loaded), parts), thumbnail), to))| {
+        let of_videos = selected.ids.iter().zip(loaded).zip(coming).zip(to);
+        let running = (1..).zip(of_videos).map(|(at, (((id, loaded), thumbnail), to))| {
             self.told(format!("checking {at}/{count} {id}"), false);
-            one(at, id, loaded, parts, thumbnail, to)
+            one(at, id, loaded, thumbnail, to)
         });
         let mut running: FuturesOrdered<_> = running.collect();
         let mut ends = Vec::with_capacity(count);
-        while let Some(end) = running.next().await {
-            ends.push(end);
-            let at = ends.len();
-            match progress {
-                Some(progress) => self.checked(progress),
-                None => self.told(format!("checked {at}/{count} {}", selected.ids[at - 1]), false),
+        let checks = async {
+            while let Some(end) = running.next().await {
+                ends.push(end);
+                let at = ends.len();
+                match progress {
+                    Some(progress) => self.checked(progress),
+                    None => {
+                        self.told(format!("checked {at}/{count} {}", selected.ids[at - 1]), false);
+                    }
+                }
             }
-        }
+            Ok(())
+        };
+        // The checks and the speech of the videos do not wait for the thumbnails.
+        let (stopped, ()) = both(self.thumbnails(own, drawn), checks).await?;
         drop(running);
         let mut findings = Vec::new();
         let mut videos = Vec::new();
