@@ -8,6 +8,7 @@
 //! | Module | What it has |
 //! | --- | --- |
 //! | `settings` | What the settings files of the two servers have in common |
+//! | `start` | Waits for Postgres and the bucket at the start of a server |
 //! | `database` | Opens Postgres, and makes the tables |
 //! | `bucket` | The files that never change: all that a build makes, and the files of the web app |
 //! | `orgs` | The ids and the addresses of the organizations |
@@ -50,6 +51,7 @@ extern crate self as aula_cloud_store;
 use std::error::Error;
 
 use sqlx::PgPool;
+use tokio::time::Instant;
 use url::Url;
 
 pub mod activity;
@@ -65,6 +67,7 @@ pub mod records;
 pub mod runs;
 mod secrets;
 pub mod settings;
+mod start;
 pub mod stored;
 pub mod tasks;
 mod time;
@@ -72,6 +75,8 @@ mod time;
 use crate::bucket::{Bucket, Place};
 pub use crate::secrets::{random, random_bytes};
 use crate::settings::Secrets;
+pub use crate::start::Refused;
+use crate::start::{LONGEST, wait};
 pub use crate::time::{iso, time_of};
 
 /// An error of the store. `aula_diagnostic::causes` gives its text with its causes.
@@ -87,14 +92,21 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens the database, with its tables, and the bucket.
+    /// Opens the database, with its tables, and the bucket. It waits for the two, for 5 minutes at most.
     ///
     /// # Errors
     ///
-    /// One of the two does not open.
+    /// One of the two is wrong, or it did not open in this time.
     pub async fn open(database_url: &Url, s3: &Place, secrets: &Secrets) -> Result<Self, Failure> {
-        let database = database::open(database_url, &secrets.password).await?;
-        Ok(Self { database, bucket: Bucket::open(s3, &secrets.key).await? })
+        let end = Instant::now() + LONGEST;
+        let what = format!("the database {database_url}");
+        let database =
+            wait(&what, end, async || database::open(database_url, &secrets.password).await)
+                .await?;
+        let server = s3.endpoint_url.as_str().trim_end_matches('/');
+        let what = format!("the S3 bucket {} at {server}", s3.bucket_name);
+        let bucket = wait(&what, end, async || Bucket::open(s3, &secrets.key).await).await?;
+        Ok(Self { database, bucket })
     }
 
     /// The token of the requests from the frontend server to the git + build server. The tables file made it.

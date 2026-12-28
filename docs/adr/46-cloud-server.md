@@ -73,7 +73,7 @@ During a deploy, frontend servers of two releases answer at the same time, and a
 - The first write of a key wins. A retry, a publish and an archive leave each stored file as it is, so each link keeps its bytes.
 - The name of a file comes from its bytes, or from what made it: the player of a version of aula, a file of the CDN, or [the speech of a sentence](59-speech-is-one-sentence.md). [The contract of the stored data](../contracts/stored-data.md) has the keys.
 - An object of the bucket says nothing about access. The rows of the database, and the files that they name, decide.
-- When S3 fails, the build stops or the request gets an error. The server does not try again.
+- When S3 fails, the build stops or the request gets an error. The server tries again only at its start, when it waits for the bucket.
 - `/aula-cdn/` gives [the CDN files](38-asset-host.md) to anyone, but only a file of the manifest.
 
 ### The form of the stored JSON

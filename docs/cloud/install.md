@@ -73,11 +73,19 @@ The servers must reach these addresses:
    | `docker logs aula-cloud-git-build` | `aula-cloud-git-build is ready on the port 8080` |
    | `docker logs aula-cloud-bff` | `aula-cloud is ready at <app>` |
 
+At its start, each server waits for Postgres and for the bucket, for 5 minutes at most. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
+
+```text
+aula-cloud waits for the S3 bucket aula-cloud at http://s3:7070, for 5 minutes at most: HTTP 503
+```
+
+After 5 minutes, the server stops, and the log has the last reason. A wrong password of Postgres or a wrong access key of the bucket stops it at once.
+
 The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that their releases have different calls, or that they have different databases.
 
-For the probes of Kubernetes or a monitor, use `GET /health` of each server, on its port and with any `Host` header. It answers 200 when the server can read the database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause. The answer of the frontend server says nothing about the git + build server.
+For the readiness probe of Kubernetes or a monitor, use `GET /health` of each server, on its port and with any `Host` header. It answers 200 when the server can read the database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause. The answer of the frontend server says nothing about the git + build server.
 
-The frontend server answers only after the bucket has the files of its web app. The first start of a release puts about 4 MB there, which takes less than one second with an S3 server in the same network. The default times of the probes of Kubernetes are enough. When the bucket does not work, the server does not start, and the log says why.
+The frontend server answers only after the bucket has the files of its web app. The first start of a release puts about 4 MB there, which takes less than one second with an S3 server in the same network.
 
 To check that GitHub built an image from this repository:
 
@@ -313,7 +321,7 @@ docker run --detach --name postgres --restart unless-stopped \
 - Its data is in the volume `aula-cloud-database`. Make [the backup](#make-a-backup) with `pg_dump`.
 - This Postgres has no TLS. Keep it in a private network.
 - You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `databaseUrl` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
-- The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist.
+- The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist. Without this right, make the database with this user as its owner. The servers wait for it, and their log says which database.
 
 ## The S3 bucket
 
@@ -327,7 +335,7 @@ docker run --detach --name s3 --restart unless-stopped \
 ```
 
 - Its settings are `"endpointUrl": "http://s3:7070"`, `"region": "us-east-1"` and `"bucketName": "aula-cloud"`.
-- The bucket must be there before the servers of aula-cloud start. The command above makes it.
+- aula-cloud does not make the bucket: the servers wait for it. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, the frontend server does not start.
 - aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.downloadDays`.
@@ -452,7 +460,10 @@ The videos that have a build that passed play: their files are in the bucket.
 | Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
 | `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuildUrl` has its URL. |
 | Settings file | A `ConfigMap`, at `/etc/aula-cloud/aula-cloud-bff.jsonc` | Another `ConfigMap`, at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
-| Probes | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
+| Readiness probe | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
+| Liveness probe | None | None |
+
+Do not add a liveness probe. `/health` answers 503 while Postgres does not work, and it does not answer while the server waits at its start. A restart does not help in these cases.
 
 The strategy of an update and the grace period keep their defaults. After a change of a `ConfigMap`, start only its server again.
 

@@ -18,9 +18,11 @@ use aws_sdk_s3::primitives::ByteStream;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest as _, Sha256};
+use tokio::time::timeout;
 use url::Url;
 
 use crate::Failure;
+use crate::start::{ONE_TRY, Refused};
 
 /// `s3` of the settings: the place of the bucket.
 #[derive(Clone, Deserialize)]
@@ -81,14 +83,26 @@ pub fn client(place: &Place, key: &Key) -> Client {
 }
 
 impl Bucket {
-    /// The bucket at `place`, which must be there.
-    pub async fn open(place: &Place, key: &Key) -> Result<Self, Failure> {
+    /// Tries one time to open the bucket at `place`.
+    pub async fn open(place: &Place, key: &Key) -> Result<Self, Refused> {
         let bucket = Self { client: client(place, key), name: place.bucket_name.clone() };
-        let opened = bucket.client.head_bucket().bucket(&bucket.name).send().await;
-        opened.map_err(|error| {
-            bucket.failed(&format!("open it at {}", place.endpoint_url), &error)
-        })?;
-        Ok(bucket)
+        let asked = bucket.client.head_bucket().bucket(&bucket.name).send();
+        let error = match timeout(ONE_TRY, asked).await {
+            Ok(Ok(_)) => return Ok(bucket),
+            Ok(Err(error)) => error,
+            Err(_) => return Err(Refused::no_answer()),
+        };
+        if matches!(error, SdkError::DispatchFailure(_) | SdkError::TimeoutError(_)) {
+            return Err(Refused::NotYet(causes(&error)));
+        }
+        // The text of the error has the id of the request.
+        Err(match error.raw_response().map(|answer| answer.status().as_u16()) {
+            Some(404) => Refused::NotYet("the bucket does not exist. Make it".to_owned()),
+            Some(status @ 500..) => Refused::NotYet(format!("HTTP {status}")),
+            _ => {
+                Refused::Wrong(bucket.failed(&format!("open it at {}", place.endpoint_url), &error))
+            }
+        })
     }
 
     /// Whether the bucket has the object `key`.
