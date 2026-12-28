@@ -62,7 +62,7 @@ impl Symbols {
 
 /// The symbols of English. A long vowel and a diphthong are each one symbol.
 const ENGLISH_SYMBOLS: Symbols = Symbols {
-    one: " ;:,.!?—…\"()“”ˈˌæɒəɛɪiʊuʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ",
+    one: " -;:,.!?—…\"()“”ˈˌæɒəɛɪiʊuʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ",
     more: &[
         "eɪ",
         "aɪ",
@@ -321,14 +321,14 @@ fn token(token: &str) -> String {
     out
 }
 
-/// A token with hyphens (`json-yaml`) whose second or later part is a word of the table:
-/// its parts as words, since the inline form can only be on the first word of a token. Other
-/// tokens go to `token` whole (`WASM-based`, `SHA-256`).
+/// A token with hyphens (`json-yaml`) whose second or later part is a word of the table: each
+/// part is read as a token, since `token` gives the inline form only to the first word of one.
+/// Other tokens go to `token` whole (`WASM-based`, `SHA-256`).
 fn hyphens(t: &str) -> String {
     let parts: Vec<&str> = t.split('-').collect();
     let later = |p: &&str| entry(p.trim_end_matches(is_end_mark)).is_some();
     if parts.len() > 1 && parts.iter().skip(1).any(later) && parts.iter().all(|p| !p.is_empty()) {
-        parts.into_iter().map(token).collect::<Vec<_>>().join(" ")
+        parts.into_iter().map(token).collect::<Vec<_>>().join("-")
     } else {
         token(t)
     }
@@ -996,9 +996,9 @@ mod tests {
 
     #[test]
     fn a_word_of_the_table_after_a_hyphen_is_a_word() {
-        assert_eq!(apply("json-yaml"), "[json](/ʤˈeɪsən/) [yaml](/jˈæməl/)");
+        assert_eq!(apply("json-yaml"), "[json](/ʤˈeɪsən/)-[yaml](/jˈæməl/)");
         assert_eq!(apply("OS-level"), "[OS](/ˌəʊˈɛs/)-level");
-        assert_eq!(apply("a-yaml."), "a [yaml](/jˈæməl/).");
+        assert_eq!(apply("a-yaml."), "a-[yaml](/jˈæməl/).");
         assert_eq!(apply("well-known"), "well-known");
     }
 
