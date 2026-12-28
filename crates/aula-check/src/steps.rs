@@ -1,10 +1,8 @@
 //! The steps of a check that run the code of the whole project: the list of its videos, their load and the rules of their
 //! themes. The steps of one chapter are those of `aula-narration`.
 
-use aula_contract::BuildRoot;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::VideoText;
-use aula_site::SiteSourcePlaylist;
 use aula_stage::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -16,7 +14,7 @@ use crate::types::SnapshotLook;
 #[derive(Debug, Serialize, TS)]
 #[serde(tag = "step", rename_all = "kebab-case")]
 pub enum ProjectStep<'a> {
-    /// Lists the videos: the answer is a [`ListedProject`], or why they do not load.
+    /// Lists the videos of the command: the answer has a [`ListedVideo`] for each one, or why they do not load.
     List,
     /// Loads videos with their chapters: the answer has a [`LoadedVideo`] for each one of `videos`, or its errors.
     Load(LoadStep),
@@ -132,40 +130,16 @@ pub struct RulesVideo {
     pub bed: Option<String>,
 }
 
-/// What the entry of a project gives.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct ListedProject {
-    /// What the entry is.
-    #[ts(type = "BuildRoot")]
-    pub root: BuildRoot,
-    /// Its title.
-    pub title: String,
-    /// Its description.
-    pub description: Option<String>,
-    /// Its playlists, in their order. A video or a playlist is one playlist.
-    pub playlists: Vec<SiteSourcePlaylist>,
-    /// The videos, in their order.
-    pub videos: Vec<ListedVideo>,
-}
-
 /// A video whose chapters are not loaded.
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ListedVideo {
     /// Its id.
     pub id: String,
-    /// Its link id, as its author wrote it.
-    pub link_id: Option<String>,
-    /// The id of its playlist.
-    pub playlist: String,
-    /// The place of its `AulaVideo` call, from the root of the tree of the modules.
+    /// The place of its `AulaVideo` call, from the root of the tree of the modules. It is in a kit when a function of a kit
+    /// has the call.
     #[ts(type = "Location")]
     pub place: Location,
-    /// The module whose code made the `AulaVideo` call, from the same root: `place` is in a kit when a function of a kit
-    /// has the call.
-    pub module: String,
-    /// Whether its playlist or its library gives it a theme.
-    pub entry_theme: bool,
     /// The number of its chapters, with no title card.
     pub chapters: u32,
     /// The id of its narrator, as its author wrote it.

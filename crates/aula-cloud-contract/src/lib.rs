@@ -29,7 +29,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, Start, Writing};
+use aula_contract::{ChangeSpan, ChangeState, Finding, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -808,11 +808,11 @@ data! {
     /// A playlist of a project, and its published videos.
     pub struct Playlist {
         pub title: String,
-        /// The page of the playlist. Null for a project of one video.
-        pub link: Option<String>,
+        /// The page of the playlist.
+        pub link: String,
         pub videos: Vec<PublishedVideo>,
     }
-    /// A project on the front page: its main address, its name, its kind, and its published playlists with their
+    /// A project on the front page: its main address, its name, and its published playlists with their
     /// videos.
     pub struct ProjectRow {
         /// The address of the organization.
@@ -824,12 +824,7 @@ data! {
         pub archived: Option<DoneBy>,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
-        #[serde(flatten)]
-        pub published: Published,
-    }
-    /// What the site root of a build is, and its playlists with their videos, in the order of its site.
-    pub struct Published {
-        pub kind: BuildRoot,
+        /// Its published playlists, in the order of its site.
         pub playlists: Vec<Playlist>,
     }
     /// The state of a run (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
@@ -1499,10 +1494,9 @@ data! {
         /// The number of the issues that are open.
         pub open_issues: usize,
     }
-    /// The number of the published playlists and videos of a project. `playlists` is null for a project
-    /// of one video.
+    /// The number of the published playlists and videos of a project.
     pub struct ProjectCounts {
-        pub playlists: Option<usize>,
+        pub playlists: usize,
         pub videos: usize,
     }
     /// The page of a project.
@@ -1512,7 +1506,6 @@ data! {
         pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
-        pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
     }
     /// The Issues tab of a project: the issues of all its videos. `project` has the number of the open ones.
@@ -1988,15 +1981,14 @@ data! {
         pub org: String,
         pub address: String,
         pub name: String,
-        pub kind: BuildRoot,
         pub playlists: Vec<ListedPlaylist>,
     }
     /// A playlist of a listed project, with its published videos.
     pub struct ListedPlaylist {
         pub title: String,
         pub description: Option<String>,
-        /// The page of the playlist. Null for a project of one video.
-        pub link: Option<String>,
+        /// The page of the playlist.
+        pub link: String,
         pub videos: Vec<Video>,
     }
     /// The playlist of a video.

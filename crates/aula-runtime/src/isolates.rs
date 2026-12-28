@@ -1,7 +1,7 @@
 //! The other isolates of a run: each one is a worker of the graph (`cached_dag::Worker`), and does the steps of the chapters. A
 //! step is a `VideoNode`.
 //!
-//! An isolate calls `serve(declared, host)` of the same module as the run, which gives a function, and calls that function for each
+//! An isolate calls `serve(project, host)` of the same module as the run, which gives a function, and calls that function for each
 //! step. A step is JSON. Its answer is JSON too, with a list of files.
 
 use std::collections::BTreeMap;

@@ -1,6 +1,6 @@
 //! The lazy parts of a video (ADR 16): each chapter and the thumbnail is `() => import()`, and
-//! a command loads each one only when it needs it. It loads the entry to list the
-//! videos and draw the thumbnails, so no chapter module may load with the entry or with the file
+//! a command loads each one only when it needs it. It loads the modules of the
+//! videos to list them and draw the thumbnails, so no chapter module may load with them or with the file
 //! of another lazy part (a thumbnail). The graph of the loader (`aula-runtime`) gives the modules.
 
 use std::collections::{HashMap, HashSet};
@@ -25,12 +25,8 @@ pub struct PlacedVideo {
 /// The project of a run, for its facts. A path is from the root of the tree.
 #[derive(Debug)]
 pub struct ProjectInfo<'a> {
-    /// The entry module.
-    pub entry: &'a str,
-    /// The theme module.
-    pub theme: &'a str,
-    /// Whether the entry is one video.
-    pub single_video: bool,
+    /// The theme modules: that of the project, then those of its playlists.
+    pub themes: Vec<&'a str>,
     /// The folder of `aula.json`, absolute.
     pub folder: &'a str,
     /// The root of the tree, absolute.
@@ -38,7 +34,7 @@ pub struct ProjectInfo<'a> {
     /// The working directory: the messages name each file from it.
     pub cwd: &'a str,
     /// The paths of the files of the project, from its folder. None for a check of some of its videos: the files and the
-    /// modules are then those that the entry, the theme and the checked videos load.
+    /// modules are then those that the themes and the checked videos load.
     pub files: Option<Vec<String>>,
 }
 
@@ -91,16 +87,12 @@ pub struct ProjectVideo {
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectFacts {
-    /// True when the entry is one video, and not a playlist or a library.
-    pub single_video: bool,
-    /// The entry module.
-    pub entry: String,
-    /// The theme module.
-    pub theme: String,
+    /// The theme modules: that of the project, then those of its playlists.
+    pub themes: Vec<String>,
     /// Each file, in the order of their paths. Not `node_modules`, a name that starts with a dot, or a folder that has its
     /// own `aula.json`: that is another project. With `--video <id>`, only the files of `modules`.
     pub files: Vec<ProjectFile>,
-    /// Each module that the entry, the theme or a video loads, also a picture or a font that a module imports, in the order
+    /// Each module that a theme or a video loads, also a picture or a font that a module imports, in the order
     /// of their paths. The place is the first `import` statement that imports it, or its first line. Not a module of a
     /// package. With `--video <id>`, not a module that only another video loads.
     pub modules: Vec<ProjectModule>,
@@ -111,8 +103,8 @@ pub struct ProjectFacts {
 }
 
 /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter that is one of `modules`, those that
-/// load with the entry, or with a part that is not a chapter (a thumbnail). The page imports the entry to list the videos,
-/// so a chapter must load only when it plays.
+/// load with a theme or a video, or with a part that is not a chapter (a thumbnail). A command imports the videos to list
+/// them, so a chapter must load only when the command uses it.
 #[must_use]
 pub fn static_chapters(modules: &[ModuleImports], videos: &[PlacedVideo]) -> Vec<Vec<Diagnostic>> {
     let loaded: HashSet<&str> = modules.iter().map(|one| one.module.as_str()).collect();
@@ -177,9 +169,7 @@ pub fn project_facts(
         .collect();
     modules.sort_unstable_by(|a, b| a.path.cmp(&b.path));
     ProjectFacts {
-        single_video: info.single_video,
-        entry: path(info.entry),
-        theme: path(info.theme),
+        themes: info.themes.iter().map(|theme| path(theme)).collect(),
         files: files
             .clone()
             .unwrap_or_else(|| modules.iter().map(|module| module.path.clone()).collect())
@@ -205,7 +195,7 @@ pub fn project_facts(
 }
 
 /// The error `chapter-static-import` of the chapter at `place`: a module that loads with the
-/// entry imports it with an `import` statement.
+/// videos imports it with an `import` statement.
 fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Location) -> Diagnostic {
     let importers: Vec<&str> = modules
         .iter()
@@ -218,7 +208,7 @@ fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Locati
         format!("an import statement in {}", importers.join(", "))
     };
     Diagnostic::error(format!(
-        "video {}: the chapter module {} loads with the entry of the site: {by} imports it",
+        "video {}: the chapter module {} loads with the videos of the project: {by} imports it",
         video.id, place.file
     ))
     .code("chapter-static-import")

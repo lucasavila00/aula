@@ -25,7 +25,7 @@ import {
   fault,
   getEngine,
   type Host,
-  type ListedProject,
+  type ListedVideo,
   type LoadedVideo,
   type LoadStep,
   type Location,
@@ -39,11 +39,11 @@ import {
   settled,
   videoText,
 } from "aula-engine";
-import type { DeclaredProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/site";
 import {
-  entryVideos,
   loadedVideo,
   playlistChecks,
+  projectVideos,
   slideTextScenes,
   thumbnailModule,
   thumbnailScene,
@@ -58,7 +58,7 @@ interface StepAnswer {
   value: Either<
     readonly Diagnostic[],
     | ChapterMade["value"]
-    | ListedProject
+    | ListedVideo[]
     | readonly Either<readonly Diagnostic[], LoadedVideo>[]
     | ThumbnailDrawn
     | RuleFindings
@@ -85,13 +85,6 @@ function valueOf<T>(one: Either<readonly Diagnostic[], T>): T {
 const placeOf = (definition: { readonly call: Error }, host: Host): Location => {
   const { file, line, col } = definedAt(definition, host);
   return { file, line, col };
-};
-
-/** The module whose code made `video`. The `AulaVideo` call can be in a function of a kit: the frame that started all the
- * others is of this module. */
-const moduleOf = (video: LazyVideo, host: Host): string => {
-  const started = host.frames(video.call).findLast(({ file }) => host.name(file) != null);
-  return started?.file ?? placeOf(video, host).file;
 };
 
 /** The findings of `project` that no chapter gives: those of its fonts and its lexicon. */
@@ -124,16 +117,16 @@ function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
 /** What the steps use. */
 type StepCapabilities = Capabilities<AssetsCapability | ProjectCapability | RunStorageCapability>;
 
-/** Loads the open project `declared`, and gives the function that does a step on it. A chapter loads at its first step,
+/** Loads the videos of `project`, and gives the function that does a step on it. A chapter loads at its first step,
  * with no other one. The caller has an aula run open (`videoRun`). */
-export async function projectSteps(capabilities: StepCapabilities, declared: DeclaredProject): Promise<Steps> {
+export async function projectSteps(capabilities: StepCapabilities, project: RunProject): Promise<Steps> {
   const host = projectHost(capabilities);
-  const loaded = await entryVideos(capabilities, declared, host, capabilities.project.load);
+  const loaded = await projectVideos(capabilities, project, host, capabilities.project.load);
   const { stop } = getEngine(capabilities);
   const chapters = new Map<string, Promise<ResolvedVideo>>();
 
   const video = (id: string): LazyVideo =>
-    valueOf(loaded).videos.find((each) => each.id === id) ?? fault(`no listed video ${id}`);
+    valueOf(loaded).find((each) => each.id === id) ?? fault(`no listed video ${id}`);
 
   const withChapter = (id: string, chapter: number): Promise<ResolvedVideo> => {
     const key = JSON.stringify([id, chapter]);
@@ -144,29 +137,11 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     return now;
   };
 
-  const list = (): ListedProject => {
-    const { root, title, description, playlists, videos } = valueOf(loaded);
-    return {
-      root,
-      title,
-      description,
-      playlists: [...playlists],
-      videos: videos.map((each) => {
-        const { narrator, prebuiltVoices } = each.theme.narration;
-        return {
-          id: each.id,
-          linkId: each.linkId,
-          playlist: each.playlist,
-          place: placeOf(each, host),
-          module: moduleOf(each, host),
-          entryTheme: each.entryTheme,
-          chapters: each.chapters.length,
-          narrator,
-          prebuiltVoices,
-        };
-      }),
-    };
-  };
+  const list = (): ListedVideo[] =>
+    valueOf(loaded).map((each) => {
+      const { narrator, prebuiltVoices } = each.theme.narration;
+      return { id: each.id, place: placeOf(each, host), chapters: each.chapters.length, narrator, prebuiltVoices };
+    });
 
   const load = async ({
     videos,
@@ -205,13 +180,12 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
   };
 
   const rules = async ({ videos: checked, facts }: RulesStep): Promise<RuleFindings> => {
-    const { videos } = valueOf(loaded);
     return {
       playlist: playlistChecks(
         checked.map(({ id, bed }) => ({ video: video(id), bed })),
         host,
       ),
-      project: facts == null ? [] : await projectFindings(rulesOf(videos), declared.language, async () => facts),
+      project: facts == null ? [] : await projectFindings(rulesOf(valueOf(loaded)), project.language, async () => facts),
     };
   };
 

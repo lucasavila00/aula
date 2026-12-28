@@ -257,8 +257,8 @@ impl Checking {
     /// narrates the script, draws each chapter on the narration, mixes the sound, and writes one MP4 file (H.264 and AAC).
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         enough_memory(command, self.kept.queue.most_memory())?;
-        let selected = self.select(command.name, command.video.as_deref(), true).await?;
-        let id = selected.one()?;
+        let selected = self.select().await?;
+        let id = &selected.one()?.id;
         let loaded = self.load_one(&selected, None).await?;
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
         let format = VideoFormat::new(command.resolution, command.fps);

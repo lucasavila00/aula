@@ -3,14 +3,14 @@
 //! packages/aula-engine.
 
 use aula_contract::PinnedFile;
-use aula_site::project::DeclaredProject;
+use aula_site::project::RunProject;
 use aula_site::{PageData, SiteList};
 use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
     file.add::<PageData>();
-    file.add::<DeclaredProject>();
+    file.add::<RunProject>();
     file.add::<SiteList>();
     file.add::<PinnedFile>();
     print!("{}", file.text("aula-site", ""));

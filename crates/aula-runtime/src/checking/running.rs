@@ -55,7 +55,7 @@ impl Checking {
         });
         // The argument of a build is its folder.
         let given = if build.is_some() { &[][..] } else { &command.positional };
-        let scope = Scope { given, only: command.video.as_deref(), build };
+        let scope = Scope { given, build };
         let checked = match or_problems(self.project(&scope, command.json).await)? {
             Ok(checked) => checked,
             Err(problems) => return Ok(Ran::Refused(problems)),

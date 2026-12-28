@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use aula_check::types::CheckEnd;
 use aula_command::Command;
+use aula_contract::aula_json::DeclaredPlaylist;
 use aula_contract::{
-    BUILD_JSON, BuildEnd, BuildJson, BuildSite, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
+    BUILD_JSON, BuildEnd, BuildJson, BuildPlaylist, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
     PlayFile, SiteChapter, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name, file_type,
 };
 use aula_diagnostic::{Diagnostic, Severity, plural, report};
-use aula_site::SiteSourcePlaylist;
 use aula_site::out::site_out;
 use serde::Serialize;
 
@@ -75,6 +75,7 @@ impl Out {
     /// Writes the two files of a video whose other files are `saved`: what the site has of it.
     fn video(
         &self,
+        link_id: Option<String>,
         Written { listed, loaded, text: read, .. }: &Written,
         text: SnapshotVideo,
         saved: SavedVideo,
@@ -94,7 +95,7 @@ impl Out {
         let chapters = text.chapters.into_iter().zip(chapters);
         Ok(SiteVideo {
             id: listed.id.clone(),
-            link_id: listed.link_id.clone().ok_or_else(|| wrong("link id"))?,
+            link_id: link_id.ok_or_else(|| wrong("link id"))?,
             title: loaded.title.clone(),
             description: first_paragraph(read),
             seconds,
@@ -183,7 +184,7 @@ impl Checking {
             Ok(()) => self.run(command, Some(&folder)).await?,
             Err(problem) => Ran::Refused(vec![problem]),
         };
-        let (ProjectChecked { findings, project, videos, texts, .. }, saved) = match ran {
+        let (ProjectChecked { findings, videos, texts, .. }, saved) = match ran {
             Ran::Refused(problems) => {
                 self.may_change().await?;
                 let printed = self.take_printed();
@@ -205,20 +206,20 @@ impl Checking {
         };
         let (_, warnings) = split(findings);
         let listed = videos.iter().zip(texts).zip(saved);
-        let listed = listed.map(|((video, text), saved)| out.video(video, text, saved));
+        let json = &self.project.declared.json;
+        let link_id = |video: &Written| json.video(&video.listed.id)?.link_id.clone();
+        let listed =
+            listed.map(|((video, text), saved)| out.video(link_id(video), video, text, saved));
         let listed = listed.collect::<Result<Vec<_>, _>>()?;
-        let playlist = |playlist: &SiteSourcePlaylist| {
-            let own = videos.iter().filter(|video| video.listed.playlist == playlist.id);
-            aula_contract::BuildPlaylist {
-                id: playlist.id.clone(),
-                title: playlist.title.clone(),
-                description: playlist.description.clone(),
-                videos: own.map(|video| video.listed.id.clone()).collect(),
-            }
+        let playlist = |playlist: &DeclaredPlaylist| BuildPlaylist {
+            id: playlist.id.clone(),
+            title: playlist.title.clone(),
+            description: playlist.description.clone(),
+            videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
         };
-        let playlists = project.playlists.iter().map(playlist).collect();
+        let playlists = json.playlists.iter().map(playlist).collect();
         let line = format!("built {}", plural(listed.len(), "video", "videos"));
-        let built = BuiltSite { site: BuildSite { root: project.root, playlists }, videos: listed };
+        let built = BuiltSite { description: json.description.clone(), playlists, videos: listed };
         out.end(&self.version, warnings, BuildEnd::Built(built))?;
         Ok(CheckEnd { lines: vec![line], ok: true })
     }

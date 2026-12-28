@@ -15,7 +15,7 @@ use aula_narration::script::VideoText;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
-    PageVideo, SavedVideos, SiteContent, SiteFilesOptions, SiteSource, SiteSourceVideo, site_files,
+    PageVideo, SavedVideos, SiteContent, SiteFilesOptions, SiteSourceVideo, site_files,
 };
 
 use super::running::Ran;
@@ -54,15 +54,12 @@ impl Checking {
             SiteSourceVideo {
                 id: listed.id.clone(),
                 title: loaded.title.clone(),
-                playlist: listed.playlist.clone(),
                 description: first_paragraph(text),
                 chapters: listed.chapters,
                 notice: loaded.look.notice.clone(),
                 music: music.map(|SnapshotMusic { track, seed }| (track, seed)),
             }
         };
-        let project = &checked.project;
-        let language = self.project.declared.json.language;
         let options = SiteFilesOptions {
             base: command.base.clone(),
             local_assets: command.copy_cdn,
@@ -72,13 +69,7 @@ impl Checking {
         };
         let listed = site_files(
             &checked.videos.iter().map(source).collect::<Vec<_>>(),
-            &SiteSource {
-                root: project.root,
-                title: project.title.clone(),
-                description: project.description.clone(),
-                language,
-                playlists: project.playlists.clone(),
-            },
+            &self.project.declared.json,
             &String::from_utf8_lossy(&player.read("index.html")?),
             &player.paths(options.live)?,
             &options,

@@ -112,22 +112,6 @@ impl LazyGraph {
         found
     }
 
-    /// The files of a command: those that `used` reach, and those that the entry reaches with no module of `unused`, the
-    /// videos that the command does not use.
-    pub fn of_command(
-        &self,
-        used: impl IntoIterator<Item = String>,
-        unused: &HashSet<String>,
-        follow: impl Fn(&str, &Import) -> Option<String>,
-    ) -> BTreeSet<String> {
-        let mut found = self.walk(used, &follow);
-        let of_entry = self.walk([ENTRY.to_owned()], |path, one| {
-            follow(path, one).filter(|to| !unused.contains(to) || found.contains(to))
-        });
-        found.extend(of_entry);
-        found
-    }
-
     /// The `import` statements of each of `files` that has no error. The entry of the run is no file of the project: it is not here.
     pub fn statements(&self, files: &BTreeSet<String>) -> Vec<ModuleImports> {
         let of_file = |path: &String| {
@@ -154,7 +138,7 @@ impl LazyGraph {
 /// The SHA-256 of a file.
 pub type Hash = [u8; 32];
 
-/// All the files that the entry and the theme of a project can reach, each with its hash. Only this graph says which files
+/// All the files that the themes and the videos of a command can reach, each with its hash. Only this graph says which files
 /// a step can reach: a `LazyGraph` does not know all of them.
 pub struct FullGraph {
     graph: Arc<LazyGraph>,
@@ -168,13 +152,10 @@ pub struct Modules<'a> {
     pub chapter: &'a str,
     /// That of the video.
     pub video: &'a str,
-    /// The theme of the project.
-    pub theme: &'a str,
+    /// The theme of the project, and that of its playlist.
+    pub themes: Vec<&'a str>,
     /// Those of the chapters and of the thumbnail of the video. The step reaches one only when something else imports it.
     pub parts: &'a HashSet<String>,
-    /// When the entry gives the video a theme: the modules of all the videos. The step then reaches the entry too, up to
-    /// these modules.
-    pub videos: Option<&'a HashSet<String>>,
 }
 
 /// A file that a step can reach.
@@ -216,16 +197,8 @@ impl FullGraph {
             can_load(one).filter(|to| !part(to))
         };
         let mut found = self.graph.walk([step.chapter.to_owned()], |_, one| can_load(one));
-        found.extend(
-            self.graph.walk([step.theme, step.video].map(str::to_owned), |_, one| no_part(one)),
-        );
-        if let Some(videos) = step.videos {
-            found.extend(
-                self.graph.walk([ENTRY.to_owned()], |_, one| {
-                    no_part(one).filter(|to| !videos.contains(to))
-                }),
-            );
-        }
+        let shared = step.themes.iter().chain([&step.video]).map(|path| (*path).to_owned());
+        found.extend(self.graph.walk(shared, |_, one| no_part(one)));
         let file = |path: String| {
             let node = self.graph.node(&path);
             let imports = node.imports.iter().filter(|one| one.can_load());
@@ -240,33 +213,15 @@ impl FullGraph {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use aula_site::project::{RunProject, VideoModules};
+
     use super::super::{Input, Loader};
     use super::*;
     use crate::Disk;
 
-    /// All the files of the project whose files are `files`, with the entry of a playlist of the videos `a` and `b`.
-    fn graph(root: &std::path::Path, files: &[(&str, &str)]) -> FullGraph {
-        for (path, text) in files {
-            let path = root.join(path);
-            std::fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
-            std::fs::write(path, text).expect("the file");
-        }
-        let input = Input {
-            root: root.display().to_string(),
-            folder: String::new(),
-            entry: "import \"./index.ts\";\nimport \"./theme.ts\";\n".to_owned(),
-            code: None,
-            provided: vec!["@beff/aula".to_owned()],
-        };
-        FullGraph::new(Loader::new(Arc::new(Disk { umask: 0 }), input).graph)
-    }
-
-    const VIDEO: &str = "import \"@beff/aula\";
-import \"../kit.ts\";
-export default [() => import(\"./1.ts\"), () => import(\"./2.ts\"), () => import(\"./thumbnail.ts\")];
-";
     const FILES: &[(&str, &str)] = &[
-        ("index.ts", "import \"./look.ts\";\nimport \"./a/index.ts\";\nimport \"./b/index.ts\";\n"),
         ("look.ts", "import \"./look.png\";\n"),
         ("look.png", "a look"),
         ("theme.ts", "import \"./theme.ttf\";\n"),
@@ -277,52 +232,87 @@ export default [() => import(\"./1.ts\"), () => import(\"./2.ts\"), () => import
         ),
         ("types.ts", "export type Gone = number;\n"),
         ("late.ts", "export default 1;\n"),
-        ("a/index.ts", VIDEO),
+        ("make.ts", "export const make = (more) => ({ ...more });\n"),
+        (
+            "a/index.ts",
+            "import \"@beff/aula\";
+import { make } from \"../make.ts\";
+import \"../kit.ts\";
+import { args } from \"./args.ts\";
+export default make({ ...args, chapters: [() => import(\"./1.ts\"), () => import(\"./2.ts\")] });
+",
+        ),
+        ("a/args.ts", "export const args = {};\n"),
         ("a/1.ts", "import \"./clip.mp4\";\nimport \"./none.ts\";\n"),
         ("a/2.ts", "import \"./2.json\";\n"),
         ("a/2.json", "{}"),
         ("a/clip.mp4", "a clip"),
-        ("a/thumbnail.ts", "export default 1;\n"),
-        ("b/index.ts", VIDEO),
-        ("b/1.ts", "import \"../a/2.ts\";\n"),
-        ("b/2.ts", "export default 2;\n"),
-        ("b/thumbnail.ts", "export default 1;\n"),
+        // A copy of the video `a` with another theme.
+        (
+            "b/index.ts",
+            "import a from \"../a/index.ts\";\nimport theme from \"./theme.ts\";\nexport default { ...a, theme };\n",
+        ),
+        ("b/theme.ts", "export default {};\n"),
         ("no-one.ts", "export default 1;\n"),
     ];
 
-    fn set(names: &[&str]) -> HashSet<String> {
-        names.iter().map(|name| (*name).to_owned()).collect()
+    /// The files that the step of the first chapter of `video` can reach in the project in `root`, which lists `videos`.
+    fn of_step(root: &Path, videos: &[&str], video: &str) -> BTreeMap<String, StepFile> {
+        let videos = videos.iter().map(|id| VideoModules {
+            id: (*id).to_owned(),
+            module: format!("{id}/index.ts"),
+            playlist_theme: Some("look.ts".to_owned()),
+        });
+        let run = RunProject {
+            language: aula_contract::NarrationLanguage::En,
+            warnings_are_errors: false,
+            theme: "theme.ts".to_owned(),
+            videos: videos.collect(),
+        };
+        let input = Input {
+            root: root.display().to_string(),
+            folder: String::new(),
+            entry: run.entry(None),
+            code: None,
+            provided: vec!["@beff/aula".to_owned()],
+        };
+        let graph = FullGraph::new(Loader::new(Arc::new(Disk { umask: 0 }), input).graph);
+        graph.of_step(&Modules {
+            chapter: "a/1.ts",
+            video: &format!("{video}/index.ts"),
+            themes: vec!["theme.ts", "look.ts"],
+            parts: &["a/1.ts", "a/2.ts"].map(str::to_owned).into(),
+        })
+    }
+
+    fn project() -> tempfile::TempDir {
+        let root = tempfile::tempdir().expect("a folder");
+        for (path, text) in FILES {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
+            std::fs::write(path, text).expect("the file");
+        }
+        root
     }
 
     #[test]
-    fn a_step_reaches_what_its_chapter_its_video_and_the_theme_import() {
-        let root = tempfile::tempdir().expect("a folder");
-        let graph = graph(root.path(), FILES);
-        let videos = set(&["a/index.ts", "b/index.ts"]);
-        let of = |video: &str, chapter: &str, with_entry: bool| {
-            let file = |name: &str| format!("{video}/{name}.ts");
-            graph.of_step(&Modules {
-                chapter: &file(chapter),
-                video: &file("index"),
-                theme: "theme.ts",
-                parts: &["1", "2", "thumbnail"].map(file).into(),
-                videos: with_entry.then_some(&videos),
-            })
-        };
-        let names =
-            |files: &BTreeMap<String, StepFile>| -> HashSet<_> { files.keys().cloned().collect() };
-        let shared = ["kit.ts", "late.ts", "theme.ts", "theme.ttf"];
-        let of_a = of("a", "1", false);
-        let own = ["a/1.ts", "a/clip.mp4", "a/index.ts"];
-        assert_eq!(names(&of_a), set(&[&own[..], &shared].concat()));
-        // The entry gives the theme: the step reaches the entry, and no other video.
-        let entry = [ENTRY, "index.ts", "look.ts", "look.png"];
-        let all = [&own[..], &shared, &entry].concat();
-        assert_eq!(names(&of("a", "1", true)), set(&all));
-        // An import of a chapter of another video is one like all others.
-        let own = ["b/1.ts", "b/index.ts", "a/2.ts", "a/2.json"];
-        assert_eq!(names(&of("b", "1", false)), set(&[&own[..], &shared].concat()));
-
+    fn a_step_reaches_what_its_chapter_its_video_and_the_themes_import() {
+        let root = project();
+        let of_a = of_step(root.path(), &["a", "b"], "a");
+        let shared = [
+            "a/1.ts",
+            "a/args.ts",
+            "a/clip.mp4",
+            "a/index.ts",
+            "kit.ts",
+            "late.ts",
+            "look.png",
+            "look.ts",
+            "make.ts",
+            "theme.ts",
+            "theme.ttf",
+        ];
+        assert_eq!(of_a.keys().collect::<Vec<_>>(), shared);
         let clip = &of_a["a/clip.mp4"];
         assert_eq!(clip.hash, Some(Sha256::digest("a clip").into()));
         let imports = &of_a["a/1.ts"].imports;
@@ -332,16 +322,34 @@ export default [() => import(\"./1.ts\"), () => import(\"./2.ts\"), () => import
     }
 
     #[test]
-    fn the_graph_has_each_file_that_the_entry_can_reach() {
-        let root = tempfile::tempdir().expect("a folder");
-        let graph = graph(root.path(), FILES);
-        let mut all: HashSet<_> = FILES.iter().map(|(name, _)| (*name).to_owned()).collect();
-        all.retain(|name| !["no-one.ts", "types.ts"].contains(&&**name));
-        all.insert(ENTRY.to_owned());
-        assert_eq!(graph.hashes.keys().cloned().collect::<HashSet<_>>(), all);
-        // Code has the hash of the text that runs.
-        std::fs::write(root.path().join("a/2.ts"), "").expect("the file");
-        let text = "import \"./2.json\";\n";
-        assert_eq!(graph.hashes["a/2.ts"], Some(Sha256::digest(text).into()));
+    fn a_new_video_in_the_list_changes_no_file_of_another_video() {
+        let root = project();
+        assert_eq!(of_step(root.path(), &["a"], "a"), of_step(root.path(), &["b", "a"], "a"));
+    }
+
+    #[test]
+    fn an_edit_in_a_file_changes_the_files_of_each_video_that_reaches_it() {
+        let root = project();
+        let of = |video| of_step(root.path(), &["a", "b"], video);
+        for (file, changed) in [
+            // What the function that makes the video gets, and the function.
+            ("a/args.ts", [true, true]),
+            ("make.ts", [true, true]),
+            ("look.png", [true, true]),
+            ("theme.ttf", [true, true]),
+            // The file of the copy, and the theme of the copy.
+            ("b/index.ts", [false, true]),
+            ("b/theme.ts", [false, true]),
+            ("a/2.json", [false, false]),
+            ("no-one.ts", [false, false]),
+        ] {
+            let before = ["a", "b"].map(of);
+            let path = root.path().join(file);
+            let mut text = std::fs::read(&path).expect("the file");
+            text.push(b'\n');
+            std::fs::write(&path, text).expect("the file");
+            let after = ["a", "b"].map(of);
+            assert_eq!([before[0] != after[0], before[1] != after[1]], changed, "{file}");
+        }
     }
 }

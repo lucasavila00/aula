@@ -49,9 +49,8 @@ impl Checking {
     /// into `<out>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that paragraph): one still for each move, a motion
     /// still each half second, and the contact sheets. An error of a chapter stops it before it draws.
     pub(super) async fn preview(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
-        let selected = self.select(command.name, command.video.as_deref(), true).await?;
-        let listed = selected.videos().next();
-        let listed = listed.ok_or_else(|| Failed::Isolate("no video".to_owned()))?;
+        let selected = self.select().await?;
+        let listed = selected.one()?;
         let (out, given) =
             command.positional.split_first().map_or(("", &[][..]), |(out, given)| (out, given));
         let (id, out) = (&listed.id, resolve(cwd, out));

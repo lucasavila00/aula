@@ -14,7 +14,8 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{Build, ShownBuild};
-use aula_contract::{BuildPlaylist, BuildRoot, BuildSite};
+use aula_cloud_store::stored::SiteFile;
+use aula_contract::BuildPlaylist;
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
@@ -65,7 +66,7 @@ async fn page(
     let project = view.project(address).await?;
     let shown = shown_build(view, &project, commit).await?;
     let site = &shown.site;
-    let playlist = playlists(&site.site).iter().find(|playlist| playlist.id == id);
+    let playlist = site.playlists.iter().find(|playlist| playlist.id == id);
     let playlist = playlist.ok_or_else(no_playlist)?;
     let videos = site.videos_of(playlist);
     if videos.is_empty() {
@@ -88,11 +89,6 @@ async fn page(
     })
 }
 
-/// The playlists of a site. A site of one video has none.
-pub fn playlists(site: &BuildSite) -> &[BuildPlaylist] {
-    if site.root == BuildRoot::Video { &[] } else { &site.playlists }
-}
-
 /// The link of a playlist of the build of `commit`, or of the published one when it is `None`.
 pub fn playlist_href(project: &Project, commit: Option<&CommitId>, playlist: &str) -> String {
     let (ProjectPath { org, address }, playlist) = (path_of(project), playlist.to_owned());
@@ -108,12 +104,12 @@ pub fn playlist_href(project: &Project, commit: Option<&CommitId>, playlist: &st
 /// The first playlist of `site` that has the video `video`: what the page of the video shows, and the playlist. Its link is of the build of `commit`,
 /// or of the published one when it is `None`.
 pub fn playlist_of<'a>(
-    site: &'a BuildSite,
+    site: &'a SiteFile,
     project: &Project,
     commit: Option<&CommitId>,
     video: &str,
 ) -> Option<(VideoPlaylist, &'a BuildPlaylist)> {
-    playlists(site).iter().find_map(|playlist| {
+    site.playlists.iter().find_map(|playlist| {
         let at = playlist.videos.iter().position(|id| id == video)?;
         let shown = VideoPlaylist {
             title: playlist.title.clone(),

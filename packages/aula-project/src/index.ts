@@ -4,4 +4,4 @@ export { slideTextScene, slideTextScenes } from "./slide-text.ts";
 export { type DrawingInput, drawingScene } from "./drawing.ts";
 export { playlistChecks } from "./playlist-checks.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
-export { entryVideos, loadedVideo } from "./loaded-project.ts";
+export { loadedVideo, projectVideos } from "./loaded-project.ts";

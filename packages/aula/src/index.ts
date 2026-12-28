@@ -30,15 +30,10 @@ export {
   tagText,
 } from "./engine.ts";
 export {
-  AulaLibrary,
-  AulaPlaylist,
   AulaVideo,
-  isAulaLibrary,
-  isAulaPlaylist,
   isAulaVideo,
   resolveChapters,
   resolveVideo,
-  resolveVideos,
 } from "./video.ts";
 export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
 export {
@@ -61,7 +56,7 @@ export { checkThemePart, themePartProblems } from "./theme.ts";
 // The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
 // all the modules, also those of aula-engine (scripts/build.ts).
 export type { Lazy } from "./thumbnail.ts";
-export type { FontFile, LazyVideo, ResolvedPlaylist, ResolvedRoot, ResolvedVideo, VideoInputs } from "./video.ts";
+export type { FontFile, LazyVideo, ResolvedVideo, VideoInputs } from "./video.ts";
 export type {
   Asset,
   AssetsCapability,
