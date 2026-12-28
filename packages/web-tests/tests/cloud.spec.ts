@@ -3821,6 +3821,56 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(website.locator("body")).toHaveText("aula");
     await website.close();
     await full.close();
+
+    // The page of the other site chooses the chapter, in the URL of the frame and with a message.
+    type Asked = { chapter: string } | { chapterNumber: number };
+    const seek = embedded.getByRole("slider", { name: "Seek" });
+    const position = () => seek.inputValue().then(Number);
+    const opens = async (query: string, atLoad: Asked | null | undefined) => {
+      await box.evaluate(
+        (old: HTMLIFrameElement, [src, message]) => {
+          const frame = document.createElement("iframe");
+          frame.style.cssText = old.style.cssText;
+          if (message != null)
+            frame.addEventListener("load", () => {
+              frame.contentWindow?.postMessage({ type: "aula-chapter", ...message }, "*");
+            });
+          frame.src = src;
+          old.replaceWith(frame);
+        },
+        [`${ORG}/embed/${link.slice("/acme/v/".length)}${query}`, atLoad] as const,
+      );
+      await expect(embedded.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
+      await expect(embedded.locator("main")).toHaveAttribute("data-playback", "paused");
+    };
+    const moves = (chosen: Asked) =>
+      box.evaluate((frame: HTMLIFrameElement, message) => {
+        frame.contentWindow?.postMessage({ type: "aula-chapter", ...message }, "*");
+      }, chosen);
+    await opens("?chapter=a-bank-in-two-columns", null);
+    await expect.poll(position).toBeGreaterThan(0);
+    const chapterStart = await position();
+    await moves({ chapterNumber: 0 });
+    await expect.poll(position).toBe(0);
+    await moves({ chapter: "a-bank-in-two-columns" });
+    await expect.poll(position).toBe(chapterStart);
+    // The messages come in order: when the last one moved the video, the ones before it did nothing.
+    await moves({ chapterNumber: 0 });
+    await moves({ chapter: "no-such-chapter" });
+    await moves({ chapterNumber: 2 });
+    await expect.poll(position).toBe(0);
+    await moves({ chapterNumber: 1 });
+    await expect.poll(position).toBe(chapterStart);
+    await expect(embedded.locator("main")).toHaveAttribute("data-playback", "paused");
+    await opens("?chapterNumber=1", null);
+    await expect.poll(position).toBe(chapterStart);
+    // The `load` event is enough, and the message wins over the query.
+    await opens("?chapterNumber=0", { chapter: "a-bank-in-two-columns" });
+    await expect.poll(position).toBe(chapterStart);
+    for (const query of ["?chapter=no-such-chapter", "?chapterNumber=2", "?chapterNumber=0"]) {
+      await opens(query, null);
+      expect(await position(), query).toBe(0);
+    }
     expect(await context.cookies()).toEqual([]);
     expect(failed).toEqual([]);
 

@@ -24,7 +24,8 @@
 // of the site expired) too. The page tells its parent, the card, when a file did not load
 // (src/frame-host.ts). When a person can write in the card (`takes` of the start), it also tells the card where a
 // person pressed the write button and where the video paused. The aula button opens the page of the full video: the embed
-// page has its URL (`page` of the start), and the card gets a message. The page listens to no message.
+// page has its URL (`page` of the start), and the card gets a message. The page listens to one message, and only as the embed
+// page (`chapters` of the start): the page around it chooses a chapter (src/embed-chapter.ts).
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
@@ -32,6 +33,7 @@ import "virtual:polyfills";
 import { fault, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
+import { chapterAtLoad, onChapter } from "./embed-chapter.ts";
 import { cardOf, frameHost, openInCard } from "./frame-host.ts";
 import { playerBugReport } from "./report.ts";
 import { createApp, type Platform } from "./services.ts";
@@ -156,4 +158,11 @@ const app = createApp(platform, {
 // The app's handler takes each error from now.
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
-app.start({ place: { video: player.id, view: "video" }, player: true, plays: false, first: null });
+const { chapters } = start;
+app.start({
+  place: { video: player.id, view: "video" },
+  player: true,
+  plays: false,
+  first: chapters == null ? null : chapterAtLoad(chapters, location.search),
+});
+if (chapters != null) onChapter(window, chapters, app.go);

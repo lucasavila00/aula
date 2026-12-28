@@ -74,6 +74,8 @@ interface Opening {
 export interface App {
   /** Opens the video and the view of the URL, and follows the changes of the URL. */
   start(opening: Opening): void;
+  /** Moves the video to the start of `at`. Before the list of the videos comes, the first video starts there. */
+  readonly go: (at: Paragraph) => void;
 }
 
 /** The list of a page with no files. */
@@ -102,6 +104,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   let state: ProjectState = startProject(null, "video");
   let firstPlays = false;
   let firstAt: Paragraph | null | undefined = null;
+  let listed = false;
   // The UI (src/ui/) does the effects of the settings through the app: for a pick of a voice, the player's
   // wait for the new voice, and the video with it.
   const page = new Page(
@@ -332,6 +335,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     send({ type: "listed", listing, site: listing.title });
     // Only the video that the page opens with starts there: each other one starts at 0:00.
     firstAt = null;
+    listed = true;
   }
   /** Shows the list that came. */
   function show(listing: Listing): void {
@@ -379,7 +383,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       },
     },
   });
+  const go = (at: Paragraph): void => {
+    if (!listed) firstAt = at;
+    player.go(at);
+  };
   return {
+    go,
     start: ({ place, player: plain, plays, first }) => {
       firstPlays = plays;
       firstAt = first;
@@ -387,7 +396,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       placed(shown);
       if (!plain) void react();
       webApp?.onGo((at) => {
-        player.go(at);
+        go(at);
         // The article and the slides hide the player.
         if (shown.video != null && shown.view !== "video") void push(shown.video);
       });

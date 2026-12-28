@@ -241,6 +241,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 | `takes` | What a person can write on the video: `issue` or `comment`. Only the lite player reads it. |
 | `fills` | `true`: the player fills its frame. Only the lite player reads it. |
 | `page` | The URL of the page of the full video. The aula button of the lite player opens it in a new tab. The [embed page](public-urls.md#the-player-in-a-page-of-another-site) has it, and a card does not. |
+| `chapters` | The id of each chapter of the video, in order: the first one is chapter 1. Only the lite player reads it. The [embed page](public-urls.md#the-chapter-of-the-player) has it, and a card does not. |
 
 The full player reads the view (the video, its article or its slides) from the URL of its page.
 
@@ -260,6 +261,17 @@ The host can add a start to the URL of the page of a video:
 
 The web app of aula-cloud makes this start from the `?at=` of a [video link](public-urls.md#video-links). [ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md) has the reason.
 
+The lite player with `chapters` in its start reads a start from the URL of its page too:
+
+| Query | Where the lite player starts |
+| --- | --- |
+| `?chapter=loans` | At the start of the chapter with this id |
+| `?chapterNumber=3` | At the start of chapter 3. With 0, at the title card |
+
+- It reads no `paragraph`. With `chapter`, it does not read `chapterNumber`.
+- The video is paused, and the player shows the picture of the video.
+- A chapter that the video does not have gives no start.
+
 ### The messages of a player in a frame
 
 A player in a frame and the page that shows it send messages with `postMessage` ([ADR 53](../adr/53-the-player-plays-the-web-app-does-the-rest.md)). A message of a player is a `PlayerMessage`, and a message to a player is a `PageMessage`: the JavaScript object of the serde JSON, not its text. No sender waits for an answer.
@@ -272,17 +284,20 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
 | `aula-open` | The lite player | The card | A person pressed the aula button. The card opens the page of the video, as its own button does. The message has no URL. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
+| `aula-chapter` | The page of another site | The lite player of the embed page | Move to the start of this chapter: `chapter` is its id, or `chapterNumber` is its number, and 0 is the title card. With the two, the player reads only `chapter`. The player does not start and does not stop. It ignores a chapter that it does not have. Before it has its video, it keeps the last message. |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 | `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads. |
 
 - **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
 - With no `takes`, the lite player sends only `aula-file-missing`, and `aula-open` in a card. It sends nothing when its entry script is the missing file.
+- With no `chapters` in its start, the lite player listens to no message.
 - **A message has the paragraph and no time** ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). The page knows the times from `starts` and the last `aula-narrator`.
 
 | Sender | The target origin | What the receiver checks |
 | --- | --- | --- |
 | The full player | The app origin | `event.source` is the window of the frame, and `event.origin` is the origin of its URL. |
 | The lite player | `*`: the player cannot know the origin of the card. The message has no secret. | `event.source` is the window of the frame that the card shows now. The origin is opaque. |
+| The page of another site | `*`: the origin of the embed page is opaque. | `event.source` is the parent window. The origin can be any: each site can show the page, and the message has no secret. |
 | The web app | The origin of the URL of the frame | `event.source` is the parent window, and `event.origin` is `app` of the start. |
 
 The receiver ignores a message that fails a check, and a message that it does not know. The page also ignores a paragraph that its own list does not have.
