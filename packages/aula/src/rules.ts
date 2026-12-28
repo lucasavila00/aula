@@ -157,8 +157,8 @@ interface Hooks {
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
   /** `aula check`: one call with the videos of the project. */
   playlist?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
-  /** `aula check` of whole videos (no chapter numbers): one call with the files of the project, its
-   * modules and their imports. Give a finding the `place` of its file, module or import. */
+  /** `aula check` of whole videos (no chapter numbers): one call with the files of the project.
+   * Give a finding the `place` of its file. */
   project?: ((project: ProjectFacts, report: Report) => void) | null | undefined;
 }
 

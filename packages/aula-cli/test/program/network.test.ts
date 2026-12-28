@@ -4,7 +4,6 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
-import { voiceFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
@@ -92,33 +91,24 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
 
 test(
   "an install that does not have the files of this version is not an error of the network",
-  { tags: ["program"], timeout: 20_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using made = await online();
     const { server, run, cold } = made;
     server.mode = "old";
     const url = server.url.replaceAll(".", "\\.");
     const version = "\\d+\\.\\d+\\.\\d+";
-    const message = `cannot download \\S+ from ${url}/aula-cdn/\\S+: HTTP 404: the install at ${url} does not have the files of aula ${version}`;
-    const fix = `update the install to aula ${version} first; until then, add --cloud https://\\S+ to the command`;
     const { code, stdout } = await run(["check"], cold, {});
     expect(code).toBe(1);
-    expect(stdout).toMatch(new RegExp(`error\\[voice-download\\]: ${message}\\n.*fix: ${fix}\\n`));
-    // The same file with no project.
-    const input = JSON.stringify([{ sha256: voiceFiles("en").weights.sha256, cloud: server.url }]);
-    const env = { AULA_CACHE: cold, ...NO_PROGRAMS };
-    const alone = await aula(["--host", "hosted"], { cwd: made.cwd, out: made.out, input, env });
-    expect(JSON.parse(alone.stdout)).toMatchObject({
-      _tag: "Left",
-      left: { message: expect.stringMatching(message), hint: expect.stringMatching(fix) },
-    });
-
+    expect(stdout).toMatch(
+      new RegExp(
+        `error\\[voice-download\\]: cannot download \\S+ from ${url}/aula-cdn/\\S+: HTTP 404: the install at ${url} does not have the files of aula ${version}\\n` +
+          `.*fix: update the install to aula ${version} first; until then, a command on your computer works with --cloud https://\\S+\\n`,
+      ),
+    );
     // The option of the fix, with a server that has the files.
     await using other = await startCloud();
     expect(await run(["check", "--cloud", other.url], cold, {})).toMatchObject({ code: 0, stdout: CHECKED });
-    // An author cannot give another address to the build of a server.
-    const built = await buildCloud(server, { cwd: made.cwd, out: `${made.out}-cloud`, cache: `${made.out}-cache` });
-    expect(built.stdout).toMatch(/fix: update the install to aula \S+ first\n/);
   },
 );
 

@@ -71,18 +71,6 @@ pub struct RunProject {
 }
 
 impl DeclaredProject {
-    /// The theme modules: that of the project, then those of its playlists.
-    #[must_use]
-    pub fn themes(&self) -> Vec<&str> {
-        let mut themes = vec![&*self.theme];
-        for theme in self.videos.iter().filter_map(|video| video.playlist_theme.as_deref()) {
-            if !themes.contains(&theme) {
-                themes.push(theme);
-            }
-        }
-        themes
-    }
-
     /// The project for a command that uses the videos `ids`.
     #[must_use]
     pub fn run(&self, ids: &[String]) -> RunProject {
@@ -189,7 +177,8 @@ mod tests {
         };
         let project = of(&|path| Ok(path.replace("./", "real/"))).unwrap();
         assert_eq!((&*project.folder, &*project.shown), ("/work/en", "en/aula.json"));
-        assert_eq!(project.themes(), ["real/theme.ts", "real/a.ts"]);
+        assert_eq!(project.theme, "real/theme.ts");
+        assert_eq!(project.videos[0].playlist_theme.as_deref(), Some("real/a.ts"));
         let run = project.run(&["one".to_owned()]);
         assert_eq!(run.videos.len(), 1);
         assert_eq!(run.videos[0].chapters, ["real/one/2.ts", "real/one/1.ts"]);

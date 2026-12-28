@@ -2,28 +2,8 @@
 //!
 //! Each path is from the folder of `aula.json`, with `/`.
 
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::Diagnostic;
 use aula_media::{FileUse, extension, is_asset_file};
-
-/// The `import` statements of a module.
-#[derive(Debug)]
-pub struct ModuleImports {
-    /// The module.
-    pub module: String,
-    /// Whether it is a module of a package.
-    pub package_module: bool,
-    /// Its statements, in their order.
-    pub imports: Vec<ModuleImport>,
-}
-
-/// One `import` statement.
-#[derive(Debug)]
-pub struct ModuleImport {
-    /// The module that it imports.
-    pub module: String,
-    /// The place of the name of the module in the statement.
-    pub place: Location,
-}
 
 /// The code of an import that leaves the folder of `aula.json`.
 const OUTSIDE: &str = "import-outside";

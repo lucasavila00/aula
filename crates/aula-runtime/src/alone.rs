@@ -16,17 +16,12 @@ use serde_json::Value;
 use crate::host::Either;
 use crate::{Host, clips, highlight, hosted, voice};
 
-/// The answer, as JSON, of the function `name` of `host` for the arguments `args`, a JSON array. `version` is that of aula.
+/// The answer, as JSON, of the function `name` of `host` for the arguments `args`, a JSON array.
 ///
 /// # Errors
 ///
 /// No function has the name here, or the arguments are not those of the function.
-pub fn host_call(
-    mut host: impl Host,
-    version: &str,
-    name: &str,
-    args: Value,
-) -> Result<String, Box<dyn Error>> {
+pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String, Box<dyn Error>> {
     let answer = match name {
         "clip" => {
             let (file, with_image): (String, bool) = serde_json::from_value(args)?;
@@ -44,7 +39,7 @@ pub fn host_call(
         }
         "hosted" => {
             let (call,) = serde_json::from_value(args)?;
-            serde_json::to_string(&Either::from(hosted::hosted_alone(&mut host, version, &call)))
+            serde_json::to_string(&Either::from(hosted::hosted_alone(&mut host, &call)))
         }
         "narrations" => {
             let (chapters, sample_rate): (Vec<(Vec<Cue>, Vec<Spoken>)>, f64) =
@@ -68,9 +63,7 @@ pub fn host_call(
         }
         "voice.script" => {
             let (call, text) = serde_json::from_value(args)?;
-            serde_json::to_string(&Either::from(voice::script_alone(
-                &mut host, version, &call, &text,
-            )))
+            serde_json::to_string(&Either::from(voice::script_alone(&mut host, &call, &text)))
         }
         _ => return Err(format!("no function {name} without an isolate").into()),
     };
