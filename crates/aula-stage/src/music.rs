@@ -131,9 +131,15 @@ use aula_kernels::{Biquad, Filter, decibels};
 use crate::chapter::FPS;
 use crate::clock::Clock;
 use crate::loudness::{Levels, bands, levels, loudness, mean_decibels};
+use crate::resample::Resampler;
 
-/// Samples per second of the bed: the rate of the stems and of the narration.
-pub const RATE: f64 = 24_000.0;
+/// Samples per second of the sound of a video: the narration, the bed, the mix, the saved sound and the MP4 file have it
+/// ([ADR 80]). Each source has its own rate, and its sound changes to this one when it comes in.
+///
+/// [ADR 80]: ../../../docs/adr/80-the-sound-has-48-khz.md
+pub const RATE: f64 = 48_000.0;
+/// Samples per second of the files of the stem library.
+pub const STEM_RATE: u32 = 24_000;
 /// The clock of the bed.
 const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 /// The distance of the bed under the voice while the narrator speaks, in LU: it is over the 20 dB
@@ -212,13 +218,13 @@ pub struct Instrument {
     pub enter: f64,
 }
 
-/// One track of the stem library: its id, the length of its loops in samples, and its
+/// One track of the stem library: its id, the length of the loops of its files in samples, and its
 /// instruments, in the order of a bed.
 #[derive(Clone, Copy, Debug)]
 pub struct Track {
     /// The id of the track.
     pub id: &'static str,
-    /// The length of each loop of the track, in samples.
+    /// The length of each loop of the track, in samples at [`STEM_RATE`].
     pub loop_samples: u32,
     /// The instruments of the track, in the order of a bed.
     pub instruments: &'static [Instrument],
@@ -320,10 +326,25 @@ pub struct Take {
 }
 
 impl Take {
-    /// The take with the loop `samples`.
+    /// The take with the loop `samples`, at [`RATE`].
     pub fn new(samples: Vec<i16>) -> Arc<Take> {
         let bands = bands().map(|filters| band(&samples, &filters));
         Arc::new(Take { samples, bands })
+    }
+
+    /// The take with the loop `samples` of a file of the library, at [`STEM_RATE`]. The filter reads the end of the loop
+    /// before its start and the start after its end, so the loop keeps no seam. An error when the loop is empty.
+    pub fn of_stem(samples: &[i16]) -> Result<Arc<Take>, String> {
+        if samples.is_empty() {
+            return Err("a stem of the music bed has no samples".into());
+        }
+        let resampler = Resampler::new(STEM_RATE, RATE as u32)?;
+        let count = resampler.length(samples.len());
+        let (from, to) = resampler.reads(0, count);
+        let looped = |n: isize| f32::from(samples[n.rem_euclid(samples.len() as isize) as usize]);
+        let input: Vec<f32> = (from..to).map(looped).collect();
+        let own = resampler.resample(&input, from, 0, count);
+        Ok(Take::new(own.into_iter().map(|sample| sample.round() as i16).collect()))
     }
 }
 
@@ -1260,6 +1281,21 @@ mod tests {
     }
 
     #[test]
+    fn a_stem_of_the_library_has_the_rate_of_the_video_and_no_seam() {
+        // 7 periods in a loop of 997 samples.
+        let wave = |count: usize| {
+            let turn = std::f64::consts::TAU * 7.0 / count as f64;
+            (0..count).map(move |n| ((n as f64 * turn).sin() * 9_000.0).round() as i16)
+        };
+        let take = Take::of_stem(&wave(997).collect::<Vec<_>>()).unwrap();
+        assert_eq!(take.samples.len(), 2 * 997);
+        for (n, (&made, want)) in take.samples.iter().zip(wave(2 * 997)).enumerate() {
+            assert!((made - want).abs() <= 2, "sample {n}: {made} and not {want}");
+        }
+        assert!(Take::of_stem(&[]).is_err());
+    }
+
+    #[test]
     fn same_input_same_bits() {
         let values: Vec<i16> = (0..997).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
         // The four instruments of the library, with their place in the arc.
@@ -1274,8 +1310,8 @@ mod tests {
         // The level moves in the chapter, and the voice is dark: the measured levels of a cue and the gains of the bands are in
         // the bits too.
         let voices = [(0.1, 3), (1.0, 5), (9.0, 2)].map(|(seconds, part)| {
-            let speech: Vec<f32> = (0..24_000)
-                .map(|i| ((i % 240) * (240 - i % 240)) as f32 / 14_400.0 / part as f32)
+            let speech: Vec<f32> = (0..48_000)
+                .map(|i| ((i % 480) * (480 - i % 480)) as f32 / 57_600.0 / part as f32)
                 .collect();
             Voice { at: at(seconds), samples: speech.len() as u32, levels: levels(&speech) }
         });
@@ -1290,7 +1326,7 @@ mod tests {
         // A chapter of each set of the arc: 1 of 8 is the pad and the bass, 2 of 8 adds the pulse,
         // and 4 of 8 is all four.
         for (index, want) in
-            [(1, 0x5c23_3c93_d838_04cd), (2, 0xf80a_780d_e123_b8de), (4, 0x5b88_d1de_af05_61d2)]
+            [(1, 0xf023_3527_1269_7e9a), (2, 0xd866_710b_523b_e5b5), (4, 0xc77a_7b73_dbc5_067e)]
         {
             let voices = voices.clone();
             let chapter = Chapter { voices, ..chapter(at(12.0), index, 8, spans.clone()) };
@@ -1306,7 +1342,7 @@ mod tests {
         let last =
             Chapter { voices: vec![voices[0]], ..chapter(at(3.0), 7, 8, vec![card(0.1, 1.0)]) };
         let hash = hash(&bed.chapter(&last).unwrap());
-        assert_eq!(hash, 0x8fae_2c04_9dac_b0c4, "the last chapter of 8: {hash:#x}");
+        assert_eq!(hash, 0xfdd0_b1be_9f1d_6b44, "the last chapter of 8: {hash:#x}");
     }
 
     #[test]
@@ -1396,7 +1432,7 @@ mod tests {
             let change = |from: f64, after: f64| {
                 let first = at(from / speed + after) as usize;
                 let power = |x: &[f32]| -> f64 {
-                    x[first..first + 2_400].iter().map(|&v| f64::from(v).powi(2)).sum()
+                    x[first..first + 4_800].iter().map(|&v| f64::from(v).powi(2)).sum()
                 };
                 10.0 * (power(&out) / power(&base)).log10()
             };
@@ -1426,7 +1462,7 @@ mod tests {
         assert!(Bed::new(vec![stem(&[0], 0.0, 0.0)], Mix::DEFAULT).is_err());
         let bed = flat(0.0);
         assert!(
-            bed.chapter(&Chapter { sample_rate: 48_000.0, ..chapter(10, 0, 1, vec![]) }).is_err()
+            bed.chapter(&Chapter { sample_rate: 24_000.0, ..chapter(10, 0, 1, vec![]) }).is_err()
         );
     }
 }

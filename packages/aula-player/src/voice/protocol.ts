@@ -4,7 +4,7 @@
 export interface Voice {
   /** Resolves when the voice is loaded. */
   ready: Promise<void>;
-  /** The speech of a sentence (`SpokenSentence.sentence` of aula-engine), 24,000 samples a second. The voice speaks the
+  /** The speech of a sentence (`SpokenSentence.sentence` of aula-engine), 48,000 samples a second. The voice speaks the
    * sentences in the order of the calls. */
   speak(sentence: Uint32Array<ArrayBuffer>): Promise<Float32Array<ArrayBuffer>>;
 }

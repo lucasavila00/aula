@@ -7,7 +7,7 @@ use aula_contract::{
 };
 use aula_stage::loader::Kind;
 use aula_stage::loudness::Levels;
-use aula_stage::music::{Bed, Ducks, Mix, RATE, Take, track};
+use aula_stage::music::{Bed, Ducks, Mix, STEM_RATE, Take, track};
 use aula_stage::saved::{Chapter, File, SavedVideo};
 use aula_stage::spoken::{Cue, Script, Sentence};
 use aula_stage::timeline::Piece;
@@ -112,8 +112,8 @@ impl Video {
         let music = self.music.as_ref().ok_or("the video has no music")?;
         let stem = music.stems.get(index).ok_or("the music has no such stem")?;
         let samples = track(&music.track).map(|track| track.loop_samples);
-        self.stems[index] =
-            Some(Take::new(aula_media::stem_samples(wav, &stem.name, RATE as u32, samples)?));
+        let samples = aula_media::stem_samples(wav, &stem.name, STEM_RATE, samples)?;
+        self.stems[index] = Some(Take::of_stem(&samples)?);
         Ok(())
     }
 
@@ -149,7 +149,7 @@ impl Video {
 #[cfg(test)]
 mod tests {
     use aula_stage::mix::{ChapterMix, Part, join};
-    use aula_stage::music::{Chapter, Ducks, Span, SpanKind, TRACKS};
+    use aula_stage::music::{Chapter, Ducks, RATE, Span, SpanKind, TRACKS};
     use serde_json::{Value, json};
 
     use super::*;

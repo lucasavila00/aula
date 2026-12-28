@@ -209,10 +209,10 @@ pub fn pick(track_id: &str, seed: &str) -> Result<Pick, String> {
 ///
 /// # Errors
 ///
-/// It is not a mono 16-bit WAV file at the rate of the narration with the loop length of its track, or no track has it.
+/// It is not a mono 16-bit WAV file at the rate of the library with the loop length of its track, or no track has it.
 pub fn samples(wav: &[u8], name: &str) -> Result<Vec<i16>, String> {
     let track = stem_track(name).and_then(|track| music::track(track.id));
-    aula_media::stem_samples(wav, name, music::RATE as u32, track.map(|track| track.loop_samples))
+    aula_media::stem_samples(wav, name, music::STEM_RATE, track.map(|track| track.loop_samples))
 }
 
 #[cfg(test)]

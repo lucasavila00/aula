@@ -290,14 +290,14 @@ mod tests {
     fn speech(one: Sentence, samples: usize) -> Vec<f32> {
         let level = 0.1 + 0.2 * (one.cue + one.index) as f32;
         let place = (one.chapter * 100 + one.cue * 10 + one.index) as u32;
-        let width = if one.chapter == 1 { [30, 300, 100][one.cue] } else { 1 };
+        let width = if one.chapter == 1 { [60, 600, 200][one.cue] } else { 1 };
         let noise = noise(place, samples + width - 1);
         let mut out: Vec<f32> = noise
             .windows(width)
             .map(|own| own.iter().sum::<f32>() / width as f32 * level)
             .collect();
-        out[..600].fill(0.0);
-        out[samples - 600..].fill(0.0);
+        out[..1_200].fill(0.0);
+        out[samples - 1_200..].fill(0.0);
         out
     }
 
@@ -306,7 +306,7 @@ mod tests {
     fn script() -> Vec<Script> {
         let cue = |pieces: &[(i64, i64, i64)], sentences: &[usize]| Cue {
             pieces: pieces.iter().map(|&(from, at, samples)| Piece { from, at, samples }).collect(),
-            gap: 2_400,
+            gap: 4_800,
             levels: Levels { loudness: 0.0, mids: 0.0, highs: 0.0 },
             sentences: sentences.to_vec(),
         };
@@ -314,15 +314,15 @@ mod tests {
             let mut own = Script {
                 samples,
                 cues: vec![
-                    cue(&[(0, 4_800, 24_000)], &[24_000]),
+                    cue(&[(0, 9_600, 48_000)], &[48_000]),
                     cue(
-                        &[(0, 40_000, 60_000), (60_000, 130_000, 44_800)],
-                        &[30_000, 40_000, 30_000],
+                        &[(0, 80_000, 120_000), (120_000, 260_000, 89_600)],
+                        &[60_000, 80_000, 60_000],
                     ),
-                    cue(&[(0, samples as i64 - 60_000, 50_000)], &[50_000]),
+                    cue(&[(0, samples as i64 - 120_000, 100_000)], &[100_000]),
                 ],
-                clips: vec![(200_000, 230_000)],
-                lights: vec![(150_000, 330_000)],
+                clips: vec![(400_000, 460_000)],
+                lights: vec![(300_000, 660_000)],
             };
             for (number, cue) in own.cues.iter_mut().enumerate() {
                 let speeches = cue.sentences.iter().enumerate().map(|(place, &samples)| {
@@ -332,12 +332,12 @@ mod tests {
             }
             own
         };
-        [480_000, 500_800, 700_000].into_iter().enumerate().map(chapter).collect()
+        [960_000, 1_001_600, 1_400_000].into_iter().enumerate().map(chapter).collect()
     }
 
     fn bed(mix: Mix) -> Bed {
         let stem = |index| {
-            Take::new(noise(index, 90_001).iter().map(|own| (own * 9_000.0) as i16).collect())
+            Take::new(noise(index, 180_001).iter().map(|own| (own * 9_000.0) as i16).collect())
         };
         Bed::of(TRACKS[0].id, (0..4).map(stem).collect(), mix, &Ducks::DEFAULT).unwrap()
     }
@@ -433,7 +433,7 @@ mod tests {
 
     #[test]
     fn the_sound_is_the_mix_of_the_export() {
-        for (music, rate) in [(true, 24_000), (true, 48_000), (false, 48_000)] {
+        for (music, rate) in [(true, 48_000), (true, 44_100), (false, 44_100)] {
             let bed = music.then(|| bed(Mix::DEFAULT));
             let mut video = SavedVideo::spoken(script(), music, &[]).unwrap();
             video.rate(rate).unwrap();
@@ -458,7 +458,7 @@ mod tests {
         let made = |bed: Option<&Bed>| {
             let mut video = SavedVideo::spoken(script(), bed.is_some(), &[]).unwrap();
             video.speed(2.0).unwrap();
-            video.rate(24_000).unwrap();
+            video.rate(48_000).unwrap();
             if let Some(bed) = bed {
                 video.bed(bed.clone());
             }
@@ -469,7 +469,7 @@ mod tests {
             out.into_values().flatten().collect::<Vec<f32>>()
         };
         let voice = made(None);
-        near(&voice, &stretch(&exported(None, 24_000), 24_000, 2.0).unwrap());
+        near(&voice, &stretch(&exported(None, 48_000), 48_000, 2.0).unwrap());
         // The rest is the music of each chapter at the speed, with the crossfades.
         let bed = bed(Mix::DEFAULT);
         let mut want = voice.clone();
@@ -492,7 +492,7 @@ mod tests {
     fn a_seek_asks_for_the_speech_there_first() {
         let one = |chapter, cue, index| Some(Sentence { chapter, cue, index });
         let mut video = SavedVideo::spoken(script(), false, &[]).unwrap();
-        video.rate(24_000).unwrap();
+        video.rate(48_000).unwrap();
         assert_eq!(video.next(), one(0, 0, 0));
         // 6 seconds: in the second piece of the paragraph of three sentences.
         video.place(6.0);
@@ -502,12 +502,12 @@ mod tests {
         assert_eq!(video.next(), one(1, 0, 0));
         // With music too. The voice speaks nothing after the last sentence of the video.
         let mut video = SavedVideo::spoken(script(), true, &[]).unwrap();
-        video.rate(24_000).unwrap();
+        video.rate(48_000).unwrap();
         video.place(1e9);
         assert_eq!(video.next(), None);
         video.place(27.0);
         assert_eq!(video.next(), one(1, 1, 2));
-        let samples = speech(one(1, 1, 2).unwrap(), 30_000);
+        let samples = speech(one(1, 1, 2).unwrap(), 60_000);
         video.speech(one(1, 1, 2).unwrap(), samples).unwrap();
         // No sound before the stems.
         assert_eq!(video.make().unwrap(), None);
@@ -522,18 +522,18 @@ mod tests {
         let one = |chapter| Sentence { chapter, cue: 0, index: 0 };
         let mut spoken = Spoken::new(script(), false).unwrap();
         for chapter in 0..2 {
-            spoken.put(one(chapter), speech(one(chapter), 24_000)).unwrap();
+            spoken.put(one(chapter), speech(one(chapter), 48_000)).unwrap();
         }
-        spoken.keep(480_000, 1_000_000);
-        assert_eq!(spoken.next(480_000, 520_000), None);
-        assert_eq!(spoken.next(0, 520_000), Some(one(0)));
+        spoken.keep(960_000, 2_000_000);
+        assert_eq!(spoken.next(960_000, 1_040_000), None);
+        assert_eq!(spoken.next(0, 1_040_000), Some(one(0)));
     }
 
     #[test]
     fn after_a_seek_the_sound_is_that_of_the_export() {
         let bed = bed(Mix::DEFAULT);
         let mut video = SavedVideo::spoken(script(), true, &[]).unwrap();
-        video.rate(24_000).unwrap();
+        video.rate(48_000).unwrap();
         video.bed(bed.clone());
         video.place(20.0);
         let mut out = BTreeMap::new();
@@ -543,13 +543,13 @@ mod tests {
             video.place(at);
             play(&mut video, &mut out);
         }
-        near(&out.into_values().flatten().collect::<Vec<_>>(), &exported(Some(&bed), 24_000));
+        near(&out.into_values().flatten().collect::<Vec<_>>(), &exported(Some(&bed), 48_000));
     }
 
     #[test]
     fn the_places_of_a_cue_are_those_of_its_sentences() {
         let mut wrong = script();
-        wrong[1].cues[0].sentences = vec![23_000];
+        wrong[1].cues[0].sentences = vec![46_000];
         assert!(Spoken::new(wrong, false).is_err());
     }
 }

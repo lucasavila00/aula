@@ -42,7 +42,8 @@ const SENTENCES = {
   es: ["Hay seis pasos.", "Fuimos felices.", "La clave es esa."],
 } as const satisfies Record<NarrationLanguage, readonly string[]>;
 
-const RATE = 24_000;
+/** The samples a second of the sound of a video. */
+const RATE = 48_000;
 /** Samples of a 10 ms frame. */
 const FRAME = RATE / 100;
 /** -60 dBFS: the level of the quiet sound that must stay. */
@@ -53,8 +54,9 @@ const LEAD = 0.15 * RATE;
 const TRAIL = 0.2 * RATE;
 /** The seconds between two sentences of the default theme (`sentencePauseSeconds`), from sound to sound. */
 const PAUSE = 1;
-/** Samples of a frame of the model. */
+/** Samples of a frame of the model, at its rate, and the samples of the video for each sample of the model. */
 const HOP = 300;
+const MODEL = 2;
 
 /** The first and the last sample of the 10 ms frames of `raw` above -60 dBFS RMS. */
 function quietSpan(raw: Float32Array): { start: number; end: number } {
@@ -142,10 +144,10 @@ test.for(["en", "pt-BR", "es"] as const)(
       // All the audio of the model: a sound from its first sample to its last one has all of it between the margins.
       const length = frames.reduce((sum, count) => sum + count, 0) * HOP;
       const whole = voice.speak(spokenList(spoken, [0, length]));
-      const quiet = quietSpan(whole.slice(LEAD, LEAD + length));
+      const quiet = quietSpan(whole.slice(LEAD, LEAD + MODEL * length));
       // Every frame above -60 dBFS is in the speech, and not in the outer 10 ms of its margins, which fade.
-      expect(quiet.start).toBeGreaterThanOrEqual(sound[0] - LEAD + FRAME);
-      expect(quiet.end).toBeLessThanOrEqual(sound[1] + TRAIL - FRAME);
+      expect(quiet.start).toBeGreaterThanOrEqual(MODEL * sound[0] - LEAD + FRAME);
+      expect(quiet.end).toBeLessThanOrEqual(MODEL * sound[1] + TRAIL - FRAME);
     }
   },
 );

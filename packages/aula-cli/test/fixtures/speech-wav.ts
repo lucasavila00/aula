@@ -19,8 +19,11 @@ export const serverVoices = (): string =>
   });
 
 /** A WAV file of 16-bit mono PCM at 24 kHz: a tone of 60 ms for each character of `text`. */
-export function speechWav(text: string): Uint8Array<ArrayBuffer> {
-  const rate = 24_000;
+export const speechWav = (text: string): Uint8Array<ArrayBuffer> => tonesWav(text, 24_000, [220]);
+
+/** A WAV file of 16-bit mono PCM at `rate` samples a second: 60 ms for each character of `text`, with a tone at each
+ * frequency of `tones`, which have the same level. */
+export function tonesWav(text: string, rate: number, tones: readonly number[]): Uint8Array<ArrayBuffer> {
   const samples = Math.max(1, Math.round((rate * 60 * text.length) / 1000));
   const out = new Uint8Array(44 + samples * 2);
   const view = new DataView(out.buffer);
@@ -40,7 +43,8 @@ export function speechWav(text: string): Uint8Array<ArrayBuffer> {
   ascii(36, "data");
   view.setUint32(40, samples * 2, true);
   for (let i = 0; i < samples; i++) {
-    view.setInt16(44 + i * 2, Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / rate)), true);
+    const sum = tones.reduce((all, hz) => all + Math.sin((2 * Math.PI * hz * i) / rate), 0);
+    view.setInt16(44 + i * 2, Math.round((8000 / tones.length) * sum), true);
   }
   return out;
 }

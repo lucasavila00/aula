@@ -207,6 +207,7 @@ name = "aula-browser-voice"
 version = "0.1.0"
 dependencies = [
  "aula-script",
+ "aula-stage",
  "aula-voice-tts",
 ]
 

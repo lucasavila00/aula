@@ -28,7 +28,7 @@ pub const PACKET: usize = RATE as usize / PACKETS as usize;
 /// The bytes of a packet.
 pub const BYTES: usize = (SECOND / PACKETS) as usize;
 /// The decoded samples before the first sample of the sound.
-pub const LEAD: usize = 156;
+pub const LEAD: usize = 312;
 /// The packets that a new decoder reads before the first one whose samples it gives.
 pub const WARM: usize = 10;
 
