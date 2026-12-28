@@ -1,5 +1,14 @@
 # @beff/aula-method
 
+## 0.56.0
+
+### Patch Changes
+
+- 0760314: The clip of an `embed` is drawn below screen space. The notice and each object of `s.addFixedInFrameMobjects`, such as a logo, stay over the clip in the player, in the MP4 file of `aula export` and in the stills of `aula preview`. While a clip with a picture shows, no part of the world shows, also not in the notice band.
+- 13b029b: An error of the theme of a playlist shows and counts one time in `aula check` and `aula build`, and its line names each video that was not checked. In `aula check --json` this error has no `video`. An unknown rule id, or a wrong option of a rule, in a theme shows at the file of the theme, not at the title of the video in `aula.json`. A wrong field of a theme names the file one time and gives its fix.
+- 2f59a1a: The balance of the music now fits the voice that speaks. aula measures the mids and the highs of the voice in each chapter. Where the music is less than 15 dB under the voice, it goes down, by 10 dB at most. Before, the music had one fixed equalizer for all voices, and it is gone: each video sounds a little different.
+- 9991f9c: A command stops only for an error in a part of the project that it uses. `aula draw`, and a command on another video or chapter, now work when `aula.json` names a chapter, a thumbnail or a theme that is not there yet. A missing `linkId` stops only `check` and `export` of the whole video, and `build`. When the theme of one video does not load, `aula check` and `aula build` now also give the findings of the other videos, and the last line of `aula check` names the first video with an error.
+
 ## 0.55.1
 
 ## 0.55.0
