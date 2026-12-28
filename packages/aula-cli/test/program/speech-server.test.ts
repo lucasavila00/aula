@@ -17,7 +17,10 @@ async function speaking(voice: string) {
   // Two short sentences: an export draws and encodes each frame of the video.
   const chapter = path.join(cwd, "a-cup-shrinks.ts");
   const text = await fs.readFile(chapter, "utf8");
-  await fs.writeFile(chapter, text.replace("A cup appears and waits. Then it shrinks to the upper right.", "Look. Go."));
+  await fs.writeFile(
+    chapter,
+    text.replace("A cup appears and waits. Then it shrinks to the upper right.", "Look. Go."),
+  );
   await fs.writeFile(path.join(cwd, "theme.ts"), `export default { narration: { narrator: "${voice}" } };\n`);
   const out = temp.at("out");
   const AULA_CACHE = await newCache(temp.at("cache"));
