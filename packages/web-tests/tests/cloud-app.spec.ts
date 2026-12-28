@@ -6,6 +6,7 @@ import { PAGE_TOKENS } from "aula-engine/page-tokens";
 
 import type {
   ActivityProps,
+  ActivityView,
   BranchesProps,
   BranchProps,
   Card,
@@ -117,7 +118,13 @@ const happyPath = (file: string) =>
   import(new URL(`../../aula-storybook/src/happy-path/${file}.ts`, import.meta.url).href);
 const { projectIssues, projectIssuesClosed }: Record<"projectIssues" | "projectIssuesClosed", IssuesProps> =
   await happyPath("data");
-const { activityFrom }: { activityFrom: (start: number) => ActivityProps } = await happyPath("activity");
+const {
+  activityFrom,
+  noActivity,
+}: {
+  activityFrom: (view: ActivityView, start: number) => ActivityProps;
+  noActivity: (view: ActivityView) => ActivityProps;
+} = await happyPath("activity");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
@@ -628,8 +635,9 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     issues: ["Issues", plain(projectIssues)],
     "issues-closed": ["Issues", plain(projectIssuesClosed)],
     settings: ["ProjectSettings", plain(settingsPrivate)],
-    activity: ["Activity", plain(activityFrom(0))],
-    "activity-older": ["Activity", plain(activityFrom(10))],
+    activity: ["Activity", plain(activityFrom("mine", 0))],
+    "activity-all": ["Activity", plain(activityFrom("all", 0))],
+    "activity-all-older": ["Activity", plain(activityFrom("all", 10))],
     people: ["People", plain(people)],
     "narration-urls": ["NarrationUrls", plain(narrationUrls)],
     video: ["Video", plain(videoIssues)],
@@ -962,6 +970,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
       bar: versionTypicalWriter.bar,
       head: { title: "Activity · aula-cloud", description: null },
       org: "acme",
+      view: "mine",
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",
@@ -987,6 +996,75 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     await expect(hours("21 Dec")).toHaveText(["23:59"]);
     await expect(hours("20 Dec")).toHaveText(["18:06"]);
   });
+});
+
+test("Activity opens with the actions of the person, and All has those of the other people", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const ACTIVITY = "/acme/activity";
+  const SHOW = "/acme/actions/activity/show";
+  const asked: unknown[] = [];
+  const show = (body: unknown): ActivityProps => {
+    asked.push(body);
+    if (typeof body !== "object" || body == null || !("view" in body && "cursor" in body)) throw new Error("no choice");
+    return activityFrom(body.view === "all" ? "all" : "mine", Number(body.cursor ?? 0));
+  };
+  await using server = await appServer(
+    app,
+    {
+      [ACTIVITY]: { component: "Activity", props: () => activityFrom("mine", 0) },
+      [SHOW]: { component: "Activity", props: (_, body) => show(body), url: ACTIVITY },
+      "/acme/people": { component: "People", props: () => people },
+    },
+    () => true,
+  );
+  await page.goto(new URL(ACTIVITY, server.url).href);
+  const choice = page.getByRole("tablist", { name: "Whose activity" });
+  const [mine, all] = [choice.getByRole("tab", { name: "Mine" }), choice.getByRole("tab", { name: "All" })];
+  const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
+  const others = rows.filter({ hasNotText: "ana@acme.test" });
+  await expect(mine).toHaveAttribute("aria-selected", "true");
+  await expect(rows).toHaveCount(10);
+  await expect(others).toHaveCount(0);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(rows.last()).toContainText("archived the project First tries");
+  await expect(mine).toHaveAttribute("aria-selected", "true");
+  await all.click();
+  await expect(all).toHaveAttribute("aria-selected", "true");
+  await expect(rows.filter({ hasText: "ben@acme.test" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  await expect(all).toHaveAttribute("aria-selected", "true");
+  await expect
+    .poll(() => asked)
+    .toEqual([
+      { view: "mine", cursor: "10" },
+      { view: "all", cursor: null },
+      { view: "all", cursor: "10" },
+    ]);
+  // The choice is not in the URL, and each visit starts with Mine.
+  await expect(page).toHaveURL(new URL(ACTIVITY, server.url).href);
+  await page.getByRole("tab", { name: "People" }).click();
+  await page.getByRole("tab", { name: "Activity" }).click();
+  await expect(mine).toHaveAttribute("aria-selected", "true");
+  await expect(others).toHaveCount(0);
+});
+
+test("with no action, Activity says so for each choice, and the choice stays", async ({ page }) => {
+  const [ACTIVITY, SHOW] = ["/acme/activity", "/acme/actions/activity/show"];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [ACTIVITY]: { component: "Activity", props: () => noActivity("mine") },
+      [SHOW]: { component: "Activity", props: () => noActivity("all"), url: ACTIVITY },
+    },
+    () => true,
+  );
+  await page.goto(new URL(ACTIVITY, server.url).href);
+  await expect(page.getByText("You have no activity yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("What you or your agent do in a project shows here.")).toBeVisible();
+  await page.getByRole("tab", { name: "All" }).click();
+  await expect(page.getByText("No activity yet", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Mine" })).toBeVisible();
 });
 
 /** Each `data-mode` that the document of `target` has had. */

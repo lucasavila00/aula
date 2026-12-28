@@ -38,6 +38,7 @@ import { CodeBrowser, CodeDiff } from "./code.tsx";
 import type {
   ActivityProps,
   ActivityRow,
+  ActivityView,
   AuthorizeProps,
   BranchProps,
   BranchesProps,
@@ -1607,25 +1608,50 @@ function ActivityItem({
   );
 }
 
-/** The page of the activity: what each person or agent did in the projects, newest first, with a list for each
- * day. */
+/** The list with no action, for each choice. */
+const NO_ACTIVITY: Readonly<Record<ActivityView, { readonly title: string; readonly description: string }>> = {
+  mine: { title: "You have no activity yet", description: "What you or your agent do in a project shows here." },
+  all: { title: "No activity yet", description: "Each action in a project shows here." },
+};
+
+/** The page of the activity: what the person and their agent did in the projects, or what each person or agent did, newest
+ * first, with a list for each day. */
 export function Activity({
   capabilities,
   bar,
   head,
   org,
+  view,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
   const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
+  const show = (next: ActivityView, cursor: string | null | undefined): void =>
+    void capabilities.inertia.post(
+      "/{org}/actions/activity/show",
+      { org },
+      { view: next, cursor },
+      { only: ["activity", "view"], preserveScroll: true, preserveState: true },
+    );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Activity" />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="activity" />
+      <Tabs
+        variant="segmented"
+        aria-label="Whose activity"
+        className="self-start"
+        value={view}
+        onValueChange={(next) => show(next === "all" ? "all" : "mine", null)}
+        tabs={[
+          { value: "mine", label: "Mine" },
+          { value: "all", label: "All" },
+        ]}
+      />
       {items.length === 0 ? (
-        <Empty title="No activity yet" description="Each action in a project shows here." />
+        <Empty {...NO_ACTIVITY[view]} />
       ) : (
         lists.map(({ date, name }) => (
           <section key={date} className="flex flex-col gap-2">
@@ -1642,17 +1668,7 @@ export function Activity({
           </section>
         ))
       )}
-      <PageAfterControls
-        page={activity}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/activity/show",
-            { org },
-            { cursor },
-            { only: ["activity"], preserveScroll: true, preserveState: true },
-          )
-        }
-      />
+      <PageAfterControls page={activity} onCursor={(cursor) => show(view, cursor)} />
     </Shell>
   );
 }

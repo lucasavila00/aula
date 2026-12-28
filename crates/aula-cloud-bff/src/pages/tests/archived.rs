@@ -176,7 +176,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
         install.page(&format!("/acme/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["commit"]["build"]["retryable"], json!(false));
     assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);
-    let (_, activity) = install.page("/acme/activity").await;
+    let activity = install.activity_of("ana", "all").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
 
     // A person with no sign-in sees no project, whatever the setting of Ana is. (`closed` compares with a project

@@ -358,14 +358,14 @@ pub async fn show_runs(_: WebApp, view: View, _: Request, body: ShowRuns) -> Res
     Ok(page_at(&aula_cloud_contract::PROJECT_RUNS, &path, &(), &page))
 }
 
-/// The page of the activity, with another page of its actions.
+/// The page of the activity, with another page of its actions, or with those of the other choice.
 pub async fn show_activity(
     _: WebApp,
     view: View,
     _: Request,
     body: ShowActivity,
 ) -> Result<Reply, Reply> {
-    let page = activity_page(&view, body.cursor.as_deref()).await?;
+    let page = activity_page(&view, body.view, body.cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::ACTIVITY, &view.org(), &(), &page))
 }
 

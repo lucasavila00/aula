@@ -361,8 +361,19 @@ pub struct ShowWarnings {
 /// Shows another page of the activity. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowActivity {
+    pub view: ActivityView,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
+}
+
+/// Whose actions the page of the activity shows.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ActivityView {
+    /// The actions of the signed-in person: on the pages, and by their agent.
+    Mine,
+    /// The actions of all the people.
+    All,
 }
 
 /// Shows another page of the people. It changes nothing on the server.
@@ -1808,12 +1819,13 @@ data! {
         pub runs: PageAfter<RunRow>,
     }
     /// The page of the activity: the actions in all the projects, newest first. For an admin, those of the narration
-    /// URLs too.
+    /// URLs too. It opens with those of the person.
     pub struct ActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,
         /// The address of the organization.
         pub org: String,
+        pub view: ActivityView,
         pub activity: PageAfter<ActivityRow>,
     }
     /// One action of a person or an agent, or the same action many times in a row on one day.

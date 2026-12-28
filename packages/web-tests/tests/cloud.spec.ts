@@ -768,7 +768,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(dialog).toBeHidden();
     await first.getByRole("tab", { name: "Activity", exact: true }).click();
     await first.waitForURL(`${ORG}/activity`);
-    await expect(first.getByText("No activity yet", { exact: true })).toBeVisible();
+    await expect(first.getByText("You have no activity yet", { exact: true })).toBeVisible();
     await first.close();
   });
 
@@ -3705,26 +3705,29 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(section("onboarding")).toBeHidden();
   });
 
-  await step("the tab Activity lists the actions of all the projects, newest first, in pages", async () => {
-    await page.goto(ORG);
-    await page.getByRole("tab", { name: "Activity", exact: true }).click();
-    await page.waitForURL(`${ORG}/activity`);
-    // One list for each day.
-    const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
-    await expect(rows).toHaveCount(10);
-    await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
-    // An archived project has no page to go to.
-    await expect(rows.first().getByRole("link")).toHaveCount(0);
-    const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
-    await expect(publishedRow).toHaveCount(1);
-    await page.getByRole("button", { name: "Next page" }).click();
-    await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
-    await expect(page).toHaveURL(`${ORG}/activity`);
-    await page.getByRole("button", { name: "Previous page" }).click();
-    await publishedRow.getByRole("link").click();
-    await page.waitForURL(`${ORG}/projects/finance/drafts/**`);
-    await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
-  });
+  await step(
+    "the tab Activity lists the actions of the person in all the projects, newest first, in pages",
+    async () => {
+      await page.goto(ORG);
+      await page.getByRole("tab", { name: "Activity", exact: true }).click();
+      await page.waitForURL(`${ORG}/activity`);
+      // One list for each day.
+      const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
+      await expect(rows).toHaveCount(10);
+      await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
+      // An archived project has no page to go to.
+      await expect(rows.first().getByRole("link")).toHaveCount(0);
+      const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
+      await expect(publishedRow).toHaveCount(1);
+      await page.getByRole("button", { name: "Next page" }).click();
+      await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
+      await expect(page).toHaveURL(`${ORG}/activity`);
+      await page.getByRole("button", { name: "Previous page" }).click();
+      await publishedRow.getByRole("link").click();
+      await page.waitForURL(`${ORG}/projects/finance/drafts/**`);
+      await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
+    },
+  );
 
   await step("an admin makes a project public, and a person with no sign-in watches a video by its link", async () => {
     await page.goto(`${ORG}/projects/finance`);
