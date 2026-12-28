@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aula_check::steps::ListedVideo;
 use aula_command::Command;
-use aula_contract::{NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpokenSentence};
+use aula_contract::{NarrationLanguage, ServerVoice, SpokenSentence};
 use aula_narration::script::Cue;
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
@@ -24,7 +24,6 @@ use crate::chapters::Failed;
 use crate::files::lock_files;
 use crate::host::Failure;
 use crate::nodes::Place;
-use crate::run::State;
 use crate::speech_server::{Answer, Later, SpeechServer, Turn};
 use crate::voice::Narrator;
 
@@ -97,17 +96,6 @@ impl Checking {
         let wrong = videos.iter().filter_map(|one| not_on_server(&one.id, one.voices(), &voices));
         let wrong: Vec<_> = wrong.collect();
         if wrong.is_empty() { Ok(voices) } else { Err(Failed::Unspoken(wrong)) }
-    }
-
-    pub(super) async fn speech_cache(&self) -> Arc<SpeechCache> {
-        let cache = self.first.ask(|scope| {
-            let hosted = &State::of(scope).hosted;
-            SpeechCache {
-                files: Arc::clone(&hosted.files),
-                folder: hosted.folder.join(SPEECH_FOLDER),
-            }
-        });
-        Arc::new(cache.await)
     }
 
     /// Makes the speech of `cues` by `voice` that `cache` does not have. It does not wait for the checks
@@ -223,6 +211,7 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
+    use aula_contract::SPEECH_FOLDER;
     use aula_results::{BUILT_IN, folders};
     use cached_dag::clean;
 

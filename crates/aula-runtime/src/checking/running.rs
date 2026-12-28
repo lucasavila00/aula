@@ -155,7 +155,7 @@ impl Checking {
             let speech = match prebuilt {
                 true => {
                     let voices = self.prebuilt_voices(&videos, server.as_ref()).await?;
-                    let (cache, server) = (self.speech_cache().await, server.clone());
+                    let (cache, server) = (Arc::clone(&self.speech_cache), server.clone());
                     Speech::Stored { cache, voices, server }
                 }
                 false => Speech::Browser,

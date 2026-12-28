@@ -33,7 +33,7 @@ use aula_check::types::{
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
-use aula_contract::{Finding, SnapshotVideo};
+use aula_contract::{Finding, SPEECH_FOLDER, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
@@ -50,6 +50,7 @@ use tokio::sync::oneshot;
 
 use self::cloud::Out;
 use self::running::Ahead;
+use self::speaking::SpeechCache;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::host::{Either, Failure, files_of, is_there, serve};
@@ -72,6 +73,8 @@ pub struct Checking {
     files: Arc<dyn Files>,
     version: Arc<str>,
     narrator: Narrator,
+    /// The stored speech. The speech does not wait for the first isolate, which can be in a long drawing.
+    speech_cache: Arc<SpeechCache>,
     kept: Arc<Kept>,
     runner: Runner,
     /// The folder of the temporary files.
@@ -231,6 +234,10 @@ impl Checking {
             steps,
             runner: narrator.runner.clone(),
             narrator,
+            speech_cache: Arc::new(SpeechCache {
+                files: Arc::clone(&state.hosted.files),
+                folder: state.hosted.folder.join(SPEECH_FOLDER),
+            }),
             files: Arc::clone(&state.files),
             version: Arc::clone(&state.version),
             kept: Arc::clone(&state.kept),

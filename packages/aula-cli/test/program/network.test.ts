@@ -128,12 +128,12 @@ async function spokenBy(voice: string) {
     server,
     cwd: made.cwd,
     cache,
-    /** Starts a build that writes the folder `name`, and waits until it speaks. */
-    start: (name: string) => {
+    /** Starts a build that writes the folder `name`, and waits until it writes `text`. */
+    start: (name: string, text: string) => {
       const to = ["--speech-server", server.url, "--language", "en", "--cloud", server.url];
       const env = { ...NO_PROGRAMS, AULA_CACHE: cache };
       const args = ["build-cloud", path.join(path.dirname(out), name), ...to];
-      return startAula(args, { cwd: made.cwd, env, text: "spoke 0/" });
+      return startAula(args, { cwd: made.cwd, env, text });
     },
     /** The end of a build, and the requests that the speech server got. */
     build: async (program: string) => {
@@ -286,13 +286,24 @@ test(
   },
 );
 
+test("a build asks for speech while it draws a thumbnail", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using made = await spokenBy(SERVER_VOICE);
+  // A drawing with no end: a build that waits for it never asks for speech.
+  const thumbnail = `import { AulaThumbnail } from "@beff/aula";\nexport default AulaThumbnail(() => {\n  for (;;);\n});\n`;
+  await fs.writeFile(path.join(made.cwd, "thumbnail.ts"), thumbnail);
+  const { child, ended } = await made.start("one", "drawing the thumbnails");
+  await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
+  child.kill("SIGINT");
+  await ended();
+});
+
 const PASSED = { code: 0, stderr: "" };
 
 test("two builds at the same time ask for each sentence one time", { tags: ["program"], timeout: 20_000 }, async () => {
   await using made = await spokenBy(SERVER_VOICE);
   const { promise, resolve } = Promise.withResolvers<void>();
   made.server.speaks = promise;
-  const builds = await Promise.all(["one", "two"].map(made.start));
+  const builds = await Promise.all(["one", "two"].map((name) => made.start(name, "spoke 0/")));
   resolve();
   expect(await Promise.all(builds.map((build) => build.ended()))).toEqual([PASSED, PASSED]);
   const asked = made.server.taken().filter((request) => request.startsWith("POST /speech "));
@@ -306,9 +317,9 @@ test("a build makes the speech of a build that was killed", { tags: ["program"],
   await using made = await spokenBy(SERVER_VOICE);
   // The first build gets no answer.
   made.server.speaks = new Promise(() => undefined);
-  const first = await made.start("one");
+  const first = await made.start("one", "spoke 0/");
   await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
-  const second = await made.start("two");
+  const second = await made.start("two", "spoke 0/");
   made.server.speaks = Promise.resolve();
   first.child.kill("SIGKILL");
   expect(await second.ended()).toEqual(PASSED);
