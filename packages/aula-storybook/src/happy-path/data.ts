@@ -427,7 +427,6 @@ const idOf = (heading: string): string => heading.toLowerCase().replaceAll(/[^a-
 /** The videos of the build of `commit`, each played by `linkOf`. */
 const videosOf = (commit: string, time: string, linkOf: (id: string) => string): TabVideos => ({
   commit,
-  n: 1,
   time,
   videos: VIDEOS.map(({ id, title, chapters }) => {
     let start = 0;

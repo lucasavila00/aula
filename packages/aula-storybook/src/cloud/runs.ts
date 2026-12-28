@@ -960,8 +960,6 @@ const runPageOf = (row: RunRow, commit: string, runs: readonly Run[], run: Run):
     },
     commit,
     warnings: shownWarnings(run.recorded?.warnings ?? []),
-    newSentences: 0,
-    newCharacters: 0,
     retryable: run === runs.at(-1) && isRetryable(runs),
   };
 };
@@ -1002,8 +1000,16 @@ const commitPage = (at: Place): CommitProps => {
       time: commit.time,
       check,
       video: isPassed ? videosAt(commit.hash)[0]?.link : null,
-      build: commit.runs.length === 0 ? null : taskOf(commit.hash),
-      runs: rowsOf(draft, commit),
+      build:
+        commit.runs.length === 0
+          ? null
+          : {
+              id: taskOf(commit.hash),
+              runs: rowsOf(draft, commit),
+              retryable: isRetryable(commit.runs),
+              newSentences: 0,
+              newCharacters: 0,
+            },
       parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
     newest: newest == null || newest.hash === commit.hash ? null : { commit: newest.hash, subject: newest.subject },
@@ -1055,7 +1061,7 @@ const draftPage = (at: Place): BranchProps => {
       return { hash, subject, body: "", author, time, check: checkOf(one) };
     }),
     commitCount: commits.length,
-    current: shown == null ? null : { commit: shown.hash, n: 1, time: shown.time, videos: videosAt(shown.hash) },
+    current: shown == null ? null : { commit: shown.hash, time: shown.time, videos: videosAt(shown.hash) },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
     codeChanges: codeOf(at, "version"),
     base: baseOf(draft),
@@ -1167,7 +1173,6 @@ export const logHttp =
 
 export const runPassed = runPage(passedLast);
 /** The speech server spoke a part of its sentences. */
-export const runNewSpeech: RunProps = { ...runPassed, newSentences: 42, newCharacters: 3100 };
 export const runManyWarnings = runPage(manyWarnings);
 export const runWarnings = runPage(someWarnings);
 export const runFailedInCheck = runPage(failedInCheck);
@@ -1205,6 +1210,14 @@ export const runFailedPlain = plain(runPage(failedInTypes));
 export const runOfFileFailedPlain = plain(runOfFileFailed);
 
 export const commitPassed = commitPage(passedLast);
+/** The speech server spoke 42 sentences for its build. */
+export const commitNewSpeech: CommitProps = {
+  ...commitPassed,
+  commit: {
+    ...commitPassed.commit,
+    build: commitPassed.commit.build && { ...commitPassed.commit.build, newSentences: 42, newCharacters: 3100 },
+  },
+};
 export const commitManyWarnings = commitPage(manyWarnings);
 const failedPage = commitPage(failedInCheck);
 export const commitFailedInCheck: CommitProps = {
@@ -1342,7 +1355,10 @@ export const commitLongNames: CommitProps = {
     ...commitRetried.commit,
     subject: LONG_DRAFT,
     author: LONG_AUTHOR,
-    runs: commitRetried.commit.runs.map((run) => ({ ...longRow(run), person: LONG_AUTHOR })),
+    build: commitRetried.commit.build && {
+      ...commitRetried.commit.build,
+      runs: commitRetried.commit.build.runs.map((run) => ({ ...longRow(run), person: LONG_AUTHOR })),
+    },
   },
   newest: { commit: HEAD, subject: LONG_DRAFT },
 };

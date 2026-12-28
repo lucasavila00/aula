@@ -4,25 +4,26 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseDraft, CloseIssue, CreateProject,
-    NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject, RunAction,
-    RunAgain, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowBuilds,
+    ArchiveProject, BranchPath, COMMIT_VIDEO, CloseDraft, CloseIssue, CreateProject,
+    NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject, RunAction, Retry,
+    SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowRuns,
     ShowClosedIssues, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects, ShowWarnings,
     StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
+use aula_cloud_store::runs::RunId;
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
 use super::activity::activity_page;
-use super::builds::{build_page, builds_page, project_builds_page};
 use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
 use super::narration_urls::narration_urls_page;
 use super::people::people_page;
+use super::runs::{project_runs_page, run_page, runs_page};
 use super::video::{VideoAt, VideoLink, no_video, video_page};
 use super::view::{View, drafts_href, home, missing, path_of};
 use super::{Visitor, WebApp, closed_home};
@@ -30,7 +31,7 @@ use crate::answer::Failure;
 use crate::issues::{ClosedPage, NewIssue, WrittenText};
 use crate::levels::Allowed;
 use crate::records::clean_name;
-use crate::runs::ReadRun;
+use crate::runs::{ReadRun, run_href, run_path};
 use crate::threads::{NO_MESSAGE, Write};
 
 fn bad(message: &str) -> Reply {
@@ -329,35 +330,29 @@ pub async fn show_commits(
     Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
 }
 
-/// The page of a build, with another page of its warnings.
+/// The page of a run, with another page of its warnings.
 pub async fn show_warnings(
     _: WebApp,
     view: View,
     _: Request,
     body: ShowWarnings,
 ) -> Result<Reply, Reply> {
-    let ShowWarnings { address, commit, n, group, cursor } = body;
-    let ProjectPath { org, address } = path_of(&view.project(&address).await?);
-    let path = BuildPath { org, address, commit, n };
-    let page = build_page(&view, &path, group, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
+    let ShowWarnings { address, run, group, cursor } = body;
+    let path = run_path(&view.project(&address).await?, RunId::of(run));
+    let page = run_page(&view, &path, group, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::RUN, &path, &(), &page))
 }
 
-/// The list of the builds, with another page of it.
-pub async fn show_builds(
-    _: WebApp,
-    view: View,
-    _: Request,
-    body: ShowBuilds,
-) -> Result<Reply, Reply> {
+/// The list of the runs, with another page of it.
+pub async fn show_runs(_: WebApp, view: View, _: Request, body: ShowRuns) -> Result<Reply, Reply> {
     let cursor = body.cursor.as_deref();
     let Some(address) = body.address else {
-        let page = builds_page(&view, cursor).await?;
-        return Ok(page_at(&aula_cloud_contract::BUILDS, &view.org(), &(), &page));
+        let page = runs_page(&view, cursor).await?;
+        return Ok(page_at(&aula_cloud_contract::RUNS, &view.org(), &(), &page));
     };
     let path = path_of(&view.project(&address).await?);
-    let page = project_builds_page(&view, &path, cursor).await?;
-    Ok(page_at(&aula_cloud_contract::PROJECT_BUILDS, &path, &(), &page))
+    let page = project_runs_page(&view, &path, cursor).await?;
+    Ok(page_at(&aula_cloud_contract::PROJECT_RUNS, &path, &(), &page))
 }
 
 /// The page of the activity, with another page of its actions.
@@ -461,43 +456,16 @@ pub async fn move_to_top(
     Ok(redirect(back))
 }
 
-/// Starts a new run of the build or the download of a run.
-pub async fn retry(app: WebApp, view: View, _: Request, body: RunAgain) -> Result<Reply, Reply> {
-    again(&app, &view, body, false).await
-}
-
-/// Stops a run, and starts a new one of its build or its download.
-pub async fn restart(app: WebApp, view: View, _: Request, body: RunAgain) -> Result<Reply, Reply> {
-    again(&app, &view, body, true).await
-}
-
-/// Retry, or Restart when `stops`. It shows the page `back`, or the page of the new run. The run runs now: each page loads
-/// again until it ends.
-async fn again(app: &WebApp, view: &View, body: RunAgain, stops: bool) -> Result<Reply, Reply> {
+/// Starts a new run of the build or the download of a run, and shows its page.
+pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<Reply, Reply> {
     let server = &app.server;
-    let back = body.back.map(|back| page_of(app, &back)).transpose()?;
-    let found = run_of(view, body.run).await?;
+    let found = run_of(&view, body.run).await?;
     let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
     let by = Actor::web(&view.member.person.id);
     let most = server.settings.limits.builds_per_person_per_hour;
-    let next = if stops {
-        server.store.restart(&project, &found.run, by, most).await.map_err(Failure::from)?
-    } else {
-        server.store.retry(&project, &found.run.task, by, most).await.map_err(Failure::from)?
-    };
-    let next = next.map_err(|why| failure(StatusCode::CONFLICT, why))?;
-    Ok(redirect(match back {
-        Some(back) => back,
-        None => {
-            let run = server
-                .store
-                .run(next)
-                .await
-                .map_err(Failure::from)?
-                .ok_or_else(|| missing("not found"))?;
-            server.run_href(&project, &run).await?
-        }
-    }))
+    let next = server.store.retry(&project, &found.run.task, by, most).await;
+    let next = next.map_err(Failure::from)?.map_err(|why| failure(StatusCode::CONFLICT, why))?;
+    Ok(redirect(run_href(&project, next)))
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

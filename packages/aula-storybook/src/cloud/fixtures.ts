@@ -522,7 +522,6 @@ const draftCurrent = (
   videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
 ): TabVideos => ({
   commit,
-  n: 1,
   time: "2026-12-18T14:07:00Z",
   videos: videos.map(({ id, title, chapters }) => ({
     id,
@@ -1612,7 +1611,6 @@ const LIQUIDITY_VIDEOS = [
 ] as const;
 const liquidityVideos = (commit: string, count: number, time: string): TabVideos => ({
   commit,
-  n: 1,
   time,
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,

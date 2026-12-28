@@ -109,21 +109,18 @@ aula_inertia::routes! {
         get "/{org}/projects/{address}/raw/{...path}" => RAW_CODE(path: CodePath);
         action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
 
-        // The builds.
-        page "/{org}/builds" => BUILDS(path: OrgPath) -> BuildsProps;
-        page "/{org}/projects/{address}/builds" => PROJECT_BUILDS(path: ProjectPath) -> ProjectBuildsProps;
-        page "/{org}/projects/{address}/builds/{commit}/{n}" => BUILD(path: BuildPath) -> BuildProps;
-        // The lines that the page of the build asks for: after those that it has.
-        get "/{org}/projects/{address}/builds/{commit}/{n}/log" => BUILD_LOG(path: BuildPath);
-        get "/{org}/projects/{address}/builds/{commit}/{n}/log.txt" => RAW_BUILD_LOG(path: BuildPath);
-        action "/{org}/actions/builds/show" => SHOW_BUILDS(path: OrgPath, body: ShowBuilds);
-        action "/{org}/actions/build/warnings" => SHOW_WARNINGS(path: OrgPath, body: ShowWarnings);
-
-        // The runs of each kind.
+        // The runs of the builds and of the downloads.
+        page "/{org}/runs" => RUNS(path: OrgPath) -> RunsProps;
+        page "/{org}/projects/{address}/runs" => PROJECT_RUNS(path: ProjectPath) -> ProjectRunsProps;
+        page "/{org}/projects/{address}/runs/{run}" => RUN(path: RunPath) -> RunProps;
+        // The lines that the page of the run asks for: after those that it has.
+        get "/{org}/projects/{address}/runs/{run}/log" => RUN_LOG(path: RunPath);
+        get "/{org}/projects/{address}/runs/{run}/log.txt" => RAW_RUN_LOG(path: RunPath);
+        action "/{org}/actions/runs/show" => SHOW_RUNS(path: OrgPath, body: ShowRuns);
+        action "/{org}/actions/run/warnings" => SHOW_WARNINGS(path: OrgPath, body: ShowWarnings);
         action "/{org}/actions/run/stop" => STOP_RUN(path: OrgPath, body: RunAction);
-        action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: RunAgain);
-        action "/{org}/actions/run/restart" => RESTART_RUN(path: OrgPath, body: RunAgain);
         action "/{org}/actions/run/move-to-top" => MOVE_RUN_TO_TOP(path: OrgPath, body: RunAction);
+        action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: Retry);
 
         // The MP4 files of the videos.
         page "/{org}/projects/{address}/downloads"

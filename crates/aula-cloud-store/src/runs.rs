@@ -2,7 +2,7 @@
 //! `runs` says who asked, its place, its state, its times and its report. It knows only its task: `tasks.rs` has what the task
 //! wants. `docs/adr/39-cloud-build-states.md` has the states.
 //!
-//! Each side starts, stops, restarts and moves a run with the functions of this file: they only write rows, and the queue finds
+//! Each side starts, stops and moves a run with the functions of this file: they only write rows, and the queue finds
 //! them.
 
 use std::fmt::{self, Display, Formatter};
@@ -19,10 +19,9 @@ use crate::activity::{Action, Actor, OnRun, record};
 use crate::bucket::Bucket;
 use crate::log::{self, Log, QUEUE};
 use crate::people::PersonId;
-use crate::projects::{Project, Unarchived};
 use crate::records::StateColumn;
 use crate::stored::{RunReport, StepTime};
-use crate::tasks::{Task, TaskId, TaskKind, one_at_a_time};
+use crate::tasks::{Task, TaskId, TaskKind};
 use crate::{Failure, Store};
 
 /// The number of a run: 1234. The database, the pages, the agents and the log of the server have this one form.
@@ -368,29 +367,5 @@ impl Store {
             change.commit().await?;
         }
         Ok(())
-    }
-
-    /// Stops `run` of `project`, when it waits or runs, and starts a new run of its task: the new run, or why nothing changed. A run
-    /// of a build counts for the hour of the person.
-    pub async fn restart(
-        &self,
-        project: &Unarchived<Project>,
-        run: &Run,
-        by: Actor<'_>,
-        most: NonZeroU32,
-    ) -> Result<Result<RunId, String>, Failure> {
-        let mut change = self.database.begin().await?;
-        one_at_a_time(&mut change, &project.id).await?;
-        let Some(report) = run.stop(&mut change, &self.bucket, by).await? else {
-            return Ok(Err(format!("run {} ended: load its page again", run.id)));
-        };
-        let next = run.task.again(&mut change, &self.bucket, by, most).await?;
-        if let Some(refused) = &next.refused {
-            let why = refused.errors.first().map(ToString::to_string).unwrap_or_default();
-            return Ok(Err(format!("{why}\nRun {} continues.", run.id)));
-        }
-        change.commit().await?;
-        run.tell_end(RunState::Stopped, &report.errors, &report.steps);
-        Ok(Ok(next.id))
     }
 }

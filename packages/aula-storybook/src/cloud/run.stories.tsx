@@ -18,7 +18,6 @@ import {
   runLongLog,
   runLongNames,
   runManyWarnings,
-  runNewSpeech,
   runOfFileFailed,
   runOfFileFailedPlain,
   runOfFilePassed,
@@ -49,8 +48,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Passed: Story = { args: runPassed };
-/** The speech server spoke 42 sentences for it. */
-export const NewSpeech: Story = { args: runNewSpeech };
 export const Warnings: Story = { args: runWarnings };
 export const ManyWarnings: Story = { args: runManyWarnings };
 /** The first group of its warnings. */

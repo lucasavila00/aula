@@ -1488,8 +1488,8 @@ export function Commit({
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
-  const newestRun = commit.runs[0];
-  const { hash, parent } = commit;
+  const { hash, parent, build } = commit;
+  const newestRun = build?.runs[0];
   const files = cloudApp.href(codeLink({ org, address }, { ref: hash }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
@@ -1569,19 +1569,29 @@ export function Commit({
           ]}
         />
       </ItemHead>
-      {commit.runs.some(isActive) && <ReloadWhileBuilding />}
+      {build?.runs.some(isActive) && <ReloadWhileBuilding />}
       {bar.codeMode && newest != null && (
         <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />
       )}
-      {bar.codeMode && newestRun != null && (
-        <section aria-label={`Build ${String(newestRun.id)}`} className="flex flex-col gap-2">
+      {bar.codeMode && build != null && newestRun != null && (
+        <section aria-label={`Build ${String(build.id)}`} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <Text variant="heading" as="h2">
-              Build {newestRun.id}
+              Build {build.id}
             </Text>
-            {isBroken(newestRun) && !bar.archived && <RetryButton capabilities={capabilities} run={newestRun} />}
+            {build.retryable && <RetryButton capabilities={capabilities} run={newestRun} />}
           </div>
-          <BranchRuns capabilities={capabilities} scope="build" runs={commit.runs} />
+          {build.newSentences > 0 && (
+            <FactsLine
+              facts={[
+                {
+                  id: "speech",
+                  fact: `${plural(build.newSentences, "new sentence", "new sentences")}, ${plural(build.newCharacters, "character", "characters")}`,
+                },
+              ]}
+            />
+          )}
+          <BranchRuns capabilities={capabilities} scope="build" runs={build.runs} />
         </section>
       )}
       <VideoChanges
@@ -1930,8 +1940,6 @@ export function Run({
   run,
   commit,
   warnings,
-  newSentences,
-  newCharacters,
   retryable,
 }: RunProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const { state, org, address } = run;
@@ -2016,14 +2024,6 @@ export function Run({
               : []),
             { id: "start", fact: <LocalTime capabilities={capabilities} time={run.createdAt} /> },
             ...(run.milliseconds != null ? [{ id: "duration", fact: <RunTime run={run} /> }] : []),
-            ...(newSentences > 0
-              ? [
-                  {
-                    id: "speech",
-                    fact: `${plural(newSentences, "new sentence", "new sentences")}, ${plural(newCharacters, "character", "characters")}`,
-                  },
-                ]
-              : []),
           ]}
         />
       </ItemHead>

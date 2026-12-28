@@ -224,20 +224,17 @@ impl Server {
         project: &Project,
         download: &Download,
     ) -> Result<DownloadState, Failure> {
-        Ok(match download.state {
-            RunState::Queued => DownloadState::Waits { place: download.place.unwrap_or(1) },
-            RunState::Running => DownloadState::Runs { percent: download.percent },
-            RunState::Passed => match self.ready(download).await? {
-                Some((size, until)) => DownloadState::Ready {
-                    size: size_text(size),
-                    until: iso(until),
-                    href: file_href(project, download.id),
-                },
-                None => DownloadState::Expired,
+        if download.state != RunState::Passed {
+            let Download { state, place, percent, .. } = *download;
+            return Ok(DownloadState::Run { state, place, percent });
+        }
+        Ok(match self.ready(download).await? {
+            Some((size, until)) => DownloadState::Ready {
+                size: size_text(size),
+                until: iso(until),
+                href: file_href(project, download.id),
             },
-            RunState::Failed | RunState::Refused | RunState::Stopped => {
-                DownloadState::Failed { error: download.why.clone().unwrap_or_default() }
-            }
+            None => DownloadState::Expired,
         })
     }
 

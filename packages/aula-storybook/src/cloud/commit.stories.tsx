@@ -14,6 +14,7 @@ import {
   commitLongNames,
   commitManyWarnings,
   commitNotBuilt,
+  commitNewSpeech,
   commitPassed,
   commitPlain,
   commitQueued,
@@ -37,6 +38,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Passed: Story = { args: commitPassed };
+/** The speech server spoke 42 sentences for its build. */
+export const NewSpeech: Story = { args: commitNewSpeech };
 /** The first commit of the project: each video is new. */
 export const ManyWarnings: Story = { args: commitManyWarnings };
 /** Two errors or more, in a draft that has a newer commit. */

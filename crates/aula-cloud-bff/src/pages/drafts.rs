@@ -4,7 +4,7 @@
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Check, CommitBuild,
     CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    DraftState, ListedBuild, ProjectPath, RunState, Squashed, TopBarDraft, TopBarLevel,
+    DraftState, ProjectPath, RunRow, Squashed, TopBarDraft, TopBarLevel,
     VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
@@ -20,9 +20,9 @@ use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::builds::listed;
 use super::changes::base_of;
 use super::history::history_href;
+use super::runs::rows_of;
 use super::view::{
     View, drafts_href, info, iso_time, missing, page_head, path_of, project_href, relative_time,
 };
@@ -173,7 +173,7 @@ pub async fn draft_page(
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
-    let (commits, mut listed_builds) =
+    let (commits, runs) =
         view.squashed_commits(&project, &versions, &squashed).await?;
     let errors = match ShownBuild::of(&builds) {
         ShownBuild::Ended(build) => {
@@ -181,7 +181,6 @@ pub async fn draft_page(
         }
         ShownBuild::Passed(_) | ShownBuild::Active(_) | ShownBuild::None => Vec::new(),
     };
-    listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
     Ok(BranchProps {
         head: page_head(&[&draft.name, &project.name]),
         bar: view.bar_in_project(&project, drafts_href(&project)),
@@ -195,7 +194,7 @@ pub async fn draft_page(
         version: draft.version.as_ref().map(|(number, _)| *number),
         check: Server::check(&builds),
         errors,
-        builds: listed_builds,
+        runs,
         commits,
         commit_count: squashed.len(),
         new_links,
@@ -294,32 +293,33 @@ pub async fn commits_page(
     })
 }
 
-/// The rows of `commits`, and all their builds.
+/// The rows of `commits`, and the runs of their builds, newest first.
 async fn with_builds(
     server: &Server,
     project: &Project,
     versions: &[VersionRow],
     commits: &[Commit],
-) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
-    let (mut rows, mut listed_builds) = (Vec::new(), Vec::new());
+) -> Result<(Vec<CommitRow>, Vec<RunRow>), Failure> {
+    let (mut rows, mut tasks) = (Vec::new(), Vec::new());
     for commit in commits {
         let builds = server.store.builds_of(&project.id, commit.id.as_str()).await?;
         let row = row_of(commit, versions, Server::check(&builds));
-        listed_builds.extend(builds.iter().map(|build| listed(project, build)));
+        tasks.extend(newest(&builds).map(|build| build.task));
         rows.push(row);
     }
-    Ok((rows, listed_builds))
+    let runs = server.runs_of(&tasks).await?;
+    Ok((rows, rows_of(project, &runs)))
 }
 
 impl View {
-    /// The newest commits of `squashed`, newest first, and all their builds. Nothing with code mode off:
+    /// The newest commits of `squashed`, newest first, and the runs of their builds. Nothing with code mode off:
     /// the page does not show them.
     pub async fn squashed_commits(
         &self,
         project: &Project,
         versions: &[VersionRow],
         squashed: &[Squashed],
-    ) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
+    ) -> Result<(Vec<CommitRow>, Vec<RunRow>), Failure> {
         if !self.member.person.code_mode {
             return Ok((Vec::new(), Vec::new()));
         }
@@ -368,6 +368,16 @@ pub async fn commit(
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let builds = server.store.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
+    let build = match newest(&builds) {
+        Some(build) => Some(CommitBuild {
+            id: build.task.key(),
+            runs: rows_of(&project, &server.runs_of(&[build.task]).await?),
+            retryable: server.retryable(&project, build.run).await?,
+            new_sentences: build.new_sentences,
+            new_characters: build.new_characters,
+        }),
+        None => None,
+    };
     let branch = match newest(&builds) {
         Some(build) => build.branch.clone(),
         None => server
@@ -399,16 +409,6 @@ pub async fn commit(
         view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
     let video = passed.as_ref().map(|passed| &passed.site.videos[0].id);
     let row = row_of(&commit, &versions, Server::check(&builds));
-    let mut attempts = Vec::new();
-    for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
-        let ended = build.state != RunState::Passed && !build.state.is_active();
-        let errors = if ended {
-            errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()
-        } else {
-            Vec::new()
-        };
-        attempts.push(CommitBuild { build: row, errors });
-    }
     Ok(CommitProps {
         bar: view.bar_in_level(&project, level_of(&project, &branch, &name)),
         head: page_head(&[&row.subject, &project.name]),
@@ -419,13 +419,12 @@ pub async fn commit(
             commit: row,
             parent: commit.parents.first().map(ToString::to_string),
             video: video.map(|video| server.commit_link(&project, id.as_str(), video)),
-            builds: attempts,
+            build,
         },
         changes,
         base,
         code_changes,
         info: passed.as_ref().map(|passed| info(&passed.site)),
-        retry_run: server.retry_run(&project, &builds).await?,
         org: project.org.to_string(),
         address: project.address.to_string(),
     })

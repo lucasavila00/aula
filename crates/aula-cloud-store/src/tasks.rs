@@ -286,20 +286,6 @@ impl Task {
             }
         }))
     }
-
-    /// Starts a new run of it for `by`, and writes that they retried it.
-    pub(crate) async fn again(
-        &self,
-        change: &mut PgConnection,
-        bucket: &Bucket,
-        by: Actor<'_>,
-        most: NonZeroU32,
-    ) -> Result<Started, Failure> {
-        let started = start(change, bucket, self.id, &self.kind, by, most).await?;
-        let on = OnTask::of(&mut *change, self).await?;
-        record(change, by, &Action::TaskRetried(on)).await?;
-        Ok(started)
-    }
 }
 
 /// The answer to a request.
@@ -380,7 +366,9 @@ impl Store {
         if let Some(why) = task.no_retry(&mut change, &self.bucket).await? {
             return Ok(Err(why));
         }
-        let started = task.again(&mut change, &self.bucket, by, most).await?;
+        let started = start(&mut change, &self.bucket, task.id, &task.kind, by, most).await?;
+        let on = OnTask::of(&mut *change, task).await?;
+        record(&mut change, by, &Action::TaskRetried(on)).await?;
         change.commit().await?;
         started.tell();
         Ok(Ok(started.id))

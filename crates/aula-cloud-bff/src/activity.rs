@@ -13,8 +13,10 @@ use crate::answer::Failure;
 use crate::downloads::size_text;
 use crate::levels::Member;
 use crate::pages::drafts::draft_href;
+use crate::pages::runs::task_href;
 use crate::pages::view::project_href;
 use crate::paging::{Asked, asked, page_after};
+use crate::runs::run_href;
 use crate::server::Server;
 
 /// The most rows that the page shows at a time.
@@ -27,7 +29,7 @@ enum Target<'a> {
     Draft(&'a str),
     /// The id of a published video.
     Video(&'a str),
-    /// The newest run of a build, or a download.
+    /// A build or a download.
     Task(TaskId),
     /// A run.
     Run(RunId),
@@ -243,7 +245,7 @@ impl Server {
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
             return Ok(None);
         };
-        let run = match target {
+        let task = match target {
             Target::Project => return Ok(Some(project_href(project))),
             Target::Draft(branch) => return Ok(Some(draft_href(project, branch))),
             Target::Video(video) => {
@@ -252,11 +254,12 @@ impl Server {
                 let video = published.as_ref().and_then(|published| published.site.video(video));
                 return Ok(video.map(|video| self.watch_link(project, &video.link_id)));
             }
-            Target::Task(id) => self.store.newest_run(id).await?,
-            Target::Run(id) => self.store.run(id).await?,
+            Target::Task(id) => id,
+            Target::Run(id) => return Ok(Some(run_href(project, id))),
         };
-        let run = run.ok_or("the run of an action has no row")?;
-        Ok(Some(self.run_href(project, &run).await?))
+        let runs = self.runs_of(&[task]).await?;
+        let run = runs.first().ok_or("the build or the download of an action has no run")?;
+        Ok(Some(task_href(project, run)))
     }
 }
 
