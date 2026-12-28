@@ -21,7 +21,7 @@ pub struct SetOrgs {
     /// That of `seedOrg`.
     pub seed: Option<OrgId>,
     /// That of `autoJoinOrg`.
-    auto_join: Option<OrgId>,
+    pub auto_join: Option<OrgId>,
 }
 
 impl SetOrgs {

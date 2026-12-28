@@ -682,7 +682,8 @@ async fn each_old_address_of_an_organization_works() {
     assert!(!install.server.create_org(&address("acme"), "Other", &bruno).await.unwrap());
     let mut next = install.settings();
     next.seed_org = None;
-    assert!(crate::orgs::SetOrgs::open(&install.server.store, &next).await.is_ok());
+    let set = crate::orgs::SetOrgs::open(&install.server.store, &next).await.unwrap();
+    assert_eq!(set.auto_join.unwrap(), install.server.org("videos").await.id);
     let orgs: i64 = sqlx::query_scalar("SELECT count(*) FROM orgs")
         .fetch_one(&install.server.store.database)
         .await
