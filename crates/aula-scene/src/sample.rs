@@ -901,9 +901,9 @@ pub(crate) fn commands_of(
     }
 }
 
-/// The commands of the effect `kind` of the camera: its `areas` that show, each in its view, then the effect. While one area
-/// goes out and another one comes in, each has the share of its strength, and the effect has the sum of
-/// their strengths.
+/// The commands of the effect `kind` of the camera: its `areas` that show, each in its view, then the
+/// effect. While one area goes out and another one comes in, each has the share of its strength, and
+/// the effect has the sum of their strengths.
 pub(crate) fn effect(
     scene: &SceneView,
     kind: CameraEffect,
