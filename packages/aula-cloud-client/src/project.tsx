@@ -100,7 +100,7 @@ function Marked({ text, found }: { readonly text: string; readonly found: FoundP
   if (parts == null) return text;
   return parts.map((part, at) =>
     part.found ? (
-      <mark key={at} className="rounded-xs bg-kumo-warning/35 text-inherit">
+      <mark key={at} className="rounded-xs bg-kumo-warning/35 text-kumo-default">
         {part.text}
       </mark>
     ) : (
