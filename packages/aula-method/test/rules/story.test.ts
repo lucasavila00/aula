@@ -7,8 +7,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaVideo,
-  m,
   checkChapter,
   paragraph,
   say,
@@ -17,14 +15,13 @@ import {
   type ParagraphFacts,
   type TimelineItem,
   type ThemePart,
-  AulaThumbnail,
   videoRun,
 } from "@beff/aula";
 import { stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -45,15 +42,7 @@ const host = {
  * so `slide-empty` is not in the list. */
 const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promise<string[]> => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, ambientMotion: "off", timeline });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Sparse`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Sparse", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host })
     .diagnostics.map((d) => d.code ?? "")
     .filter((code) => code !== "slide-empty");

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "The fixtures and test fixtures of aula: aula.json lists every video.",
   "exports": {
-    "./bank-funding-and-solvency": "./bank-funding-and-solvency/index.ts"
+    "./bank-funding-and-solvency/*": "./bank-funding-and-solvency/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

@@ -111,7 +111,7 @@ mod tests {
     use aula_stage::chapter::FPS;
 
     const C: Clock = Clock { rate: 1000.0, fps: FPS };
-    /// The defaults of `AulaVideo`.
+    /// The defaults of the theme of the video.
     const PAUSES: Pauses = Pauses { paragraphs: 2.0, sentences: 1.0 };
 
     use super::*;

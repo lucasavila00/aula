@@ -125,7 +125,7 @@ export interface TimedChapter extends ChapterFacts {
   scene: SceneWeight | undefined | null;
 }
 
-/** A video of a checked folder: its id, the line of its `AulaVideo`, and its music (undefined with
+/** A video of a checked folder: its id, the place of its title in `aula.json`, and its music (undefined with
  * `music: false`): the seed, and the bed that the seed picks. */
 export interface VideoFacts {
   id: string;

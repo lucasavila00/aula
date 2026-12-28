@@ -3,7 +3,7 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
+import { m, renderChapter, videoRun } from "../src/index.ts";
 import { estimateNarration, readScene, type SceneFile } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -26,15 +26,11 @@ const theme: m.ThemePart = {
 /** Draws a chapter with `move` as its one move, and gives its scene. */
 async function runMove(move: (s: m.Scene) => void): Promise<SceneFile> {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Methods`,
-      theme: m.mergeTheme(theme, { picture: { card: move } }),
-      chapters: [],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Methods",
+    theme: m.mergeTheme(theme, { picture: { card: move } }),
+    chapters: [],
+  });
   const narration = estimateNarration(tested, project, [], 0);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value?.scene == null) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));

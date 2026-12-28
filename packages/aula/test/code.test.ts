@@ -4,9 +4,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "../src/index.ts";
+import { AulaChapter, m, paragraph, readChapter, say, show, videoRun } from "../src/index.ts";
 import { stackFrames } from "aula-engine";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -91,15 +91,11 @@ test("a language with no grammar is an error at the Code call", async () => {
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, noticeColor: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, noticeSize: 16 };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Code`,
-      theme: { picture: { ...theme, ...sizes } },
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Code",
+    theme: { picture: { ...theme, ...sizes } },
+    chapters: [chapter],
+  });
   const host = {
     frames: (made: Error) => stackFrames(tested, made),
     name: (file: string) => path.basename(file),

@@ -2,7 +2,7 @@
 // the video that runs; a colour given on the call wins; outside a run the ink is white.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, say, videoRun } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
 import { type Host, stackFrames } from "aula-engine";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -20,15 +20,11 @@ const host: Host = {
   media: () => undefined,
 };
 
-const video = await resolvedVideo(
-  AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    title: say`Light`,
-    music: false,
-    chapters: [],
-    theme: { picture: { background: "#F6F1E7", ink: INK } },
-  }),
-);
+const video = await resolvedVideo({
+  title: "Light",
+  chapters: [],
+  theme: { picture: { background: "#F6F1E7", ink: INK } },
+});
 
 /** `make` run as a chapter of the light video runs. */
 const inRun = <T>(make: () => T): T => withProjectFonts(video, host, make);

@@ -4,23 +4,11 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import {
-  checkChapter,
-  AulaChapter,
-  AulaVideo,
-  m,
-  paragraph,
-  pronounce,
-  readChapter,
-  say,
-  show,
-  AulaThumbnail,
-  videoRun,
-} from "../src/index.ts";
+import { checkChapter, AulaChapter, m, paragraph, pronounce, readChapter, say, show, videoRun } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
 import { diagnosticOf, runUserCode, stackFrames, videoText } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -51,16 +39,12 @@ const host = {
 const timeline = () => [paragraph({}, {}), say`The pipes are old.`, show`a hold``25%`];
 
 /** The text of a one-chapter project, and what the narrator gets of it. */
-async function written(chapter: AulaChapter, title: Parameters<typeof AulaVideo>[0]["title"]) {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+async function written(chapter: AulaChapter, title: string) {
+  const project = await resolvedVideo({
+    title,
+    theme,
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -68,10 +52,9 @@ async function written(chapter: AulaChapter, title: Parameters<typeof AulaVideo>
   return { project, text, video: videoText(project, [text], host) };
 }
 
-test("a title and a heading with pronounce show the written text and keep the reading, at the line of their say", async () => {
+test("a heading with pronounce shows the written text and keeps the reading, at the line of its say", async () => {
   await using _run = await videoRun(await pageEngine());
   const line = here() + 1;
-  const title = say`The ${pronounce("GB", { say: "Great Britain" })} story`;
   const heading = say`Why ${pronounce("lead", { say: "led" })} pipes failed`;
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
@@ -80,17 +63,16 @@ test("a title and a heading with pronounce show the written text and keep the re
     ambientMotion: "off",
     timeline,
   });
-  const { project, text, video } = await written(chapter, title);
-  expect(project.title).toBe("The GB story");
+  const { text, video } = await written(chapter, "The GB story");
   expect(chapter.heading).toBe("Why lead pipes failed");
   expect(text.heading).toBe("Why lead pipes failed");
   // The narrator gets the readings.
   expect(video.title).toMatchObject({
-    place: { file: "spoken-titles.test.ts", line },
-    parts: [{ text: "The " }, { text: "GB", say: "Great Britain" }, { text: " story" }],
+    place: { file: "aula.json", line: 1 },
+    parts: [{ text: "The GB story" }],
   });
   expect(video.chapters[0]).toMatchObject({
-    place: { file: "spoken-titles.test.ts", line: line + 1 },
+    place: { file: "spoken-titles.test.ts", line },
     headingParts: [{ text: "Why " }, { text: "lead", say: "led" }, { text: " pipes failed" }],
   });
 });
@@ -108,15 +90,11 @@ test("the title card and the chapter card draw the written text", async () => {
     ambientMotion: "off",
     timeline,
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
-      theme: m.mergeTheme(theme, { picture: { card } }),
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "The GB story",
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [chapter],
+  });
   expect(checkChapter(project, 0, { host }).diagnostics).toEqual([]);
   expect(checkChapter(project, 1, { host }).diagnostics).toEqual([]);
   expect(drawn).toEqual(["The GB story", "Why lead pipes failed"]);
@@ -131,23 +109,13 @@ test("a say with no pronounce is one part with no reading", async () => {
     ambientMotion: "off",
     timeline,
   });
-  const { video } = await written(chapter, say`Pipes`);
+  const { video } = await written(chapter, "Pipes");
   expect(video.title.parts).toEqual([{ text: "Pipes" }]);
   expect(video.chapters[0]?.headingParts).toEqual([{ text: "Summary" }]);
 });
 
-test("a title or a heading that is not a say does not compile, and is an error with the fix", async () => {
+test("a heading that is not a say does not compile, and is an error with the fix", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(() =>
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "video",
-      music: false,
-      // @ts-expect-error A show is not a title.
-      title: show`a note``25%`,
-      chapters: [],
-    }),
-  ).toThrow("AulaVideo: write title: say`…`");
   expect(() =>
     AulaChapter({
       id: "paragraph",
@@ -160,34 +128,15 @@ test("a title or a heading that is not a say does not compile, and is an error w
   ).toThrow("AulaChapter: write heading: say`…`");
 });
 
-test("a plain string title or heading is an error at the line of its call, with the fix", async () => {
+test("a plain string heading is an error at the line of its call, with the fix", async () => {
   await using _run = await videoRun(await pageEngine());
-  let titleLine = 0;
-  const title = diagnosticOfCall(() => {
-    titleLine = here() + 1;
-    return AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "video",
-      music: false,
-      // @ts-expect-error A title is a say.
-      title: "Pipes",
-      chapters: [],
-    });
-  });
   let headingLine = 0;
   const heading = diagnosticOfCall(() => {
     headingLine = here() + 2;
     // @ts-expect-error A heading is a say.
     return AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", ambientMotion: "off", timeline });
   });
-  expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
-    [
-      "api-error",
-      "AulaVideo: write title: say`…`, not a string",
-      "title: say`Pipes`",
-      "spoken-titles.test.ts",
-      titleLine,
-    ],
+  expect([heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",
       "AulaChapter: write heading: say`…`, not a string",

@@ -1,4 +1,4 @@
-// The videos of a command: the modules that `aula.json` names. Each load imports the entry, a module that aula writes, with
+// The videos of a command. Each load imports the entry, a module that aula writes, with
 // the caller's `LoadEntry`, and runs the chapters on the engine.
 
 import type { Capabilities } from "@beff/diy";
@@ -13,14 +13,15 @@ import {
   propertyOf,
   runUserCode,
   error,
+  fault,
   type Diagnostic,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import type { RunProject } from "aula-engine/site";
-import { placeOf } from "./thumbnail.ts";
 
-/** Imports the entry of a project: its default export has the exports of each module of `RunProject`, by its path. */
+/** Imports the entry of a project: its default export has the exports of each theme, by its path, and `parts` the functions that import the chapters
+ * and the thumbnails. */
 export type LoadEntry = () => Promise<unknown>;
 
 /** The default export of the module `path`, from `exports`, those of the entry. */
@@ -56,16 +57,27 @@ export async function loadEntry(
   return { _tag: "Right", right: loaded.right };
 }
 
-/** What each video of `project` has from its `aula.json` (#1433, #1429): the theme of the project, the language and the
- * warnings-are-errors mode. `exports` are those of the entry. */
-export function projectInputs(
-  { theme, language, warningsAreErrors }: RunProject,
+/** The part at `path`, a chapter or a thumbnail: the entry has the function that imports it. */
+export function partOf(exports: unknown, path: string): Engine.VideoPart {
+  const load = propertyOf(propertyOf(exports, "parts"), path);
+  if (typeof load !== "function") fault(`the entry has no part ${path}`, "report it");
+  return { file: path, load: async (): Promise<unknown> => await load() };
+}
+
+/** The theme parts of the modules `paths`, in order. `exports` are those of the entry. */
+export function themesOf(
   exports: unknown,
+  paths: readonly (string | null | undefined)[],
   host: Host,
-): Either<Diagnostic[], Omit<Engine.VideoInputs, "id" | "playlistTheme">> {
-  const part = themePartOf(exports, theme, host);
-  if (part._tag === "Left") return part;
-  return { _tag: "Right", right: { projectTheme: part.right, language, warningsAreErrors } };
+): Either<Diagnostic[], Engine.ThemePart[]> {
+  const themes: Engine.ThemePart[] = [];
+  for (const path of paths) {
+    if (path == null) continue;
+    const theme = themePartOf(exports, path, host);
+    if (theme._tag === "Left") return theme;
+    themes.push(theme.right);
+  }
+  return { _tag: "Right", right: themes };
 }
 
 /** The videos of `project`, in order, with their chapters not loaded (`loadedVideo`): it imports the entry through `load`.
@@ -79,28 +91,29 @@ export async function projectVideos(
   await getEngineMemoized(capabilities);
   const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;
-  const inputs = projectInputs(project, loaded.right, host);
-  if (inputs._tag === "Left") return inputs;
+  const exports = loaded.right;
+  const { language, warningsAreErrors } = project;
   const videos: Engine.LazyVideo[] = [];
-  for (const { id, module, playlistTheme } of project.videos) {
-    const video = defaultOf(loaded.right, module);
-    const name = host.name(module) ?? module;
-    if (!Engine.isAulaVideo(video)) {
-      const message = `the default export of ${name}, the module of the video ${id}, is not an AulaVideo`;
-      const hint = "write `export default AulaVideo({ title, music, thumbnail, chapters })`";
-      return { _tag: "Left", left: [badModule(name, message, hint)] };
-    }
-    const theme = playlistTheme == null ? null : themePartOf(loaded.right, playlistTheme, host);
-    if (theme?._tag === "Left") return theme;
-    const made = runUserCode(() => Engine.resolveVideo(video, { ...inputs.right, id, playlistTheme: theme?.right }));
-    if (made._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, made.left, name, host)] };
+  for (const { theme, playlistTheme, thumbnail, chapters, ...video } of project.videos) {
+    const themes = themesOf(exports, [project.theme, playlistTheme, theme], host);
+    if (themes._tag === "Left") return themes;
+    const inputs: Engine.VideoInputs = {
+      ...video,
+      themes: themes.right,
+      thumbnail: partOf(exports, thumbnail),
+      chapters: chapters.map((chapter) => partOf(exports, chapter)),
+      language,
+      warningsAreErrors,
+    };
+    const made = runUserCode(() => Engine.resolveVideo(inputs));
+    if (made._tag === "Left")
+      return { _tag: "Left", left: [diagnosticOf(capabilities, made.left, video.place.file, host)] };
     videos.push(made.right);
   }
   return { _tag: "Right", right: videos };
 }
 
-/** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
- * module. */
+/** `video` with its chapters (`resolveChapters`); a Left has the error of two chapters with one id. */
 export async function loadedVideo(
   capabilities: Capabilities<RunStorageCapability>,
   video: Engine.LazyVideo,
@@ -108,6 +121,6 @@ export async function loadedVideo(
 ): Promise<Either<Diagnostic[], Engine.ResolvedVideo>> {
   const loaded = await importUserModule(() => Engine.resolveChapters(video));
   if (loaded._tag === "Left")
-    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, placeOf(video, host).file, host)] };
+    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, video.place.file, host)] };
   return loaded;
 }

@@ -1,18 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  renderScene,
-  say,
-  show,
-  videoRun,
-} from "@beff/aula";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, renderScene, say, show, videoRun } from "@beff/aula";
 import {
   FPS,
   estimateNarration,
@@ -28,7 +16,7 @@ import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
 import { paintStills, type StillSurface } from "../../src/render/still.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -143,14 +131,7 @@ async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile }> {
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Still`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
@@ -206,14 +187,7 @@ test("a still has no part of the card: the title and its chapter number do not p
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Still`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
@@ -252,15 +226,11 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Still`,
-      ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Still",
+    ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
@@ -337,14 +307,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Still`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {

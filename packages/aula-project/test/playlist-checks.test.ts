@@ -1,21 +1,13 @@
-import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
-import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import type { Host } from "aula-engine";
+import { videoRun } from "@beff/aula";
+import type { Rule, VideoFacts } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { playlistChecks } from "../src/playlist-checks.ts";
-import { EN, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
-/** A host that puts each project at line 1 of `index.ts`. */
-const host: Host = {
-  frames: () => [
-    { function: "", file: "", line: 0, col: 0 },
-    { function: "", file: "index.ts", line: 1, col: 1 },
-  ],
-  name: () => undefined,
-  exists: () => false,
-};
+/** A host that names each file by its path. */
+const host = { name: () => undefined };
 
 /** A rule that keeps the videos that its playlist hook gets, and reports one finding. */
 const keeping = (seen: VideoFacts[][]): Rule => ({
@@ -29,27 +21,19 @@ const keeping = (seen: VideoFacts[][]): Rule => ({
   }),
 });
 
-const video = (id: string, title: SayTimelineItem, music: false | { seed: string }, rule?: Rule | null | undefined) =>
-  resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      title,
-      music,
-      chapters: [],
-      theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-playlist": rule } }) },
-    }),
-    { ...EN, id },
-  );
+const video = (id: string, seed: string | null | undefined, rule?: Rule | null | undefined) =>
+  resolvedVideo({
+    id,
+    title: id,
+    seed,
+    theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-playlist": rule } }) },
+  });
 
 test("the playlist hook of each rule runs one time with the facts of every video", async () => {
   await using _run = await videoRun(await pageEngine());
   const seen: VideoFacts[][] = [];
   const rule = keeping(seen);
-  const videos = await Promise.all([
-    video("a", say`a`, { seed: "video-22" }, rule),
-    video("b", say`b`, false, rule),
-    video("c", say`c`, false),
-  ]);
+  const videos = await Promise.all([video("a", "video-22", rule), video("b", null, rule), video("c", null)]);
   const found = playlistChecks(
     videos.map((one) => ({ video: one, bed: one.music === false ? null : "major-125: pulse-1" })),
     host,
@@ -58,11 +42,11 @@ test("the playlist hook of each rule runs one time with the facts of every video
     [
       {
         id: "a",
-        place: { file: "index.ts", line: 1, col: 1 },
+        place: { file: "aula.json", line: 1, col: 1 },
         music: { seed: "video-22", bed: "major-125: pulse-1" },
       },
-      { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
-      { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
+      { id: "b", place: { file: "aula.json", line: 1, col: 1 }, music: undefined },
+      { id: "c", place: { file: "aula.json", line: 1, col: 1 }, music: undefined },
     ],
   ]);
   expect(found.map((d) => [d.severity, d.code, d.message])).toEqual([["warning", "test-playlist", "3 videos"]]);
@@ -70,7 +54,7 @@ test("the playlist hook of each rule runs one time with the facts of every video
 
 test("videos with no rule give no finding", async () => {
   await using _run = await videoRun(await pageEngine());
-  const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
+  const videos = await Promise.all([video("a", "same"), video("b", "same")]);
   expect(
     playlistChecks(
       videos.map((one) => ({ video: one, bed: "same" })),

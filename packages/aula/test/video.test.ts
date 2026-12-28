@@ -3,44 +3,26 @@
 import { expect, test } from "vitest";
 
 import { AulaError, diagnosticOf, fileAsset, runUserCode, stackFrames } from "aula-engine";
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  resolveChapters,
-  m,
-  paragraph,
-  resolveVideo,
-  say,
-  videoRun,
-} from "../src/index.ts";
-import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
+import { AulaChapter, resolveChapters, m, paragraph, say, videoRun } from "../src/index.ts";
+import { lazyVideo, partOf, resolvedVideo } from "./test-inputs.ts";
 import type { Card } from "../src/index.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
 
-const video = (more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
-  AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    title: say`Video`,
-    music: false,
-    chapters: [],
-    ...more,
-  });
-
 const card: Card = () => undefined;
 const own: Card = () => undefined;
 const rule = () => ({ options: {}, create: () => ({}) });
 const timeline = (): [] => [];
+
 test("each field comes from the video, else its playlist, else the project, else m.theme", async () => {
   await using _run = await videoRun(await pageEngine());
   const projectTheme: m.ThemePart = {
     picture: { background: "#101010", card },
     narration: { narrator: "acme/maeve", paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
   };
-  const plain = resolveVideo(video({}), { ...EN, projectTheme }).theme;
+  const plain = lazyVideo({ themes: [projectTheme] }).theme;
   expect(plain.picture).toEqual({ ...m.theme.picture, background: "#101010", card });
   expect(plain.narration).toEqual({
     ...m.theme.narration,
@@ -53,8 +35,8 @@ test("each field comes from the video, else its playlist, else the project, else
     picture: { card: own },
     narration: { narrator: "aula/george", sentencePauseSeconds: 0.75 },
   };
-  const inPlaylist = { ...EN, projectTheme, playlistTheme };
-  const nested = resolveVideo(video({}), inPlaylist).theme;
+  const themes = [projectTheme, playlistTheme];
+  const nested = lazyVideo({ themes }).theme;
   expect(nested.picture).toMatchObject({ background: "#101010", card: own });
   expect(nested.narration).toMatchObject({
     narrator: "aula/george",
@@ -62,16 +44,14 @@ test("each field comes from the video, else its playlist, else the project, else
     sentencePauseSeconds: 0.75,
   });
   const theme: m.ThemePart = { narration: { narrator: "acme/hugh", paragraphPauseSeconds: 0 } };
-  const ownTheme = resolveVideo(video({ theme }), inPlaylist).theme;
+  const ownTheme = lazyVideo({ themes, theme }).theme;
   expect(ownTheme.picture.card).toBe(own);
   expect(ownTheme.narration).toMatchObject({
     narrator: "acme/hugh",
     paragraphPauseSeconds: 0,
     sentencePauseSeconds: 0.75,
   });
-  // The video keeps only its own part (#1461).
-  expect(video({ theme }).theme).toEqual(theme);
-  expect((await resolvedVideo(video({}))).theme).toEqual(m.theme);
+  expect((await resolvedVideo({})).theme).toEqual(m.theme);
 });
 
 test("the font files and the words of the lexicon add up from the project down; the nearest wins for one face or one word", async () => {
@@ -89,7 +69,7 @@ test("the font files and the words of the lexicon add up from the project down; 
     picture: { fonts: [{ family: "b", weight: "BOLD", file: fileAsset("fonts/b-video.ttf") }] },
     narration: { lexicon: { Aula: { say: "ow la" } } },
   };
-  const { picture, narration } = resolveVideo(video({ theme }), { ...EN, projectTheme }).theme;
+  const { picture, narration } = lazyVideo({ themes: [projectTheme], theme }).theme;
   expect(picture.fonts.map((font) => font.file.file)).toEqual(["fonts/a.ttf", "fonts/b-video.ttf"]);
   expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
 });
@@ -98,42 +78,29 @@ test("the rules add up from the project theme, the playlist and the video; the n
   await using _run = await videoRun(await pageEngine());
   const [a, b, c] = [rule(), rule(), rule()];
   const aAgain = { ...a, options: { again: true } };
-  const { rules } = resolveVideo(video({ theme: { rules: { c, a: aAgain } } }), {
-    ...EN,
-    projectTheme: { rules: { a } },
-    playlistTheme: { rules: { b } },
+  const { rules } = lazyVideo({
+    themes: [{ rules: { a } }, { rules: { b } }],
+    theme: { rules: { c, a: aAgain } },
   }).theme;
   expect(Object.keys(rules)).toEqual(["a", "b", "c"]);
   expect(rules["a"]).toBe(aAgain);
 });
 
-test("a video has no other field than its own", async () => {
-  await using _run = await videoRun(await pageEngine());
-  expect(() =>
-    Reflect.apply(AulaVideo, undefined, [{ title: say`V`, music: false, chapters: [], bogus: true }]),
-  ).toThrow("AulaVideo: a video has no field bogus");
-  // aula.json gives them.
-  for (const field of ["id", "linkId", "warningsAreErrors"])
-    expect(() => Reflect.apply(AulaVideo, undefined, [{ title: say`V`, [field]: "x" }])).toThrow(
-      `AulaVideo: a video has no field ${field}`,
-    );
-});
-
-test("a font file that is not an imported file is an error of the call, with the fix", async () => {
+test("a font file that is not an imported file is an error, with the fix", async () => {
   await using _run = await videoRun(await pageEngine());
   const given = { picture: { fonts: [{ family: "C", file: "fonts/c.ttf" }] } };
   // @ts-expect-error a font file is an imported file.
-  expect(() => video({ theme: given })).toThrow(
-    'AulaVideo: theme.picture.fonts[0].file: give an imported file, not the string "fonts/c.ttf"',
+  expect(() => lazyVideo({ theme: given })).toThrow(
+    'theme.picture.fonts[0].file: give an imported file, not the string "fonts/c.ttf"',
   );
 });
 
-test("a pause that is below 0 or not a finite number is pause-invalid at the define call", async () => {
+test("a pause that is below 0 or not a finite number is pause-invalid", async () => {
   await using _opened = await videoRun(await pageEngine());
   for (const value of [-0.5, Number.NaN, Number.POSITIVE_INFINITY, "1"]) {
     const makes: (() => unknown)[] = [
       // @ts-expect-error a pause is a number.
-      () => video({ theme: { narration: { sentencePauseSeconds: value } } }),
+      () => lazyVideo({ theme: { narration: { sentencePauseSeconds: value } } }),
       // @ts-expect-error a pause is a number.
       () => paragraph({}, { paragraphPauseSeconds: value }),
     ];
@@ -197,55 +164,39 @@ test("a chapter with no metaphor or no timeline, or with a bad one, is an error 
 test("two chapters with one id are an error", async () => {
   await using _run = await videoRun(await pageEngine());
   await expect(
-    resolveChapters(
-      resolveVideo(
-        AulaVideo({
-          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-          title: say`V`,
-          music: false,
-          chapters: [
-            lazy(AulaChapter({ id: "same", heading: say`One`, metaphor: "m", ambientMotion: "off", timeline })),
-            lazy(AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", ambientMotion: "off", timeline })),
-          ],
-        }),
-        EN,
-      ),
-    ),
-  ).rejects.toThrow('AulaVideo: two chapters have the id "same": "One" and "Two"');
-});
-
-test("resolveChapters calls only the thunks of the chapters that it is asked for; a chapter that does not load keeps its place", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const called: number[] = [];
-  const chapter = (at: number) => () => {
-    called.push(at);
-    return Promise.resolve({
-      default: AulaChapter({ id: `c${String(at)}`, heading: say`C`, metaphor: "m", ambientMotion: "off", timeline }),
-    });
-  };
-  const broken = new Error("half-written");
-  const lazyVideo = resolveVideo(
-    AulaVideo({
-      thumbnail: () => Promise.reject(new Error("no thumbnail loads")),
-      title: say`V`,
-      music: false,
+    resolvedVideo({
       chapters: [
-        chapter(1),
-        () => Promise.reject(broken),
-        // @ts-expect-error A module with no AulaChapter as its default export.
-        () => Promise.resolve({ default: { id: "c3" } }),
-        chapter(4),
+        AulaChapter({ id: "same", heading: say`One`, metaphor: "m", ambientMotion: "off", timeline }),
+        AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", ambientMotion: "off", timeline }),
       ],
     }),
-    EN,
-  );
-  const fourth = await resolveChapters(lazyVideo, [4]);
+  ).rejects.toThrow('two chapters of the video have the id "same": "One" and "Two"');
+});
+
+test("resolveChapters loads only the chapters that it is asked for; a chapter that does not load keeps its place", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const called: number[] = [];
+  const chapter = (at: number) => ({
+    file: `c${String(at)}.ts`,
+    load: () => {
+      called.push(at);
+      return Promise.resolve({
+        default: AulaChapter({ id: `c${String(at)}`, heading: say`C`, metaphor: "m", ambientMotion: "off", timeline }),
+      });
+    },
+  });
+  const broken = new Error("half-written");
+  const video = {
+    ...lazyVideo({}),
+    chapters: [chapter(1), { file: "c2.ts", load: () => Promise.reject(broken) }, partOf({ id: "c3" }), chapter(4)],
+  };
+  const fourth = await resolveChapters(video, [4]);
   expect(called).toEqual([4]);
   expect(fourth.chapters.map((c) => c.id)).toEqual(["1", "2", "3", "c4"]);
   expect([...fourth.unloaded]).toEqual([1, 2, 3]);
-  const all = await resolveChapters(lazyVideo);
+  const all = await resolveChapters(video);
   expect(all.chapters.map((c) => c.id)).toEqual(["c1", "2", "3", "c4"]);
   expect([...all.unloaded]).toEqual([2, 3]);
   expect(() => all.chapters[1]?.timeline()).toThrow(broken);
-  expect(() => all.chapters[2]?.timeline()).toThrow("the chapter module has no AulaChapter as its default export");
+  expect(() => all.chapters[2]?.timeline()).toThrow("the default export of the module is not an AulaChapter");
 });

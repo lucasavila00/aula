@@ -3,9 +3,9 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show, videoRun } from "../src/index.ts";
 import { checkChapter } from "../src/chapter-run.ts";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last
@@ -32,14 +32,7 @@ async function project() {
       ];
     },
   });
-  return await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Slides`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  return await resolvedVideo({ title: "Slides", chapters: [chapter] });
 }
 
 test("a paragraph that clears its picture in its last move is slide-empty, at that move", async () => {

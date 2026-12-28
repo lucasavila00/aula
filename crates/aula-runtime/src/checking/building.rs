@@ -55,7 +55,7 @@ impl Checking {
                 id: listed.id.clone(),
                 title: loaded.title.clone(),
                 description: first_paragraph(text),
-                chapters: listed.chapters,
+                chapters: loaded.last_chapter(),
                 notice: loaded.look.notice.clone(),
                 music: music.map(|SnapshotMusic { track, seed }| (track, seed)),
             }

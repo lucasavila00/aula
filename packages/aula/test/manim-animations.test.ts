@@ -2,7 +2,7 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
+import { m, renderChapter, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -30,15 +30,11 @@ async function run(move: (s: m.Scene, log: (line: string) => void) => void): Pro
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Moves`,
-      theme: m.mergeTheme(theme, { picture: { card } }),
-      chapters: [],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Moves",
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [],
+  });
   const narration = estimateNarration(tested, project, [], 0);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);

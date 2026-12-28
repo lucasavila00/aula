@@ -6,8 +6,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
   checkChapter,
   m,
   paragraph,
@@ -35,7 +33,7 @@ import {
 import * as engineConstants from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 import { KIND, outlinePoints, sceneOf } from "./scene.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const { OP, OP_WORDS } = engineConstants;
 
@@ -114,25 +112,19 @@ const projectOf = async (
   card?: ((s: m.Scene) => void) | null | undefined,
   ambientMotion?: AulaChapter["ambientMotion"] | null | undefined,
 ) =>
-  await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Loops`,
-      theme: { picture: { card: card ?? (() => undefined) } },
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "loops",
-            heading: say`Loops`,
-            metaphor: "a loop",
-            ambientMotion: ambientMotion ?? "off",
-            timeline,
-          }),
-        ),
-      ],
-    }),
-  );
+  await resolvedVideo({
+    title: "Loops",
+    theme: { picture: { card: card ?? (() => undefined) } },
+    chapters: [
+      AulaChapter({
+        id: "loops",
+        heading: say`Loops`,
+        metaphor: "a loop",
+        ambientMotion: ambientMotion ?? "off",
+        timeline,
+      }),
+    ],
+  });
 
 /** The shapes of each frame of the chapter of `project`, the kinds of the segments of its scene, and its timeline. */
 async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: Host | null | undefined) {
@@ -631,35 +623,29 @@ test("aula check reads the texts, the regions and the arrows of a loop at the st
       },
     }),
   };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Facts`,
-      theme: { rules: { facts } },
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "facts",
-            heading: say`Facts`,
-            metaphor: "a loop",
-            ambientMotion: "off",
-            timeline: () => [
-              paragraph({}, {}),
-              say`A label turns.`,
-              show`a loop``50%`((s) => {
-                const label = m.VGroup(m.Text("cash", { fontSize: 40 }), m.Square(), m.Arrow(m.LEFT, m.RIGHT));
-                const loop = m.Loop(m.Rotating(label));
-                s.play(m.FadeIn(loop));
-                s.play(loop.animate.scale(0.5).setOpacity(0.5));
-              }),
-              say`It stays.`,
-            ],
+  const project = await resolvedVideo({
+    title: "Facts",
+    theme: { rules: { facts } },
+    chapters: [
+      AulaChapter({
+        id: "facts",
+        heading: say`Facts`,
+        metaphor: "a loop",
+        ambientMotion: "off",
+        timeline: () => [
+          paragraph({}, {}),
+          say`A label turns.`,
+          show`a loop``50%`((s) => {
+            const label = m.VGroup(m.Text("cash", { fontSize: 40 }), m.Square(), m.Arrow(m.LEFT, m.RIGHT));
+            const loop = m.Loop(m.Rotating(label));
+            s.play(m.FadeIn(loop));
+            s.play(loop.animate.scale(0.5).setOpacity(0.5));
           }),
-        ),
-      ],
-    }),
-  );
+          say`It stays.`,
+        ],
+      }),
+    ],
+  });
   checkChapter(project, 1, {});
   expect(seen.slice(-6)).toEqual(["cash 40 1.0", "1 regions", "1 arrows", "cash 20 0.5", "1 regions", "1 arrows"]);
 });

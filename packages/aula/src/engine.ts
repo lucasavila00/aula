@@ -1,10 +1,10 @@
 // The engine's API in Manim CE's form (class names kept, snake_case names in
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/aula-engine/wit).
-// Besides signatures and defaults it holds only what the design puts here: AulaVideo,
+// Besides signatures and defaults it holds only what the design puts here:
 // AulaChapter and the run functions, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
-// (manim.ts), AulaVideo and AulaChapter.
+// (manim.ts) and AulaChapter.
 
 import { currentEngine, currentRun, engine, register, runTex, SeededRandom } from "./run-engine.ts";
 import {
@@ -3609,7 +3609,7 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 const ITEM = Symbol("aula.item");
 
 /** The data of a timeline item: its `call` is an Error made at the call that needs a place
- * (a timeline item, `AulaChapter`, `AulaVideo`); the host reads its frames when the chapter
+ * (a timeline item, `AulaChapter`); the host reads its frames when the chapter
  * runs (`ChapterSlot.frames`). */
 type TimelineItemData =
   | {
@@ -3729,7 +3729,7 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
       call,
     );
   }
-  const heading = spokenField("AulaChapter", "heading", fields.heading, call);
+  const heading = spokenHeading(fields.heading, call);
   checkField("metaphor", fields.metaphor, "string", 'metaphor: "the one picture that the chapter is built on"', call);
   checkField("timeline", fields.timeline, "function", "timeline: () => [ … ]", call);
   return {
@@ -3773,21 +3773,16 @@ export function isAulaChapter(v: unknown): v is AulaChapter {
   return hasTag(v, "AulaChapter");
 }
 
-/** The written text, the parts and the call of a `title` or a `heading` (`field`): a `say` (its
+/** The written text, the parts and the call of a `heading`: a `say` (its
  * parts, at its own call). Any other value is an error at the define call `call`. */
-export function spokenField(
-  name: string,
-  field: string,
-  value: unknown,
-  call: Error,
-): { text: string; parts: readonly SayPart[]; call: Error } {
+function spokenHeading(value: unknown, call: Error): { text: string; parts: readonly SayPart[]; call: Error } {
   if (!isSay(value)) {
     throw new AulaError(
       {
         severity: "error",
         code: "api-error",
-        message: `${name}: write ${field}: say\`…\`${typeof value === "string" ? ", not a string" : ""}`,
-        hint: `${field}: say\`${typeof value === "string" ? value : "text"}\``,
+        message: `AulaChapter: write heading: say\`…\`${typeof value === "string" ? ", not a string" : ""}`,
+        hint: `heading: say\`${typeof value === "string" ? value : "text"}\``,
         stack: [],
         related: [],
       },
@@ -3823,35 +3818,6 @@ function checkId(name: string, id: unknown, call: Error): void {
     },
     call,
   );
-}
-
-/** Throws `id-duplicate` at the define call `call` when two of `items` (the ids and the titles
- * of the entries of `field`) have one id. An undefined item is skipped. */
-export function checkUnique(
-  name: string,
-  field: string,
-  items: readonly ({ id: string; title: string } | undefined | null)[],
-  call: Error,
-): void {
-  const seen = new Map<string, string>();
-  for (const entry of items) {
-    if (entry == null) continue;
-    const first = seen.get(entry.id);
-    if (first != null) {
-      throw new AulaError(
-        {
-          severity: "error",
-          code: "id-duplicate",
-          message: `${name}: two ${field} have the id ${JSON.stringify(entry.id)}: ${JSON.stringify(first)} and ${JSON.stringify(entry.title)}`,
-          hint: "give each one its own id",
-          stack: [],
-          related: [],
-        },
-        call,
-      );
-    }
-    seen.set(entry.id, entry.title);
-  }
 }
 
 /** True while a move runs: an item made then is an error. */
@@ -3910,7 +3876,7 @@ export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): Ti
 const PRONOUNCE = Symbol("aula.pronounce");
 
 /** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
- * item, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
+ * item, or a `say` that is the `heading` of `AulaChapter`. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
@@ -3921,7 +3887,7 @@ export interface Pronounce {
  * the word times and `aula timeline` show as `written`, and that the voices say with `reading`:
  * its `say` is the text that each voice says. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
- * context. It goes in a `say`: a `say` item, the `title` of `AulaVideo` or the `heading` of
+ * context. It goes in a `say`: a `say` item or the `heading` of
  * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when
  * the reading has no spoken words. */
 export function pronounce(written: string, reading: Reading): Pronounce {
@@ -3978,7 +3944,7 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
 /** The mark of a value that `say` made. */
 const SAY = Symbol("aula.say");
 
-/** What ``say`…` `` returns: an item of the narration, or the `title` of `AulaVideo` or the
+/** What ``say`…` `` returns: an item of the narration, or the
  * `heading` of `AulaChapter`. */
 export interface SayTimelineItem extends TimelineItem {
   readonly [SAY]: true;
@@ -3993,7 +3959,7 @@ function isSay(v: unknown): v is SayTimelineItem {
  * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
  * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
- * `say` is an item, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
+ * `say` is an item or the `heading` of `AulaChapter`. */
 export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayTimelineItem {
   const parts = tagParts("say", strings, words);
   return { ...item("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
@@ -4937,7 +4903,7 @@ export function walkTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
 }
 
 /** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
- * project file, and `at` the place of its `AulaVideo` call. */
+ * project file, and `at` the place of the video in `aula.json`. */
 export function checkTitleCard(
   title: string,
   theme: Theme,
@@ -5057,7 +5023,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
- * slot of the project file, and `at` the place of its `AulaVideo` call. */
+ * slot of the project file, and `at` the place of the video in `aula.json`. */
 export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
   freshSeed();
   const handle = ofRun(

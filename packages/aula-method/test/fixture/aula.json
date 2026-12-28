@@ -1,13 +1,21 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Method fixture",
   "playlists": [
     {
       "id": "fixture",
       "title": "Method fixture",
       "videos": [
-        { "id": "fixture", "module": "./fixture/index.ts" }
+        {
+          "id": "fixture",
+          "title": "Method fixture",
+          "music": false,
+          "thumbnail": "fixture/thumbnail.ts",
+          "chapters": [
+            "fixture/chapter.ts"
+          ]
+        }
       ]
     }
   ]

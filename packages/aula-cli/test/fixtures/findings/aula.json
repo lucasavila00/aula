@@ -1,24 +1,136 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Findings",
   "playlists": [
     {
       "id": "findings",
       "title": "Findings",
       "videos": [
-        { "id": "errors", "module": "./errors/index.ts" },
-        { "id": "move-errors", "module": "./move-errors/index.ts" },
-        { "id": "unloaded", "module": "./unloaded/index.ts" },
-        { "id": "notes", "module": "./notes/index.ts" },
-        { "id": "ambient-motion", "module": "./ambient-motion/index.ts" },
-        { "id": "held-picture", "module": "./held-picture/index.ts" },
-        { "id": "voice-language", "module": "./voice-language/index.ts" },
-        { "id": "bad-font", "module": "./bad-font/index.ts" },
-        { "id": "bad-title", "module": "./bad-title/index.ts" },
-        { "id": "bad-lexicon", "module": "./bad-lexicon/index.ts" },
-        { "id": "clean", "module": "./clean/index.ts" },
-        { "id": "open", "module": "./open/index.ts" }
+        {
+          "id": "errors",
+          "title": "Errors",
+          "music": false,
+          "thumbnail": "errors/thumbnail.ts",
+          "chapters": [
+            "errors/say-first.ts",
+            "errors/empty-paragraph.ts",
+            "errors/show-first.ts",
+            "errors/bad-heading.ts",
+            "errors/picture-as-clip.ts",
+            "errors/path-as-clip.ts",
+            "errors/silent-paragraph.ts"
+          ]
+        },
+        {
+          "id": "move-errors",
+          "title": "Errors of moves",
+          "music": false,
+          "thumbnail": "move-errors/thumbnail.ts",
+          "chapters": [
+            "move-errors/not-finite.ts",
+            "move-errors/updater-throws.ts",
+            "move-errors/kit-error.ts",
+            "move-errors/bad-latex.ts",
+            "move-errors/item-in-move.ts",
+            "move-errors/not-a-file.ts",
+            "move-errors/not-a-picture.ts",
+            "move-errors/broken-picture.ts",
+            "move-errors/gone-picture.ts"
+          ]
+        },
+        {
+          "id": "unloaded",
+          "title": "Unloaded",
+          "music": false,
+          "thumbnail": "unloaded/thumbnail.ts",
+          "chapters": [
+            "unloaded/good.ts",
+            "unloaded/broken.ts"
+          ]
+        },
+        {
+          "id": "notes",
+          "title": "Notes on Vello",
+          "music": false,
+          "theme": "notes/theme.ts",
+          "thumbnail": "notes/thumbnail.ts",
+          "chapters": [
+            "notes/words.ts",
+            "notes/decided.ts"
+          ]
+        },
+        {
+          "id": "ambient-motion",
+          "title": "Ambient motions",
+          "music": false,
+          "thumbnail": "ambient-motion/thumbnail.ts",
+          "chapters": [
+            "ambient-motion/breathe.ts",
+            "ambient-motion/drift.ts",
+            "ambient-motion/off.ts",
+            "ambient-motion/none.ts"
+          ]
+        },
+        {
+          "id": "held-picture",
+          "title": "Held picture",
+          "music": false,
+          "theme": "held-picture/theme.ts",
+          "thumbnail": "held-picture/thumbnail.ts",
+          "chapters": [
+            "held-picture/held.ts"
+          ]
+        },
+        {
+          "id": "voice-language",
+          "title": "Wrong language",
+          "music": false,
+          "theme": "voice-language/theme.ts",
+          "thumbnail": "voice-language/thumbnail.ts",
+          "chapters": []
+        },
+        {
+          "id": "bad-font",
+          "title": "Bad font",
+          "music": false,
+          "theme": "bad-font/theme.ts",
+          "thumbnail": "bad-font/thumbnail.ts",
+          "chapters": []
+        },
+        {
+          "id": "bad-title",
+          "title": "…",
+          "music": false,
+          "thumbnail": "bad-title/thumbnail.ts",
+          "chapters": []
+        },
+        {
+          "id": "bad-lexicon",
+          "title": "Bad lexicon",
+          "music": false,
+          "theme": "bad-lexicon/theme.ts",
+          "thumbnail": "bad-lexicon/thumbnail.ts",
+          "chapters": []
+        },
+        {
+          "id": "clean",
+          "title": "Clean",
+          "music": false,
+          "thumbnail": "clean/thumbnail.ts",
+          "chapters": [
+            "clean/words.ts"
+          ]
+        },
+        {
+          "id": "open",
+          "title": "Open",
+          "music": false,
+          "thumbnail": "open/thumbnail.ts",
+          "chapters": [
+            "open/move.ts"
+          ]
+        }
       ]
     }
   ]

@@ -14,23 +14,12 @@
 
 import { fault, Lazy, stackFrames, videoText } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  type NarrationLanguage,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "@beff/aula";
+import { AulaChapter, m, type NarrationLanguage, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
 import { predictedWords, programSpeech, savedSentences } from "./program-voice.ts";
-import { EN, lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {
   type Cue,
@@ -261,15 +250,7 @@ test.for(["en", "pt-BR", "es"] as const)(
         ]),
       ],
     });
-    const project = await resolvedVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        music: false,
-        title: say`Banks`,
-        chapters: [lazy(chapter)],
-      }),
-      { ...EN, language },
-    );
+    const project = await resolvedVideo({ title: "Banks", chapters: [chapter], language });
     const host = {
       frames: (made: Error) => stackFrames(tested, made),
       name: (name: string) => name,

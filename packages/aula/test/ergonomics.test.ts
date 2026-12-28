@@ -2,7 +2,7 @@
 // iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
+import { m, renderChapter, videoRun } from "../src/index.ts";
 import { estimateNarration, getEngine } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -25,15 +25,11 @@ const theme: m.ThemePart = {
 /** Draws a chapter with `move` as its one move. */
 async function runMove(move: (s: m.Scene) => void): Promise<void> {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Ergonomics`,
-      theme: m.mergeTheme(theme, { picture: { card: move } }),
-      chapters: [],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Ergonomics",
+    theme: m.mergeTheme(theme, { picture: { card: move } }),
+    chapters: [],
+  });
   const narration = estimateNarration(tested, project, [], 0);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));

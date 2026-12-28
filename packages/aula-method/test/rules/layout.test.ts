@@ -2,13 +2,13 @@
 // were the layout audit of the engine: the same findings, the same messages.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, checkChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, checkChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
 
 import { method } from "../../src/index.ts";
 import { rules } from "../../src/rules/index.ts";
 import fixtureChapter from "../fixture/fixture/chapter.ts";
 import fixtureTheme from "../fixture/theme.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 const theme: m.ThemePart = {
@@ -33,15 +33,11 @@ async function findings(
     ambientMotion: options.ambientMotion ?? "off",
     timeline: () => [paragraph({}, {}), say`A line ends there.`, show`the objects fade in``25%`(move)],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Layout`,
-      theme: { ...theme, rules: options.rules ?? rules, picture: { ...theme.picture, ...options.picture } },
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Layout",
+    theme: { ...theme, rules: options.rules ?? rules, picture: { ...theme.picture, ...options.picture } },
+    chapters: [chapter],
+  });
   return checkChapter(project, 1, {})
     .diagnostics.filter((d) => d.code !== "slide-empty")
     .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
@@ -108,19 +104,7 @@ const arrowNear = () => {
 
 /** The `layout-arrow` codes of the fixture chapter with the theme part `part`. */
 async function arrowCodes(part: m.ThemePart): Promise<(string | null | undefined)[]> {
-  return checkChapter(
-    await resolvedVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        music: false,
-        title: say`Arrow`,
-        theme: part,
-        chapters: [lazy(fixtureChapter)],
-      }),
-    ),
-    1,
-    {},
-  )
+  return checkChapter(await resolvedVideo({ title: "Arrow", theme: part, chapters: [fixtureChapter] }), 1, {})
     .diagnostics.map((d) => d.code)
     .filter((code) => code === "layout-arrow");
 }

@@ -41,7 +41,7 @@ impl Checking {
         self.may_change().await?;
         let files = &*self.files;
         make_folder(files, Path::new(out))?;
-        let picture = thumbnail.scene.first_frame()?;
+        let picture = thumbnail.first_frame()?;
         Ok(Ok(write(files, &Path::new(out).join("thumbnail.png"), &picture)?))
     }
 
@@ -54,7 +54,7 @@ impl Checking {
         let (out, given) =
             command.positional.split_first().map_or(("", &[][..]), |(out, given)| (out, given));
         let (id, out) = (&listed.id, resolve(cwd, out));
-        let (plan, with_thumbnail) = preview_targets(listed.chapters, given)?;
+        let (plan, with_thumbnail) = preview_targets(self.project.video(id)?.count(), given)?;
         if plan.targets.is_empty() {
             return Ok(match self.thumbnail(id, &out).await? {
                 Ok(file) => CheckEnd { lines: vec![file], ok: true },

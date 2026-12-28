@@ -525,8 +525,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
         [(5, "pronounce: the written part must be one word: \"GB\"".to_owned())]
     );
 
-    let empty = en.script(video("", &[], "...", &["..."]));
-    assert_eq!(errors(&empty.texts[0]), [("empty-title", 1, "AulaVideo: empty title")]);
+    let empty = en.script(video("Pipes", &[], "...", &["..."]));
     assert_eq!(
         errors(&empty.texts[1]),
         [
@@ -535,7 +534,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
         ]
     );
     let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
-    let message = "AulaVideo: title \"...\" has no spoken words";
+    let message = "the title \"...\" has no spoken words";
     assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
 
     // A reading of more than 4,096 slots is too long for the G2P: the word is not spoken as it is written.

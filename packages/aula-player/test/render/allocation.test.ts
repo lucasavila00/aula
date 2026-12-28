@@ -5,21 +5,10 @@
 import { readFileSync } from "node:fs";
 import v8 from "node:v8";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "@beff/aula";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
 import { estimateNarration, fileAsset, getSamplerMemoized, type Host, type SceneFile, stackFrames } from "aula-engine";
 import { expect, test } from "vitest";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 import { fitOf } from "../../src/render/paint.ts";
@@ -67,14 +56,7 @@ async function movingScene(effects: boolean): Promise<SceneFile> {
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Move`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Move", chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const narration = estimateNarration(tested, project, [read.value], 1);

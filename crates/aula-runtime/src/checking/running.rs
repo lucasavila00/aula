@@ -128,10 +128,11 @@ impl Checking {
         }
         let videos = selected.videos.clone();
         let chapters = videos.iter().map(|video| {
-            (video.chapters as usize + 1) * if prebuilt { video.voices().len() } else { 1 }
+            let voices = if prebuilt { video.voices().len() } else { 1 };
+            self.project.video(&video.id).map(|of| (of.chapters.len() + 1) * voices)
         });
-        let progress =
-            Progress { videos: videos.len(), chapters: chapters.sum(), ..Progress::default() };
+        let chapters = chapters.sum::<Result<_, _>>()?;
+        let progress = Progress { videos: videos.len(), chapters, ..Progress::default() };
         let texts = ChapterTexts::default();
         let (to, written) = videos.iter().map(|_| oneshot::channel()).unzip();
 

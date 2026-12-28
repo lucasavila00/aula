@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import {
   checkChapter,
   AulaChapter,
-  AulaVideo,
   m,
   paragraph as coreParagraph,
   readChapter,
@@ -13,14 +12,13 @@ import {
   type TimelineItem,
   type NoOptions,
   type Rule,
-  AulaThumbnail,
   videoRun,
 } from "@beff/aula";
 import { estimateNarration, stackFrames, videoText } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
 import { rules } from "../src/rules/index.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -55,15 +53,7 @@ async function diagnostics(
   chapter: ReturnType<typeof AulaChapter>,
   exists: (path: string) => boolean,
 ): Promise<string[]> {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`A project`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "A project", theme, chapters: [chapter] });
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
@@ -125,15 +115,11 @@ test("a kit adds its own rule beside the rules of the method", async () => {
   const kitTheme: m.ThemePart = { ...theme, rules: { ...rules, "kit-name-unit": nameTheUnit } };
   const moveLine = here() + 1;
   const move = show`the square grows``25%`;
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`A project`,
-      theme: kitTheme,
-      chapters: [lazy(chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, move))],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "A project",
+    theme: kitTheme,
+    chapters: [chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, move)],
+  });
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const checked = checkChapter(project, 1, { host }).diagnostics;
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`)).toEqual([
@@ -188,35 +174,29 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
 /** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
  * `first` starts the paragraph, then two says, each with a move. */
 async function moveStarts(first: TimelineItem): Promise<number[]> {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`A project`,
-      theme,
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "two-squares",
-            heading: say`Two squares`,
-            metaphor: "a square tiled with unit squares",
-            ambientMotion: "off",
-            timeline: () => [
-              first,
-              say`A square with sides of one unit has an area of one.`,
-              show`a square fades in``25%`((s) => {
-                s.play(m.FadeIn(m.Square({ sideLength: 2 })));
-              }),
-              say`Double the side, and the area is four.`,
-              show`three more squares fade in``25%`((s) => {
-                s.play(m.FadeIn(m.Square({ sideLength: 1 })));
-              }),
-            ],
+  const project = await resolvedVideo({
+    title: "A project",
+    theme,
+    chapters: [
+      AulaChapter({
+        id: "two-squares",
+        heading: say`Two squares`,
+        metaphor: "a square tiled with unit squares",
+        ambientMotion: "off",
+        timeline: () => [
+          first,
+          say`A square with sides of one unit has an area of one.`,
+          show`a square fades in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 2 })));
           }),
-        ),
-      ],
-    }),
-  );
+          say`Double the side, and the area is four.`,
+          show`three more squares fade in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+          }),
+        ],
+      }),
+    ],
+  });
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
@@ -252,15 +232,11 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
       line,
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`A project`,
-      theme: { ...theme, narration: { paragraphPauseSeconds: 3 } },
-      chapters: [lazy(pausing)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "A project",
+    theme: { ...theme, narration: { paragraphPauseSeconds: 3 } },
+    chapters: [pausing],
+  });
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
@@ -278,15 +254,7 @@ const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
     ambientMotion: "off",
     timeline,
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`A project`,
-      theme,
-      chapters: [lazy(bad)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "A project", theme, chapters: [bad] });
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   return readChapter(project, 1, { host }).diagnostics[0];
 };

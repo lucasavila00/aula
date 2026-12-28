@@ -2,7 +2,7 @@
 // TransformMatchingShapes (issue #149).
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
+import { m, renderChapter, videoRun } from "../src/index.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -38,15 +38,11 @@ async function played(move: (s: m.Scene) => void, look: () => string) {
     s.remove(probe);
     after = look();
   };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Frames`,
-      theme: m.mergeTheme(theme, { picture: { card } }),
-      chapters: [],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Frames",
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [],
+  });
   const narration = estimateNarration(tested, project, [], 0);
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);

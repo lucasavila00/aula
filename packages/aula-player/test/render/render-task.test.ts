@@ -3,18 +3,7 @@
 
 import { readFileSync } from "node:fs";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "@beff/aula";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   fileAsset,
@@ -26,7 +15,7 @@ import {
 } from "aula-engine";
 import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 import type { BitmapJob } from "../../src/render/bitmaps.ts";
 import type { ToRender } from "../../src/render/protocol.ts";
@@ -97,14 +86,7 @@ beforeAll(async () => {
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Still`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {

@@ -130,7 +130,7 @@ export interface Theme {
   };
   /** The captions of the player: the default of each caption setting of a viewer. */
   captions: Captions;
-  /** The music bed of the video (`AulaVideo({ music })`). */
+  /** The music bed of the video (`music` of `aula.json`). */
   music: {
     /** The track of the bed: one of `TRACKS`. `m.theme` gives `"major-107"`, and that default
      * never changes, so the music of a video changes only when its theme names another track. The
@@ -146,7 +146,7 @@ export type ThemeGroup = Exclude<keyof Theme, "rules">;
 
 /** A part of a theme: each group and each field is optional. A
  * kit exports one, and a project and a playlist give one (`theme` of `aula.json`), and a video gives one
- * (`AulaVideo({ theme })`). */
+ * (`theme` of `aula.json`). */
 export type ThemePart = {
   readonly rules?:
     | {
@@ -197,7 +197,7 @@ export const theme: Theme = {
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
- * not a value of the field. `at` names the field (`AulaVideo: theme.picture.fonts`). */
+ * not a value of the field. `at` names the field (`m.mergeTheme: theme.picture.fonts`). */
 type FieldCheck = (at: string, value: unknown, call: Error) => void;
 
 /** True for an object that is not an array. */
@@ -477,7 +477,7 @@ const rules: FieldCheck = (at, value) => {
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
  * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
-export function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
+function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
   if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
   if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);

@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson};
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -32,20 +32,39 @@ pub struct DeclaredProject {
     pub shown: String,
     /// The path of the theme module.
     pub theme: String,
-    /// The modules of each video, in the order of `aula.json`.
-    pub videos: Vec<VideoModules>,
+    /// The videos, in the order of `aula.json`.
+    pub videos: Vec<RunVideo>,
 }
 
-/// The modules of a video. A path is from the root of the tree.
+/// A video of `aula.json`, as the code of a run gets it. A path is from the root of the tree.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct VideoModules {
+pub struct RunVideo {
     /// The id of the video.
     pub id: String,
-    /// Its own module.
-    pub module: String,
+    /// Its title.
+    pub title: String,
+    /// The place of its title in `aula.json`: that of an error of the video that no module has.
+    #[ts(type = "Location")]
+    pub place: Location,
+    /// The seed of its music. `None`: it has no music.
+    pub seed: Option<String>,
+    /// Its own theme module.
+    pub theme: Option<String>,
+    /// The module of its thumbnail.
+    pub thumbnail: String,
+    /// The module of each chapter, in order.
+    pub chapters: Vec<String>,
     /// The theme module of its playlist.
     pub playlist_theme: Option<String>,
+}
+
+impl RunVideo {
+    /// The number of its chapters, with no title card.
+    #[must_use]
+    pub fn count(&self) -> u32 {
+        u32::try_from(self.chapters.len()).unwrap_or(u32::MAX)
+    }
 }
 
 /// What the code of a run gets of its project. [`RunProject::entry`] imports the modules that it names.
@@ -60,16 +79,17 @@ pub struct RunProject {
     /// The path of the theme module.
     pub theme: String,
     /// The videos of the command, in the order of `aula.json`.
-    pub videos: Vec<VideoModules>,
+    pub videos: Vec<RunVideo>,
 }
 
 impl RunProject {
-    /// The text of the module [`ENTRY`]: its default export has the exports of each module, by its path. `code` is the
-    /// module of the code of `aula draw`, a lazy part.
+    /// The text of the module [`ENTRY`]: its default export has the exports of each theme, and `parts` a
+    /// function that imports each chapter and each thumbnail (ADR 16), by its path. `code` is the module of the code of `aula
+    /// draw`, one more part.
     #[must_use]
     pub fn entry(&self, code: Option<&str>) -> String {
         let of_videos =
-            self.videos.iter().flat_map(|video| video.playlist_theme.iter().chain([&video.module]));
+            self.videos.iter().flat_map(|video| video.playlist_theme.iter().chain(&video.theme));
         let modules: BTreeSet<_> = of_videos.chain([&self.theme]).collect();
         let mut imports = String::new();
         let mut exports = String::new();
@@ -78,10 +98,16 @@ impl RunProject {
                 writeln!(imports, "import * as module{at} from {};", quoted(&format!("./{path}")));
             let _ = write!(exports, " {}: module{at},", quoted(path));
         }
-        let code = code.map(|path| {
-            format!("export const code = () => import({});\n", quoted(&format!("./{path}")))
-        });
-        format!("{imports}export default {{{exports} }};\n{}", code.unwrap_or_default())
+        let of_videos =
+            self.videos.iter().flat_map(|video| video.chapters.iter().chain([&video.thumbnail]));
+        let parts: BTreeSet<_> = of_videos.map(String::as_str).chain(code).collect();
+        let parts: String = parts
+            .into_iter()
+            .map(|path| {
+                format!(" {}: () => import({}),", quoted(path), quoted(&format!("./{path}")))
+            })
+            .collect();
+        format!("{imports}export default {{{exports} }};\nexport const parts = {{{parts} }};\n")
     }
 }
 
@@ -170,6 +196,7 @@ pub fn declared(
     let place = |path: &str| aula_json::place(&shown, text.unwrap_or_default(), path);
     let outside = relative(&cwd, &folder).starts_with("..");
     let tree_root = if outside { folder.clone() } else { cwd.clone() };
+    let file = relative(&tree_root, &file);
     let mut problems = Vec::new();
     // The path from the root of the tree of the module `written`, the value at `path` of the file.
     let mut module = |path: String, written: &str| {
@@ -193,10 +220,21 @@ pub fn declared(
         let path = format!("playlists/{at}");
         let theme = playlist.theme.as_deref();
         let theme = theme.map(|written| module(format!("{path}/theme"), written));
-        videos.extend(playlist.videos.iter().enumerate().map(|(at, video)| VideoModules {
-            id: video.id.clone(),
-            module: module(format!("{path}/videos/{at}/module"), &video.module),
-            playlist_theme: theme.clone(),
+        videos.extend(playlist.videos.iter().enumerate().map(|(at, video)| {
+            let path = format!("{path}/videos/{at}");
+            let chapters = video.chapters.iter().enumerate();
+            RunVideo {
+                id: video.id.clone(),
+                title: video.title.clone(),
+                place: Location { file: file.clone(), ..place(&format!("{path}/title")) },
+                seed: video.music.clone(),
+                theme: video.theme.as_deref().map(|at| module(format!("{path}/theme"), at)),
+                thumbnail: module(format!("{path}/thumbnail"), &video.thumbnail),
+                chapters: chapters
+                    .map(|(at, chapter)| module(format!("{path}/chapters/{at}"), chapter))
+                    .collect(),
+                playlist_theme: theme.clone(),
+            }
         }));
     }
     problems.extend(link_id::problems(&json, place, random));
@@ -204,7 +242,6 @@ pub fn declared(
         problems.sort_by(|a, b| a.location.cmp(&b.location));
         return Err(problems);
     }
-    let file = relative(&tree_root, &file);
     Ok(DeclaredProject { json, file, shown, theme, videos, folder, tree_root })
 }
 
@@ -213,10 +250,13 @@ mod tests {
     use super::*;
 
     const TEXT: &str = r#"{"language": "en", "theme": "./theme.ts", "title": "All", "playlists": [
-{"id": "a", "title": "A", "theme": "./a.ts", "videos": [{"id": "one", "module": "./one/index.ts"}]},
-{"id": "b", "title": "B", "videos": [{"id": "two", "module": "./two/index.ts"}]}
+{"id": "a", "title": "A", "theme": "./a.ts", "videos": [{"id": "one", "title": "One", "music": false, "theme": "./one/look.ts",
+ "thumbnail": "./one/t.ts", "chapters": ["./one/2.ts", "./one/1.ts"]}]},
+{"id": "b", "title": "B", "videos": [{"id": "two", "title": "Two", "music": {"seed": "two"},
+ "thumbnail": "./two/t.ts", "chapters": []}]}
 ]}"#;
-    const THERE: &[&str] = &["theme.ts", "a.ts", "one/index.ts", "two/index.ts"];
+    const THERE: &[&str] =
+        &["theme.ts", "a.ts", "one/look.ts", "one/t.ts", "one/1.ts", "one/2.ts", "two/t.ts"];
 
     /// The project of `/work/videos/en` from `cwd`, with only the modules `there`.
     fn from(cwd: &str, there: &[&str]) -> Result<DeclaredProject, Vec<Diagnostic>> {
@@ -225,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn a_run_imports_only_the_modules_of_its_videos() {
+    fn a_run_names_only_the_modules_of_its_videos() {
         let project = from("/work", THERE).unwrap();
         assert_eq!((&*project.tree_root, &*project.folder), ("/work", "/work/videos/en"));
         assert_eq!(
@@ -236,14 +276,17 @@ mod tests {
         assert_eq!(
             entry("one"),
             r#"import * as module0 from "./videos/en/a.ts";
-import * as module1 from "./videos/en/one/index.ts";
+import * as module1 from "./videos/en/one/look.ts";
 import * as module2 from "./videos/en/theme.ts";
-export default { "videos/en/a.ts": module0, "videos/en/one/index.ts": module1, "videos/en/theme.ts": module2, };
+export default { "videos/en/a.ts": module0, "videos/en/one/look.ts": module1, "videos/en/theme.ts": module2, };
+export const parts = { "videos/en/one/1.ts": () => import("./videos/en/one/1.ts"), "videos/en/one/2.ts": () => import("./videos/en/one/2.ts"), "videos/en/one/t.ts": () => import("./videos/en/one/t.ts"), };
 "#
         );
         assert!(!entry("two").contains("one"));
         let drawing = project.run(&[]).entry(Some("videos/<stdin>.ts"));
-        assert!(drawing.ends_with("export const code = () => import(\"./videos/<stdin>.ts\");\n"));
+        assert!(drawing.ends_with(
+            "export const parts = { \"videos/<stdin>.ts\": () => import(\"./videos/<stdin>.ts\"), };\n"
+        ));
     }
 
     #[test]

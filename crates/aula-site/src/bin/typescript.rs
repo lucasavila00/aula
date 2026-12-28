@@ -13,5 +13,6 @@ fn main() {
     file.add::<RunProject>();
     file.add::<SiteList>();
     file.add::<PinnedFile>();
-    print!("{}", file.text("aula-site", ""));
+    let imports = "import type { Location } from \"./interfaces/aula-engine-types.js\";\n";
+    print!("{}", file.text("aula-site", imports));
 }

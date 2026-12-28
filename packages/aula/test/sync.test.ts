@@ -5,14 +5,12 @@ import { expect, test } from "vitest";
 import {
   checkChapter,
   AulaChapter,
-  AulaVideo,
   m,
   paragraph,
   readChapter,
   renderChapter,
   say,
   show,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
@@ -28,7 +26,7 @@ import {
   videoText,
 } from "aula-engine";
 import { KIND, LAYER } from "./scene.ts";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -64,17 +62,11 @@ async function draw(timeline: () => TimelineItem[]) {
     options: {},
     create: () => ({ timedMove: (move) => moves.push(move) }),
   };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Sync`,
-      theme: { ...theme, rules: { clock } },
-      chapters: [
-        lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Sync",
+    theme: { ...theme, rules: { clock } },
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })],
+  });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript("en", videoText(project, [read.value], stackHost(tested)))[1] ?? []);
@@ -167,17 +159,11 @@ test("the parts of a move split it by their Manim lengths (#398)", async () => {
 
 /** The diagnostics of reading a chapter with `timeline`. */
 async function readTimeline(timeline: () => TimelineItem[]) {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Sync`,
-      theme,
-      chapters: [
-        lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Sync",
+    theme,
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })],
+  });
   return readChapter(project, 1, {}).diagnostics;
 }
 
@@ -253,25 +239,19 @@ test("the clock of a move gives its seconds and its Manim length (slow-move of @
 
 /** The first finding of `check` on a chapter with `move` as its one move. */
 async function first(move: (s: m.Scene) => void): Promise<string | null | undefined> {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Sync`,
-      theme,
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "sync",
-            heading: say`Sync`,
-            metaphor: "a clock",
-            ambientMotion: "off",
-            timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
-          }),
-        ),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Sync",
+    theme,
+    chapters: [
+      AulaChapter({
+        id: "sync",
+        heading: say`Sync`,
+        metaphor: "a clock",
+        ambientMotion: "off",
+        timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
+      }),
+    ],
+  });
   return checkChapter(project, 1, {}).diagnostics[0]?.message;
 }
 
@@ -309,31 +289,25 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   );
   expect(await first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");
   // The error is at the line of the call.
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Sync`,
-      theme,
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "sync",
-            heading: say`Sync`,
-            metaphor: "a clock",
-            ambientMotion: "off",
-            timeline: () => [
-              paragraph({}, {}),
-              say`A square.`,
-              show`a square``25%`((s) => {
-                s.play(m.FadeIn(m.Square()), { runTime: -1 });
-              }),
-            ],
+  const project = await resolvedVideo({
+    title: "Sync",
+    theme,
+    chapters: [
+      AulaChapter({
+        id: "sync",
+        heading: say`Sync`,
+        metaphor: "a clock",
+        ambientMotion: "off",
+        timeline: () => [
+          paragraph({}, {}),
+          say`A square.`,
+          show`a square``25%`((s) => {
+            s.play(m.FadeIn(m.Square()), { runTime: -1 });
           }),
-        ),
-      ],
-    }),
-  );
+        ],
+      }),
+    ],
+  });
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 8;
   const found = checkChapter(project, 1, {}).diagnostics[0];
   expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);

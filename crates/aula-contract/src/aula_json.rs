@@ -11,7 +11,7 @@ use serde_json::value::RawValue;
 use crate::NarrationLanguage;
 
 /// The smallest `aula.json`, as the errors show it.
-pub const EXAMPLE: &str = r#"{"language": "en", "theme": "./theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "module": "./first-video/index.ts"}]}]}"#;
+pub const EXAMPLE: &str = r#"{"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}"#;
 
 /// The fields of an `aula.json`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -59,8 +59,17 @@ pub struct DeclaredVideo {
     pub id: String,
     /// The end of its link on aula-cloud, as written.
     pub link_id: Option<String>,
-    /// The path of its module, as written.
-    pub module: String,
+    /// Its title: the narrator speaks it on the title card.
+    pub title: String,
+    /// The seed that picks the take of each instrument of its music. `None` for `false`: no music.
+    #[serde(deserialize_with = "seed")]
+    pub music: Option<String>,
+    /// The path of its theme module, as written.
+    pub theme: Option<String>,
+    /// The path of the module of its thumbnail, as written.
+    pub thumbnail: String,
+    /// The path of the module of each chapter, in order, as written.
+    pub chapters: Vec<String>,
 }
 
 impl AulaJson {
@@ -83,8 +92,8 @@ impl AulaJson {
 ///
 /// # Errors
 ///
-/// `bad-aula-json` for the first value of a wrong type. Else each value that is wrong, and each `id-duplicate`: an id or a
-/// module that is there two times. Each one has its line, the field and the fix.
+/// `bad-aula-json` for the first value of a wrong type. Else each value that is wrong, and each `id-duplicate`: an id, or a
+/// chapter of a video, that is there two times. Each one has its line, the field and the fix.
 pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJson, Vec<Diagnostic>> {
     let text = text.ok_or_else(|| {
         vec![bad(Location::new(shown, 1, 0), "the file cannot be read".to_owned())]
@@ -132,9 +141,8 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut titles = vec![("title".to_owned(), &json.title)];
     let mut lists = vec![("playlists".to_owned(), json.playlists.is_empty())];
-    // The first use of each id and of each module, by its path in the file.
+    // The first use of each id, by its path in the file.
     let mut ids: BTreeMap<String, String> = BTreeMap::new();
-    let mut modules: BTreeMap<&str, String> = BTreeMap::new();
     let mut id = |path: String, id: &str, problems: &mut Vec<Diagnostic>| {
         if !is_id(id) {
             let message = format!(
@@ -160,16 +168,21 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
     }
     for (_, video, path) in json.videos() {
         id(format!("{path}/id"), &video.id, &mut problems);
-        let path = format!("{path}/module");
-        let module = video.module.trim_start_matches("./");
-        if let Some(first) = modules.get(module) {
-            problems.push(
-                duplicate(format!("two videos have the module {:?}", video.module), place(&path))
-                    .hint("list each video one time, and give each one its own module")
-                    .related("the first one", place(first)),
-            );
-        } else {
-            modules.insert(module, path);
+        titles.push((format!("{path}/title"), &video.title));
+        let mut chapters: BTreeMap<&str, String> = BTreeMap::new();
+        for (at, chapter) in video.chapters.iter().enumerate() {
+            let path = format!("{path}/chapters/{at}");
+            if let Some(first) = chapters.get(chapter.trim_start_matches("./")) {
+                let message =
+                    format!("the video {} has the chapter {chapter:?} two times", video.id);
+                problems.push(
+                    duplicate(message, place(&path))
+                        .hint("list each chapter one time")
+                        .related("the first one", place(first)),
+                );
+            } else {
+                chapters.insert(chapter.trim_start_matches("./"), path);
+            }
         }
     }
     let empty = titles.into_iter().filter(|(_, title)| title.trim().is_empty());
@@ -222,7 +235,7 @@ fn at(shown: &str, error: &serde_json::Error, message: String) -> Diagnostic {
 fn bad(place: Location, message: String) -> Diagnostic {
     let languages = NarrationLanguage::ALL.map(|language| format!("\"{}\"", language.tag()));
     Diagnostic::error(message).code("bad-aula-json").at(place).hint(format!(
-        r#"write {EXAMPLE}. "language" is one of {}. The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" of a video"#,
+        r#"write {EXAMPLE}. "language" is one of {}. The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video"#,
         languages.join(", ")
     ))
 }
@@ -230,6 +243,20 @@ fn bad(place: Location, message: String) -> Diagnostic {
 /// A boolean: false for null.
 fn or_false<'de, D: Deserializer<'de>>(field: D) -> Result<bool, D::Error> {
     Ok(Option::deserialize(field)?.unwrap_or_default())
+}
+
+/// The music of a video: `false`, or `{"seed": "…"}`.
+fn seed<'de, D: Deserializer<'de>>(field: D) -> Result<Option<String>, D::Error> {
+    let given = serde_json::Value::deserialize(field)?;
+    let fields = given.as_object().filter(|fields| fields.len() == 1);
+    let seed = fields.and_then(|fields| fields.get("seed")?.as_str());
+    match (&given, seed) {
+        (serde_json::Value::Bool(false), _) => Ok(None),
+        (_, Some(seed)) if !seed.trim().is_empty() => Ok(Some(seed.to_owned())),
+        _ => Err(D::Error::custom(format!(
+            "expected false for no music, or {{\"seed\": \"my-video\"}}, and not {given}"
+        ))),
+    }
 }
 
 /// The URL of an install: `http://` or `https://`, a host, and no query or fragment.
@@ -250,7 +277,7 @@ mod tests {
     use super::*;
 
     const GOOD: &str = r#""language": "pt-BR", "theme": "./theme.ts", "title": "All",
-"playlists": [{"id": "a", "title": "A", "videos": [{"id": "one", "module": "./one.ts"}]}]"#;
+"playlists": [{"id": "a", "title": "A", "videos": [{"id": "one", "title": "One", "music": false, "thumbnail": "./t.ts", "chapters": []}]}]"#;
 
     fn with(more: &str) -> Result<AulaJson, Vec<Diagnostic>> {
         read("aula.json", Some(&format!("{{{GOOD}{more}}}")))

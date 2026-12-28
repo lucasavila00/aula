@@ -1,50 +1,40 @@
-// The thumbnail of a video as a lazy part (ADR 16): `AulaVideo({ thumbnail: () => import("./t.ts") })`.
-// A command calls the thunk, and draws the module that it gives with the theme and the
+// The thumbnail of a video. A command loads its module, and draws it with the theme and the
 // language of the video.
 
 import * as Engine from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import {
-  definedAt,
-  diagnosticOf,
   type Diagnostic,
+  diagnosticOf,
   type Either,
   type Host,
   importUserModule,
-  type Location,
+  propertyOf,
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
 
-/** The place of the define call of `definition` (`AulaVideo`), as diagnostics name it. */
-export function placeOf(definition: { readonly call: Error }, host: Host): Location {
-  const frame = definedAt(definition, host);
-  return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-}
-
-/** The module that the `thumbnail` of `video` imports: its thunk, called. A Left has the error of
- * its import, at the `AulaVideo` call. */
-export async function thumbnailModule(
+/** The thumbnail of `video`: the default export of its module. A Left has the error of the module. */
+export async function loadedThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
-  video: Pick<Engine.LazyVideo, "id" | "thumbnail" | "call">,
+  { thumbnail: part }: Pick<Engine.LazyVideo, "thumbnail">,
   host: Host,
-): Promise<Either<Diagnostic[], unknown>> {
-  const at = placeOf(video, host);
-  const loaded = await importUserModule(() => video.thumbnail());
-  if (loaded._tag === "Left") {
-    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, at.file, host)] };
-  }
-  return { _tag: "Right", right: loaded.right };
+): Promise<Either<Diagnostic[], Engine.AulaThumbnail>> {
+  const loaded = await importUserModule(part.load);
+  const thumbnail = loaded._tag === "Left" ? null : propertyOf(loaded.right, "default");
+  if (Engine.isAulaThumbnail(thumbnail)) return { _tag: "Right", right: thumbnail };
+  const error = loaded._tag === "Left" ? loaded.left : Engine.badPart(part, "AulaThumbnail");
+  return { _tag: "Left", left: [diagnosticOf(capabilities, error, part.file, host)] };
 }
 
-/** The thumbnail of `video` that `module` gives (`renderThumbnail`); a Left has the
+/** The scene of `thumbnail`, the one of `video` (`renderThumbnail`); a Left has the
  * diagnostics. Call it in an open `videoRun`. */
 export function thumbnailScene(
-  video: Pick<Engine.LazyVideo, "id" | "theme" | "language" | "call">,
-  module: unknown,
+  video: Pick<Engine.LazyVideo, "theme" | "language">,
+  thumbnail: Engine.AulaThumbnail,
   host: Host,
 ): Either<Diagnostic[], SceneFile> {
-  const run = Engine.renderThumbnail(video, module, { host });
+  const run = Engine.renderThumbnail(video, thumbnail, { host });
   if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
   return { _tag: "Right", right: run.value.scene };
 }

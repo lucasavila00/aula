@@ -2,7 +2,7 @@
 // own, groups combine them, and `s.play`'s `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
+import { m, renderChapter, videoRun } from "../src/index.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -49,15 +49,11 @@ async function timings(
     move(s, probe);
     s.remove(clock);
   };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Clocks`,
-      theme: m.mergeTheme(theme, { picture: { card } }),
-      chapters: [],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Clocks",
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [],
+  });
   const narration = estimateNarration(tested, project, [], 0);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

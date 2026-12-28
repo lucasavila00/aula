@@ -1,6 +1,6 @@
 //! The files of a project and of its packages, with what each one imports: code, JSON, pictures, clips and fonts.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::{Arc, Mutex};
 
@@ -150,12 +150,8 @@ pub struct FullGraph {
 pub struct Modules<'a> {
     /// That of the chapter.
     pub chapter: &'a str,
-    /// That of the video.
-    pub video: &'a str,
-    /// The theme of the project, and that of its playlist.
+    /// The theme of the project, that of the playlist and that of the video.
     pub themes: Vec<&'a str>,
-    /// Those of the chapters and of the thumbnail of the video. The step reaches one only when something else imports it.
-    pub parts: &'a HashSet<String>,
 }
 
 /// A file that a step can reach.
@@ -192,13 +188,8 @@ impl FullGraph {
     /// The files that a step of a chapter can reach.
     pub fn of_step(&self, step: &Modules<'_>) -> BTreeMap<String, StepFile> {
         let can_load = |one: &Import| one.file().filter(|_| one.can_load()).cloned();
-        let no_part = |one: &Import| {
-            let part = |to: &String| one.written.how == How::Lazy && step.parts.contains(to);
-            can_load(one).filter(|to| !part(to))
-        };
-        let mut found = self.graph.walk([step.chapter.to_owned()], |_, one| can_load(one));
-        let shared = step.themes.iter().chain([&step.video]).map(|path| (*path).to_owned());
-        found.extend(self.graph.walk(shared, |_, one| no_part(one)));
+        let roots = step.themes.iter().chain([&step.chapter]);
+        let found = self.graph.walk(roots.map(|path| (*path).to_owned()), |_, one| can_load(one));
         let file = |path: String| {
             let node = self.graph.node(&path);
             let imports = node.imports.iter().filter(|one| one.can_load());
@@ -215,7 +206,7 @@ impl FullGraph {
 mod tests {
     use std::path::Path;
 
-    use aula_site::project::{RunProject, VideoModules};
+    use aula_site::project::{RunProject, RunVideo};
 
     use super::super::{Input, Loader};
     use super::*;
@@ -234,12 +225,12 @@ mod tests {
         ("late.ts", "export default 1;\n"),
         ("make.ts", "export const make = (more) => ({ ...more });\n"),
         (
-            "a/index.ts",
+            "a/theme.ts",
             "import \"@beff/aula\";
 import { make } from \"../make.ts\";
 import \"../kit.ts\";
 import { args } from \"./args.ts\";
-export default make({ ...args, chapters: [() => import(\"./1.ts\"), () => import(\"./2.ts\")] });
+export default make(args);
 ",
         ),
         ("a/args.ts", "export const args = {};\n"),
@@ -247,20 +238,21 @@ export default make({ ...args, chapters: [() => import(\"./1.ts\"), () => import
         ("a/2.ts", "import \"./2.json\";\n"),
         ("a/2.json", "{}"),
         ("a/clip.mp4", "a clip"),
-        // A copy of the video `a` with another theme.
-        (
-            "b/index.ts",
-            "import a from \"../a/index.ts\";\nimport theme from \"./theme.ts\";\nexport default { ...a, theme };\n",
-        ),
-        ("b/theme.ts", "export default {};\n"),
+        // A theme that adds a part to the theme of the video `a`.
+        ("b/theme.ts", "import a from \"../a/theme.ts\";\nexport default { ...a };\n"),
         ("no-one.ts", "export default 1;\n"),
     ];
 
     /// The files that the step of the first chapter of `video` can reach in the project in `root`, which lists `videos`.
     fn of_step(root: &Path, videos: &[&str], video: &str) -> BTreeMap<String, StepFile> {
-        let videos = videos.iter().map(|id| VideoModules {
+        let videos = videos.iter().map(|id| RunVideo {
             id: (*id).to_owned(),
-            module: format!("{id}/index.ts"),
+            title: "A".to_owned(),
+            place: Location::new("aula.json", 1, 1),
+            seed: None,
+            theme: Some(format!("{id}/theme.ts")),
+            thumbnail: "a/2.ts".to_owned(),
+            chapters: vec!["a/1.ts".to_owned(), "a/2.ts".to_owned()],
             playlist_theme: Some("look.ts".to_owned()),
         });
         let run = RunProject {
@@ -279,9 +271,7 @@ export default make({ ...args, chapters: [() => import(\"./1.ts\"), () => import
         let graph = FullGraph::new(Loader::new(Arc::new(Disk { umask: 0 }), input).graph);
         graph.of_step(&Modules {
             chapter: "a/1.ts",
-            video: &format!("{video}/index.ts"),
-            themes: vec!["theme.ts", "look.ts"],
-            parts: &["a/1.ts", "a/2.ts"].map(str::to_owned).into(),
+            themes: vec!["theme.ts", "look.ts", &format!("{video}/theme.ts")],
         })
     }
 
@@ -296,14 +286,14 @@ export default make({ ...args, chapters: [() => import(\"./1.ts\"), () => import
     }
 
     #[test]
-    fn a_step_reaches_what_its_chapter_its_video_and_the_themes_import() {
+    fn a_step_reaches_what_its_chapter_and_the_themes_import() {
         let root = project();
         let of_a = of_step(root.path(), &["a", "b"], "a");
         let shared = [
             "a/1.ts",
             "a/args.ts",
             "a/clip.mp4",
-            "a/index.ts",
+            "a/theme.ts",
             "kit.ts",
             "late.ts",
             "look.png",
@@ -332,13 +322,11 @@ export default make({ ...args, chapters: [() => import(\"./1.ts\"), () => import
         let root = project();
         let of = |video| of_step(root.path(), &["a", "b"], video);
         for (file, changed) in [
-            // What the function that makes the video gets, and the function.
+            // What the function that makes the theme gets, and the function.
             ("a/args.ts", [true, true]),
             ("make.ts", [true, true]),
             ("look.png", [true, true]),
             ("theme.ttf", [true, true]),
-            // The file of the copy, and the theme of the copy.
-            ("b/index.ts", [false, true]),
             ("b/theme.ts", [false, true]),
             ("a/2.json", [false, false]),
             ("no-one.ts", [false, false]),

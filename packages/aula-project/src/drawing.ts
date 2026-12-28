@@ -16,8 +16,8 @@ import {
 } from "aula-engine";
 import type { RunProject } from "aula-engine/site";
 
-import { loadEntry, type LoadEntry, projectInputs } from "./loaded-project.ts";
-import { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
+import { loadEntry, type LoadEntry, partOf, themesOf } from "./loaded-project.ts";
+import { loadedThumbnail, thumbnailScene } from "./thumbnail.ts";
 
 const HINT = "write `export default () => m.Circle()`: a function that gives one object, and m.VGroup(a, b) for more";
 
@@ -36,8 +36,8 @@ function defaultExport(text: string): { line: number; col: number } {
   return { line: before.length, col: (before.at(-1)?.length ?? 0) + 1 };
 }
 
-/** The scene of the object that the code gives, one frame. `load` imports the entry of the project, whose `code`
- * imports the code, a lazy part. A Left has the errors. Call it in an open `videoRun`. */
+/** The scene of the object that the code gives, one frame. `load` imports the entry of the project, which has the code as a
+ * part. A Left has the errors. Call it in an open `videoRun`. */
 export async function drawingScene(
   capabilities: Capabilities<RunStorageCapability>,
   { project, code }: DrawingInput,
@@ -46,21 +46,19 @@ export async function drawingScene(
 ): Promise<Either<Diagnostic[], SceneFile>> {
   const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;
-  const inputs = projectInputs(project, loaded.right, host);
-  if (inputs._tag === "Left") return inputs;
+  const themes = themesOf(loaded.right, [project.theme], host);
+  if (themes._tag === "Left") return themes;
 
-  const place = defaultExport(code.text);
+  const place = { file: code.path, ...defaultExport(code.text) };
   const invalid = (message: string): AulaError =>
-    new AulaError(
-      error(message, {
-        code: "drawing-invalid",
-        location: { file: host.name(code.path) ?? code.path, ...place },
-        hint: HINT,
-      }),
-    );
-  const importCode = propertyOf(loaded.right, "code");
-  const thumbnail = async (): Promise<{ default: Engine.AulaThumbnail }> => {
-    const draw = propertyOf(typeof importCode === "function" ? await importCode() : null, "default");
+    new AulaError(error(message, { code: "drawing-invalid", hint: HINT }), null, place);
+  const part = partOf(loaded.right, code.path);
+  // aula makes the thumbnail, so its call has no line of the author: it is at the default export.
+  const call = new Error("aula draw");
+  const frame = { function: "", ...place };
+  const placed: Host = { ...host, frames: (made) => (made === call ? [frame, frame] : host.frames(made)) };
+  const thumbnail = async (): Promise<unknown> => {
+    const draw = propertyOf(await part.load(), "default");
     if (draw == null) throw invalid("the code has no default export");
     if (typeof draw !== "function") throw invalid("the default export is not a function");
     const made = Engine.AulaThumbnail(() => {
@@ -70,19 +68,17 @@ export async function drawingScene(
     });
     return { default: { ...made, call } };
   };
-
-  // aula makes the video and its thumbnail, so their calls have no line of the author: they are at the default export.
-  const call = new Error("aula draw");
-  const frame = { function: "", file: code.path, ...place };
-  const placed: Host = { ...host, frames: (made) => (made === call ? [frame, frame] : host.frames(made)) };
-  // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.
-  const projectTheme = { ...inputs.right.projectTheme, rules: {} };
-  const fields = { title: Engine.say`Drawing`, music: false, thumbnail, chapters: [] } as const;
-  const video = {
-    ...Engine.resolveVideo(Engine.AulaVideo(fields), { ...inputs.right, id: "drawing", projectTheme }),
-    call,
-  };
-
-  const module = await thumbnailModule(capabilities, video, placed);
-  return module._tag === "Left" ? module : thumbnailScene(video, module.right, placed);
+  const video = Engine.resolveVideo({
+    id: "drawing",
+    title: "Drawing",
+    place,
+    // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.
+    themes: themes.right.map((theme) => ({ ...theme, rules: {} })),
+    thumbnail: { file: code.path, load: thumbnail },
+    chapters: [],
+    language: project.language,
+    warningsAreErrors: project.warningsAreErrors,
+  });
+  const drawn = await loadedThumbnail(capabilities, video, placed);
+  return drawn._tag === "Left" ? drawn : thumbnailScene(video, drawn.right, placed);
 }

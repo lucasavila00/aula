@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Aula fixtures",
   "description": "The fixture videos of aula: the tests, the docs and the bench use them.",
   "playlists": [
@@ -12,12 +12,59 @@
         {
           "id": "bank-funding-and-solvency",
           "linkId": "8o7itQn-w5QDsDatN-CBMA",
-          "module": "./bank-funding-and-solvency/index.ts"
+          "title": "Bank Funding and Solvency",
+          "music": false,
+          "theme": "bank-funding-and-solvency/theme.ts",
+          "thumbnail": "bank-funding-and-solvency/thumbnail.ts",
+          "chapters": [
+            "bank-funding-and-solvency/a-bank-in-two-columns.ts",
+            "bank-funding-and-solvency/how-a-run-feeds-itself.ts",
+            "bank-funding-and-solvency/insured-up-to-a-line.ts",
+            "bank-funding-and-solvency/who-absorbs-the-loss.ts",
+            "bank-funding-and-solvency/the-contract-and-the-court.ts"
+          ]
         },
-        { "id": "equity-formula", "linkId": "qCXTD9rV06MWfxi8ja2ClA", "module": "./equity-formula/index.ts" },
-        { "id": "first-video", "linkId": "ITzFgZG3dHjaoMiy0VBbgA", "module": "./first-video/index.ts" },
-        { "id": "first-video-draft", "linkId": "fYgyr-VYK5zyH2NbDMw2ZA", "module": "./first-video-draft/index.ts" },
-        { "id": "light-theme", "linkId": "XgfT1tg_qsMftYE4Nl8-ow", "module": "./light-theme/index.ts" }
+        {
+          "id": "equity-formula",
+          "linkId": "qCXTD9rV06MWfxi8ja2ClA",
+          "title": "Equity Formula",
+          "music": false,
+          "thumbnail": "equity-formula/thumbnail.ts",
+          "chapters": [
+            "equity-formula/equity-as-a-formula.ts"
+          ]
+        },
+        {
+          "id": "first-video",
+          "linkId": "ITzFgZG3dHjaoMiy0VBbgA",
+          "title": "First Video",
+          "music": false,
+          "thumbnail": "first-video/thumbnail.ts",
+          "chapters": [
+            "first-video/double-the-side.ts"
+          ]
+        },
+        {
+          "id": "first-video-draft",
+          "linkId": "fYgyr-VYK5zyH2NbDMw2ZA",
+          "title": "First Video (draft)",
+          "music": false,
+          "thumbnail": "first-video-draft/thumbnail.ts",
+          "chapters": [
+            "first-video-draft/double-the-side.ts"
+          ]
+        },
+        {
+          "id": "light-theme",
+          "linkId": "XgfT1tg_qsMftYE4Nl8-ow",
+          "title": "A light theme",
+          "music": false,
+          "theme": "light-theme/theme.ts",
+          "thumbnail": "light-theme/thumbnail.ts",
+          "chapters": [
+            "light-theme/ink-on-paper.ts"
+          ]
+        }
       ]
     },
     {
@@ -25,8 +72,26 @@
       "title": "Short",
       "description": "Two videos of a few seconds, each with one sentence.",
       "videos": [
-        { "id": "short-dot", "linkId": "VRLNl_1BQwfWA2516QWFvA", "module": "./short/short-dot/index.ts" },
-        { "id": "short-formula", "linkId": "kyGtpO6lsyjSNT2OEqUSMQ", "module": "./short/short-formula/index.ts" }
+        {
+          "id": "short-dot",
+          "linkId": "VRLNl_1BQwfWA2516QWFvA",
+          "title": "Short Dot",
+          "music": false,
+          "thumbnail": "short/short-dot/thumbnail.ts",
+          "chapters": [
+            "short/short-dot/a-dot.ts"
+          ]
+        },
+        {
+          "id": "short-formula",
+          "linkId": "kyGtpO6lsyjSNT2OEqUSMQ",
+          "title": "Short Formula",
+          "music": false,
+          "thumbnail": "short/short-formula/thumbnail.ts",
+          "chapters": [
+            "short/short-formula/a-formula.ts"
+          ]
+        }
       ]
     },
     {
@@ -34,17 +99,119 @@
       "title": "Layouts and clips",
       "description": "Two columns, pictures, pictures that overlap, the light and the zoomed camera, one-frame moves and the clips of embed items.",
       "videos": [
-        { "id": "two-columns", "linkId": "1lLH76ktByqm4_DKZlB2rg", "module": "./two-columns/index.ts" },
-        { "id": "two-columns-short", "linkId": "oT-8xSYaFdUoJt4u5rCDQw", "module": "./two-columns-short/index.ts" },
-        { "id": "two-columns-draft", "linkId": "yEaQdVvR4cYdhUBW6gerzA", "module": "./two-columns-draft/index.ts" },
-        { "id": "image-scene", "linkId": "84Ea1oBeI9Zj8YDq5Rx_9A", "module": "./image-scene/index.ts" },
-        { "id": "picture-overlap", "linkId": "8LdyB15K-BC4IWa6z3awag", "module": "./picture-overlap/index.ts" },
-        { "id": "camera-light", "linkId": "sCq8FTCG9gGjXACbK2cSvg", "module": "./camera-light/index.ts" },
-        { "id": "zoomed-camera", "linkId": "JROaCZJhB2mAeO5bidk6lA", "module": "./zoomed-camera/index.ts" },
-        { "id": "one-frame-streak", "linkId": "_9S2Fdp7azN1aFEjiKu9dQ", "module": "./one-frame-streak/index.ts" },
-        { "id": "counter", "linkId": "wymbgkCqtHxWKZQDW6S1Pw", "module": "./counter/index.ts" },
-        { "id": "embed-clip", "linkId": "xMrBKdKDZ6_pzLI3dWbFRg", "module": "./embed-clip/index.ts" },
-        { "id": "embed-top-band", "linkId": "h8rpebYE-ksRWx3IUJESXQ", "module": "./embed-top-band/index.ts" }
+        {
+          "id": "two-columns",
+          "linkId": "1lLH76ktByqm4_DKZlB2rg",
+          "title": "Two Columns",
+          "music": false,
+          "thumbnail": "two-columns/thumbnail.ts",
+          "chapters": [
+            "two-columns/a-bank-in-two-columns.ts"
+          ]
+        },
+        {
+          "id": "two-columns-short",
+          "linkId": "oT-8xSYaFdUoJt4u5rCDQw",
+          "title": "Two Columns Short",
+          "music": false,
+          "theme": "two-columns-short/theme.ts",
+          "thumbnail": "two-columns-short/thumbnail.ts",
+          "chapters": [
+            "two-columns-short/a-bank-in-two-columns.ts"
+          ]
+        },
+        {
+          "id": "two-columns-draft",
+          "linkId": "yEaQdVvR4cYdhUBW6gerzA",
+          "title": "Two Columns (draft)",
+          "music": false,
+          "thumbnail": "two-columns-draft/thumbnail.ts",
+          "chapters": [
+            "two-columns-draft/a-bank-in-two-columns.ts"
+          ]
+        },
+        {
+          "id": "image-scene",
+          "linkId": "84Ea1oBeI9Zj8YDq5Rx_9A",
+          "title": "Image Scene",
+          "music": false,
+          "thumbnail": "image-scene/thumbnail.ts",
+          "chapters": [
+            "image-scene/pictures-in-a-scene.ts",
+            "image-scene/a-picture-that-zooms.ts"
+          ]
+        },
+        {
+          "id": "picture-overlap",
+          "linkId": "8LdyB15K-BC4IWa6z3awag",
+          "title": "Picture Overlap",
+          "music": false,
+          "thumbnail": "picture-overlap/thumbnail.ts",
+          "chapters": [
+            "picture-overlap/large-pictures-that-overlap.ts"
+          ]
+        },
+        {
+          "id": "camera-light",
+          "linkId": "sCq8FTCG9gGjXACbK2cSvg",
+          "title": "Camera light",
+          "music": false,
+          "thumbnail": "camera-light/thumbnail.ts",
+          "chapters": [
+            "camera-light/light-on-the-parts.ts",
+            "camera-light/focus-on-a-part.ts"
+          ]
+        },
+        {
+          "id": "zoomed-camera",
+          "linkId": "JROaCZJhB2mAeO5bidk6lA",
+          "title": "Zoomed camera",
+          "music": false,
+          "thumbnail": "zoomed-camera/thumbnail.ts",
+          "chapters": [
+            "zoomed-camera/zoomed-camera-on-a-part.ts"
+          ]
+        },
+        {
+          "id": "one-frame-streak",
+          "linkId": "_9S2Fdp7azN1aFEjiKu9dQ",
+          "title": "One Frame Streak",
+          "music": false,
+          "thumbnail": "one-frame-streak/thumbnail.ts",
+          "chapters": [
+            "one-frame-streak/a-cup-shrinks.ts"
+          ]
+        },
+        {
+          "id": "counter",
+          "linkId": "wymbgkCqtHxWKZQDW6S1Pw",
+          "title": "Counter",
+          "music": false,
+          "thumbnail": "counter/thumbnail.ts",
+          "chapters": [
+            "counter/a-number-counts.ts"
+          ]
+        },
+        {
+          "id": "embed-clip",
+          "linkId": "xMrBKdKDZ6_pzLI3dWbFRg",
+          "title": "Embed Clip",
+          "music": false,
+          "thumbnail": "embed-clip/thumbnail.ts",
+          "chapters": [
+            "embed-clip/a-clip-between-says.ts"
+          ]
+        },
+        {
+          "id": "embed-top-band",
+          "linkId": "h8rpebYE-ksRWx3IUJESXQ",
+          "title": "Embed Top Band",
+          "music": false,
+          "thumbnail": "embed-top-band/thumbnail.ts",
+          "chapters": [
+            "embed-top-band/a-high-tone.ts"
+          ]
+        }
       ]
     },
     {
@@ -52,41 +219,136 @@
       "title": "Text and voice",
       "description": "The fonts and the lexicon of a video, and a voice of the speech server.",
       "videos": [
-        { "id": "video-fonts", "linkId": "7JcUp7kjhAyYY2BsqS720w", "module": "./video-fonts/index.ts" },
-        { "id": "video-lexicon", "linkId": "5ryKicJo0Gr72sBlGQFoHA", "module": "./video-lexicon/index.ts" },
-        { "id": "server-voice", "linkId": "tC-xnUxdLlV-5jeF2Pgiug", "module": "./server-voice/index.ts" }
+        {
+          "id": "video-fonts",
+          "linkId": "7JcUp7kjhAyYY2BsqS720w",
+          "title": "Project Fonts",
+          "music": false,
+          "theme": "video-fonts/theme.ts",
+          "thumbnail": "video-fonts/thumbnail.ts",
+          "chapters": [
+            "video-fonts/fonts-on-screen.ts",
+            "video-fonts/every-text.ts"
+          ]
+        },
+        {
+          "id": "video-lexicon",
+          "linkId": "5ryKicJo0Gr72sBlGQFoHA",
+          "title": "The lexicon of aula, read aloud",
+          "music": false,
+          "theme": "video-lexicon/theme.ts",
+          "thumbnail": "video-lexicon/thumbnail.ts",
+          "chapters": [
+            "video-lexicon/one-reading.ts"
+          ]
+        },
+        {
+          "id": "server-voice",
+          "linkId": "tC-xnUxdLlV-5jeF2Pgiug",
+          "title": "Another Voice",
+          "music": false,
+          "theme": "server-voice/theme.ts",
+          "thumbnail": "server-voice/thumbnail.ts",
+          "chapters": [
+            "server-voice/two-voices.ts"
+          ]
+        }
       ]
     },
     {
       "id": "m",
       "title": "The m library",
       "description": "Each area of m in one still that a test compares pixel by pixel.",
-      "videos": [{ "id": "m-gallery", "linkId": "IGRH7MjJpXHHNM2ZQS9AQQ", "module": "./m-gallery/index.ts" }]
+      "videos": [
+        {
+          "id": "m-gallery",
+          "linkId": "IGRH7MjJpXHHNM2ZQS9AQQ",
+          "title": "The m Gallery",
+          "music": false,
+          "thumbnail": "m-gallery/thumbnail.ts",
+          "chapters": [
+            "m-gallery/graphs.ts",
+            "m-gallery/braces.ts",
+            "m-gallery/plots.ts",
+            "m-gallery/text.ts",
+            "m-gallery/fields.ts"
+          ]
+        }
+      ]
     },
     {
       "id": "playlist",
       "title": "Playlist",
       "description": "A playlist of two videos.",
       "videos": [
-        { "id": "start-here", "linkId": "hrrYl46D4PDcpeWopWX09g", "module": "./playlist/start-here/index.ts" },
-        { "id": "next-steps", "linkId": "qiAsnvRjh6_FxKaKuKuRJg", "module": "./playlist/next-steps/index.ts" }
+        {
+          "id": "start-here",
+          "linkId": "hrrYl46D4PDcpeWopWX09g",
+          "title": "Start Here",
+          "music": false,
+          "thumbnail": "playlist/start-here/thumbnail.ts",
+          "chapters": [
+            "playlist/start-here/a-dot-appears.ts"
+          ]
+        },
+        {
+          "id": "next-steps",
+          "linkId": "qiAsnvRjh6_FxKaKuKuRJg",
+          "title": "Next Steps",
+          "music": false,
+          "thumbnail": "playlist/next-steps/thumbnail.ts",
+          "chapters": [
+            "playlist/next-steps/a-dot-moves.ts"
+          ]
+        }
       ]
     },
     {
       "id": "kit-logo",
       "title": "Kit logo",
       "description": "The look of two kits: one video takes it, and one sets its own card.",
-      "theme": "./shared/logo-kit/theme.ts",
+      "theme": "shared/logo-kit/theme.ts",
       "videos": [
-        { "id": "own-logo", "linkId": "FHm-95DIrsOWLDiGbHRBNg", "module": "./kit-logo/own-logo/index.ts" },
-        { "id": "talk", "linkId": "TmtAEJnW9k563_s4uvk8eQ", "module": "./kit-logo/talk/index.ts" }
+        {
+          "id": "own-logo",
+          "linkId": "FHm-95DIrsOWLDiGbHRBNg",
+          "title": "Our Own Logo",
+          "music": false,
+          "theme": "kit-logo/own-logo/theme.ts",
+          "thumbnail": "kit-logo/own-logo/thumbnail.ts",
+          "chapters": [
+            "kit-logo/own-logo/our-logo.ts"
+          ]
+        },
+        {
+          "id": "talk",
+          "linkId": "TmtAEJnW9k563_s4uvk8eQ",
+          "title": "A Kit Logo",
+          "music": false,
+          "thumbnail": "kit-logo/talk/thumbnail.ts",
+          "chapters": [
+            "kit-logo/talk/the-logo.ts"
+          ]
+        }
       ]
     },
     {
       "id": "rules",
       "title": "Rules",
       "description": "A video that turns off a rule of the project theme.",
-      "videos": [{ "id": "rule-off", "linkId": "YqQG-RXZO1yOHG2GwfNqLA", "module": "./rule-off/index.ts" }]
+      "videos": [
+        {
+          "id": "rule-off",
+          "linkId": "YqQG-RXZO1yOHG2GwfNqLA",
+          "title": "Rule off",
+          "music": false,
+          "theme": "rule-off/theme.ts",
+          "thumbnail": "rule-off/thumbnail.ts",
+          "chapters": [
+            "rule-off/one.ts"
+          ]
+        }
+      ]
     }
   ]
 }

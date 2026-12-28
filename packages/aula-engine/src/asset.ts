@@ -108,8 +108,8 @@ export interface AssetPlace {
   /** More places for each error: the project of the title card. */
   related: readonly { label: string; location: Location }[];
   /** The file of the run when no frame of a use is a file of the user (a use in aula's own
-   * code): the chapter file, or the project file for the title card. */
-  fallback: StackFrame | undefined | null;
+   * code): the chapter file, or `aula.json` for the title card. */
+  fallback: Location | undefined | null;
 }
 
 /** The files of aula's own modules: a frame in them is never the line of a use. */
@@ -150,18 +150,18 @@ export function notAsset(use: string, value: unknown): { message: string; hint: 
   };
 }
 
-/** The file of `value` (an asset) that `use` takes at the call `used`: the resolved file, or the
- * error at the line of the call. The engine checks its kind for the use, that it is
+/** The file of `value` (an asset) that `use` takes at the call `used` (none: the fallback of `place`): the resolved file, or
+ * the error at the line of the call. The engine checks its kind for the use, that it is
  * there, and its size, before the read. */
 export function resolveAsset(
   capabilities: Capabilities<RunStorageCapability>,
   place: AssetPlace,
   value: unknown,
-  used: Error,
+  used: Error | null | undefined,
   use: AssetUse,
 ): ResolvedAsset | Diagnostic {
   const { host } = place;
-  const from = frameOf(host, used);
+  const from = used == null ? null : frameOf(host, used);
   const fallback = place.fallback;
   const location: Location | undefined | null =
     from != null

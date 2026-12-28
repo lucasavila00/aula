@@ -21,7 +21,7 @@ export class Problems extends Error {
 export class AulaError extends Error {
   readonly hint: string | undefined | null;
   readonly diagnostic: Diagnostic;
-  /** A define call (`AulaVideo`): a diagnostic with no place of its own is at the caller of
+  /** A define call (`AulaChapter`): a diagnostic with no place of its own is at the caller of
    * this call. */
   readonly call: Error | undefined | null;
   /** A place that a module loader finds (the line of an import), with its file as the stack

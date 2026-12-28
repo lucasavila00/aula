@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
 import { estimateNarration } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -41,15 +41,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
       show`a deposits block slides in``25%`(() => {}),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Banks`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Banks", theme, chapters: [chapter] });
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
@@ -83,15 +75,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     ambientMotion: "off",
     timeline: () => [paragraph({}, {}), say`A bank owns loans.`, show`the sheet appears``25%`(() => {})],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Banks`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Banks", theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   for (const [language, frames] of [

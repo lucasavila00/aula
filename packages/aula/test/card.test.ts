@@ -2,22 +2,11 @@
 // is on the stage when the first move starts.
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "../src/index.ts";
 import { estimateNarration, readScene } from "aula-engine";
 
 import { LAYER } from "./scene.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -44,22 +33,18 @@ test("the card fades out before the first word, and a logo in screen space stays
       }),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Card`,
-      theme: {
-        picture: {
-          card: (s, heading) => {
-            s.addFixedInFrameMobjects(m.Dot().toCorner(m.DR));
-            m.card(s, heading);
-          },
+  const project = await resolvedVideo({
+    title: "Card",
+    theme: {
+      picture: {
+        card: (s, heading) => {
+          s.addFixedInFrameMobjects(m.Dot().toCorner(m.DR));
+          m.card(s, heading);
         },
       },
-      chapters: [lazy(chapter)],
-    }),
-  );
+    },
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, {}).value;
   if (read == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, project, [read], 1);
