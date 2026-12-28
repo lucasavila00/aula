@@ -1,4 +1,4 @@
-// The pages of the list: the page of all videos of a library (its title, its description, a
+// The pages of the list: the page of the project (its title, its description, a
 // "Play the first video" button, and one row for each playlist) and the page of a playlist (its title,
 // its description and "Play", then the numbered list of its videos). They
 // are routes of the app, as the article is: the player is hidden there (`main` has `data-view="list"`),
@@ -97,7 +97,7 @@ function useSettles(shell: Pick<Shell, "splash">): (element: HTMLElement | null 
 /** The column of a page of the list. */
 const COLUMN = `${LIST} ${PAGE_PART}`;
 
-/** The page of all videos of a library. */
+/** The page of the project. */
 function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listing: Listing }) {
   const settles = useSettles(shell);
   const router = useRouter();
@@ -137,24 +137,16 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
   );
 }
 
-/** The page of a playlist: the link up to all videos (none when the root is the playlist), its title,
+/** The page of a playlist: the link up to all videos, its title,
  * its counts, its description and "Play", then the numbered list of its videos. */
-function PageOfPlaylist({
-  shell,
-  listing,
-  playlist,
-}: {
-  shell: Pick<Shell, ListPageShell>;
-  listing: Listing;
-  playlist: SiteListPlaylist;
-}) {
+function PageOfPlaylist({ shell, playlist }: { shell: Pick<Shell, ListPageShell>; playlist: SiteListPlaylist }) {
   const settles = useSettles(shell);
   const router = useRouter();
   const href = (video: string): string => router.buildLocation({ to: "/$video/", params: { video } }).href;
   return (
     <div ref={settles} className={`playlist-page ${COLUMN}`}>
       <PlaylistPage
-        up={listing.root === "library" ? <RouterUpLink to="/">{shell.strings.library.allVideos}</RouterUpLink> : null}
+        up={<RouterUpLink to="/">{shell.strings.library.allVideos}</RouterUpLink>}
         title={playlist.title}
         description={playlist.description}
         videos={playlist.videos.map((video) => playlistVideo(video, href))}
@@ -183,6 +175,6 @@ export function ListPage({
   return shown.kind === "landing" ? (
     <Landing shell={shell} listing={listing} />
   ) : (
-    <PageOfPlaylist key={shown.playlist.id} shell={shell} listing={listing} playlist={shown.playlist} />
+    <PageOfPlaylist key={shown.playlist.id} shell={shell} playlist={shown.playlist} />
   );
 }

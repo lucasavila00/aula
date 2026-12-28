@@ -36,10 +36,10 @@ const listingOf = ({ videos }: PageStart): Listing => {
   const { id, title } = video;
   const listed = { id, title, description: null };
   return {
-    root: "video",
     title,
     description: null,
     playlists: [{ ...listed, videos: [{ ...listed, chapters: 0, thumbnail: "" }] }],
+    pages: false,
   };
 };
 
@@ -70,8 +70,8 @@ export function siteFiles(
   return {
     ...files,
     listing: async () => {
-      const { root, title, description, playlists } = await getSite();
-      return { root, title, description, playlists };
+      const { title, description, playlists } = await getSite();
+      return { title, description, playlists, pages: true };
     },
     music:
       start.live == null

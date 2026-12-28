@@ -7,7 +7,7 @@ use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open
 use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
-use aula_site::link_id::link_id;
+use aula_site::link_id;
 use sqlx::{PgConnection, Result};
 
 use crate::drafts::{By, Copied, person_with};
@@ -206,11 +206,10 @@ pub async fn take_link_ids(
     let taken = taken.fetch_all(&mut *database).await?;
     let mut errors = Vec::new();
     for video in site.videos.iter().filter(|video| taken.contains(&video.link_id)) {
-        let new = link_id(random_bytes()?);
         errors.push(Finding {
             video: Some(video.id.clone()),
             message: "another project of the organization has the linkId of this video".to_owned(),
-            fix: Some(format!("write this line in its AulaVideo: linkId: \"{new}\",")),
+            fix: Some(link_id::fix(&video.id, random_bytes()?)),
             rule: Some("link-id-taken".to_owned()),
             ..Finding::default()
         });

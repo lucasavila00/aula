@@ -117,7 +117,6 @@ const projectOf = async (
   await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "loops",
       music: false,
       title: say`Loops`,
       theme: { picture: { card: card ?? (() => undefined) } },
@@ -635,7 +634,6 @@ test("aula check reads the texts, the regions and the arrows of a loop at the st
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "facts",
       music: false,
       title: say`Facts`,
       theme: { rules: { facts } },

@@ -3,16 +3,16 @@
 
 import { videoRun } from "@beff/aula";
 import { memoryStorage } from "aula-engine";
-import type { DeclaredProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/site";
 
 import { projectSteps, type Steps } from "../steps.ts";
 import { bagOf } from "./bag.ts";
 import type { IsolateHost } from "./host.ts";
 
-/** Loads the open project, whose `aula.json` declares `declared`: the function that does a step on it. The run stays open
+/** Loads the videos of the command, those of `project`: the function that does a step on it. The run stays open
  * until the end of the isolate. */
-export async function serve(declared: DeclaredProject, host: IsolateHost): Promise<Steps> {
+export async function serve(project: RunProject, host: IsolateHost): Promise<Steps> {
   const capabilities = bagOf(host, memoryStorage());
   await videoRun(capabilities);
-  return await projectSteps(capabilities, declared);
+  return await projectSteps(capabilities, project);
 }

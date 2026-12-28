@@ -3807,7 +3807,7 @@ const TITLE_ID = "title";
 
 /** Throws `id-invalid` at the define call `call` when `id` is not lowercase letters and digits,
  * in words joined by one `-`. */
-export function checkId(name: string, id: unknown, call: Error): void {
+function checkId(name: string, id: unknown, call: Error): void {
   if (typeof id === "string" && ID_SLUG.test(id)) return;
   throw new AulaError(
     {

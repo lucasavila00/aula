@@ -99,7 +99,6 @@ async function project(make: () => Mobject, fonts: readonly FontFile[], projectT
   return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "fonts",
       music: false,
       title: say`Fonts`,
       theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },

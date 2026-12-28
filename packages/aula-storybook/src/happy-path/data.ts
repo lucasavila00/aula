@@ -330,7 +330,6 @@ const row: Row = {
   name: PROJECT_NAME,
   archived: null,
   openDrafts: OPEN_DRAFTS,
-  kind: "library",
   playlists: playlistsOf(ADDRESS, EXPLAINERS),
 };
 const projects: readonly Row[] = [
@@ -341,7 +340,6 @@ const projects: readonly Row[] = [
     name: "Team onboarding",
     archived: null,
     openDrafts: 0,
-    kind: "library",
     playlists: playlistsOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
@@ -351,7 +349,6 @@ const projects: readonly Row[] = [
     name: "Product launch",
     archived: null,
     openDrafts: 2,
-    kind: "playlist",
     playlists: [],
   },
 ];
@@ -365,14 +362,12 @@ export const noProject: VideosProps = { ...home, projects: [] };
 export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0, 0),
   connector,
-  kind: "playlist",
   playlists: [],
 };
 export const settings: ProjectSettingsProps = { ...projectTab, app: `${APP}/acme` };
 export const project: ProjectProps = {
   ...projectTab,
   connector,
-  kind: row.kind,
   playlists: row.playlists,
 };
 

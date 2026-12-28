@@ -11,7 +11,6 @@ test("music is false or a seed", async () => {
   expect(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "off",
       title: say`Off`,
       music: false,
       chapters: [],
@@ -20,7 +19,6 @@ test("music is false or a seed", async () => {
   expect(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "on",
       title: say`On`,
       music: { seed: "my-video" },
       chapters: [],
@@ -32,7 +30,6 @@ test("music is false or a seed", async () => {
   expect(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "on",
       title: say`On`,
       music: { seed },
       chapters: [],
@@ -46,7 +43,6 @@ test("a project with no music field is an error", async () => {
     // @ts-expect-error The music field is required.
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "no-music",
       title: say`No music`,
       chapters: [],
     }),
@@ -112,7 +108,6 @@ test("an empty seed is an error", async () => {
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "blank-seed",
       title: say`Blank seed`,
       music: { seed: "   " },
       chapters: [],

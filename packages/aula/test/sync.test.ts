@@ -67,7 +67,6 @@ async function draw(timeline: () => TimelineItem[]) {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sync",
       music: false,
       title: say`Sync`,
       theme: { ...theme, rules: { clock } },
@@ -171,7 +170,6 @@ async function readTimeline(timeline: () => TimelineItem[]) {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sync",
       music: false,
       title: say`Sync`,
       theme,
@@ -258,7 +256,6 @@ async function first(move: (s: m.Scene) => void): Promise<string | null | undefi
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sync",
       music: false,
       title: say`Sync`,
       theme,
@@ -315,7 +312,6 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sync",
       music: false,
       title: say`Sync`,
       theme,

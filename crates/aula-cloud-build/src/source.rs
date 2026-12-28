@@ -99,8 +99,8 @@ struct Cli {
 pub fn check(app: &Url, project: &Path) -> Result<(), BuildFailure> {
     const FILE: &str = "aula.json";
     let text = needed(project, FILE).map_err(BuildFailure::failed)?;
-    let config = aula_json::read(FILE, Some(&text)).map_err(|problem| {
-        BuildFailure::check(vec![Finding { file: Some(FILE.to_owned()), ..problem.into() }])
+    let config = aula_json::read(FILE, Some(&text)).map_err(|problems| {
+        BuildFailure::check(problems.into_iter().map(Finding::from).collect())
     })?;
     if config.cloud.is_none() {
         let app = app.origin().ascii_serialization();

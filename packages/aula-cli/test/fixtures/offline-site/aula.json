@@ -1,5 +1,14 @@
 {
-  "entry": "./index.ts",
+  "language": "en",
   "theme": "./project-theme.ts",
-  "language": "en"
+  "title": "Offline",
+  "playlists": [
+    {
+      "id": "offline",
+      "title": "Offline",
+      "videos": [
+        { "id": "offline-site", "module": "./index.ts" }
+      ]
+    }
+  ]
 }

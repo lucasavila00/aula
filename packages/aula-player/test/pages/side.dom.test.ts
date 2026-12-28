@@ -28,11 +28,11 @@ const MARKDOWN = "# Intro\n\n## 1. A dot appears\n\nA dot appears.\n\nIt moves.\
 
 const VIDEOS: SiteListVideo[] = [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })];
 
-/** A root playlist "Course" with the two videos. */
+/** A site of one playlist "Course" with the two videos. */
 const COURSE = playlistListing("Course", VIDEOS);
 
-/** A root video: intro alone. */
-const ROOT_VIDEO: Listing = { ...playlistListing("Intro", [VIDEOS[0] ?? video("intro", "Intro")]), root: "video" };
+/** The list of the page of a host: intro alone. */
+const ROOT_VIDEO: Listing = { ...playlistListing("Intro", [VIDEOS[0] ?? video("intro", "Intro")]), pages: false };
 
 /** The page at the article of intro, with the list of videos, intro chosen and loaded (its
  * timeline and its paragraphs, as the build gives them). */
@@ -211,8 +211,8 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   ]);
 });
 
-test("a root video, the page of a video on aula-cloud, has no way out of its folder in each of its views", async () => {
-  const only: Listing = { ...playlistListing("Intro", [video("intro", "Intro")]), root: "video" };
+test("the page of a video on aula-cloud has no way out of its folder in each of its views", async () => {
+  const only: Listing = { ...playlistListing("Intro", [video("intro", "Intro")]), pages: false };
   for (const path of ["intro/", "intro/article/", "intro/slides/"]) {
     open?.root.unmount();
     open = await openPage(path, { intro: LOADED }, undefined, [], "en");

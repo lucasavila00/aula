@@ -77,12 +77,9 @@ const ENDINGS: Readonly<Partial<Record<Intl.LDMLPluralRule, string>>> = { one: "
 /** A place as `1st`, `2nd`, `3rd`, `4th`. */
 export const ordinal = (place: number): string => `${String(place)}${ENDINGS[ORDINALS.select(place)] ?? "th"}`;
 
-/** What a project says under its name: "2 playlists · 4 videos", or "1 video" for a project of one
- * video, which has no playlist. */
-export const countLine = (playlists: number | null | undefined, videos: number): string =>
-  [...(playlists == null ? [] : [plural(playlists, "playlist", "playlists")]), plural(videos, "video", "videos")].join(
-    " · ",
-  );
+/** What a project says under its name: "2 playlists · 4 videos". */
+export const countLine = (playlists: number, videos: number): string =>
+  `${plural(playlists, "playlist", "playlists")} · ${plural(videos, "video", "videos")}`;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

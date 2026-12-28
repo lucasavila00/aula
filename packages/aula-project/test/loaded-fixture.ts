@@ -17,9 +17,19 @@ import {
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { DeclaredProject } from "aula-engine/site";
-import { entryVideos } from "../src/loaded-project.ts";
-import { diskHost, ROOT } from "./disk-host.ts";
+import type { RunProject } from "aula-engine/site";
+import { projectVideos } from "../src/loaded-project.ts";
+import { diskHost } from "./disk-host.ts";
+
+/** What the tests read of an `aula.json`. */
+interface AulaJson {
+  readonly language: NarrationLanguage;
+  readonly theme: string;
+  readonly playlists: readonly {
+    readonly theme?: string | null | undefined;
+    readonly videos: readonly { readonly id: string; readonly module: string }[];
+  }[];
+}
 
 type LoadCapabilities = Capabilities<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>;
 
@@ -43,33 +53,29 @@ export async function loadFixtures(
   videoId?: string | null | undefined,
 ): Promise<{ videos: ResolvedVideo[]; host: Host }> {
   const project = path.resolve(folder);
-  const json: { entry: string; theme: string; language: NarrationLanguage } = JSON.parse(
-    await fs.readFile(path.join(project, "aula.json"), "utf8"),
-  );
-  const rel = (at: string): string => path.relative(ROOT, path.resolve(project, at)).split(path.sep).join("/");
-  const declared: DeclaredProject = {
-    ...json,
+  const json: AulaJson = JSON.parse(await fs.readFile(path.join(project, "aula.json"), "utf8"));
+  const run: RunProject = {
+    language: json.language,
     warningsAreErrors: false,
-    cloud: null,
-    folder: project,
-    treeRoot: ROOT,
-    file: rel("aula.json"),
-    entryPath: rel(json.entry),
-    themePath: rel(json.theme),
-    entryName: rel(json.entry),
+    theme: json.theme,
+    videos: json.playlists.flatMap(({ theme, videos }) =>
+      videos
+        .filter(({ id }) => videoId == null || id === videoId)
+        .map(({ id, module }) => ({ id, module, playlistTheme: theme })),
+    ),
   };
   const load = async (): Promise<unknown> => {
-    const [entry, theme] = await Promise.all(
-      [json.entry, json.theme].map(
-        (at): Promise<{ readonly default: unknown }> => import(pathToFileURL(path.join(project, at)).href),
-      ),
-    );
-    return { default: entry?.default, __aulaTheme: theme?.default };
+    const themes = run.videos.flatMap(({ playlistTheme }) => (playlistTheme == null ? [] : [playlistTheme]));
+    const paths = new Set([run.theme, ...themes, ...run.videos.map(({ module }) => module)]);
+    const modules = [...paths].map(async (at): Promise<[string, unknown]> => [
+      at,
+      await import(pathToFileURL(path.join(project, at)).href),
+    ]);
+    return { default: Object.fromEntries(await Promise.all(modules)) };
   };
   const host = diskHost(capabilities);
   await using _run = await videoRun(capabilities);
-  const loaded = await entryVideos(capabilities, declared, host, load);
+  const loaded = await projectVideos(capabilities, run, host, load);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  const videos = loaded.right.videos.filter((each) => videoId == null || each.id === videoId);
-  return { videos: await Promise.all(videos.map((video) => resolveChapters(video))), host };
+  return { videos: await Promise.all(loaded.right.map((video) => resolveChapters(video))), host };
 }

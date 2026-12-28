@@ -1127,7 +1127,7 @@ export class Page implements View {
   /** What the site lists (null: it failed): the pages of the list show it, and a click on a video there
    * calls `onViewerChoice` with its name (`choose`). */
   videos(listing: Listing | null | undefined): void {
-    this.publish({ listing: listing ?? { root: "playlist", title: "", description: null, playlists: [] } });
+    this.publish({ listing: listing ?? { title: "", description: null, playlists: [], pages: false } });
   }
 
   /** Shows the video `name` as the chosen one: the controls work, and the title block names it. */

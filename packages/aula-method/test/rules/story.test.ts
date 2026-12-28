@@ -48,7 +48,6 @@ const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promis
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sparse",
       music: false,
       title: say`Sparse`,
       theme,

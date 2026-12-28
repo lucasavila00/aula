@@ -4,7 +4,7 @@ import type { Host } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { playlistChecks } from "../src/playlist-checks.ts";
-import { resolvedVideo } from "@beff/aula/test";
+import { EN, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** A host that puts each project at line 1 of `index.ts`. */
@@ -33,12 +33,12 @@ const video = (id: string, title: SayTimelineItem, music: false | { seed: string
   resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id,
       title,
       music,
       chapters: [],
       theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-playlist": rule } }) },
     }),
+    { ...EN, id },
   );
 
 test("the playlist hook of each rule runs one time with the facts of every video", async () => {

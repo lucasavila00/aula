@@ -4,11 +4,10 @@
 //! | The import of | What `tsc` gets |
 //! | --- | --- |
 //! | A lazy part that no code loaded | `PART`, a small declaration |
-//! | The module of a video that the command does not use | No file: what comes from it is `any` |
 //! | Another file of the project | The file that the loader finds |
 //! | A package | The types that its `package.json` names, or else the file that the loader finds |
 //!
-//! It gets a file for each import when a file of the command imports it with a statement, also with `import type`.
+//! The entry imports only the videos of the command. `tsc` gets a file for each import when a file of the command imports it with a statement, also with `import type`.
 //!
 //! The `tsc` of a project stays open, and all runs of the project use it (`Open`). It keeps only the files that do not
 //! change (`Base`). Each question makes its own program, and reads each file of the project again for that. So a run sees
@@ -25,7 +24,7 @@ use std::sync::{Arc, PoisonError};
 use std::{fs, iter};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_site::modules::{TypesVideos, folder_of, in_folder, in_package};
+use aula_site::modules::{folder_of, in_folder, in_package};
 use aula_site::project::ENTRY;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -121,14 +120,6 @@ struct Source {
     /// Its path from the root of the tree.
     name: String,
     node: Arc<Node>,
-}
-
-/// What a check looks for: the errors of the entry and of all the lazy parts that loaded, without those that an earlier
-/// question had.
-pub struct Question {
-    /// The lazy parts that load now.
-    pub parts: Vec<String>,
-    pub videos: TypesVideos,
 }
 
 /// The check of a project.
@@ -235,9 +226,9 @@ impl Check {
         Ok(base)
     }
 
-    /// The errors of `question`. None when the types are correct.
-    pub fn errors(&mut self, question: Question) -> Result<Vec<Diagnostic>, String> {
-        let Question { parts, videos: TypesVideos { used, unused } } = question;
+    /// The errors of the entry and of all the lazy parts that loaded, without those that an earlier call gave. `parts` are the
+    /// lazy parts that load now. None when the types are correct.
+    pub fn errors(&mut self, parts: Vec<String>) -> Result<Vec<Diagnostic>, String> {
         let parts: HashSet<String> = parts.into_iter().collect();
         self.parts.extend(parts.iter().cloned());
         let project = Arc::clone(&self.project);
@@ -248,11 +239,10 @@ impl Check {
             let follows = matches!(how, How::Import | How::Types | How::TypeName);
             if follows && !in_package(from) { self.target(one) } else { None }
         };
-        let used: Vec<String> = self.parts.iter().cloned().chain(used).collect();
-        let unused: HashSet<String> = unused.into_iter().collect();
-        let files = graph.of_command(used.clone(), &unused, next);
+        let roots = || self.parts.iter().cloned().chain([ENTRY.to_owned()]);
+        let files = graph.walk(roots(), next);
         // The errors of a file count when a statement imports it, and not only the name of a type (`import("…").Name`).
-        let counted = graph.walk(used.into_iter().chain([ENTRY.to_owned()]), |from, one| {
+        let counted = graph.walk(roots(), |from, one| {
             next(from, one).filter(|to| one.written.how != How::TypeName && files.contains(to))
         });
         let own = files.iter().filter(|name| !in_package(name) && is_code(name));

@@ -27,19 +27,20 @@ const playlist = (id: string, videos: SiteListVideo[]): SiteListPlaylist => ({
   videos,
 });
 const SITE = "The site";
-const listing = (root: Listing["root"], ...all: SiteListPlaylist[]): Listing => ({
-  root,
+const listing = (...all: SiteListPlaylist[]): Listing => ({
   title: SITE,
   description: null,
   playlists: all,
+  pages: true,
 });
-/** A root playlist of two videos. */
-const TWO = listing("playlist", playlist("s", [video("a"), video("b")]));
-/** A root video. */
-const ONE = listing("video", playlist("a", [video("a")]));
-/** A library of two playlists: `s` (`a`, `b`) and `t` (`d`). */
-const LIBRARY = listing("library", playlist("s", [video("a"), video("b")]), playlist("t", [video("d")]));
-const EMPTY = listing("playlist");
+/** A site of one playlist with two videos. */
+const TWO = listing(playlist("s", [video("a"), video("b")]));
+/** The list of the page of a host. */
+const ONE: Listing = { ...listing(playlist("a", [video("a")])), pages: false };
+/** A site of two playlists: `s` (`a`, `b`) and `t` (`d`). */
+const LIBRARY = listing(playlist("s", [video("a"), video("b")]), playlist("t", [video("d")]));
+/** The list of a page with no files. */
+const EMPTY: Listing = { ...listing(), pages: false };
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
@@ -63,7 +64,7 @@ const open = (state: ProjectState): Open => {
   return state;
 };
 
-/** The module's files, listed as a library, and `b` chosen by a click on the landing page. */
+/** The module's files, listed, and `b` chosen by a click on the landing page. */
 const chosenB = (): Open => open(run(startProject(null, "video"), listed(LIBRARY, SITE), { type: "chose", name: "b" }));
 
 /** One state of each kind of list and choice, and the crashed state. */
@@ -189,7 +190,9 @@ describe("the title of the page", () => {
     expect(title(run(startProject("b", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The b");
     expect(title(run(startProject(null, "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
     expect(title(run(startProject("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t playlist");
-    expect(title(run(startProject(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe("The s playlist");
+    expect(title(run(startProject(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe(SITE);
+    // The page of a host has no other page: its playlist has the id of its video.
+    expect(title(run(startProject("a", "video"), listed(ONE, SITE)), EN_LABELS)).toBe("The a");
     // A URL of no video in the list: the site's title.
     expect(title(run(startProject("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
   });

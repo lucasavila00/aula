@@ -47,7 +47,6 @@ test("the card fades out before the first word, and a logo in screen space stays
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "card",
       music: false,
       title: say`Card`,
       theme: {

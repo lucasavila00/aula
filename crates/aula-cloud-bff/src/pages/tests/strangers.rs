@@ -383,8 +383,7 @@ impl Install {
         let videos = if bonds { vec![of_bonds, of_loans] } else { vec![of_loans] };
         let site = self
             .edits_site(commit, |site| {
-                site.site.playlists[0].videos =
-                    videos.iter().map(|video| video.id.clone()).collect();
+                site.playlists[0].videos = videos.iter().map(|video| video.id.clone()).collect();
                 site.videos = videos;
             })
             .await;
@@ -970,7 +969,8 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!(component, "ListedProject");
     let playlists = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
     let head = json!({ "title": "finance", "description": "On money." });
-    let data = json!({ "org": "acme", "address": "finance", "name": "finance", "kind": "playlist", "playlists": playlists });
+    let data =
+        json!({ "org": "acme", "address": "finance", "name": "finance", "playlists": playlists });
     assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));
     let (component, props) = install.page_of("none", playlist).await;
     assert_eq!(component, "ListedPlaylist");

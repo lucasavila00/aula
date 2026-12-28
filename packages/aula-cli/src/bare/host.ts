@@ -6,7 +6,7 @@ import type { CoreModule, Highlight } from "aula-engine";
 
 /** The open project. A path is from the root of the tree, which has the folder of the project. */
 interface Project {
-  /** Imports the entry: the exports of the entry module and of the theme module of `aula.json` (`entryVideos`). An import
+  /** Imports the entry: the exports of the modules of `RunProject`, by their path (`projectVideos`). An import
    * reads its file: a module that nothing imports is never read. */
   readonly load: () => Promise<unknown>;
   /** The name of a file in the messages, or null for a file of aula. */

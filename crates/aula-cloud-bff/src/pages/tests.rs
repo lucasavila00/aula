@@ -362,7 +362,7 @@ impl Install {
         let of_site: Vec<_> = of_site.collect();
         let text = json!({ "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters });
         let site = json!({
-            "project": project.key(), "aula": "1.9.0", "root": "playlist", "playlists": [
+            "project": project.key(), "aula": "1.9.0", "playlists": [
                 { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
                 { "id": "empty", "title": "Empty", "description": null, "videos": [] },
             ],

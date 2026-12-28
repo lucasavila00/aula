@@ -11,7 +11,6 @@ import type { TextErrors } from "../../../aula-cloud-client/src/generated/contra
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  videoAlone,
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
@@ -140,8 +139,6 @@ export const ShareOpenPublic: Story = { ...ShareOpen, args: videoOfPublic };
 export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
 /** The playlist has only this video: the bar has no place. */
 export const OneInPlaylist: Story = { args: videoOneInPlaylist, play: paintPlayer };
-/** A project of one video has no playlist: the bar has only the project. */
-export const OneVideo: Story = { args: videoAlone, play: paintPlayer };
 
 export const Wide: Story = {
   args: videoTypical,

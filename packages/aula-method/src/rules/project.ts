@@ -104,13 +104,12 @@ function videoOf(videos: readonly Video[], path: string): Video | null | undefin
     .toSorted((a, b) => depth(b) - depth(a))[0];
 }
 
-/** `project-layout`: a module is not at its place. A project of one video has no layout. */
+/** `project-layout`: a module is not at its place. */
 export const projectLayout: Rule<NoOptions> = {
-  summary: "A module of a playlist or a library is not in the folder of its video or in `shared/`.",
+  summary: "A module is not in the folder of its video or in `shared/`.",
   options: {},
   create: () => ({
-    project({ singleVideo, entry, theme, modules, videos }, report) {
-      if (singleVideo) return;
+    project({ themes, modules, videos }, report) {
       for (const { id, module, chapters } of videos) {
         if (!`/${module.path}`.endsWith(`/${id}/index.ts`)) {
           report({
@@ -131,10 +130,10 @@ export const projectLayout: Rule<NoOptions> = {
         }
       }
       for (const { path, place } of modules) {
-        if (path === entry || path === theme || isShared(path) || videoOf(videos, path) != null) continue;
+        if (themes.includes(path) || isShared(path) || videoOf(videos, path) != null) continue;
         report({
           message: `the module ${path} is not in a video folder or shared/`,
-          hint: "move it into shared/ or the folder of a video, or make it the entry or the theme",
+          hint: "move it into shared/ or the folder of a video, or make it a theme of aula.json",
           at: place,
         });
       }
@@ -142,17 +141,16 @@ export const projectLayout: Rule<NoOptions> = {
   }),
 };
 
-/** `project-import`: a module imports a module that it must not use. A project of one video has
- * no layout. */
+/** `project-import`: a module imports a module that it must not use. */
 export const projectImport: Rule<NoOptions> = {
   summary: "A module of a video imports another video, or `shared/` or the theme imports a module that is not shared.",
   options: {},
   create: () => ({
-    project({ singleVideo, entry, theme, videos, imports }, report) {
-      if (singleVideo) return;
+    project({ themes, videos, imports }, report) {
       for (const { from, to, place } of imports) {
-        if (from === entry || isShared(to)) continue;
-        const video = from === theme ? undefined : videoOf(videos, from);
+        if (isShared(to)) continue;
+        const isTheme = themes.includes(from);
+        const video = isTheme ? undefined : videoOf(videos, from);
         if (video != null) {
           const folder = folderOf(video.module.path);
           if (folder == null ? !to.includes("/") : to.startsWith(`${folder}/`)) continue;
@@ -162,8 +160,8 @@ export const projectImport: Rule<NoOptions> = {
             hint: `import only files of ${own}, shared/ and packages`,
             at: place,
           });
-        } else if (from === theme || isShared(from)) {
-          const [kind, where] = from === theme ? ["theme", "the theme"] : ["shared", "shared/"];
+        } else if (isTheme || isShared(from)) {
+          const [kind, where] = isTheme ? ["theme", "the theme"] : ["shared", "shared/"];
           report({
             message: `the ${kind} module ${from} imports ${to}, which is not in shared/ or a package`,
             hint: `import only files of shared/ and packages from ${where}`,

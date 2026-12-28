@@ -8,5 +8,8 @@ import type { SiteList } from "./generated/site.ts";
  * `<script id="aula-page" type="application/json">`. `aula build` writes it. */
 export const PAGE_DATA_ID = "aula-page";
 
-/** What a site lists: the kind of its root, its title and description, and its playlists. */
-export type Listing = Pick<SiteList, "root" | "title" | "description" | "playlists">;
+/** What a site lists: its title and description, and its playlists. */
+export type Listing = Pick<SiteList, "title" | "description" | "playlists"> & {
+  /** Whether the site has a page of the project and one of each playlist. The page of a host has only its video. */
+  readonly pages: boolean;
+};

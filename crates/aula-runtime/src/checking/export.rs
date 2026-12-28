@@ -74,9 +74,7 @@ impl Checking {
         command: &Command,
         selected: &mut Selected,
     ) -> Result<(), Failed> {
-        let id = selected.one()?.to_owned();
-        let videos = &mut selected.project.videos;
-        let video = videos.iter_mut().find(|one| one.id == id).expect("it is one of the project");
+        let video = selected.videos.first_mut().expect("an export has one video");
         if let Some(asked) = &command.narrator {
             let language = self.project.declared.json.language;
             if let Some(mut problem) = catalog::voice_problem(asked, language) {
@@ -128,7 +126,7 @@ impl Checking {
                 return Err(Failed::Problems(problems));
             }
             Err(NotSaved::Wrong(checked)) => {
-                let lines = vec![stopped_line(checked.selected.one()?)];
+                let lines = vec![stopped_line(&checked.selected.one()?.id)];
                 return Ok(CheckEnd { lines, ok: false });
             }
             Err(NotSaved::Failed(failed)) => return Err(failed),

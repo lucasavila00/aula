@@ -133,7 +133,7 @@ export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability 
 export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
 export type {
   ChapterDrawn,
-  ListedProject,
+  ListedVideo,
   LoadStep,
   LoadedVideo,
   PreviewDrawn,

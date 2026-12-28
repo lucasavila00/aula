@@ -3,21 +3,6 @@
 use aula_diagnostic::Diagnostic;
 use aula_stage::ChapterText;
 
-/// What a command runs on.
-#[derive(Clone, Debug)]
-pub struct VideoRun {
-    /// The name of the command (`check`, `preview`).
-    pub command: String,
-    /// The entry file of the project, as the messages name it.
-    pub entry: String,
-    /// Whether the project lists a playlist or a library.
-    pub playlist: bool,
-    /// The `--video <id>`.
-    pub only: Option<String>,
-    /// Whether the command needs one video: every command but `check` of whole videos, and `build`.
-    pub one: bool,
-}
-
 /// One target of `check` and `timeline`: a chapter (0 is the title card), and the line of a paragraph in it.
 #[derive(Clone, Debug)]
 pub struct RunTarget {
@@ -52,38 +37,27 @@ fn wrong_argument(message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(message).code("wrong-argument")
 }
 
-/// The ids of the videos of a run, in the order of `videos`, those of the project. With `only`, that video; with `one` and
-/// no `only`, the video of a project that is not a playlist.
+/// The ids of the videos of `command`, in the order of `videos`, those of the project whose `aula.json` is `file`: the one
+/// of `--video <id>` (`only`), or all of them.
 ///
 /// # Errors
 ///
-/// No video has the id `only`, or the command needs one video.
-pub fn run_videos(run: VideoRun, videos: Vec<String>) -> Result<Vec<String>, Diagnostic> {
-    let command = &run.command;
-    let ids = format!("the ids of the videos: {}", videos.join(", "));
-    let wrong = |message: String| Err(wrong_argument(message).hint(ids.as_str()));
-    if let Some(only) = run.only {
-        if !videos.contains(&only) {
-            return wrong(format!("aula {command}: {} has no video {only}", run.entry));
-        }
-        return Ok(vec![only]);
-    }
-    if run.one && run.playlist {
-        // `check` of some chapters takes a playlist of one video.
-        if command != "check" {
-            return wrong(format!(
-                "aula {command} needs one video: {} is a playlist; give --video <id>",
-                run.entry
-            ));
-        }
-        if videos.len() > 1 {
-            return wrong(format!(
-                "aula check needs one video for its chapters: {} is a playlist; give --video <id>",
-                run.entry
-            ));
-        }
-    }
-    Ok(videos)
+/// No video has the id `only`, or the command needs one video (`one`) and `only` is none.
+pub fn run_videos(
+    command: &str,
+    file: &str,
+    videos: Vec<String>,
+    only: Option<&str>,
+    one: bool,
+) -> Result<Vec<String>, Diagnostic> {
+    let hint = format!("the ids of the videos: {}", videos.join(", "));
+    let message = match only {
+        Some(only) if videos.iter().any(|id| id == only) => return Ok(vec![only.to_owned()]),
+        Some(only) => format!("aula {command}: {file} has no video {only}"),
+        None if one => format!("aula {command} needs one video of {file}: give --video <id>"),
+        None => return Ok(videos),
+    };
+    Err(wrong_argument(message).hint(hint))
 }
 
 /// The target of `preview` that draws the thumbnail of the video: `<out>/thumbnail.png`.

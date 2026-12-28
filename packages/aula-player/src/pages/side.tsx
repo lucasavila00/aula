@@ -534,18 +534,15 @@ function ClipError({ shell }: { shell: Pick<Shell, "side"> }) {
   );
 }
 
-/** The playlist of the video `id`, as a link to its page: to the root of the site when that is the
- * page of the playlist. The video of a root has none. */
+/** The playlist of the video `id`, as a link to its page. The page of a host has none. */
 function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | undefined }) {
   const listing = useSelector(shell.side, (side) => side.listing);
   const shown = listing == null ? null : shownAt(listing, id);
-  if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
-  return listing.root === "library" ? (
+  if (listing?.pages !== true || shown?.kind !== "video") return null;
+  return (
     <RouterUpLink to="/$video/" params={{ video: shown.playlist.id }}>
       {shown.playlist.title}
     </RouterUpLink>
-  ) : (
-    <RouterUpLink to="/">{shown.playlist.title}</RouterUpLink>
   );
 }
 

@@ -4,7 +4,7 @@
 //! The name of a file is the SHA-256 of its bytes, so a file never changes. The rows and the other files name it. The git +
 //! build server writes them, and the frontend server reads them.
 
-use aula_contract::{BuildPlaylist, BuildSite, ChangeState, FILES, Finding, SiteVideo};
+use aula_contract::{BuildPlaylist, ChangeState, FILES, Finding, SiteVideo};
 use aula_diagnostic::plural;
 use serde::{Deserialize, Serialize};
 
@@ -63,9 +63,11 @@ pub struct SiteFile {
     pub project: String,
     /// The version of aula that made it, and so of the player of its videos.
     pub aula: String,
-    /// `root` and `playlists`.
-    #[serde(flatten)]
-    pub site: BuildSite,
+    /// The description of the project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Each playlist, in order.
+    pub playlists: Vec<BuildPlaylist>,
     /// Its videos, in order. It has one or more.
     pub videos: Vec<SiteVideo>,
 }
@@ -86,11 +88,9 @@ impl SiteFile {
         playlist.videos.iter().filter_map(|id| self.video(id)).collect()
     }
 
-    /// Each playlist that has a video, with its videos, in order.
+    /// Each playlist with its videos, in order.
     pub fn playlists(&self) -> impl Iterator<Item = (&BuildPlaylist, Vec<&SiteVideo>)> {
-        let playlists =
-            self.site.playlists.iter().map(|playlist| (playlist, self.videos_of(playlist)));
-        playlists.filter(|(_, videos)| !videos.is_empty())
+        self.playlists.iter().map(|playlist| (playlist, self.videos_of(playlist)))
     }
 
     /// What this site changes from the site `base`: each of its videos, in order, then the removed ones. No base: each video

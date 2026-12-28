@@ -55,7 +55,6 @@ async function written(chapter: AulaChapter, title: Parameters<typeof AulaVideo>
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "video",
       music: false,
       title,
       theme,
@@ -112,7 +111,6 @@ test("the title card and the chapter card draw the written text", async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "video",
       music: false,
       title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
       theme: m.mergeTheme(theme, { picture: { card } }),

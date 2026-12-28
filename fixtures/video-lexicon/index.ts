@@ -1,8 +1,6 @@
 import { AulaVideo, pronounce, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "video-lexicon",
-  linkId: "5ryKicJo0Gr72sBlGQFoHA",
   music: false,
   title: say`The lexicon of aula, ${pronounce("read", { say: "red" })} aloud`,
   theme: {

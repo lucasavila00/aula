@@ -107,7 +107,7 @@ impl Checking {
             _ => String::new(),
         };
         let not_live =
-            selected.videos().filter_map(|video| catalog::not_live(video.voices(), &more));
+            selected.videos.iter().filter_map(|video| catalog::not_live(video.voices(), &more));
         let not_live: Vec<_> = not_live.collect();
         if not_live.is_empty() { Ok(()) } else { Err(NotSaved::Refused(not_live)) }
     }
@@ -120,18 +120,15 @@ impl Checking {
         folder: impl AsyncFn() -> Result<Folder, Failed>,
     ) -> Result<(ProjectChecked, Vec<SavedVideo>), NotSaved> {
         let server = self.speech_server(command).await?;
-        let only = command.video.as_deref();
-        let export = command.name == CommandName::Export;
-        let name = if export { command.name } else { CommandName::Check };
-        let mut selected = self.select(name, only, export).await.map_err(refused)?;
-        if export {
+        let mut selected = self.select().await.map_err(refused)?;
+        if command.name == CommandName::Export {
             self.one_voice(command, &mut selected).map_err(refused)?;
         }
         let prebuilt = command.prebuilt || command.name != CommandName::Build;
         if command.name != CommandName::BuildCloud && prebuilt && server.is_none() {
             self.all_live(command, &selected)?;
         }
-        let videos: Vec<_> = selected.videos().cloned().collect();
+        let videos = selected.videos.clone();
         let chapters = videos.iter().map(|video| {
             (video.chapters as usize + 1) * if prebuilt { video.voices().len() } else { 1 }
         });

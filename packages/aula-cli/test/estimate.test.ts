@@ -44,7 +44,6 @@ test("the estimated narration pauses after each cue as the narration does", asyn
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "banks",
       music: false,
       title: say`Banks`,
       theme,
@@ -87,7 +86,6 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "banks",
       music: false,
       title: say`Banks`,
       theme,
