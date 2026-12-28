@@ -40,7 +40,6 @@ test("shuffle gives the same order in each run of a chapter", async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "shuffle",
       music: false,
       title: say`Shuffle`,
       theme,

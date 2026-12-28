@@ -4,7 +4,6 @@ import { missingGlyph } from "../shared/missing-glyph.ts";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "notes",
   music: false,
   title: say`Notes on Vello`,
   theme: {

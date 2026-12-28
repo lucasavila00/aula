@@ -1,5 +1,5 @@
-// What a site lists (`Listing` of aula-engine), for the tests: a video, a playlist, and a site whose
-// root is one playlist (the shape of a project that exports an `AulaPlaylist`) or a library of playlists.
+// What a site lists (`Listing` of aula-engine), for the tests: a video, a playlist, and a site of one
+// playlist or of more.
 
 import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 
@@ -30,18 +30,18 @@ export const playlistOf = (
   videos,
 });
 
-/** A site whose root is one playlist titled `title` (its id `course`), with `videos`. */
+/** A site of one playlist, both titled `title` (the id of the playlist is `course`), with `videos`. */
 export const playlistListing = (title: string, videos: SiteListVideo[]): Listing => ({
-  root: "playlist",
   title,
   description: null,
   playlists: [playlistOf("course", title, videos)],
+  pages: true,
 });
 
-/** A site whose root is a library titled `title`, with `all` its playlists. */
+/** A site titled `title`, with `all` its playlists. */
 export const library = (title: string, all: SiteListPlaylist[], description?: string | null | undefined): Listing => ({
-  root: "library",
   title,
   description,
   playlists: all,
+  pages: true,
 });

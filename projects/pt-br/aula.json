@@ -1,6 +1,14 @@
 {
-  "entry": "./index.ts",
-  "theme": "./theme.ts",
   "language": "pt-BR",
+  "theme": "./theme.ts",
+  "title": "Vídeos do aula",
+  "description": "Como o aula faz um vídeo narrado a partir de um pedido: as fontes, o plano, os objetos, o roteiro e a animação.",
+  "playlists": [
+    {
+      "id": "aula-videos-pt-br",
+      "title": "Como o aula funciona",
+      "videos": [{ "id": "from-request-to-video", "module": "./from-request-to-video/index.ts" }]
+    }
+  ],
   "warningsAreErrors": true
 }

@@ -5,8 +5,6 @@ import serifItalic from "./fonts/NotoSerif-Italic.ttf";
 import serifRegular from "./fonts/NotoSerif-Regular.ttf";
 
 export default AulaVideo({
-  id: "video-fonts",
-  linkId: "7JcUp7kjhAyYY2BsqS720w",
   music: false,
   title: say`Project Fonts`,
   theme: {

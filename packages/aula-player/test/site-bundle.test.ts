@@ -46,13 +46,13 @@ const VIDEOS: SiteListVideo[] = [
 
 /** What the page lists: the URL of each picture is absolute. */
 const LISTING: Listing = {
-  root: "library",
   title: "Videos",
   description: "All the videos.",
   playlists: [
     { id: "s", title: "S", description: "The playlist s.", videos: VIDEOS },
     { id: "t", title: "T", description: null, videos: [] },
   ],
+  pages: true,
 };
 
 /** The mix of the music. */
@@ -68,7 +68,8 @@ const MIX: BedMix = {
 
 /** The site list: the path of each picture is from the site root. */
 const SITE: SiteList = {
-  ...LISTING,
+  title: LISTING.title,
+  description: LISTING.description,
   playlists: LISTING.playlists.map((playlist) => ({
     ...playlist,
     videos: playlist.videos.map((video) => ({
@@ -87,7 +88,6 @@ const shaped = (listing: Record<string, unknown>): string =>
 
 /** A listing of one playlist with the video `video`, as fields of a listing. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
-  root: "playlist",
   title: "Videos",
   description: null,
   playlists: [{ id: "s", title: "S", description: null, videos: [video] }],
@@ -143,7 +143,7 @@ test("a clip is a file of the folder of the saved files, downloaded one time", a
   expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(`Error: 404 ${url.replace("ab", "cd")}`);
 });
 
-test("the listing is the site's root, title, description and playlists, with no code and no other request", async () => {
+test("the listing is the site's title, description and playlists, with no code and no other request", async () => {
   const { files, asked } = site(SITE, START);
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
@@ -152,7 +152,6 @@ test("the listing is the site's root, title, description and playlists, with no 
 test("the page of a host lists its one video from its start, with no request", async () => {
   const { files, asked } = site(null, { ...START, live: null });
   expect(await files.listing()).toMatchObject({
-    root: "video",
     title: "A",
     playlists: [{ videos: [{ id: "a", title: "A" }] }],
   });
@@ -197,11 +196,6 @@ test("a malformed list did not load, naming the parser's failure path", async ()
     [
       shaped(withVideo({ id: "a", title: "A", description: null, thumbnail: "aula-mix/a2.png" })),
       "(playlists[0].videos[0].chapters) expected number, received: undefined",
-    ],
-    // A root that is not a library, a playlist or a video.
-    [
-      shaped({ root: "shelf", title: "Videos", description: null, playlists: [] }),
-      '(root) expected one of "library", "playlist", "video"..., received: "shelf"',
     ],
     // `files` is not a list of strings.
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],

@@ -1,7 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "from-request-to-video",
   music: { seed: "from-request-to-video" },
   title: say`From Request to Video`,
   storyboard: `How a request in plain words becomes a narrated video: the person, the agent, the five steps with their checks, the voice as the clock, and the watch. The viewer hears about aula for the first time. Every claim about aula comes from a file of this repository.

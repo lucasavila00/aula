@@ -110,7 +110,7 @@ mod tests {
         let refused = |title: &str| {
             let result = json!({
                 "contract": CONTRACT, "aula": "1.9.0", "warnings": [], "result": "built",
-                "root": "video", "playlists": [],
+                "playlists": [],
                 "videos": [{
                     "id": "one", "linkId": "k3j9", "title": title, "seconds": 1, "narrator": "nova",
                     "voices": ["nova"], "picture": "ab.png", "chapters": [], "text": "ab", "play": "cd",

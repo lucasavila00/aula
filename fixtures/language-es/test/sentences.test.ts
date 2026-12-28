@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { resolveChapters, readChapter, resolveVideo, videoRun } from "@beff/aula";
 import { stackHost, videoText } from "aula-engine";
 
-import video from "../index.ts";
+import video from "../language-es/index.ts";
 import theme from "../theme.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
@@ -16,6 +16,7 @@ test("¿ and ¡ stay with the first word of their sentence", async () => {
   await using run = await videoRun(await pageEngine());
   const project = await resolveChapters(
     resolveVideo(video, {
+      id: "language-es",
       projectTheme: theme,
       language: "es",
       warningsAreErrors: false,

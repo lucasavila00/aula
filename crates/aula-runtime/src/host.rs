@@ -1,4 +1,4 @@
-//! The object `host` of `serve(declared, host)` and `drawing(input, host)`: all that the code of aula in an isolate can call.
+//! The object `host` of `serve(project, host)` and `drawing(input, host)`: all that the code of aula in an isolate can call.
 //! JavaScript gives the arguments of a function and gets its value as JSON. An error is a JavaScript error.
 
 use std::io::{self, ErrorKind};
@@ -67,10 +67,10 @@ pub fn serve<'s>(
     exports: v8::Local<'s, v8::Object>,
 ) -> Result<v8::Local<'s, v8::Function>, String> {
     let project = State::of(scope).project.get().ok_or("no project is open")?;
-    let declared = serde_json::to_string(&project.declared).map_err(|error| error.to_string())?;
-    let declared = v8::json::parse(scope, string(scope, &declared)).ok_or("the project is JSON")?;
+    let project = serde_json::to_string(&project.run).map_err(|error| error.to_string())?;
+    let project = v8::json::parse(scope, string(scope, &project)).ok_or("the project is JSON")?;
     let host = object(scope).into();
-    let steps = call(scope, exports, "serve", &[declared, host])?;
+    let steps = call(scope, exports, "serve", &[project, host])?;
     v8::Local::<v8::Function>::try_from(steps).map_err(|_| "serve gave no function".to_owned())
 }
 

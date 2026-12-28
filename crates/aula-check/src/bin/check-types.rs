@@ -4,7 +4,7 @@
 use aula_check::modules::ProjectFacts;
 use aula_check::sheets::PreviewDrawn;
 use aula_check::steps::{
-    ListedProject, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn, ThumbnailDrawn,
+    ListedVideo, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn, ThumbnailDrawn,
 };
 use aula_check::types::ChapterDrawn;
 use aula_typescript::File;
@@ -13,15 +13,14 @@ fn main() {
     let mut file = File::default();
     file.add::<ProjectFacts>();
     file.add::<ProjectStep<'static>>();
-    file.add::<ListedProject>();
+    file.add::<ListedVideo>();
     file.add::<LoadedVideo>();
     file.add::<ThumbnailDrawn>();
     file.add::<RuleFindings>();
     file.add::<ChapterDrawn>();
     file.add::<PreviewDrawn>();
     file.add::<SceneDrawn>();
-    let imports = "\nimport type { BuildRoot } from \"./contract.ts\";
-import type { VideoText } from \"./narration.ts\";
+    let imports = "\nimport type { VideoText } from \"./narration.ts\";
 import type { Diagnostic, Location } from \"./interfaces/aula-engine-types.js\";
 import type { DrawnTimeline, Pace } from \"./interfaces/aula-engine-engine.js\";
 

@@ -100,7 +100,6 @@ beforeAll(async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "still",
       music: false,
       title: say`Still`,
       chapters: [lazy(chapter)],

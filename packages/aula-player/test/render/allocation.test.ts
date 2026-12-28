@@ -70,7 +70,6 @@ async function movingScene(effects: boolean): Promise<SceneFile> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "move",
       music: false,
       title: say`Move`,
       chapters: [lazy(chapter)],

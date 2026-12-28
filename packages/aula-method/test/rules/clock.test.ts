@@ -55,7 +55,6 @@ async function run(
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "clock",
       music: false,
       title: say`Clock`,
       theme,

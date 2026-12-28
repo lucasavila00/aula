@@ -1,8 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "server-voice",
-  linkId: "tC-xnUxdLlV-5jeF2Pgiug",
   music: false,
   title: say`Another Voice`,
   // A voice of the speech server of aula-cloud. A page whose browser speaks has the voice of the language.

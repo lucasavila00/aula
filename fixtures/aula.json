@@ -1,5 +1,92 @@
 {
-  "entry": "./index.ts",
+  "language": "en",
   "theme": "./theme.ts",
-  "language": "en"
+  "title": "Aula fixtures",
+  "description": "The fixture videos of aula: the tests, the docs and the bench use them.",
+  "playlists": [
+    {
+      "id": "basics",
+      "title": "Basics",
+      "description": "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
+      "videos": [
+        {
+          "id": "bank-funding-and-solvency",
+          "linkId": "8o7itQn-w5QDsDatN-CBMA",
+          "module": "./bank-funding-and-solvency/index.ts"
+        },
+        { "id": "equity-formula", "linkId": "qCXTD9rV06MWfxi8ja2ClA", "module": "./equity-formula/index.ts" },
+        { "id": "first-video", "linkId": "ITzFgZG3dHjaoMiy0VBbgA", "module": "./first-video/index.ts" },
+        { "id": "first-video-draft", "linkId": "fYgyr-VYK5zyH2NbDMw2ZA", "module": "./first-video-draft/index.ts" },
+        { "id": "light-theme", "linkId": "XgfT1tg_qsMftYE4Nl8-ow", "module": "./light-theme/index.ts" }
+      ]
+    },
+    {
+      "id": "short",
+      "title": "Short",
+      "description": "Two videos of a few seconds, each with one sentence.",
+      "videos": [
+        { "id": "short-dot", "linkId": "VRLNl_1BQwfWA2516QWFvA", "module": "./short/short-dot/index.ts" },
+        { "id": "short-formula", "linkId": "kyGtpO6lsyjSNT2OEqUSMQ", "module": "./short/short-formula/index.ts" }
+      ]
+    },
+    {
+      "id": "layouts",
+      "title": "Layouts and clips",
+      "description": "Two columns, pictures, pictures that overlap, the light and the zoomed camera, one-frame moves and the clips of embed items.",
+      "videos": [
+        { "id": "two-columns", "linkId": "1lLH76ktByqm4_DKZlB2rg", "module": "./two-columns/index.ts" },
+        { "id": "two-columns-short", "linkId": "oT-8xSYaFdUoJt4u5rCDQw", "module": "./two-columns-short/index.ts" },
+        { "id": "two-columns-draft", "linkId": "yEaQdVvR4cYdhUBW6gerzA", "module": "./two-columns-draft/index.ts" },
+        { "id": "image-scene", "linkId": "84Ea1oBeI9Zj8YDq5Rx_9A", "module": "./image-scene/index.ts" },
+        { "id": "picture-overlap", "linkId": "8LdyB15K-BC4IWa6z3awag", "module": "./picture-overlap/index.ts" },
+        { "id": "camera-light", "linkId": "sCq8FTCG9gGjXACbK2cSvg", "module": "./camera-light/index.ts" },
+        { "id": "zoomed-camera", "linkId": "JROaCZJhB2mAeO5bidk6lA", "module": "./zoomed-camera/index.ts" },
+        { "id": "one-frame-streak", "linkId": "_9S2Fdp7azN1aFEjiKu9dQ", "module": "./one-frame-streak/index.ts" },
+        { "id": "counter", "linkId": "wymbgkCqtHxWKZQDW6S1Pw", "module": "./counter/index.ts" },
+        { "id": "embed-clip", "linkId": "xMrBKdKDZ6_pzLI3dWbFRg", "module": "./embed-clip/index.ts" },
+        { "id": "embed-top-band", "linkId": "h8rpebYE-ksRWx3IUJESXQ", "module": "./embed-top-band/index.ts" }
+      ]
+    },
+    {
+      "id": "text-and-voice",
+      "title": "Text and voice",
+      "description": "The fonts and the lexicon of a video, and a voice of the speech server.",
+      "videos": [
+        { "id": "video-fonts", "linkId": "7JcUp7kjhAyYY2BsqS720w", "module": "./video-fonts/index.ts" },
+        { "id": "video-lexicon", "linkId": "5ryKicJo0Gr72sBlGQFoHA", "module": "./video-lexicon/index.ts" },
+        { "id": "server-voice", "linkId": "tC-xnUxdLlV-5jeF2Pgiug", "module": "./server-voice/index.ts" }
+      ]
+    },
+    {
+      "id": "m",
+      "title": "The m library",
+      "description": "Each area of m in one still that a test compares pixel by pixel.",
+      "videos": [{ "id": "m-gallery", "linkId": "IGRH7MjJpXHHNM2ZQS9AQQ", "module": "./m-gallery/index.ts" }]
+    },
+    {
+      "id": "playlist",
+      "title": "Playlist",
+      "description": "A playlist of two videos.",
+      "videos": [
+        { "id": "start-here", "linkId": "hrrYl46D4PDcpeWopWX09g", "module": "./playlist/start-here/index.ts" },
+        { "id": "next-steps", "linkId": "qiAsnvRjh6_FxKaKuKuRJg", "module": "./playlist/next-steps/index.ts" }
+      ]
+    },
+    {
+      "id": "kit-logo",
+      "title": "Kit logo",
+      "description": "The look of two kits: one video takes it, and one sets its own card.",
+      "theme": "./shared/logo-kit/theme.ts",
+      "videos": [
+        { "id": "own-logo", "linkId": "FHm-95DIrsOWLDiGbHRBNg", "module": "./kit-logo/own-logo/index.ts" },
+        { "id": "talk", "linkId": "TmtAEJnW9k563_s4uvk8eQ", "module": "./kit-logo/talk/index.ts" }
+      ]
+    },
+    {
+      "id": "rules",
+      "title": "Rules",
+      "description": "A video that turns off a rule of the project theme.",
+      "videos": [{ "id": "rule-off", "linkId": "YqQG-RXZO1yOHG2GwfNqLA", "module": "./rule-off/index.ts" }]
+    }
+  ]
 }

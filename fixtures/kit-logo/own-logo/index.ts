@@ -3,8 +3,6 @@ import { makeCard } from "../../shared/logo-kit/card.ts";
 import logo from "./brand/logo.svg";
 
 export default AulaVideo({
-  id: "own-logo",
-  linkId: "FHm-95DIrsOWLDiGbHRBNg",
   music: false,
   title: say`Our Own Logo`,
   // The project replaces the logo of the kit with its own file, imported in this file. The other

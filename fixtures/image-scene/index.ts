@@ -1,8 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "image-scene",
-  linkId: "84Ea1oBeI9Zj8YDq5Rx_9A",
   music: false,
   title: say`Image Scene`,
   storyboard: `An example of \`m.Image\`: pictures that are objects of a scene. The files are in \`pictures/\`: PNG, JPEG, WebP, GIF (its first frame) and SVG. In chapter 2 an SVG zooms to 4 times its size.`,

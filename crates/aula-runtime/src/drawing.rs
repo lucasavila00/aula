@@ -17,7 +17,7 @@ use crate::web::contents;
 /// What the program gets with the open project: the name of the module of the code, and its text.
 #[derive(Serialize)]
 struct Input<'a> {
-    declared: &'a aula_site::project::DeclaredProject,
+    project: &'a aula_site::project::RunProject,
     code: Code<'a>,
 }
 
@@ -51,7 +51,7 @@ pub fn run(
     let drawn = draw(scope, entry, command, &folder, &out)?;
     // The type errors are before the errors of the code.
     let state = State::of(scope);
-    if !state.all_types_pass() {
+    if !state.types_pass() {
         return Err(String::new());
     }
     let written =
@@ -88,13 +88,13 @@ fn draw(
         )));
     }
     let exports = load(scope, entry)?;
-    let project = match project::open(scope, folder, command.name, Some(code)) {
+    let project = match project::open(scope, folder, command, Some(code)) {
         Ok(Ok(project)) => project,
         Ok(Err(problems)) => return Ok(Err(problems)),
         Err(failure) => return Ok(Err(failed(failure))),
     };
     let (path, text) = project.loader.input().code.as_ref().ok_or("the project has the code")?;
-    let input = Input { declared: &project.declared, code: Code { path, text } };
+    let input = Input { project: &project.run, code: Code { path, text } };
     let input = serde_json::to_string(&input).map_err(|error| error.to_string())?;
     let input = string(scope, &input);
     let input = v8::json::parse(scope, input).ok_or("the input is JSON")?;

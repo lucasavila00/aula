@@ -58,7 +58,6 @@ async function diagnostics(
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "a-project",
       music: false,
       title: say`A project`,
       theme,
@@ -129,7 +128,6 @@ test("a kit adds its own rule beside the rules of the method", async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "a-project",
       music: false,
       title: say`A project`,
       theme: kitTheme,
@@ -193,7 +191,6 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "a-project",
       music: false,
       title: say`A project`,
       theme,
@@ -258,7 +255,6 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "a-project",
       music: false,
       title: say`A project`,
       theme: { ...theme, narration: { paragraphPauseSeconds: 3 } },
@@ -285,7 +281,6 @@ const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "a-project",
       music: false,
       title: say`A project`,
       theme,

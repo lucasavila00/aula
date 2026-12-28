@@ -26,12 +26,12 @@ export interface PlaylistVideo {
   readonly still?: string | null | undefined;
 }
 
-/** One playlist: its title, the link of its page when it has one, and its videos. */
+/** One playlist: its title, the link of its page, and its videos. */
 export interface PlaylistRow {
   readonly id: string;
   readonly title: string;
-  /** The link of the page of the playlist, when the host has one. */
-  readonly href?: string | null | undefined;
+  /** The link of the page of the playlist. */
+  readonly href: string;
   readonly videos: readonly PlaylistVideo[];
 }
 
@@ -48,8 +48,6 @@ export interface PlaylistStrings {
 export interface PlaylistsProps {
   readonly playlists: readonly PlaylistRow[];
   readonly strings: PlaylistStrings;
-  /** Whether each row shows the title of its playlist and its count (default: true). */
-  readonly showPlaylistTitles?: boolean | null | undefined;
   /** The heading of each playlist title: 2 (default) or 3, when the rows sit in a parent that has a
    * title. */
   readonly headingLevel?: 2 | 3 | null | undefined;
@@ -243,7 +241,6 @@ function Arrow({
 function Row({
   playlist,
   strings,
-  showTitle,
   headingLevel,
   renderNote,
   renderMenu,
@@ -252,7 +249,6 @@ function Row({
 }: {
   readonly playlist: PlaylistRow;
   readonly strings: PlaylistStrings;
-  readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
   readonly renderNote?: PlaylistsProps["renderNote"] | null | undefined;
   readonly renderMenu?: PlaylistsProps["renderMenu"] | null | undefined;
@@ -309,46 +305,35 @@ function Row({
   const menu = renderMenu?.(playlist, null);
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const heading = `playlist-${playlist.id}`;
-  const href = playlist.href;
   const activatePlaylist =
     onPlaylist == null
       ? null
       : () => {
           onPlaylist(playlist);
         };
-  const title =
-    href == null || href === "" ? (
-      playlist.title
-    ) : (
-      <Anchor
-        href={href}
-        className="playlist-link text-inherit no-underline hover:underline"
-        onActivate={activatePlaylist}
-      >
-        {playlist.title}
-      </Anchor>
-    );
   return (
     <section
-      className={`playlist-row grid gap-x-8 border-t border-kumo-interact py-6 pl-6 first:border-t-0 upto900:grid-cols-1 upto900:gap-y-3 upto640:py-4 upto640:pl-4 ${
-        showTitle ? "grid-cols-[208px_minmax(0,1fr)]" : "grid-cols-1"
-      }`}
-      {...(showTitle ? { "aria-labelledby": heading } : { "aria-label": playlist.title })}
+      className="playlist-row grid grid-cols-[208px_minmax(0,1fr)] gap-x-8 border-t border-kumo-interact py-6 pl-6 first:border-t-0 upto900:grid-cols-1 upto900:gap-y-3 upto640:py-4 upto640:pl-4"
+      aria-labelledby={heading}
     >
-      {showTitle ? (
-        <div
-          className={`flex min-w-0 items-start justify-between gap-2 upto900:pr-4 ${menu == null ? "" : "upto640:pr-2"}`}
-        >
-          <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3">
-            <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
-              {title}
-            </Heading>
-            <p className="m-0 text-kumo-subtle">{strings.videosCount(playlist.videos.length)}</p>
-          </div>
-          {/* The middle of the button is on the first line of the title. */}
-          {menu != null && <div className="-my-1.5 flex-none">{menu}</div>}
+      <div
+        className={`flex min-w-0 items-start justify-between gap-2 upto900:pr-4 ${menu == null ? "" : "upto640:pr-2"}`}
+      >
+        <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3">
+          <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
+            <Anchor
+              href={playlist.href}
+              className="playlist-link text-inherit no-underline hover:underline"
+              onActivate={activatePlaylist}
+            >
+              {playlist.title}
+            </Anchor>
+          </Heading>
+          <p className="m-0 text-kumo-subtle">{strings.videosCount(playlist.videos.length)}</p>
         </div>
-      ) : null}
+        {/* The middle of the button is on the first line of the title. */}
+        {menu != null && <div className="-my-1.5 flex-none">{menu}</div>}
+      </div>
       <div className="relative min-w-0">
         <ol
           ref={track}
@@ -377,7 +362,6 @@ function Row({
 export function Playlists({
   playlists,
   strings,
-  showPlaylistTitles,
   headingLevel,
   onPlay,
   onPlaylist,
@@ -389,7 +373,6 @@ export function Playlists({
       key={one.id}
       playlist={one}
       strings={strings}
-      showTitle={showPlaylistTitles !== false}
       headingLevel={headingLevel === 3 ? 3 : 2}
       renderNote={renderNote}
       renderMenu={renderMenu}

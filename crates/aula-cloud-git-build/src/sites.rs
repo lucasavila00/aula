@@ -89,7 +89,13 @@ pub async fn send(
         sent.await.map_err(lost)?;
     }
     let project = project.key().to_owned();
-    let site = SiteFile { project, aula, site: built.site, videos: built.videos };
+    let site = SiteFile {
+        project,
+        aula,
+        description: built.description,
+        playlists: built.playlists,
+        videos: built.videos,
+    };
     let bytes = serde_json::to_vec(&site).map_err(BuildFailure::stopped)?;
     Ok((bucket.keep(SITES, bytes).await.map_err(lost)?, site))
 }

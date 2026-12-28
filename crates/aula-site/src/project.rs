@@ -1,41 +1,25 @@
-//! The project of a folder: its `aula.json`, and the two modules that the file names.
+//! The project of a folder: its `aula.json`, and the modules that the file names.
 
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson};
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::Diagnostic;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::link_id::{self, Random};
 use crate::modules::{folder_of, package_file};
 use crate::paths::{relative, resolve};
 
 /// The module that a command imports first, from the root of the tree. It is no file: aula writes it.
 pub const ENTRY: &str = "aula-entry.ts";
 
-/// The module that an `aula.json` names: its entry module or its theme module.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ModuleKind {
-    /// The `entry` module.
-    Entry,
-    /// The `theme` module.
-    Theme,
-}
-
-impl ModuleKind {
-    /// `entry` or `theme`, as the messages name it.
-    fn name(self) -> &'static str {
-        match self {
-            ModuleKind::Entry => "entry",
-            ModuleKind::Theme => "theme",
-        }
-    }
-}
-
-/// The project that an `aula.json` declares.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
+/// The project that an `aula.json` declares. A path of a module is from `tree_root`, with `/`.
+#[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredProject {
     /// The fields of `aula.json`.
-    #[serde(flatten)]
     pub json: AulaJson,
     /// The folder of `aula.json`, absolute.
     pub folder: String,
@@ -44,12 +28,61 @@ pub struct DeclaredProject {
     pub tree_root: String,
     /// The path of `aula.json` from `tree_root`, with `/`.
     pub file: String,
-    /// The path of the entry module from `tree_root`, with `/`.
-    pub entry_path: String,
-    /// The path of the theme module from `tree_root`, with `/`.
-    pub theme_path: String,
-    /// The display path of the entry module from the working directory.
-    pub entry_name: String,
+    /// The display path of `aula.json` from the working directory.
+    pub shown: String,
+    /// The path of the theme module.
+    pub theme: String,
+    /// The modules of each video, in the order of `aula.json`.
+    pub videos: Vec<VideoModules>,
+}
+
+/// The modules of a video. A path is from the root of the tree.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoModules {
+    /// The id of the video.
+    pub id: String,
+    /// Its own module.
+    pub module: String,
+    /// The theme module of its playlist.
+    pub playlist_theme: Option<String>,
+}
+
+/// What the code of a run gets of its project. [`RunProject::entry`] imports the modules that it names.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RunProject {
+    /// The language of the narration.
+    #[ts(type = "NarrationLanguage")]
+    pub language: NarrationLanguage,
+    /// Whether each warning is an error.
+    pub warnings_are_errors: bool,
+    /// The path of the theme module.
+    pub theme: String,
+    /// The videos of the command, in the order of `aula.json`.
+    pub videos: Vec<VideoModules>,
+}
+
+impl RunProject {
+    /// The text of the module [`ENTRY`]: its default export has the exports of each module, by its path. `code` is the
+    /// module of the code of `aula draw`, a lazy part.
+    #[must_use]
+    pub fn entry(&self, code: Option<&str>) -> String {
+        let of_videos =
+            self.videos.iter().flat_map(|video| video.playlist_theme.iter().chain([&video.module]));
+        let modules: BTreeSet<_> = of_videos.chain([&self.theme]).collect();
+        let mut imports = String::new();
+        let mut exports = String::new();
+        for (at, path) in modules.into_iter().enumerate() {
+            let _ =
+                writeln!(imports, "import * as module{at} from {};", quoted(&format!("./{path}")));
+            let _ = write!(exports, " {}: module{at},", quoted(path));
+        }
+        let code = code.map(|path| {
+            format!("export const code = () => import({});\n", quoted(&format!("./{path}")))
+        });
+        format!("{imports}export default {{{exports} }};\n{}", code.unwrap_or_default())
+    }
 }
 
 impl DeclaredProject {
@@ -59,24 +92,28 @@ impl DeclaredProject {
         folder_of(&self.file)
     }
 
-    /// The text of the module `ENTRY`: it gives the entry module and the theme module, so one import loads both. A
-    /// module with no default export gives undefined.
+    /// The theme modules: that of the project, then those of its playlists.
     #[must_use]
-    pub fn entry(&self) -> String {
-        let entry = import_all("entry", &self.entry_path);
-        self.with_theme(&format!("{entry}export default entry.default;\n"))
+    pub fn themes(&self) -> Vec<&str> {
+        let mut themes = vec![&*self.theme];
+        for theme in self.videos.iter().filter_map(|video| video.playlist_theme.as_deref()) {
+            if !themes.contains(&theme) {
+                themes.push(theme);
+            }
+        }
+        themes
     }
 
-    /// The text of the module `ENTRY` of `aula draw`: its default export imports the module `code`, a lazy part. It
-    /// imports no video.
+    /// The project for a command that uses the videos `ids`.
     #[must_use]
-    pub fn drawing_entry(&self, code: &str) -> String {
-        self.with_theme(&format!("export default () => import({});\n", quoted(code)))
-    }
-
-    fn with_theme(&self, code: &str) -> String {
-        let theme = import_all("theme", &self.theme_path);
-        format!("{theme}{code}export const __aulaTheme = theme.default;\n")
+    pub fn run(&self, ids: &[String]) -> RunProject {
+        let videos = self.videos.iter().filter(|video| ids.contains(&video.id));
+        RunProject {
+            language: self.json.language,
+            warnings_are_errors: self.json.warnings_are_errors,
+            theme: self.theme.clone(),
+            videos: videos.cloned().collect(),
+        }
     }
 
     /// The name of the module or the file `path` of the tree, as the messages show it from the working directory
@@ -91,23 +128,17 @@ impl DeclaredProject {
     }
 }
 
-/// `path` as the name of a module next to `ENTRY`.
-fn quoted(path: &str) -> String {
-    serde_json::Value::from(format!("./{path}")).to_string()
-}
-
-/// The import of all of the module `path`, as `name`.
-fn import_all(name: &str, path: &str) -> String {
-    format!("import * as {name} from {};\n", quoted(path))
+/// `text` as a string of JavaScript.
+fn quoted(text: &str) -> String {
+    serde_json::Value::from(text).to_string()
 }
 
 /// The error of the folder `folder`, which has no `aula.json`.
 #[must_use]
 pub fn no_aula_json(folder: &str) -> Diagnostic {
-    Diagnostic::error(format!("no aula.json in {folder}")).code("no-aula-json").hint(format!(
-        "create {folder}/aula.json: {{\"entry\": \"./video.ts\", \"theme\": \"./theme.ts\", \"language\": \"en\"}}. \
-         \"entry\" names the module whose default export is AulaVideo(...) or AulaPlaylist(...)."
-    ))
+    Diagnostic::error(format!("no aula.json in {folder}"))
+        .code("no-aula-json")
+        .hint(format!("create {folder}/aula.json: {}", aula_json::EXAMPLE))
 }
 
 /// `at` as the messages name it from the working directory `cwd`.
@@ -117,117 +148,116 @@ fn name_from(cwd: &str, at: &str) -> String {
 }
 
 /// The project that the `aula.json` of `folder` declares, with the working directory `cwd`. `text` is the text
-/// of the file, or `None` when it cannot be read. `exists` says if a file is there.
+/// of the file, or `None` when it cannot be read. `exists` says if a file is there. `random` gives new random bytes for the
+/// link id that a fix has.
 ///
 /// # Errors
 ///
-/// `bad-aula-json` for a malformed file. `bad-entry` for the first module that is not in `folder` (ADR 24) or
-/// does not exist, in the order entry, then theme.
+/// Those of [`aula_json::read`]. Else `bad-module` for each module that is not in `folder` (ADR 24) or does not exist, and
+/// the problem of each link id.
 pub fn declared(
     cwd: &str,
     folder: &str,
     text: Option<&str>,
     exists: impl Fn(&str) -> bool,
-) -> Result<DeclaredProject, Diagnostic> {
+    random: impl FnMut() -> Random,
+) -> Result<DeclaredProject, Vec<Diagnostic>> {
     let cwd = resolve("/", cwd);
     let folder = resolve("/", folder);
     let file = resolve(&folder, "aula.json");
     let shown = name_from(&cwd, &file);
-    let json = aula_json::read(&shown, text)?.known(&shown)?;
-    let module = |kind, written: &str| {
-        let module = resolve(&folder, written);
-        if relative(&folder, &module).starts_with("../") {
-            Err(outside_module(&shown, kind, written))
-        } else if exists(&module) {
-            Ok(module)
-        } else {
-            Err(missing_module(&shown, kind, written, &name_from(&cwd, &module)))
-        }
-    };
-    let entry = module(ModuleKind::Entry, &json.entry)?;
-    let theme = module(ModuleKind::Theme, &json.theme)?;
+    let json = aula_json::read(&shown, text)?;
+    let place = |path: &str| aula_json::place(&shown, text.unwrap_or_default(), path);
     let outside = relative(&cwd, &folder).starts_with("..");
     let tree_root = if outside { folder.clone() } else { cwd.clone() };
-    Ok(DeclaredProject {
-        file: relative(&tree_root, &file),
-        entry_path: relative(&tree_root, &entry),
-        theme_path: relative(&tree_root, &theme),
-        entry_name: name_from(&cwd, &entry),
-        json,
-        folder,
-        tree_root,
-    })
-}
-
-/// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
-/// it does not exist. `module` is the display path of the module.
-fn missing_module(shown: &str, kind: ModuleKind, written: &str, module: &str) -> Diagnostic {
-    let kind = kind.name();
-    Diagnostic::error(format!("{shown} declares {kind} \"{written}\", but {module} does not exist"))
-        .code("bad-entry")
-        .at(Location::new(shown, 1, 0))
-        .hint(format!("create the {kind} module, or fix the {kind} field of aula.json"))
-}
-
-/// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
-/// it is not in the folder of `aula.json`, or below it.
-fn outside_module(shown: &str, kind: ModuleKind, written: &str) -> Diagnostic {
-    let kind = kind.name();
-    Diagnostic::error(format!(
-        "{shown} declares {kind} \"{written}\", which is not in the folder of aula.json"
-    ))
-    .code("bad-entry")
-    .at(Location::new(shown, 1, 0))
-    .hint(format!("move the {kind} module into the folder of aula.json"))
+    let mut problems = Vec::new();
+    // The path from the root of the tree of the module `written`, the value at `path` of the file.
+    let mut module = |path: String, written: &str| {
+        let module = resolve(&folder, written);
+        let problem = |message: String| {
+            let message = format!("{}: {message}", aula_json::field(&path));
+            Diagnostic::error(message).code("bad-module").at(place(&path))
+        };
+        if relative(&folder, &module).starts_with("../") {
+            let message = format!("{written:?} is not in the folder of aula.json");
+            problems.push(problem(message).hint("move the module into the folder of aula.json"));
+        } else if !exists(&module) {
+            let message = format!("{} does not exist", name_from(&cwd, &module));
+            problems.push(problem(message).hint("create the module, or correct the path"));
+        }
+        relative(&tree_root, &module)
+    };
+    let theme = module("theme".to_owned(), &json.theme);
+    let mut videos = Vec::new();
+    for (at, playlist) in json.playlists.iter().enumerate() {
+        let path = format!("playlists/{at}");
+        let theme = playlist.theme.as_deref();
+        let theme = theme.map(|written| module(format!("{path}/theme"), written));
+        videos.extend(playlist.videos.iter().enumerate().map(|(at, video)| VideoModules {
+            id: video.id.clone(),
+            module: module(format!("{path}/videos/{at}/module"), &video.module),
+            playlist_theme: theme.clone(),
+        }));
+    }
+    problems.extend(link_id::problems(&json, place, random));
+    if !problems.is_empty() {
+        problems.sort_by(|a, b| a.location.cmp(&b.location));
+        return Err(problems);
+    }
+    let file = relative(&tree_root, &file);
+    Ok(DeclaredProject { json, file, shown, theme, videos, folder, tree_root })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const TEXT: &str = r#"{"language": "en", "theme": "./theme.ts", "title": "All", "playlists": [
+{"id": "a", "title": "A", "theme": "./a.ts", "videos": [{"id": "one", "module": "./one/index.ts"}]},
+{"id": "b", "title": "B", "videos": [{"id": "two", "module": "./two/index.ts"}]}
+]}"#;
+    const THERE: &[&str] = &["theme.ts", "a.ts", "one/index.ts", "two/index.ts"];
+
     /// The project of `/work/videos/en` from `cwd`, with only the modules `there`.
-    fn from(cwd: &str, there: &[&str]) -> Result<DeclaredProject, Diagnostic> {
-        let text = r#"{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}"#;
+    fn from(cwd: &str, there: &[&str]) -> Result<DeclaredProject, Vec<Diagnostic>> {
         let exists = |at: &str| there.iter().any(|name| at == format!("/work/videos/en/{name}"));
-        declared(cwd, "/work/videos/en", Some(text), exists)
+        declared(cwd, "/work/videos/en", Some(TEXT), exists, Random::default)
     }
 
     #[test]
-    fn a_project_has_its_paths_and_checks_the_entry_before_the_theme() {
-        let both = from("/work", &["index.ts", "theme.ts"]).unwrap();
-        assert_eq!((&*both.tree_root, &*both.folder), ("/work", "/work/videos/en"));
-        assert_eq!(both.file, "videos/en/aula.json");
-        assert_eq!((&*both.json.entry, &*both.json.theme), ("./index.ts", "./theme.ts"));
-        assert_eq!(both.entry_path, "videos/en/index.ts");
-        assert_eq!(both.theme_path, "videos/en/theme.ts");
-        assert_eq!(both.entry_name, "videos/en/index.ts");
-
-        let missing = from("/work", &[]).unwrap_err();
-        assert_eq!(missing.code.as_deref(), Some("bad-entry"));
+    fn a_run_imports_only_the_modules_of_its_videos() {
+        let project = from("/work", THERE).unwrap();
+        assert_eq!((&*project.tree_root, &*project.folder), ("/work", "/work/videos/en"));
         assert_eq!(
-            missing.message,
-            r#"videos/en/aula.json declares entry "./index.ts", but videos/en/index.ts does not exist"#
+            (&*project.file, &*project.shown),
+            ("videos/en/aula.json", "videos/en/aula.json")
         );
-
-        let missing = from("/work", &["index.ts"]).unwrap_err();
-        assert_eq!(missing.code.as_deref(), Some("bad-entry"));
+        let entry = |id: &str| project.run(&[id.to_owned()]).entry(None);
         assert_eq!(
-            missing.message,
-            r#"videos/en/aula.json declares theme "./theme.ts", but videos/en/theme.ts does not exist"#
+            entry("one"),
+            r#"import * as module0 from "./videos/en/a.ts";
+import * as module1 from "./videos/en/one/index.ts";
+import * as module2 from "./videos/en/theme.ts";
+export default { "videos/en/a.ts": module0, "videos/en/one/index.ts": module1, "videos/en/theme.ts": module2, };
+"#
         );
+        assert!(!entry("two").contains("one"));
+        let drawing = project.run(&[]).entry(Some("videos/<stdin>.ts"));
+        assert!(drawing.ends_with("export const code = () => import(\"./videos/<stdin>.ts\");\n"));
     }
 
     #[test]
     fn the_tree_of_a_folder_outside_the_working_directory_is_that_folder() {
-        let outside = from("/other", &["index.ts", "theme.ts"]).unwrap();
+        let outside = from("/other", THERE).unwrap();
         assert_eq!(outside.tree_root, "/work/videos/en");
-        assert_eq!((&*outside.file, &*outside.entry_path), ("aula.json", "index.ts"));
-        assert_eq!(outside.entry_name, "../work/videos/en/index.ts");
+        assert_eq!((&*outside.file, &*outside.theme), ("aula.json", "theme.ts"));
+        assert_eq!(outside.shown, "../work/videos/en/aula.json");
         assert_eq!(outside.name("/other", "a.ts").as_deref(), Some("../work/videos/en/a.ts"));
     }
+
     #[test]
     fn a_file_has_its_name_from_the_working_directory_and_aula_has_none() {
-        let project = from("/work/videos", &["index.ts", "theme.ts"]).unwrap();
+        let project = from("/work/videos", THERE).unwrap();
         for (path, name) in [
             ("en/a.ts", Some("en/a.ts")),
             ("node_modules/kit/logo.svg", Some("node_modules/kit/logo.svg")),

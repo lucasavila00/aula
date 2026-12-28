@@ -200,7 +200,7 @@ async fn page_of_stranger(
     let frame = format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&file));
     let (mut playlist, mut next) = (None, None);
     if project.visibility == Visibility::PublicListed
-        && let Some((shown, of)) = playlist_of(&site.site, &project, None, &video.id)
+        && let Some((shown, of)) = playlist_of(&site, &project, None, &video.id)
     {
         let after = of.videos.get(shown.position).and_then(|id| site.video(id));
         if let Some(after) = after {
@@ -231,7 +231,7 @@ pub async fn video_page(
     let Passed { build, id, site } = shown_build(view, project, commit.as_ref()).await?;
     let known = site.video(video).ok_or_else(no_video)?;
     let said = server.said(known).await?;
-    let playlist = playlist_of(&site.site, project, commit.as_ref(), video);
+    let (playlist, _) = playlist_of(&site, project, commit.as_ref(), video).ok_or_else(no_video)?;
     let bar = bar_of(view, project, &build, commit.as_ref()).await?;
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(&said.video, at)).unwrap_or_default();
@@ -270,7 +270,7 @@ pub async fn video_page(
         video: video.clone(),
         title: known.title.clone(),
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
-        playlist: playlist.map(|(playlist, _)| playlist),
+        playlist,
         share: shared.then(|| share_of(server, project, known)),
         paragraphs: paragraphs_of(&said),
         issues,

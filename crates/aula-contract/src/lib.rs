@@ -491,9 +491,12 @@ pub enum BuildEnd {
 /// The site of a build that passed.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct BuiltSite {
-    /// `root` and `playlists`.
-    #[serde(flatten)]
-    pub site: BuildSite,
+    /// The description of the project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub description: Option<String>,
+    /// Each playlist, in order.
+    pub playlists: Vec<BuildPlaylist>,
     /// Its videos, in order. It has one or more.
     pub videos: Vec<SiteVideo>,
 }
@@ -504,7 +507,7 @@ pub struct BuiltSite {
 pub struct SiteVideo {
     /// Its id.
     pub id: String,
-    /// `linkId` of its `AulaVideo`: the end of its link when it is published.
+    /// Its `linkId` in `aula.json`: the end of its link when it is published.
     pub link_id: String,
     /// Its title.
     pub title: String,
@@ -625,27 +628,6 @@ impl fmt::Display for Finding {
         f.write_str(message)?;
         fix.as_ref().map_or(Ok(()), |fix| write!(f, "\n  fix: {fix}"))
     }
-}
-
-/// What a site lists.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct BuildSite {
-    /// What the root of the site is.
-    pub root: BuildRoot,
-    /// Each playlist, in order.
-    pub playlists: Vec<BuildPlaylist>,
-}
-
-/// What the root of a site is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum BuildRoot {
-    /// One video.
-    Video,
-    /// One playlist.
-    Playlist,
-    /// More playlists.
-    Library,
 }
 
 /// A playlist of a site.

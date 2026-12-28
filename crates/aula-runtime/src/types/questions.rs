@@ -7,11 +7,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use aula_site::modules::TypesVideos;
 use aula_site::project::ENTRY;
 
+use super::Check;
 use super::client::{Open, Tsc};
-use super::{Check, Question};
 use crate::host::{Failure, Scope};
 use crate::kept::Kept;
 use crate::limits::Own;
@@ -26,11 +25,9 @@ pub struct Questions {
     own: Own,
     tsc: Arc<Tsc>,
     /// The way to the thread. The thread ends when it closes, after the answer that it waits for.
-    asks: Sender<Question>,
+    asks: Sender<Vec<String>>,
     /// The entry loaded, and no question had it. Each question has it.
     entry_waits: bool,
-    /// From `use_videos` on.
-    videos: Option<TypesVideos>,
     /// The lazy parts that load now: one question has them all.
     loading: Vec<String>,
     /// The code of the parts that load now. It runs after the question.
@@ -56,22 +53,6 @@ impl Questions {
         }
     }
 
-    /// Gives the check the videos of the command.
-    pub fn use_videos(&mut self, videos: TypesVideos) {
-        self.videos = Some(videos);
-    }
-
-    /// Whether only the entry loaded, and the videos of the command are not known. A question would have all the videos.
-    pub fn too_early(&self) -> bool {
-        self.entry_waits && self.videos.is_none() && self.loading.is_empty()
-    }
-
-    /// Whether the types of all that loaded are correct.
-    pub fn passed(&self) -> bool {
-        let asked = self.loading.is_empty() && !self.entry_waits;
-        asked && !self.own.types.open() && !self.own.types.wrong()
-    }
-
     /// Asks for the types of all that loaded, when no question had it.
     pub fn ask(&mut self) {
         if self.loading.is_empty() && !self.entry_waits {
@@ -80,11 +61,7 @@ impl Questions {
         self.entry_waits = false;
         self.own.types.ask();
         let parts = std::mem::take(&mut self.loading);
-        if self
-            .asks
-            .send(Question { parts, videos: self.videos.clone().unwrap_or_default() })
-            .is_err()
-        {
+        if self.asks.send(parts).is_err() {
             // The check ended with its error.
             self.own.types.answer(None);
         }
@@ -141,7 +118,6 @@ pub fn start(scope: Scope<'_, '_, '_>, project: &Arc<Project>) -> Result<(), Fai
         tsc,
         asks,
         entry_waits: false,
-        videos: None,
         loading: Vec::new(),
         waiting: Vec::new(),
     });
@@ -152,15 +128,15 @@ pub fn start(scope: Scope<'_, '_, '_>, project: &Arc<Project>) -> Result<(), Fai
 /// the error.
 fn answers(
     mut check: Check,
-    asked: &Receiver<Question>,
+    asked: &Receiver<Vec<String>>,
     (address, code): &(usize, v8::IsolateHandle),
     own: &Own,
     open: &Open,
 ) {
     let tsc = check.tsc();
     let opened = caught(|| check.base().map(drop));
-    while let Ok(question) = asked.recv() {
-        let answer = opened.clone().and_then(|()| caught(|| check.errors(question)));
+    while let Ok(parts) = asked.recv() {
+        let answer = opened.clone().and_then(|()| caught(|| check.errors(parts)));
         let failed = answer.is_err();
         if failed {
             open.end(&tsc);
@@ -176,7 +152,7 @@ fn answers(
             code.terminate_execution();
         }
         // The run can wait for other work.
-        platform::post_call(*address, |scope| State::of(scope).types_answered());
+        platform::post_call(*address, |_| ());
         if failed {
             return;
         }

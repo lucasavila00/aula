@@ -4,7 +4,6 @@ import { AulaVideo, say } from "@beff/aula";
  * project theme is the method (this folder's theme.ts, #1433). */
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "fixture",
   music: false,
   title: say`Method fixture`,
   storyboard: `One yellow square. The paragraph has no mechanism, so aula check warns.`,

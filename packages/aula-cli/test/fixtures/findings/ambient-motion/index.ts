@@ -4,7 +4,6 @@ import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "ambient-motion",
   music: false,
   title: say`Ambient motions`,
   chapters: [

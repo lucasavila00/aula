@@ -6,12 +6,11 @@ use aula_cloud_contract::{
     PageHead, ProjectPath, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
-use aula_contract::BuildRoot;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
 use super::Stranger;
-use super::playlist::{playlist_href, playlists};
+use super::playlist::playlist_href;
 use super::video::watch_href;
 use super::view::{Passed, bar_of_stranger, open_still_url, path_of, project_href, video_of};
 use crate::answer::Failure;
@@ -49,12 +48,8 @@ pub async fn project_page(
     project: &Project,
 ) -> Result<ListedProjectProps, Failure> {
     let published = server.published(&project.id).await?;
+    let description = published.as_ref().and_then(|published| published.site.description.clone());
     let project = listed_project(project, published.as_ref());
-    // The description of a project of one playlist is that of the playlist.
-    let description = match &project.playlists[..] {
-        [only] => only.description.clone(),
-        _ => None,
-    };
     let head = PageHead { title: project.name.clone(), description };
     Ok(ListedProjectProps { bar: bar_of_stranger(server, stranger), head, project })
 }
@@ -71,7 +66,7 @@ pub async fn playlist_page(
         TopBarUp { project: Some(project.name.clone()), href: project_href(project), level: None };
     let published = server.published(&project.id).await?;
     let playlists = listed_project(project, published.as_ref()).playlists;
-    let playlist = playlists.into_iter().find(|playlist| playlist.link.as_ref() == Some(&link));
+    let playlist = playlists.into_iter().find(|playlist| playlist.link == link);
     Ok(playlist.map(|playlist| ListedPlaylistProps {
         bar: TopBarData { up: Some(up), ..bar_of_stranger(server, stranger) },
         head: PageHead { title: playlist.title, description: playlist.description },
@@ -85,10 +80,8 @@ fn listed_project(project: &Project, published: Option<&Passed>) -> ListedProjec
     let ProjectPath { org, address } = path_of(project);
     let name = project.name.clone();
     let Some(Passed { id, site, .. }) = published else {
-        let kind = BuildRoot::Playlist;
-        return ListedProject { org, address, name, kind, playlists: Vec::new() };
+        return ListedProject { org, address, name, playlists: Vec::new() };
     };
-    let has_pages = !playlists(&site.site).is_empty();
     let mut listed = Vec::new();
     for (one, of_playlist) in site.playlists() {
         let videos = of_playlist.into_iter().map(|video| {
@@ -97,9 +90,9 @@ fn listed_project(project: &Project, published: Option<&Passed>) -> ListedProjec
         listed.push(ListedPlaylist {
             title: one.title.clone(),
             description: one.description.clone(),
-            link: has_pages.then(|| playlist_href(project, None, &one.id)),
+            link: playlist_href(project, None, &one.id),
             videos: videos.collect(),
         });
     }
-    ListedProject { org, address, name, kind: site.site.root, playlists: listed }
+    ListedProject { org, address, name, playlists: listed }
 }

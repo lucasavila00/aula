@@ -3,7 +3,6 @@ import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "move-errors",
   music: false,
   title: say`Errors of moves`,
   chapters: [

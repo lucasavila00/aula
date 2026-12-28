@@ -150,7 +150,6 @@ test("a video with music and no track gets major-107; a theme's track wins (#201
   await using _run = await videoRun(await pageEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "v",
     title: say`V`,
     music: { seed: "v" },
     chapters: [],
@@ -161,7 +160,6 @@ test("a video with music and no track gets major-107; a theme's track wins (#201
   // A video with no music needs no track.
   const silent = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "s",
     title: say`S`,
     music: false,
     chapters: [],

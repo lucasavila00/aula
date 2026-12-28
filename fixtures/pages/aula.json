@@ -1,5 +1,20 @@
 {
-  "entry": "./index.ts",
+  "language": "en",
   "theme": "./theme.ts",
-  "language": "en"
+  "title": "Pages fixtures",
+  "playlists": [
+    {
+      "id": "pages",
+      "title": "Music and time",
+      "videos": [
+        { "id": "a-long-music-video", "linkId": "h0AgUXms4Ty_BY-fLqcpbw", "module": "./a-long-music-video/index.ts" },
+        {
+          "id": "a-second-music-video",
+          "linkId": "jmLLKxruGGXYKbMRQDph2Q",
+          "module": "./a-second-music-video/index.ts"
+        },
+        { "id": "a-late-video", "linkId": "yGG7Bof_inrdfttT-xwl9g", "module": "./a-late-video/index.ts" }
+      ]
+    }
+  ]
 }

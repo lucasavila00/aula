@@ -1,5 +1,16 @@
 {
-  "entry": "./index.ts",
+  "language": "en",
   "theme": "./theme.ts",
-  "language": "en"
+  "title": "Playlist",
+  "description": "A playlist of two videos.",
+  "playlists": [
+    {
+      "id": "playlist",
+      "title": "First steps",
+      "videos": [
+        { "id": "start-here", "linkId": "hrrYl46D4PDcpeWopWX09g", "module": "./start-here/index.ts" },
+        { "id": "next-steps", "linkId": "qiAsnvRjh6_FxKaKuKuRJg", "module": "./next-steps/index.ts" }
+      ]
+    }
+  ]
 }

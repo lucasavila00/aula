@@ -33,7 +33,6 @@ test("aula check: a reading with the wrong shape is an error at AulaVideo", asyn
   const line = here() + 1;
   const defined = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "words",
     music: false,
     title: say`Words`,
     chapters: [],
