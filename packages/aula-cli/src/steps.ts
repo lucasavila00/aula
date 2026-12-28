@@ -54,7 +54,7 @@ interface StepAnswer {
   value: Either<
     readonly Diagnostic[],
     | ChapterMade["value"]
-    | ListedVideo[]
+    | readonly Either<readonly Diagnostic[], ListedVideo>[]
     | readonly Either<readonly Diagnostic[], LoadedVideo>[]
     | ThumbnailDrawn
     | RuleFindings
@@ -113,8 +113,10 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
   const { stop } = getEngine(capabilities);
   const chapters = new Map<string, Promise<ResolvedVideo>>();
 
-  const video = (id: string): LazyVideo =>
-    valueOf(loaded).find((each) => each.id === id) ?? fault(`no listed video ${id}`);
+  /** The videos whose themes load. */
+  const right = (): LazyVideo[] => valueOf(loaded).flatMap((each) => (each._tag === "Right" ? [each.right] : []));
+
+  const video = (id: string): LazyVideo => right().find((each) => each.id === id) ?? fault(`no listed video ${id}`);
 
   const withChapter = (id: string, chapter: number): Promise<ResolvedVideo> => {
     const key = JSON.stringify([id, chapter]);
@@ -125,10 +127,12 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     return now;
   };
 
-  const list = (): ListedVideo[] =>
+  const list = (): Either<readonly Diagnostic[], ListedVideo>[] =>
     valueOf(loaded).map((each) => {
-      const { narrator, prebuiltVoices } = each.theme.narration;
-      return { id: each.id, narrator, prebuiltVoices };
+      if (each._tag === "Left") return each;
+      const { id, theme } = each.right;
+      const { narrator, prebuiltVoices } = theme.narration;
+      return { _tag: "Right", right: { id, narrator, prebuiltVoices } };
     });
 
   const load = async ({
@@ -170,8 +174,7 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
         checked.map(({ id, bed }) => ({ video: video(id), bed })),
         host,
       ),
-      project:
-        facts == null ? [] : await projectFindings(rulesOf(valueOf(loaded)), project.language, async () => facts),
+      project: facts == null ? [] : await projectFindings(rulesOf(right()), project.language, async () => facts),
     };
   };
 

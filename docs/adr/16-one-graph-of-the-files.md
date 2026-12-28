@@ -5,6 +5,7 @@ A command that needs one chapter must not read the others, and an error in one c
 ## The files that start
 
 - `aula.json` names each theme, each chapter and each thumbnail. aula scans no folder, and finds no file by its name.
+- One function says which of these modules a command uses. The command starts from them, and only their errors stop it. So a video that is not written yet stops no command on another video.
 - aula knows all the files of a command from the text of the code, before any code runs. So an `import()` is an error: write an `import` statement.
 
 ## The graph

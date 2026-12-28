@@ -14,7 +14,7 @@ use crate::types::SnapshotLook;
 #[derive(Debug, Serialize, TS)]
 #[serde(tag = "step", rename_all = "kebab-case")]
 pub enum ProjectStep<'a> {
-    /// Lists the videos of the command: the answer has a [`ListedVideo`] for each one, or why they do not load.
+    /// Lists the videos of the command: the answer has a [`ListedVideo`] for each one, or the errors of its themes.
     List,
     /// Loads videos with their chapters: the answer has a [`LoadedVideo`] for each one of `videos`, or its errors.
     Load(LoadStep),
