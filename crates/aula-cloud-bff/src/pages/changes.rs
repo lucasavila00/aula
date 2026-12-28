@@ -13,10 +13,12 @@ use aula_contract::{ChangeState, SiteVideo, SnapshotChapter};
 use aula_diagnostic::plural;
 use aula_site::snapshot::{VideoDiff, video_diff, whole_video};
 
-use super::view::video_at;
+use super::view::{View, video_at};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sites::Said;
+
+const NO_HASH: BeforeAfter = BeforeAfter { before: None, after: None };
 
 /// What a draft changes: the published version, and the base of the draft. They are often the same version, and the
 /// server then reads it one time.
@@ -118,6 +120,22 @@ impl Server {
     }
 }
 
+impl View {
+    /// `changes`, for a page of the regular mode: only code mode has the hashes.
+    pub fn shown_changes(&self, mut changes: Changes) -> Changes {
+        if self.member.person.code_mode {
+            return changes;
+        }
+        for video in &mut changes.videos {
+            video.head.sides = NO_HASH;
+            for chapter in &mut video.chapters {
+                chapter.fingerprint = NO_HASH;
+            }
+        }
+        changes
+    }
+}
+
 /// What the changes of `commit` are from: the version before its version, or the newest version in the history of a draft.
 /// `versions` are those of the project.
 pub async fn base_of(
@@ -156,7 +174,6 @@ pub fn version_at<'a>(versions: &'a [VersionRow], commit: &CommitId) -> Option<&
 
 /// A video that is the same in the base.
 fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoChange {
-    let none = || BeforeAfter { before: None, after: None };
     let chapters = video.chapters.iter().map(|chapter| ChapterChange {
         id: chapter.id.clone(),
         heading: chapter.heading.clone(),
@@ -164,7 +181,7 @@ fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoCha
         narration: false,
         picture: false,
         paragraphs: Vec::new(),
-        fingerprint: none(),
+        fingerprint: NO_HASH,
         link: None,
     });
     VideoChange {
@@ -173,7 +190,7 @@ fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoCha
         state: ChangeState::Same,
         whole: false,
         seconds: video.seconds,
-        head: HeadChange { changed: false, sides: none() },
+        head: HeadChange { changed: false, sides: NO_HASH },
         link: Some(link),
         href,
         chapters: chapters.collect(),

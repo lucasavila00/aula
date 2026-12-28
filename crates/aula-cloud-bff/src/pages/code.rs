@@ -125,7 +125,7 @@ async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
 }
 
 impl View {
-    /// The changes of the code from `base` to `head`. `None` with code mode off, and when the browser has them: a page
+    /// The changes of the code from `base` to `head`. `None` when the browser has them: a page
     /// that loads again during a build does not make them again.
     pub async fn code_changes(
         &self,
@@ -135,14 +135,15 @@ impl View {
         head: &CommitId,
     ) -> Result<Option<CodeChanges>, Failure> {
         let key = code_key(base.as_ref().map(CommitId::as_str), head.as_str());
-        if !self.member.person.code_mode || request.keeps(&key) {
+        if request.keeps(&key) {
             return Ok(None);
         }
         let repository = project.id.repository().clone();
         Ok(Some(self.server.git.call(ChangesOf { repository, base, head: head.clone() }).await?))
     }
 
-    /// The changes of the code from the version `base`. `None` also with no such version.
+    /// The changes of the code from the version `base`, for a draft or a version. `None` also with code mode off, and with no
+    /// such version.
     pub async fn code_changes_from(
         &self,
         request: &Request,
@@ -150,6 +151,9 @@ impl View {
         base: &Base,
         head: &CommitId,
     ) -> Result<Option<CodeChanges>, Failure> {
+        if !self.member.person.code_mode {
+            return Ok(None);
+        }
         let Some(base) = base.commit().and_then(CommitId::parse) else { return Ok(None) };
         self.code_changes(request, project, Some(base), head).await
     }

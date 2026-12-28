@@ -4,36 +4,46 @@ import { Empty, LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 
-import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
+import { cloudApp } from "./app.ts";
+import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
-import { RunLink, RunStateLabel, StateIcon } from "./git-parts.tsx";
+import { ReadyLabel, RunLink, RunStateLabel, StateIcon } from "./git-parts.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
+import { AskAgent } from "./prompt-dialog.tsx";
+import { downloadPrompt } from "./prompts.ts";
 import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RetryButton } from "./retry-button.tsx";
 
-type ListCapability = CloudInertiaCapability | CalendarCapability;
+type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
 
 const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "run" && isActive(state);
 
-/** The state of a download: that of its newest run, or of its file, with Download or Retry. */
+/** The state of a download: that of its newest run, or of its file, with Download, or with Retry and Ask agent. Code mode
+ * adds the run. */
 function DownloadStateCell({
   capabilities,
   org,
   address,
   archived,
+  codeMode,
+  query,
   row,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
+  readonly codeMode: boolean;
+  readonly query: DownloadsProps["query"];
   readonly row: DownloadRow;
 }) {
-  const { id, run, state, title } = row;
+  const { run, state, title } = row;
   return (
     <div className="flex flex-col items-start gap-1.5">
-      {state.kind === "run" ? (
+      {state.kind === "run" && !codeMode ? (
+        <ReadyLabel state={state.state} percent={state.percent} />
+      ) : state.kind === "run" ? (
         <span className="flex flex-wrap items-center gap-x-1.5">
           <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link={false} />
           <span aria-hidden="true">·</span>
@@ -63,7 +73,22 @@ function DownloadStateCell({
       )}
       {/* Nobody exports a video of an archived project. */}
       {!isWaiting(row) && state.kind !== "ready" && !archived && (
-        <RetryButton capabilities={capabilities} run={{ org, run, kind: "download", id }} />
+        <span className="flex flex-wrap items-center gap-2">
+          <RetryButton
+            capabilities={capabilities}
+            org={org}
+            run={run}
+            label={`Retry the file of ${title}`}
+            back={cloudApp.href({
+              to: "/{org}/projects/{address}/downloads",
+              params: { org, address },
+              search: { video: query.video, download: query.download },
+            })}
+          />
+          {state.kind === "run" && state.state === "failed" && (
+            <AskAgent capabilities={capabilities} prompt={downloadPrompt({ org, address }, row)} place="state" />
+          )}
+        </span>
       )}
     </div>
   );
@@ -75,12 +100,16 @@ function DownloadItem({
   org,
   address,
   archived,
+  codeMode,
+  query,
   row,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
+  readonly codeMode: boolean;
+  readonly query: DownloadsProps["query"];
   readonly row: DownloadRow;
 }) {
   const time = (
@@ -104,7 +133,7 @@ function DownloadItem({
         >
           {row.title}
         </Link>
-        <span className="block text-kumo-subtle">Download {row.id}</span>
+        {codeMode && <span className="block text-kumo-subtle">Download {row.id}</span>}
         <span className="mt-1 hidden flex-col gap-0.5 text-kumo-subtle upto640:flex">
           <span>{row.version}</span>
           <span>{row.options}</span>
@@ -117,7 +146,15 @@ function DownloadItem({
       <Table.Cell className="wrap-anywhere upto640:hidden">{actorOf(row)}</Table.Cell>
       <Table.Cell className="whitespace-nowrap upto640:hidden">{time}</Table.Cell>
       <Table.Cell>
-        <DownloadStateCell capabilities={capabilities} org={org} address={address} archived={archived} row={row} />
+        <DownloadStateCell
+          capabilities={capabilities}
+          codeMode={codeMode}
+          org={org}
+          address={address}
+          archived={archived}
+          query={query}
+          row={row}
+        />
       </Table.Cell>
     </Table.Row>
   );
@@ -154,6 +191,7 @@ export function DownloadsList({
   org,
   address,
   archived,
+  codeMode,
   query,
   title,
   downloads,
@@ -162,6 +200,7 @@ export function DownloadsList({
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
+  readonly codeMode: boolean;
 }) {
   const filter =
     query.download == null ? (title == null ? null : `The downloads of the video ${title}`) : "One download";
@@ -202,6 +241,8 @@ export function DownloadsList({
                   org={org}
                   address={address}
                   archived={archived}
+                  codeMode={codeMode}
+                  query={query}
                   row={row}
                 />
               ))}

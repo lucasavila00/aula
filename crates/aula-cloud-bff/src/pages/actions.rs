@@ -75,6 +75,9 @@ pub fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
     Ok(format!("{}{query}", page.path()))
 }
 
+/// What a person reads when a retry has no use.
+const NO_RETRY: &str = "there is nothing to retry: load the page again to see what is ready";
+
 /// `main` has the published versions, and it is no draft.
 fn is_draft(branch: &str) -> Result<(), Reply> {
     if branch == "main" {
@@ -456,16 +459,18 @@ pub async fn move_to_top(
     Ok(redirect(back))
 }
 
-/// Starts a new run of the build or the download of a run, and shows its page.
+/// Starts a new run of the build or the download of a run, and shows its page or the page `back`.
 pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<Reply, Reply> {
     let server = &app.server;
+    let back = body.back.map(|back| page_of(&app, &back)).transpose()?;
     let found = run_of(&view, body.run).await?;
     let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
     let by = Actor::web(&view.member.person.id);
     let most = server.settings.limits.builds_per_person_per_hour;
     let next = server.store.retry(&project, &found.run.task, by, most).await;
-    let next = next.map_err(Failure::from)?.map_err(|why| failure(StatusCode::CONFLICT, why))?;
-    Ok(redirect(run_href(&project, next)))
+    // Another person was faster, or the page is old.
+    let next = next.map_err(Failure::from)?.map_err(|_| failure(StatusCode::CONFLICT, NO_RETRY))?;
+    Ok(redirect(back.unwrap_or_else(|| run_href(&project, next))))
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

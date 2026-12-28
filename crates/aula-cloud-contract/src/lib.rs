@@ -145,7 +145,8 @@ impl VersionProps {
 
 impl CommitProps {
     fn code_once(&self) -> Option<Once> {
-        code_once(&self.bar, self.commit.parent.as_deref(), &self.commit.commit.hash)
+        let key = code_key(self.commit.parent.as_deref(), &self.commit.commit.hash);
+        Some(Once { prop: "codeChanges", key })
     }
 }
 
@@ -411,11 +412,13 @@ pub struct RunAction {
     pub back: String,
 }
 
-/// Starts a new run of the build or of the download of a run, and shows the page of the new run.
+/// Starts a new run of the build or of the download of a run.
 #[derive(Deserialize, TS)]
 pub struct Retry {
     /// The number of the run. It does not change.
     pub run: i64,
+    /// The page to show again. Null: the page of the new run.
+    pub back: Option<String>,
 }
 
 /// Turns code mode on or off.
@@ -775,10 +778,14 @@ data! {
     /// over `buildsPerPersonPerHour` is refused. A build whose cause is the install (it did not start, its run
     /// stopped, or it passed its deadline) is stopped: retry it.
     pub struct Check {
+        pub state: RunState,
+        /// Null on a page that is not of code mode, with code mode off.
+        pub detail: Option<CheckDetail>,
+    }
+    /// What only code mode shows of the build of a commit.
+    pub struct CheckDetail {
         /// The number of the run of the build.
         pub run: i64,
-        pub commit: String,
-        pub state: RunState,
         /// As in `RunRow`.
         pub place: Option<i64>,
         /// The number of the warnings of the build.
@@ -1051,7 +1058,7 @@ data! {
         /// removed chapter have none.
         pub link: Option<String>,
     }
-    /// The hash of a part before a change and after it.
+    /// The hash of a part before a change and after it. Both are null with code mode off.
     pub struct BeforeAfter {
         pub before: Option<String>,
         pub after: Option<String>,
@@ -1547,13 +1554,15 @@ data! {
         pub version: Option<i64>,
         /// Null when the commit has no build.
         pub check: Option<Check>,
-        /// The errors of the build of `check`, as `errors` of [`RunDetail`].
+        /// The run that Retry takes, when a new run can make the videos. Null: Retry has no use.
+        pub retry: Option<i64>,
+        /// The errors of the build of `check`, as `errors` of [`RunDetail`]. Empty with code mode off.
         pub errors: Vec<Finding>,
-        /// The runs of the builds of `commits`, newest first.
+        /// The runs of the builds of `commits`, newest first. Empty with code mode off.
         pub runs: Vec<RunRow>,
         /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
-        /// The number of all the commits that Publish squashes or squashed.
+        /// The number of all the commits that Publish squashes or squashed. 0 with code mode off.
         pub commit_count: usize,
         /// The titles of the videos that get another link when the draft is published: the old link then opens nothing.
         pub new_links: Vec<String>,
@@ -1610,7 +1619,7 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
-        /// The changes of the code from the parent. Null with code mode off.
+        /// The changes of the code from the parent. Null when the browser has them.
         pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
@@ -1653,11 +1662,13 @@ data! {
         pub draft_name: String,
         /// Null when the commit has no build.
         pub check: Option<Check>,
+        /// The run that Retry takes, when a new run can make the videos. Null: Retry has no use.
+        pub retry: Option<i64>,
         /// The newest of the commits that the version squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
-        /// The number of all the commits that the version squashed.
+        /// The number of all the commits that the version squashed. 0 with code mode off.
         pub commit_count: usize,
-        /// The runs of the build of the version, newest first.
+        /// The runs of the build of the version, newest first. Empty with code mode off.
         pub runs: Vec<RunRow>,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,

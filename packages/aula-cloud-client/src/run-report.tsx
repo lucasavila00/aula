@@ -15,7 +15,6 @@ export function RunReport({
   capabilities,
   run,
   commit,
-  codeMode,
   errors,
   warnings,
 }: {
@@ -23,7 +22,6 @@ export function RunReport({
   readonly run: RunDetail;
   /** Its commit, for the links to the files. */
   readonly commit: string;
-  readonly codeMode: boolean;
   readonly errors: readonly Finding[];
   readonly warnings: ShownWarnings;
 }) {
@@ -41,7 +39,6 @@ export function RunReport({
       <Annotations
         capabilities={capabilities}
         run={{ ...run, commit }}
-        codeMode={codeMode}
         errors={errors}
         warnings={warnings}
         lines={linesOfErrors(steps, errors)}

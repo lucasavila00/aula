@@ -11,19 +11,25 @@ import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine/page-tokens";
 
 import type {
   ActivityProps,
+  BranchesProps,
   BranchProps,
   Card,
   CodeProps,
   CommitsProps,
+  DownloadsProps,
+  HistoryProps,
+  ProjectProps,
   RunLog,
   RunProps,
   RunsProps,
   VersionProps,
+  VideosProps,
   VideoProps,
   VideoParagraph,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
+import { plain, plainDraft, plainVersion } from "../../aula-storybook/src/cloud/plain.ts";
 import { clockOf } from "../../aula-ui/src/clock.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
@@ -60,11 +66,16 @@ const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.me
 const {
   branchChanges,
   branchChangesCodeMode,
+  branchesCodeModeOff,
   codeAtCommit,
   codeFileWriter,
   codeTreeWriter,
   commitsFrom,
+  downloadsPlain,
+  historyTypicalWriter,
+  projectCodeModeOff,
   versionTypicalWriter,
+  videosCodeModeOff,
   videoOfClosedDraft,
   videoOfOpenDraft,
   videoOfPublishedDraft,
@@ -72,11 +83,16 @@ const {
 }: {
   branchChanges: BranchProps;
   branchChangesCodeMode: BranchProps;
+  branchesCodeModeOff: BranchesProps;
   codeAtCommit: CodeProps;
   codeFileWriter: CodeProps;
   codeTreeWriter: CodeProps;
   commitsFrom: (start: number) => CommitsProps;
+  downloadsPlain: DownloadsProps;
+  historyTypicalWriter: HistoryProps;
+  projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
+  videosCodeModeOff: VideosProps;
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoOfPublishedDraft: VideoProps;
@@ -304,12 +320,8 @@ test("a reload in the background that fails changes nothing on the page, and the
 }) => {
   const path = "/acme/projects/demo-videos/drafts/building";
   let check: BranchProps["check"] = {
-    run: 455,
-    commit: branchChanges.commit,
     state: "running",
-    place: null,
-    warningCount: 0,
-    step: null,
+    detail: { run: 455, place: null, warningCount: 0, step: null },
   };
   let [polls, commit] = [0, branchChanges.commit];
   await using server = await appServer(
@@ -329,7 +341,7 @@ test("a reload in the background that fails changes nothing on the page, and the
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL(path, server.url).href);
-  const building = page.getByText("Building the newest push");
+  const building = page.getByText("The videos of this draft are being prepared");
   await expect(building).toBeVisible();
   // The answers with the same head have no code changes, and the page keeps its own. A new head brings its changes.
   const diffOf = (head: string) => page.getByRole("main").getByText(`${head}.md`).first();
@@ -481,6 +493,53 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
+test("with code mode off, no regular page has a word or a link of code mode", async ({ page }) => {
+  const pages: Record<string, [component: string, props: object]> = {
+    home: ["Videos", videosCodeModeOff],
+    project: ["Project", projectCodeModeOff],
+    drafts: ["Branches", branchesCodeModeOff],
+    history: ["History", plain(historyTypicalWriter)],
+    downloads: ["Downloads", downloadsPlain],
+  };
+  const detail = { run: 455, place: 3, warningCount: 2, step: "npm ci" };
+  for (const state of ["queued", "running", "passed", "failed", "stopped", "refused"] as const) {
+    const build = { check: { state, detail }, retry: state === "stopped" || state === "refused" ? 455 : null };
+    pages[`draft-${state}`] = ["Branch", plainDraft({ ...branchChangesCodeMode, ...build })];
+    pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, ...build })];
+  }
+  pages["draft-none"] = ["Branch", plainDraft({ ...branchChangesCodeMode, check: null })];
+  const paths = Object.entries(pages).map(
+    ([name, [component, props]]) => [`/acme/${name}`, { component, props: () => props }] as const,
+  );
+  await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(paths), () => true);
+  const main = page.getByRole("main");
+  for (const [path] of paths) {
+    await page.goto(new URL(path, server.url).href);
+    const [texts, hrefs]: [string[], string[]] = [[], []];
+    const look = async () => {
+      texts.push(await main.innerText());
+      const links = main.locator("a[href]");
+      hrefs.push(...(await links.evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? ""))));
+    };
+    await expect(main.getByRole("heading").first()).toBeVisible();
+    await look();
+    // The tabs of a draft and of a version are parts of the same page.
+    const parts = main.getByRole("tablist", { name: /views$/ }).getByRole("tab");
+    for (const part of await parts.all()) {
+      await part.click();
+      await look();
+    }
+    // Without the names of a video and of a draft of the fixtures.
+    const text = texts.join("\n").replaceAll(/Review a branch before publishing|Wait for the first build/g, "");
+    expect
+      .soft(text, path)
+      .not.toMatch(/\b(runs?|builds?|queued?|push(ed)?|commits?|branch|hash|warnings?|npm|steps?)\b/i);
+    expect.soft(text, path).not.toMatch(/\b(?=[a-f]*\d)[\da-f]{7}\b/);
+    // The link of a video of a draft has its commit, and shows only the video.
+    expect.soft(hrefs.join("\n"), path).not.toMatch(/\/(runs|code|tree|blob|commits)(\/|$)|\/commit\/[^/]+$/m);
+  }
+});
+
 /** The page of a run that makes a build. */
 const RUNNING: RunProps = {
   bar: codeFileWriter.bar,
@@ -585,7 +644,7 @@ test("a person stops a run on its page, and Retry opens the new run", async ({ p
   };
   expect(await bodyOf(stop, "Stop")).toEqual({ run: 457, back: FILE_PAGE });
   await expect(page.getByText("ana@acme.test stopped this run")).toBeVisible();
-  expect(await bodyOf(retry, "Retry download 123")).toEqual({ run: 457 });
+  expect(await bodyOf(retry, "Retry download 123")).toEqual({ run: 457, back: null });
   await expect(page.getByRole("heading", { level: 1, name: "Run 458" })).toBeVisible();
   await expect(page).toHaveURL(new URL(newPath, server.url).href);
 });
@@ -1279,7 +1338,7 @@ test("the card: while the build runs, it asks only when the person can see the p
       Object.defineProperty(html.ownerDocument, "hidden", { value, configurable: true });
       if (!value) html.ownerDocument.dispatchEvent(new Event("visibilitychange"));
     }, hidden);
-  await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
+  await expect(card.getByText("The video is being prepared. It shows here when it is ready.")).toBeVisible();
   await expect.poll(watches).toBe(1);
   await hide(true);
   await page.clock.runFor(20_000);

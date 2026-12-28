@@ -342,7 +342,7 @@ pub fn not_publishable(
         return Some(format!("the draft is published as version {version}"));
     }
     if draft.closed.is_some() {
-        return Some("the draft is closed: a push opens the draft again".to_owned());
+        return Some("the draft is closed: it opens again when your agent changes it".to_owned());
     }
     let why = match shown {
         ShownBuild::Passed(_) if open_threads == 0 => return None,
@@ -352,19 +352,17 @@ pub fn not_publishable(
                 plural(open_threads, "open comment", "open comments")
             ));
         }
-        ShownBuild::None => "the draft has no build: publish the draft when its build passes",
+        ShownBuild::None => {
+            "the videos of the draft are not ready: ask your agent to look at the draft, then publish it"
+        }
         ShownBuild::Active(_) => {
-            "the build of the draft has not ended: publish the draft when its build passes"
+            "the videos of the draft are not ready yet: publish the draft when they are"
         }
-        ShownBuild::Ended(Build { state: RunState::Refused, error, .. }) => {
-            let error = error.as_deref().unwrap_or_default();
-            return Some(format!("the build of the draft was refused: {error}"));
-        }
-        ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => {
-            "the build of the draft stopped: retry it, and publish the draft when its build passes"
+        ShownBuild::Ended(Build { state: RunState::Refused | RunState::Stopped, .. }) => {
+            "the videos of the draft are not ready: press Retry, and publish the draft when they are"
         }
         ShownBuild::Ended(_) => {
-            "the build of the draft failed: publish the draft when a new push fixes its errors"
+            "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it"
         }
     };
     Some(why.to_owned())

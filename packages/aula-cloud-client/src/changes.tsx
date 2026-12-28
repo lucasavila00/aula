@@ -380,7 +380,7 @@ export function VideoChanges({
     return (
       <section aria-label="Changes" className="flex flex-col gap-2">
         <Text variant="heading">Changes</Text>
-        <Text variant="secondary">The changes show when the build passes.</Text>
+        <Text variant="secondary">The changes show when the videos are ready.</Text>
       </section>
     );
   }

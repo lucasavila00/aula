@@ -12,35 +12,25 @@ import {
   TrashIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type RefObject } from "react";
 import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactElement,
-  type RefObject,
-} from "react";
-import { Banner, Button, ClipboardText, DropdownMenu, Input, LayerDialog, Loader, Popover, cn, type ButtonProps } from "@cloudflare/kumo";
+  Banner,
+  Button,
+  ClipboardText,
+  DropdownMenu,
+  Input,
+  LayerDialog,
+  Loader,
+  Popover,
+  cn,
+  type ButtonProps,
+} from "@cloudflare/kumo";
 import { useActionLifetime, useArtifactsView } from "./artifacts-context";
 import { useLabels } from "./artifacts-labels";
 import { toError } from "./artifacts-data";
-import {
-  canDownload,
-  FileDetails,
-  useDisplayedFilePath,
-  useFileView,
-} from "./artifacts-files";
-import {
-  ArtifactsFileLabel,
-  SHEET_ROW_CLASSES,
-  useCopyText,
-} from "./artifacts-shared";
-import type {
-  ArtifactsNewToken,
-  ArtifactsRepo,
-  ArtifactsTokenScope,
-} from "./artifacts-types";
+import { canDownload, FileDetails, useDisplayedFilePath, useFileView } from "./artifacts-files";
+import { ArtifactsFileLabel, SHEET_ROW_CLASSES, useCopyText } from "./artifacts-shared";
+import type { ArtifactsNewToken, ArtifactsRepo, ArtifactsTokenScope } from "./artifacts-types";
 import {
   baseName,
   downloadFile,
@@ -52,21 +42,13 @@ import {
 } from "./artifacts-utils";
 
 /** Kumo Button props the action parts pass to their trigger. */
-export type ArtifactsActionButtonProps = Pick<
-  ButtonProps,
-  "variant" | "size" | "className"
-> & {
+export type ArtifactsActionButtonProps = Pick<ButtonProps, "variant" | "size" | "className"> & {
   /** The trigger's text. */
   label?: string;
 };
 
 /** Fork, as a button that opens a dialog asking for the new name. Calls `onForkRepo`, then opens the fork. */
-export function ArtifactsForkButton({
-  variant,
-  size = "sm",
-  className,
-  label,
-}: ArtifactsActionButtonProps) {
+export function ArtifactsForkButton({ variant, size = "sm", className, label }: ArtifactsActionButtonProps) {
   const { location, props, labels } = useArtifactsView();
   const [open, setOpen] = useState(false);
   if (!props.onForkRepo || !location) return null;
@@ -127,21 +109,15 @@ export function ArtifactsDeleteButton({
 
 // Let the same container query size the controls and choose their interaction.
 // clientWidth rounds fractional widths and can disagree with CSS near 640px.
-const ACTION_LAYOUT =
-  "@max-[640px]/artifacts:[--artifacts-compact:1] @min-[640px]/artifacts:[--artifacts-compact:0]";
+const ACTION_LAYOUT = "@max-[640px]/artifacts:[--artifacts-compact:1] @min-[640px]/artifacts:[--artifacts-compact:0]";
 
 function isCompact(trigger: HTMLElement | null) {
   if (trigger) {
-    const compact = getComputedStyle(trigger)
-      .getPropertyValue("--artifacts-compact")
-      .trim();
+    const compact = getComputedStyle(trigger).getPropertyValue("--artifacts-compact").trim();
     if (compact) return compact === "1";
   }
   // Standalone controls outside an Artifacts container follow the viewport.
-  return (
-    typeof window.matchMedia === "function" &&
-    !window.matchMedia("(min-width: 640px)").matches
-  );
+  return typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 640px)").matches;
 }
 
 type RepoDialog = "actions" | "clone" | "fork" | "delete";
@@ -153,17 +129,7 @@ type RepoDialog = "actions" | "clone" | "fork" | "delete";
  * alternate view, Copy path and Download, then Delete.
  */
 export function ArtifactsRepoMenu({ className }: { className?: string }) {
-  const {
-    location,
-    props,
-    labels,
-    queries,
-    toolbarMode,
-    repoState,
-    navigate,
-    target,
-    canClone,
-  } = useArtifactsView();
+  const { location, props, labels, queries, toolbarMode, repoState, navigate, target, canClone } = useArtifactsView();
   const path = useDisplayedFilePath();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<RepoDialog | null>(null);
@@ -176,14 +142,9 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
   }, [mobile]);
   if (!location) return null;
   const hasClone = !repoState.isEmptyRepo && canClone;
-  const hasDesktopActions = Boolean(
-    props.onForkRepo ||
-    props.onDeleteRepo ||
-    (repoState.isEmptyRepo && props.tokens),
-  );
+  const hasDesktopActions = Boolean(props.onForkRepo || props.onDeleteRepo || (repoState.isEmptyRepo && props.tokens));
   const hasOpenFile = Boolean(path && queries.file?.data);
-  const hasPhoneActions =
-    hasDesktopActions || hasClone || Boolean(props.tokens) || hasOpenFile;
+  const hasPhoneActions = hasDesktopActions || hasClone || Boolean(props.tokens) || hasOpenFile;
   if (!hasPhoneActions) return null;
   const onOpenChange = (open: boolean) => !open && setDialog(null);
   return (
@@ -210,12 +171,7 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
                 className,
               )}
               // The same 20px as the back arrow beside it on phones.
-              icon={
-                <DotsThreeVerticalIcon
-                  weight="bold"
-                  className="@max-[640px]/artifacts:size-5"
-                />
-              }
+              icon={<DotsThreeVerticalIcon weight="bold" className="@max-[640px]/artifacts:size-5" />}
               aria-label={labels.repositoryActions}
               title={labels.repositoryActions}
             />
@@ -223,27 +179,17 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
         />
         <DropdownMenu.Content>
           {repoState.isEmptyRepo && props.tokens && (
-            <DropdownMenu.Item
-              icon={LockSimpleIcon}
-              onClick={() => navigate({ ...location, tab: "tokens" })}
-            >
+            <DropdownMenu.Item icon={LockSimpleIcon} onClick={() => navigate({ ...location, tab: "tokens" })}>
               {labels.tokens}
             </DropdownMenu.Item>
           )}
           {props.onForkRepo && (
-            <DropdownMenu.Item
-              icon={GitForkIcon}
-              onClick={() => setDialog("fork")}
-            >
+            <DropdownMenu.Item icon={GitForkIcon} onClick={() => setDialog("fork")}>
               {labels.fork}
             </DropdownMenu.Item>
           )}
           {props.onDeleteRepo && (
-            <DropdownMenu.Item
-              icon={TrashIcon}
-              variant="danger"
-              onClick={() => setDialog("delete")}
-            >
+            <DropdownMenu.Item icon={TrashIcon} variant="danger" onClick={() => setDialog("delete")}>
               {labels.delete}
             </DropdownMenu.Item>
           )}
@@ -251,29 +197,15 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
       </DropdownMenu>
       <LayerDialog open={dialog === "actions"} onOpenChange={onOpenChange}>
         {/* During a handoff the next dialog owns focus, including through the exit animation. */}
-        <LayerDialog.Content
-          finalFocus={dialog && dialog !== "actions" ? false : trigger}
-        >
+        <LayerDialog.Content finalFocus={dialog && dialog !== "actions" ? false : trigger}>
           <LayerDialog.Title>{labels.repositoryActions}</LayerDialog.Title>
           <LayerDialog.Body>
             <RepoActionRows choose={setDialog} />
           </LayerDialog.Body>
         </LayerDialog.Content>
       </LayerDialog>
-      {hasClone && (
-        <CloneSheet
-          open={dialog === "clone"}
-          onOpenChange={onOpenChange}
-          finalFocus={trigger}
-        />
-      )}
-      {props.onForkRepo && (
-        <ForkDialog
-          open={dialog === "fork"}
-          onOpenChange={onOpenChange}
-          finalFocus={trigger}
-        />
-      )}
+      {hasClone && <CloneSheet open={dialog === "clone"} onOpenChange={onOpenChange} finalFocus={trigger} />}
+      {props.onForkRepo && <ForkDialog open={dialog === "fork"} onOpenChange={onOpenChange} finalFocus={trigger} />}
       {props.onDeleteRepo && (
         <DeleteDialog
           open={dialog === "delete"}
@@ -313,27 +245,12 @@ export function SheetAction({
         type="button"
         disabled={disabled}
         onClick={onClick}
-        className={cn(
-          SHEET_ROW_CLASSES,
-          "disabled:cursor-default disabled:opacity-50",
-          danger && "text-kumo-danger",
-        )}
+        className={cn(SHEET_ROW_CLASSES, "disabled:cursor-default disabled:opacity-50", danger && "text-kumo-danger")}
       >
-        <Icon
-          aria-hidden
-          className={cn(
-            "size-5 shrink-0",
-            danger ? "text-kumo-danger" : "text-kumo-subtle",
-          )}
-        />
+        <Icon aria-hidden className={cn("size-5 shrink-0", danger ? "text-kumo-danger" : "text-kumo-subtle")} />
         <span className="grid min-w-0 flex-1">
           <span className="truncate">{label}</span>
-          {hint && (
-            <ArtifactsFileLabel
-              name={hint}
-              className="text-sm text-kumo-subtle"
-            />
-          )}
+          {hint && <ArtifactsFileLabel name={hint} className="text-sm text-kumo-subtle" />}
         </span>
       </button>
     </li>
@@ -341,11 +258,7 @@ export function SheetAction({
 }
 
 /** The action sheet's rows, grouped: the repository, the open file, then Delete on its own. */
-function RepoActionRows({
-  choose,
-}: {
-  choose: (next: RepoDialog | null) => void;
-}) {
+function RepoActionRows({ choose }: { choose: (next: RepoDialog | null) => void }) {
   const {
     queries,
     location,
@@ -372,23 +285,14 @@ function RepoActionRows({
             onClick={() => choose("clone")}
           />
         )}
-        {props.onForkRepo && (
-          <SheetAction
-            icon={GitForkIcon}
-            label={labels.fork}
-            onClick={() => choose("fork")}
-          />
-        )}
+        {props.onForkRepo && <SheetAction icon={GitForkIcon} label={labels.fork} onClick={() => choose("fork")} />}
         {Boolean(props.tokens) && (
           <SheetAction
             icon={LockSimpleIcon}
             label={labels.tokens}
             onClick={() => {
               choose(null);
-              navigate(
-                { repo: location.repo, ref: location.ref, tab: "tokens" },
-                { focus: false },
-              );
+              navigate({ repo: location.repo, ref: location.ref, tab: "tokens" }, { focus: false });
             }}
           />
         )}
@@ -397,15 +301,9 @@ function RepoActionRows({
   }
   if (file) {
     groups.push(
-      <ul
-        key="file"
-        className="m-0 min-w-0 list-none p-0 [contain:inline-size]"
-      >
+      <ul key="file" className="m-0 min-w-0 list-none p-0 [contain:inline-size]">
         <li className="grid min-w-0 gap-0.5 py-1 text-xs text-kumo-subtle">
-          <ArtifactsFileLabel
-            name={baseName(file.path)}
-            className="font-medium"
-          />
+          <ArtifactsFileLabel name={baseName(file.path)} className="font-medium" />
           <span>
             <FileDetails file={file} />
           </span>
@@ -427,11 +325,7 @@ function RepoActionRows({
           onClick={copy}
         />
         {canDownload(file) && (
-          <SheetAction
-            icon={DownloadSimpleIcon}
-            label={labels.download}
-            onClick={() => downloadFile(file)}
-          />
+          <SheetAction icon={DownloadSimpleIcon} label={labels.download} onClick={() => downloadFile(file)} />
         )}
       </ul>,
     );
@@ -439,12 +333,7 @@ function RepoActionRows({
   if (props.onDeleteRepo) {
     groups.push(
       <ul key="delete" className="m-0 list-none p-0">
-        <SheetAction
-          icon={TrashIcon}
-          label={labels.deleteRepository}
-          danger
-          onClick={() => choose("delete")}
-        />
+        <SheetAction icon={TrashIcon} label={labels.deleteRepository} danger onClick={() => choose("delete")} />
       </ul>,
     );
   }
@@ -471,18 +360,12 @@ function CloneSheet({ open, onOpenChange, finalFocus }: ActionDialogProps) {
   return (
     <LayerDialog open={open} onOpenChange={onOpenChange}>
       <LayerDialog.Content finalFocus={finalFocus}>
-        <LayerDialog.Title>
-          {labels.cloneTitle(location?.repo ?? "")}
-        </LayerDialog.Title>
+        <LayerDialog.Title>{labels.cloneTitle(location?.repo ?? "")}</LayerDialog.Title>
         <LayerDialog.Description>
-          <span className="block text-pretty">
-            {labels.cloneDescription(cloneScope(props.allowWriteTokens))}
-          </span>
+          <span className="block text-pretty">{labels.cloneDescription(cloneScope(props.allowWriteTokens))}</span>
         </LayerDialog.Description>
         <LayerDialog.Body>
-          <div className="grid gap-3.5 text-pretty">
-            {open && <CloneBody size="lg" />}
-          </div>
+          <div className="grid gap-3.5 text-pretty">{open && <CloneBody size="lg" />}</div>
         </LayerDialog.Body>
       </LayerDialog.Content>
     </LayerDialog>
@@ -534,23 +417,13 @@ function ForkDialog({ open, onOpenChange, finalFocus }: ActionDialogProps) {
   };
 
   return (
-    <LayerDialog
-      open={open}
-      dismissDisabled={pending}
-      onOpenChange={(next) => !next && close()}
-    >
+    <LayerDialog open={open} dismissDisabled={pending} onOpenChange={(next) => !next && close()}>
       <LayerDialog.Content size="sm" finalFocus={finalFocus}>
         <LayerDialog.Title>
-          <span className="line-clamp-2 wrap-anywhere">
-            {labels.forkTitle(source)}
-          </span>
+          <span className="line-clamp-2 wrap-anywhere">{labels.forkTitle(source)}</span>
         </LayerDialog.Title>
         <LayerDialog.Body>
-          <form
-            id={formId}
-            className="grid gap-4 text-pretty"
-            onSubmit={submit}
-          >
+          <form id={formId} className="grid gap-4 text-pretty" onSubmit={submit}>
             <Input
               label={labels.forkName}
               maxLength={NAME_MAX_LENGTH}
@@ -561,22 +434,11 @@ function ForkDialog({ open, onOpenChange, finalFocus }: ActionDialogProps) {
               {...(nameError && { error: nameError })}
               onChange={(event) => setName(event.target.value)}
             />
-            {error && (
-              <Banner
-                variant="error"
-                title={labels.forkFailed}
-                description={error}
-              />
-            )}
+            {error && <Banner variant="error" title={labels.forkFailed} description={error} />}
           </form>
         </LayerDialog.Body>
         <LayerDialog.Actions dismissLabel={labels.cancel}>
-          <LayerDialog.Action
-            type="submit"
-            form={formId}
-            loading={pending}
-            disabled={!valid || pending}
-          >
+          <LayerDialog.Action type="submit" form={formId} loading={pending} disabled={!valid || pending}>
             {labels.forkRepository}
           </LayerDialog.Action>
         </LayerDialog.Actions>
@@ -646,18 +508,9 @@ export function DeleteDialog({
         </LayerDialog.Description>
         <LayerDialog.Body>
           {fallback}
-          <form
-            id={formId}
-            onSubmit={remove}
-            className="grid min-w-0 gap-3 text-pretty"
-          >
+          <form id={formId} onSubmit={remove} className="grid min-w-0 gap-3 text-pretty">
             {error && (
-              <Banner
-                icon={<WarningCircleIcon />}
-                variant="error"
-                title={labels.deleteFailed}
-                description={error}
-              />
+              <Banner icon={<WarningCircleIcon />} variant="error" title={labels.deleteFailed} description={error} />
             )}
             <button
               type="button"
@@ -668,16 +521,9 @@ export function DeleteDialog({
             >
               <span className="min-w-0 flex-1 break-all">{name}</span>
               {copied ? (
-                <CheckIcon
-                  size={16}
-                  weight="bold"
-                  className="mt-0.5 shrink-0"
-                />
+                <CheckIcon size={16} weight="bold" className="mt-0.5 shrink-0" />
               ) : (
-                <CopyIcon
-                  size={16}
-                  className="mt-0.5 shrink-0 text-kumo-subtle group-hover:text-kumo-default"
-                />
+                <CopyIcon size={16} className="mt-0.5 shrink-0 text-kumo-subtle group-hover:text-kumo-default" />
               )}
             </button>
             <Input
@@ -715,13 +561,7 @@ export function DeleteDialog({
 
 const COPIED_RESET_MS = 2500;
 
-function ClonePanel({
-  repo,
-  size = "base",
-}: {
-  repo: ArtifactsRepo;
-  size?: "base" | "lg";
-}) {
+function ClonePanel({ repo, size = "base" }: { repo: ArtifactsRepo; size?: "base" | "lg" }) {
   const { queries, props, labels, target, namespace } = useArtifactsView();
   const { onCreateToken, allowWriteTokens } = props;
   const active = useActionLifetime();
@@ -750,20 +590,14 @@ function ClonePanel({
   const copyWithToken = async () => {
     if (minting || !onCreateToken || !target) return;
     let minted: ArtifactsNewToken | undefined =
-      token?.scope === activeScope && Date.parse(token.expires_at) > Date.now()
-        ? token
-        : undefined;
+      token?.scope === activeScope && Date.parse(token.expires_at) > Date.now() ? token : undefined;
     setTokenError(undefined);
     if (!minted) setMinting(true);
 
     const getCommand = async () => {
       if (!minted) {
         const created = await onCreateToken(activeScope, target);
-        if (
-          !active.current ||
-          created.scope !== activeScope ||
-          !(Date.parse(created.expires_at) > Date.now())
-        ) {
+        if (!active.current || created.scope !== activeScope || !(Date.parse(created.expires_at) > Date.now())) {
           throw new Error(labels.tokenFailed);
         }
         void queries.tokens?.refetch?.();
@@ -784,23 +618,16 @@ function ClonePanel({
       if (
         !clipboard ||
         (typeof clipboard.writeText !== "function" &&
-          (typeof ClipboardItem !== "function" ||
-            typeof clipboard.write !== "function"))
+          (typeof ClipboardItem !== "function" || typeof clipboard.write !== "function"))
       ) {
         setTokenError(labels.cloneCopyFailed);
         return;
       }
-      if (
-        !minted &&
-        typeof ClipboardItem === "function" &&
-        typeof clipboard?.write === "function"
-      ) {
+      if (!minted && typeof ClipboardItem === "function" && typeof clipboard?.write === "function") {
         // Start the clipboard write inside the click gesture so Safari accepts an async mint.
         const commandPromise = getCommand();
         const item = new ClipboardItem({
-          "text/plain": commandPromise.then(
-            (text) => new Blob([text], { type: "text/plain" }),
-          ),
+          "text/plain": commandPromise.then((text) => new Blob([text], { type: "text/plain" })),
         });
         try {
           await clipboard.write([item]);
@@ -822,18 +649,11 @@ function ClonePanel({
         });
         setCopiedText(labels.copiedUntil(time));
         clearTimeout(timer.current);
-        timer.current = setTimeout(
-          () => setCopiedText(undefined),
-          COPIED_RESET_MS,
-        );
+        timer.current = setTimeout(() => setCopiedText(undefined), COPIED_RESET_MS);
       }
     } catch (cause) {
       setCopiedText(undefined);
-      setTokenError(
-        minted
-          ? labels.cloneCopyFailed
-          : (quotaErrorMessage(toError(cause)) ?? labels.tokenFailed),
-      );
+      setTokenError(minted ? labels.cloneCopyFailed : (quotaErrorMessage(toError(cause)) ?? labels.tokenFailed));
     } finally {
       setMinting(false);
     }
@@ -865,9 +685,7 @@ function ClonePanel({
               : "sr-only"
           }
         >
-          {copiedText && (
-            <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
-          )}
+          {copiedText && <CheckIcon aria-hidden="true" className="size-4 shrink-0" />}
           {copiedText ?? ""}
         </output>
       </div>
@@ -883,9 +701,7 @@ function ClonePanel({
       )}
 
       <div className="grid gap-1.5">
-        <span className="text-xs font-medium text-kumo-subtle">
-          {labels.gitUrl}
-        </span>
+        <span className="text-xs font-medium text-kumo-subtle">{labels.gitUrl}</span>
         <ClipboardText
           text={remote}
           size={size}
@@ -915,8 +731,7 @@ export function ArtifactsCloneButton({
   label,
   compactOnPhone = false,
 }: ArtifactsCloneButtonProps) {
-  const { queries, location, props, canClone, labels, repoState } =
-    useArtifactsView();
+  const { queries, location, props, canClone, labels, repoState } = useArtifactsView();
   const [popover, setPopover] = useState(false);
   const [sheet, setSheet] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -958,29 +773,16 @@ export function ArtifactsCloneButton({
               className={cn(
                 ACTION_LAYOUT,
                 // A thumb-sized icon-only target on phones; Button has no per-breakpoint size.
-                compactOnPhone &&
-                  "@max-[640px]/artifacts:size-10 @max-[640px]/artifacts:px-0",
+                compactOnPhone && "@max-[640px]/artifacts:size-10 @max-[640px]/artifacts:px-0",
                 className,
               )}
-              icon={
-                <TerminalIcon
-                  className={
-                    compactOnPhone ? "@max-[640px]/artifacts:size-5" : undefined
-                  }
-                />
-              }
+              icon={<TerminalIcon className={compactOnPhone ? "@max-[640px]/artifacts:size-5" : undefined} />}
               aria-label={compactOnPhone ? text : undefined}
               disabled={!repo?.data}
             />
           }
         >
-          <span
-            className={
-              compactOnPhone ? "@max-[640px]/artifacts:sr-only" : undefined
-            }
-          >
-            {text}
-          </span>
+          <span className={compactOnPhone ? "@max-[640px]/artifacts:sr-only" : undefined}>{text}</span>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner side="bottom" align="end" sideOffset={6}>
@@ -1009,17 +811,9 @@ function CloneBody({ size = "base" }: { size?: "base" | "lg" }) {
   const repo = queries.repo;
   return repo?.data ? (
     // The root scopes us to a target. A new remote or permission also invalidates the command.
-    <ClonePanel
-      key={JSON.stringify([repo.data.remote, !!props.allowWriteTokens])}
-      repo={repo.data}
-      size={size}
-    />
+    <ClonePanel key={JSON.stringify([repo.data.remote, !!props.allowWriteTokens])} repo={repo.data} size={size} />
   ) : repo?.error ? (
-    <ArtifactsErrorState
-      title={labels.loadRepositoriesFailed}
-      error={repo.error}
-      onRetry={repo.refetch}
-    />
+    <ArtifactsErrorState title={labels.loadRepositoriesFailed} error={repo.error} onRetry={repo.refetch} />
   ) : (
     <Loader />
   );

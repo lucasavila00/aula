@@ -134,7 +134,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(files, [row]);
     assert_eq!(install.get(&format!("{DOWNLOADS}/{id}")).await.0, StatusCode::NOT_FOUND);
     let asked = install.newest_action().await;
-    let request = format!("asked for download {id} ({of}) in finance");
+    // The number of the download is only in code mode.
+    let file = of.strip_prefix("MP4").unwrap();
+    let request = format!("asked for the MP4{file} in finance");
     let href = format!("{DOWNLOADS}?download={id}");
     let shown = json!([asked["text"], asked["href"], asked["person"], asked["platform"]]);
     assert_eq!(shown, json!([request, href, ANA, "mcp"]));
@@ -174,7 +176,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(&to_bytes(film.into_body(), usize::MAX).await.unwrap()[..], b"the film");
     let downloaded = install.newest_action().await;
     let shown = json!([downloaded["text"], downloaded["person"], downloaded["platform"]]);
-    let download = format!("downloaded the file of download {id} ({of}) in finance: 84 MB");
+    let download = format!("downloaded the MP4{file} in finance: 84 MB");
     assert_eq!(shown, json!([download, BRUNO, "web"]));
 
     // A file after its last day.
@@ -378,7 +380,7 @@ async fn equal_requests_have_one_download() {
     // The activity shows the five requests as one row, because they are the same action.
     let asked = install.newest_action().await;
     let text = asked["text"].as_str().unwrap();
-    assert!(text.starts_with(&format!("asked for download {} (MP4 of Bonds, ", id.id)), "{text}");
+    assert!(text.starts_with("asked for the MP4 of Bonds, "), "{text}");
     assert_eq!(asked["times"], 5);
 
     // Each option, another video and another version of aula make another download.
@@ -510,6 +512,11 @@ async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
     let (_, props) = install.page(&page(file.run)).await;
     assert_eq!((&props["run"]["stoppedBy"], &props["retryable"]), (&json!(ANA), &json!(true)));
 
+    // The stop of a run is only in code mode. The request says what became of the file.
+    let asked = install.newest_action().await;
+    let says = "asked for the MP4 of Bonds, v1, Nova, 1080p, 60 fps in finance: it was not made";
+    assert_eq!(asked["text"], says);
+
     let (status, link) = install.act("run/retry", retry).await;
     let next = install.asks().await.run;
     assert!(next > file.run);
@@ -521,6 +528,11 @@ async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
         (shown(&props["run"]), &props["retryable"]),
         (film(file.run, "stopped"), &json!(false))
     );
+    // A page that is not of code mode shows itself again.
+    let stop = json!({ "run": next, "back": page(next) });
+    assert_eq!(install.act("run/stop", stop).await.0, SEE);
+    let retry = json!({ "run": next, "back": DOWNLOADS });
+    assert_eq!(install.act("run/retry", retry).await, (SEE, json!(DOWNLOADS)));
     // A run opens only in its project.
     install.create("other").await;
     let other = install.page(&format!("/acme/projects/other/runs/{next}")).await;

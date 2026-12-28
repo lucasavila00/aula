@@ -982,16 +982,18 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     // Why the page of the draft does not let a person publish it.
     let not_publishable = async |install: &Install| {
         let mut page = install.props("/acme/projects/finance/drafts/draft").await;
-        page["notPublishable"].take()
+        // The page has no detail of the build with code mode off.
+        assert_eq!((&page["check"]["detail"], &page["errors"]), (&json!(null), &json!([])));
+        json!([page["notPublishable"].take(), page["retry"].take()])
     };
-    let why = "the build of the draft has not ended: publish the draft when its build passes";
-    assert_eq!(not_publishable(&install).await, why);
+    let why = "the videos of the draft are not ready yet: publish the draft when they are";
+    assert_eq!(not_publishable(&install).await, json!([why, null]));
     let active = install.retry(&commit).await.unwrap_err();
     install.free().await;
     assert_eq!(active, format!("run {id} makes {} now", install.run(id).await.task.name()));
     assert_eq!(install.ended(id).await.0, "Failed");
-    let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
-    assert_eq!(not_publishable(&install).await, why);
+    let why = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
+    assert_eq!(not_publishable(&install).await, json!([why, id]));
     let report = install.report(id).await.unwrap();
     let error = aula_cloud_build::text(&report.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
@@ -1012,8 +1014,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert!(error.contains("the server stopped") && error.ends_with("Retry the run."), "{error}");
     install.sql("UPDATE projects SET archived_by = NULL, archived_at = NULL").await;
     let why =
-        "the build of the draft stopped: retry it, and publish the draft when its build passes";
-    assert_eq!(not_publishable(&install).await, why);
+        "the videos of the draft are not ready: press Retry, and publish the draft when they are";
+    assert_eq!(not_publishable(&install).await, json!([why, id]));
     let builds = "SELECT COUNT(*) FROM runs";
     let builds: i64 =
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
@@ -1029,8 +1031,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         error,
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
     );
-    let why = format!("the build of the draft was refused: {error}");
-    assert_eq!(not_publishable(&install).await, why);
+    assert_eq!(not_publishable(&install).await, json!([why, third]));
     let report = install.report(third).await.unwrap();
     let said = report.errors[0].to_string();
     assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
@@ -1152,8 +1153,9 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let project = install.props("/acme/projects/finance/runs").await;
     let last = &project["queue"]["runs"][2]["run"];
     assert_eq!(json!([last["run"], last["place"], count(&project["runs"])]), json!([three, 2, 0]));
+    install.sql("UPDATE people SET code_mode = TRUE").await;
     let draft = install.props("/acme/projects/finance/drafts/draft").await;
-    assert_eq!(draft["check"]["place"], 2);
+    assert_eq!(draft["check"]["detail"]["place"], 2);
 
     // The first one ends: it is in the list below, and the places move up.
     let first = install.run(RunId::of(one)).await;
@@ -1289,7 +1291,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(DRAFT)));
     assert_eq!(
         page["props"]["refused"],
-        "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
+        "Publish refused: the videos of the draft are not ready yet: publish the draft when they are"
     );
     let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
     let chat = server.person_of(CHAT).await;
@@ -1351,17 +1353,15 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let message = |(status, page): (StatusCode, Value)| {
         (status, page["props"]["message"].as_str().unwrap().to_owned())
     };
-    let name = install.run(next).await.task.name();
-    let why = format!("run {next} makes {name} now");
+    let why = "there is nothing to retry: load the page again to see what is ready".to_owned();
     assert_eq!(message(refused), (StatusCode::CONFLICT, why.clone()));
-    assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
+    assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why.clone()));
     let props = install.props(&path).await;
     assert_eq!((&props["run"]["state"], &props["retryable"]), (&json!("queued"), &json!(false)));
     install.free().await;
     assert_eq!(install.ended(next).await.0, "Passed");
     let props = install.props(&path).await;
     assert_eq!((&props["run"]["state"], &props["retryable"]), (&json!("passed"), &json!(false)));
-    let why = format!("{name} has its site");
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
     let why = "there is no run 7000 in the projects that you can read";
     assert_eq!(message(retry(7000).await), (StatusCode::NOT_FOUND, why.to_owned()));
@@ -1480,11 +1480,11 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
     assert_eq!(watched["structuredContent"], json!({ "state": "error" }));
     let video = install.props(&format!("{of_commit}/videos/one")).await;
-    assert_eq!(video["message"], "this commit has no build");
+    assert_eq!(video["message"], "the video is not ready: ask your agent to look at its draft");
     let publish =
         json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     let (_, page) = install.act("draft/publish", publish.clone()).await;
-    let why = "Publish refused: the draft has no build: publish the draft when its build passes";
+    let why = "Publish refused: the videos of the draft are not ready: ask your agent to look at the draft, then publish it";
     assert_eq!(page["props"]["refused"], why);
 
     // The push comes again, two times at the same moment: one build. The page of the draft and of the commit show it while it
@@ -1496,7 +1496,6 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let started = told.iter().filter(|line| line.starts_with("build ")).count();
     assert_eq!((started, builds(&commit).await), (1, 1), "{told:?}");
     let waits = |check: &Value| {
-        assert_eq!(check["commit"], json!(commit));
         assert_eq!(check["state"], "queued");
     };
     waits(&install.props(DRAFT).await["check"]);

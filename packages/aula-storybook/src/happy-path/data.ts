@@ -530,7 +530,7 @@ const run: RunRow = {
   endedAt: "2026-12-19T14:06:00Z",
 };
 
-const PASSED: Check = { run: 456, commit: HEAD, state: "passed", place: null, warningCount: 0, step: null };
+const PASSED: Check = { state: "passed", detail: { run: 456, place: null, warningCount: 0, step: null } };
 
 /** The commits of the draft, the newest first. Only the newest one of the push has a build. */
 const commitRows: readonly CommitRow[] = COMMITS.toReversed().map(({ commit, subject }) => ({
@@ -564,6 +564,7 @@ export const draft: BranchProps = {
   closed: null,
   version: null,
   check: PASSED,
+  retry: null,
   errors: [],
   runs: [run],
   commits: commitRows,
@@ -712,6 +713,7 @@ export const version: VersionProps = {
   version: version3,
   draftName: DRAFT,
   check: PASSED,
+  retry: null,
   commits: commitRows,
   commitCount: commitRows.length,
   runs: [run],

@@ -1,6 +1,5 @@
 // The DOM of the MCP card view (aula-cloud-client/src/card.ts) and of the Storybook card stories:
-// one card per video, with the player box (Loading… until the player comes and while its build runs, Error when it
-// failed, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
+// one card per video, with the player box (Loading… until the player comes, a line when the video is not ready, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
 // title, its draft (or published), and its button: Review and publish for an open draft, else Full
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
 // space. When the person presses the write button of the player, a text box of the same height is in the place of
@@ -11,7 +10,7 @@ import { iconHtml } from "aula-ui/icon-html";
 import { placeOf, startOf } from "./clock.ts";
 import type { Card, VideoParagraph } from "./generated/contract.ts";
 
-/** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
+/** The state of a video that is not ready: the server prepares it, or it could not. */
 type CardVideoState = "loading" | "error";
 
 /** The player page of a video, and the paragraphs of the video. */
@@ -20,7 +19,7 @@ interface CardPlayer {
   readonly paragraphs: readonly VideoParagraph[];
 }
 
-/** What `watch` gives for a card: its player, its build state, or why it does not play. */
+/** What `watch` gives for a card: its player, the state of its video, or why it does not play. */
 export type CardPlay = CardPlayer | { readonly state: CardVideoState } | { readonly refused: string };
 
 /** What a card does: open the link of its button, give the frame of its player, and speak to the chat. */
@@ -111,8 +110,11 @@ export const CARD_RESULT =
 /** The classes of a refused answer of the tool. */
 export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,light-dark(#c62828,#ff8a80))]";
 
-/** The text of a build state in the player box. */
-const stateText = (state: CardVideoState): string => (state === "loading" ? "Loading…" : "Error");
+/** The text of a state in the player box. */
+const stateText = (card: Card, state: CardVideoState): string =>
+  state === "loading"
+    ? "The video is being prepared. It shows here when it is ready."
+    : `The video could not be prepared. Press ${buttonOf(card)} to see what you can do.`;
 
 /** How long the box says Loading… before it says that the chat can ask the person. */
 const ASKS_MS = 3000;
@@ -127,8 +129,8 @@ function whenVisible(run: () => void): void {
 }
 
 /** The box of the player: it asks for the player when the card opens. It has the player in a frame of scripts only (never
- * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
- * build of the link runs or failed, or the refusal of the video. A chat can ask the person before it lets the card
+ * `allow-same-origin`: the video's code runs in an opaque origin), a line while the video is not ready,
+ * or the refusal of the video. A chat can ask the person before it lets the card
  * call the tool: when no answer comes, the box says so. When the player has a missing file,
  * the box makes the player again, one time for each card that opens (ADR 43). `write` gets each press of the
  * write button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
@@ -153,7 +155,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
       ),
     );
   };
-  showStatus("loading", stateText("loading"));
+  showStatus("loading", "Loading…");
   const asks = window.setTimeout(() => {
     showStatus(
       "waiting",
@@ -169,7 +171,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
         return;
       }
       if ("state" in answer) {
-        showStatus(answer.state, stateText(answer.state));
+        showStatus(answer.state, stateText(card, answer.state));
         // A build of the link ends in about a minute: ask again until it turns into the video or
         // an error, or until a refusal. The card stops when the host removes it.
         if (answer.state === "loading" && box.isConnected) window.setTimeout(whenVisible, BUILDS_MS, attempt);

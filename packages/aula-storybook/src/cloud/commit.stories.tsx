@@ -1,5 +1,5 @@
 // The Commit page of the aula-cloud web app, with the commits and the runs of runs.ts: one commit's message, author,
-// time and videos, and in code mode its parent, its build with its runs and Retry and its code diff.
+// time and videos, its parent, its build with its runs and Retry and its code diff.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
@@ -16,7 +16,6 @@ import {
   commitNotBuilt,
   commitNewSpeech,
   commitPassed,
-  commitPlain,
   commitQueued,
   commitRefused,
   commitRetried,
@@ -58,5 +57,3 @@ export const RunningInNarration: Story = { args: commitInNarration };
 export const Retried: Story = { args: commitRetried };
 export const NotBuilt: Story = { args: commitNotBuilt };
 export const LongNames: Story = { args: commitLongNames };
-/** Without code mode. */
-export const Plain: Story = { args: commitPlain };

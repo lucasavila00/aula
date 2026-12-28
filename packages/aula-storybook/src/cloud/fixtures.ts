@@ -40,6 +40,7 @@ import type {
   VideoParagraph,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
+import { plain, plainDrafts } from "./plain.ts";
 import { codeAt, codeChangesOf, type Files } from "./repository.ts";
 
 /** A list with no closed issue. */
@@ -75,12 +76,13 @@ const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 /** The check of a commit whose first build has the state `state`. */
 const checkOf = (state: Check["state"]): Check => ({
-  run: 456,
-  commit: DEMO_FEATURE,
   state,
-  place: state === "queued" ? 1 : null,
-  warningCount: 0,
-  step: state === "failed" ? "check" : null,
+  detail: {
+    run: 456,
+    place: state === "queued" ? 1 : null,
+    warningCount: 0,
+    step: state === "failed" ? "check" : null,
+  },
 });
 const passed = checkOf("passed");
 const running = checkOf("running");
@@ -460,14 +462,11 @@ export const branchesTypicalWriter: BranchesProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   branches: typicalBranches,
 };
-export const branchesCodeModeOff: BranchesProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
-  branches: everyState,
-};
 export const branchesEveryState: BranchesProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   branches: everyState,
 };
+export const branchesCodeModeOff = plainDrafts(branchesEveryState);
 export const branchesLongNames: BranchesProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   branches: [
@@ -592,6 +591,7 @@ export const branchEmptyWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
+  retry: null,
   errors: [],
   current: null,
   state: "open",
@@ -615,6 +615,7 @@ const branchTypicalWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
+  retry: null,
   errors: [],
   current: typicalCurrent,
   state: "open",
@@ -638,6 +639,7 @@ export const branchLongNames: BranchProps = {
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
   check: passed,
+  retry: null,
   errors: [],
   current: draftCurrent(LONG_FEATURE, [
     {
@@ -659,7 +661,8 @@ export const branchLongNames: BranchProps = {
 };
 export const branchPublishRefused: BranchProps = {
   ...branchTypicalWriter,
-  refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
+  refused:
+    "Publish refused: another draft was published after this one started: ask your agent to update this draft, then review its changes again",
 };
 
 // The changes of a version: each case of the section.
@@ -992,10 +995,6 @@ export const commitsTypicalWriter: CommitsProps = {
   branch: "feature/add-docs",
   commits: commitsPage(typicalCommits, 0),
 };
-export const commitsCodeModeOff: CommitsProps = {
-  ...commitsTypicalWriter,
-  ...page(DOCS_DRAFT, { codeMode: false }),
-};
 export const commitsEmptyWriter: CommitsProps = {
   ...page(DOCS_DRAFT),
   org: "acme",
@@ -1176,6 +1175,7 @@ export const downloadsAllStates: DownloadsProps = downloadsOf(
   ],
   {},
 );
+export const downloadsPlain = plain(downloadsAllStates);
 export const downloadsOfOneVideo: DownloadsProps = downloadsOf([readyFile], {
   query: { video: "bond-prices" },
   title: "Bond prices",
@@ -1207,6 +1207,7 @@ export const versionTypicalWriter: VersionProps = {
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
   draftName: "Add the doubling example",
   check: passed,
+  retry: null,
   commits: typicalCommits.slice(0, 2),
   commitCount: 2,
   runs: [runRow("demo-videos", "main", DEMO_MAIN, "Add the doubling example")],
@@ -1619,6 +1620,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   closed: null,
   version: null,
   check: passed,
+  retry: null,
   errors: [],
   runs: [liquidityRun],
   commits: liquidityRows,
@@ -1653,6 +1655,7 @@ export const designVersion: VersionProps = {
   },
   draftName: LIQUIDITY,
   check: passed,
+  retry: null,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   runs: [liquidityRun],

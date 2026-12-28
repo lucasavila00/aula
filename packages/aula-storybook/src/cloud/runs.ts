@@ -26,6 +26,7 @@ import type {
   VersionProps,
   VideoChange,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
+import { plain, plainDraft, plainVersion } from "./plain.ts";
 import * as happyPath from "../happy-path/data.ts";
 import {
   ADDRESS,
@@ -895,12 +896,13 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const { state, recorded } = run;
   const place = state === "queued" ? 1 : null;
   return {
-    run: runOf(hash, at + 1),
-    commit: hash,
     state,
-    place,
-    warningCount: recorded?.warnings.length ?? 0,
-    step: isActive(run) ? null : stepOf(run),
+    detail: {
+      run: runOf(hash, at + 1),
+      place,
+      warningCount: recorded?.warnings.length ?? 0,
+      step: isActive(run) ? null : stepOf(run),
+    },
   };
 };
 const baseOf = (draft: StoryDraft): BranchProps["base"] =>
@@ -1018,16 +1020,15 @@ const commitPage = (at: Place): CommitProps => {
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
 const notPublishable = (check: Check | null | undefined): string | null | undefined => {
-  if (check == null) return "the draft has no build: retry it, and publish the draft when its build passes";
-  if (isActive(check)) return "the build of the draft has not ended: publish the draft when its build passes";
+  if (check == null) {
+    return "the videos of the draft are not ready: ask your agent to look at the draft, then publish it";
+  }
+  if (isActive(check)) return "the videos of the draft are not ready yet: publish the draft when they are";
   if (check.state === "passed") return null;
-  if (check.state === "stopped") {
-    return "the build of the draft stopped: retry it, and publish the draft when its build passes";
+  if (check.state === "stopped" || check.state === "refused") {
+    return "the videos of the draft are not ready: press Retry, and publish the draft when they are";
   }
-  if (check.state === "refused") {
-    return "the build of the draft was refused: Build limit reached: 10 builds in one hour (buildsPerPersonPerHour) for ana@example.com.";
-  }
-  return "the build of the draft failed: publish the draft when a new push fixes its errors";
+  return "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
 };
 /** The page of a draft when `commit` was its newest commit. */
 const draftPage = (at: Place): BranchProps => {
@@ -1051,6 +1052,7 @@ const draftPage = (at: Place): BranchProps => {
     closed: null,
     version: null,
     check,
+    retry: check?.detail != null && isRetryable(commit.runs) ? check.detail.run : null,
     errors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
     runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
     commits: commits.toReversed().map((one) => {
@@ -1071,9 +1073,6 @@ const draftPage = (at: Place): BranchProps => {
     info: isPassed ? INFO : null,
   };
 };
-
-/** A page with code mode off. */
-const plain = <P extends { readonly bar: Bar }>(page: P): P => ({ ...page, bar: { ...page.bar, codeMode: false } });
 
 /** `place` when only its first `count` builds were there. */
 const early = ({ draft, commit }: Place, count: number): Place => ({
@@ -1203,8 +1202,6 @@ const fileStopped = filePage("bond draft");
 export const runOfFileStopped: RunProps = { ...fileStopped, run: { ...fileStopped.run, stoppedBy: BEN } };
 export const runOfFileRunning = filePage("bond");
 export const runOfFileQueued = filePage("bank");
-export const runFailedPlain = plain(runPage(failedInTypes));
-export const runOfFileFailedPlain = plain(runOfFileFailed);
 
 export const commitPassed = commitPage(passedLast);
 /** The speech server spoke 42 sentences for its build. */
@@ -1232,7 +1229,6 @@ export const commitInCheck = commitPage(inCheck);
 export const commitInNarration = commitPage(inNarration);
 export const commitRetried = commitPage(retried);
 export const commitNotBuilt = commitPage(notBuilt);
-export const commitPlain = plain(commitPage(passedLast));
 
 export const draftManyWarnings = draftPage(manyWarnings);
 export const draftFailedInCheck = draftPage(failedInCheck);
@@ -1249,8 +1245,15 @@ export const draftInCheck = draftPage(inCheck);
 export const draftInNarration = draftPage(inNarration);
 export const draftRetried = draftPage(retried);
 export const draftNotBuilt = draftPage(notBuilt);
-export const draftFailedPlain = plain(draftPage(failedInTypes));
-export const draftRunningPlain = plain(draftPage(inNarration));
+/** With code mode off: each state of the videos. */
+export const draftFailedPlain = plainDraft(draftFailedInTypes);
+export const draftFirstFailedPlain = plainDraft(draftFailedInCheck);
+export const draftStoppedPlain = plainDraft(draftStopped);
+export const draftRefusedPlain = plainDraft(draftRefused);
+export const draftQueuedPlain = plainDraft(draftQueued);
+export const draftRunningPlain = plainDraft(draftInNarration);
+export const draftNotBuiltPlain = plainDraft(draftNotBuilt);
+export const draftWarningsPlain = plainDraft(draftManyWarnings);
 
 /** Version 3 of the happy path. */
 export const versionPassed: VersionProps = { ...happyPath.version, bar: { ...happyPath.version.bar, codeMode: true } };
@@ -1260,13 +1263,10 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
     state == null
       ? null
       : {
-          run: happyPath.version.runs[0]?.run ?? 0,
-          commit: happyPath.version.version.commit,
           state,
-          place: null,
-          warningCount: 0,
-          step: null,
+          detail: { run: happyPath.version.runs[0]?.run ?? 0, place: null, warningCount: 0, step: null },
         },
+  retry: state === "stopped" ? (happyPath.version.runs[0]?.run ?? 0) : null,
   runs: state == null ? [] : happyPath.version.runs.map((run) => ({ ...run, state, error, milliseconds: null })),
   current: null,
   changes: null,
@@ -1280,6 +1280,10 @@ export const versionStopped = versionWith(
   "the run stopped before it ended: the server stopped, or it lost the run.",
 );
 export const versionNotBuilt = versionWith(null);
+export const versionFailed = versionWith("failed", "the narrator is not on this install");
+export const versionRunningPlain = plainVersion(versionRunning);
+export const versionStoppedPlain = plainVersion(versionStopped);
+export const versionFailedPlain = plainVersion(versionFailed);
 
 const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
 export const allRuns: RunsProps = {
@@ -1320,6 +1324,7 @@ export const projectRuns: ProjectRunsProps = {
   queue: queueOf(activeOf(ROWS)),
   runs: pageOf(endedOf(ROWS), 50),
 };
+/** A person opened it by its URL, with code mode off. */
 export const projectRunsPlain = plain(projectRuns);
 export const projectRunsEmpty: ProjectRunsProps = { ...projectRuns, queue: queueOf([]), runs: pageOf([], 50) };
 

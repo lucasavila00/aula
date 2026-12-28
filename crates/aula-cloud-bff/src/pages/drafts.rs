@@ -7,7 +7,7 @@ use aula_cloud_contract::{
     DraftState, ProjectPath, RunRow, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
-    BranchOf, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
+    BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
 };
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -33,6 +33,8 @@ use crate::server::Server;
 
 /// The most commits of the page of a draft or of a version.
 const COMMITS: usize = 30;
+/// What a person reads on the page of the changes of a video whose build did not pass.
+pub const NO_CHANGES: &str = "the changes show when the videos are ready";
 /// The most commits that the page of the commits of a branch shows at a time.
 const ROWS_OF_PAGE: usize = 10;
 
@@ -81,7 +83,7 @@ pub async fn drafts(
         let builds = app.server.store.builds_of(&project.id, draft.head.as_str()).await?;
         branches.push(BranchRow {
             state: draft.state(),
-            check: Server::check(&builds),
+            check: view.check(&builds),
             author: draft.pushed_by.unwrap_or_default(),
             updated: relative_time(draft.pushed_at),
             time: iso(draft.pushed_at),
@@ -150,6 +152,7 @@ pub async fn draft_page(
     let published = published.map(|published| published.site);
     let before = &server.before(&project, &base, published).await?;
     let changes = server.changes_from(&project, (&base, before.base()), site, commit, href).await?;
+    let changes = changes.map(|changes| view.shown_changes(changes));
     let version = draft.version.as_ref();
     let of = DraftSaid {
         branch,
@@ -159,25 +162,28 @@ pub async fn draft_page(
         before,
     };
     let issues = server.draft_issues(&project, &of, None).await?;
-    // The commits of a published draft are in its version.
-    let repository = id.repository().clone();
-    let squashed = match version {
-        Some((_, main)) => {
-            server.git.call(VersionCommits { repository, commit: main.clone() }).await?
-        }
-        None => server.git.call(SquashedBy { repository, commit: head.clone() }).await?,
-    };
     let threads = server.threads(id, branch).await?;
     let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
-    let (commits, runs) = view.squashed_commits(&project, &versions, &squashed).await?;
+    // The commits of a published draft are in its version.
+    let repository = id.repository().clone();
+    let squashed = match version {
+        Some((_, main)) => {
+            let call = VersionCommits { repository, commit: main.clone() };
+            view.squashed(&project, &versions, call).await?
+        }
+        None => {
+            let call = SquashedBy { repository, commit: head.clone() };
+            view.squashed(&project, &versions, call).await?
+        }
+    };
     let errors = match ShownBuild::of(&builds) {
-        ShownBuild::Ended(build) => {
+        ShownBuild::Ended(build) if view.member.person.code_mode => {
             errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()
         }
-        ShownBuild::Passed(_) | ShownBuild::Active(_) | ShownBuild::None => Vec::new(),
+        _ => Vec::new(),
     };
     Ok(BranchProps {
         head: page_head(&[&draft.name, &project.name]),
@@ -190,11 +196,12 @@ pub async fn draft_page(
         closed: draft.closed.filter(|_| matches!(state, DraftState::Closed)),
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
-        check: Server::check(&builds),
+        check: view.check(&builds),
+        retry: view.retry_of(&project, &builds).await?,
         errors,
-        runs,
-        commits,
-        commit_count: squashed.len(),
+        runs: squashed.runs,
+        commits: squashed.commits,
+        commit_count: squashed.count,
         new_links,
         current: current_videos,
         changes,
@@ -231,7 +238,8 @@ pub async fn video(
     let base = base_of(&app.server, &project, &versions, &head).await?;
     let site = app.server.site_of(&project.id, head.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), head.as_str(), href).await?;
-    let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
+    let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
+    let changes = view.shown_changes(changes);
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     Ok(VideoDiffProps {
@@ -309,26 +317,38 @@ async fn with_builds(
     Ok((rows, rows_of(project, &runs)))
 }
 
+/// The commits that a version squashed or squashes, for the tabs of code mode.
+#[derive(Default)]
+pub struct SquashedCommits {
+    /// The newest ones, newest first.
+    pub commits: Vec<CommitRow>,
+    /// The runs of the builds of `commits`, newest first.
+    pub runs: Vec<RunRow>,
+    /// The number of all of them.
+    pub count: usize,
+}
+
 impl View {
-    /// The newest commits of `squashed`, newest first, and the runs of their builds. Nothing with code mode off:
-    /// the page does not show them.
-    pub async fn squashed_commits(
+    /// The commits that `call` gives. None with code mode off: the page does not show them.
+    pub async fn squashed(
         &self,
         project: &Project,
         versions: &[VersionRow],
-        squashed: &[Squashed],
-    ) -> Result<(Vec<CommitRow>, Vec<RunRow>), Failure> {
+        call: impl Call<Answer = Vec<Squashed>>,
+    ) -> Result<SquashedCommits, Failure> {
         if !self.member.person.code_mode {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(SquashedCommits::default());
         }
         let git = &self.server.git;
+        let squashed = git.call(call).await?;
         let mut commits = Vec::new();
         for squashed in squashed.iter().rev().take(COMMITS) {
             let repository = project.id.repository().clone();
             let commit = squashed.commit.clone();
             commits.extend(git.call(OneCommit { repository, commit }).await?);
         }
-        with_builds(&self.server, project, versions, &commits).await
+        let (commits, runs) = with_builds(&self.server, project, versions, &commits).await?;
+        Ok(SquashedCommits { commits, runs, count: squashed.len() })
     }
 }
 

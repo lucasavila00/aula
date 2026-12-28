@@ -1,7 +1,15 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about an issue, about a thread of a draft, about a run that failed, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about an issue, about a thread of a draft, about a draft, a version, a download or a run that failed, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, Finding, NarrationUrl, ProjectPath, RunRow, Thread } from "./generated/contract.ts";
+import type {
+  BranchProps,
+  DownloadRow,
+  Finding,
+  NarrationUrl,
+  ProjectPath,
+  RunRow,
+  Thread,
+} from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 
 /** What a prompt names. */
@@ -142,6 +150,45 @@ export const threadPrompt = (
     "Do what it asks in the draft and push.",
     "Then close the comment with the tool answer, with the commit that you pushed.",
     "If you cannot do it, answer the comment and tell me.",
+  ].join(" "),
+});
+
+/** The prompt about a draft or a version whose videos could not be prepared. The errors are for the agent, so it reads
+ * them with a tool. */
+export const notReadyPrompt = (
+  { org, address }: Pick<ProjectPath, "org" | "address">,
+  of: { readonly kind: "draft"; readonly branch: string } | { readonly kind: "version"; readonly number: number },
+  /** Whether the build failed, or there is no build. */
+  state: "failed" | "none",
+): PromptText => {
+  const it = of.kind === "draft" ? `the draft ${of.branch}` : `version ${String(of.number)}`;
+  const where = of.kind === "draft" ? "in the draft" : "in a new draft";
+  return {
+    title: `Ask your agent about this ${of.kind}`,
+    description: "Your agent finds the cause and corrects it in a draft. Copy this and give it to your agent.",
+    text: [
+      `In the aula-cloud project with the address ${org}/${address}, ${
+        state === "failed" ? `the newest build of ${it} failed` : `the newest commit of ${it} has no build`
+      }.`,
+      state === "failed"
+        ? `Read its errors with the tools list and errors. Correct them ${where} and push it.`
+        : `Push a new commit ${where}, so that aula-cloud builds it.`,
+      "Then show me the draft.",
+    ].join(" "),
+  };
+};
+
+/** The prompt about a download whose file could not be made. */
+export const downloadPrompt = (
+  { org, address }: Pick<ProjectPath, "org" | "address">,
+  { id, run, title }: Pick<DownloadRow, "id" | "run" | "title">,
+): PromptText => ({
+  title: "Ask your agent about this download",
+  description: "Your agent finds the cause. Copy this and give it to your agent.",
+  text: [
+    `In the aula-cloud project with the address ${org}/${address}, the run ${String(run)} of the download ${String(id)} failed. It makes the MP4 file of the video ${quoted(title)}.`,
+    "Read its errors with the tool errors, and tell me the cause.",
+    "If the video is the cause, correct it in a draft and show me the draft. If not, make the file again with the tool retry.",
   ].join(" "),
 });
 

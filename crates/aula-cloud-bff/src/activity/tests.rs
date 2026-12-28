@@ -40,7 +40,7 @@ fn a_stored_action_never_changes() {
         ),
         (
             r#"{"kind":"draftPushed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
-            "pushed to the draft Fix the intro in Finance course",
+            "changed the draft Fix the intro in Finance course",
         ),
         (
             r#"{"kind":"draftRenamed","project":"p","projectName":"Finance course","branch":"intro","was":"Intro","became":"Fix the intro"}"#,
@@ -113,7 +113,22 @@ fn a_stored_action_never_changes() {
     ];
     for (row, says) in stored {
         let action: Action = serde_json::from_str(row).unwrap();
-        assert_eq!(text(&action), says);
+        assert_eq!(text(&action, true), says);
         assert_eq!(json!(action), serde_json::from_str::<Value>(row).unwrap());
+    }
+}
+
+#[test]
+fn a_download_has_no_number_with_code_mode_off() {
+    let on = json!({
+        "project": "p", "projectName": "Finance course", "task": 123,
+        "title": "download 123 (MP4 of Bonds (2), v12, George, 1080p, 60 fps)",
+    });
+    for (kind, says) in [("downloadRequested", "asked for"), ("taskRetried", "retried")] {
+        let mut action = on.clone();
+        action["kind"] = json!(kind);
+        let action: Action = serde_json::from_value(action).unwrap();
+        let file = "the MP4 of Bonds (2), v12, George, 1080p, 60 fps in Finance course";
+        assert_eq!(text(&action, false), format!("{says} {file}"));
     }
 }

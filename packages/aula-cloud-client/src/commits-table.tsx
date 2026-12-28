@@ -7,7 +7,7 @@ import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.
 import { FactsLine } from "./facts-line.tsx";
 import { Person } from "./done-by.tsx";
 import type { CommitRow } from "./generated/contract.ts";
-import { RunStateLabel, CommitRef } from "./git-parts.tsx";
+import { RunStateLabel, CommitRef, runOfCheck } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 
 export function CommitsTable({
@@ -16,7 +16,6 @@ export function CommitsTable({
   org,
   address,
   commits,
-  codeMode,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   /** The name of the table, for a screen reader. */
@@ -24,15 +23,13 @@ export function CommitsTable({
   readonly org: string;
   readonly address: string;
   readonly commits: readonly CommitRow[];
-  /** Whether a row has the build and the hash. */
-  readonly codeMode: boolean;
 }) {
   return (
     <LayerCard>
       <Table layout="fixed" aria-label={label}>
         <colgroup>
           <col />
-          {codeMode && <col className="w-[240px] upto640:w-[144px]" />}
+          <col className="w-[240px] upto640:w-[144px]" />
         </colgroup>
         <Table.Body>
           {commits.map(({ hash, subject, author, time, check }) => {
@@ -64,21 +61,19 @@ export function CommitsTable({
                     />
                   </div>
                 </Table.Cell>
-                {codeMode && (
-                  <Table.Cell>
-                    <div className="flex items-center justify-end gap-4">
-                      <RunStateLabel
-                        capabilities={capabilities}
-                        org={org}
-                        address={address}
-                        run={check}
-                        link
-                        word="wide"
-                      />
-                      <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} />
-                    </div>
-                  </Table.Cell>
-                )}
+                <Table.Cell>
+                  <div className="flex items-center justify-end gap-4">
+                    <RunStateLabel
+                      capabilities={capabilities}
+                      org={org}
+                      address={address}
+                      run={runOfCheck(check)}
+                      link
+                      word="wide"
+                    />
+                    <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} />
+                  </div>
+                </Table.Cell>
               </Table.Row>
             );
           })}

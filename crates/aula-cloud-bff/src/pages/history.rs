@@ -11,9 +11,9 @@ use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::changes::base_of_version;
+use super::drafts::NO_CHANGES;
 use super::runs::rows_of;
 use super::view::{View, info, missing, page_head, path_of, project_href, version_of};
-use crate::server::Server;
 
 /// The link of the tab History of a project.
 pub fn history_href(project: &Project) -> String {
@@ -92,19 +92,21 @@ pub async fn version(
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), commit, href).await?;
+    let changes = changes.map(|changes| view.shown_changes(changes));
     let code_changes = view.code_changes_from(&request, &project, &base, &version.source).await?;
     let repository = project.id.repository().clone();
-    let squashed =
-        app.server.git.call(VersionCommits { repository, commit: version.commit.clone() }).await?;
-    let (commits, _) = view.squashed_commits(&project, &versions, &squashed).await?;
-    let tasks: Vec<_> = newest(&builds).map(|build| build.task).into_iter().collect();
+    let call = VersionCommits { repository, commit: version.commit.clone() };
+    let squashed = view.squashed(&project, &versions, call).await?;
+    let build = newest(&builds).filter(|_| view.member.person.code_mode);
+    let tasks: Vec<_> = build.map(|build| build.task).into_iter().collect();
     let runs = app.server.runs_of(&tasks).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project)),
         head: page_head(&[&format!("Version {}", version.number), &project.name]),
-        check: Server::check(&builds),
-        commits,
-        commit_count: squashed.len(),
+        check: view.check(&builds),
+        retry: view.retry_of(&project, &builds).await?,
+        commits: squashed.commits,
+        commit_count: squashed.count,
         runs: rows_of(&project, &runs),
         version: version_of(version),
         draft_name: app.server.store.branch_name(&project.id, &version.draft).await?,
@@ -134,7 +136,8 @@ pub async fn video(
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), commit, href).await?;
-    let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
+    let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
+    let changes = view.shown_changes(changes);
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;

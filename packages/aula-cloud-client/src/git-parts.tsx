@@ -15,7 +15,7 @@ import {
 import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { RunRow, RunState } from "./generated/contract.ts";
+import type { Check, RunRow, RunState } from "./generated/contract.ts";
 import { ordinal, plural } from "./page-texts.ts";
 
 type Look = {
@@ -64,6 +64,32 @@ export function StateIcon({
   return (
     <span aria-hidden="true" className={`inline-flex flex-none ${color}`}>
       {Icon == null ? <Loader size={size} /> : <Icon size={size} weight={weight ?? "regular"} />}
+    </span>
+  );
+}
+
+/** The run of the build of a commit, on a page of code mode. */
+export const runOfCheck = (check: Check | null | undefined) =>
+  check?.detail == null ? null : { ...check.detail, state: check.state };
+
+/** The state of the videos of a draft and of the file of a download, for a person with code mode off. */
+const READY: { readonly [Name in RunState | "none"]: string } = {
+  none: "Not ready",
+  queued: "Waiting",
+  running: "Preparing",
+  passed: "Ready",
+  failed: "Failed",
+  stopped: "Stopped",
+  refused: "Not ready",
+};
+
+/** The state in the words of a person: `Waiting`, or `Preparing, 40%`. `RunStateLabel` is for code mode. */
+export function ReadyLabel({ state, percent }: { readonly state: RunState | "none" } & Pick<Progress, "percent">) {
+  return (
+    <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap text-kumo-default tabular-nums">
+      <StateIcon state={state} size={16} />
+      {READY[state]}
+      {percent != null && `, ${String(percent)}%`}
     </span>
   );
 }

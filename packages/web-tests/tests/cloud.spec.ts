@@ -1607,7 +1607,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const signedOut = await actionAs(null, "/acme/actions/draft/publish", "POST", draft);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
     expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
-      "the draft moved: review its new changes, then publish it",
+      "your agent changed the draft: review its new changes, then publish it",
     );
     expect(main()).toBe("");
     // A project owns a link from the first build that passed, before a publish.
@@ -1616,7 +1616,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
 
     expect(await publishAs(session, { ...draft, branch: "broken", commit: commits["broken"] ?? "" })).toContain(
-      "the build of the draft failed",
+      "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it",
     );
 
     // A project with a draft and nothing published keeps the steps to its first video.
@@ -1780,23 +1780,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(missing.text).toContain(`${noKey} is not a link of a video of this app`);
   });
 
-  await step("a card of a link shows Loading… while its build runs and Error when it failed", async () => {
-    const commit = "e".repeat(40);
-    await addBuilds(financeId, `'${commit}'`, 1, "running");
-    const run = String(await runOf(financeId, commit, 1));
-    const link = `${ORG}/projects/finance/commit/${commit}/videos/two-columns`;
-    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-    const { view } = await showInHost(chat.page, bearer, [link]);
-    const card = view.getByRole("article");
-    await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
-    await expect(card.locator("iframe")).toHaveCount(0);
-    const report = local.keep("reports", JSON.stringify({ errors: [], warnings: [], steps: [] }));
-    await local.run(`UPDATE runs SET state = 'failed', ended_at = now(), report = '${report}' WHERE id = ${run}`);
-    await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(card.locator("iframe")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
-    await local.run(`DELETE FROM tasks WHERE key = '${financeId}@${commit}'`);
-  });
+  await step(
+    "a card of a link says that its video is being prepared, and says when it could not be prepared",
+    async () => {
+      const commit = "e".repeat(40);
+      await addBuilds(financeId, `'${commit}'`, 1, "running");
+      const run = String(await runOf(financeId, commit, 1));
+      const link = `${ORG}/projects/finance/commit/${commit}/videos/two-columns`;
+      await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+      const { view } = await showInHost(chat.page, bearer, [link]);
+      const card = view.getByRole("article");
+      await expect(card.getByText("The video is being prepared. It shows here when it is ready.")).toBeVisible();
+      await expect(card.locator("iframe")).toHaveCount(0);
+      const report = local.keep("reports", JSON.stringify({ errors: [], warnings: [], steps: [] }));
+      await local.run(`UPDATE runs SET state = 'failed', ended_at = now(), report = '${report}' WHERE id = ${run}`);
+      await expect(card.getByText(/^The video could not be prepared\./)).toBeVisible({ timeout: 10_000 });
+      await expect(card.locator("iframe")).toHaveCount(0);
+      await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
+      await local.run(`DELETE FROM tasks WHERE key = '${financeId}@${commit}'`);
+    },
+  );
 
   /** The panel of a project on the home page. */
   const section = (project: string) => page.getByRole("listitem", { name: `Project ${project}`, exact: true });
@@ -1854,7 +1857,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Activity",
       "People",
       "Narration URLs",
-      "Runs",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -1872,10 +1874,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(loads).toBe(loaded);
   });
 
-  await step("a new person sees no Code tab or code diff until they turn on code mode", async () => {
+  await step("a new person sees no run, no build and no code until they turn on code mode", async () => {
     const tabs = page.getByRole("tablist", { name: "Project tabs" });
-    await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("tab", { name: "Runs", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: /^(Code|Runs)$/ })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
     await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code changes" })).toHaveCount(0);
@@ -1934,21 +1935,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("main")).not.toContainText(VERSION);
     await expect(page.getByRole("main")).not.toContainText(VOICE.id);
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    // A failed draft has no error details outside code mode: its banner links to the page of its
-    // newest run, with its errors, and Publish is disabled.
+    // A failed draft has no error details outside code mode: its banner says that the videos are not there, with the
+    // text for the agent, and Publish is disabled.
     await page.goto(`${ORG}/projects/finance/drafts/broken`);
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
     const brokenCommit = commits["broken"] ?? "";
     const brokenRun = await runPageOf(brokenCommit, 1);
-    const error = page.getByRole("link", { name: "The newest build failed", exact: true });
-    await expect(error).toHaveAttribute("href", brokenRun);
+    const content = page.getByRole("main");
+    await expect(content).toContainText("The videos of this draft could not be prepared.");
+    await expect(content.getByRole("button", { name: "Ask agent", exact: true })).toBeEnabled();
+    await expect(content).not.toContainText(/\b(run|build|queue|push)/i);
+    await expect(content.locator('a[href*="/runs/"]')).toHaveCount(0);
+    // The page of the run is a page of code mode. A person who has its link sees all of it.
+    await page.goto(`${APP}${brokenRun}`);
     const visits = loads;
-    await error.click();
-    await page.waitForURL(`${APP}${brokenRun}`);
-    expect(loads).toBe(visits);
     // The warnings are in a group for each rule and video. An open group shows one page of 10 at a time.
-    const warnings = page.getByRole("region", { name: "Errors and warnings" });
+    const warnings = page.getByRole("region", { name: "Annotations" });
     const group = warnings.getByRole("button", { name: /^test-pace two-columns-short/ });
     const rows = warnings.getByRole("listitem").filter({ hasText: "Fix: say it in fewer words" });
     const previous = warnings.getByRole("button", { name: "Previous page" });
@@ -1982,24 +1985,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(loads).toBe(visits);
     await page.reload();
     await expectFirstPage();
-    // Outside code mode the page has the same parts, with no link to a file or to the commit.
     await expect(warnings).toContainText("a broken chapter");
-    await expect(warnings.getByRole("link")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Ask agent", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Steps" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Failed\s*Run \d+$/);
-    await expect(page.getByRole("link", { name: brokenCommit.slice(0, 7), exact: true })).toHaveCount(0);
+    await expect(content.getByRole("link", { name: brokenCommit.slice(0, 7), exact: true }).first()).toBeVisible();
     // The page of a draft shows its name, its author and its time: no branch and no commit.
     await page.goto(`${ORG}/projects/finance/drafts/maria/two-columns`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("two columns");
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
-    // A draft whose build passed with warnings says their number, with the link of its run.
+    // The warnings are for the agent: a draft whose build passed with warnings is ready.
     await page.goto(`${ORG}/projects/finance/drafts/warned`);
-    await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
-    await page.waitForURL(`${APP}${await runPageOf(commits["warned"] ?? "", 1)}`);
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+    await expect(content).not.toContainText(/warning/);
+    await page.goto(`${APP}${await runPageOf(commits["warned"] ?? "", 1)}`);
     await expect(page.getByRole("main")).toContainText(/Passed\s*2 warnings/);
     const groups = warnings.getByRole("button");
     await expect(groups).toHaveText(["test-pace two-columns1", "test-pace two-columns-short1"]);
@@ -2007,7 +2009,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(rows.last()).toHaveText("two-columns › chapter 1part 1 is slowFix: say it in fewer words");
     // The commit page of the failed draft has the state of its build, with the link of its newest run.
     await page.goto(`${ORG}/projects/finance/commit/${brokenCommit}`);
-    const failedState = page.getByRole("link", { name: "Failed", exact: true });
+    const failedState = page.getByRole("link", { name: "Failed", exact: true }).first();
     await expect(failedState).toHaveAttribute("href", brokenRun);
     await failedState.click();
     await page.waitForURL(`${APP}${brokenRun}`);
@@ -2041,17 +2043,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const up = bar.getByRole("link", { name: "Project finance", exact: true });
     await expect(up).toHaveAttribute("href", "/acme/projects/finance");
     // The name of the draft is a link to the draft page.
-    await expect(page.getByRole("main").getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
+    await expect(content.getByRole("link", { name: "bob/columns", exact: true }).last()).toHaveAttribute(
       "href",
       "/acme/projects/finance/drafts/bob/columns",
     );
-    await expect(page.getByRole("region", { name: "Changes of the code" })).toHaveCount(0);
-    await expect(page.getByRole("region", { name: /^Build \d+$/ })).toHaveCount(0);
+    // The page of a commit is a page of code mode: it has the build and the code with code mode off too.
+    await expect(page.getByRole("region", { name: "Changes of the code" })).toBeVisible();
+    await expect(page.getByRole("region", { name: /^Build \d+$/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open video", exact: true })).toHaveAttribute(
       "href",
       preview("bob/columns", "two-columns"),
     );
 
+    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
     // The profile menu shows who is signed in, with code mode off. The arrow keys move between
     // its items, and Escape closes it and gives the focus back to its button.
     const profile = page.getByRole("button", { name: "alice@example.com" });
@@ -2107,12 +2111,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // the menu open: the code diff is there, and the document did not load again.
     const loaded = loads;
     await codeMode.click();
-    await expect(page.getByRole("region", { name: "Changes of the code" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Code changes" })).toBeVisible();
     await expect(codeMode).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("region", { name: /^Build \d+$/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs", exact: true })).toBeVisible();
 
-    // The project page now has the Code tab too. The links of the top bar
+    // The project page now has the tabs Runs and Code too. The links of the top bar
     // are Inertia visits.
     await up.click();
     await page.waitForURL(`${ORG}/projects/finance`);
@@ -2182,9 +2186,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
       await page.goto(`${ORG}/projects/finance/drafts/maria/two-columns-2`);
-      const building = page.getByRole("link", {
-        name: /^(Building the newest push|The newest push waits for its turn)$/,
-      });
+      const building = page.getByText(/^The videos of this draft (are being prepared|wait for their turn)$/);
       await expect(building).toBeVisible();
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
       await expect(building).toHaveCount(0, { timeout: 180_000 });
@@ -2482,7 +2484,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(refused.text).toContain(`retry refused: run ${String(third)} makes build `);
     const webRefused = await actionAs(session, "/acme/actions/run/retry", "POST", { run: third });
     expect(webRefused.status).toBe(409);
-    expect(await webRefused.text()).toContain(`run ${String(third)} makes build `);
+    expect(await webRefused.text()).toContain("there is nothing to retry: load the page again to see what is ready");
     const signedOut = await actionAs(null, "/acme/actions/run/retry", "POST", { run: third });
     expect(signedOut.status).toBe(302);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
@@ -3339,7 +3341,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByLabel("Title of the version")).toHaveCount(0);
       // The reviewed base is version 1. Version 2 has since shipped.
-      const moved = "main moved: merge main into the draft, then review the new diff";
+      const moved =
+        "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
       await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(page.getByText(moved, { exact: false })).toBeVisible();
       expect(main()).toBe(previous);
@@ -3479,7 +3482,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       commit: commits["carol/columns"] ?? "",
       base: gitOk(work, "rev-parse", `${merge}~2`),
     });
-    expect(refused).toContain("main moved: merge main into the draft, then review the new diff");
+    expect(refused).toContain(
+      "another draft was published after this one started: ask your agent to update this draft, then review its changes again",
+    );
     expect(main()).toBe(merge);
   });
 
@@ -3881,10 +3886,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The page of the run, the draft page and the commit page show the state and the message.
       expect(await writerHtml(session, await runPageOf(refusedCommit, 1))).toContain('"state":"refused"');
       await page.goto(`${ORG}/projects/finance/drafts/limits/refused`);
-      await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(
-        "href",
-        await runPageOf(refusedCommit, 1),
-      );
+      await expect(page.getByText("The videos of this draft are not ready", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       const limitError = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
       await expect(limitError).toContainText(reached);
       await page.goto(`${ORG}/projects/finance/commit/${refusedCommit}`);
