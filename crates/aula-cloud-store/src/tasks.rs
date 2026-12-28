@@ -224,14 +224,7 @@ impl TaskKind {
                 );
                 Ok(there.fetch_one(change).await?)
             }
-            Self::Download(_) => {
-                let there = sqlx::query_scalar!(
-                    r#"SELECT COALESCE(expires_at > now(), FALSE) AS "there!" FROM downloads WHERE task = $1"#,
-                    id.key(),
-                );
-                // The bucket deletes the file, and its clock is not the clock of the database.
-                Ok(there.fetch_one(change).await? && bucket.has(&downloads::file(id)).await?)
-            }
+            Self::Download(_) => downloads::there(change, bucket, id).await,
         }
     }
 

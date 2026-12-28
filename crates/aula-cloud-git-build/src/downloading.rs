@@ -10,7 +10,7 @@ use aula_cloud_store::downloads::{self, Options};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::{SITES, SiteFile, file_key};
 use aula_cloud_store::tasks::{DownloadInput, TaskId};
-use aula_contract::{PLAYS, PlayFile, VIDEO_FILE};
+use aula_contract::{DrawnFrames, PLAYS, PlayFile, VIDEO_FILE};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use sqlx::{PgConnection, PgPool};
 use tokio::fs::{self, File};
@@ -78,10 +78,10 @@ impl Downloading {
     ) -> Result<(), BuildFailure> {
         let (work, bucket) = (server.work()?, &server.store.bucket);
         steps.next("files");
-        let site: SiteFile = json(bucket, &format!("{SITES}/{}", self.site)).await?;
+        let site: SiteFile = bucket.kept(SITES, &self.site).await.map_err(lost)?;
         let video = site.video(&self.video);
         let video = video.ok_or_else(|| BuildFailure::stopped("the build has no such video"))?;
-        let play: PlayFile = json(bucket, &format!("{PLAYS}/{}", video.play)).await?;
+        let play: PlayFile = bucket.kept(PLAYS, &video.play).await.map_err(lost)?;
         let folder = work.path().join("video");
         fs::create_dir(&folder).await?;
         fs::write(folder.join(VIDEO_FILE), play.player.to_string()).await?;
@@ -100,8 +100,8 @@ impl Downloading {
             captions: self.captions,
         };
         let mut say = |line: &str| {
-            if let Some(percent) = drawn(line) {
-                steps.log.percent(percent);
+            if let Some(percent) = DrawnFrames::read(line).and_then(DrawnFrames::percent) {
+                steps.log.percent(percent as i64);
             }
             steps.log.line(line);
         };
@@ -132,12 +132,6 @@ impl Downloading {
     }
 }
 
-/// The percentage of the line `drew 7200/18000 frames` of the program.
-fn drawn(line: &str) -> Option<i64> {
-    let (drawn, count) = line.strip_prefix("drew ")?.strip_suffix(" frames")?.split_once('/')?;
-    (drawn.parse::<i64>().ok()? * 100).checked_div(count.parse().ok()?)
-}
-
 /// Writes the file `name` of a video in `folder`.
 async fn get(bucket: &Bucket, name: &str, folder: &Path) -> Result<(), BuildFailure> {
     let object = bucket.get(&file_key(name), None).await.map_err(lost)?;
@@ -148,13 +142,4 @@ async fn get(bucket: &Bucket, name: &str, folder: &Path) -> Result<(), BuildFail
     io::copy(&mut body.into_async_read(), &mut written).await?;
     io::AsyncWriteExt::flush(&mut written).await?;
     Ok(())
-}
-
-/// The JSON file `key` of the bucket.
-async fn json<T: serde::de::DeserializeOwned>(
-    bucket: &Bucket,
-    key: &str,
-) -> Result<T, BuildFailure> {
-    let text = bucket.text(key).await.map_err(lost)?;
-    serde_json::from_str(&text).map_err(BuildFailure::stopped)
 }

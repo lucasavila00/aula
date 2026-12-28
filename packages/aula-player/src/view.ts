@@ -16,6 +16,7 @@ import { type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aul
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Writing } from "aula-engine/contract";
+import { clockOf } from "aula-ui/clock";
 import { readyEnd, type Span } from "./ready.ts";
 import type { LoadedChapter, PlayedCaption, PlayedClip, TimelineChapter, VideoState } from "./saved/state.ts";
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
@@ -27,7 +28,7 @@ import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./pl
 import { watchRatio } from "./device-size.ts";
 import { type Auto, autoResolution } from "./render/resolution.ts";
 import type { Resolution } from "./settings.ts";
-import { barStep, chapterAt, clock } from "./timeline.ts";
+import { barStep, chapterAt } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { ReactPart, SideState, Shell } from "./shell.ts";
 import type { PageView } from "./project-state.ts";
@@ -137,7 +138,7 @@ export function placeLabel(
   strings: UiStrings,
 ): string {
   const chapter = chapters[chapterAt(chapters, at)]?.title;
-  return [clock(at), chapter, placeState(moment, at, strings)].filter((word) => word != null).join(" · ");
+  return [clockOf(at), chapter, placeState(moment, at, strings)].filter((word) => word != null).join(" · ");
 }
 
 /** A part of the video as text, in seconds: "start-end". */
@@ -146,8 +147,8 @@ const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixe
 /** The text of the seek slider for a screen reader: the position, the length, and how far the
  * ready sound goes from the position. */
 export function seekText(now: number, duration: number, ready: number, strings: UiStrings): string {
-  const state = ready > now ? fill(strings.place.readyTo, { clock: clock(ready) }) : strings.place.notReady;
-  return fill(strings.place.seek, { now: clock(now), duration: clock(duration), state });
+  const state = ready > now ? fill(strings.place.readyTo, { clock: clockOf(ready) }) : strings.place.notReady;
+  return fill(strings.place.seek, { now: clockOf(now), duration: clockOf(duration), state });
 }
 
 export class Page implements View {
@@ -1016,7 +1017,7 @@ export class Page implements View {
     const { now, duration, playback } = moment;
     this.indicate(moment);
     this.writes.attribute(this.seekBar, "max", String(duration));
-    const time = `${clock(now)} / ${clock(duration)}`;
+    const time = `${clockOf(now)} / ${clockOf(duration)}`;
     // The value of the seek bar is for a screen reader: it changes at most once a second while the
     // video plays (with the time text), and at once on a jump or a change of the playback state.
     const jump = Math.abs(now - this.last.now) > 0.25;

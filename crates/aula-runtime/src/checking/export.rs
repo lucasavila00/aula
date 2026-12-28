@@ -3,10 +3,9 @@
 use std::process;
 use std::sync::Arc;
 
-use aula_check::export::{VideoFormat, mp4_file, result_line, stopped_line};
+use aula_check::export::{result_line, stopped_line};
 use aula_check::types::CheckEnd;
 use aula_command::Command;
-use aula_contract::ServerVoice;
 use aula_diagnostic::Diagnostic;
 use aula_site::{HostedFile, catalog};
 use futures_util::future::FutureExt;
@@ -19,9 +18,11 @@ use crate::export_cloud::Folder as SavedFolder;
 use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
-use crate::mp4::{Ffmpeg, Made, Mp4, WorkFolder, holds_clip};
+use crate::mp4::{Ffmpeg, Made, Mp4, WorkFolder};
 use crate::run::State;
-use crate::speech_server::SpeechServer;
+
+/// The height of the file, in pixels, with no `--resolution`.
+const HEIGHT: u32 = 720;
 
 /// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
 const GIGABYTES_OF_4K: u64 = 8;
@@ -67,48 +68,25 @@ impl Checking {
         Ok(said.await?)
     }
 
-    /// Gives the video of `selected` the voice of `--narrator`: the voices of the project. It is an error when the voice of the
-    /// video is not one of them.
-    pub(super) async fn export_voice(
+    /// Gives the video of `selected` one voice: that of `--narrator`, or else its narrator.
+    pub(super) fn one_voice(
         &self,
         command: &Command,
         selected: &mut Selected,
-        server: Option<&Arc<SpeechServer>>,
-    ) -> Result<Vec<ServerVoice>, Failed> {
-        let language = self.project.declared.json.language;
-        let video = selected.one()?.to_owned();
+    ) -> Result<(), Failed> {
+        let id = selected.one()?.to_owned();
         let videos = &mut selected.project.videos;
-        let one = videos.iter_mut().find(|one| one.id == video).expect("it is one of the project");
+        let video = videos.iter_mut().find(|one| one.id == id).expect("it is one of the project");
         if let Some(asked) = &command.narrator {
-            one.narrator.clone_from(asked);
-        }
-        one.prebuilt_voices = None;
-        let ids = [one.narrator.clone()];
-        if server.is_none() {
-            let live = catalog::default_voice(language);
-            let more = format!(", or add --narrator {live} to use the voice of aula");
-            if let Some(problem) = catalog::not_live(&ids, &more) {
+            let language = self.project.declared.json.language;
+            if let Some(mut problem) = catalog::voice_problem(asked, language) {
+                problem.message = format!("--narrator: {}", problem.message);
                 return Err(problem.into());
             }
+            video.narrator.clone_from(asked);
         }
-        let [id] = &ids;
-        let voices = self.voices(&ids, server).await?;
-        if voices.iter().any(|one| one.voice.id == *id) {
-            return Ok(voices);
-        }
-        if server.is_some()
-            && let Some(problem) = catalog::not_on_server(&video, &ids, &voices)
-        {
-            return Err(problem.into());
-        }
-        let voices: Vec<_> = voices.iter().map(|one| &*one.voice.id).collect();
-        let message = format!(
-            "aula export cannot speak {id} in a video with the language {}",
-            language.tag()
-        );
-        let wrong = Diagnostic::error(message).code("wrong-argument");
-        let hint = format!("give --narrator one of these voices: {}", voices.join(", "));
-        Err(wrong.hint(hint).into())
+        video.prebuilt_voices = None;
+        Ok(())
     }
 
     /// The bytes of each of `files`, which come to the asset cache first.
@@ -135,9 +113,7 @@ impl Checking {
     /// and AAC) from the saved files, as `aula export-cloud` does.
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         enough_memory(command, self.kept.queue.most_memory())?;
-        let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
-        let format = VideoFormat::new(command.resolution, command.fps);
-        holds_clip(&self.kept, format)?;
+        let file = Mp4::new(command, cwd, command.positional.first(), HEIGHT, &self.kept)?;
         let command_of = || self.ffmpeg().boxed_local();
         let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::clone(&self.stop) };
         let work = self.work_folder()?;
@@ -162,14 +138,12 @@ impl Checking {
         let voice = &video.listed.narrator;
         let folder = SavedFolder { files: Arc::clone(&self.files), path: work.path.clone() };
         let player = serde_json::from_value(saved.player).expect("it is a `PlayerVideo`");
-        let times = folder.times(&player, voice)?;
-        let file = Mp4 { out: &out, format, captions: command.captions };
         let first = self.first.clone();
-        let say = Arc::new(move |line: &str| tell(&first, line.to_owned(), true));
+        let say = Arc::new(move |line, working| tell(&first, line, working));
         let Made { seconds, srt } =
-            folder.film(times, voice, &file, &work, &ffmpeg, &self.runner, say).await?;
+            folder.film(&player, voice, &file, &work, &ffmpeg, &self.runner, say).await?;
         let music = video.loaded.look.music.as_ref().map(|music| music.track.as_str());
-        let mut lines = vec![result_line(&out, seconds, command.narrator.as_deref(), music)];
+        let mut lines = vec![result_line(&file.out, seconds, command.narrator.as_deref(), music)];
         lines.extend(srt);
         Ok(CheckEnd { lines, ok: true })
     }

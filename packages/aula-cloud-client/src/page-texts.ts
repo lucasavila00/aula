@@ -1,9 +1,9 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import type { PageLink } from "aula-inertia";
+import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";
-import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
 import type { ChapterChange, Finding, OpenIssue, Platform, RunRow, VideoChange } from "./generated/contract.ts";
 

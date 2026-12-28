@@ -45,10 +45,9 @@ pub struct VideoFormat {
 }
 
 impl VideoFormat {
-    /// The format of `--resolution` and `--fps`: 1280×720 at 60 fps by default.
+    /// The format with `height` lines, and `--fps`: 60 by default.
     #[must_use]
-    pub fn new(height: Option<u32>, fps: Option<u32>) -> Self {
-        let height = height.unwrap_or(720);
+    pub fn new(height: u32, fps: Option<u32>) -> Self {
         Self { width: height * 16 / 9, height, fps: fps.unwrap_or(60) }
     }
 }
@@ -581,7 +580,7 @@ mod tests {
             work: "/w",
             out: "/o/v.mp4",
             chapters: &["00-title".into(), "01-one".into()],
-            format: VideoFormat::new(None, None),
+            format: VideoFormat::new(720, None),
             captions,
             look: &look,
             background: "#112233",

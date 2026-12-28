@@ -2,7 +2,11 @@
 //! table.
 
 use aula_cloud_contract::Captions;
+use aula_site::catalog::voice;
+use sqlx::PgExecutor;
 
+use crate::Failure;
+use crate::bucket::Bucket;
 use crate::tasks::TaskId;
 
 /// The options of a file.
@@ -30,8 +34,11 @@ impl Options {
     }
 }
 
-/// The name of the voice `aula/george` for a person: `George`.
+/// The name of a voice for a person: that of the catalog for a voice of aula, or else `Zoey` for `phonon/zoey`.
 fn voice_name(id: &str) -> String {
+    if let Some(voice) = voice(id) {
+        return voice.name.to_owned();
+    }
     let name = id.rsplit('/').next().unwrap_or(id);
     let mut letters = name.chars();
     letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
@@ -59,4 +66,22 @@ pub fn captions(column: &str) -> Captions {
 /// folder.
 pub fn file(id: TaskId) -> String {
     format!("downloads/{id}.mp4")
+}
+
+/// Whether the file of the download `id` is there.
+///
+/// # Errors
+///
+/// The database or the bucket does not answer.
+pub async fn there(
+    database: impl PgExecutor<'_>,
+    bucket: &Bucket,
+    id: TaskId,
+) -> Result<bool, Failure> {
+    let there = sqlx::query_scalar!(
+        r#"SELECT COALESCE(expires_at > now(), FALSE) AS "there!" FROM downloads WHERE task = $1"#,
+        id.key(),
+    );
+    // The bucket deletes the file, and its clock is not the clock of the database.
+    Ok(there.fetch_one(database).await? && bucket.has(&file(id)).await?)
 }
