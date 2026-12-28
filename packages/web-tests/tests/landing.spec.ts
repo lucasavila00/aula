@@ -10,10 +10,10 @@ import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 // title of the page are rules of the project (aula-player's project-state.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The voice is a fake, so CI downloads no model.
 
-/** The title of the site: the title of the AulaLibrary of fixtures/index.ts. */
+/** The title of the site: the title of fixtures/aula.json. */
 const SITE_TITLE = "Aula fixtures";
 
-/** The playlist rows of fixtures/index.ts (an AulaLibrary) that these tests use: the heading of each row. */
+/** The playlist rows of fixtures/aula.json that these tests use: the heading of each row. */
 const USED_PLAYLISTS = ["Playlist", "Short", "Layouts and clips"];
 
 test(
@@ -35,7 +35,7 @@ test(
     await expect(page.locator("main")).toHaveAttribute("data-view", "list");
     await expect(page.locator("main > .player")).toBeHidden();
     await expect(page.locator(".side")).toHaveCount(0);
-    await test.step("a row for each playlist of fixtures/index.ts; a card for each listed video, with its number in its playlist and its count of chapters", async () => {
+    await test.step("a row for each playlist of fixtures/aula.json; a card for each listed video, with its number in its playlist and its count of chapters", async () => {
       for (const title of USED_PLAYLISTS) {
         const found = landing
           .locator(".playlist-row")

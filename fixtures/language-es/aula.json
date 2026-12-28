@@ -4,7 +4,7 @@
   "title": "Un video en español",
   "playlists": [
     {
-      "id": "language-es",
+      "id": "spanish",
       "title": "Español latinoamericano",
       "videos": [{ "id": "language-es", "linkId": "z_j_8JoHCjU-Bz5yBK9muw", "module": "./language-es/index.ts" }]
     }

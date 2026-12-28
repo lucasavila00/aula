@@ -13,7 +13,7 @@ export const HOSTED_SITE = here("site/hosted");
 /** The fixture videos as a host has them, on the clock of the golden frames (golden.spec.ts). */
 export const GOLDEN_SITE = here("site/golden");
 
-/** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
+/** The fixture videos, as fixtures/aula.json lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 
 /** The Spanish fixture: `aula build` in fixtures/language-es. */

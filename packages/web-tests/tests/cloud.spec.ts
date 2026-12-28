@@ -286,19 +286,6 @@ const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { nam
 for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
-/** The entry of the project "finance": a playlist of two videos. */
-const FINANCE = [
-  'import { AulaPlaylist } from "@beff/aula";',
-  'import twoColumns from "./two-columns/index.ts";',
-  'import twoColumnsShort from "./two-columns-short/index.ts";',
-  "",
-  'export default AulaPlaylist({ id: "finance", title: "Finance", description: "Two videos.", videos: [twoColumns, twoColumnsShort] });',
-  "",
-].join("\n");
-
-/** The entry of the project "onboarding": one video, two-columns-short with another title. */
-const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
-
 /** A theme module whose rule `test-pace` gives `count` warnings for each chapter. */
 const warningTheme = (count: number) => `const pace = {
   summary: "A test rule.",
@@ -354,33 +341,34 @@ const publishedOf = (name: string, video: string): string => `${ORG}/v/${linkIdO
 /** The link of the published video `video` of the project "finance". */
 const published = (video: string): string => publishedOf("finance", video);
 
-/** Writes the `linkId` of the video `video` of the project `name` in its module, in place of that of the fixture. */
-async function writeLinkId(project: string, name: string, video: string): Promise<void> {
-  const module = join(project, video, "index.ts");
-  const text = await readFile(module, "utf8");
-  await writeFile(module, text.replace(/linkId: "[^"]*"/, `linkId: "${linkIdOf(name, video)}"`));
-}
+/** The text of the `aula.json` of the project `name`, with the videos `videos` in one playlist. aula-cloud builds only a
+ * project that sets `cloud`. */
+const projectJson = (name: string, title: string, videos: readonly string[]): string => {
+  const listed = videos.map((id) => ({ id, linkId: linkIdOf(name, id), module: `./${id}/index.ts` }));
+  const playlists = [{ id: "all", title, description: "Two videos.", videos: listed }];
+  return `${JSON.stringify({ language: "en", theme: "./theme.ts", title, playlists, cloud: APP }, null, 2)}\n`;
+};
 
-/** A project `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
- * with the entry `entry` and the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
+/** A project `name` in `folder` with the title `title`, which lists `videos` (of the fixtures two-columns and
+ * two-columns-short) and has the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
  * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
  * pushes. Gives its folder. */
-async function testProject(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
+async function testProject(
+  folder: string,
+  cloud: Cloud,
+  name: string,
+  title: string,
+  videos: readonly string[],
+): Promise<string> {
   const project = join(folder, `${name}-project`);
   for (const video of ["two-columns", "two-columns-short"]) {
     await copiedFixture(video, join(project, video), join(project, "shared/example-kit"));
-    await writeLinkId(project, name, video);
   }
-  // aula-cloud builds only a project that sets cloud.
-  await writeFile(
-    join(project, "aula.json"),
-    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${APP}"\n}\n`,
-  );
+  await writeFile(join(project, "aula.json"), projectJson(name, title, videos));
   await writeFile(
     join(project, "theme.ts"),
     `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
   );
-  await writeFile(join(project, "index.ts"), entry);
   const manifest = {
     name,
     private: true,
@@ -545,8 +533,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await cloud.npm.publish(aulaTgz);
   const cliManifest = await cloud.npm.publish(cliTgz);
   for (const program of programs) await cloud.npm.publish(program);
-  const source = await testProject(temp.path, cloud, "finance", FINANCE);
-  const onboardingSource = await testProject(temp.path, cloud, "onboarding", ONBOARDING);
+  const source = await testProject(temp.path, cloud, "finance", "Finance", ["two-columns", "two-columns-short"]);
+  const onboardingSource = await testProject(temp.path, cloud, "onboarding", "Onboarding", ["two-columns-short"]);
   const short = join(onboardingSource, SHORT);
   await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
 
@@ -1175,21 +1163,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // fixtures, and an empty asset cache: the CLI must download the voice weights.
       const root = join(temp.path, "cloud-root");
       await copiedFixture("two-columns", join(root, "two-columns"), join(root, "shared/example-kit"));
-      await writeLinkId(root, "cloud-root", "two-columns");
       await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
       await writeFile(
         join(root, "package.json"),
         JSON.stringify({ name: "cloud-root", private: true, type: "module" }),
       );
-      await writeFile(
-        join(root, "aula.json"),
-        JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }),
-      );
+      await writeFile(join(root, "aula.json"), projectJson("cloud-root", "Columns", ["two-columns"]));
       await writeFile(
         join(root, "theme.ts"),
         `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
       );
-      await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
       const cache = join(temp.path, "cloud-cache");
       const env = { ...OFFLINE, AULA_CACHE: cache };
       const blocked = spawnSync(
@@ -3181,11 +3164,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the page of a run shows a line of its log while it runs", async () => {
     gitOk(work, "switch", "-c", "frank/log", base);
-    const entry = await readFile(join(work, "index.ts"), "utf8");
+    const module = await readFile(join(work, COLUMNS), "utf8");
     // It prints a line, then works for a time.
     const code = 'console.log("<b>a line of the code</b>");\nfor (let left = 1e10; left > 0; left--);\n';
-    await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
-    gitOk(work, "commit", "-am", "a slow entry");
+    await writeFile(join(work, COLUMNS), `${module}\n${code}`);
+    gitOk(work, "commit", "-am", "a slow module");
     gitOk(work, "push", "origin", "frank/log");
     await page.goto(`${APP}${await runPageOf(gitOk(work, "rev-parse", "HEAD"), 1)}`);
     const steps = page.getByRole("region", { name: "Steps" });

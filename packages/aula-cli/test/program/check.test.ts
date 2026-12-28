@@ -34,20 +34,21 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
+/** An `aula.json` with a line for each video, with these link ids. */
+const linkedJson = (
+  linkIds: Readonly<Record<string, string | null | undefined>>,
+  fields: Readonly<Record<string, unknown>>,
+): string => {
+  const videos = Object.entries(linkIds).map(([id, linkId]) => ({ id, linkId, module: `./${id}/index.ts` }));
+  return aulaJson({}, { playlists: [{ id: "all", title: "All", videos }], ...fields }).replaceAll('{"id"', '\n{"id"');
+};
+
 test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 10_000 }, async () => {
   const cloud = "https://videos.example.com";
-  /** An `aula.json` with a line for each video, with these link ids. */
-  const json = (
-    linkIds: Readonly<Record<string, string | null>>,
-    fields: Readonly<Record<string, unknown>>,
-  ): string => {
-    const videos = Object.entries(linkIds).map(([id, linkId]) => ({ id, linkId, module: `./${id}/index.ts` }));
-    return aulaJson({}, { playlists: [{ id: "all", title: "All", videos }], ...fields }).replaceAll('{"id"', '\n{"id"');
-  };
   const [copied, wrongId] = [LINK_ID, "my-first-video"];
   const ids = ["missing", "wrong", "first", "copy"];
   await using written = await writtenProject({
-    "aula.json": json({ missing: null, wrong: wrongId, first: copied, copy: copied }, { cloud }),
+    "aula.json": linkedJson({ missing: null, wrong: wrongId, first: copied, copy: copied }, { cloud }),
     "theme.ts": NO_THEME,
     ...Object.fromEntries(ids.map((id) => [`${id}/index.ts`, videoModule(id, { head: "", fields: "", chapters: "" })])),
   });
@@ -72,9 +73,9 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
 
   // The new ones pass. With no `cloud`, a video needs none.
   const [missing = "", wrong = "", copy = ""] = given;
-  await written.write({ "aula.json": json({ missing, wrong, first: copied, copy }, { cloud }) });
+  await written.write({ "aula.json": linkedJson({ missing, wrong, first: copied, copy }, { cloud }) });
   expect(await written.run(["check"])).toMatchObject({ code: 0 });
-  await written.write({ "aula.json": json({ missing: null, wrong, first: copied, copy }, {}) });
+  await written.write({ "aula.json": linkedJson({ missing: null, wrong, first: copied, copy }, {}) });
   expect(await written.run(["check"])).toMatchObject({ code: 0 });
 });
 

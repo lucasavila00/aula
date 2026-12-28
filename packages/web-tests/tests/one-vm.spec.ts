@@ -16,6 +16,7 @@ import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
+import { aulaJson } from "../../aula-cli/test/aula-json.ts";
 import { fakeHost, fakeNpm, findVoice, gitOk, listening, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 
@@ -26,6 +27,8 @@ const PERSON = { issuer: `${AUTH}/realms/aula`, user: "bia@example.com", passwor
 const ADMIN_PASSWORD = "the-password-of-the-admin";
 const MAIL = { user: "videos@example.com", password: "the-password-of-the-mail" };
 const ORG = "bia";
+/** The link id of the video. */
+const LINK = "ITzFgZG3dHjaoMiy0VBbgA";
 
 /** The text of `compose.override.yaml`. */
 const OVERRIDE = `services:
@@ -215,9 +218,11 @@ async function writeProject(project: string, npm: string): Promise<void> {
   const { version }: { version: string } = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
   await cp(join(ROOT, "fixtures/first-video"), join(project, "first-video"), { recursive: true });
   const write = (file: string, text: string) => writeFile(join(project, file), text);
-  await write("index.ts", 'import video from "./first-video/index.ts";\n\nexport default video;\n');
   await write("theme.ts", "export default {};\n");
-  await write("aula.json", JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }));
+  await write(
+    "aula.json",
+    aulaJson({ "first-video": { module: "./first-video/index.ts", linkId: LINK } }, { cloud: APP }),
+  );
   const dependencies = { "@beff/aula": version, "@beff/aula-cli": version };
   await write("package.json", JSON.stringify({ private: true, type: "module", dependencies }));
   const lock = ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", npm];
@@ -255,7 +260,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
   const browserProxy = { server: proxy.url, bypass: "<-loopback>,127.0.0.1" };
   const newContext = () => browser.newContext({ ignoreHTTPSErrors: true, proxy: browserProxy });
   const isReady = () => expect.poll(async () => (await fetch(`${APP}/health`)).status, { timeout: 60_000 }).toBe(200);
-  const watch = `${APP}/${ORG}/v/ITzFgZG3dHjaoMiy0VBbgA`;
+  const watch = `${APP}/${ORG}/v/${LINK}`;
   /** Anyone plays the public link. */
   const linkPlays = async () => {
     await using context = await newContext();
