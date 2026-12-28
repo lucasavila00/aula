@@ -4,6 +4,8 @@
 #[cfg(target_os = "linux")]
 use std::fs;
 use std::io;
+#[cfg(target_os = "linux")]
+use std::path::Path;
 use std::process::Child;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -97,9 +99,13 @@ pub fn resident(system: &mut System, parent: u32) -> io::Result<u64> {
 }
 
 /// The processes whose parent is `parent` now. It asks only for these: a search in all processes of the computer costs
-/// too much for each look.
+/// more for each look. A kernel without `CONFIG_PROC_CHILDREN` has no file `children`, and only there it searches in all.
 #[cfg(target_os = "linux")]
 fn children(parent: u32) -> io::Result<Vec<u32>> {
+    // The files of `parent` cannot tell this: they are also not there when it ended. This thread is always there.
+    if !Path::new("/proc/thread-self/children").exists() {
+        return by_parent(parent);
+    }
     let first = parent.to_string();
     let mut children = Vec::new();
     for thread in fs::read_dir(format!("/proc/{parent}/task"))? {
@@ -110,6 +116,25 @@ fn children(parent: u32) -> io::Result<Vec<u32>> {
             continue;
         }
         children.extend(ids?.split_whitespace().filter_map(|id| id.parse::<u32>().ok()));
+    }
+    Ok(children)
+}
+
+/// The processes whose parent is `parent` now, from the parent that each process of the computer names.
+#[cfg(target_os = "linux")]
+fn by_parent(parent: u32) -> io::Result<Vec<u32>> {
+    let mut children = Vec::new();
+    for entry in fs::read_dir("/proc")? {
+        let name = entry?.file_name();
+        let Some(id) = name.to_str().and_then(|name| name.parse::<u32>().ok()) else { continue };
+        // A process can end after the list.
+        let Ok(stat) = fs::read(format!("/proc/{id}/stat")) else { continue };
+        // `<id> (<name>) <state> <parent> …`: the name can have spaces, `)` and bytes that are not UTF-8.
+        let stat = String::from_utf8_lossy(&stat);
+        let of = stat.rsplit(')').next().and_then(|rest| rest.split_whitespace().nth(1));
+        if of.and_then(|of| of.parse().ok()) == Some(parent) {
+            children.push(id);
+        }
     }
     Ok(children)
 }
@@ -128,4 +153,22 @@ fn children(parent: u32) -> io::Result<Vec<u32>> {
         return Err(io::Error::last_os_error());
     }
     Ok(ids.into_iter().filter_map(|id| u32::try_from(id).ok()).filter(|id| *id > 0).collect())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::process::{Command, id};
+
+    use super::*;
+
+    /// The kernel of CI has the file `children`, so the tests of `watch` do not come here.
+    #[test]
+    fn a_search_in_all_processes_finds_the_children() {
+        let mut child = Command::new("sleep").arg("5").spawn().expect("sleep starts");
+        let found = by_parent(id()).expect("the search works");
+        assert!(found.contains(&child.id()) && !found.contains(&id()), "{found:?}");
+        child.kill().expect("the child ends");
+        child.wait().expect("the child ends");
+        assert!(!by_parent(id()).expect("the search works").contains(&child.id()));
+    }
 }
