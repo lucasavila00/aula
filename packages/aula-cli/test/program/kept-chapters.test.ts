@@ -27,16 +27,13 @@ function randomFrom(seed: number): (below: number) => number {
   };
 }
 
-/** What a chapter can use: the imports in the head of its module, and a move. */
+/** What a chapter can use: the imports in the head of its module, and an animation. */
 const SOURCES = {
   // `side.ts` gets the number from another module.
-  kit: ['import { side } from "../kit/side.ts";', "s.play(m.FadeIn(m.Square({ sideLength: side })));"],
-  data: [
-    'import data from "../data.json" with { type: "json" };',
-    "s.play(m.FadeIn(m.Circle({ radius: data.radius })));",
-  ],
-  picture: ['import photo from "../photo.png";', "s.play(m.FadeIn(m.Image(photo, { height: 2 })));"],
-  package: ['import { turn } from "a-kit";', "s.play(m.FadeIn(m.Square().rotate(turn)));"],
+  kit: ['import { side } from "../kit/side.ts";', "m.FadeIn(m.Square({ sideLength: side }))"],
+  data: ['import data from "../data.json" with { type: "json" };', "m.FadeIn(m.Circle({ radius: data.radius }))"],
+  picture: ['import photo from "../photo.png";', "m.FadeIn(m.Image(photo, { height: 2 }))"],
+  package: ['import { turn } from "a-kit";', "m.FadeIn(m.Square().rotate(turn))"],
   clip: ['import tone from "../tone.wav";', ""],
 } as const;
 type Source = keyof typeof SOURCES;
@@ -98,8 +95,7 @@ export default AulaChapter({
     show\`the shapes fade in\`\`25%\`((s) => {
       console.log("the moves of ${name}");
       s.warn("test-warning", "a warning of ${name}");
-      s.play(m.FadeIn(m.Text("A text")));
-      ${uses.map((use) => SOURCES[use][1]).join("\n      ")}
+      s.play(${['m.FadeIn(m.Text("A text"))', ...uses.map((use) => SOURCES[use][1])].filter(Boolean).join(", ")});
     }),
     ${uses.includes("clip") ? "embed`a tone plays`(tone)," : ""}
   ],
@@ -165,11 +161,10 @@ function keptOf({ versions, videos }: Project): string[][] {
     });
     // The title card has no text to read.
     const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
-    // A sound depends on when each move starts, and not on what it draws. So two chapters can have the same sound.
-    const mixes = chapters.map(({ uses, sentence }, at) => {
-      const moves = uses.filter((use) => use !== "clip").length;
-      return JSON.stringify([music, at, chapters.length, sentence, moves, uses.includes("clip") && versions.clip]);
-    });
+    // A picture, a colour or a font changes no sound: all the animations of a chapter play at the same time.
+    const mixes = chapters.map(({ uses, sentence }, at) =>
+      JSON.stringify([music, at, chapters.length, sentence, uses.includes("clip") && versions.clip]),
+    );
     return [checks, [card, slides, ...own], [JSON.stringify([music, title, chapters.length]), ...mixes]];
   });
   return KEPT.map((_, folder) => of.flatMap((one) => one[folder] ?? []));
