@@ -22,8 +22,10 @@ function sound(loud: number): Uint8Array {
   return wav;
 }
 
-async function fingerprint(cloud: Cloud, project: { cwd: string; out: string }): Promise<string | undefined> {
-  return onlyVideo(await buildCloud(cloud, project)).text.chapters[0]?.fingerprint;
+async function fingerprint(cloud: Cloud, project: { cwd: string; out: string }): Promise<string> {
+  return onlyVideo(await buildCloud(cloud, project))
+    .text.chapters.map((one) => one.fingerprint)
+    .join();
 }
 
 test("two clips change places: the fingerprint changes", { tags: ["program"], timeout: 30_000 }, async () => {
