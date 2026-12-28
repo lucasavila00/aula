@@ -1439,10 +1439,10 @@ data! {
         pub cards: Vec<Card>,
     }
     /// The `structuredContent` of the tool `watch`: the state of the build of a link. `player` is the URL of
-    /// the page of the lite player, and `start` what it plays.
+    /// the page of the lite player, `start` what it plays, and `still` the URL of the picture of the video.
     #[serde(tag = "state")]
     pub enum Watched {
-        Ready { player: String, start: Box<Start>, paragraphs: Vec<VideoParagraph> },
+        Ready { player: String, start: Box<Start>, still: String, paragraphs: Vec<VideoParagraph> },
         Loading,
         Error,
     }

@@ -46,6 +46,7 @@ import {
   playerPagePath,
   PREBUILT,
   VIDEO,
+  videoPicture,
   videoStart,
 } from "../hosted-media.ts";
 import { HOSTED_SITE } from "../sites.ts";
@@ -1369,6 +1370,7 @@ const watched = (media: string): Watched => ({
   state: "ready",
   player: `${media}${playerPagePath("lite", HOSTED_SITE)}`,
   start: videoStart(media),
+  still: `${videoStart(media).files}${videoPicture()}`,
   paragraphs: [],
 });
 
@@ -1574,6 +1576,42 @@ const LATE: VideoParagraph = {
   starts: { "aula/george": 3 },
   text: "It is late.",
 };
+
+test("the card: the picture of the video shows before the scripts of the player, and goes when the player draws", async ({
+  page,
+}) => {
+  const scripts = Promise.withResolvers<undefined>();
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+    ALL_SOUNDS,
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("article iframe");
+  const still = player.locator(".splash-still img");
+  await expect(still).toBeVisible();
+  await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(player.locator("main")).toHaveCount(0);
+  scripts.resolve(undefined);
+  await expect(player.locator("#splash")).toHaveCount(0, { timeout: 60_000 });
+  await expect(player.locator(".stage > canvas.frame")).toBeVisible();
+});
+
+test("the card: with no picture, the player starts as with one", async ({ page }) => {
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    (path) => !path.endsWith(".png"),
+    ALL_SOUNDS,
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("article iframe");
+  await expect(player.locator("#splash")).toHaveCount(0, { timeout: 60_000 });
+  await expect(player.locator(".center-play")).toBeVisible();
+});
 
 test("the card: Cancel works while the chat does not answer, and a late answer does nothing to a new text", async ({
   page,
