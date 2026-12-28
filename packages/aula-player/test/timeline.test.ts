@@ -1,13 +1,14 @@
+import { clockOf } from "aula-ui/clock";
 import { describe, expect, test } from "vitest";
 
 import { readyEnd, readyParts } from "../src/ready.ts";
-import { barStep, clock, chapterAt, makingAt, paragraphAt, paragraphStart } from "../src/timeline.ts";
+import { barStep, chapterAt, makingAt, paragraphAt, paragraphStart } from "../src/timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {
-    expect(clock(0)).toBe("0:00");
-    expect(clock(61.9)).toBe("1:01");
-    expect(clock(-3)).toBe("0:00");
+    expect(clockOf(0)).toBe("0:00");
+    expect(clockOf(61.9)).toBe("1:01");
+    expect(clockOf(-3)).toBe("0:00");
   });
 
   test("the chapter at a second", () => {

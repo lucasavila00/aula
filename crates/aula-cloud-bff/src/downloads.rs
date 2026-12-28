@@ -4,11 +4,11 @@
 use aula_cloud_contract::{DownloadState, DownloadsQuery, PageAfter, RunState};
 use aula_cloud_store::activity::{Action, Actor, OnTask, record};
 use aula_cloud_store::downloads::{self, Options};
-use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::StateColumn;
 use aula_cloud_store::runs::{RunId, why};
 use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskKind, ask};
+use aula_cloud_store::{Store, iso};
 use aula_contract::SiteVideo;
 use chrono::{DateTime, Utc};
 use sha2::{Digest as _, Sha256};
@@ -212,10 +212,9 @@ impl Server {
         &self,
         download: &Download,
     ) -> Result<Option<(i64, DateTime<Utc>)>, Failure> {
-        // The bucket deletes the file. The clock of the bucket is not the clock of the database.
-        let made = download.made.filter(|(_, until)| *until > Utc::now());
-        let key = downloads::file(download.id);
-        Ok(if made.is_some() && self.store.bucket.has(&key).await? { made } else { None })
+        let Store { database, bucket, .. } = &self.store;
+        let there = downloads::there(database, bucket, download.id).await?;
+        Ok(download.made.filter(|_| there))
     }
 
     /// The state of `download`, which is of `project`.

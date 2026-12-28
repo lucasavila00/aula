@@ -1462,7 +1462,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
 /** With a playlist of six videos. */
 const inLongerPlaylist = (of: VideoProps): VideoProps => ({
   ...of,
-  playlist: of.playlist == null ? null : { ...of.playlist, position: 2, count: 6 },
+  playlist: { ...of.playlist, position: 2, count: 6 },
 });
 export const videoOfOpenDraft: VideoProps = inLongerPlaylist(videoOfDraft("open"));
 /** The only video of its playlist. */

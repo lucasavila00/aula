@@ -6,10 +6,10 @@ import type { Capabilities } from "@beff/diy";
 import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
+import { clockOf } from "aula-ui/clock";
 import { useState } from "react";
 
 import type { TabVideo, TabVideos } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
 import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
