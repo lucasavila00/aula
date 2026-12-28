@@ -108,8 +108,10 @@ export default AulaChapter({
       say`The word Moon has three.`,
       show`the focus comes on the word, and the sentence above it is blurred; three teal tiles of the same width come out of the word, one after the other, with the signs of its sounds``80%`(
         (s) => {
-          s.play(s.camera.autoFocus(near), { runTime: 0.5 });
-          s.play(m.LaggedStart(...equal.submobjects.map((tile) => comeOut(tile, word)), { lagRatio: 0.6 }));
+          s.play(
+            s.camera.autoFocus(near),
+            m.LaggedStart(...equal.submobjects.map((tile) => comeOut(tile, word)), { lagRatio: 0.6 }),
+          );
         },
       ),
 
