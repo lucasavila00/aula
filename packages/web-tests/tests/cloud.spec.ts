@@ -2041,7 +2041,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bobRow.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
     await expect(bobRow.getByRole("button")).toHaveCount(0);
     const brokenRow = page.getByRole("row").filter({ hasText: "broken" });
-    await expect(brokenRow).toContainText(/Not published\s*Failed/);
+    await expect(brokenRow).toContainText(/Not published\s*Revision 1\s*Failed/);
     await bobRow.click();
     await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
     await page.goto(`${ORG}/projects/finance/commit/${bob}`);
