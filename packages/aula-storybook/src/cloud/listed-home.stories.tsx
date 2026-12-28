@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { ListedHome } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { listedHome, listedHomeLong } from "./fixtures.ts";
+import { listedHome, listedHomeLong, listedHomeManyPlaylists } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -22,3 +22,5 @@ type Story = StoryObj<typeof meta>;
 export const Typical: Story = { args: listedHome };
 /** The last page of a long list. */
 export const LongList: Story = { args: listedHomeLong };
+/** A project of 5 playlists. */
+export const ManyPlaylists: Story = { args: listedHomeManyPlaylists };

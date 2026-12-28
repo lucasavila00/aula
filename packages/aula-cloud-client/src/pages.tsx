@@ -133,7 +133,8 @@ import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
-import { PlaylistRows, ProjectBox, ProjectCountsLine, ProjectPanel } from "./project.tsx";
+import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
+import { ProjectSearch } from "./project-search.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadPage } from "./reload-page.tsx";
 import { Revisions, RevisionState, ShownRevisionLine } from "./revisions.tsx";
@@ -143,7 +144,9 @@ import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
+import { FIRST_PLAYLISTS } from "./search.ts";
 import { VideoList } from "./videos.tsx";
+import { WordCount } from "./word-count.tsx";
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
@@ -240,15 +243,7 @@ function PageTabs<Id extends string>({
         listClassName="h-9.5 px-0.5 pt-2"
         tabs={tabs.map(({ id, label: text, link, counter }) => ({
           value: id,
-          label:
-            counter == null ? (
-              text
-            ) : (
-              <span className="flex items-center gap-2">
-                {text}
-                <Badge variant="outline">{counter.count}</Badge>
-              </span>
-            ),
+          label: counter == null ? text : <WordCount word={text} count={counter.count} />,
           ...(link == null
             ? {}
             : {
@@ -437,8 +432,8 @@ function VideoFrame({
   );
 }
 
-/** The home page: its title with the buttons Connect your agent and New project, then a panel for each
- * project. With no project, it says what a project is, with New project below that sentence, and then
+/** The home page: its title with the buttons Connect your agent and New project, then the search and a
+ * panel for each project. With no project, it says what a project is, with New project below that sentence, and then
  * shows the steps to connect. */
 export function Videos({
   capabilities,
@@ -495,13 +490,7 @@ export function Videos({
             </div>
           </PageHeader>
           {tabs}
-          <ul className="flex flex-col gap-6 upto640:gap-4">
-            {projects.map((project) => (
-              <li key={project.address} aria-label={`Project ${project.name}`}>
-                <ProjectPanel capabilities={capabilities} codeMode={bar.codeMode} {...project} />
-              </li>
-            ))}
-          </ul>
+          <ProjectSearch capabilities={capabilities} codeMode={bar.codeMode} org={org} projects={projects} />
           <ConnectDialog
             capabilities={capabilities}
             connector={connector}
@@ -539,8 +528,17 @@ export function ListedHome({
       <ul className="flex flex-col gap-6 upto640:gap-4">
         {projects.items.map((project) => (
           <li key={project.address} aria-label={`Project ${project.name}`}>
-            <ProjectBox capabilities={capabilities} codeMode={false} project={project}>
-              <ListedRows capabilities={capabilities} project={project} headingLevel={3} />
+            <ProjectBox
+              capabilities={capabilities}
+              codeMode={false}
+              project={project}
+              more={project.playlists.length > FIRST_PLAYLISTS}
+            >
+              <ListedRows
+                capabilities={capabilities}
+                project={{ ...project, playlists: project.playlists.slice(0, FIRST_PLAYLISTS) }}
+                headingLevel={3}
+              />
             </ProjectBox>
           </li>
         ))}

@@ -61,7 +61,7 @@ pub fn root() -> String {
 
 /// The link of the home page of an organization.
 pub fn home(org: &OrgAddress) -> String {
-    aula_cloud_contract::VIDEOS.href(&path_of_org(org), &())
+    aula_cloud_contract::VIDEOS.href(&path_of_org(org), &aula_cloud_contract::HomeQuery { q: None })
 }
 
 /// The link of a project.

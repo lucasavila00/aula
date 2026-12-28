@@ -1854,11 +1854,20 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     assert_eq!(times(json!("dora")).await, [1.5, 3.75]);
     assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
 
+    // The home page and the tab have the same number of open issues.
+    let open_issues = async || {
+        let (_, home) = install.page("/acme?q=interest").await;
+        let (_, tab) = install.page("/acme/projects/finance/issues").await;
+        [home["projects"][0]["openIssues"].clone(), tab["project"]["openIssues"].clone()]
+    };
+    assert_eq!(open_issues().await, [2, 2]);
+
     // Ana closes the issue of her agent with an answer: the agent cannot hide it.
     let closed = issues().await[0]["id"].as_str().unwrap().to_owned();
     let body =
         json!({ "address": "finance", "issue": closed, "text": "It is right.", "back": video });
     assert_eq!(install.act("issue/close", body).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(open_issues().await, [1, 1]);
     let why = format!(
         "archive refused: a person closed the issue {closed} with an answer: the issue stays, with its answer"
     );

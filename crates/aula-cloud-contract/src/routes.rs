@@ -56,7 +56,7 @@ aula_inertia::routes! {
 
     // The home page of an organization.
     scope who: PersonOrStranger, cache: Nobody {
-        page "/{org}" => VIDEOS(path: OrgPath) -> VideosProps;
+        page "/{org}" => VIDEOS(path: OrgPath, query: HomeQuery) -> VideosProps;
         action "/{org}/actions/projects/show" => SHOW_PROJECTS(path: OrgPath, body: ShowProjects);
     }
 

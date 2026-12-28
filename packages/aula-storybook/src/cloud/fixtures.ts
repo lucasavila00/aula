@@ -24,6 +24,7 @@ import type {
   PageHead,
   ProjectHead,
   ProjectProps,
+  ProjectRow,
   ProjectSettingsProps,
   PublishedVideo,
   Version,
@@ -337,6 +338,7 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("demo-videos"),
     archived: null,
     openDrafts: 2,
+    openIssues: 1,
     playlists: [
       { title: "Getting started", videos: typicalVideos.slice(0, 2) },
       { title: "Publishing", videos: typicalVideos.slice(2) },
@@ -348,6 +350,7 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("product-launch"),
     archived: null,
     openDrafts: 2,
+    openIssues: 1,
     playlists: [{ title: "Launch", videos: typicalVideos.slice(2) }],
   },
   {
@@ -356,6 +359,7 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("safety"),
     archived: null,
     openDrafts: 0,
+    openIssues: 0,
     playlists: [],
   },
 ];
@@ -395,6 +399,57 @@ export const videosCodeModeOff: VideosProps = {
   app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects,
+};
+/** A playlist: each video is its id and its title. */
+const playlistOf = (title: string, videos: Readonly<Record<string, string>>): ProjectRow["playlists"][number] => ({
+  title,
+  videos: Object.entries(videos).map(([id, name], at) => ({ ...makeVideo(id, name, 4 + at * 2), lostIssues: 0 })),
+});
+const projectOf = (
+  address: string,
+  name: string,
+  [openDrafts, openIssues]: readonly [number, number],
+  playlists: ProjectRow["playlists"],
+): ProjectRow => ({ org: "acme", address, name, archived: null, openDrafts, openIssues, playlists });
+/** A project of 5 playlists between small ones, with 0, 1 and more than 100 open drafts and open issues. */
+export const videosManyProjects: VideosProps = {
+  ...videosCodeModeOff,
+  projects: [
+    projectOf(
+      "team-onboarding",
+      "Team onboarding",
+      [0, 0],
+      [playlistOf("Your first week", { "first-day": "Your First Day", "plan-the-week": "How We Plan the Week" })],
+    ),
+    projectOf(
+      "finance",
+      "Finance course",
+      [1, 4],
+      [
+        playlistOf("Money and banks", {
+          "what-is-money": "What Is Money?",
+          "bank-reserves": "Why Banks Keep a Reserve",
+          "bank-runs": "How a Bank Run Starts",
+          "central-banks": "What a Central Bank Does",
+          solvency: "Liquidity and Solvency",
+        }),
+        playlistOf("Bonds", { "what-is-a-bond": "What Is a Bond?", "bond-prices": "Why Bond Prices Fall" }),
+        playlistOf("Shares", { "what-is-a-share": "What Is a Share?", dividends: "Dividends" }),
+        playlistOf("Risk", { "risk-and-return": "Risk and Return", "bonds-in-a-crisis": "Bonds in a Crisis" }),
+        playlistOf("Introdução às finanças", { "o-que-e-dinheiro": "O que é dinheiro?" }),
+      ],
+    ),
+    projectOf("product-launch", "Product launch", [128, 0], []),
+    projectOf(
+      "security",
+      "Security",
+      [0, 134],
+      [
+        playlistOf("Accounts", { passwords: "A Good Password", "second-factor": "The Second Factor" }),
+        playlistOf("Mail", { phishing: "How to See a False Message" }),
+      ],
+    ),
+  ],
 };
 // The page of a project.
 export const projectEmptyWriter: ProjectProps = {
@@ -1420,6 +1475,16 @@ export const listedHome: ListedHomeProps = {
     size: 10,
     previousCursor: null,
     nextCursor: null,
+  },
+};
+/** A listed project of 5 playlists. */
+export const listedHomeManyPlaylists: ListedHomeProps = {
+  ...listedHome,
+  projects: {
+    ...listedHome.projects,
+    items: videosManyProjects.projects
+      .slice(0, 2)
+      .map(({ org, address, name, playlists }) => ({ org, address, name, playlists })),
   },
 };
 /** The last page of a long list of projects. */

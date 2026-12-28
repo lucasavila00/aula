@@ -96,7 +96,7 @@ impl Examples<'_> {
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
             Name::ORGS => page!(ORGS, ()),
-            Name::VIDEOS => page!(VIDEOS, of_org()),
+            Name::VIDEOS => page!(VIDEOS, of_org(), HomeQuery { q: None }),
             Name::PROJECT => page!(PROJECT, ProjectPath { org, address }),
             Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }),
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
