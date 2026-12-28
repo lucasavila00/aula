@@ -16,7 +16,7 @@ import * as ort from "onnxruntime-web";
 
 import { levels } from "../src/mel.ts";
 
-const RELEASE = "v0.0.16-george";
+const RELEASE = "v0.0.17-george";
 /** The SHA-256 of the ONNX export of the release. */
 const MODEL = "ed3076aa375d6c0d3b8d35a51627a491f3562e86e69713e09a1e8b8821197189";
 

@@ -1,5 +1,21 @@
 # @beff/aula-method
 
+## 0.55.0
+
+### Minor Changes
+
+- a5518e0: The rules `project-layout` and `project-import` are gone. A theme that sets one of them must remove the line. `aula.json` names the files of each video, and the error `import-outside` stops an import that leaves the project. The method still recommends one folder for each video.
+
+  - `@beff/aula-method` no longer has `projectLayout` and `projectImport`.
+  - `ProjectFacts`, the argument of the hook `project` of a rule, has only `files`. `themes`, `modules`, `videos` and `imports` are gone, with the types `ProjectModule`, `ProjectVideo` and `ProjectImport`.
+
+### Patch Changes
+
+- 8751eb8: The fade at the end of a chapter hides only the picture of the chapter. The notice and the logos (`s.addFixedInFrameMobjects`) stay on the screen. Before, they faded too, and they came back in one frame at the start of the next chapter.
+- 2e40a3e: The narration of a video is at most 1 hour, by the estimate of its text: the characters at the rate of the language, the pauses, and 1 second or more for each sentence. More is the error `narration-too-long`. aula finds it before it asks a voice for the video.
+- d1714d3: The method names only what exists: the picture review compares the recurring objects of a chapter with the picture of `asset-examples.ts`, and not with a `storyboard` header. The page of the CLI no longer names `mix`.
+- 5ef32da: The skill `aula-video` links to "When a new agent pays off" of `METHOD.md`. It does not repeat its reasons.
+
 ## 0.54.0
 
 ### Minor Changes

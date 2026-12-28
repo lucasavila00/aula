@@ -318,6 +318,10 @@ mod tests {
         assert_eq!(error(r#"{"filters": []}"#), " has no eq.gain");
         assert_eq!(error(r#"{"gain": 0, "filters": 3}"#), " has eq.filters 3; it must be an array");
         assert_eq!(
+            error(r#"{"gain": 0, "filters": [], "voiced_filters": [{"type": "peaking"}]}"#),
+            " has no eq.voiced_filters[0].q"
+        );
+        assert_eq!(
             error(r#"{"gain": 0, "filters": [], "limit": 1}"#),
             " has eq.limit 1, a setting that the engine does not know"
         );

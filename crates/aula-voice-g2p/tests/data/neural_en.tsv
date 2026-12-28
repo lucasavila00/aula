@@ -135,11 +135,11 @@ Docker starts the database in a box.	dˈɒkə stˈɑːts ðə dˈeɪtəbˌeɪs �
 Kubernetes moves the work to another machine.	kˌuːbənˈɛtiːz mˈuːvz ðə wˈɜːk tu ənˈʌðə məʃˈiːn.	
 Postgres stores the rows, and Redis keeps the hot ones.	pˈəʊstɡɹɛs stˈɔːz ðə ɹˈəʊz, ənd ɹˈɛdɪs kˈiːps ðə hˈɒt wˈʌnz.	
 SQLite is one file with a whole database in it.	ˌɛskjˌuːˈɛlaɪt ɪz wˈʌn fˈaɪl wɪð ə hˈəʊl dˈeɪtəbˌeɪs ɪn ɪt.	
-MySQL and PostgreSQL both speak SQL.	mˌaɪˌɛskjˌuːˈɛl ənd pˌəʊstɡɹɛskjˌuːˈɛl bˈəʊθ spˈiːk ˌɛskjˌuːˈɛl.	unsure both bˈəʊθ
+MySQL and PostgreSQL both speak SQL.	mˌaɪˌɛskjˌuːˈɛl ənd pˌəʊstɡɹɛskjˌuːˈɛl bˈəʊθ spˈiːk ˌɛskjˌuːˈɛl.	
 GraphQL asks for the fields by name.	ɡɹˌæfkjˌuːˈɛl ˈɑːsks fə ðə fˈiːldz baɪ nˈeɪm.	
 PyTorch computes the gradients for us.	pˈaɪtɔːʧ kəmpjˈuːts ðə ɡɹˈeɪdiənts fə ʌs.	
 NumPy adds the two arrays in one step.	nˈʌmpaɪ ˈædz ðə tˈuː əɹˈeɪz ɪn wˈʌn stˈɛp.	
-Linux and macOS use the same script.	lˈɪnəks ənd mˌækəʊˈɛs jˈuːz ðə sˈeɪm skɹˈɪpt.	
+Linux and macOS use the same script.	lˈɪnəks ənd mˌækəʊˈɛs jˈuːz ðə sˈeɪm skɹˈɪpt.	unsure macOS mˌækəʊˈɛs
 The app runs on iOS and on the iPad.	ði ˈæp ɹˈʌnz ɒn ˌaɪəʊˈɛs ənd ɒn ði ˈaɪpæd.	
 Nvidia makes the card in this machine.	ɛnvˈɪdiə mˈeɪks ðə kˈɑːd ɪn ðˈɪs məʃˈiːn.	
 FFmpeg joins the sound and the picture.	ˌɛfˌɛfˈɛmpɛɡ ʤˈɔɪnz ðə sˈaʊnd ənd ðə pˈɪkʧə.	
@@ -225,7 +225,7 @@ Please close the door.	plˈiːz klˈəʊz ðə dˈɔː.
 The shop is close to the station.	ðə ʃˈɒp ɪz klˈəʊs tə ðə stˈeɪʃən.	
 The bass is too loud in this mix.	ðə bˈeɪs ɪz tˈuː lˈaʊd ɪn ðˈɪs mˈɪks.	
 He caught a bass in the river.	hi kˈɔːt ə bˈæs ɪn ðə ɹˈɪvə.	
-Take a bow, you earned it.	tˈeɪk ə bˈaʊ, ju ˈɜːnd ɪt.	
+Take a bow, you earned it.	tˈeɪk ə bˈəʊ, ju ˈɜːnd ɪt.	
 The archer drew his bow.	ði ˈɑːʧə dɹˈuː hɪz bˈəʊ.	
 They had a row about money.	ðeɪ hˈæd ə ɹˈaʊ əbˈaʊt mˈʌni.	
 Each row of the table is one customer.	ˈiːʧ ɹˈəʊ əv ðə tˈeɪbəl ɪz wˈʌn kˈʌstəmə.	
@@ -379,7 +379,7 @@ The books on shelf D are old.	ðə bˈʊks ɒn ʃˈɛlf dˈiː ɑː ˈəʊld.
 Shelf D	ʃˈɛlf dˈiː	
 Put the cups on tray D now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈiː nˈaʊ.	
 Put the cups on tray D	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈiː	
-The train leaves from platform D at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm dˈiː ət nˈuːn.	
+The train leaves from platform D at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm dˈiː ət nˈuːn.	unsure at ət
 Platform D	plˈætfˌɔːm dˈiː	
 Lane D was slower today.	lˈeɪn dˈiː wəz slˈəʊə tədˈeɪ.	
 We drove in lane D	wi dɹˈəʊv ɪn lˈeɪn dˈiː	
@@ -475,13 +475,13 @@ Trail H goes through the forest.	tɹˈeɪl ˈeɪʧ ɡˈəʊz θɹˈuː ðə fˈ�
 We walked along trail H	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪʧ	
 We met at kiosk H this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪʧ ðˈɪs mˈɔːnɪŋ.	
 Kiosk H	kˈiːɒsk ˈeɪʧ	
-The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf ˈaɪ ɑː ˈəʊld.	unsure I ˈaɪ
+The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf aɪ ɑː ˈəʊld.	unsure I aɪ
 Shelf I	ʃˈɛlf ˈaɪ	
 Put the cups on tray I now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ aɪ nˈaʊ.	
 Put the cups on tray I	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈaɪ	
 The train leaves from platform I at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈaɪ ət nˈuːn.	
 Platform I	plˈætfˌɔːm ˈaɪ	
-Lane I was slower today.	lˈeɪn aɪ wəz slˈəʊə tədˈeɪ.	
+Lane I was slower today.	lˈeɪn ˈaɪ wəz slˈəʊə tədˈeɪ.	unsure I ˈaɪ
 We drove in lane I	wi dɹˈəʊv ɪn lˈeɪn ˈaɪ	
 The patients in wing I sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ aɪ slˈiːp wˈɛl.	
 Wing I	wˈɪŋ ˈaɪ	
@@ -491,7 +491,7 @@ My coat is in locker I near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə aɪ nˈɪə
 My coat is in locker I	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ	
 Barrel I holds more water.	bˈæɹəl ˈaɪ hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel I	bˈæɹəl ˈaɪ	
-Trail I goes through the forest.	tɹˈeɪl aɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure I aɪ
+Trail I goes through the forest.	tɹˈeɪl ˈaɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure I ˈaɪ
 We walked along trail I	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈaɪ	
 We met at kiosk I this morning.	wi mˈɛt ət kˈiːɒsk aɪ ðˈɪs mˈɔːnɪŋ.	
 Kiosk I	kˈiːɒsk ˈaɪ	
@@ -499,7 +499,7 @@ The books on shelf J are old.	ðə bˈʊks ɒn ʃˈɛlf ʤˈeɪ ɑː ˈəʊld.
 Shelf J	ʃˈɛlf ʤˈeɪ	
 Put the cups on tray J now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ nˈaʊ.	
 Put the cups on tray J	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ	
-The train leaves from platform J at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈeɪ ət nˈuːn.	unsure at ət
+The train leaves from platform J at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈeɪ ət nˈuːn.	
 Platform J	plˈætfˌɔːm ʤˈeɪ	
 Lane J was slower today.	lˈeɪn ʤˈeɪ wəz slˈəʊə tədˈeɪ.	
 We drove in lane J	wi dɹˈəʊv ɪn lˈeɪn ʤˈeɪ	
@@ -559,7 +559,7 @@ The books on shelf M are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛm ɑː ˈəʊld.
 Shelf M	ʃˈɛlf ˈɛm	
 Put the cups on tray M now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm nˈaʊ.	
 Put the cups on tray M	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm	
-The train leaves from platform M at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛm ət nˈuːn.	unsure at ət
+The train leaves from platform M at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛm ət nˈuːn.	
 Platform M	plˈætfˌɔːm ˈɛm	
 Lane M was slower today.	lˈeɪn ˈɛm wəz slˈəʊə tədˈeɪ.	
 We drove in lane M	wi dɹˈəʊv ɪn lˈeɪn ˈɛm	
@@ -591,7 +591,7 @@ My coat is in locker N near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn nˈɪ
 My coat is in locker N	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn	
 Barrel N holds more water.	bˈæɹəl ˈɛn hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel N	bˈæɹəl ˈɛn	
-Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure goes ɡˈəʊz
 We walked along trail N	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛn	
 We met at kiosk N this morning.	wi mˈɛt ət kˈiːɒsk ˈɛn ðˈɪs mˈɔːnɪŋ.	
 Kiosk N	kˈiːɒsk ˈɛn	
@@ -831,7 +831,7 @@ My coat is in locker Z near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə zˈɛd nˈ�
 My coat is in locker Z	maɪ kˈəʊt ɪz ɪn lˈɒkə zˈɛd	
 Barrel Z holds more water.	bˈæɹəl zˈɛd hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel Z	bˈæɹəl zˈɛd	
-Trail Z goes through the forest.	tɹˈeɪl zˈɛd ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+Trail Z goes through the forest.	tɹˈeɪl zˈɛd ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure goes ɡˈəʊz
 We walked along trail Z	wi wˈɔːkt əlˈɒŋ tɹˈeɪl zˈɛd	
 We met at kiosk Z this morning.	wi mˈɛt ət kˈiːɒsk zˈɛd ðˈɪs mˈɔːnɪŋ.	
 Kiosk Z	kˈiːɒsk zˈɛd	
@@ -915,7 +915,7 @@ L A	ˌɛlˈeɪ
 L A.	ˌɛlˈeɪ.	
 D I Y	dˌiːˌaɪwˈaɪ	
 D I Y.	dˌiːˌaɪwˈaɪ.	
-I K	ˌaɪkˈeɪ	
+I K	ˌaɪ kˈeɪ	
 I K.	ˌaɪkˈeɪ.	
 A X	ˌeɪˈɛks	
 A X.	ˌeɪˈɛks.	
@@ -1089,20 +1089,20 @@ It is a 'quoted' word, not the 'end of "it"'.	ɪt ɪz ə "kwˈəʊtɪd" wˈɜːd
 Wait... what? Yes -- that is it--really.	wˈeɪt… wˈɒt? jˈɛs — ðˈæt ɪz ɪt — ɹˈɪəli.	
 Mr. Smith and Mrs. Jones met Ms. Lee. (Mr. Brown was late.)	mˈɪstə smˈɪθ ənd mˈɪsɪz ʤˈəʊnz mˈɛt mˈɪz lˈiː. (mˈɪstə bɹˈaʊn wəz lˈeɪt.)	
 The range is 10–20, or 10 – 20, or 10 - 20.	ðə ɹˈeɪnʤ ɪz tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti.	
-A - - b --- c ---- d.	ˈeɪ — p-pbˈiː —sˈiː — dˈiː.	
+A - - b --- c ---- d.	ˈeɪ —ˈaɪbˈiː —sˈiː — dˈiː.	unsure b ˈaɪbˈiː
 He said "Stop!" Then he left. "Why?" she asked. e.g. this one.	hi sˈɛd "stˈɒp!" ðˈɛn hi lˈɛft. "wˈaɪ?" ʃi ˈɑːskt. fə ɪɡzˈɑːmpəl ðˈɪs wˈʌn.	
 “Curly quotes,” he said, “are common.”	“kˈɜːli kwˈəʊts,” hi sˈɛd, “ɑː kˈɒmən.”	
-A soft­hyphen and a zero​width space.	ə sˈɒfθˌaɪfən ənd ə zˈɪəɹəʊɪdθ spˈeɪs.	new softhyphen sˈɒfθˌaɪfən|new zerowidth zˈɪəɹəʊɪdθ
+A soft­hyphen and a zero​width space.	ə sˈɒfθɪfən ənd ə zˈɪəɹəʊɪdθ spˈeɪs.	new softhyphen sˈɒfθɪfən|new zerowidth zˈɪəɹəʊɪdθ
 Café, naïve, über, façade, jalapeño and Zürich.	kˈæfeɪ, nˌaɪˈiːv, ˈuːbə, fəsˈɑːd, hˌæləpˈeɪnjəʊ ənd zjˈʊəɹɪk.	
 What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.	wˈɒt ɪz ˈɛks skwˈɛəd plˈʌs wˈaɪ kjˈuːbd? ɪt ɪz fˈaɪv dɪɡɹˈiːz sˈɛlsiəs, ə hˈɑːf əv θɹˈiː pˈaʊndz ənd fˈɪfti pˈɛns ɔː twˈɛnti jˈʊəɹəʊz, əbˈaʊt fˈɪfti pəsˈɛnt.	
 Tabs and   many    spaces .	tˈæbz ənd mˈɛni spˈeɪsɪz .	
 “Is it?” “It is!” … “Good.”	“ɪz ɪt?” “ɪt ˈɪz!” … “ɡˈʊd.”	
-I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˌaɪˈɛt ənd ˌaɪˌiːˈɑː, ə nd ɪmˈəʊʤi tˈuː.	new 日本語 ˌaɪˈɛt|new Привет ˌaɪˌiːˈɑː|unsure and nd
+I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˌaɪˈɛt ənd ˌaɪʤ, ənd ɪmˈəʊʤi tˈuː.	new 日本語 ˌaɪˈɛt|new Привет ˌaɪʤ
 Rock 'n' roll in the '90s, and the dogs' owner's.	ɹˈɒk "ˈɛn" ɹˈəʊl ɪn ðə "nˈaɪntiz, ənd ðə dˈɒɡz" ˈəʊnəz.	
 'Twas the night. The cat's 'meow'!	"twəz ðə nˈaɪt. ðə kˈæts mɪˈaʊ"!	
 no capital here. and here. But here.	nˈəʊ kˈæpɪtəl hˈɪə. ənd hˈɪə. bət hˈɪə.	
-The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈɛd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	
-Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈɛd; jˌuːˈɛs; ʌs.	unsure LEAD lˈɛd
+The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈɛd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	unsure lead lˈɛd|unsure read ɹˈɛd
+Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈiːd; jˌuːˈɛs; ʌs.	unsure Bass's bˈæsɪz|unsure LEAD lˈiːd
 I will present the present, and object to the object.	aɪ wɪl pɹɪzˈɛnt ðə pɹˈɛzənt, ənd əbʤˈɛkt tə ði ˈɒbʤɛkt.	
 ...		
 —		
@@ -1157,7 +1157,7 @@ Define chapter makes no engine call. It stores the fields, with the file and lin
 The timeline function returns the items, in time order. A say item holds the next words of the narration.	ðə tˈaɪmlaɪn fˈʌŋkʃən ɹɪtˈɜːnz ði ˈaɪtəmz, ɪn tˈaɪm ˈɔːdə. ə sˈeɪ ˈaɪtəm hˈəʊldz ðə nˈɛkst wˈɜːdz əv ðə nəɹˈeɪʃən.	
 A show item holds a note, and can hold a function that changes the picture.	ə ʃˈəʊ ˈaɪtəm hˈəʊldz ə nˈəʊt, ənd kən hˈəʊld ə fˈʌŋkʃən ðət ʧˈeɪnʤɪz ðə pˈɪkʧə.	
 A show with no function is an open move. Until someone writes it, the picture holds still.	ə ʃˈəʊ wɪð nˈəʊ fˈʌŋkʃən ɪz ən ˈəʊpən mˈuːv. ʌntˈɪl sˈʌmwˌʌn ɹˈaɪts ɪt, ðə pˈɪkʧə hˈəʊldz stˈɪl.	
-The engine is Rust, built as a WebAssembly component. The jco tool turns the component into a JavaScript module, so Node imports it like any other module.	ði ˈɛnʤɪn ɪz ɹˈʌst, bˈɪlt əz ə wˈɛbəsˌɛmbli kəmpˈəʊnənt. ðə ʤˌeɪsˌiːˈəʊ tˈuːl tˈɜːnz ðə kəmpˈəʊnənt ˈɪntə ə ʤˈɑːvəskɹɪpt mˈɒʤuːl, sˈəʊ nˈəʊd ɪmpˈɔːts ɪt lˈaɪk ˈɛni ˈʌðə mˈɒʤuːl.	
+The engine is Rust, built as a WebAssembly component. The jco tool turns the component into a JavaScript module, so Node imports it like any other module.	ði ˈɛnʤɪn ɪz ɹˈʌst, bˈɪlt əz ə wˈɛbəsˌɛmbli kəmpˈəʊnənt. ðə ʤˌeɪsˌiːˈəʊ tˈuːl tˈɜːnz ðə kəmpˈəʊnənt ˈɪntə ə ʤˈɑːvəskɹɪpt mˈɒʤuːl, sˈəʊ nˈəʊd ɪmpˈɔːts ɪt lˈaɪk ˈɛni ˈʌðə mˈɒʤuːl.	unsure imports ɪmpˈɔːts
 The TypeScript layer gives the engine Manim's names and defaults. So m dot Circle fills in the radius and the colour, and calls the engine to make the circle. The engine keeps the circle, and gives back only a handle.	ðə tˈaɪpskɹɪpt lˈeɪə ɡˈɪvz ði ˈɛnʤɪn mˈænɪmz nˈeɪmz ənd dɪfˈɒlts. sˈəʊ ˈɛm dˈɒt sˈɜːkəl fˈɪlz ɪn ðə ɹˈeɪdiəs ənd ðə kˈʌlə, ənd kˈɔːlz ði ˈɛnʤɪn tə mˈeɪk ðə sˈɜːkəl. ði ˈɛnʤɪn kˈiːps ðə sˈɜːkəl, ənd ɡˈɪvz bˈæk ˈəʊnli ə hˈændəl.	
 Each item crosses the wall the same way, with its file and its line. So an engine error points at the item's line in the chapter.	ˈiːʧ ˈaɪtəm kɹˈɒsɪz ðə wˈɔːl ðə sˈeɪm wˈeɪ, wɪð ɪts fˈaɪl ənd ɪts lˈaɪn. sˈəʊ ən ˈɛnʤɪn ˈɛɹə pˈɔɪnts ət ði ˈaɪtəmz lˈaɪn ɪn ðə ʧˈæptə.	
 Some calls go the other way. An updater is a JavaScript function, so it stays on this side in a numbered table. The engine sends the number back, and the host runs that function on each frame.	sˈʌm kˈɔːlz ɡˈəʊ ði ˈʌðə wˈeɪ. ən ʌpdˈeɪtə ɪz ə ʤˈɑːvəskɹɪpt fˈʌŋkʃən, sˈəʊ ɪt stˈeɪz ɒn ðˈɪs sˈaɪd ɪn ə nˈʌmbəd tˈeɪbəl. ði ˈɛnʤɪn sˈɛndz ðə nˈʌmbə bˈæk, ənd ðə hˈəʊst ɹˈʌnz ðət fˈʌŋkʃən ɒn ˈiːʧ fɹˈeɪm.	
@@ -1191,7 +1191,7 @@ The engine hands each frame to a recorder. On every frame, the recorder reads ea
 Each stretch of frames that a leaf is on screen becomes one layer of the scene. The scene is one binary file.	ˈiːʧ stɹˈɛʧ əv fɹˈeɪmz ðət ə lˈiːf ɪz ɒn skɹˈiːn bɪkˈʌmz wˈʌn lˈeɪə əv ðə sˈiːn. ðə sˈiːn ɪz wˈʌn bˈaɪnəɹi fˈaɪl.	
 A change that only moves or scales the outline leaves the path fixed. The layer gets position and scale keyframes. Any other change keyframes the path.	ə ʧˈeɪnʤ ðət ˈəʊnli mˈuːvz ɔː skˈeɪlz ði ˈaʊtlˌaɪn lˈiːvz ðə pˈɑːθ fˈɪkst. ðə lˈeɪə ɡˈɛts pəzˈɪʃən ənd skˈeɪl kˈiːfɹeɪmz. ˈɛni ˈʌðə ʧˈeɪnʤ kˈiːfɹeɪmz ðə pˈɑːθ.	
 Text is already letter outlines, so the scene has no fonts and no text layers. A letter is only a path and a fill colour.	tˈɛkst ɪz ɔːlɹˈɛdi lˈɛtə ˈaʊtlˌaɪnz, sˈəʊ ðə sˈiːn hˈæz nˈəʊ fˈɒnts ənd nˈəʊ tˈɛkst lˈeɪəz. ə lˈɛtə ɪz ˈəʊnli ə pˈɑːθ ənd ə fˈɪl kˈʌlə.	
-The renderer loads the scene of a chapter, and reads it in place with a sampler. Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.	ðə ɹˈɛndəɹə lˈəʊdz ðə sˈiːn əv ə ʧˈæptə, ənd ɹˈiːdz ɪt ɪn plˈeɪs wɪð ə sˈɑːmplə. ˈɑːsk fə ə fɹˈeɪm nˈʌmbə. ðə sˈɑːmplə ɡˈɪvz ðə dɹˈɔː kəmˈɑːndz əv ðˈæt fɹˈeɪm. vˈɛləʊ sˌiːpˌiːjˈuː dɹˈɔːz ðəm ɒn ðə pɹˈəʊsˌɛsə, əz ə ɡɹˈɪd əv pˈɪksəlz.	new sampler sˈɑːmplə|new sampler sˈɑːmplə|unsure draws dɹˈɔːz
+The renderer loads the scene of a chapter, and reads it in place with a sampler. Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.	ðə ɹˈɛndəɹə lˈəʊdz ðə sˈiːn əv ə ʧˈæptə, ənd ɹˈiːdz ɪt ɪn plˈeɪs wɪð ə sˈɑːmplə. ˈɑːsk fə ə fɹˈeɪm nˈʌmbə. ðə sˈɑːmplə ɡˈɪvz ðə dɹˈɔː kəmˈɑːndz əv ðˈæt fɹˈeɪm. vˈɛləʊ sˌiːpˌiːjˈuː dɹˈɔːz ðəm ɒn ðə pɹˈəʊsˌɛsə, əz ə ɡɹˈɪd əv pˈɪksəlz.	new sampler sˈɑːmplə|new sampler sˈɑːmplə
 It can draw any frame directly, and it does not play the earlier frames.	ɪt kən dɹˈɔː ˈɛni fɹˈeɪm dɪɹˈɛktli, ənd ɪt dəz nˈɒt plˈeɪ ði ˈɜːliə fɹˈeɪmz.	
 The processor draws the reference. Every run of the same scene gives the same pixels. A test draws the same frames two times and compares every pixel.	ðə pɹˈəʊsˌɛsə dɹˈɔːz ðə ɹˈɛfəɹəns. ˈɛvəɹi ɹˈʌn əv ðə sˈeɪm sˈiːn ɡˈɪvz ðə sˈeɪm pˈɪksəlz. ə tˈɛst dɹˈɔːz ðə sˈeɪm fɹˈeɪmz tˈuː tˈaɪmz ənd kəmpˈɛəz ˈɛvəɹi pˈɪksəl.	
 The renderer also tiles named review stills into a contact sheet.	ðə ɹˈɛndəɹə ˈɔːlsəʊ tˈaɪlz nˈeɪmd ɹɪvjˈuː stˈɪlz ˈɪntə ə kˈɒntˌækt ʃˈiːt.	
