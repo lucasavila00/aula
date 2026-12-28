@@ -84,6 +84,9 @@ const audio = (
 /** One chapter of `samples` samples of value 1 (the level of the output is the gain). */
 const level = (samples: number): VideoPiece => ({ index: 0, start: 0, samples: new Float32Array(samples).fill(1) });
 
+/** One chapter of 5000 samples of value `value`. */
+const steady = (value: number): VideoPiece[] => [{ index: 0, start: 0, samples: new Float32Array(5000).fill(value) }];
+
 /** A slow sine wave: sample `i` is `peak` times the sine of `i / period`. */
 const toneOf =
   (period: number, peak: number) =>
@@ -236,6 +239,21 @@ describe("the processor of the player's sound", () => {
     expect(segments(received)).toEqual([
       { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true, speed: 1 },
     ]);
+  });
+
+  test("a new generation during a cross-fade: the sound of the two generations before it fades out, with no jump", async () => {
+    await using _opened = await videoRun(await pageEngine());
+    const { send, run, out } = processor(RATE);
+    send(audio(1, steady(0.5), 5, 0, [], 1));
+    send({ kind: "play", id: 1, at: 0, limit: 5 });
+    run(200);
+    send(audio(2, steady(-0.5), 5, 0, [], 1));
+    run(10);
+    send(audio(3, steady(0.25), 5, 0, [], 1));
+    run(200);
+    // Two cross-fades at one time: each one moves the output by at most 1 / C of the distance of its two sounds.
+    expect(largest(out.slice(F))).toBeLessThanOrEqual(2 / C);
+    expect(out.slice(210 + C)).toEqual(Array.from({ length: 200 - C }, () => 0.25));
   });
 
   test("a new generation that moves the timeline: the position moves with it", async () => {

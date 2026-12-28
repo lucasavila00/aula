@@ -330,12 +330,17 @@ export class Transport {
         });
       }
       if (moving) this.stalled = false;
+      // From the oldest generation to the newest one: a cross-fade that starts during another one fades out the sound of
+      // both, so the output does not jump.
+      let under = 0;
+      let share = 0;
       for (const fading of this.fading) {
-        const share = fading.left / this.cross;
-        value = value * (1 - share) + fading.timeline.sample(fading.pos) * fading.gain * share;
+        under = under * share + fading.timeline.sample(fading.pos) * fading.gain * (1 - share);
+        share = fading.left / this.cross;
         fading.pos += 1;
         fading.left--;
       }
+      value = value * (1 - share) + under * share;
       if (this.fading.length > 0) this.fading = this.fading.filter((f) => f.left > 0);
       output[i] = value;
     }
