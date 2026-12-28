@@ -1,5 +1,19 @@
 # @beff/aula
 
+## 0.55.0
+
+### Minor Changes
+
+- a5518e0: The rules `project-layout` and `project-import` are gone. A theme that sets one of them must remove the line. `aula.json` names the files of each video, and the error `import-outside` stops an import that leaves the project. The method still recommends one folder for each video.
+
+  - `@beff/aula-method` no longer has `projectLayout` and `projectImport`.
+  - `ProjectFacts`, the argument of the hook `project` of a rule, has only `files`. `themes`, `modules`, `videos` and `imports` are gone, with the types `ProjectModule`, `ProjectVideo` and `ProjectImport`.
+
+### Patch Changes
+
+- 8751eb8: The fade at the end of a chapter hides only the picture of the chapter. The notice and the logos (`s.addFixedInFrameMobjects`) stay on the screen. Before, they faded too, and they came back in one frame at the start of the next chapter.
+- 10c2c7d: The memory for the drawing commands of a frame has room for the fade at the end of a chapter from the start. Before, it could grow one time in the fade.
+
 ## 0.54.0
 
 ### Minor Changes

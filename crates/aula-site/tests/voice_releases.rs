@@ -3,7 +3,8 @@
 //! int8 and f16. The test checks that:
 //!
 //! - the float32 file has its pinned SHA-256, and the engine has the settings of the release: it loads the file;
-//! - with the float32 file of the English voice, the engine gives the durations of ONNX Runtime and nearly its audio.
+//! - with the float32 file of the English voice, the engine gives the durations of ONNX Runtime and nearly its audio. This
+//!   file has no equalizer here: the ONNX graph gives the sound before it.
 //!   ONNX Runtime needs a minute to open a model, so its output is a file, which
 //!   `packages/tts-tests/scripts/onnx-output.ts` writes. This voice has all that the engine can do: the others do not have
 //!   the levels of the highs. So one voice is enough;
@@ -24,6 +25,7 @@ use std::{array, env, fs};
 use aula_contract::NarrationLanguage;
 use aula_site::catalog::voice_files;
 use aula_voice_tts::{Engine, HOP, Options, Speech, tokens, weight_file};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 /// The raw model of a release.
@@ -41,10 +43,10 @@ struct Release {
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.16-george",
+        tag: "v0.0.17-george",
         model: "37f0f69f8d50e1865542ced16ab3f35cc0140174f077d33a2579532299aeb478",
-        config: "47e25e9c43aa78bf4c181e81bf43b37718bdaf77d81b47f863c7e45b95a9c3b9",
-        float32: "70eaed9244df54ca0b379ed266d978f3ed7c5e45d5529a0c37eef70f53e21355",
+        config: "fdc6666bf568d6ca3e2277f21414c820f03e3ee26c7c5a326aad091e55185211",
+        float32: "859af9dc5d936ca80a5f8271266d972c0e5683ae08603f255e759c02c00acaee",
         calls: &[
             "wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.",
             "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
@@ -168,7 +170,7 @@ fn snrs(ours: &[f32], reference: &[f32]) -> (f64, f64) {
 /// The output of ONNX Runtime for a call of the English release: little-endian float32 values. They are the count of the
 /// tokens, the tokens, their durations, the levels of each frame, and the audio.
 fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
-    let file = include_bytes!("v0.0.16-george.f32");
+    let file = include_bytes!("v0.0.17-george.f32");
     let values: Vec<f32> = file.as_chunks().0.iter().map(|v| f32::from_le_bytes(*v)).collect();
     let whole = |values: &[f32]| values.iter().map(|&v| v as u32).collect::<Vec<_>>();
     let (tokens, rest) = values[1..].split_at(values[0] as usize);
@@ -176,6 +178,13 @@ fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
     let durations = whole(durations);
     let (levels, audio) = rest.split_at(durations.iter().sum::<u32>() as usize * BANDS);
     (whole(tokens), durations, levels.to_vec(), audio.to_vec())
+}
+
+/// The `config.json` of a release without the equalizer of the voice.
+fn without_equalizer(config: &[u8]) -> Vec<u8> {
+    let mut config: Value = serde_json::from_slice(config).unwrap();
+    config["student_config"].as_object_mut().unwrap().remove("eq").unwrap();
+    serde_json::to_vec(&config).unwrap()
 }
 
 #[test]
@@ -186,16 +195,19 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             cached(&format!("{releases}/{}/{name}", release.tag), name, sha)
         };
         let model = raw("model.safetensors", release.model);
-        let file = weight_file(&model, &raw("config.json", release.config)).unwrap();
+        let config = raw("config.json", release.config);
+        let file = weight_file(&model, &config).unwrap();
         assert_eq!(sha256(&file), release.float32, "{}", release.tag);
         let mut float32 = Engine::new(&file).unwrap();
 
         if release.language == NarrationLanguage::En {
             let (ids, durations, reference, audio) = onnx_output();
-            let ours = float32.speak(&ids, &Options::default()).unwrap();
+            let mut plain =
+                Engine::new(&weight_file(&model, &without_equalizer(&config)).unwrap()).unwrap();
+            let ours = plain.speak(&ids, &Options::default()).unwrap();
             assert_eq!(ours.durations, durations);
             let (median, whole) = snrs(&ours.audio, &audio);
-            let p99 = level_distance(&levels(&float32, &ours), &reference);
+            let p99 = level_distance(&levels(&plain, &ours), &reference);
             println!("ONNX Runtime: SNR {median:.1} / {whole:.1} dB, levels p99 {p99:.4} dB");
             // PyTorch against ONNX Runtime has 59 / 53 dB here.
             assert!(median >= 50.0 && whole >= 40.0 && p99 <= 0.03);

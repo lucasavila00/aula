@@ -4,7 +4,7 @@
 use aula_kernels::portable;
 
 use crate::weights::synthetic_weight_file;
-use crate::{Engine, Options};
+use crate::{Engine, HOP, Options};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of the optimized build: durations, then audio. When a change of the engine is meant to change them, first
@@ -143,6 +143,40 @@ fn the_equalizer_of_a_model_filters_the_speech() {
     let filtered = equalized(&format!("\"eq\": {EQ}, "));
     assert_eq!(filtered.len(), speech.len());
     assert_eq!(sha256(filtered.iter().map(|x| x.to_bits())), GOLDEN_EQ);
+}
+
+/// `voiced_filters` change the voiced frames in `speak`. The unvoiced frames keep each sample, but for the ramp of 15 ms
+/// at each side of an edge.
+#[test]
+fn the_voiced_filters_of_a_model_change_only_its_voiced_frames() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let speak = |eq: &str| {
+        let settings = STUDENT_CONFIG.replacen('{', &format!("{{{eq}"), 1);
+        let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+        let speech = e.speak(&IDS, &Options::default()).unwrap();
+        let voiced = e.scratch.voiced(speech.audio.len() / HOP);
+        (speech.audio, voiced)
+    };
+    let (plain, voiced) = speak("");
+    let list = r#"[{"type": "peaking", "hz": 5830, "q": 14.5, "db": -12}]"#;
+    let with = |filters: &str| format!(r#""eq": {{"gain": 0, "filters": []{filters}}}, "#);
+    for none in [with(""), with(r#", "voiced_filters": []"#)] {
+        assert_eq!(speak(&none).0, plain);
+    }
+    let (filtered, _) = speak(&with(&format!(r#", "voiced_filters": {list}"#)));
+    let (mut changed, mut kept) = (0, 0);
+    for (i, (a, b)) in filtered.chunks(HOP).zip(plain.chunks(HOP)).enumerate() {
+        // The ramp is in the two frames at each side of an edge.
+        let near = &voiced[i.saturating_sub(2)..voiced.len().min(i + 3)];
+        if near.iter().all(|&voiced| voiced) {
+            assert_ne!(a, b, "voiced frame {i}");
+            changed += 1;
+        } else if near.iter().all(|&voiced| !voiced) {
+            assert_eq!(a, b, "unvoiced frame {i}");
+            kept += 1;
+        }
+    }
+    assert!(changed > 0 && kept > 0, "{changed} voiced frames, {kept} unvoiced frames");
 }
 
 /// [`IDS`] spoken by a model with the levels of the highs. `edit` changes its weights.

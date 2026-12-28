@@ -290,6 +290,11 @@ fn english_texts_have_their_phonemes() {
         ("x ≠ y", "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ"),
         ("x²", "ˈɛks skwˈɛəd"),
         ("∑", "sˈʌm"),
+        // A `say` that spells a name: the first "A" is a letter, and before a letter and a noun it is the article.
+        ("A Y dot example", "ˌeɪwˈaɪ dˈɒt ɪɡzˈɑːmpəl"),
+        ("A R dot example", "ˌeɪˈɑː dˈɒt ɪɡzˈɑːmpəl"),
+        ("A U dot example", "ˌeɪjˈuː dˈɒt ɪɡzˈɑːmpəl"),
+        ("A Y axis is vertical.", "ə wˈaɪ ˈæksɪs ɪz vˈɜːtɪkəl."),
     ] {
         assert_eq!(en.phonemes(text), phonemes, "{text}");
     }
