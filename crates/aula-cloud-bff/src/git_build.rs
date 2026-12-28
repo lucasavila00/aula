@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, CommitId, EMAIL, PERSON,
-    Publish, READ_FILE, ReadFile, SpeechRefusal,
+    Publish, READ_FILE, ReadFile, SETTINGS, SpeechRefusal,
 };
 use aula_cloud_store::projects::ProjectId;
 use aula_diagnostic::causes;
@@ -39,6 +39,8 @@ pub struct GitBuild {
     pub token: String,
     /// The contract of the calls of this server.
     pub contract: String,
+    /// `Settings::shared`, in JSON.
+    pub settings: HeaderValue,
 }
 
 impl GitBuild {
@@ -49,7 +51,10 @@ impl GitBuild {
 
     /// Sends a request: the answer, or `Down`.
     async fn send(&self, request: RequestBuilder) -> Result<Response, Failure> {
-        let request = request.bearer_auth(&self.token).header(CONTRACT, &self.contract);
+        let request = request
+            .bearer_auth(&self.token)
+            .header(CONTRACT, &self.contract)
+            .header(SETTINGS, &self.settings);
         let answer = request.send().await.map_err(|error| down(causes(&error)))?;
         match answer.status() {
             StatusCode::UNAUTHORIZED => Err(down(

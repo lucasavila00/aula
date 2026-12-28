@@ -13,6 +13,7 @@ use std::slice;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use aula_cloud_git_build::settings as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log};
 use aula_cloud_store::Failure;
@@ -20,7 +21,7 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
-use aula_cloud_store::settings::{Access, Limits, Origin};
+use aula_cloud_store::settings::{Origin, Secrets};
 use aula_cloud_store::stored::RunReport;
 use aula_contract::{NarrationLanguage, PlayerList, SpeechRequest};
 use aula_git_server::Push;
@@ -38,8 +39,7 @@ use crate::grants::card_url;
 use crate::orgs::tests::seed;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
-use crate::settings::Seed;
-use crate::settings::Settings;
+use crate::settings::{Limits, Seed, Settings};
 use crate::stores::bucket::{TestBucket, key, place};
 use crate::stores::database::{Databases, password};
 use crate::web_app::WebApp;
@@ -94,6 +94,13 @@ pub fn limits(hourly: u32) -> Limits {
         git_tokens_per_person_per_hour: 1.try_into().unwrap(),
         mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
         builds_per_person_per_hour: hourly.try_into().unwrap(),
+    }
+}
+
+/// The limits of the git + build server of a test.
+pub fn git_limits(hourly: u32) -> git_build::Limits {
+    git_build::Limits {
+        builds_per_person_per_hour: hourly.try_into().unwrap(),
         builds_at_once: 1.try_into().unwrap(),
         max_memory_gigabytes: 4.0.try_into().unwrap(),
         speech_requests_at_once: 8.try_into().unwrap(),
@@ -103,28 +110,30 @@ pub fn limits(hourly: u32) -> Limits {
     }
 }
 
-/// The database and the bucket of a test.
-pub fn access(database_url: Url, bucket: &str) -> Access {
-    Access { database_url, password: password(), s3: place(bucket), key: key() }
+/// The secrets of the database and the bucket of a test.
+pub fn secrets() -> Secrets {
+    Secrets { password: password(), key: key() }
 }
 
 /// The settings of the git + build server of an install in `folder`, for the app at `port`, with the names of the release
-/// `names` in `data`. npm and the speech are at `fakes`. `database` is of the same release.
+/// `names` in `data`. npm and the speech are at `fakes`. `database_url` is of the same release.
 /// `bucket` is the name of the bucket.
 pub fn git_settings(
     folder: &Path,
     fakes: &Url,
-    limits: Limits,
+    limits: git_build::Limits,
     names: &str,
     port: u16,
-    database: Url,
+    database_url: Url,
     bucket: &str,
-) -> aula_cloud_git_build::settings::Settings {
-    aula_cloud_git_build::settings::Settings {
+) -> git_build::Settings {
+    git_build::Settings {
         app_url: origin(&format!("http://127.0.0.1:{port}")),
         data_folder: folder.join("data"),
-        access: access(database, bucket),
-        repositories: folder.join(format!("data/repositories-{names}")),
+        database_url,
+        s3: place(bucket),
+        secrets: secrets(),
+        repositories_folder_name: format!("repositories-{names}"),
         builds_folder: folder.join("builds"),
         cache: aula_results::BUILT_IN,
         video_language: NarrationLanguage::En,
@@ -144,17 +153,17 @@ pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>
 impl Install {
     /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
     pub async fn new(hourly: u32) -> Self {
-        Self::with(limits(hourly)).await
+        Self::with(limits(hourly), git_limits(hourly)).await
     }
 
     /// An install that listens, with a project at `finance`.
-    async fn with(limits: Limits) -> Self {
+    async fn with(limits: Limits, of_git: git_build::Limits) -> Self {
         let place = PLACES.acquire().await.unwrap();
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         let (server, git_build, listen) =
-            Self::serve(&fakes, &databases, &bucket, limits, "052", 0).await;
+            Self::serve(&fakes, &databases, &bucket, (limits, of_git), "052", 0).await;
         assert!(
             server
                 .create_project(
@@ -194,7 +203,7 @@ impl Install {
         fakes: &support::Server,
         databases: &Databases,
         bucket: &TestBucket,
-        limits: Limits,
+        (limits, limits_of_git): (Limits, git_build::Limits),
         names: &str,
         port: u16,
     ) -> (Arc<Server>, Arc<GitBuild>, [JoinHandle<std::io::Result<()>>; 2]) {
@@ -203,7 +212,8 @@ impl Install {
         let database = databases.url(names);
         let folder = fakes.at("");
         let app = &fakes.install.app;
-        let git = git_settings(&folder, app, limits, names, port, database.clone(), &bucket.0);
+        let git =
+            git_settings(&folder, app, limits_of_git, names, port, database.clone(), &bucket.0);
         let git_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let of_git = git_listener.local_addr().unwrap();
         let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
@@ -220,7 +230,9 @@ impl Install {
             can_create_orgs: false,
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
-            access: access(database, &bucket.0),
+            database_url: database,
+            s3: place(&bucket.0),
+            secrets: secrets(),
             git_build_url: url,
             limits,
             cdn_url: app.clone(),
@@ -319,8 +331,15 @@ impl Install {
 
     async fn start(&mut self, names: &str) {
         let port = self.server.settings.app_url.root.port().unwrap();
-        (self.server, self.git_build, self.listen) =
-            Self::serve(&self.fakes, &self.databases, &self.bucket, limits(10), names, port).await;
+        (self.server, self.git_build, self.listen) = Self::serve(
+            &self.fakes,
+            &self.databases,
+            &self.bucket,
+            (limits(10), git_limits(10)),
+            names,
+            port,
+        )
+        .await;
         self.queue = queue::start(&self.git_build).await;
         self.http = client();
     }
@@ -356,7 +375,7 @@ impl Install {
     async fn commit(&self) -> String {
         let (repository, commit) = self.fakes.commit(|_| ());
         let bare = format!("{}.git", self.finance().await.key());
-        let bare = self.git_build.settings.repositories.join(bare);
+        let bare = self.git_build.settings.repositories().join(bare);
         let refs = format!("{commit}:refs/heads/draft");
         let pushed = Command::new("git")
             .args(["--git-dir", repository.to_str().unwrap(), "push", "--quiet"])
@@ -1112,7 +1131,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let [one, two, three] = runs[..] else { unreachable!() };
     let props =
         queue(json!([[one, "running", null], [two, "queued", 1], [three, "queued", 2]])).await;
-    assert_eq!(json!([props["queue"]["inUse"], props["queue"]["places"]]), json!([1, 1]));
+    assert_eq!(props["queue"]["running"], json!(1));
     assert!(props["queue"]["runs"][2]["run"]["milliseconds"].is_i64());
     assert_eq!(count(&props["runs"]), 0);
     let place = install.props(&run_page(three)).await;
@@ -1130,7 +1149,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     assert_eq!((count(&props["runs"]), &props["runs"]["items"][0]["run"]), (1, &json!(one)));
     queue(json!([[three, "running", null]])).await;
     let props = queue(json!([])).await;
-    assert_eq!(json!([props["queue"]["inUse"], count(&props["runs"])]), json!([0, 3]));
+    assert_eq!(json!([props["queue"]["running"], count(&props["runs"])]), json!([0, 3]));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1536,7 +1555,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
         .and_then(Owner::open)
         .unwrap();
     let bare = format!("{}.git", project.id.key());
-    fs::remove_dir_all(install.git_build.settings.repositories.join(bare)).unwrap();
+    fs::remove_dir_all(install.git_build.settings.repositories().join(bare)).unwrap();
     install
         .sql("DELETE FROM versions; DELETE FROM tasks; DELETE FROM drafts; DELETE FROM activity")
         .await;
@@ -1629,7 +1648,7 @@ async fn push_draft(
         .and_then(Owner::open)
         .unwrap();
     let bare = format!("{}.git", project.id.key());
-    let bare = install.git_build.settings.repositories.join(bare);
+    let bare = install.git_build.settings.repositories().join(bare);
     let git = |folder: &Path, args: &[&str]| {
         let ran = Command::new("git").arg("-C").arg(folder).args(args).status();
         assert!(ran.unwrap().success(), "{args:?}");
@@ -1756,8 +1775,11 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
-    let mut install =
-        Install::with(Limits { builds_at_once: 2.try_into().unwrap(), ..limits(10) }).await;
+    let mut install = Install::with(
+        limits(10),
+        git_build::Limits { builds_at_once: 2.try_into().unwrap(), ..git_limits(10) },
+    )
+    .await;
     assert!(
         install
             .server

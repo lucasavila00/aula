@@ -131,8 +131,9 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
 async fn two_builds_share_the_places_at_the_speech_server() {
     let one = 1.try_into().unwrap();
     let two = 2.try_into().unwrap();
-    let limits = Limits { builds_at_once: two, speech_requests_at_once: one, ..limits(10) };
-    let mut install = Install::with(limits).await;
+    let of_git =
+        git_build::Limits { builds_at_once: two, speech_requests_at_once: one, ..git_limits(10) };
+    let mut install = Install::with(limits(10), of_git).await;
     let answers = &install.fakes.shared.clone().unspoken;
     answers.send_replace(Some(("", None)));
     let (_, square) = push_draft(&install, "finance", "square", None).await;

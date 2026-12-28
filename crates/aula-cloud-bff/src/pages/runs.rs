@@ -35,7 +35,7 @@ pub async fn runs(
 }
 
 /// The page at `cursor` of the runs of all the projects of the organization. The runs of the other organizations are in the
-/// same queue, and the page does not show them: it counts them only in `in_use`.
+/// same queue, and the page does not show them: it counts them only in `running`.
 pub async fn runs_page(view: &View, cursor: Option<&str>) -> Result<RunsProps, Reply> {
     let (server, org) = (&view.server, &view.member.org.id);
     let mut queue = server.queue().await?;
@@ -70,8 +70,7 @@ pub async fn runs_page(view: &View, cursor: Option<&str>) -> Result<RunsProps, R
 
 /// The queue with the rows `runs`.
 async fn queue_with(view: &View, runs: Vec<QueuedRun>) -> Result<RunQueue, Reply> {
-    let places = view.server.settings.limits.builds_at_once.get();
-    Ok(RunQueue { places, in_use: view.server.running_runs().await?, runs })
+    Ok(RunQueue { running: view.server.running_runs().await?, runs })
 }
 
 /// The runs of one project.

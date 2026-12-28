@@ -42,7 +42,7 @@ fn enough_memory(command: &Command, memory: u64) -> Result<(), Diagnostic> {
     );
     let fix = format!(
         "on your computer, set \"limits\": {{ \"maxMemoryGigabytes\": {GIGABYTES_OF_4K} }} in ~/.config/aula/config.jsonc
-     in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud.jsonc
+     in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud-git-build.jsonc
      or use --resolution 1440
      or pass --ignore-memory to export anyway"
     );

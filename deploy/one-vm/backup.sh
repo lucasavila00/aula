@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 date=$(date -u +%Y-%m-%d-%H%M)
-download_days=$(grep -oP '^\s*"downloadDays":\s*\K\d+' aula-cloud.jsonc)
+download_days=$(grep -oP '^\s*"downloadDays":\s*\K\d+' aula-cloud-git-build.jsonc)
 servers="aula-cloud-git-build aula-cloud-bff"
 
 # Also when a step fails.

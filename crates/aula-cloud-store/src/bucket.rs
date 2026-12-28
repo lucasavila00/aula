@@ -35,7 +35,7 @@ pub struct Place {
 }
 
 /// The access key of the bucket.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Key {
     /// Its id.
     pub id: String,

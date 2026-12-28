@@ -1,10 +1,14 @@
-//! The settings of the frontend server: the settings file of the install, and five variables of the environment.
+//! The settings of the frontend server: its settings file, and five variables of the environment.
 
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::path::Path;
 
+use aula_cloud_store::bucket::Place;
 use aula_cloud_store::orgs::OrgAddress;
-use aula_cloud_store::settings::{Access, File, Limits, Origin, SeedOrg, necessary, wrong};
+use aula_cloud_store::settings::{self, OfOther, Origin, Secrets, necessary};
 use aula_contract::NarrationLanguage;
+use serde::Deserialize;
 use url::Url;
 
 use crate::answer::Failure;
@@ -12,73 +16,108 @@ use crate::answer::Failure;
 const SECRET: &str = "OIDC_CLIENT_SECRET";
 const SIGNING_SECRET: &str = "TOKEN_SIGNING_SECRET";
 
-/// What the server reads of the install.
+/// The settings that only the git + build server has.
+const OF_GIT_BUILD: OfOther = OfOther {
+    file: "aula-cloud-git-build.jsonc",
+    settings: &[
+        "buildsFolder",
+        "cache",
+        "dataFolder",
+        "limits.buildsAtOnce",
+        "limits.downloadDays",
+        "limits.maxFileMegabytes",
+        "limits.maxMemoryGigabytes",
+        "limits.maxProjectMediaMegabytes",
+        "limits.speechRequestsAtOnce",
+        "npmRegistryUrl",
+        "repositoriesFolderName",
+        "speechServerUrl",
+    ],
+};
+
+/// The settings file, and the secrets, which are not in it. `example/aula-cloud-bff.jsonc` has each setting.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
     /// The web app, the videos, MCP and git.
     pub app_url: Origin,
+    /// The language of the projects that the app builds.
+    #[serde(deserialize_with = "settings::video_language")]
+    pub video_language: NarrationLanguage,
+    /// The Postgres database, with no password.
+    #[serde(deserialize_with = "settings::database_url")]
+    pub database_url: Url,
+    /// The bucket of the files that the viewers load.
+    pub s3: Place,
     /// The OIDC issuer of the sign-in.
     pub oidc_issuer_url: String,
     /// The client of the app at the issuer.
     pub oidc_client_id: String,
-    /// The secret of that client. Only the requests to the issuer use it.
-    pub client_secret: String,
-    /// The secret of the install: the keys of all that the server seals or signs come from it.
-    pub token_signing_secret: String,
     /// The organization that the server makes at its start.
     pub seed_org: Option<Seed>,
     /// The organization that each person joins when they sign in.
     pub auto_join_org: Option<OrgAddress>,
     /// Whether people can make organizations.
     pub can_create_orgs: bool,
-    /// The language of the projects that the app builds.
-    pub video_language: NarrationLanguage,
-    /// The database and the bucket.
-    pub access: Access,
     /// The URL of the git + build server.
     pub git_build_url: Url,
-    pub limits: Limits,
     /// The origin of aula's CDN.
     pub cdn_url: Url,
+    pub limits: Limits,
+    /// The secrets of the database and the bucket.
+    #[serde(skip)]
+    pub secrets: Secrets,
+    /// The secret of the client at the issuer. Only the requests to the issuer use it.
+    #[serde(skip)]
+    pub client_secret: String,
+    /// The secret of the install: the keys of all that the server seals or signs come from it.
+    #[serde(skip)]
+    pub token_signing_secret: String,
 }
 
-/// `seedOrg` of the settings file.
+/// An organization that the server makes at its start.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Seed {
+    /// Its first address. After a rename, the server still finds the organization by it.
     pub address: OrgAddress,
-    /// What people read.
+    /// What people read. An admin can change it.
     pub name: String,
     /// The email of the person who is always an admin of it, in lower case.
     pub admin_email: String,
 }
 
+/// The limits of what one person does in one hour.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Limits {
+    /// The builds that a person starts.
+    pub builds_per_person_per_hour: NonZeroU32,
+    /// The write tokens of git that the tool `remote` gives.
+    pub git_tokens_per_person_per_hour: NonZeroU32,
+    /// The MCP tool calls.
+    pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
+}
+
 impl Settings {
     /// The settings of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
-        let file = File::read(path)?;
-        let address = |setting: &str, text: &str| {
-            OrgAddress::parse(text).map_err(|why| wrong(path, format!("{setting}: {why}")))
-        };
-        let seed = |SeedOrg { address: text, name, admin_email }: SeedOrg| {
-            let address = address("seedOrg.address", &text)?;
-            Ok::<_, Failure>(Seed { address, name, admin_email: admin_email.to_lowercase() })
-        };
+        let mut settings: Self = settings::read(path, &OF_GIT_BUILD)?;
+        if let Some(seed) = &mut settings.seed_org {
+            seed.admin_email = seed.admin_email.to_lowercase();
+        }
         Ok(Self {
-            app_url: file.app_url,
-            oidc_issuer_url: file.oidc_issuer_url,
-            oidc_client_id: file.oidc_client_id,
+            secrets: Secrets::read(&variable)?,
             client_secret: necessary(&variable, SECRET)?,
             token_signing_secret: signing_secret(&variable)?,
-            seed_org: file.seed_org.map(seed).transpose()?,
-            auto_join_org: file
-                .auto_join_org
-                .map(|text| address("autoJoinOrg", &text))
-                .transpose()?,
-            can_create_orgs: file.can_create_orgs,
-            video_language: file.video_language,
-            access: Access::of(path, file.database_url, file.s3, &variable)?,
-            git_build_url: file.git_build_url,
-            limits: file.limits,
-            cdn_url: file.cdn_url,
+            ..settings
         })
+    }
+
+    /// The values of the settings that the git + build server has too.
+    pub fn shared(&self) -> BTreeMap<String, String> {
+        let builds = self.limits.builds_per_person_per_hour;
+        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3, builds)
     }
 }
 
@@ -97,14 +136,16 @@ fn signing_secret(variable: &impl Fn(&str) -> Option<String>) -> Result<String, 
 mod tests {
     use std::fs;
 
+    use aula_cloud_git_build::settings as git_build;
+    use serde_json::Value;
+
     use super::*;
 
     const LONG: &str = "Ana@Example.com, 32 characters!!";
 
     #[test]
     fn the_five_variables_are_necessary() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../aula-cloud-store/example/aula-cloud.jsonc");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud-bff.jsonc");
         let names = [SECRET, "DATABASE_PASSWORD", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"];
         for missing in names {
             for value in [None, Some(String::new())] {
@@ -129,7 +170,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = fs::read_to_string(&path).unwrap();
         for (wrong, why) in [("mcp", "uses the address mcp itself"), ("A b", "address")] {
-            let settings = folder.path().join("aula-cloud.jsonc");
+            let settings = folder.path().join("aula-cloud-bff.jsonc");
             let address = format!(r#""autoJoinOrg": "{wrong}""#);
             assert!(file.contains(r#""autoJoinOrg": "acme""#));
             fs::write(&settings, file.replace(r#""autoJoinOrg": "acme""#, &address)).unwrap();
@@ -137,5 +178,56 @@ mod tests {
             let error = error.to_string();
             assert!(error.contains("autoJoinOrg") && error.contains(why), "{error}");
         }
+    }
+
+    /// The names of the settings of `all` that `other` does not have.
+    fn only_in(all: &Value, other: &Value) -> Vec<String> {
+        let mut names = Vec::new();
+        for (name, value) in all.as_object().unwrap() {
+            match other.get(name) {
+                None => names.push(name.clone()),
+                Some(other) if value.is_object() => {
+                    names.extend(
+                        only_in(value, other).iter().map(|inner| format!("{name}.{inner}")),
+                    );
+                }
+                Some(_) => {}
+            }
+        }
+        names
+    }
+
+    /// The two examples have each setting of the two servers.
+    #[test]
+    fn a_setting_of_the_other_server_is_refused_with_its_file() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let bff = crates.join("aula-cloud-bff/example/aula-cloud-bff.jsonc");
+        let git_build = crates.join("aula-cloud-git-build/example/aula-cloud-git-build.jsonc");
+        let read = |path| {
+            let text = fs::read_to_string(path).unwrap();
+            aula_contract::settings_file::read::<Value>(&text).unwrap()
+        };
+        assert_eq!(only_in(&read(&git_build), &read(&bff)), OF_GIT_BUILD.settings);
+        assert_eq!(only_in(&read(&bff), &read(&git_build)), git_build::OF_BFF.settings);
+
+        let set = |_: &str| Some(LONG.to_owned());
+        let error = Settings::read(&git_build, set).err().unwrap().to_string();
+        assert!(
+            error.contains(
+                "only aula-cloud-git-build.jsonc has these settings: buildsFolder, cache,"
+            ),
+            "{error}"
+        );
+        let error = git_build::Settings::read(&bff, set, u64::MAX).err().unwrap().to_string();
+        assert!(
+            error.contains("only aula-cloud-bff.jsonc has these settings: autoJoinOrg, "),
+            "{error}"
+        );
+        assert!(
+            error.ends_with(
+                "limits.mcpToolCallsPerPersonPerHour, oidcClientId, oidcIssuerUrl, seedOrg"
+            ),
+            "{error}"
+        );
     }
 }

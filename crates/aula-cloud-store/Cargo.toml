@@ -8,7 +8,6 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-aula-results.workspace = true
 aula-cloud-contract.workspace = true
 aula-cloud-s2s-contract.workspace = true
 aula-contract.workspace = true
