@@ -1,11 +1,11 @@
 // The Issues tab of the aula-cloud web app: the open and the closed issues of all the videos of a project. Look at it at
 // 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
 
 import { Issues } from "../../../aula-cloud-client/src/pages.tsx";
 import { projectIssues, projectIssuesClosed, projectManyIssues, projectNoIssue } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
+import { chooseInMenu, openMenu, WIDE } from "./more-menu.ts";
 
 const meta = {
   title: "Cloud/Issues",
@@ -28,10 +28,13 @@ export const ManyPages: Story = { args: projectManyIssues };
 export const CodeMode: Story = { args: { ...projectIssues, bar: { ...projectIssues.bar, codeMode: true } } };
 /** Nobody closes an issue of an archived project. */
 export const Archived: Story = { args: { ...projectIssues, bar: { ...projectIssues.bar, archived: true } } };
+/** The menu of an open issue. */
+export const MenuOpen: Story = {
+  args: projectIssues,
+  play: ({ canvasElement }) => openMenu(canvasElement, /^More about the issue of /),
+};
+export const MenuOpenWide: Story = { ...MenuOpen, globals: WIDE };
 export const CloseOpen: Story = {
   args: projectIssues,
-  play: async ({ canvasElement }) => {
-    const [button] = within(canvasElement).getAllByRole("button", { name: "Close" });
-    if (button != null) await userEvent.click(button);
-  },
+  play: ({ canvasElement }) => chooseInMenu(canvasElement, /^More about the issue of /, "Close"),
 };

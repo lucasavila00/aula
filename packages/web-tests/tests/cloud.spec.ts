@@ -157,6 +157,10 @@ const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `L
 /** The button of the page of a draft: it names the revision. */
 const PUBLISH = /^Publish revision \d+$/;
 
+/** The "…" buttons of the issues and of the comments. */
+const MORE_ABOUT_ISSUE = /^More about the issue of /;
+const MORE_ABOUT_COMMENT = /^More about the comment of /;
+
 /** Publishes a draft as the button **Publish** of its page does, with the session cookie `session`.
  * Gives why the page refused it, or null. */
 async function publishAs(
@@ -2753,7 +2757,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(text).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(written).toHaveCount(0);
-    await issues.getByRole("button", { name: "Close", exact: true }).click();
+    await issues.getByRole("button", { name: MORE_ABOUT_ISSUE }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     const dialog = page.getByRole("dialog", { name: "Close this issue" });
     const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
     const close = dialog.getByRole("button", { name: "Close issue" });
@@ -2769,7 +2774,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).toContainText("The next chapter says it.");
     await expect(issues.getByRole("button", { name: /^Go to / })).toHaveCount(1);
-    await expect(issues.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+    await expect(issues.getByRole("button", { name: MORE_ABOUT_ISSUE })).toHaveCount(0);
     await issues.getByRole("button", { name: "Hide closed", exact: true }).click();
     await expect(issues).not.toContainText("Say what equity is.");
     // The video does not load again.
@@ -2782,7 +2787,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
        FROM issues, k WHERE text = 'Say what equity is.'`);
     await page.reload();
     // They are on one paragraph, so the list has it one time.
-    const rows = issues.getByRole("button", { name: "Close", exact: true });
+    const rows = issues.getByRole("button", { name: MORE_ABOUT_ISSUE });
     const go = issues.getByRole("button", { name: /^Go to / });
     await expect(go).toHaveCount(1);
     await expect(rows).toHaveCount(20);
@@ -3311,7 +3316,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The text next to Publish opens the tab.
     await page.getByRole("tab", { name: "Changes", exact: true }).click();
     await page.getByRole("button", { name: "1 open comment", exact: true }).click();
-    await comments.getByRole("button", { name: "Close", exact: true }).click();
+    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     const dialog = page.getByRole("dialog", { name: "Close this comment" });
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
     await dialog.getByRole("button", { name: "Close comment" }).click();
@@ -3322,7 +3328,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments.getByText("Is the title right?")).toHaveCount(0);
     await closed.click();
     await expect(comments).toContainText("Yes, Bob asked for it.");
-    await expect(comments.getByRole("button", { name: "Open again" })).toBeVisible();
+    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Open again"]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem")).toHaveCount(0);
     await expect(publish).toBeEnabled();
     // The comment button on the video of the draft writes on the draft too. The page stays on the video, and shows
     // the comment below it.
@@ -3353,7 +3362,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(publish).toBeDisabled();
     await page.getByRole("button", { name: "1 open comment", exact: true }).click();
     await expect(comments).toContainText("Say what a loan is.");
-    await comments.getByRole("button", { name: "Close", exact: true }).click();
+    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");
     await dialog.getByRole("button", { name: "Close comment" }).click();
     await expect(dialog).toHaveCount(0);
