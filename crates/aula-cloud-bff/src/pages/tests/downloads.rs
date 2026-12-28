@@ -145,6 +145,20 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(install.files("").await[0]["state"], runs);
 
     install.makes_file(id).await;
+    // A run that passed names the tool that gives its result.
+    let of_draft = install.run("finance", &finance.draft).await;
+    for (run, call) in [
+        (run, format!("For the link, call download with {id}.")),
+        (finance.run, "For the videos or the errors, call project with acme/finance.".to_owned()),
+        (
+            of_draft,
+            "For the videos or the errors, call draft with acme/finance and ana/more-bonds."
+                .to_owned(),
+        ),
+    ] {
+        let said = install.about("run", run).await;
+        assert!(text(&said).contains(&format!("\n{call}\nThe log, ")), "{said}");
+    }
     let given = install.link(id).await;
     let (ready, link) = text(&given).split_once('\n').unwrap();
     let says = format!(
