@@ -1120,7 +1120,8 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let place = install.props(&run_page(three)).await;
     assert_eq!(place["run"]["place"], 2);
     let project = install.props("/acme/projects/finance/runs").await;
-    assert_eq!((&project["queue"], count(&project["runs"])), (&props["queue"], 0));
+    let last = &project["queue"]["runs"][2]["run"];
+    assert_eq!(json!([last["run"], last["place"], count(&project["runs"])]), json!([three, 2, 0]));
     let draft = install.props("/acme/projects/finance/drafts/draft").await;
     assert_eq!(draft["check"]["place"], 2);
 

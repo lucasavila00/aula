@@ -537,16 +537,16 @@ const FILE_RUN: RunProps["run"] = {
 
 test("the tab Runs has the runs of builds and of downloads", async ({ page }) => {
   const path = "/acme/runs";
-  const props = (): RunsProps => ({
+  const runs: RunsProps = {
     bar: codeFileWriter.bar,
     head: { title: "Runs · aula-cloud", description: null },
     org: "acme",
     queue: { places: 1, inUse: 1, runs: [RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run })) },
     runs: { items: [], previousCursor: null, nextCursor: null },
-  });
+  };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
-    { [path]: { component: "Runs", props } },
+    { [path]: { component: "Runs", props: () => runs } },
     () => true,
   );
   await page.goto(new URL(path, server.url).href);

@@ -4,7 +4,7 @@ import { Empty, LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 
-import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
 import { RunLink, RunStateLabel, StateIcon } from "./git-parts.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
@@ -12,7 +12,7 @@ import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RetryButton } from "./retry-button.tsx";
 
-type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
+type ListCapability = CloudInertiaCapability | CalendarCapability;
 
 const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "run" && isActive(state);
 

@@ -964,13 +964,13 @@ const runPageOf = (row: RunRow, commit: string, runs: readonly Run[], run: Run):
   };
 };
 /** The page of the run `n` of the build of a commit. */
-const attemptPage = ({ draft, commit }: Place, n: number): RunProps => {
+const runPageAt = ({ draft, commit }: Place, n: number): RunProps => {
   const run = commit.runs[n - 1];
   if (run == null) throw new Error(`${commit.subject} has no run ${String(n)}`);
   return runPageOf(rowOf(draft, commit, run, n), commit.hash, commit.runs, run);
 };
 /** The page of the newest run of the build of a commit. */
-const runPage = (at: Place): RunProps => attemptPage(at, at.commit.runs.length);
+const runPage = (at: Place): RunProps => runPageAt(at, at.commit.runs.length);
 /** The page of the newest run of a download. */
 const filePage = (id: string): RunProps => {
   const download = DOWNLOADS.find((one) => one.id === id);
@@ -1199,7 +1199,7 @@ export const runAtStart = runPage(atStart);
 export const runInCheck = runPage(inCheck);
 export const runInNarration = runPage(inNarration);
 /** The first run of a build that has two newer ones. */
-export const runOlder = attemptPage(retried, 1);
+export const runOlder = runPageAt(retried, 1);
 export const runOfFilePassed = filePage("mortgage");
 export const runOfFileFailed = filePage("card");
 const fileStopped = filePage("bond draft");
