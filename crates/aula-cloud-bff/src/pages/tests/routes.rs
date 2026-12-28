@@ -282,6 +282,8 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
             [if public { passed } else { SIGN_IN }, passed, passed]
         }
         Who::Person => [SIGN_IN, passed, passed],
+        // `acme` is the organization of `seedOrg`: the settings of the install give its name.
+        Who::Admin(Right::RenameOrg) => [SIGN_IN, NO, NO],
         Who::Admin(_) => [SIGN_IN, NO, passed],
         Who::CredentialHolder(Credential::LinkId)
         | Who::CredentialHolderInOrg(Credential::LinkId) => [open(public); 3],
