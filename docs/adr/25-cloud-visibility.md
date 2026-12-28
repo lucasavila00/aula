@@ -39,7 +39,7 @@ A person with no sign-in gets only the home page, what a public project opens, a
 
 ## Archive
 
-Only an admin archives a project, in the web app. No MCP tool does it. An archive hides the project and closes it, also for an admin. It deletes nothing: [the operator can open the project again](../cloud/install.md#restore-an-archived-project).
+Only an admin archives a project, in the web app. No MCP tool does it. An archive hides the project from each person who is not an admin, and closes it for all. It deletes nothing: [the operator can open the project again](../cloud/install.md#restore-an-archived-project).
 
 - Each write is refused, and a clone too, because it is the start of a push. Only **Stop** and **Move to top** of [a build](39-cloud-build-states.md) stay.
 
