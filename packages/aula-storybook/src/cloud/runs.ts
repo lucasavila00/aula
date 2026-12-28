@@ -1275,6 +1275,12 @@ export const draftClosedPlain: BranchProps = {
 /** Seven revisions with code mode off: ready, failed, stopped and refused ones. */
 export const draftManyRevisionsPlain = plainDraft(draftPage(passedLast));
 export const draftManyRevisions = draftPage(passedLast);
+/** A draft of an archived project: nobody changes it. */
+export const draftArchivedPlain: BranchProps = {
+  ...draftManyRevisionsPlain,
+  bar: { ...draftManyRevisionsPlain.bar, archived: true },
+  takesComment: false,
+};
 export const draftWarningsPlain = plainDraft(draftManyWarnings);
 
 /** Version 3 of the happy path. */
