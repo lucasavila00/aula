@@ -277,7 +277,7 @@ A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at o
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
 - With `--copy-cdn`, the site holds the voice of aula for the language and the music stems that the videos use, each at `aula-cdn/<key>`. With `--prebuilt`, the site holds none of these files.
 - The site has what each chapter draws, saved in `aula-mix/`. The page only paints it: it loads no engine and does not run the code of the video.
-- The command keeps the drawing of each chapter in the asset cache, with its warnings and its lines of `console.log`. The next build or export draws only the chapters that changed: their files, the files that they import, the theme, or the times of their sentences. A chapter with an error is not kept.
+- The command keeps the check and the drawing of each chapter in the asset cache, with its warnings and its lines of `console.log`. The next build or export runs the code of only the chapters that changed: their files, the files that they import, the theme, or the times of their sentences. A chapter with an error is not kept. `aula check` of the whole project keeps and uses the same checks.
 - A plain build has no speech in the site. The command speaks each sentence one time to measure it, and keeps the times in the asset cache: the next build speaks only the new sentences. The browser speaks each sentence to the length that the build saved, and mixes the music.
 - With `--prebuilt`, the site also has the final sound of each chapter, the voice and the music, and the browser only plays it. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices) and mixes the chapters. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no setting of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. A voice that is not of aula needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula). A plain build does not take this option.
 - It copies the clips and the pictures of the `embed` items into `aula-mix/`.
@@ -349,6 +349,7 @@ The background process removes old results from the asset cache. It does this wh
 | --- | --- | --- | --- | --- |
 | `aula-speech/` | `speech` | The speech of each sentence | 90 | 10 |
 | `aula-measured/` | `measured` | The measured times of the speech | 30 | 0.5 |
+| `aula-check/` | `check` | The check of each chapter | 30 | 0.5 |
 | `aula-draw/` | `draw` | The drawing of each chapter | 30 | 5 |
 
 - A file with a use in the last 2 days always stays, also when its folder is too large.

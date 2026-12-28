@@ -35,6 +35,8 @@ pub struct Project {
     /// The files that the command starts from: the themes, the chapters and the thumbnails that it uses, or the code of `aula
     /// draw`.
     pub start: Vec<FileId>,
+    /// Whether the command keeps what the checks of its chapters gave. A check of a chapter or of one video keeps nothing.
+    pub keeps_checks: bool,
 }
 
 impl Project {
@@ -97,7 +99,12 @@ impl Project {
         let start = starts(&run, command).into_iter().map(str::to_owned).chain(of_code);
         let start = start.map(|path| graph.listed(&path)).collect::<Result<_, _>>();
         let start = start.map_err(|problem| vec![problem])?;
-        Ok(Self { cwd, declared, run, graph, start })
+        let keeps_checks = match command.name {
+            CommandName::Build | CommandName::BuildCloud | CommandName::Export => true,
+            CommandName::Check => command.positional.is_empty() && command.video.is_none(),
+            _ => false,
+        };
+        Ok(Self { cwd, declared, run, graph, start, keeps_checks })
     }
 
     /// The video `id`.

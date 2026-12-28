@@ -53,7 +53,9 @@
     "speech": { "maxGigabytes": 10, "unusedDays": 90 },
     // The measured times of the speech.
     "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
-    // The drawings of the chapters.
+    // The checks of the chapters.
+    "check": { "maxGigabytes": 0.5, "unusedDays": 30 },
+    // The drawings of the chapters and of their texts.
     "draw": { "maxGigabytes": 5, "unusedDays": 30 },
   },
   "limits": {

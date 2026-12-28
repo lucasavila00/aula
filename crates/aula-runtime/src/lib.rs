@@ -177,13 +177,21 @@
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many draw at the same time. When the run ends, a thread stops
 //! at its next picture, and the pictures that wait do not start.
 //!
-//! ### The drawing of a chapter
+//! ### The kept answers
 //!
-//! `aula build`, `aula build-cloud` and `aula export` keep the drawing of each chapter in the asset cache, at
-//! `aula-draw/<name>`: the scene, the warnings and the lines of `console.log`. The name is a hash of all that decides the
-//! drawing (`kept_drawing.rs`): the files that the chapter can reach, its number, the times of its sentences, the build of
-//! aula and the kind of computer. So a change of a file draws again only the chapters that reach it. A chapter with an error
-//! is not kept. `aula check` and `aula preview` keep nothing.
+//! A command on the whole project keeps what the code of the project gave, in the asset cache. The next command runs the code
+//! of only the chapters that changed.
+//!
+//! | Folder | What it has | The commands |
+//! | --- | --- | --- |
+//! | `aula-check/` | The `read`, the `order` and the timeline of each chapter | `aula check` of the whole project, `aula build`, `aula build-cloud` and `aula export` |
+//! | `aula-draw/` | The scene of each chapter, and the texts of the slides of each video | `aula build`, `aula build-cloud` and `aula export` |
+//!
+//! A file has the answer, with its warnings and its lines of `console.log`. Its name is a hash of all that decides the answer
+//! (`kept_answer.rs`): the files that the chapter can reach, its number, the inputs of the step, the build of aula and the kind
+//! of computer. So a change of a file runs again only the chapters that reach it. An answer with an error is not kept. `aula
+//! preview`, `aula timeline`, and `aula check` of a chapter or with `--video` keep nothing: they do not read all the files of
+//! the project.
 //!
 //! ### The voice
 //!
@@ -366,7 +374,7 @@ mod hosted;
 mod imports;
 mod isolates;
 mod kept;
-mod kept_drawing;
+mod kept_answer;
 mod limits;
 mod load;
 mod modules;

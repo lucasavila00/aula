@@ -13,26 +13,26 @@ use std::sync::Arc;
 use aula_check::export::{ClipFile, ExportChapter, VideoFormat};
 use aula_check::sheets::Sheet;
 use aula_check::steps::{ProjectStep, SlideTextsStep};
-use aula_contract::{DRAW_FOLDER, SpokenSentence, VideoTimes};
+use aula_contract::{CHECK_FOLDER, DRAW_FOLDER, SpokenSentence, VideoTimes};
 use aula_diagnostic::Diagnostic;
-use aula_narration::chapters::{ChapterDrawing, ChapterStep, DrawKeeps, StepWork};
+use aula_narration::chapters::{ChapterDrawing, ChapterRead, ChapterStep, DrawKeeps, StepWork};
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
-use aula_stage::Narration;
 use cached_dag::{Error, TooLarge, kept_file};
 use futures_util::future::FutureExt;
-use serde::Serialize;
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Files;
-use crate::chapters::Failed;
+use crate::chapters::{Failed, is_error, of_json};
 use crate::checking::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
 use crate::draw::{PICTURES_MEMORY, Pictures, Scene, clip_memory, pictures};
 use crate::export_cloud::Folder;
 use crate::isolates::{Answer, ISOLATE_MEMORY, IsolateStart};
-use crate::kept_drawing::{self, DrawingKey};
+use crate::kept_answer::{self, AnswerKey};
 use crate::mp4::{Ffmpeg, PROBE_MEMORY, Progress, probe, render};
 use crate::project::Project;
 use crate::voice::{SENTENCE_MEMORY, Voice};
@@ -150,12 +150,24 @@ pub struct OfProject {
 }
 
 impl OfProject {
-    /// The file of the scene of `chapter` of `video` on `narration`. `None`: the drawing gives an error.
-    fn drawing_file(&self, video: &str, chapter: u32, narration: &Narration) -> Option<PathBuf> {
+    /// The file in `folder` of the answer of the work with `input` on `chapter` of `video`, or on all of `video`. `None`: the
+    /// work gives an error.
+    fn answer_file(
+        &self,
+        folder: &str,
+        video: &str,
+        chapter: Option<u32>,
+        input: impl Serialize,
+    ) -> Option<PathBuf> {
         let video = self.project.video(video).ok()?;
-        let key =
-            DrawingKey::new(&self.isolate.build_id, &self.project, video, chapter, narration)?;
-        Some(kept_file(&self.voice.cache.join(DRAW_FOLDER), &key))
+        let key = AnswerKey::new(&self.isolate.build_id, &self.project, video, chapter, input)?;
+        Some(kept_file(&self.voice.cache.join(folder), &key))
+    }
+
+    /// The same for a step of the check of a chapter. `None`: the command keeps no check.
+    fn check_file(&self, video: &str, chapter: u32, input: impl Serialize) -> Option<PathBuf> {
+        let keeps = self.project.keeps_checks;
+        keeps.then(|| self.answer_file(CHECK_FOLDER, video, Some(chapter), input)).flatten()
     }
 }
 
@@ -277,16 +289,29 @@ impl cached_dag::Node for VideoNode {
         match self {
             // With no voice, `run` gives the error.
             Self::Speak { sentence } => Some(context.voice().ok()?.speech_file(sentence)),
-            Self::DrawChapter { video, chapter, drawing } => match drawing.keeps {
-                DrawKeeps::Scene => {
-                    context.of_project().ok()?.drawing_file(video, *chapter, &drawing.narration)
+            Self::ReadChapter { video, chapter } => {
+                context.of_project().ok()?.check_file(video, *chapter, "read")
+            }
+            Self::OrderChapter { video, chapter, text } => {
+                context.of_project().ok()?.check_file(video, *chapter, ("order", text))
+            }
+            Self::DrawChapter { video, chapter, drawing } => {
+                let of_project = context.of_project().ok()?;
+                match drawing.keeps {
+                    DrawKeeps::Scene => {
+                        of_project.answer_file(DRAW_FOLDER, video, Some(*chapter), drawing)
+                    }
+                    DrawKeeps::Timeline | DrawKeeps::Files => {
+                        of_project.check_file(video, *chapter, ("draw", drawing))
+                    }
+                    DrawKeeps::Pictures => None,
                 }
-                DrawKeeps::Timeline | DrawKeeps::Files | DrawKeeps::Pictures => None,
-            },
-            Self::ReadChapter { .. }
-            | Self::OrderChapter { .. }
-            | Self::SlideTexts { .. }
-            | Self::ReadScript { .. }
+            }
+            Self::SlideTexts { step } => {
+                let input = (&step.chapters, step.seconds);
+                context.of_project().ok()?.answer_file(DRAW_FOLDER, &step.video, None, input)
+            }
+            Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Measure { .. }
             | Self::StoredTimes { .. }
@@ -301,11 +326,14 @@ impl cached_dag::Node for VideoNode {
     fn bytes(output: &Output) -> Result<Option<Vec<u8>>, Failed> {
         match output {
             Output::Speak(speech) => Ok(Some(stored::bytes(speech))),
-            Output::DrawChapter(answer) => kept_drawing::bytes(answer),
-            Output::ReadChapter(_)
-            | Output::OrderChapter(_)
-            | Output::SlideTexts(_)
-            | Output::ReadScript(_)
+            Output::ReadChapter(answer)
+            | Output::OrderChapter(answer)
+            | Output::DrawChapter(answer)
+            | Output::SlideTexts(answer) => {
+                // An error is not kept.
+                (!has_error(output)?).then(|| kept_answer::bytes(answer)).transpose()
+            }
+            Output::ReadScript(_)
             | Output::Time(_)
             | Output::Measure(_)
             | Output::StoredTimes(_)
@@ -320,11 +348,11 @@ impl cached_dag::Node for VideoNode {
     fn read(&self, bytes: &[u8]) -> Result<Output, Failed> {
         match self {
             Self::Speak { .. } => Ok(Output::Speak(stored::read(bytes)?)),
-            Self::DrawChapter { .. } => Ok(Output::DrawChapter(kept_drawing::read(bytes)?)),
-            Self::ReadChapter { .. }
-            | Self::OrderChapter { .. }
-            | Self::SlideTexts { .. }
-            | Self::ReadScript { .. }
+            Self::ReadChapter { .. } => Ok(Output::ReadChapter(kept_answer::read(bytes)?)),
+            Self::OrderChapter { .. } => Ok(Output::OrderChapter(kept_answer::read(bytes)?)),
+            Self::DrawChapter { .. } => Ok(Output::DrawChapter(kept_answer::read(bytes)?)),
+            Self::SlideTexts { .. } => Ok(Output::SlideTexts(kept_answer::read(bytes)?)),
+            Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Measure { .. }
             | Self::StoredTimes { .. }
@@ -381,6 +409,30 @@ impl cached_dag::Node for VideoNode {
     /// A worker is an isolate.
     fn work(worker: &cached_dag::Worker<Self>, context: &Context) -> Result<(), Failed> {
         context.of_project()?.isolate.work(worker)
+    }
+}
+
+/// Whether the answer in `output` has an error of the project.
+fn has_error(output: &Output) -> Result<bool, Failed> {
+    /// What each drawing gives. An error leaves it with no timeline.
+    #[derive(Deserialize)]
+    struct Drawn {
+        diagnostics: Vec<Diagnostic>,
+        timeline: Option<IgnoredAny>,
+    }
+    let found = match output {
+        Output::ReadChapter(answer) => of_json::<ChapterRead>(&answer.value)
+            .map(|ChapterRead { text, diagnostics }| (text.is_none(), diagnostics)),
+        Output::OrderChapter(answer) => of_json(&answer.value).map(|found| (false, found)),
+        Output::DrawChapter(answer) => of_json::<Drawn>(&answer.value)
+            .map(|Drawn { diagnostics, timeline }| (timeline.is_none(), diagnostics)),
+        Output::SlideTexts(answer) => of_json::<()>(&answer.value).map(|()| (false, vec![])),
+        _ => not_kept(),
+    };
+    match found {
+        Ok((nothing, diagnostics)) => Ok(nothing || diagnostics.iter().any(is_error)),
+        Err(Failed::Problems(_)) => Ok(true),
+        Err(failed) => Err(failed),
     }
 }
 

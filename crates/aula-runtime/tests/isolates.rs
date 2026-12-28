@@ -100,7 +100,7 @@ const GLOBALS: &str = "AggregateError Array ArrayBuffer BigInt BigInt64Array Big
 #[test]
 fn an_isolate_has_only_the_functions_of_the_project() {
     let main = "export const serve = async (declared, host) => {
-            const names = (await host.project.load('index.ts')).default;
+            const names = (await host.project.load('other.ts')).default;
             const all = () => [Object.getOwnPropertyNames(host), Object.getOwnPropertyNames(host.project), names()]
                 .map((names) => names.sort().join(' '));
             const list = () => left(JSON.stringify(all()));
@@ -110,7 +110,7 @@ fn an_isolate_has_only_the_functions_of_the_project() {
         let modules = modules(&main.replace("FIRST", first));
         let (host, output) = host_in("functions", &["other"]);
         let index = "export default () => Object.getOwnPropertyNames(globalThis);\n";
-        fs::write(Path::new(&host.cwd).join("index.ts"), index).expect("the file is written");
+        fs::write(Path::new(&host.cwd).join("other.ts"), index).expect("the file is written");
         let ran = program(&modules).run(&Command::new(CommandName::Check), host);
         ran.expect("the run ends");
         let output = output.stdout.take() + &output.stderr.take();
