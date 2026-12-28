@@ -1,17 +1,15 @@
 //! The speech of the videos of a build and of an export: each sentence one time, in the asset cache. The voice of this
 //! computer speaks here, and the speech server of `--speech-server` speaks each other voice.
 
-use std::cell::Cell;
-use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_check::steps::ListedVideo;
 use aula_command::Command;
 use aula_contract::{NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpokenSentence};
-use aula_diagnostic::plural;
 use aula_narration::script::Cue;
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
@@ -19,7 +17,8 @@ use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_o
 use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
 use tokio::time::sleep;
 
-use super::{Checking, Written};
+use super::Checking;
+use super::running::Progress;
 use crate::Files;
 use crate::chapters::Failed;
 use crate::files::lock_files;
@@ -63,12 +62,6 @@ pub(super) fn key(
     SpeechKey { language, sentence: sentence.clone(), version, voice }
 }
 
-/// What is spoken: the cues of each chapter of a video, by each of `voices`.
-pub(super) struct Said<'a> {
-    pub cues: &'a [Vec<Cue>],
-    pub voices: &'a [String],
-}
-
 impl Checking {
     /// The speech server of `--speech-server`.
     pub(super) async fn speech_server(
@@ -93,27 +86,17 @@ impl Checking {
         Ok(cloud_voices(self.project.declared.json.language, voices))
     }
 
-    /// Makes the speech of `videos` by their prebuilt voices that `cache` does not have: the voices. It stops before the first
-    /// sentence when a voice is not there.
-    pub(super) async fn speak_videos(
+    /// The voices of a build of `videos`. An error when one of its prebuilt voices is not there.
+    pub(super) async fn prebuilt_voices(
         &self,
-        videos: &[Written],
+        videos: &[ListedVideo],
         server: Option<&Arc<SpeechServer>>,
-        cache: &Arc<SpeechCache>,
     ) -> Result<Vec<ServerVoice>, Failed> {
-        let voices = self.voices(videos.iter().flat_map(|one| one.listed.voices()), server).await?;
-        let wrong: Vec<_> = videos
-            .iter()
-            .filter_map(|Written { listed, .. }| {
-                not_on_server(&listed.id, listed.voices(), &voices)
-            })
-            .collect();
-        if !wrong.is_empty() {
-            return Err(Failed::Problems(wrong));
-        }
-        let said = videos.iter().map(|one| Said { cues: &one.cues, voices: one.listed.voices() });
-        self.speak(said, &voices, server, cache).await?;
-        Ok(voices)
+        let voices = self.voices(videos.iter().flat_map(|one| one.voices()), server).await;
+        let voices = voices.map_err(unspoken)?;
+        let wrong = videos.iter().filter_map(|one| not_on_server(&one.id, one.voices(), &voices));
+        let wrong: Vec<_> = wrong.collect();
+        if wrong.is_empty() { Ok(voices) } else { Err(Failed::Unspoken(wrong)) }
     }
 
     pub(super) async fn speech_cache(&self) -> Arc<SpeechCache> {
@@ -127,42 +110,32 @@ impl Checking {
         Arc::new(cache.await)
     }
 
-    /// Makes the speech of `said` that `cache` does not have. `voices` has each voice of it. A sentence is in the cache when it
-    /// is complete, so an error or a stop loses no other one. With no `server`, each voice is that of this computer.
-    pub(super) async fn speak<'a>(
+    /// Makes the speech of `cues` by `voice` that `cache` does not have. It does not wait for the checks
+    /// (docs/adr/79-speech-never-waits-for-the-checks.md). A sentence is in the cache when it is complete, so an error or a
+    /// stop loses no other one. With no `server`, the voice is that of this computer. `place` is that of the chapter.
+    pub(super) async fn speak(
         &self,
-        said: impl IntoIterator<Item = Said<'a>>,
-        voices: &[ServerVoice],
+        cues: &[Cue],
+        voice: &ServerVoice,
         server: Option<&Arc<SpeechServer>>,
         cache: &Arc<SpeechCache>,
+        place: Place,
+        progress: &Progress,
     ) -> Result<(), Failed> {
         let language = self.project.declared.json.language;
-        let (mut known, mut missing) = (HashSet::new(), Vec::new());
-        for Said { cues, voices: ids } in said {
-            for cue in cues.iter().flatten() {
-                for sentence in cue.spoken_sentences()? {
-                    for id in ids {
-                        let voice = voices.iter().find(|one| one.voice.id == *id);
-                        let voice =
-                            voice.ok_or_else(|| Failed::Isolate(format!("no voice {id}")))?;
-                        let key = key(voice, language, &sentence);
-                        let file = cache.file(&key);
-                        if known.insert(file.clone()) && !cache.has(&file)? {
-                            missing.push((file, key));
-                        }
-                    }
+        let mut missing = Vec::new();
+        for cue in cues {
+            for sentence in cue.spoken_sentences()? {
+                let key = key(voice, language, &sentence);
+                let file = cache.file(&key);
+                if !cache.has(&file)? {
+                    missing.push((file, key));
                 }
             }
         }
-        let count = missing.len();
-        if count == 0 {
-            return Ok(());
-        }
-        let sentences = plural(count, "sentence", "sentences");
-        self.told(format!("speaking {sentences}"), false);
-        let done = Cell::new(0);
+        self.to_speak(progress, missing.len());
         let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (file, key))| {
-            let place = Place { sentence: at, ..Place::default() };
+            let place = Place { sentence: at, ..place };
             if key.voice == default_voice(language) {
                 self.narrator.sentence(place, &key.sentence).await?;
             } else {
@@ -171,17 +144,10 @@ impl Checking {
                 })?;
                 self.ask(server, cache, place, file, key).await?;
             }
-            done.set(done.get() + 1);
-            self.told(narrated_line(done.get(), count), false);
+            self.spoke(progress, 1);
             Ok(())
         }));
-        let spoken = spoken.await;
-        // After an error, the requests that run end, and their sounds are saved: the provider of a voice can have taken the
-        // money.
-        if let Some(server) = server {
-            server.quiet().await;
-        }
-        spoken.map(drop)
+        spoken.await.map(drop).map_err(unspoken)
     }
 
     /// Puts the speech of `key` by `server` into `file` of `cache`.
@@ -244,8 +210,12 @@ impl Asked {
     }
 }
 
-pub(super) fn narrated_line(done: usize, count: usize) -> String {
-    format!("narrated {done}/{count} sentences")
+/// The errors of `failed` are those of the speech.
+fn unspoken(failed: Failed) -> Failed {
+    match failed {
+        Failed::Problems(problems) => Failed::Unspoken(problems),
+        failed => failed,
+    }
 }
 
 #[cfg(test)]

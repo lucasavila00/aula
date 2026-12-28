@@ -1013,7 +1013,7 @@ data! {
     pub struct RunErrors {
         /// The number of the run.
         pub run: i64,
-        /// The step that ended the run: `npm ci`. The errors of `aula check` are of `check`.
+        /// The step that ended the run: `npm ci`. The errors of `aula check` are of `build`.
         pub step: Option<String>,
         pub errors: Page<Finding>,
     }

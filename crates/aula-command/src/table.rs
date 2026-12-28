@@ -39,7 +39,7 @@ pub const PROJECT: &str = "--project";
 /// The options that the program takes out of the arguments (crates/aula-cli/src/isolation.rs). Only the help has them.
 pub const ISOLATION: (&str, &str) = (
     "--isolation <none|process|sandbox>",
-    "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it; sandbox: as process, for code that you do not trust: the code reaches only its folders and one address, with 4 GB and 15 minutes (default: none)",
+    "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it; sandbox: as process, for code that you do not trust: the code reaches only its folders and one address, with 4 GB and 60 minutes (default: none)",
 );
 pub const CLOUD: (&str, &str) = (
     "--cloud <origin>",
@@ -292,7 +292,7 @@ pub const COMMANDS: &[CommandRow] = &[
         options: &["--speech-server", "--language"],
         required: &["--language"],
         summary: "The files of the videos for an aula-cloud server, with their sound.",
-        description: "What an aula-cloud server runs to build a project. It checks the videos, speaks each sentence that is not in the asset cache, and writes the files that play the videos into <out>. build.json in <out> has the result: the videos, or the errors of the check. The exit code is 0 in the two cases. It always runs in the sandbox (--isolation sandbox of the other commands). The check and the last step each have 15 minutes.",
+        description: "What an aula-cloud server runs to build a project. It checks the videos, speaks each sentence that is not in the asset cache, and writes the files that play the videos into <out>. build.json in <out> has the result: the videos, or the errors of the check. The exit code is 0 in the two cases. It always runs in the sandbox (--isolation sandbox of the other commands). It has 60 minutes.",
     },
     CommandRow {
         name: CommandName::Player,

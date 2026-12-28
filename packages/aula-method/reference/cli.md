@@ -42,7 +42,7 @@ It is for a project that you do not trust. The code gets this:
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
 | Memory | 4 GB, or [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
-| Time | 15 minutes. Then the command ends. |
+| Time | 60 minutes. Then the command ends. |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
 - The packages of the project must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
@@ -250,8 +250,8 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 | `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
 
 - It always runs in the sandbox.
-- It checks the videos as `aula build` does. Each video must also have a `linkId` that no other video has. An error stops the command before the first sentence is spoken.
-- It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). A sentence that is complete stays in the asset cache, also when the command stops.
+- It checks the videos as `aula build` does. Each video must also have a `linkId` that no other video has. With an error, the build fails and `<out>` has no video.
+- It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). The speech starts when the text of a video is there, and does not wait for the checks. A sentence that is complete stays in the asset cache, also when the build fails or the command stops.
 - It writes into `<out>` what each video says and shows, the final sounds, the scenes, the pictures and the clips, and the record `build.json`.
 - When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-server`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
 

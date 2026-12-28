@@ -3,19 +3,21 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::io::Write as _;
 use std::path::Path;
 use std::sync::mpsc::channel;
+use std::time::Duration;
 use std::{fs, io, thread};
 
-use aula_command::{BuildStep, Command, CommandName};
-use aula_contract::{SAVE_LINE, SPEAK_LINE};
+use aula_command::{Command, CommandName};
 use aula_daemon::{Config, Limits, watch};
 use aula_daemon_contract::{Request, Run, write};
 use aula_runtime::{Env, asset_cache, cdn_files};
 
 use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
 use crate::environment;
+
+/// The most time of a command. aula-cloud ends a build after the same time.
+const TIME: Duration = Duration::from_secs(60 * 60);
 
 /// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the
 /// origin of `--cloud`, and `config` has the settings of the computer.
@@ -45,26 +47,13 @@ pub fn run(
     let request = Request::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;
-    let (clock, messages) = channel();
-    let limits = Limits::new(config.max_memory());
-    let watched = thread::spawn(move || watch(process, limits, &messages));
+    let (runs, ended) = channel();
+    let limits = Limits { time: Some(TIME), ..Limits::new(config.max_memory()) };
+    let watched = thread::spawn(move || watch(process, limits, &ended));
     // A process that ends early closes the pipe. The answers then say it.
     let _ = write(&mut to, &request);
-    let ran = answers(&mut from, |step| {
-        let (most, line) = match step {
-            BuildStep::Check => (Some(limits.time), None),
-            // It waits for the speech server.
-            BuildStep::Speak => (None, Some(SPEAK_LINE)),
-            BuildStep::Save => (Some(limits.time), Some(SAVE_LINE)),
-        };
-        if let Some(line) = line {
-            // As for a line of the command: an output that is closed is no error of the build.
-            let _ = writeln!(io::stdout(), "{line}");
-        }
-        // An error: the watch ended the process, and gives the reason below.
-        let _ = clock.send(most);
-    });
-    drop((to, clock));
+    let ran = answers(&mut from);
+    drop((to, runs));
     let over = watched.join().map_err(|_| "error: the watch of the sandbox ended")??;
     if let Some(over) = over {
         return Err(over.into());

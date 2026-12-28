@@ -1,5 +1,5 @@
 //! The MP4 file of a video, from its scenes and its sound: `aula-render` draws the frames, and ffmpeg encodes them.
-//! `aula export` makes the scenes and the sound in its run, and `aula export-cloud` reads those that a build saved.
+//! `aula export` saves the scenes and the sound in its run, and `aula export-cloud` has those that a build saved.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

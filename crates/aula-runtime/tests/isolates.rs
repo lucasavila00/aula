@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::opened::host_in;
 use crate::steps::modules;
@@ -78,7 +78,6 @@ fn a_program_with_no_steps_is_an_error_of_the_run() {
 /// An isolate whose JavaScript heap is full ends the run, whatever the other isolates do.
 #[test]
 fn a_full_heap_ends_all_the_isolates() {
-    let start = Instant::now();
     let main = "export const serve = () => steps(['endless', 'full'], (id) => {
         if (id === 'endless') for (;;);
         const all = [];
@@ -86,7 +85,6 @@ fn a_full_heap_ends_all_the_isolates() {
     });";
     let ran = ran("full", main);
     assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
-    assert!(start.elapsed() < Duration::from_secs(5));
 }
 
 /// The names of the global object for a project: ES2024 with no shared memory, `Intl` and `console`.

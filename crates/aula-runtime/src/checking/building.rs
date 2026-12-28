@@ -18,7 +18,7 @@ use aula_site::{
     PageVideo, SavedVideos, SiteContent, SiteFilesOptions, SiteSource, SiteSourceVideo, site_files,
 };
 
-use super::running::Ran;
+use super::running::NotSaved;
 use super::saving::{Folder, SavedVideo};
 use super::{Checking, ProjectChecked, Written};
 use crate::chapters::Failed;
@@ -48,8 +48,8 @@ impl Checking {
         saved: SavedVideos,
     ) -> Result<Vec<(String, Content)>, Failed> {
         let player = Player::open(&*self.files, &self.page)?;
-        let source = |video: &Written| {
-            let Written { listed, loaded, text, .. } = video;
+        let source = |video: &Arc<Written>| {
+            let Written { listed, loaded, text, .. } = &**video;
             let music = loaded.look.music.clone();
             SiteSourceVideo {
                 id: listed.id.clone(),
@@ -61,7 +61,7 @@ impl Checking {
                 music: music.map(|SnapshotMusic { track, seed }| (track, seed)),
             }
         };
-        let project = &checked.project;
+        let project = &checked.selected.project;
         let language = self.project.declared.json.language;
         let options = SiteFilesOptions {
             base: command.base.clone(),
@@ -157,17 +157,17 @@ impl Checking {
         let work = self.work_folder()?;
         // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a
         // file that cannot be read, stops the command with the old site in place.
-        let folder = || {
-            self.told("making the site".to_owned(), false);
+        let folder = async || {
             site_out(project, &out)?;
             Ok(Folder::new(Arc::clone(&self.files), work.path.clone())?)
         };
-        let (checked, saved) = match self.run(command, Some(&folder)).await? {
-            Ran::Refused(problems) | Ran::Unspoken(_, problems) => {
+        let (checked, saved) = match self.run(command, folder).await {
+            Ok(ran) => ran,
+            Err(NotSaved::Refused(problems) | NotSaved::Unspoken(_, problems)) => {
                 return Err(Failed::Problems(problems));
             }
-            Ran::Checked(_) => return Ok(CheckEnd { lines: vec![], ok: false }),
-            Ran::Saved(checked, saved) => (checked, saved),
+            Err(NotSaved::Wrong(_)) => return Ok(CheckEnd { lines: vec![], ok: false }),
+            Err(NotSaved::Failed(failed)) => return Err(failed),
         };
         let names: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
         let names = names.into_iter().cloned().collect();

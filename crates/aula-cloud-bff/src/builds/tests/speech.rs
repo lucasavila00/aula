@@ -142,7 +142,7 @@ async fn two_builds_share_the_places_at_the_speech_server() {
     let builds = [square, circle];
     for build in builds {
         support::until(support::BUILT, "the speech of the two builds", async || {
-            install.log(build).await.contains("speaking 3 sentences")
+            install.log(build).await.contains("spoke 0/3 sentences")
         })
         .await;
     }

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_command::{BuildStep, CommandName};
+use aula_command::CommandName;
 use aula_daemon_contract::{Answer, Run, Stream};
 use aula_runtime::{Disk, Env, Files, Host, MayFetch};
 use rustix::fs::Mode;
@@ -91,11 +91,6 @@ impl Host for Remote {
     }
     fn stdin(&mut self) -> io::Result<String> {
         self.stdin.clone().ok_or_else(|| io::Error::other("the client sent no stdin"))
-    }
-    fn begins(&mut self, step: BuildStep) -> io::Result<()> {
-        // As for a text: a client that is gone is no error of the command.
-        let _ = answer(&self.client, &Answer::Step(step));
-        Ok(())
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
