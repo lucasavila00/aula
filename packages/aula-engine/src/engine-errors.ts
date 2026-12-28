@@ -2,13 +2,9 @@
 // plain object. Each call of the engine is wrapped here, in
 // one place, so that it throws that diagnostic as an AulaError with its text: a new call of the
 // WIT gets it too. The same place finds the trap that stops the engine.
-import { AulaError, Problems } from "./errors.ts";
+import { AulaError, isDiagnostic, Problems } from "./errors.ts";
 import { type EngineHost, isFullStack } from "./host.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
-
-function isDiagnostic(value: unknown): value is Diagnostic {
-  return typeof value === "object" && value != null && "message" in value && "severity" in value;
-}
 
 /** True for a WIT `result` error that is a list of diagnostics. */
 function isDiagnosticList(value: unknown): value is Diagnostic[] {

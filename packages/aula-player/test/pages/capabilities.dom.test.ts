@@ -18,33 +18,18 @@ import { type ArticleShell, Article } from "../../src/pages/article.tsx";
 import { ListPage, type ListPageShell } from "../../src/pages/library.tsx";
 import { Side, type SideColumnShell } from "../../src/pages/side.tsx";
 import { Slides, type SlidesViewShell } from "../../src/pages/slides.tsx";
-import { library, playlistOf, playlistListing, video } from "../fixtures/listing.ts";
-import { pageShell, showSync } from "../fixtures/page.ts";
+import { library, playlistOf, video } from "../fixtures/listing.ts";
+import { COURSE, LOADED, pageShell, showIntro } from "../fixtures/page.ts";
 
 // Each page component renders with a shell that has only the parts that it declares: no context,
 // and no other part of the page. The shell of the page (`pageShell`) gives the parts; each test picks
 // the ones of its component. A route of the test gives the URL that the component reads (its video
 // and the data of its view).
 
-const LOADED = {
-  titles: ["Intro", "A dot appears", "Two dots"],
-  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
-};
-
-const COURSE = playlistListing("Course", [video("intro", "Intro")]);
-
 /** A page with the loaded video intro of `COURSE`. */
 function loadedPage() {
   const bag = pageShell({ intro: LOADED }, null, [], "en");
-  showSync(() => {
-    bag.page.videos(COURSE);
-    bag.page.pick("intro");
-    bag.page.chapters(
-      LOADED.titles.map((title, at) => ({ title, start: at })),
-      LOADED.titles.length,
-    );
-    bag.page.article(LOADED.paragraphs, "");
-  });
+  showIntro(bag.page, COURSE, LOADED, "");
   return bag;
 }
 

@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { playlistListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, showSync, type TestPage } from "../fixtures/page.ts";
+import { COURSE, LOADED, type LoadedText, openPage, showIntro, showSync, type TestPage } from "../fixtures/page.ts";
 
 // The slides page (#1262) in the dom tests: the canvas gives no picture here (no
 // `transferControlToOffscreen`), so the fake slides service records what the page asked to
@@ -14,27 +13,12 @@ afterEach(() => {
   open = null;
 });
 
-const LOADED: LoadedText = {
-  titles: ["Intro", "A dot appears", "Two dots"],
-  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
-};
-
-const COURSE = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
-
 /** The slides of intro, chosen and loaded as the build gives it, at the slide `id` (a click on its
  * dot). `held` chapters' slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
  * no sleep decides when its build ends). */
 async function loaded(id: string, held: number[], text: LoadedText): Promise<TestPage> {
   const page = await openPage("intro/slides/", { intro: text }, undefined, held, "en");
-  showSync(() => {
-    page.page.videos(COURSE);
-    page.page.pick("intro");
-    page.page.chapters(
-      text.titles.map((title, at) => ({ title, start: at })),
-      text.titles.length,
-    );
-    page.page.article(text.paragraphs, "");
-  });
+  showIntro(page.page, COURSE, text, "");
   await settled("c0");
   if (id !== "c0") {
     showSync(() => {

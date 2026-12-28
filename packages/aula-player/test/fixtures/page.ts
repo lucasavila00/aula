@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
 import type { NarrationLanguage } from "@beff/aula";
+import type { Listing } from "aula-engine";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
@@ -24,6 +25,7 @@ import type { ToSlide } from "../../src/render/protocol.ts";
 import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
 import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
+import { playlistListing, video } from "./listing.ts";
 import { MIX } from "./voices.ts";
 import { fakePageBag, paragraphTimes } from "./page-bag.ts";
 
@@ -72,6 +74,15 @@ export interface LoadedText {
   titles: string[];
   paragraphs: string[][];
 }
+
+/** The text of the loaded video intro (#1283). */
+export const LOADED: LoadedText = {
+  titles: ["Intro", "A dot appears", "Two dots"],
+  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
+};
+
+/** A site of one playlist "Course" with the videos intro and rates. */
+export const COURSE = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
 
 /** The page, and what the React part asked of the app. */
 export interface TestPage {
@@ -266,4 +277,18 @@ export const REACT: ReactPart = {
  * React part at once. */
 export const showSync = (change: () => void): void => {
   flushSync(change);
+};
+
+/** Gives `page` the list `listing`, and its video intro chosen and loaded, as the build gives them: its
+ * timeline and the text `text`, with the text of the video as Markdown (`markdown`). */
+export const showIntro = (page: Page, listing: Listing, text: LoadedText, markdown: string): void => {
+  showSync(() => {
+    page.videos(listing);
+    page.pick("intro");
+    page.chapters(
+      text.titles.map((title, at) => ({ title, start: at })),
+      text.titles.length,
+    );
+    page.article(text.paragraphs, markdown);
+  });
 };

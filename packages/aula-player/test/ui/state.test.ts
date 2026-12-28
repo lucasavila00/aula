@@ -16,7 +16,8 @@ import {
   type UiEvent,
   type UiState,
 } from "../../src/ui/state.ts";
-import { MIX, spokenBy, started, voices } from "../fixtures/voices.ts";
+import { MAEVE, THEME } from "../fixtures/settings.ts";
+import { MIX, started, voices } from "../fixtures/voices.ts";
 
 const KEEP: UiEffect[] = [{ kind: "keep", setting: "captions" }];
 const KEEP_NARRATOR: UiEffect = { kind: "keep", setting: "narrator" };
@@ -45,7 +46,7 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 /** The voices of a video that starts with Maeve, with the kept choice `narrator`. */
 const offerMaeve = (narrator: Choice<string>): UiEvent => ({
   type: "offer narrators",
-  offered: { initial: "acme/maeve", voices: voices(spokenBy("en")) },
+  offered: MAEVE,
   narrator,
 });
 
@@ -64,11 +65,6 @@ const kept = (speed: Choice<Speed>): UiEvent => ({
     mode: VIDEO,
   },
 });
-
-/** The fields of the theme of a video with the default captions. */
-const THEME: VideoTheme = {
-  captions: { on: true, size: "medium", colors: "white-on-dark" },
-};
 
 /** The state of a page on a video that starts with Maeve, with the kept narrator `narrator`. */
 const onMaeve = (narrator: Choice<string>): UiState =>

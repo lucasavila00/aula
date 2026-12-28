@@ -7,14 +7,13 @@ export {
   assetName,
   fileAsset,
   isAsset,
-  isDiagnostic,
   notAsset,
   ownModule,
   resolveAsset,
 } from "./asset.ts";
 export { captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
-export { AulaError, Problems, fault, parseJson, settled } from "./errors.ts";
+export { AulaError, Problems, fault, isDiagnostic, parseJson, settled } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
 export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";

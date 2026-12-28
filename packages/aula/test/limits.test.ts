@@ -5,23 +5,11 @@ import { expect, test } from "vitest";
 import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
 import { stackHost, videoText } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, theme } from "./test-inputs.ts";
 import { chapterNarration, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
-
-const theme: m.ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    noticeColor: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    noticeSize: 16,
-  },
-};
 
 /** The line of this file that calls `here`. */
 function here(): number {

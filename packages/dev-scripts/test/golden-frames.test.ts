@@ -16,7 +16,6 @@
 // test-results/golden-frames/, and CI keeps them. `pnpm golden:update` writes the files again
 // (packages/web-tests/README.md).
 
-import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +34,7 @@ import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
+import { FRAMES, GOLDEN, type Golden } from "../../web-tests/golden-frames.ts";
 import { drawFrame } from "./draw-frames.ts";
 import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
 import {
@@ -50,7 +50,7 @@ import {
 const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
+const FOLDER = fileURLToPath(GOLDEN);
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
 const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
   {
@@ -64,36 +64,6 @@ const UPDATE = process.env["AULA_GOLDEN"] === "update";
 /** The size of a golden frame: half of the 854×480 frame of the scene. */
 const WIDTH = 427;
 const HEIGHT = 240;
-
-/** One golden frame. */
-interface Golden {
-  /** The name of its file: `<name>.png`. */
-  name: string;
-  /** The folder of the example in fixtures/. */
-  example: string;
-  /** The chapter: 0 is the title card. */
-  chapter: number;
-  /** The frame of the chapter's scene. */
-  frame: number;
-  /** What the frame shows. */
-  shows: string;
-}
-
-const isGolden = (value: unknown): value is Golden =>
-  typeof value === "object" &&
-  value != null &&
-  "name" in value &&
-  typeof value.name === "string" &&
-  "example" in value &&
-  typeof value.example === "string" &&
-  "chapter" in value &&
-  typeof value.chapter === "number" &&
-  "frame" in value &&
-  typeof value.frame === "number";
-
-const listed: unknown = JSON.parse(readFileSync(path.join(GOLDEN, "frames.json"), "utf8"));
-if (!Array.isArray(listed) || !listed.every(isGolden)) throw new Error("frames.json is not a list of golden frames");
-const FRAMES: Golden[] = listed;
 
 /** The speech of a sentence of the golden site of the web tests. */
 const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
@@ -122,7 +92,7 @@ async function draw(golden: Golden): Promise<Bitmap> {
 
 test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
   await using _run = await videoRun(await pageEngine());
-  const files = (await fs.readdir(GOLDEN)).filter((f) => f.endsWith(".png")).toSorted();
+  const files = (await fs.readdir(FOLDER)).filter((f) => f.endsWith(".png")).toSorted();
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
 });
 
@@ -131,7 +101,7 @@ test.each(FRAMES)(
   { tags: ["rust"], timeout: 10_000 },
   async (golden) => {
     await using _run = await videoRun(await pageEngine());
-    const file = path.join(GOLDEN, `${golden.name}.png`);
+    const file = path.join(FOLDER, `${golden.name}.png`);
     const actual = await draw(golden);
     if (UPDATE) {
       await fs.writeFile(file, encodePng(actual));

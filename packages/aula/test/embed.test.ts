@@ -6,18 +6,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { fileAsset, type Host, stackFrames } from "aula-engine";
-import {
-  AulaChapter,
-  embed,
-  paragraph,
-  readChapter,
-  say,
-  show,
-  type TimelineItem,
-  type ThemePart,
-  videoRun,
-} from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { AulaChapter, embed, paragraph, readChapter, say, show, type TimelineItem, videoRun } from "../src/index.ts";
+import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -27,18 +17,6 @@ const tested = await pageEngine();
 const here = (): number => {
   const line = new Error("here").stack?.split("\n")[2]?.match(/:(\d+):\d+\)?$/)?.[1];
   return Number(line ?? 0);
-};
-
-const theme: ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    noticeColor: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    noticeSize: 16,
-  },
 };
 
 const FIXTURE = new URL("../../../fixtures/embed-clip/", import.meta.url);

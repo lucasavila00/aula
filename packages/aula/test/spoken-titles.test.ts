@@ -7,8 +7,7 @@ import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, m, paragraph, pronounce, readChapter, say, show, videoRun } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
 import { diagnosticOf, runUserCode, stackFrames, videoText } from "aula-engine";
-import { type ThemePart } from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -16,18 +15,6 @@ const tested = await pageEngine();
 
 /** The line of the call to `here`, in this file. */
 const here = (): number => stackFrames(tested, new Error("here"))[1]?.line ?? 0;
-
-const theme: ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    noticeColor: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    noticeSize: 16,
-  },
-};
 
 /** Diagnostics name this file by its base name. */
 const host = {

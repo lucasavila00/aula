@@ -2,8 +2,8 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
 import { VIEWS } from "aula-engine";
-import { playlistListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, pageShell, showSync, type TestPage } from "../fixtures/page.ts";
+import { video } from "../fixtures/listing.ts";
+import { COURSE, LOADED, openPage, pageShell, showIntro, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
@@ -22,14 +22,6 @@ afterEach(() => {
   open?.root.unmount();
   open = null;
 });
-
-/** The loaded video of intro, as in side.dom.test.ts. */
-const LOADED: LoadedText = {
-  titles: ["Intro", "A dot appears", "Two dots"],
-  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
-};
-
-const COURSE = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
 
 /** A fake window for keeping a restored scroll (`ScrollPlatform`): the page's scroll, its
  * size and its frames are the test's to move, as a browser moves them — a scroll clamped to
@@ -125,15 +117,7 @@ function fakePlatform() {
 /** The page at the article of intro, on the fake platform, loaded as the build loads it. */
 async function articleOn(fake: ReturnType<typeof fakePlatform>): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", fake.platform);
-  showSync(() => {
-    page.page.videos(COURSE);
-    page.page.pick("intro");
-    page.page.chapters(
-      LOADED.titles.map((title, index) => ({ title, start: index })),
-      LOADED.titles.length,
-    );
-    page.page.article(LOADED.paragraphs, "");
-  });
+  showIntro(page.page, COURSE, LOADED, "");
   return page;
 }
 

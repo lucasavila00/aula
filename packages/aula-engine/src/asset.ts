@@ -206,6 +206,3 @@ export function resolveAsset(
     at,
   };
 }
-
-/** True when a value is a diagnostic, not a resolved file. */
-export const isDiagnostic = (value: ResolvedAsset | Diagnostic): value is Diagnostic => "severity" in value;

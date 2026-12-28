@@ -1,10 +1,10 @@
 import { spokenBy, voices } from "../fixtures/voices.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { fakeOutside, MAEVE, memory, THEME } from "../fixtures/settings.ts";
 import { openPage, showSync, type TestPage } from "../fixtures/page.ts";
-import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
+import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, VIDEO, viewer } from "../../src/settings.ts";
 import type { Offered } from "../../src/page-start.ts";
-import type { Outside } from "../../src/ui/edge.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
 
@@ -21,43 +21,6 @@ afterEach(() => {
   current = null;
 });
 
-/** A store in memory, as `localStorage`. */
-const memory = (): SettingStore & { entries: Map<string, string> } => {
-  const entries = new Map<string, string>();
-  return {
-    entries,
-    getItem: (key) => {
-      const value = entries.get(key);
-      return value == null ? null : value;
-    },
-    setItem: (key, value) => {
-      entries.set(key, value);
-    },
-    removeItem: (key) => {
-      entries.delete(key);
-    },
-  };
-};
-
-/** What the app gives the page, as plain fakes on the store `settings`: the calls of the voice
- * and the speed are recorded. */
-const fakeOutside = (settings: SettingStore) => {
-  const calls: string[] = [];
-  const outside: Outside = {
-    settings,
-    expect: (voice) => {
-      calls.push(`expect ${voice}`);
-    },
-    useVoice: (voice) => {
-      calls.push(`use ${voice}`);
-    },
-    useSpeed: (speed: Speed) => {
-      calls.push(`speed ${String(speed)}`);
-    },
-    useMix: () => undefined,
-  };
-  return { outside, calls };
-};
 type Fake = ReturnType<typeof fakeOutside>;
 
 /** The page at intro of an English site, with the kept settings of `store`, and its fake outside.
@@ -75,14 +38,6 @@ async function settingsPage(
   });
   return { page, fake, store };
 }
-
-/** The voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "acme/maeve", voices: voices(spokenBy("en")) };
-
-/** The theme of a video with the default captions. */
-const THEME = {
-  captions: { on: true, size: "medium", colors: "white-on-dark" },
-} as const;
 
 /** The item `id` of the menu; a missing one fails the test. */
 const item = (id: string): HTMLElement => {

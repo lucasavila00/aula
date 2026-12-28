@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 
-import { openPlaylist, playlistItems, views } from "../test.ts";
+import { openPlaylist, playlistItems, rootOf, views } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { isSiteWeights } from "../hosts.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
@@ -15,12 +15,6 @@ const SPEAK_MS = 50;
 test.beforeEach(async ({ page }) => {
   await fakeVoice(page, quietVoice, SPEAK_MS);
 });
-
-/** The path of the site root on its host. */
-const rootOf = (baseURL: string | undefined | null): string => {
-  if (baseURL == null) throw new Error("the project has no baseURL");
-  return new URL(baseURL).pathname;
-};
 
 test("the player of a video opens cold from its folder and from its index.html", async ({ page, baseURL }) => {
   const root = rootOf(baseURL);

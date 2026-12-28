@@ -4,6 +4,7 @@ import { openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeVoice, toneVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
+import { recordSound } from "../sound-recorder.ts";
 
 // The speed of the player (#1151), on the site of the fixtures: the Speed row of the settings menu,
 // the kept setting, and a video at 2×. A fake voice says tones of 220 Hz (at
@@ -12,61 +13,11 @@ import { press } from "../controls.ts";
 // its pitch: the engine stretches the sound with no change of pitch (crates/aula-stage/src/
 // stretch.rs). The video has no music, so the recording is the tone and silence.
 
-declare global {
-  interface Window {
-    /** The samples that the page played, in blocks, each with its audio time. */
-    played: { time: number; samples: Float32Array }[];
-    /** The clock of the page's audio context, in seconds. */
-    audioClock(): number;
-    /** The sample rate of the page's audio context. */
-    playedRate: number;
-  }
-}
-
 /** A video of the fixtures with no music. */
 const VIDEO = "Bank Funding and Solvency";
 
 /** The tone of the fake voice (`toneVoice`), in hertz. */
 const TONE = 220;
-
-/** Records the sound. */
-function recordSound(): void {
-  window.played = [];
-  // An audio worklet on the audio thread gets each block that the graph renders, with its frame.
-  const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
-    process(inputs) {
-      const channel = inputs[0]?.[0];
-      this.port.postMessage({ frame: currentFrame, samples: channel ? channel.slice() : new Float32Array(128) });
-      return true;
-    }
-  });`;
-  const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
-  class Recorded extends AudioContext {
-    tap: GainNode;
-    constructor(options?: AudioContextOptions | null | undefined) {
-      super(options == null ? undefined : options);
-      window.playedRate = this.sampleRate;
-      window.audioClock = () => this.currentTime;
-      this.tap = this.createGain();
-      this.tap.connect(super.destination);
-      const rate = this.sampleRate;
-      void this.audioWorklet.addModule(module).then(() => {
-        const recorder = new AudioWorkletNode(this, "tap");
-        recorder.port.addEventListener("message", (event: MessageEvent<{ frame: number; samples: Float32Array }>) => {
-          window.played.push({ time: event.data.frame / rate, samples: event.data.samples });
-        });
-        recorder.port.start();
-        this.tap.connect(recorder);
-        recorder.connect(super.destination);
-      });
-    }
-    override get destination(): AudioDestinationNode {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page only connects to it
-      return this.tap as unknown as AudioDestinationNode;
-    }
-  }
-  Object.defineProperty(window, "AudioContext", { value: Recorded });
-}
 
 /** The pitch of each word that the page played from audio time `from` to `to`: the rate of the
  * rising zero crossings in the middle half of each run of sound longer than 40 ms. */

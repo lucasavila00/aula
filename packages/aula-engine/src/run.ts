@@ -9,7 +9,7 @@
 // (`exists`), for the paragraph checks.
 import type { Capabilities } from "@beff/diy";
 
-import { AulaError, type Either } from "./errors.ts";
+import { AulaError, type Either, isDiagnostic } from "./errors.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
@@ -125,10 +125,6 @@ export function error(
     stack: [],
     related: [],
   };
-}
-
-function isDiagnostic(v: unknown): v is Diagnostic {
-  return typeof v === "object" && v != null && "message" in v && "severity" in v;
 }
 
 /** The engine's own diagnostic of a thrown value: a AulaError's (the engine throws the error of

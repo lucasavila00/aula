@@ -4,60 +4,17 @@
 //! This test target has `harness = false`: it runs as one process with one thread, so the peak
 //! of the counting allocator is the peak of the scene that it measures.
 
-// The counter wraps the system allocator.
-#![allow(unsafe_code)]
+mod support;
 
-use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use aula_mobject::anim::{Anim, Stage, replacement_transform};
 use aula_mobject::shapes::{line, polyline};
 use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Play};
-
-static LIVE: AtomicUsize = AtomicUsize::new(0);
-static PEAK: AtomicUsize = AtomicUsize::new(0);
-
-/// The system allocator, with the bytes live and their peak.
-struct Counting;
-
-fn grow(by: usize) {
-    let live = LIVE.fetch_add(by, Relaxed) + by;
-    PEAK.fetch_max(live, Relaxed);
-}
-
-// SAFETY: every call goes to `System` with the same arguments; the counters only observe.
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        grow(layout.size());
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        grow(layout.size());
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        LIVE.fetch_sub(layout.size(), Relaxed);
-        unsafe { System.dealloc(ptr, layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        if new_size >= layout.size() {
-            grow(new_size - layout.size());
-        } else {
-            LIVE.fetch_sub(layout.size() - new_size, Relaxed);
-        }
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: Counting = Counting;
+use support::peak_of;
 
 macro_rules! here {
     () => {
@@ -76,9 +33,7 @@ struct Used {
 
 /// Runs `moves` in a scene at 60 frames a second, makes its scene bytes, and measures both.
 fn measure(moves: impl FnOnce(&mut Chapter)) -> Used {
-    let live = LIVE.load(Relaxed);
-    PEAK.store(live, Relaxed);
-    let bytes = {
+    let (peak, bytes) = peak_of(|| {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut chapter = Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
         moves(&mut chapter);
@@ -86,8 +41,8 @@ fn measure(moves: impl FnOnce(&mut Chapter)) -> Used {
         drop(chapter);
         let scene = recording.borrow().scene([0.0; 3]);
         scene.to_bytes().len()
-    };
-    Used { peak: PEAK.load(Relaxed) - live, bytes }
+    });
+    Used { peak, bytes }
 }
 
 fn play(chapter: &mut Chapter, anim: Anim, seconds: f64) {

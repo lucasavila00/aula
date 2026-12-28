@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
 import { expect } from "@playwright/test";
+import { FRAMES, GOLDEN, type Golden } from "../golden-frames.ts";
 import { goldenServer } from "../hosted-media.ts";
 import { test, waitForPage } from "../test.ts";
 
@@ -26,32 +27,6 @@ import { test, waitForPage } from "../test.ts";
 // The stage is 427×240 CSS pixels at 1 device pixel each: half of the 854×480 scene, the size of
 // the export's golden frames. `pnpm golden:update` updates the baselines
 // (packages/web-tests/README.md).
-
-/** One golden frame (frames.json). */
-interface Golden {
-  name: string;
-  example: string;
-  chapter: number;
-  frame: number;
-  shows: string;
-}
-
-const GOLDEN = new URL("../../dev-scripts/test/fixtures/golden-frames/", import.meta.url);
-const isGolden = (value: unknown): value is Golden =>
-  typeof value === "object" &&
-  value != null &&
-  "name" in value &&
-  typeof value.name === "string" &&
-  "example" in value &&
-  typeof value.example === "string" &&
-  "chapter" in value &&
-  typeof value.chapter === "number" &&
-  "frame" in value &&
-  typeof value.frame === "number";
-
-const listed: unknown = JSON.parse(readFileSync(new URL("frames.json", GOLDEN), "utf8"));
-if (!Array.isArray(listed) || !listed.every(isGolden)) throw new Error("frames.json is not a list of golden frames");
-const FRAMES: Golden[] = listed;
 
 /** The size of a golden frame. */
 const WIDTH = 427;

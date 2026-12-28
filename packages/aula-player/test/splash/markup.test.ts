@@ -2,6 +2,7 @@ import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
+import { memory } from "../fixtures/settings.ts";
 import { keepChoice, type SettingStore, viewer } from "../../src/settings.ts";
 import { SCREEN_STYLE, splashScript } from "../../src/splash/markup.ts";
 import { skeletonStyle } from "../../src/splash/skeleton.ts";
@@ -78,19 +79,7 @@ const splashMode = (
 };
 
 test("the splash script reads the mode under the key that the app keeps it under", () => {
-  const entries = new Map<string, string>();
-  const origin: SettingStore = {
-    getItem: (key) => {
-      const value = entries.get(key);
-      return value == null ? null : value;
-    },
-    setItem: (key, value) => {
-      entries.set(key, value);
-    },
-    removeItem: (key) => {
-      entries.delete(key);
-    },
-  };
+  const origin = memory();
   expect(splashMode(origin, true)).toBe("light");
   keepChoice(origin, "mode", viewer("dark"));
   expect(splashMode(origin, true)).toBe("dark");
