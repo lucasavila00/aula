@@ -59,11 +59,11 @@ the program, and `out`: the folder that `aula build-cloud` writes. Two builds ne
 ### The asset cache
 
 All builds share one asset cache, the folder `cache` of the install. It has the CDN files (the voice weights), the speech
-of each sentence and the times of its words. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
-Each file there is complete when it has its name. The speech and the times have a lock, so two builds at the same time make each
-sentence one time: the second one waits for the first one. A build that is killed loses only the sentences that it did not
-end, and the next one makes them. A build that finds no cache makes all of it again.
-The git + build server removes the speech and the times that no build used for a long time.
+of each sentence, the times of its words and the drawing of each chapter. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
+Each file there is complete when it has its name. The other files have a lock, so two builds at the same time make each
+sentence and each drawing one time: the second one waits for the first one. A build that is killed loses only the work that
+it did not end, and the next one does it. A build that finds no cache makes all of it again.
+The git + build server removes the speech, the times and the drawings that no build used for a long time.
 
 ### The sandbox
 

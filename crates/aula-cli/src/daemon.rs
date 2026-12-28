@@ -56,7 +56,6 @@ fn run(socket: &Path, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     fix_time_zone_and_language();
     let program = program()?;
     let daemon = Daemon {
-        build_id: build_id(&program)?,
         commands: commands(program)?,
         typescript: TYPESCRIPT,
         place: Place::beside(socket),
@@ -142,6 +141,7 @@ fn commands(program: PathBuf) -> Result<Commands, Box<dyn Error>> {
         modules: release::modules()?,
         entry: ENTRY,
         version: release::version()?,
+        build_id: build_id(&program)?,
         files: Box::new(|files| Arc::new(Release(files))),
         program,
         step: STEP,

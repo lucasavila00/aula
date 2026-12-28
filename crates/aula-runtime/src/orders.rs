@@ -14,11 +14,13 @@ use std::time::Duration;
 use std::{env, fs, thread};
 
 use aula_command::{Line, read};
+use aula_contract::DRAW_FOLDER;
 use aula_media::float_wav;
 
 use crate::times::Times;
 use crate::{
-    Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, asset_cache, compile,
+    Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, asset_cache,
+    compile,
 };
 
 /// The number of start orders. Each is a whole build, and most of its time is the start of the isolates with the engine.
@@ -90,8 +92,8 @@ impl Host for InMemory {
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| Ok(()))
     }
-    fn ffmpeg(&self) -> io::Result<Command> {
-        Ok(Command::new("ffmpeg"))
+    fn ffmpeg(&self) -> StartFfmpeg {
+        Arc::new(|| Ok(Command::new("ffmpeg")))
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         // The types of the project are not of this test.
@@ -189,8 +191,9 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let export = command(&["export", &mp4.to_string_lossy(), "--video", "one", "--fps", "30"]);
 
     let run = |command: &aula_command::Command, seed| {
-        // Each build predicts the times again.
+        // Each build predicts the times again, and draws each chapter again.
         *kept.times.lock().expect("no panic") = Times::default();
+        let _ = fs::remove_dir_all(cache.join(DRAW_FOLDER));
         kept.queue.shuffle(seed);
         let (stdout, stderr) = <(Rc<RefCell<String>>, Rc<RefCell<String>>)>::default();
         let host = InMemory {
@@ -208,6 +211,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
             modules: &modules,
             entry: &entry,
             version: "1.0.0",
+            build_id: "0123",
             memory: 16 << 30,
             step: Duration::from_secs(60),
             speech_requests_at_once: 8.try_into().expect("not 0"),

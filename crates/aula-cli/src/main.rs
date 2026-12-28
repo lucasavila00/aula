@@ -139,7 +139,7 @@ use aula_command::{Command, CommandName, Line};
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_runtime::{
-    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, export_cloud, write_player,
+    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, export_cloud, write_player,
 };
 use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
@@ -239,8 +239,8 @@ impl Host for Terminal {
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| Ok(()))
     }
-    fn ffmpeg(&self) -> io::Result<process::Command> {
-        Err(only_with_a_video())
+    fn ffmpeg(&self) -> StartFfmpeg {
+        Arc::new(|| Err(only_with_a_video()))
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         Err(only_with_a_video())
@@ -290,7 +290,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         // A closed output does not stop the work.
         let _ = print(io::stdout().lock(), text);
     };
-    let ffmpeg = || process::Command::new("ffmpeg");
+    let ffmpeg = Arc::new(|| Ok(process::Command::new("ffmpeg")));
     thread::spawn(move || {
         let (_runs, ended) = channel();
         let over = until_over(process::id(), Limits::new(max_memory), &ended);

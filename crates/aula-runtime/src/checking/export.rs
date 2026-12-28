@@ -1,6 +1,5 @@
 //! `aula export`: the check of a video, then its MP4 file from its saved files. ffmpeg encodes it.
 
-use std::process;
 use std::sync::Arc;
 
 use aula_check::export::{result_line, stopped_line};
@@ -8,17 +7,15 @@ use aula_check::types::CheckEnd;
 use aula_command::Command;
 use aula_diagnostic::Diagnostic;
 use aula_site::{HostedFile, catalog};
-use futures_util::future::FutureExt;
 
 use super::running::NotSaved;
 use super::saving::Folder;
-use super::{Checking, Selected, say, tell, text_of};
+use super::{Checking, Selected, say, text_of};
 use crate::chapters::Failed;
 use crate::export_cloud::Folder as SavedFolder;
-use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
-use crate::mp4::{Ffmpeg, Made, Mp4, WorkFolder};
+use crate::mp4::{Made, Mp4, WorkFolder};
 use crate::run::State;
 
 /// The height of the file, in pixels, with no `--resolution`.
@@ -51,12 +48,6 @@ fn enough_memory(command: &Command, memory: u64) -> Result<(), Diagnostic> {
 }
 
 impl Checking {
-    /// The command of the ffmpeg of the run, with no argument.
-    async fn ffmpeg(&self) -> Result<process::Command, Failed> {
-        let command = self.first.ask(|scope| State::of(scope).host.ffmpeg());
-        Ok(command.await.map_err(|error| cannot_run(&error))?)
-    }
-
     pub(super) fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
         Ok(WorkFolder::new(&*self.files, &self.temp)?)
     }
@@ -112,12 +103,10 @@ impl Checking {
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         enough_memory(command, self.kept.queue.most_memory())?;
         let file = Mp4::new(command, cwd, command.positional.first(), HEIGHT, &self.kept)?;
-        let command_of = || self.ffmpeg().boxed_local();
-        let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::clone(&self.stop) };
         let work = self.work_folder()?;
         let folder = async || {
             // Before the speech and the drawings, which take long.
-            ffmpeg.starts().await?;
+            self.runner.context().ffmpeg.starts()?;
             Ok(Folder::new(Arc::clone(&self.files), work.path.clone())?)
         };
         let (checked, saved) = match self.run(command, folder).await {
@@ -136,10 +125,7 @@ impl Checking {
         let voice = &video.listed.narrator;
         let folder = SavedFolder { files: Arc::clone(&self.files), path: work.path.clone() };
         let player = serde_json::from_value(saved.player).expect("it is a `PlayerVideo`");
-        let first = self.first.clone();
-        let say = Arc::new(move |line, working| tell(&first, line, working));
-        let Made { seconds, srt } =
-            folder.film(&player, voice, &file, &work, &ffmpeg, &self.runner, say).await?;
+        let Made { seconds, srt } = folder.film(&player, voice, &file, &work, &self.runner).await?;
         let music = video.loaded.look.music.as_ref().map(|music| music.track.as_str());
         let mut lines = vec![result_line(&file.out, seconds, voice, music)];
         lines.extend(srt);

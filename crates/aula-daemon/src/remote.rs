@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use aula_command::CommandName;
 use aula_daemon_contract::{Answer, Run, Stream};
-use aula_runtime::{Disk, Env, Files, Host, MayFetch};
+use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
@@ -104,34 +104,36 @@ impl Host for Remote {
             None => Arc::new(|_| Ok(())),
         }
     }
-    #[expect(
-        unsafe_code,
-        reason = "a new process gets its umask only between its fork and its start"
-    )]
-    fn ffmpeg(&self) -> io::Result<Command> {
+    fn ffmpeg(&self) -> StartFfmpeg {
         if self.permissions.is_some() {
             let why = "a command with --isolation sandbox starts no other program (ffmpeg)";
-            return Err(refused(why));
+            return Arc::new(|| Err(refused(why)));
         }
-        // The one on the `PATH` of the client.
-        let mut command = Command::new("ffmpeg");
-        command.env_clear().envs(&self.env.variables).current_dir(&self.env.cwd);
-        #[cfg_attr(
-            target_os = "linux",
-            expect(clippy::useless_conversion, reason = "the type of a mode is `u16` on macOS")
-        )]
-        let mask = self.umask.try_into().map_err(io::Error::other)?;
-        let mask = Mode::from_raw_mode(mask);
-        // SAFETY: the function is one system call, and it uses no memory of another thread.
-        unsafe {
-            command.pre_exec(move || {
-                umask(mask);
-                Ok(())
-            });
-        }
-        Ok(command)
+        let (env, umask) = (self.env.clone(), self.umask);
+        Arc::new(move || start_ffmpeg(&env, umask))
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         Ok(self.tsc.clone())
     }
+}
+
+/// The command of the ffmpeg on the `PATH` of the client.
+#[expect(unsafe_code, reason = "a new process gets its umask only between its fork and its start")]
+fn start_ffmpeg(env: &Env, umask_of_client: u32) -> io::Result<Command> {
+    let mut command = Command::new("ffmpeg");
+    command.env_clear().envs(&env.variables).current_dir(&env.cwd);
+    #[cfg_attr(
+        target_os = "linux",
+        expect(clippy::useless_conversion, reason = "the type of a mode is `u16` on macOS")
+    )]
+    let mask = umask_of_client.try_into().map_err(io::Error::other)?;
+    let mask = Mode::from_raw_mode(mask);
+    // SAFETY: the function is one system call, and it uses no memory of another thread.
+    unsafe {
+        command.pre_exec(move || {
+            umask(mask);
+            Ok(())
+        });
+    }
+    Ok(command)
 }

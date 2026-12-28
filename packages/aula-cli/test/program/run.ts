@@ -103,7 +103,7 @@ async function filesOf(folder: string): Promise<Map<string, Buffer>> {
 }
 
 /** Gives a function that makes an asset cache in a new folder, with the files of the cache of this machine, and with no
- * speech and no times. The cache of this machine first gets the narrators of `languages`: call it at the top of a file,
+ * speech, no times and no drawing. The cache of this machine first gets the narrators of `languages`: call it at the top of a file,
  * where a download is not in the time of a test. */
 export async function cachesWith(
   ...languages: readonly NarrationLanguage[]
@@ -112,7 +112,7 @@ export async function cachesWith(
   return async (folder) => {
     await fs.mkdir(folder);
     for (const name of await fs.readdir(ASSET_CACHE))
-      if (!["aula-speech", "aula-measured"].includes(name))
+      if (!["aula-speech", "aula-measured", "aula-draw"].includes(name))
         await fs.symlink(path.join(ASSET_CACHE, name), path.join(folder, name));
     return folder;
   };

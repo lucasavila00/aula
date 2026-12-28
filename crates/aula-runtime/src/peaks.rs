@@ -31,7 +31,7 @@ use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
 use crate::ffmpeg::Stop;
 use crate::isolates::ISOLATE_MEMORY;
-use crate::mp4::{PROBE_MEMORY, heard};
+use crate::mp4::{Ffmpeg, PROBE_MEMORY, heard};
 use crate::nodes::NO_WORK;
 use crate::voice::{SENTENCE_MEMORY, Voice};
 use crate::{Disk, Kept, asset_cache};
@@ -184,8 +184,8 @@ fn sheet() -> u64 {
 fn probe() -> u64 {
     let file =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip/clips/demo.mp4");
-    let (mut ffmpeg, stop) = (Command::new("ffmpeg"), Stop::default());
-    peak(|| assert!(heard(&mut ffmpeg, &stop, &file.to_string_lossy()).is_ok()))
+    let ffmpeg = Ffmpeg { command: Arc::new(|| Ok(Command::new("ffmpeg"))), stop: Arc::default() };
+    peak(|| assert!(heard(&ffmpeg, &file.to_string_lossy()).is_ok()))
 }
 
 /// The video of a chapter with the height `height`, at the moment when each queue of ffmpeg is full: nobody reads its

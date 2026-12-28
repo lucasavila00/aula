@@ -30,8 +30,6 @@ const LOOK: Duration = Duration::from_secs(10);
 pub struct Daemon {
     /// What it runs.
     pub commands: Commands,
-    /// The build id of the program.
-    pub build_id: String,
     /// The version of TypeScript of the program.
     pub typescript: &'static str,
     /// The socket of this daemon, and the files next to it.
@@ -144,7 +142,7 @@ impl Daemon {
             log: Log::new(log),
             cleaned: Mutex::default(),
         });
-        let (pid, build_id) = (process::id(), &shared.daemon.build_id);
+        let (pid, build_id) = (process::id(), &shared.daemon.commands.build_id);
         let program = &shared.daemon.commands.program;
         shared.log.line(&format!("started: pid {pid}, build {build_id}, {}", program.display()));
         let accepts = Arc::clone(&shared);
@@ -220,10 +218,10 @@ impl Shared {
     }
 
     fn status(&self) -> Status {
-        let Daemon { build_id, typescript, place, .. } = &self.daemon;
+        let Daemon { commands, typescript, place, .. } = &self.daemon;
         Status {
             pid: process::id(),
-            build_id: build_id.clone(),
+            build_id: commands.build_id.clone(),
             typescript: (*typescript).to_owned(),
             log: place.log.display().to_string(),
             running: self.state().running.values().map(|one| one.shown.clone()).collect(),

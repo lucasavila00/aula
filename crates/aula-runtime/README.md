@@ -27,6 +27,7 @@ let program = aula_runtime::Program {
     modules: &modules,
     entry: "main.js",
     version: "1.0.0",
+    build_id: "0123",
     memory: 16 << 30,
     step: Duration::from_secs(10),
     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
@@ -181,6 +182,14 @@ here, on threads.
 [The cores and the memory](#the-cores-and-the-memory) decide how many draw at the same time. When the run ends, a thread stops
 at its next picture, and the pictures that wait do not start.
 
+#### The drawing of a chapter
+
+`aula build`, `aula build-cloud` and `aula export` keep the drawing of each chapter in the asset cache, at
+`aula-draw/<name>`: the scene, the warnings and the lines of `console.log`. The name is a hash of all that decides the
+drawing (`kept_drawing.rs`): the files that the chapter can reach, its number, the times of its sentences, the build of
+aula and the kind of computer. So a change of a file draws again only the chapters that reach it. A chapter with an error
+is not kept. `aula check` and `aula preview` keep nothing.
+
 #### The voice
 
 The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the narrator (`aula-voice-tts`), and what is
@@ -190,7 +199,7 @@ code is faster: it uses the wide instructions of the CPU and one thread for each
 A command first gets the model files that it needs, as each other hosted file.
 
 The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of these folders, and `cached-dag` cleans them.
+not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of the folders of the results, and `cached-dag` cleans them.
 Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
 (`cached-dag`). So the asset cache must be on a file system with locks.
 [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.

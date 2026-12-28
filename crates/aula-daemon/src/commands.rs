@@ -22,6 +22,8 @@ pub struct Commands {
     pub entry: &'static str,
     /// The version of aula.
     pub version: String,
+    /// The build id of the program.
+    pub build_id: String,
     /// The files of the release, and for each other path those that it gets.
     pub files: Box<dyn Fn(Arc<dyn Files>) -> Arc<dyn Files> + Send + Sync>,
     /// The program file of this process. `tsc` is `typescript/tsc` next to it.
@@ -111,12 +113,13 @@ impl Commands {
         let speech_requests_at_once = run.speech_requests_at_once;
         let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
-        let Self { modules, entry, version, step, .. } = self;
+        let Self { modules, entry, version, build_id, step, .. } = self;
         let (kept, stop) = (Arc::clone(kept), stop.clone());
         let program = Program {
             modules,
             entry,
             version,
+            build_id,
             memory,
             step: *step,
             speech_requests_at_once,

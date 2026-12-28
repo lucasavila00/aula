@@ -2,37 +2,32 @@
 //! project, runs no JavaScript, makes no speech and sends no request.
 
 use std::path::PathBuf;
-use std::process;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use aula_check::export::result_line;
 use aula_check::saved::saved_video;
 use aula_check::types::SnapshotLook;
 use aula_command::Command;
-use aula_contract::{
-    ChapterSound, ChapterTimes, DrawnFrames, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes,
-};
+use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_site::paths::resolve;
 use aula_stage::mix::{Part, join};
 use aula_stage::sound::decode;
 use cached_dag::in_order;
-use futures_util::future::{FutureExt, ready};
 use serde::de::DeserializeOwned;
 
-use crate::Files;
 use crate::chapters::Failed;
 use crate::checking::problems;
 use crate::draw::Scene;
 use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::kept::Kept;
-use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder};
+use crate::mp4::{Ffmpeg, Film, Made, Mp4, Progress, WorkFolder};
 use crate::nodes::{Context, Place, Runner, guarded, run};
 use crate::outside::new_runtime;
-use crate::progress::{ProgressLine, Reader, Say};
+use crate::progress::{ProgressLine, Reader};
 use crate::run::Printed;
+use crate::{Files, StartFfmpeg};
 
 /// The height of the file, in pixels, with no `--resolution`.
 const HEIGHT: u32 = 1080;
@@ -48,7 +43,7 @@ pub struct ExportCloud {
     /// Its cores and its memory.
     pub kept: Arc<Kept>,
     /// Gives the command that starts ffmpeg, with no argument.
-    pub ffmpeg: fn() -> process::Command,
+    pub ffmpeg: StartFfmpeg,
     /// Writes a text to the output, which a server reads.
     pub print: fn(&str),
 }
@@ -96,20 +91,16 @@ impl Folder {
         self.json(file)
     }
 
-    /// Writes the MP4 file `file` of `video` by its voice `voice`: the work of `aula export` and `aula export-cloud`. `say`
-    /// gets the progress.
-    #[expect(clippy::too_many_arguments, reason = "each one is another part of the command")]
+    /// Writes the MP4 file `file` of `video` by its voice `voice`: the work of `aula export` and `aula export-cloud`.
     pub async fn film(
         &self,
         video: &PlayerVideo,
         voice: &str,
         file: &Mp4,
         work: &WorkFolder<'_>,
-        ffmpeg: &Ffmpeg<'_>,
         runner: &Runner,
-        say: Arc<Say>,
     ) -> Result<Made, Failed> {
-        say("reading the saved files".to_owned(), false);
+        (runner.context().progress.say)("reading the saved files".to_owned(), false);
         let times = Arc::new(self.times(video, voice)?);
         let chapters = &times.chapters;
         let sounds = (0..chapters.len()).map(async |chapter| {
@@ -149,16 +140,7 @@ impl Folder {
             background: chapters.first().map_or("", |one| &one.background),
             language: times.language,
         };
-        let count = all.video.chapters.iter().map(|one| one.frames.len()).sum();
-        let drawn = AtomicUsize::new(0);
-        let did: Arc<dyn Fn(Did) + Send + Sync> = Arc::new(move |did| match did {
-            Did::Frame => {
-                let drawn = drawn.fetch_add(1, Ordering::Relaxed) + 1;
-                say(DrawnFrames { drawn, count }.to_string(), drawn < count);
-            }
-            Did::Chapters => say("writing the MP4 file".to_owned(), false),
-        });
-        file.write(film, &*self.files, work, ffmpeg, runner, &did).await
+        file.write(film, &*self.files, work, runner).await
     }
 
     /// The final sound of `chapter`, with its tail.
@@ -191,14 +173,9 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let folder = Folder { files: Arc::clone(files), path: resolve(cwd, folder).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
     let voice = command.narrator.as_ref().unwrap_or(&video.narrator);
-    let command_of = || ready(Ok(ffmpeg())).boxed_local();
-    let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::default() };
-    ffmpeg.starts().await?;
+    let ffmpeg = Ffmpeg { command: Arc::clone(ffmpeg), stop: Arc::default() };
+    ffmpeg.starts()?;
 
-    let context =
-        Context { files: Arc::clone(files), stop: Arc::clone(&ffmpeg.stop), of_project: None };
-    let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);
-    let work = WorkFolder::new(&**files, temp)?;
     let (print, progress) = (*print, Mutex::new(ProgressLine::new(Reader::Server)));
     let say = Arc::new(move |line: String, working| {
         let mut progress = progress.lock().unwrap_or_else(PoisonError::into_inner);
@@ -206,7 +183,11 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
             print(&text);
         }
     });
-    let made = folder.film(&video, voice, &file, &work, &ffmpeg, &runner, say).await?;
+    let progress = Progress::new(say);
+    let context = Context { files: Arc::clone(files), ffmpeg, progress, of_project: None };
+    let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);
+    let work = WorkFolder::new(&**files, temp)?;
+    let made = folder.film(&video, voice, &file, &work, &runner).await?;
     print(&format!("{}\n", result_line(&file.out, made.seconds, voice, None)));
     Ok(())
 }

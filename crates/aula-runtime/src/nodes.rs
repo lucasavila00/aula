@@ -8,20 +8,20 @@ use std::any::Any;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 
 use aula_check::export::{ClipFile, ExportChapter, VideoFormat};
 use aula_check::sheets::Sheet;
 use aula_check::steps::{ProjectStep, SlideTextsStep};
-use aula_contract::{SpokenSentence, VideoTimes};
+use aula_contract::{DRAW_FOLDER, SpokenSentence, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{ChapterDrawing, ChapterStep, DrawKeeps, StepWork};
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
-use cached_dag::{Error, TooLarge};
+use aula_stage::Narration;
+use cached_dag::{Error, TooLarge, kept_file};
 use futures_util::future::FutureExt;
 use serde::Serialize;
 use serde_json::Value;
@@ -31,9 +31,9 @@ use crate::chapters::Failed;
 use crate::checking::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
 use crate::draw::{PICTURES_MEMORY, Pictures, Scene, clip_memory, pictures};
 use crate::export_cloud::Folder;
-use crate::ffmpeg::Stop;
 use crate::isolates::{Answer, ISOLATE_MEMORY, IsolateStart};
-use crate::mp4::{Did, PROBE_MEMORY, probe, render};
+use crate::kept_drawing::{self, DrawingKey};
+use crate::mp4::{Ffmpeg, PROBE_MEMORY, Progress, probe, render};
 use crate::project::Project;
 use crate::voice::{SENTENCE_MEMORY, Voice};
 
@@ -107,7 +107,7 @@ nodes! {
     ReadChapter { video: String, chapter: u32 } -> Answer,
     /// Runs the moves of `chapter` in order, with no clock. `text` is that of the read.
     OrderChapter { video: String, chapter: u32, text: Option<Value> } -> Answer,
-    /// Draws `chapter` on its narration.
+    /// Draws `chapter` on its narration. The asset cache keeps the drawing of a scene.
     DrawChapter { video: String, chapter: u32, drawing: ChapterDrawing } -> Answer,
     /// Draws the texts of the slides of a video.
     SlideTexts { step: SlideTextsStep } -> Answer,
@@ -127,23 +127,17 @@ nodes! {
     SavedSound { folder: Folder, times: Arc<VideoTimes>, chapter: usize } -> Vec<f32>,
     /// Makes the final sound of a chapter, and writes its saved files.
     Save { chapter: Box<ChapterToSave> } -> Box<SavedChapter>,
-    /// Looks if a clip has sound. `ffmpeg` has no argument.
-    Probe { ffmpeg: Command, file: String, picture: Option<String> } -> ClipFile,
-    /// Makes the video of a chapter. `ffmpeg` has its arguments.
-    Render {
-        ffmpeg: Command,
-        scene: Arc<Scene>,
-        chapter: ExportChapter,
-        format: VideoFormat,
-        did: Arc<dyn Fn(Did) + Send + Sync>,
-    } -> (),
+    /// Looks if a clip has sound.
+    Probe { file: String, picture: Option<String> } -> ClipFile,
+    /// Makes the video of a chapter.
+    Render { scene: Arc<Scene>, chapter: ExportChapter, format: VideoFormat } -> (),
 }
 
 /// What each [`VideoNode`] of a run uses, and what is the same for all of them.
 pub struct Context {
     pub files: Arc<dyn Files>,
-    /// What stops the ffmpeg of the run.
-    pub stop: Arc<Stop>,
+    pub ffmpeg: Ffmpeg,
+    pub progress: Progress,
     /// `aula export-cloud` has no project and no voice.
     pub of_project: Option<OfProject>,
 }
@@ -153,6 +147,16 @@ pub struct OfProject {
     pub project: Arc<Project>,
     pub voice: Arc<Voice>,
     pub isolate: Arc<IsolateStart>,
+}
+
+impl OfProject {
+    /// The file of the scene of `chapter` of `video` on `narration`. `None`: the drawing gives an error.
+    fn drawing_file(&self, video: &str, chapter: u32, narration: &Narration) -> Option<PathBuf> {
+        let video = self.project.video(video).ok()?;
+        let key =
+            DrawingKey::new(&self.isolate.build_id, &self.project, video, chapter, narration)?;
+        Some(kept_file(&self.voice.cache.join(DRAW_FOLDER), &key))
+    }
 }
 
 impl Context {
@@ -180,20 +184,22 @@ pub type OutputOf = fn(Answer) -> Output;
 
 impl VideoNode {
     /// The step of a node that an isolate does, and what makes the output of its answer.
-    pub fn step(self) -> (Step, OutputOf) {
-        let step = |video, chapter, work| Step::Chapter(ChapterStep { video, chapter, work });
+    pub fn step(&self) -> (Step, OutputOf) {
+        let step = |video: &String, chapter: &u32, work| {
+            Step::Chapter(ChapterStep { video: video.clone(), chapter: *chapter, work })
+        };
         match self {
             Self::ReadChapter { video, chapter } => {
                 (step(video, chapter, StepWork::Read), Output::ReadChapter)
             }
             Self::OrderChapter { video, chapter, text } => {
-                (step(video, chapter, StepWork::Order { text }), Output::OrderChapter)
+                (step(video, chapter, StepWork::Order { text: text.clone() }), Output::OrderChapter)
             }
             Self::DrawChapter { video, chapter, drawing } => {
-                (step(video, chapter, StepWork::Draw(drawing)), Output::DrawChapter)
+                (step(video, chapter, StepWork::Draw(drawing.clone())), Output::DrawChapter)
             }
             Self::SlideTexts { step } => {
-                (Step::Video(ProjectStep::SlideTexts(step)), Output::SlideTexts)
+                (Step::Video(ProjectStep::SlideTexts(step.clone())), Output::SlideTexts)
             }
             _ => unreachable!("an isolate got native work"),
         }
@@ -271,9 +277,14 @@ impl cached_dag::Node for VideoNode {
         match self {
             // With no voice, `run` gives the error.
             Self::Speak { sentence } => Some(context.voice().ok()?.speech_file(sentence)),
+            Self::DrawChapter { video, chapter, drawing } => match drawing.keeps {
+                DrawKeeps::Scene => {
+                    context.of_project().ok()?.drawing_file(video, *chapter, &drawing.narration)
+                }
+                DrawKeeps::Timeline | DrawKeeps::Files | DrawKeeps::Pictures => None,
+            },
             Self::ReadChapter { .. }
             | Self::OrderChapter { .. }
-            | Self::DrawChapter { .. }
             | Self::SlideTexts { .. }
             | Self::ReadScript { .. }
             | Self::Time { .. }
@@ -287,12 +298,12 @@ impl cached_dag::Node for VideoNode {
         }
     }
 
-    fn bytes(output: &Output) -> Result<Vec<u8>, Failed> {
+    fn bytes(output: &Output) -> Result<Option<Vec<u8>>, Failed> {
         match output {
-            Output::Speak(speech) => Ok(stored::bytes(speech)),
+            Output::Speak(speech) => Ok(Some(stored::bytes(speech))),
+            Output::DrawChapter(answer) => kept_drawing::bytes(answer),
             Output::ReadChapter(_)
             | Output::OrderChapter(_)
-            | Output::DrawChapter(_)
             | Output::SlideTexts(_)
             | Output::ReadScript(_)
             | Output::Time(_)
@@ -309,9 +320,9 @@ impl cached_dag::Node for VideoNode {
     fn read(&self, bytes: &[u8]) -> Result<Output, Failed> {
         match self {
             Self::Speak { .. } => Ok(Output::Speak(stored::read(bytes)?)),
+            Self::DrawChapter { .. } => Ok(Output::DrawChapter(kept_drawing::read(bytes)?)),
             Self::ReadChapter { .. }
             | Self::OrderChapter { .. }
-            | Self::DrawChapter { .. }
             | Self::SlideTexts { .. }
             | Self::ReadScript { .. }
             | Self::Time { .. }
@@ -344,7 +355,7 @@ impl cached_dag::Node for VideoNode {
             Self::Sheet { scene, out, page, guides } => {
                 let project = &context.of_project()?.project;
                 let sheet = Pictures { scene, out, page, guides: *guides };
-                let stop = || context.stop.check();
+                let stop = || context.ffmpeg.stop.check();
                 pictures(
                     &*context.files,
                     sheet,
@@ -357,11 +368,11 @@ impl cached_dag::Node for VideoNode {
                 Output::SavedSound(folder.sound(&times.chapters[*chapter])?)
             }
             Self::Save { chapter } => Output::Save(Box::new(chapter.save()?)),
-            Self::Probe { ffmpeg, file, picture } => {
-                Output::Probe(probe(ffmpeg, &context.stop, file, picture.as_deref())?)
+            Self::Probe { file, picture } => {
+                Output::Probe(probe(&context.ffmpeg, file, picture.as_deref())?)
             }
-            Self::Render { ffmpeg, scene, chapter, format, did } => {
-                render(ffmpeg, &context.stop, scene, chapter, *format, &**did)?;
+            Self::Render { scene, chapter, format } => {
+                render(&context.ffmpeg, &context.progress, scene, chapter, *format)?;
                 Output::Render(())
             }
         })

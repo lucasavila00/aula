@@ -24,6 +24,7 @@
 //!     modules: &modules,
 //!     entry: "main.js",
 //!     version: "1.0.0",
+//!     build_id: "0123",
 //!     memory: 16 << 30,
 //!     step: Duration::from_secs(10),
 //!     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
@@ -180,6 +181,14 @@
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many draw at the same time. When the run ends, a thread stops
 //! at its next picture, and the pictures that wait do not start.
 //!
+//! ### The drawing of a chapter
+//!
+//! `aula build`, `aula build-cloud` and `aula export` keep the drawing of each chapter in the asset cache, at
+//! `aula-draw/<name>`: the scene, the warnings and the lines of `console.log`. The name is a hash of all that decides the
+//! drawing (`kept_drawing.rs`): the files that the chapter can reach, its number, the times of its sentences, the build of
+//! aula and the kind of computer. So a change of a file draws again only the chapters that reach it. A chapter with an error
+//! is not kept. `aula check` and `aula preview` keep nothing.
+//!
 //! ### The voice
 //!
 //! The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the narrator (`aula-voice-tts`), and what is
@@ -189,7 +198,7 @@
 //! A command first gets the model files that it needs, as each other hosted file.
 //!
 //! The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-//! not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of these folders, and `cached-dag` cleans them.
+//! not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of the folders of the results, and `cached-dag` cleans them.
 //! Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
 //! (`cached-dag`). So the asset cache must be on a file system with locks.
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
@@ -362,6 +371,7 @@ mod hosted;
 mod imports;
 mod isolates;
 mod kept;
+mod kept_drawing;
 mod limits;
 mod load;
 mod modules;
@@ -420,6 +430,8 @@ pub struct Program<'a> {
     pub entry: &'a str,
     /// The version of aula.
     pub version: &'a str,
+    /// The build id of the program. A drawing that another build made has another name in the asset cache.
+    pub build_id: &'a str,
     /// The memory of the computer in bytes. The JavaScript heap of each isolate has the limit that V8 chooses for such a
     /// computer.
     pub memory: u64,
@@ -497,21 +509,15 @@ pub trait Host {
     fn stdin(&mut self) -> io::Result<String>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
-    /// The files with which aula itself reads and writes the asset cache (the downloads, the speech and the times) and the
+    /// The files with which aula itself reads and writes the asset cache (the downloads, the speech, the times and the drawings) and the
     /// folder of `aula build-cloud`. The code of the run does not get them.
     fn own_files(&self) -> Arc<dyn Files> {
         self.files()
     }
     /// The URLs that the run can send a request to.
     fn may_fetch(&self) -> MayFetch;
-    /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the
-    /// PATH. `aula export` gives the arguments, and with them ffmpeg reads and writes each file that this
-    /// process can. So a server that builds code of other people gives an error.
-    ///
-    /// # Errors
-    ///
-    /// The code starts no program: `ErrorKind::PermissionDenied`.
-    fn ffmpeg(&self) -> io::Result<process::Command>;
+    /// What gives the command that starts ffmpeg.
+    fn ffmpeg(&self) -> StartFfmpeg;
     /// The path of the native TypeScript, the program `tsc`, with its `lib.*.d.ts` files in the same folder. It gets the
     /// files of the project only from `Host::files`, so a server gives it too.
     ///
@@ -524,6 +530,11 @@ pub trait Host {
 /// Permits a request to a URL, which has its scheme and its host in lower case, or gives the reason why not. It is asked
 /// for the URL of each redirect too.
 pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
+/// Gives the command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the PATH. `aula export`
+/// gives the arguments, and with them ffmpeg reads and writes each file that this process can. So a server that builds code of
+/// other people gives an error: `ErrorKind::PermissionDenied`.
+pub type StartFfmpeg = Arc<dyn Fn() -> io::Result<process::Command> + Send + Sync>;
 
 /// The environment of a run.
 #[derive(Clone, Debug, Default)]
