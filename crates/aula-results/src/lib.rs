@@ -86,7 +86,7 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     speech: FolderLimit { max_gigabytes: 10.0, unused_days: 90 },
     // 4 KB of the disk for a file: about 120,000 cues. The voice of the computer makes them again.
     measured: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
-    // DRAW_SIZE
+    // About 150 KB for a chapter: 34,000 drawings. A new time of a sentence is a new drawing.
     draw: FolderLimit { max_gigabytes: 5.0, unused_days: 30 },
 };
 
