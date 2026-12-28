@@ -7,7 +7,7 @@ use std::sync::Arc;
 use aula_cloud_store::bucket::Object;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::current;
-use aula_cloud_store::stored::{REPORTS, RunReport, SITES, SiteFile};
+use aula_cloud_store::stored::{NotComplete, REPORTS, RunReport, SITES, SiteFile, not_complete};
 use aula_contract::{PLAYS, PlayFile, SiteVideo, SnapshotVideo, Starts, StoredFile, TEXTS};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde::de::DeserializeOwned;
@@ -143,6 +143,16 @@ impl Server {
             .map(async |video| Ok((video.id.clone(), self.named(TEXTS, &video.text).await?)));
         let texts: Vec<_> = texts.collect();
         stream::iter(texts).buffer_unordered(AT_ONCE).try_collect().await
+    }
+
+    /// The videos of `site` that are not complete. `published` is the site of the newest version of the project.
+    pub async fn not_complete(
+        &self,
+        site: &SiteFile,
+        published: Option<&SiteFile>,
+    ) -> Result<Vec<NotComplete>, Failure> {
+        let texts = self.texts_of(&site.videos.iter().collect::<Vec<_>>()).await?;
+        Ok(not_complete(site, &texts, published))
     }
 
     /// The file `name` of `video`. The site file names the picture, and the play file the other files.

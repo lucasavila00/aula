@@ -21,9 +21,9 @@ use aula_cloud_store::records::{
     Build, DraftRow, Revision, ShownBuild, VersionRow, current, open_threads,
 };
 use aula_cloud_store::runs::Run;
-use aula_cloud_store::stored::{RunReport, SiteFile, StepTime};
+use aula_cloud_store::stored::{NotComplete, RunReport, SiteFile, StepTime};
 use aula_cloud_store::tasks::{Asked, TaskId};
-use aula_contract::{ChangeState, ServerVoice, SiteVideo};
+use aula_contract::{ChangeState, ServerVoice, SiteVideo, SnapshotVideo};
 use aula_diagnostic::plural;
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -742,7 +742,15 @@ impl Tools {
                     )?;
                 }
             }
-            text + &steps + &warnings_line(shown, draft)
+            let published = match draft {
+                true => server.published(&project.id).await?.map(|published| published.site),
+                false => None,
+            };
+            let not_complete = server.not_complete(site, published.as_ref()).await?;
+            let newest = versions.first().filter(|_| draft).map(|newest| newest.number);
+            text + &steps
+                + &warnings_line(shown, draft)
+                + &not_complete_line(&not_complete, draft, newest)
         } else {
             let state = match shown.state {
                 RunState::Refused => "the build was refused".to_owned(),
@@ -955,6 +963,14 @@ impl Tools {
                 videos.join(", ")
             ));
         };
+        let texts = self.server.texts_of(&[found]).await?;
+        let open = texts.values().map(SnapshotVideo::open_moves).sum();
+        if open > 0 {
+            return refused(format!(
+                "the video {video} is not complete ({}): give each show its move, or (() => {{}}) for a hold, push, and export it from the new commit",
+                plural(open, "open move", "open moves")
+            ));
+        }
         let narrator = narrator.unwrap_or_else(|| found.narrator.clone());
         if !found.voices.contains(&narrator) {
             return refused(format!(
@@ -1448,6 +1464,26 @@ fn warnings_line(build: &Build, draft: bool) -> String {
     };
     let count = plural(count, "warning", "warnings");
     format!("\n    {passed}{count}: call warnings with this run, {then}")
+}
+
+/// The videos of a build that are not complete, below its warnings, and what to do with them. `newest` is the number of the
+/// newest version, which has those that the draft did not change.
+fn not_complete_line(videos: &[NotComplete], draft: bool, newest: Option<i64>) -> String {
+    if videos.is_empty() {
+        return String::new();
+    }
+    let one = |NotComplete { video, open_moves, changed, .. }: &NotComplete| {
+        let same = newest.filter(|_| !changed);
+        let same = same.map(|version| format!(", as in version {version}")).unwrap_or_default();
+        format!("{video} ({}{same})", plural(*open_moves, "open move", "open moves"))
+    };
+    let videos = videos.iter().map(one).collect::<Vec<_>>().join(", ");
+    let then = if draft {
+        "Give each show its move, or (() => {}) for a hold, and push again"
+    } else {
+        "Finish them in a draft"
+    };
+    format!("\n    not complete: {videos}. {then}")
 }
 
 /// The most errors of an answer of the tool `errors`, and the most warnings of one of the tool `warnings`.

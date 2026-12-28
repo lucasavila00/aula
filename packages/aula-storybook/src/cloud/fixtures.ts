@@ -596,6 +596,7 @@ const draftCurrent = (
     title,
     link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
+    complete: true,
     seconds: chapters.length * 30,
     chapters: chapters.map((heading, at) => ({
       id: `chapter-${String(at + 1)}`,
@@ -1320,6 +1321,7 @@ const spoken = (chapters: readonly (readonly [string, string, readonly (readonly
   );
 /** What every video page has here: the commit, the id of the video and its paragraphs. */
 const VIDEO_DATA = {
+  complete: true,
   commit: DEMO_MAIN,
   draft: null,
   share: null,
@@ -1621,6 +1623,7 @@ const liquidityVideos = (commit: string, count: number, linkOf: (video: string) 
     title,
     link: linkOf(id),
     still: chartStill(art),
+    complete: true,
     seconds,
     chapters: chapters.map(([chapter, heading, start]) => ({
       id: chapter,

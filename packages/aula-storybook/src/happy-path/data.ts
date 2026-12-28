@@ -441,6 +441,7 @@ const videosOf = (commit: string, linkOf: (id: string) => string): TabVideos => 
       title,
       link: linkOf(id),
       still: still(id),
+      complete: true,
       chapters: chapters.map(([heading, seconds]) => {
         const from = start;
         start += seconds;
@@ -601,6 +602,25 @@ export const draftInReview: BranchProps = {
   missingVersion: null,
   notPublishable: "the draft has 2 open comments: close each one, then publish",
 };
+/** The draft with the videos `ids` not complete. `reason` is why nobody can publish it. */
+const notComplete = (ids: readonly string[], reason: string): BranchProps => {
+  const { videos } = videosOf(HEAD, draftLink);
+  return {
+    ...draft,
+    current: { commit: HEAD, videos: videos.map((one) => ({ ...one, complete: !ids.includes(one.id) })) },
+    notPublishable: reason,
+  };
+};
+/** The draft changes a video that is not complete. */
+export const draftNotComplete: BranchProps = notComplete(
+  [VIDEO],
+  `the video "${VIDEO_TITLE}" is not complete: parts of it have no animation yet. Ask your agent to finish it, then publish`,
+);
+/** Two videos of the draft are not complete. One of them has a long title. */
+export const draftTwoNotComplete: BranchProps = notComplete(
+  [VIDEO, "card-payment"],
+  "2 videos are not complete: parts of them have no animation yet. Ask your agent to finish them, then publish. The tab Videos shows which",
+);
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
 export const drafts: BranchesProps = {
@@ -653,6 +673,7 @@ export const video = (frame: string): VideoProps => ({
   draft: null,
   video: VIDEO,
   title: VIDEO_TITLE,
+  complete: true,
   frame,
   next: nextWith(videoLink),
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
@@ -697,6 +718,9 @@ export const videoOfDraft = (frame: string): VideoProps => {
     takes: "comment",
   };
 };
+
+/** The page of a video of the draft that is not complete. */
+export const videoNotComplete = (frame: string): VideoProps => ({ ...videoOfDraft(frame), complete: false });
 
 /** The page of an older revision of the draft: 2 of 3. `state` is that of the newest one. */
 export const videoOfOldRevision =

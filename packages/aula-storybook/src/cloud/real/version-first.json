@@ -247,6 +247,7 @@
         "link": "https://videos.lucasavila.com/acme/projects/test123/history/1/videos/what-is-aula-cloud",
         "still": "",
         "seconds": 58.166666666666664,
+        "complete": true,
         "chapters": [
           {
             "id": "one-place",

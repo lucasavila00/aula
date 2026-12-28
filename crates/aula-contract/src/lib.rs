@@ -724,6 +724,14 @@ pub struct SnapshotVideo {
     pub chapters: Vec<SnapshotChapter>,
 }
 
+impl SnapshotVideo {
+    /// The number of its open moves. A video with one or more is not complete.
+    pub fn open_moves(&self) -> usize {
+        let items = self.chapters.iter().flat_map(|chapter| &chapter.items);
+        items.filter(|item| item.kind == ItemKind::Open).count()
+    }
+}
+
 /// What a chapter says and shows.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SnapshotChapter {

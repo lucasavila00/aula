@@ -1,17 +1,23 @@
 //! The published versions: Publish, and the rows of a version. Also the link ids that a build takes.
 
+use std::collections::BTreeMap;
+
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
-use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
+use aula_cloud_store::stored::{NotComplete, SITES, SiteFile, changes_line, not_complete};
 use aula_cloud_store::{Failure, random_bytes, time_of};
-use aula_contract::Finding;
+use aula_contract::{ChangeState, Finding, TEXTS};
 use aula_site::link_id;
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use sqlx::{PgConnection, Result};
 
 use crate::drafts::{By, Copied, person_with};
 use crate::{ARCHIVED, GitBuild};
+
+/// How many text files a publish reads at the same time.
+const AT_ONCE: usize = 16;
 
 impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
@@ -25,6 +31,11 @@ impl GitBuild {
             Some(site) => Some(self.site(site).await?),
             None => None,
         };
+        // Git refuses the draft when another version comes after this.
+        let not_complete = match &site {
+            Some(site) => self.not_complete(&project, site).await?,
+            None => Vec::new(),
+        };
         let mut change = self.store.database.begin().await?;
         // A new message of a thread takes the same lock: it is counted here, or it finds a published draft. The next
         // publish waits until this version has its rows.
@@ -36,7 +47,8 @@ impl GitBuild {
         };
         let open = open_threads(&mut *change, &project, &draft).await?;
         // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
-        if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), open) {
+        if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), &not_complete, open)
+        {
             return Ok(Err(why));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
@@ -56,6 +68,31 @@ impl GitBuild {
             eprintln!("aula-cloud error: main of the project {} waits: {why}", project.key());
         }
         Ok(published.map(|_| ()))
+    }
+
+    /// The videos that `site` adds to the newest version of `project` or changes, and that are not complete.
+    async fn not_complete(
+        &self,
+        project: &ProjectId,
+        site: &SiteFile,
+    ) -> Result<Vec<NotComplete>, Failure> {
+        let newest = records::published(&self.store.database, project).await?;
+        let newest = match newest.and_then(|build| build.site) {
+            Some(newest) => Some(self.site(&newest).await?),
+            None => None,
+        };
+        let new = |(_, state): &(_, ChangeState)| {
+            matches!(state, ChangeState::New | ChangeState::Changed)
+        };
+        let videos = site.changes_from(newest.as_ref()).into_iter().filter(new);
+        let texts = videos.map(async |(video, _)| {
+            let text = self.store.bucket.kept(TEXTS, &video.text).await?;
+            Ok::<_, Failure>((video.id.clone(), text))
+        });
+        let texts: Vec<_> = texts.collect();
+        let texts: BTreeMap<_, _> =
+            stream::iter(texts).buffer_unordered(AT_ONCE).try_collect().await?;
+        Ok(not_complete(site, &texts, newest.as_ref()))
     }
 
     /// The site file with the hash `hash`.

@@ -1265,6 +1265,8 @@ data! {
         pub link: String,
         pub still: String,
         pub seconds: f64,
+        /// False: parts of it have no animation yet.
+        pub complete: bool,
         pub chapters: Vec<TabChapter>,
     }
     /// A chapter of a `TabVideo`: its heading, its start in seconds with the first narrator, and the link that plays the video from that start.
@@ -1969,6 +1971,8 @@ data! {
         /// The id of the video.
         pub video: String,
         pub title: String,
+        /// False: parts of it have no animation yet. Only the page of a draft shows it.
+        pub complete: bool,
         /// The URL of the frame.
         pub frame: String,
         /// The next video of the playlist, in the same revision or version. Null when there is none.

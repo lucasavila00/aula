@@ -370,6 +370,7 @@ pub async fn video_page(
         commit: build.commit.clone(),
         video: video.clone(),
         title: known.title.clone(),
+        complete: said.video.open_moves() == 0,
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         next,
         share: shared.then(|| share_of(server, project, known)),

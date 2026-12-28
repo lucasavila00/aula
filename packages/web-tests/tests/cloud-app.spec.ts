@@ -125,9 +125,10 @@ const happyPath = (file: string) =>
 const {
   draft: happyDraft,
   draftInReview,
+  draftTwoNotComplete,
   projectIssues,
   projectIssuesClosed,
-}: Record<"draft" | "draftInReview", BranchProps> &
+}: Record<"draft" | "draftInReview" | "draftTwoNotComplete", BranchProps> &
   Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
 const {
   activityFrom,
@@ -305,6 +306,32 @@ test("a draft that does not have the newest version cannot be published, until i
     await expect(publish).toBeEnabled({ enabled: count === 0 });
   }
 });
+
+for (const [screen, viewport] of [
+  ["a desktop", { width: 1280, height: 800 }],
+  ["a phone", { width: 390, height: 844 }],
+] as const) {
+  test(`a draft with two videos that are not complete says why nobody can publish it, on ${screen}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const path = "/acme/projects/demo-videos/drafts/a";
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      { [path]: { component: "Branch", props: () => draftTwoNotComplete } },
+      () => true,
+    );
+    await page.goto(new URL(path, server.url).href);
+    await expect(page.getByRole("button", { name: /^Publish revision/ })).toBeDisabled();
+    await expect(page.getByText(/^2 videos are not complete: .* The tab Videos shows which$/)).toBeVisible();
+    await page.getByRole("tab", { name: "Videos" }).click();
+    const videos = page.getByRole("region", { name: "Videos" }).getByRole("listitem");
+    const marked = videos.filter({ has: page.getByText("Not complete", { exact: true }) });
+    await expect(marked).toHaveCount(2);
+    await expect(marked.last()).toContainText("What Happens Between the Moment You Tap Your Card");
+    await expect(marked.last().getByText("Not complete", { exact: true })).toBeInViewport();
+  });
+}
 
 /** The page `draft`, with the state `check` of its newest revision. */
 const withCheck = (draft: BranchProps, check: BranchProps["newest"]["check"]): BranchProps => ({

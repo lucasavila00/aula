@@ -11,7 +11,7 @@ use aula_cloud_contract::{
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
-use aula_cloud_store::stored::SiteFile;
+use aula_cloud_store::stored::{NotComplete, SiteFile};
 use aula_cloud_store::{iso, time_of};
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, failure};
@@ -298,10 +298,12 @@ impl Server {
     }
 }
 
-/// The videos of the build `passed` of `project`, for the tab Videos. `link` gives the link of a video.
+/// The videos of the build `passed` of `project`, for the tab Videos. `not_complete` has those that are not complete, and `link`
+/// gives the link of a video.
 pub fn tab_videos(
     project: &Project,
     Passed { build, id, site }: &Passed,
+    not_complete: &[NotComplete],
     link: impl Fn(&str) -> String,
 ) -> TabVideos {
     let videos = site.videos.iter().map(|video| {
@@ -315,6 +317,7 @@ pub fn tab_videos(
         TabVideo {
             chapters: chapters.collect(),
             seconds: video.seconds,
+            complete: not_complete.iter().all(|one| one.video != video.id),
             still: still_url(project, id, video),
             id: video.id.clone(),
             title: video.title.clone(),

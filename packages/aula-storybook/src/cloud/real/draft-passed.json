@@ -58,6 +58,7 @@
         "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220",
         "still": "",
         "seconds": 58.166666666666664,
+        "complete": true,
         "chapters": [
           {
             "id": "one-place",

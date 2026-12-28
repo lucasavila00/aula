@@ -16,6 +16,7 @@ The rules that no tool and no refusal gives:
 - Write an issue (write_issue) or start a thread (start_thread) only when the person asks. An issue asks for a change of a published video: never write praise as an issue.
 - Only an admin can make, list or expire a narration URL (make_narration_url, narration_urls, expire_narration_url). When the person is not an admin, no other way exists: tell them to ask an admin.
 - Do not say that the video is ready while list shows an open thread on the draft.
+- Do not say that a video is ready while list shows it as not complete. To show only the script to the person, say that the animation is not there yet.
 
 The voices. The install makes the audio of each voice of theme.narration.prebuiltVoices before a person watches, and the initial narrator (theme.narration.narrator) must be one of them. A video with no theme.narration starts with aula/george. To change the voices, edit theme.narration and push.
 

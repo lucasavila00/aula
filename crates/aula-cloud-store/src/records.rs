@@ -22,6 +22,7 @@ use sqlx::{Decode, PgExecutor, PgPool, Postgres, Result, Type};
 use crate::Store;
 use crate::projects::ProjectId;
 use crate::runs::{RunId, why};
+use crate::stored::NotComplete;
 use crate::tasks::TaskId;
 
 /// A run of a build, with its build.
@@ -356,13 +357,15 @@ pub fn missing_version(newest: Option<&VersionRow>, base: Option<&str>) -> Optio
     newest.filter(|newest| base != Some(newest.commit.as_str())).map(|newest| newest.number)
 }
 
-/// Why a draft cannot be published, or `None` when it can: it is open, it has the newest version, its build passed, and it
-/// has no open thread. `missing` is the version that it does not have, `shown` the build of its head, and `open_threads` the
-/// number of its open threads. Git refuses more: a draft or a `main` that moved after the review.
+/// Why a draft cannot be published, or `None` when it can: it is open, it has the newest version, its build passed, each
+/// video that it adds or changes is complete, and it has no open thread. `missing` is the version that it does not have,
+/// `shown` the build of its head, `not_complete` the videos of that build that are not complete, and `open_threads` the number
+/// of its open threads. Git refuses more: a draft or a `main` that moved after the review.
 pub fn not_publishable(
     draft: &DraftRow,
     missing: Option<i64>,
     shown: ShownBuild<'_>,
+    not_complete: &[NotComplete],
     open_threads: usize,
 ) -> Option<String> {
     if let Some((version, _)) = &draft.version {
@@ -375,12 +378,23 @@ pub fn not_publishable(
         return Some(not_in_draft(version));
     }
     let why = match shown {
-        ShownBuild::Passed(_) if open_threads == 0 => return None,
         ShownBuild::Passed(_) => {
-            return Some(format!(
-                "the draft has {}: close each one, then publish",
-                plural(open_threads, "open comment", "open comments")
-            ));
+            let changed: Vec<_> = not_complete.iter().filter(|video| video.changed).collect();
+            return match (&*changed, open_threads) {
+                ([], 0) => None,
+                ([], open) => Some(format!(
+                    "the draft has {}: close each one, then publish",
+                    plural(open, "open comment", "open comments")
+                )),
+                ([video], _) => Some(format!(
+                    "the video \"{}\" is not complete: parts of it have no animation yet. Ask your agent to finish it, then publish",
+                    video.title
+                )),
+                (videos, _) => Some(format!(
+                    "{} videos are not complete: parts of them have no animation yet. Ask your agent to finish them, then publish. The tab Videos shows which",
+                    videos.len()
+                )),
+            };
         }
         // The server starts a build that is not there by itself.
         ShownBuild::None | ShownBuild::Active(_) => {

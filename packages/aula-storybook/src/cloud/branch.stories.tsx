@@ -54,7 +54,15 @@ import {
   designMain,
   designSeveral,
 } from "./fixtures.ts";
-import { draft, draftInReview, draftNoComment, draftTenIssues, published } from "../happy-path/data.ts";
+import {
+  draft,
+  draftInReview,
+  draftNoComment,
+  draftNotComplete,
+  draftTenIssues,
+  draftTwoNotComplete,
+  published,
+} from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { chooseInMenu, openMenu, WIDE } from "./more-menu.ts";
 import { realDraftPassed, realDraftPublished } from "./real.ts";
@@ -199,6 +207,11 @@ export const CloseCommentOpen: Story = { args: draftInReview, play: chooseInComm
 export const OpenAgainOpen: Story = { args: draft, play: chooseInComments(showClosed, "Open again") };
 /** Two open comments stop the publish. */
 export const PublishStopped: Story = { args: draftInReview };
+/** A video that is not complete stops the publish. */
+export const NotComplete: Story = { args: draftNotComplete };
+export const NotCompleteVideos: Story = { args: draftNotComplete, play: showVideos };
+export const TwoNotComplete: Story = { args: draftTwoNotComplete };
+export const TwoNotCompleteVideos: Story = { args: draftTwoNotComplete, play: showVideos };
 export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };

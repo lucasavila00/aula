@@ -131,15 +131,22 @@ pub async fn draft_page(
     let versions = server.store.versions(id).await?;
     let ready = ready(&revisions);
     let shown = server.passed(ready.map(|(_, build)| build)).await?;
-    let current_videos = shown.as_ref().zip(ready).map(|(shown, (revision, _))| {
-        tab_videos(&project, shown, |video| {
-            server.revision_link(&project, branch, revision.number, video)
-        })
-    });
     // An older revision is not of this commit.
     let of_head = shown.as_ref().filter(|_| current(builds).is_some());
     let site = of_head.map(|passed| &passed.site);
     let published = server.published(id).await?;
+    let not_complete = match &shown {
+        Some(shown) => {
+            let published = published.as_ref().map(|published| &published.site);
+            server.not_complete(&shown.site, published).await?
+        }
+        None => Vec::new(),
+    };
+    let current_videos = shown.as_ref().zip(ready).map(|(shown, (revision, _))| {
+        tab_videos(&project, shown, &not_complete, |video| {
+            server.revision_link(&project, branch, revision.number, video)
+        })
+    });
     let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
     let new_link = |video: &&SiteVideo| {
         matches!(state, DraftState::Open)
@@ -167,8 +174,13 @@ pub async fn draft_page(
     let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let missing_version = missing_version(versions.first(), base.commit());
-    let not_publishable =
-        not_publishable(&draft, missing_version, ShownBuild::of(builds), open_threads);
+    let not_publishable = not_publishable(
+        &draft,
+        missing_version,
+        ShownBuild::of(builds),
+        &not_complete,
+        open_threads,
+    );
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
     // The commits of a published draft are in its version.
     let repository = id.repository().clone();

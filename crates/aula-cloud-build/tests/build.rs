@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{BuildFailure, Event, client, download};
-use aula_contract::{FILES, Finding, PLAYS, PlayFile};
+use aula_contract::{FILES, Finding, PLAYS, PlayFile, SnapshotVideo, TEXTS};
 use serde_json::json;
 use support::{
     BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video_theme,
@@ -142,6 +142,28 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     server.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
     server.build(&commit, "four").await.result.unwrap();
     assert_eq!(server.spoken().len(), 3);
+}
+
+/// The text file of a video has each open move that `aula check` counts.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_text_of_a_video_has_its_open_moves() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    let open = "paragraph(),\n    say`One.`,\n    show`a circle fades in``25%`,\n    say`Two.`,\n    show`it grows``50%`,\n    paragraph(),";
+    let chapter = server.files["chapter.ts"].replacen("paragraph(),", open, 1);
+    server.files.insert("chapter.ts".into(), chapter);
+    let commit = server.commit(|_| ());
+    let mut said = Vec::new();
+    let build = server.build_with(&commit, "one", |event| {
+        if let Event::Line(line) = event {
+            said.push(line.to_owned());
+        }
+    });
+    let site = build.await.result.unwrap();
+    let count = "2 open moves, 0 notes";
+    assert!(said.iter().any(|line| line.ends_with(count)), "{said:?}");
+    let text = fs::read(site.out.join(TEXTS).join(&site.built.videos[0].text)).unwrap();
+    assert_eq!(serde_json::from_slice::<SnapshotVideo>(&text).unwrap().open_moves(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]

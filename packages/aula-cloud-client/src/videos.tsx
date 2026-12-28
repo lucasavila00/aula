@@ -3,7 +3,7 @@
 // chapters as a disclosure ("4 chapters"). Each chapter has its number, its heading and its start;
 // a click plays the video. A list of one video starts open. Code mode adds the ids.
 import type { Capabilities } from "@beff/diy";
-import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
+import { Badge, Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
@@ -61,6 +61,7 @@ function VideoItem({
           <InertiaLink capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
             {video.title}
           </InertiaLink>
+          {!video.complete && <Badge variant="warning">Not complete</Badge>}
           {codeMode && <CodeId>{video.id}</CodeId>}
         </div>
         <Collapsible.Root open={open} onOpenChange={setOpen}>

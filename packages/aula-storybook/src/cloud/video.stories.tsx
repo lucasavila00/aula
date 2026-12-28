@@ -27,6 +27,7 @@ import {
   videoManyClosed,
   videoManyIssues,
   videoNoIssue,
+  videoNotComplete,
   videoOfDraft,
   videoOfOldRevision,
 } from "../happy-path/data.ts";
@@ -99,6 +100,8 @@ export const WentToParagraph = withVideo(videoManyIssues, {
 /** The lists below the video of a draft: the comments on the draft, then the issues on the published video. The draft closes
  * the first one, changes the paragraph of the second one, and keeps that of the third one. */
 export const WritingOnDraft = withVideo(videoOfDraft);
+/** Parts of the video of the draft have no animation yet. */
+export const NotComplete = withVideo(videoNotComplete);
 /** An older revision, while the newest one is ready, is being prepared, waits for its turn, or could not be prepared. */
 export const OldRevision = withVideo(videoOfOldRevision("passed"));
 export const OldRevisionPreparing = withVideo(videoOfOldRevision("running"));

@@ -4,7 +4,9 @@
 //! The name of a file is the SHA-256 of its bytes, so a file never changes. The rows and the other files name it. The git +
 //! build server writes them, and the frontend server reads them.
 
-use aula_contract::{BuildPlaylist, ChangeState, FILES, Finding, SiteVideo};
+use std::collections::BTreeMap;
+
+use aula_contract::{BuildPlaylist, ChangeState, FILES, Finding, SiteVideo, SnapshotVideo};
 use aula_diagnostic::plural;
 use serde::{Deserialize, Serialize};
 
@@ -109,6 +111,39 @@ impl SiteFile {
         let removed = removed.filter(|video| self.video(&video.id).is_none());
         own.chain(removed.map(|video| (video, ChangeState::Removed))).collect()
     }
+}
+
+/// A video of a site that is not complete: it has an open move, a `show` with no animation yet.
+pub struct NotComplete {
+    /// The id of the video.
+    pub video: String,
+    /// Its title.
+    pub title: String,
+    /// The number of its open moves: one or more.
+    pub open_moves: usize,
+    /// `false`: the newest version has the same video.
+    pub changed: bool,
+}
+
+/// The videos of `site` that are not complete, in the order of the site. `texts` has text files by the id of the video: a video
+/// with no text there is not in the answer. `published` is the site of the newest version.
+pub fn not_complete(
+    site: &SiteFile,
+    texts: &BTreeMap<String, SnapshotVideo>,
+    published: Option<&SiteFile>,
+) -> Vec<NotComplete> {
+    let videos = site.changes_from(published).into_iter();
+    let videos = videos.filter(|(_, state)| *state != ChangeState::Removed);
+    let one = |(video, state): (&SiteVideo, ChangeState)| {
+        let open_moves = texts.get(&video.id)?.open_moves();
+        (open_moves > 0).then(|| NotComplete {
+            video: video.id.clone(),
+            title: video.title.clone(),
+            open_moves,
+            changed: state != ChangeState::Same,
+        })
+    };
+    videos.filter_map(one).collect()
 }
 
 /// What a version changes, in one line, from the state of each video: "3 videos: 1 new, 1 changed, 1 unchanged."

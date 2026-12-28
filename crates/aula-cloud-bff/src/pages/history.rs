@@ -96,7 +96,11 @@ pub async fn version(
     let builds = app.server.store.builds_of(&project.id, commit).await?;
     let passed = app.server.passed(current(&builds)).await?;
     let link = |video: &str| app.server.version_link(&project, version.number, video);
-    let videos = passed.as_ref().map(|passed| tab_videos(&project, passed, link));
+    let not_complete = match &passed {
+        Some(passed) => app.server.not_complete(&passed.site, None).await?,
+        None => Vec::new(),
+    };
+    let videos = passed.as_ref().map(|passed| tab_videos(&project, passed, &not_complete, link));
     let href = |video: &str| Some(video_href(&project, version, video));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;

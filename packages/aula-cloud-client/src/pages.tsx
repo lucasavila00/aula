@@ -2127,6 +2127,7 @@ export function Video({
   threads,
   takes,
   share,
+  complete,
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
@@ -2199,6 +2200,7 @@ export function Video({
             />
           ) : (
             <div className="flex flex-col gap-8">
+              {!complete && <Text>This video is not complete: parts of it have no animation yet.</Text>}
               <DraftComments
                 capabilities={capabilities}
                 codeMode={bar.codeMode}

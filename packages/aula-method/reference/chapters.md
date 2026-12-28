@@ -43,7 +43,7 @@ export default AulaChapter({
 | `paragraph(notes?, { lead, paragraphPauseSeconds }?)` | One narration cue, one visual idea, one `show` or more. |
 | ``say`text` `` | The next words. The only `${…}` is `pronounce(...)` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | ``` show`note``25%`((s) => { … }) ``` | A move under the `say` above it. A `say` has a maximum of one `show`. |
-| ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. |
+| ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. The video is then not complete: `aula export`, the tool `export` of aula-cloud and the **Publish** of a draft that adds or changes the video refuse it. |
 | ``` show`note``25%`(() => {}) ``` | A hold. |
 | ``` embed`note`(file) ``` | A clip between two `say` items. Refer to [Clips between says](#clips-between-says). |
 
