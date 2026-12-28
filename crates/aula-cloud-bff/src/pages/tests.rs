@@ -1749,7 +1749,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         (
             json!({ "sentence": "110", "link": of_draft }),
             no(&format!(
-                "{of_draft} is the link of a video of a draft or of a version. Give the link of the published video, from the line main of list. For a draft, call start_thread"
+                "{of_draft} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call start_thread"
             )),
         ),
         (
@@ -2785,11 +2785,9 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     }
     let (_, props) = install.page(&format!("/acme/projects/finance/commit/{first}")).await;
     assert_eq!(props["commit"]["author"], ANA);
-    let list = install.tool("list", json!({})).await;
-    let list = list["content"][0]["text"].as_str().unwrap();
-    assert!(list.contains(&format!("version 1, \"Bonds\", published by {BRUNO}")), "{list}");
     let given = install.tool("project", json!({ "address": "acme/finance" })).await;
     let given = given["content"][0]["text"].as_str().unwrap();
+    assert!(given.contains(&format!("version 1, \"Bonds\", published by {BRUNO}")), "{given}");
     assert!(given.contains(&format!("(bruno/loans) revision 1, pushed by {BRUNO}: ")), "{given}");
 
     // Ana closes the draft of Bruno. A close of an old page changes nothing.

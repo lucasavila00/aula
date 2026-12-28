@@ -299,11 +299,11 @@ async fn a_request_that_is_wrong_makes_no_file() {
         ),
         (
             with(json!({ "commit": "0".repeat(40) })),
-            format!("export refused: acme/finance@{} has no build that passed: call list, and export it when it shows links", "0".repeat(40)),
+            format!("export refused: acme/finance@{} has no build that passed: call draft or project, and export it when the build passed", "0".repeat(40)),
         ),
         (
             with(json!({ "address": "acme/empty" })),
-            "export refused: acme/empty has no published version: give the commit of a draft, as list gives it".to_owned(),
+            "export refused: acme/empty has no published version: give the commit of a draft, as draft gives it".to_owned(),
         ),
     ];
     for (input, why) in refused {
