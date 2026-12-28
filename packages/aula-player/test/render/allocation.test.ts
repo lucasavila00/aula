@@ -15,30 +15,34 @@ import { fitOf } from "../../src/render/paint.ts";
 import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 
 /** The most bytes for each picture. The painter has 100 to 600. A painter that makes its records again for each picture
- * has 2,400 or more. */
+ * has 2,300 or more. */
 const MOST = 1200;
-/** The most with a light and a focus. The painter has 4,500 to 5,000. A painter that puts the points of a lit shape in a
- * list has 9,900 or more. */
-const MOST_WITH_EFFECTS = 7000;
+/** The most with a light and a focus. The painter has 3,900 to 4,900. A painter that puts the points of a lit shape in a
+ * list has 7,900 or more. */
+const MOST_WITH_EFFECTS = 6200;
 const FRAMES = 400;
-
-const session = new Session();
-session.connect();
 
 const bytesOf = ({ selfSize, children }: HeapProfiler.SamplingHeapProfileNode): number =>
   children.reduce((bytes, child) => bytes + bytesOf(child), selfSize);
 
-/** The bytes of all the objects that `run` makes. */
-async function allocated(run: () => void): Promise<number> {
+/** The sizes of all the objects that V8 makes from now until the end of the scope. */
+async function heapSampling() {
+  const session = new Session();
+  session.connect();
   await session.post("HeapProfiler.startSampling", {
     // Each object is a sample.
     samplingInterval: 1,
     includeObjectsCollectedByMajorGC: true,
     includeObjectsCollectedByMinorGC: true,
   });
-  run();
-  const { profile } = await session.post("HeapProfiler.stopSampling");
-  return bytesOf(profile.head);
+  return {
+    /** The bytes until now. */
+    bytes: async (): Promise<number> => bytesOf((await session.post("HeapProfiler.getSamplingProfile")).profile.head),
+    [Symbol.asyncDispose]: async (): Promise<void> => {
+      await session.post("HeapProfiler.stopSampling");
+      session.disconnect();
+    },
+  };
 }
 
 const tested = await pageEngine();
@@ -148,7 +152,11 @@ test.each([
       // V8 compiles the painter in the first plays, and then the painter makes fewer objects.
       for (let k = 0; k < 20; k++) play();
       const plays: number[] = [];
-      for (let k = 0; k < 5; k++) plays.push((await allocated(play)) / FRAMES);
+      for (let k = 0; k < 5; k++) {
+        await using sampling = await heapSampling();
+        play();
+        plays.push((await sampling.bytes()) / FRAMES);
+      }
       expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
     }
     // The chapter has a shape that changes, and pictures that blend two levels.
