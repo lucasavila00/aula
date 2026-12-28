@@ -71,32 +71,40 @@ export async function themesOf(
   return { _tag: "Right", right: themes };
 }
 
-/** The videos of `project`, in order, with their chapters not loaded (`loadedVideo`): it imports only their themes.
- * The caller has an aula run open (`videoRun`). */
+/** The videos of `project`, in order, with their chapters not loaded (`loadedVideo`): it imports only their themes. A Left of a
+ * video has the errors of its themes, and the other videos load. A Left of all has those of the theme of the project. The
+ * caller has an aula run open (`videoRun`). */
 export async function projectVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   project: RunProject,
   host: Host,
   load: LoadModule,
-): Promise<Either<Diagnostic[], Engine.LazyVideo[]>> {
+): Promise<Either<Diagnostic[], Either<Diagnostic[], Engine.LazyVideo>[]>> {
   await getEngineMemoized(capabilities);
   const { language, warningsAreErrors } = project;
-  const videos: Engine.LazyVideo[] = [];
+  const first = await themesOf(capabilities, [project.theme], host, load);
+  if (first._tag === "Left") return first;
+  const videos: Either<Diagnostic[], Engine.LazyVideo>[] = [];
   for (const { theme, playlistTheme, thumbnail, chapters, ...video } of project.videos) {
-    const themes = await themesOf(capabilities, [project.theme, playlistTheme, theme], host, load);
-    if (themes._tag === "Left") return themes;
+    const themes = await themesOf(capabilities, [playlistTheme, theme], host, load);
+    if (themes._tag === "Left") {
+      videos.push(themes);
+      continue;
+    }
     const inputs: Engine.VideoInputs = {
       ...video,
-      themes: themes.right,
+      themes: [...first.right, ...themes.right],
       thumbnail: partOf(thumbnail, load),
       chapters: chapters.map((chapter) => partOf(chapter, load)),
       language,
       warningsAreErrors,
     };
     const made = runUserCode(() => Engine.resolveVideo(inputs));
-    if (made._tag === "Left")
-      return { _tag: "Left", left: [diagnosticOf(capabilities, made.left, video.place.file, host)] };
-    videos.push(made.right);
+    videos.push(
+      made._tag === "Left"
+        ? { _tag: "Left", left: [diagnosticOf(capabilities, made.left, video.place.file, host)] }
+        : made,
+    );
   }
   return { _tag: "Right", right: videos };
 }

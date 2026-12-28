@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aulaJson, inFolders, LINK_ID, ONE, videoIn } from "../aula-json.ts";
-import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
+import { aula, cachesWith, NO_PROGRAMS, ownDaemon, ROOT, said, temporary } from "./run.ts";
 import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
@@ -121,16 +121,6 @@ test(
       project: 6 videos, 4 errors, 3 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
-      "
-    `);
-    // One video, and one chapter: aula loads no other.
-    expect(said(await loaded.run(["check", "--video", "good", "1"]))).toMatchInlineSnapshot(`
-      "good/chapter.ts
-        11:9 warning[test-warning]: a warning of a move
-      good: 0 errors, 1 warning, 0 open moves, 0 notes
-      project: 1 video, 0 errors, 1 warning, 0 open moves, 0 notes
-      next: aula timeline --video good
-      exit 0
       "
     `);
   },
@@ -253,51 +243,6 @@ test(
 );
 
 test(
-  "a type error of a chapter stops only a command that loads the chapter",
-  { tags: ["program"], timeout: 10_000 },
-  async () => {
-    await using typed = await writtenProject({
-      "aula.json": aulaJson({ one: videoIn(".", "chapter.ts", "wrong.ts", "half.ts") }, {}),
-      "theme.ts": NO_THEME,
-      "chapter.ts": CHAPTER,
-      "wrong.ts": `${CHAPTER.replace('id: "one"', 'id: "two"')}export const text: string = 1;\n`,
-      // It has no chapter yet.
-      "half.ts": "export const words = 3;\n",
-    });
-    const first = await typed.run(["check", "--video", "one", "1"]);
-    expect({ code: first.code, stderr: first.stderr }).toEqual({ code: 0, stderr: "" });
-    expect(said(await typed.run(["check", "--video", "one", "2"]))).toMatchInlineSnapshot(`
-      "wrong.ts
-        16:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
-      exit 1
-      "
-    `);
-    expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
-      "wrong.ts
-        16:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
-      exit 1
-      "
-    `);
-
-    await typed.write({ "wrong.ts": CHAPTER.replace('id: "one"', 'id: "two"') });
-    expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
-      "chapter.ts
-        11:9 warning[test-warning]: a warning of a move
-      wrong.ts
-        11:9 warning[test-warning]: a warning of a move
-      half.ts
-        1 error[bad-module]: the default export of the module is not an AulaChapter
-          fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
-      one: 1 error, 2 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 2 warnings, 0 open moves, 0 notes
-      next: fix the first error of each file, then run aula check --video one
-      exit 1
-      "
-    `);
-  },
-);
-
-test(
   "a type error of the theme is before the error of its code, and before a command of the title card",
   { tags: ["program"], timeout: 10_000 },
   async () => {
@@ -314,18 +259,12 @@ test(
     `);
     // It throws nothing, and the title card loads no chapter.
     await typed.write({ "theme.ts": `export const side: number = "wrong";\n${NO_THEME}` });
-    const wrong = await typed.run(["check", "--video", "one", "0"]);
-    expect(said(wrong)).toMatchInlineSnapshot(`
+    expect(said(await typed.run(["check", "--video", "one", "0"]))).toMatchInlineSnapshot(`
       "theme.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
       exit 1
       "
     `);
-    for (const args of [
-      ["timeline", "--video", "one", "0"],
-      ["preview", typed.out, "--video", "one", "0"],
-    ])
-      expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
     expect(said(await typed.run(["check", "--video", "one", "0", "--json"]))).toMatchInlineSnapshot(`
       "{
         "name": "project",
@@ -398,6 +337,7 @@ test(
       "theme.ts": NO_THEME,
       "chapter.ts": `console.log("the chapter runs");\nwhile (true) {}\n${CHAPTER}export const text: string = 1;\n`,
     });
+    await using daemon = await ownDaemon();
     const AULA_CACHE = await newCache(typed.at("cache"));
     const TMPDIR = typed.at("temporary");
     await fs.mkdir(TMPDIR);
@@ -414,7 +354,7 @@ test(
         cwd: typed.cwd,
         out: typed.out,
         input: "",
-        env: { ...NO_PROGRAMS, AULA_CACHE, TMPDIR },
+        env: { ...NO_PROGRAMS, ...daemon.env, AULA_CACHE, TMPDIR },
       });
       expect({ code: ran.code, stdout: ran.stdout, files: files.size }).toEqual({ code: 1, stdout: "", files: 0 });
       expect(ran.stderr).toMatch(

@@ -9,7 +9,18 @@ import { expect, test } from "vitest";
 import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aula, fixtureJson, GOOD, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
+import {
+  aula,
+  fixtureJson,
+  GOOD,
+  NO_PROGRAMS,
+  ownDaemon,
+  ROOT,
+  ROUNDING,
+  projectIn,
+  temporary,
+  writeFiles,
+} from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -115,13 +126,17 @@ async function pictures(theme: string) {
     "theme.ts": theme,
   });
   await fs.mkdir(temp.at("tmp"));
-  const env = { ...NO_PROGRAMS, TMPDIR: temp.at("tmp") };
+  const daemon = await ownDaemon();
+  const env = { ...NO_PROGRAMS, ...daemon.env, TMPDIR: temp.at("tmp") };
   return {
     cwd,
     out,
     at: temp.at,
     run: (args: readonly string[], input: string) => aula(args, { cwd, out, input, env }),
-    [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
+    [Symbol.asyncDispose]: async () => {
+      await daemon[Symbol.asyncDispose]();
+      await temp[Symbol.asyncDispose]();
+    },
   };
 }
 

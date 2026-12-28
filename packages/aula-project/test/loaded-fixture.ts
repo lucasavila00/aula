@@ -82,5 +82,9 @@ export async function loadFixtures(
   await using _run = await videoRun(capabilities);
   const loaded = await projectVideos(capabilities, run, host, load);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  return { videos: await Promise.all(loaded.right.map((video) => resolveChapters(video))), host };
+  const videos = loaded.right.map((video) => {
+    if (video._tag === "Left") throw new Problems(video.left);
+    return resolveChapters(video.right);
+  });
+  return { videos: await Promise.all(videos), host };
 }

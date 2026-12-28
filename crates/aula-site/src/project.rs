@@ -9,6 +9,15 @@ use ts_rs::TS;
 use crate::link_id::{self, Random};
 use crate::paths::{relative, resolve};
 
+/// A problem of a module or of a link id that an `aula.json` names. It stops only a command that uses this part.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartProblem {
+    /// The path of the part in the file: `playlists/0/videos/1/thumbnail`.
+    pub part: String,
+    /// The problem, at its place.
+    pub problem: Diagnostic,
+}
+
 /// The project that an `aula.json` declares. A path of a module is from the folder of `aula.json`, with `/`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredProject {
@@ -22,6 +31,8 @@ pub struct DeclaredProject {
     pub theme: String,
     /// The videos, in the order of `aula.json`.
     pub videos: Vec<RunVideo>,
+    /// The problems of the modules and of the link ids, in the order of their places.
+    pub problems: Vec<PartProblem>,
 }
 
 /// A video of `aula.json`, as the code of a run gets it. A path is from the folder of `aula.json`.
@@ -100,12 +111,12 @@ fn name_from(cwd: &str, at: &str) -> String {
 
 /// The project that the `aula.json` of `folder` declares, with the working directory `cwd`. `text` is the text
 /// of the file, or `None` when it cannot be read. `listed` gives the path of the module that a path of the file names, or its
-/// error. `random` gives new random bytes for the
+/// error: then the module has the problem `bad-module`, and its path stays as written. `random` gives new random bytes for the
 /// link id that a fix has.
 ///
 /// # Errors
 ///
-/// Those of [`aula_json::read`]. Else `bad-module` for each error of `listed`, and the problem of each link id.
+/// Those of [`aula_json::read`].
 pub fn declared(
     cwd: &str,
     folder: &str,
@@ -118,14 +129,16 @@ pub fn declared(
     let file = resolve(&folder, "aula.json");
     let shown = name_from(&cwd, &file);
     let json = aula_json::read(&shown, text)?;
-    let place = |path: &str| aula_json::place(&shown, text.unwrap_or_default(), path);
-    let mut problems = Vec::new();
+    let text = text.unwrap_or_default();
+    let place = |path: &str| aula_json::place(&shown, text, path);
+    let mut problems = link_id::problems(&json, place, random);
     // The path of the module `written`, the value at `path` of the file.
     let mut module = |path: String, written: &str| {
         listed(written).unwrap_or_else(|mut problem| {
             problem.message = format!("{}: {}", aula_json::field(&path), problem.message);
-            problems.push(problem.code("bad-module").at(place(&path)));
-            String::new()
+            let problem = problem.code("bad-module").at(place(&path));
+            problems.push(PartProblem { part: path, problem });
+            written.to_owned()
         })
     };
     let theme = module("theme".to_owned(), &json.theme);
@@ -151,12 +164,8 @@ pub fn declared(
             }
         }));
     }
-    problems.extend(link_id::problems(&json, place, random));
-    if !problems.is_empty() {
-        problems.sort_by(|a, b| a.location.cmp(&b.location));
-        return Err(problems);
-    }
-    Ok(DeclaredProject { json, shown, theme, videos, folder })
+    problems.sort_by(|a, b| a.problem.location.cmp(&b.problem.location));
+    Ok(DeclaredProject { json, shown, theme, videos, folder, problems })
 }
 
 #[cfg(test)]
@@ -187,11 +196,16 @@ mod tests {
             "./one/1.ts" | "./a.ts" => Err(Diagnostic::error("gone")),
             path => Ok(path.to_owned()),
         };
-        let problems = of(&gone).unwrap_err();
-        let said = problems.iter().map(|one| (&*one.message, one.location.as_ref().unwrap().line));
+        let problems = of(&gone).unwrap().problems;
+        let said = problems.iter().map(|PartProblem { part, problem }| {
+            (&**part, &*problem.message, problem.location.as_ref().unwrap().line)
+        });
         assert_eq!(
             said.collect::<Vec<_>>(),
-            [("playlists[0].theme: gone", 2), ("playlists[0].videos[0].chapters[1]: gone", 3)]
+            [
+                ("playlists/0/theme", "playlists[0].theme: gone", 2),
+                ("playlists/0/videos/0/chapters/1", "playlists[0].videos[0].chapters[1]: gone", 3)
+            ]
         );
     }
 }

@@ -21,6 +21,9 @@ export const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 /** `PATH` is a folder that is not there: the program needs no Node and no other program. */
 export const NO_PROGRAMS = { PATH: "/nonexistent" };
 
+/** Root can write in a closed folder: a test that needs one cannot pass as root. */
+export const AS_ROOT = process.getuid?.() === 0;
+
 /** The largest difference of a channel of a pixel (of 255) of two pictures that are the same. The program uses
  * the vector instructions of the CPU, which can round in another way on another CPU. */
 export const ROUNDING = 2;
@@ -188,6 +191,20 @@ export async function aula(
   const files = await filesOf(out);
   await fs.rm(out, { recursive: true });
   return { code, stdout: stdout.replaceAll(out, "<out>"), stderr: stderr.replaceAll(out, "<out>"), files };
+}
+
+/** A daemon for the commands with `env`, in a folder of its own. It stops at the end. With no `XDG_RUNTIME_DIR`, a daemon
+ * makes its folder in the temporary folder, and stays there. The folder is in `/tmp`: the path of a socket is short. */
+export async function ownDaemon() {
+  const temp = await temporaryIn("/tmp");
+  const env = { XDG_RUNTIME_DIR: temp.at() };
+  return {
+    env,
+    [Symbol.asyncDispose]: async () => {
+      await aula(["daemon", "stop"], { cwd: temp.at(), out: temp.at("out"), input: "", env });
+      await temp[Symbol.asyncDispose]();
+    },
+  };
 }
 
 /** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
