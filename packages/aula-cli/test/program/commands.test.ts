@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aulaJson, ONE } from "../aula-json.ts";
+import { aulaJson, videoIn } from "../aula-json.ts";
 import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
@@ -243,10 +243,13 @@ test(
   },
 );
 
+/** Two videos with one chapter and one thumbnail. */
+const TWO = { one: videoIn(".", "chapter.ts"), two: videoIn(".", "chapter.ts") };
+
 // A thumbnail and a drawing have no notice, no ambient motion and no card: the chapter of this project has none of them too.
 test(
   "an object gives the same PNG in a chapter, a thumbnail and `aula draw`",
-  { tags: ["program"], timeout: 10_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using files = await pictures(`import type { m } from "@beff/aula";
 import serif from "./serif.ttf";
@@ -265,14 +268,19 @@ export default {
     const { cwd, out } = files;
     await fs.copyFile(path.join(ROOT, "fixtures/video-fonts/fonts/NotoSerif-Regular.ttf"), path.join(cwd, "serif.ttf"));
     await writeFiles(cwd, {
-      "aula.json": aulaJson(ONE, {}),
-      // The square on the right is behind the other objects, and over the background.
+      "aula.json": aulaJson(TWO, {}),
+      // The square on the right is behind the other objects, and over the background. The words have the order of `shuffle`.
       "object.ts": `import { m } from "@beff/aula";
 export const object = () =>
   m.VGroup(
     m.Square().setFill("#FFFFFF", { opacity: 0.5 }).shift([-3, 0]),
     m.Square().setFill("#FF0000", { opacity: 1 }).setZIndex(-1).shift([3, 0]),
     m.Text("The ink").shift([0, 2]),
+    m
+      .VGroup(...["one", "two", "three", "four", "five", "six"].map((word) => m.Text(word)))
+      .shuffle()
+      .arrange(m.RIGHT)
+      .shift([0, -2]),
   );
 `,
       "chapter.ts": `import { AulaChapter, paragraph, say, show } from "@beff/aula";
@@ -319,6 +327,33 @@ export default AulaThumbnail(object);
       thumbnail: same(preview.files.get("thumbnail.png")),
       drawing: same(drawing.files.get("one.png")),
     }).toEqual({ thumbnail: true, drawing: true });
+
+    // The second video draws the same picture, after the first one: the site has one file.
+    const site = await files.run(["build", out], "");
+    expect(site).toMatchObject({ code: 0, stderr: "" });
+    expect([...site.files.keys()].filter((file) => file.endsWith(".png"))).toHaveLength(1);
+
+    // An object over the limit of a scene is an error in each picture.
+    await writeFiles(cwd, {
+      "object.ts": `import { m } from "@beff/aula";
+export const object = () =>
+  m.VGroup(...[1, 2, 3].map((k) => m.FunctionGraph((x) => Math.sin(x * k * 7.123), { xRange: [-6, 6, 0.0005] })));
+`,
+    });
+    const errors = async (command: readonly string[], input: string) => {
+      const { code, stdout, stderr } = await files.run(command, input);
+      return { code, errors: `${stdout}${stderr}`.match(/^.*error\[.*?(?=\d)/gm) };
+    };
+    const over = "error[limit-scene]: this scene takes ";
+    expect({
+      chapter: await errors(["preview", out, "--video", "one", "1"], ""),
+      thumbnail: await errors(["preview", out, "--video", "one", "thumbnail"], ""),
+      drawing: await errors(["draw", path.join(out, "one.png")], 'export { object as default } from "./object.ts";'),
+    }).toEqual({
+      chapter: { code: 1, errors: [`  13:9 ${over}`] },
+      thumbnail: { code: 1, errors: [`  3:16 ${over}`] },
+      drawing: { code: 1, errors: [`  1:17 ${over}`] },
+    });
   },
 );
 

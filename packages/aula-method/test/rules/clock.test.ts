@@ -316,7 +316,7 @@ test("a scene of more than 1 MB after gzip is an error", async () => {
     severity: "error",
     code: "limit-scene",
     message: expect.stringMatching(
-      /^the scene of this chapter takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
+      /^this scene takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
     ),
     location: { line: played },
   });

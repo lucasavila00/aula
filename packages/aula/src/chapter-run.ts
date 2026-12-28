@@ -13,19 +13,19 @@ import {
   sceneLeaves,
   type Leaf,
   drawTitle,
-  noticeText,
   openRun,
   readTimeline,
   type Scene,
   type SceneRun,
   weightNumber,
   type Weight,
-  walkTimeline,
+  placed,
 } from "./engine.ts";
 import { type AulaThumbnail, drawThumbnail } from "./thumbnail.ts";
 import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
+  AulaError,
   runUserCode,
   badReadings,
   assetName,
@@ -52,31 +52,6 @@ import {
 
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("chapter-run.ts"));
-
-/** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
- * diagnostic at the line of the chapter file `file`, with the fields of `where`. At its end, also after an error, the
- * engine frees the chapter and the objects of the pass (`closeRun`). A trap or a full call stack stops the engine:
- * its diagnostic is thrown. */
-function attempt<T extends { diagnostics: Diagnostic[] }>(
-  file: string,
-  host: Host,
-  where: Pick<Diagnostic, "chapter">,
-  f: () => T,
-): ChapterResult<T> {
-  using _run = openRun();
-  using _pass = openPass();
-  const run = runUserCode(f);
-  if (run._tag === "Left") {
-    const thrown = diagnosticOf(currentRun().capabilities, run.left, file, host);
-    const diagnostic = { ...thrown, ...where };
-    // A stopped engine draws no other chapter: the error ends the command.
-    const { stop } = currentEngine();
-    if (stop.ends(run.left)) throw stop.at(diagnostic);
-    return { ok: false, diagnostics: [diagnostic] };
-  }
-  const { diagnostics } = run.right;
-  return { ok: !diagnostics.some(isError), diagnostics, value: run.right };
-}
 
 /** Chapter `index` (from 1) of `project`. */
 function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
@@ -249,9 +224,8 @@ function projectSlot(
   };
 }
 
-/** The slot of a scene with no project. The host reads the files of `m.Image`. */
-function sceneSlot(options: ReadOptions): ChapterSlot {
-  const host = options.host ?? stackHost(currentRun().capabilities);
+/** The slot of a construct in the language of `project`. The host reads the files of `m.Image`. */
+function sceneSlot(project: FontProject, host: Host): ChapterSlot {
   const place: AssetPlace = { host, related: [], fallback: undefined };
   return {
     number: 0,
@@ -259,20 +233,79 @@ function sceneSlot(options: ReadOptions): ChapterSlot {
     source: "scene",
     file: "scene",
     frames: (e) => host.frames(e),
-    language: "en",
+    language: project.language,
     asset: (file, used, use) => resolveAsset(currentRun().capabilities, place, file, used, use),
     assetName: (file) => assetName(host, file),
   };
 }
 
+/** The start of each run of the code of a video: a pass of a chapter or of the title card, a thumbnail, a construct. It sets the
+ * files (`slot`), the fonts of `project`, the run and the random numbers, and runs `f`. At its end, also after an error,
+ * the engine frees the objects of the run, and has the fonts of no project. */
+function started<T>(project: FontProject, slot: ChapterSlot, host: Host, f: () => T): T {
+  return withProjectFonts(project, host, () => {
+    using _run = openRun();
+    using _pass = openPass();
+    using _files = placed(slot);
+    return f();
+  });
+}
+
+/** Runs `f` as a run of `project` (`started`); a throw is a
+ * diagnostic at the line of the file of `slot`, with the fields of `where`. A trap or a full call stack stops the engine:
+ * its diagnostic is thrown. */
+function attempt<T extends { diagnostics: Diagnostic[] }>(
+  project: FontProject,
+  slot: ChapterSlot,
+  host: Host,
+  where: Pick<Diagnostic, "chapter">,
+  f: () => T,
+): ChapterResult<T> {
+  return started(project, slot, host, () => {
+    const run = runUserCode(f);
+    if (run._tag === "Left") {
+      const thrown = diagnosticOf(currentRun().capabilities, run.left, slot.source, host);
+      const diagnostic = { ...thrown, ...where };
+      // A stopped engine draws no other chapter: the error ends the command.
+      const { stop } = currentEngine();
+      if (stop.ends(run.left)) throw stop.at(diagnostic);
+      return { ok: false, diagnostics: [diagnostic] };
+    }
+    const { diagnostics } = run.right;
+    return { ok: !diagnostics.some(isError), diagnostics, value: run.right };
+  });
+}
+
+/** How aula draws a construct. */
+export interface SceneOptions extends ReadOptions {
+  /** The video that gives the fonts and the ink (default: those of the default theme). */
+  project?: FontProject | undefined | null;
+}
+
+/** A construct with no video. */
+const NO_PROJECT: FontProject = { theme: defaultTheme, place: { file: "scene", line: 1, col: 1 }, language: "en" };
+
+/** Runs `f` as a run of a construct (`started`). */
+function startedScene<T>(options: SceneOptions, f: (slot: ChapterSlot) => T): T {
+  const host = options.host ?? stackHost(currentRun().capabilities);
+  const project = options.project ?? NO_PROJECT;
+  const slot = sceneSlot(project, host);
+  return started(project, slot, host, () => f(slot));
+}
+
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on frames of the colour `background`. There is no project, no narration and no heading. */
-export const renderScene = (draw: (s: Scene) => void, background: Color, options: ReadOptions): SceneRun =>
-  drawScene(draw, background, sceneSlot(options));
+ * second, on frames of the colour `background`. There is no narration and no heading. An error is thrown. */
+export const renderScene = (draw: (s: Scene) => void, background: Color, options: SceneOptions): SceneRun =>
+  startedScene(options, (slot) => {
+    const { diagnostics, ...run } = drawScene(draw, background, slot, undefined);
+    const problem = diagnostics.find(isError);
+    if (problem != null) throw new AulaError(problem);
+    return run;
+  });
 
 /** The leaves of each frame of the scene that `renderScene` draws: the tests compare them. */
-export const traceScene = (draw: (s: Scene) => void, background: Color, options: ReadOptions): Leaf[][] =>
-  sceneLeaves(draw, background, sceneSlot(options));
+export const traceScene = (draw: (s: Scene) => void, background: Color, options: SceneOptions): Leaf[][] =>
+  startedScene(options, (slot) => sceneLeaves(draw, background, slot));
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
@@ -285,9 +318,7 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  const run = withProjectFonts(project, host, () =>
-    attempt(slot.source, host, { chapter: index }, () => readTimeline(chapter, slot)),
-  );
+  const run = attempt(project, slot, host, { chapter: index }, () => readTimeline(chapter, slot));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -312,17 +343,13 @@ export function checkChapter(
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project.place, host);
-    return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, { chapter: 0 }, () => checkTitleCard(project.title, theme, slot, at)),
-    );
+    return attempt(project, slot, host, { chapter: 0 }, () => checkTitleCard(project.title, theme, slot, at));
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, { chapter: index }, () =>
-      checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
-    ),
+  return attempt(project, slot, host, { chapter: index }, () =>
+    checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
   );
 }
 
@@ -353,12 +380,7 @@ export function renderThumbnail(
   const { file, line, col } = definedAt(thumbnail, host);
   const project = { theme: video.theme, language: video.language, place: { file, line, col }, chapters: [] };
   const slot = projectSlot(project, 0, host);
-  return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, {}, () => ({
-      ...drawThumbnail(thumbnail, video.theme, slot),
-      diagnostics: [],
-    })),
-  );
+  return attempt(project, slot, host, {}, () => drawThumbnail(thumbnail, video.theme, slot));
 }
 
 /** How aula draws a chapter against a narration. */
@@ -371,36 +393,8 @@ export interface RenderOptions extends ReadOptions {
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
   oracle?: boolean | undefined | null;
-  /** Only draw (default `false`): no rule of the theme runs, and nothing measures the scene. */
-  drawOnly?: boolean | undefined | null;
   /** Give the scene (default `true`). `aula check` reads no scene. */
   scene?: boolean | undefined | null;
-}
-
-/** `project` with no rule of its theme. */
-const unruled = <P extends Pick<ResolvedVideo, "theme">>(project: P): P => ({
-  ...project,
-  theme: { ...project.theme, rules: {} },
-});
-
-/** Runs the moves of chapter `index` (0 is the title card) of `project` with no clock and no frames, so that the
- * host sees the files that they ask for. It only draws, as `drawOnly` of `RenderOptions`. */
-export function walkChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
-  index: number,
-  options: ReadOptions,
-): ChapterResult<{ diagnostics: Diagnostic[] }> {
-  if (index === 0) return checkChapter(unruled(project), 0, options);
-  const host = options.host ?? stackHost(currentRun().capabilities);
-  const chapter = chapterOf(project, index);
-  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
-  return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, { chapter: index }, () => {
-      walkTimeline(chapter, project.theme, slot);
-      return { diagnostics: [] };
-    }),
-  );
 }
 
 /** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its
@@ -412,14 +406,10 @@ export function renderChapter(
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  const drawOnly = options.drawOnly ?? false;
-  const { theme } = drawOnly ? unruled(project) : project;
-  const notice = noticeText(theme.picture.notice);
+  const { theme } = project;
   const drawing = {
     narration: options.narration,
-    notice,
     lint: options.lint ?? false,
-    weigh: !drawOnly && options.lint !== true,
     oracle: options.oracle ?? false,
     scene: options.scene ?? true,
     count: project.chapters.length + 1,
@@ -427,14 +417,10 @@ export function renderChapter(
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project.place, host);
-    return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, { chapter: 0 }, () => drawTitle(project.title, theme, slot, at, drawing)),
-    );
+    return attempt(project, slot, host, { chapter: 0 }, () => drawTitle(project.title, theme, slot, at, drawing));
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, { chapter: index }, () => drawTimeline(chapter, theme, slot, drawing)),
-  );
+  return attempt(project, slot, host, { chapter: index }, () => drawTimeline(chapter, theme, slot, drawing));
 }
