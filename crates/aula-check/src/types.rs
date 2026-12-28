@@ -73,8 +73,6 @@ pub struct CheckOptions {
     pub name: String,
     /// Its title.
     pub title: String,
-    /// Its storyboard text.
-    pub storyboard: String,
     /// The voice that the model names.
     pub voice: String,
     /// The findings of the video: its fonts, lexicon, title and lazy parts.
@@ -106,8 +104,6 @@ pub struct CheckedVideo {
     pub name: String,
     /// Its title.
     pub title: String,
-    /// Its storyboard text.
-    pub storyboard: String,
     /// The voice.
     pub voice: String,
     /// The number of errors.
