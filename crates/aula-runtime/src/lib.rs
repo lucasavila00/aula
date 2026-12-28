@@ -194,8 +194,11 @@
 //! A file has the answer, with its warnings and its lines of `console.log`. Its name is a hash of all that decides the answer
 //! (`kept_answer.rs`): the files that the chapter can reach, its number, the inputs of the step, the build of aula and the kind
 //! of computer. So a change of a file runs again only the chapters that reach it. An answer with an error is not kept. `aula
-//! preview`, `aula timeline`, and `aula check` of a chapter or with `--video` keep nothing: they do not read all the files of
+//! preview`, `aula timeline`, and `aula check` of a chapter or with `--video` keep no answer: they do not read all the files of
 //! the project.
+//!
+//! `aula-check/` also has what the voice reads in a text, for each command: the script of the title and of each chapter, and the
+//! predicted time of each sentence. They come only from the text and the lexicon, so a check of one chapter keeps them too.
 //!
 //! `aula-mix/` has the final sound of each chapter by each prebuilt voice (`checking/mixing.rs`): its Opus packets. The name
 //! comes from the speech, the timeline and the music of the chapter, its place in the video, and the build of aula. So a new
@@ -215,8 +218,7 @@
 //! (`cached-dag`). So the asset cache must be on a file system with locks.
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
 //!
-//! `aula check` needs no sound: the voice predicts the time of each sentence. `Kept` has these times in memory (`src/times.rs`), so
-//! the next command of the same process predicts only the new sentences. A new process predicts them all again.
+//! `aula check` needs no sound: the voice predicts the time of each sentence.
 //!
 //! All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 //! the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
@@ -401,7 +403,6 @@ mod progress;
 mod project;
 mod run;
 mod speech_server;
-mod times;
 mod types;
 mod update;
 mod voice;

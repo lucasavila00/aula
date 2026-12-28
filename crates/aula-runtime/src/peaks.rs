@@ -123,8 +123,7 @@ fn sentence() -> u64 {
         let lexicon = Lexicon::default();
         let part =
             voice.reads(|reader| Ok(text.read(0, &lexicon, reader))).expect("the G2P is there");
-        let script =
-            text.script(vec![part], &lexicon, aula_narration::lexicon::FrontEnd::of(language));
+        let script = text.script(vec![part], aula_narration::lexicon::FrontEnd::of(language));
         script.cues[0][0].spoken_sentences().expect("sentences").swap_remove(0)
     };
     let short = sentence("A short one.");

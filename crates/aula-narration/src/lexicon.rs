@@ -17,7 +17,7 @@ use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_stage::SayPart;
 use aula_voice_g2p::spoken::{self, Language, OPENING, Said, Sure, is_end_mark, marks};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::say::SpokenPart;
@@ -460,7 +460,7 @@ pub(crate) fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
 }
 
 /// An entry of the project lexicon.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct LexiconEntry {
     /// The written word.
     pub word: String,

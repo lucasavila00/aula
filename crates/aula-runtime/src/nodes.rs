@@ -114,9 +114,9 @@ nodes! {
     DrawChapter { video: String, chapter: u32, drawing: ChapterDrawing } -> Answer,
     /// Draws the texts of the slides of a video.
     SlideTexts { step: SlideTextsStep } -> Answer,
-    /// Reads a part of the script: the title or a chapter.
+    /// Reads a part of the script: the title or a chapter. The asset cache keeps it.
     ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> } -> Part,
-    /// Predicts the time of a sentence.
+    /// Predicts the time of a sentence. The asset cache keeps it.
     Time { sentence: SpokenSentence } -> SentenceTime,
     /// Makes the speech of a sentence. The asset cache keeps it.
     Speak { sentence: SpokenSentence } -> SentenceSpeech,
@@ -324,9 +324,15 @@ impl cached_dag::Node for VideoNode {
                 let input = (&step.chapters, step.seconds);
                 context.of_project().ok()?.answer_file(DRAW_FOLDER, &step.video, None, input)
             }
-            Self::ReadScript { .. }
-            | Self::Time { .. }
-            | Self::Measure { .. }
+            Self::ReadScript { text, part, .. } => {
+                let OfProject { voice, isolate, .. } = context.of_project().ok()?;
+                Some(voice.check_file(build(&isolate.build_id), text.part_key(*part)))
+            }
+            Self::Time { sentence } => {
+                let OfProject { voice, isolate, .. } = context.of_project().ok()?;
+                Some(voice.check_file(build(&isolate.build_id), sentence))
+            }
+            Self::Measure { .. }
             | Self::StoredTimes { .. }
             | Self::Sheet { .. }
             | Self::SavedSound { .. }
@@ -347,9 +353,11 @@ impl cached_dag::Node for VideoNode {
                 // An error is not kept.
                 (!has_error(output)?).then(|| kept_answer::bytes(answer)).transpose()
             }
-            Output::ReadScript(_)
-            | Output::Time(_)
-            | Output::Measure(_)
+            Output::ReadScript(part) => {
+                (!part.problems().any(is_error)).then(|| kept_answer::json(part)).transpose()
+            }
+            Output::Time(time) => kept_answer::json(time).map(Some),
+            Output::Measure(_)
             | Output::StoredTimes(_)
             | Output::Sheet(())
             | Output::SavedSound(_)
@@ -367,9 +375,9 @@ impl cached_dag::Node for VideoNode {
             Self::OrderChapter { .. } => Ok(Output::OrderChapter(kept_answer::read(bytes)?)),
             Self::DrawChapter { .. } => Ok(Output::DrawChapter(kept_answer::read(bytes)?)),
             Self::SlideTexts { .. } => Ok(Output::SlideTexts(kept_answer::read(bytes)?)),
-            Self::ReadScript { .. }
-            | Self::Time { .. }
-            | Self::Measure { .. }
+            Self::ReadScript { .. } => Ok(Output::ReadScript(kept_answer::of_json(bytes)?)),
+            Self::Time { .. } => Ok(Output::Time(kept_answer::of_json(bytes)?)),
+            Self::Measure { .. }
             | Self::StoredTimes { .. }
             | Self::Sheet { .. }
             | Self::SavedSound { .. }

@@ -1,5 +1,7 @@
 //! The texts of a `say`: the written one, and the one that the narrator speaks.
 
+use serde::{Deserialize, Serialize};
+
 /// One part of the spoken text of a `say`: plain text, or one written word with its reading (`pronounce`, or a
 /// word of the project lexicon).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,7 +20,7 @@ pub(crate) enum SpokenPart {
 }
 
 /// The texts of the parts of a `say` (a `say` item, the title or a heading).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct SayTexts {
     /// The text as written: each part, with the written word of each `pronounce`.
     pub(crate) text: String,
@@ -30,6 +32,7 @@ pub(crate) struct SayTexts {
     /// (`FrontEnd::plain`).
     pub(crate) plain: Vec<String>,
     /// The problems of the `pronounce` words: a code, a message and a hint each.
+    #[serde(skip)]
     pub(crate) problems: Vec<(&'static str, String, &'static str)>,
 }
 

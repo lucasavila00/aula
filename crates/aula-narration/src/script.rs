@@ -42,7 +42,7 @@ pub struct VideoText {
 }
 
 /// A text with its place.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 struct SayText {
     #[ts(type = "Location")]
     place: Location,
@@ -60,7 +60,7 @@ struct LexiconText {
 }
 
 /// What the narrator says in a chapter: the heading and the paragraphs of its text. The default is that of a chapter that did not load.
-#[derive(Clone, Debug, Default, Deserialize, TS)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SpokenChapter {
     #[ts(optional = nullable, type = "Location | null")]
@@ -72,7 +72,7 @@ pub struct SpokenChapter {
 }
 
 /// What the narrator says in a paragraph.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 struct SpokenParagraph {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
@@ -181,12 +181,15 @@ pub fn narration(
     narration::narration(&lines, spoken, sample_rate).map_err(error)
 }
 
-/// The project lexicon of a script. The first part that reads a word makes it.
+/// The project lexicon of a script. The first part that is read makes it.
 #[derive(Default)]
 pub struct Lexicon(OnceLock<(Project, Vec<Diagnostic>)>);
 
 /// One part of a script: the title, or a chapter.
+#[derive(Serialize, Deserialize)]
 pub struct Part {
+    /// The problems of the project lexicon. The title has them.
+    lexicon: Vec<Diagnostic>,
     texts: Vec<Read>,
     problems: Vec<Diagnostic>,
     /// The words of each text whose reading is not clear.
@@ -194,12 +197,20 @@ pub struct Part {
 }
 
 /// A text that is read.
+#[derive(Serialize, Deserialize)]
 struct Read {
     said: SayTexts,
     place: Option<Location>,
     pause: Option<f64>,
     /// The place of each `say`, and the number of its first word.
     says: Vec<(usize, Location)>,
+}
+
+impl Part {
+    /// Its problems, with those of the lexicon.
+    pub fn problems(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.lexicon.iter().chain(&self.problems)
+    }
 }
 
 impl Read {
@@ -330,19 +341,29 @@ impl VideoText {
         1 + self.chapters.len()
     }
 
+    /// All that decides the part `part` ([`Self::read`]) in a language, and nothing else. The errors of the lexicon are at its
+    /// place, and the title has them.
+    pub fn part_key(&self, part: usize) -> impl Serialize + '_ {
+        let LexiconText { place, entries } = &self.lexicon;
+        let chapter = part.checked_sub(1).and_then(|chapter| self.chapters.get(chapter));
+        let title = chapter.is_none().then_some((&self.title, place));
+        (entries, title, chapter)
+    }
+
     /// Reads the part `part`: 0 is the title.
     pub fn read(&self, part: usize, lexicon: &Lexicon, reader: &mut Reader<'_>) -> Part {
         let LexiconText { place, entries } = &self.lexicon;
-        let (project, _) = lexicon.0.get_or_init(|| lexicon::project(entries, place, reader));
+        let (project, problems) =
+            lexicon.0.get_or_init(|| lexicon::project(entries, place, reader));
         match part.checked_sub(1).and_then(|chapter| self.chapters.get(chapter)) {
-            None => self.title.read(project, reader),
+            None => Part { lexicon: problems.clone(), ..self.title.read(project, reader) },
             Some(chapter) => chapter.read(project, reader),
         }
     }
 
     /// The script of `parts`, which are all the parts in order.
     #[must_use]
-    pub fn script(&self, parts: Vec<Part>, lexicon: &Lexicon, front_end: FrontEnd) -> Script {
+    pub fn script(&self, mut parts: Vec<Part>, front_end: FrontEnd) -> Script {
         let pauses = Pauses {
             paragraphs: self.paragraph_pause_seconds,
             sentences: self.sentence_pause_seconds,
@@ -359,8 +380,8 @@ impl VideoText {
             lines.into_iter().zip(&part.texts).map(cue).collect()
         });
         let cues = cues.collect();
+        let lexicon = parts.first_mut().map(|title| std::mem::take(&mut title.lexicon));
         let (texts, unclear) = parts.into_iter().map(|part| (part.problems, part.unclear)).unzip();
-        let lexicon = lexicon.0.get().map(|(_, problems)| problems.clone());
         Script { cues, lexicon: lexicon.unwrap_or_default(), texts, unclear }
     }
 }
@@ -427,7 +448,7 @@ impl SayText {
         }
         // The place of a cue is the line of a chapter: the title has none.
         let texts = texts.into_iter().map(|title| Read { place: None, ..title }).collect();
-        Part { texts, problems, unclear: vec![unclear] }
+        Part { lexicon: vec![], texts, problems, unclear: vec![unclear] }
     }
 }
 
@@ -486,6 +507,6 @@ impl SpokenChapter {
             problems.extend(long);
             unclear.push(words);
         }
-        Part { texts, problems, unclear }
+        Part { lexicon: vec![], texts, problems, unclear }
     }
 }

@@ -26,7 +26,7 @@ impl Say {
 }
 
 /// One part of a `say` text: plain text, or one written word with its reading (`pronounce`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SayPart {
     /// The text as written.
     pub text: String,

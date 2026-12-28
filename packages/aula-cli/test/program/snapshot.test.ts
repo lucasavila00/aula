@@ -188,30 +188,38 @@ export default { picture: { card } };
   },
 );
 
-test("a command that times a chapter writes no file", { tags: ["program"], timeout: 30_000 }, async () => {
-  await using one = await writtenProject({
-    "aula.json": aulaJson(ONE, {}),
-    "theme.ts": NO_THEME,
-    "chapter.ts": CHAPTER,
-  });
-  const cache = await newCache(one.at("cache"));
-  const timeline = (...args: string[]): Promise<Ran> =>
-    aula(["timeline", "--video", "one", ...args], {
-      cwd: one.cwd,
-      out: one.out,
-      input: "",
-      env: { AULA_CACHE: cache, ...NO_PROGRAMS },
+test(
+  "a command keeps the scripts and the predicted times, and makes only the new ones",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using one = await writtenProject({
+      "aula.json": aulaJson(ONE, {}),
+      "theme.ts": NO_THEME,
+      "chapter.ts": CHAPTER,
     });
-  const before = await fs.readdir(cache, { recursive: true });
-  const first = await timeline();
-  expect(first.code).toBe(0);
-  // The background process has the times of the sentences now, and a new process has none.
-  expect(await timeline()).toEqual(first);
-  expect(await timeline("--isolation", "process")).toEqual(first);
-  // Only the changed sentence is new.
-  await one.write({ "chapter.ts": CHAPTER.replace("draws a square", "draws a blue square") });
-  const changed = await timeline();
-  expect(changed.stdout).not.toBe(first.stdout);
-  expect(await timeline("--isolation", "process")).toEqual(changed);
-  expect(await fs.readdir(cache, { recursive: true })).toEqual(before);
-});
+    const cache = await newCache(one.at("cache"));
+    const timeline = (...args: string[]): Promise<Ran> =>
+      aula(["timeline", "--video", "one", ...args], {
+        cwd: one.cwd,
+        out: one.out,
+        input: "",
+        env: { AULA_CACHE: cache, ...NO_PROGRAMS },
+      });
+    const folders = (await fs.readdir(cache)).toSorted();
+    const kept = async (): Promise<number> => (await fs.readdir(path.join(cache, "aula-check"))).length;
+    const first = await timeline();
+    expect(first.code).toBe(0);
+    // The scripts of the title and of the chapter, and the times of their three sentences.
+    expect(await kept()).toBe(5);
+    expect(await timeline()).toEqual(first);
+    expect(await timeline("--isolation", "process")).toEqual(first);
+    expect(await kept()).toBe(5);
+    await one.write({ "chapter.ts": CHAPTER.replace("draws a square", "draws a blue square") });
+    const changed = await timeline();
+    expect(changed.stdout).not.toBe(first.stdout);
+    expect(await timeline("--isolation", "process")).toEqual(changed);
+    // The script of the chapter and the time of the changed sentence are new. There is no speech and no drawing.
+    expect(await kept()).toBe(7);
+    expect((await fs.readdir(cache)).toSorted()).toEqual([...folders, "aula-check"].toSorted());
+  },
+);

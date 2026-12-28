@@ -349,7 +349,7 @@ The background process removes old results from the asset cache. It does this wh
 | --- | --- | --- | --- | --- |
 | `aula-speech/` | `speech` | The speech of each sentence | 90 | 10 |
 | `aula-measured/` | `measured` | The measured times of the speech | 30 | 0.5 |
-| `aula-check/` | `check` | The check of each chapter | 30 | 0.5 |
+| `aula-check/` | `check` | The check of each chapter, how the voice says each text, and the predicted time of each sentence | 30 | 0.5 |
 | `aula-draw/` | `draw` | The drawing of each chapter | 30 | 5 |
 | `aula-mix/` | `mix` | The final sound of each chapter in each prebuilt voice | 30 | 5 |
 
