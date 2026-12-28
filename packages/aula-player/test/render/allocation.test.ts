@@ -17,10 +17,11 @@ import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 /** The most bytes for each picture. The painter has 100 to 600. A painter that makes its records again for each picture
  * has 2,300 or more. */
 const MOST = 1200;
-/** The most with a light and a focus. The painter has 3,900 to 4,900. A painter that puts the points of a lit shape in a
- * list has 7,900 or more. */
-const MOST_WITH_EFFECTS = 6200;
-const FRAMES = 400;
+/** The most with a light and a focus. The painter has 3,200 to 4,800. A painter that puts the points of a lit shape in a
+ * list has 7,500 or more. */
+const MOST_WITH_EFFECTS = 6000;
+/** The pictures of a measured play, at equal steps of the chapter. They are few, because the sampler records each object. */
+const MEASURED = 40;
 
 const bytesOf = ({ selfSize, children }: HeapProfiler.SamplingHeapProfileNode): number =>
   children.reduce((bytes, child) => bytes + bytesOf(child), selfSize);
@@ -143,19 +144,20 @@ test.each([
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake: the painter gives it back to the context
       const tools = { newPath: () => new Counter() as unknown as Path2D, pick: module.pick.bind(module) };
       const paintStage = stagePainter((3840 * 2160) / strips, tools, hidden);
-      const play = (): void => {
-        for (let k = 0; k < FRAMES; k++) {
-          const seconds = (info.seconds * k) / FRAMES;
+      const play = (pictures: number): void => {
+        for (let k = 0; k < pictures; k++) {
+          const seconds = (info.seconds * k) / pictures;
           paintStage(context, sampler.frame(seconds, seconds, "world"), scene, fit);
         }
       };
-      // V8 compiles the painter in the first plays, and then the painter makes fewer objects.
-      for (let k = 0; k < 20; k++) play();
       const plays: number[] = [];
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 3; k++) {
+        // V8 compiles the painter while it plays, and the painter then makes fewer objects. The start of the sampler can
+        // stop the compiled code.
+        play(4000);
         await using sampling = await heapSampling();
-        play();
-        plays.push((await sampling.bytes()) / FRAMES);
+        play(MEASURED);
+        plays.push((await sampling.bytes()) / MEASURED);
       }
       expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
     }
