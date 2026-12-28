@@ -277,7 +277,7 @@ async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
     let why = "error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one.\nfix: ask for a new URL, then run the command again\n";
     let site = place("other");
     let video = place("a.mp4");
-    for args in [&["build", &*site, "--prebuilt"][..], &["export", &*video]] {
+    for args in [&["build", &*site, "--prebuilt"][..], &["export", &*video, "--video", "one"]] {
         let (passed, said) = second.runs(args, &url).await;
         assert!(!passed && said.contains(why), "{said}");
         assert!(!said.contains(url.rsplit('/').next().unwrap()), "{said}");
