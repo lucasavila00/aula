@@ -656,6 +656,7 @@ fn made(
         _ => Reader::Nobody,
     });
     if command.name == CommandName::BuildCloud {
+        state.hosted.for_server = true;
         let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
         match Out::new(state, &out, folder) {
             Ok(out) => cloud = Some(out),

@@ -512,6 +512,8 @@ docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
 
 ## Update to a new version
 
+Update the install first, then the projects: an install does not have the files of a version that is newer than it.
+
 1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
 3. Compare your settings file with [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.

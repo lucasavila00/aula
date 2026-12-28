@@ -93,18 +93,24 @@ const isShared = (path: string): boolean => path.startsWith("shared/");
 /** The modules that `aula.json` gives `video`. */
 const listedOf = ({ theme, thumbnail, chapters }: Video) => [thumbnail, ...(theme == null ? [] : [theme]), ...chapters];
 
-/** The video that has the module `path`: the one that lists it, or the one with the nearest folder around it. The folder
- * of a video is that of its thumbnail. */
+/** The folder of `video`: the one with the name of its id. It can be in another folder, such as that of a playlist: a module
+ * of the video that is in it gives its place. */
+function videoFolder(video: Video): string {
+  const { id } = video;
+  for (const { path } of listedOf(video)) {
+    const at = `/${path}`.lastIndexOf(`/${id}/`);
+    if (at >= 0) return path.slice(0, at + id.length);
+  }
+  return id;
+}
+
+/** The video that has the module `path`: the one that lists it, or the one with the nearest folder around it. */
 function videoOf(videos: readonly Video[], path: string): Video | null | undefined {
   const own = videos.find((video) => listedOf(video).some((one) => one.path === path));
   if (own != null) return own;
-  const depth = (video: Video): number => folderOf(video.thumbnail.path)?.length ?? 0;
   return videos
-    .filter(({ thumbnail }) => {
-      const folder = folderOf(thumbnail.path);
-      return folder != null && path.startsWith(`${folder}/`);
-    })
-    .toSorted((a, b) => depth(b) - depth(a))[0];
+    .filter((video) => path.startsWith(`${videoFolder(video)}/`))
+    .toSorted((a, b) => videoFolder(b).length - videoFolder(a).length)[0];
 }
 
 /** `project-layout`: a module is not at its place. */
@@ -114,21 +120,12 @@ export const projectLayout: Rule<NoOptions> = {
   create: () => ({
     project({ themes, modules, videos }, report) {
       for (const video of videos) {
-        const { id, thumbnail } = video;
-        const folder = folderOf(thumbnail.path);
-        if (!`/${folder ?? ""}`.endsWith(`/${id}`)) {
-          report({
-            message: `video ${id}: the thumbnail ${thumbnail.path} is not in the folder ${id}/`,
-            hint: `move the modules of the video into ${id}/, and correct their paths in aula.json`,
-            at: thumbnail.place,
-          });
-          continue;
-        }
+        const folder = videoFolder(video);
         for (const { path, place } of listedOf(video)) {
           if (folderOf(path) === folder) continue;
           report({
-            message: `video ${id}: the module ${path} is not directly in ${folder ?? ""}/`,
-            hint: `move the module into ${folder ?? ""}/, and correct its path in aula.json`,
+            message: `video ${video.id}: the module ${path} is not directly in ${folder}/`,
+            hint: `move the module into ${folder}/, and correct its path in aula.json`,
             at: place,
           });
         }
@@ -156,9 +153,8 @@ export const projectImport: Rule<NoOptions> = {
         const isTheme = themes.includes(from);
         const video = isTheme ? undefined : videoOf(videos, from);
         if (video != null) {
-          const folder = folderOf(video.thumbnail.path);
-          if (folder == null ? !to.includes("/") : to.startsWith(`${folder}/`)) continue;
-          const own = folder == null ? "its video folder" : `${folder}/`;
+          const own = `${videoFolder(video)}/`;
+          if (to.startsWith(own)) continue;
           report({
             message: `video ${video.id}: the module ${from} imports ${to}, outside ${own} and shared/`,
             hint: `import only files of ${own}, shared/ and packages`,
