@@ -1,4 +1,5 @@
-//! The fade at the end of a chapter hides world space and leaves the objects in screen space.
+//! The layers of a frame: the fade at the end of a chapter and a clip hide the world, and not the
+//! objects in screen space.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -6,7 +7,7 @@ use std::rc::Rc;
 use aula_mobject::Color;
 use aula_mobject::anim::fade_in;
 use aula_mobject::shapes::rectangle;
-use aula_render::Player;
+use aula_render::{Behind, ClipPicture, Player};
 use aula_scene::{Recorder, Recording};
 use aula_stage::narration::{Cue, Word};
 use aula_stage::{Chapter, Header, Narration, Options};
@@ -73,4 +74,60 @@ fn the_fade_at_the_end_hides_the_world_and_not_a_logo() {
     assert_eq!([569, 584, 599].map(|k| reds(&mut fades, k)), [[255, 255], [255, 127], [255, 0]]);
     // The last chapter of a video keeps its picture.
     assert_eq!(reds(&mut chapter(2), 599), [255, 255]);
+}
+
+/// The colour of the pixel (`x`, `y`) of `pixels`, 854 pixels wide.
+fn pixel(pixels: &[u8], x: usize, y: usize) -> [u8; 4] {
+    let at = (y * 854 + x) * 4;
+    pixels[at..at + 4].try_into().unwrap()
+}
+
+/// A PNG file of one blue, 16 by 9.
+fn blue() -> Vec<u8> {
+    let mut pixmap = vello_cpu::Pixmap::new(16, 9);
+    for pixel in pixmap.data_as_u8_slice_mut().as_chunks_mut::<4>().0 {
+        *pixel = [0, 0, 200, 255];
+    }
+    aula_render::png(pixmap)
+}
+
+#[test]
+fn a_clip_takes_the_place_of_the_world_and_a_logo_stays_over_it() {
+    let mut player = chapter(2);
+    // The logo, the box of the world, the side of the picture, and the notice band.
+    let places = [(127, 240), (427, 240), (2, 240), (427, 470)];
+    let (white, black, box_) = ([255; 4], [0, 0, 0, 255], [255, 0, 0, 255]);
+
+    let world = player.still(500, false, None).unwrap();
+    let world = world.data_as_u8_slice();
+    assert_eq!(places.map(|(x, y)| pixel(world, x, y)), [white, box_, black, black]);
+
+    // The picture is 811 by 456 pixels, above the band: the sides have the background.
+    let still = player.still(500, false, Some(&ClipPicture::Picture(&blue()))).unwrap();
+    let still = still.data_as_u8_slice();
+    assert_eq!(places.map(|(x, y)| pixel(still, x, y)), [white, [0, 0, 200, 255], black, black]);
+
+    let card = ClipPicture::Card(&["a test pattern", "clips/demo.mp4"]);
+    let card = player.still(500, false, Some(&card)).unwrap();
+    let card = card.data_as_u8_slice();
+    assert_eq!(pixel(card, 127, 240), white);
+    let red = card.as_chunks::<4>().0.iter().filter(|p| p[0] > 200 && p[1] < 50).count();
+    assert_eq!(red, 0, "the box of the world does not show");
+    let lit = card.as_chunks::<4>().0.iter().filter(|p| p[0] > 200).count();
+    assert!(lit > 122 * 61 + 500, "the text has pixels: {lit}");
+
+    // The export gives ffmpeg a frame that is transparent where the clip shows.
+    let frame = player.rgba(500, 854, 480, None, Behind::Clip);
+    let none = [0; 4];
+    assert_eq!(places.map(|(x, y)| pixel(frame, x, y)), [white, none, none, none]);
+    // The edge of the logo has a part of its alpha, and all of its colour.
+    let edges = frame.as_chunks::<4>().0.iter().filter(|p| ![0, 255].contains(&p[3]));
+    assert!(edges.clone().count() > 0);
+    assert!(edges.clone().all(|p| p[..3] == [255; 3]), "{:?}", edges.collect::<Vec<_>>());
+}
+
+#[test]
+fn a_file_that_is_no_picture_is_an_error() {
+    let clip = ClipPicture::Picture(b"not a picture");
+    assert!(chapter(2).still(500, false, Some(&clip)).is_err());
 }

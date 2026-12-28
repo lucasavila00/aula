@@ -40,7 +40,7 @@ test("a worker that needs more than one refresh for each picture gets every seco
       while (paints[0] != null && paints[0].ends <= refresh) paints.shift()?.done();
       for (let k = 0; k < 10; k++) await Promise.resolve();
       client.ahead(refresh * 8);
-      client.show({ kind: "show", index: 0, seconds: refresh, ambientSeconds: refresh });
+      client.show({ kind: "show", index: 0, seconds: refresh, ambientSeconds: refresh, behind: "world" });
     }
     return asked.slice(from + 1).map((at, i) => at - (asked[from + i] ?? 0));
   };
@@ -77,7 +77,7 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
       for (let k = 0; k < late; k++) {
         time += interval;
         delays.push(client.ahead(time));
-        if (k === 0) client.show({ kind: "show", index: 0, seconds: time, ambientSeconds: time });
+        if (k === 0) client.show({ kind: "show", index: 0, seconds: time, ambientSeconds: time, behind: "world" });
       }
       done?.();
       for (let k = 0; k < 10; k++) await Promise.resolve();
@@ -134,7 +134,7 @@ test("a browser that needs two refreshes to show each picture is never far behin
     }
     for (let k = 0; k < 10; k++) await Promise.resolve();
     client.ahead(refresh * 8);
-    client.show({ kind: "show", index: 0, seconds: refresh, ambientSeconds: refresh });
+    client.show({ kind: "show", index: 0, seconds: refresh, ambientSeconds: refresh, behind: "world" });
   }
   expect(most).toBeLessThan(10);
   const steps = asked.slice(1).map((at, i) => at - (asked[i] ?? 0));
@@ -176,7 +176,7 @@ function computer(hz: number, work: number, pixels: number, side: number) {
         for (let k = 0; k < 10; k++) await Promise.resolve();
         client.ahead(time);
         const frame = { time, pictures: client.pictures(), plays: true, works: false, chapter: 1, ...changes };
-        if (frame.plays) client.show({ kind: "show", index: 0, seconds: time, ambientSeconds: time });
+        if (frame.plays) client.show({ kind: "show", index: 0, seconds: time, ambientSeconds: time, behind: "world" });
         auto.frame(frame);
         if (auto.share() === shares.at(-1)) continue;
         shares.push(auto.share());

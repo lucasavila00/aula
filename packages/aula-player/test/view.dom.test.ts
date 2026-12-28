@@ -459,7 +459,7 @@ const aClip = (changes: Partial<Clip>): Clip => ({
 
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
 
-test("a clip stops above the notice band (#1319), with or without a notice: its picture is in a box of 95% of the height of the picture", () => {
+test("a clip stops above the notice band (#1319), with or without a notice: its box has the size of the picture, and 5% of it is below the clip", () => {
   for (const notice of [null, "Confidential — do not share"]) {
     page.notice(notice);
     page.clipUrls(() => clipUrl("blob:clip"));
@@ -467,7 +467,7 @@ test("a clip stops above the notice band (#1319), with or without a notice: its 
     page.embed(aClip({}));
     const box = page.stage.querySelector(".embed")?.firstElementChild;
     expect(box?.tagName).toBe("DIV");
-    expect(box?.getAttribute("style")).toContain("* 0.95)");
+    expect(box?.getAttribute("style")).toMatch(/padding-bottom: ?calc\(.* \* 0\.05\)/);
     expect(box?.firstElementChild?.tagName).toBe("VIDEO");
   }
   page.embed(null);
@@ -559,7 +559,13 @@ test("the clips of a chapter load with it, hidden; the one of the position shows
   expect(hidden()).toEqual([true, false]);
   page.embed(aClip({}));
   expect(hidden()).toEqual([false, true]);
+  // They are below the canvas. At its end a clip stays there: the next picture of the canvas covers it.
+  expect([...page.stage.children].slice(0, 3)).toEqual([...clips, page.canvas]);
   page.embed(null);
+  expect(hidden()).toEqual([false, true]);
+  // No chapter shows, so no picture covers it.
+  page.show(1, 0, 0, "world");
+  page.show(null, 0, 0, "world");
   expect(hidden()).toEqual([true, true]);
   page.remove(1);
   expect(page.stage.querySelector(".embed")).toBeNull();

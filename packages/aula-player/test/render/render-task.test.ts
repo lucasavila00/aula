@@ -145,7 +145,7 @@ test("the next bitmaps are those of the chapter that shows, then of the chapters
   await using _run = await videoRun(await pageEngine());
   const worker = await paintWorker({ 1: photo, 2: photo, 3: photo, 4: photo }, 1280, 720);
   for (const [index, id] of [1, 2, 3, 4].entries()) await worker.add(index, id);
-  await worker.send({ kind: "show", index: 2, seconds: 0, ambientSeconds: 0 }, "show");
+  await worker.send({ kind: "show", index: 2, seconds: 0, ambientSeconds: 0, behind: "world" }, "show");
   for (let i = 0; i < 4; i++) await worker.answer();
   expect(worker.told.slice(1)).toEqual([
     'add {"index":0,"id":1}',

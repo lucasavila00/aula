@@ -6,7 +6,7 @@ use std::process::Command;
 
 use aula_check::export::{ExportCaption, ExportChapter, VideoFormat};
 use aula_check::sheets::{Sheet, Tile, TileEmbed};
-use aula_render::{Player, embed_still, png, sheet};
+use aula_render::{Behind, ClipPicture, Player, png, sheet};
 
 use crate::Files;
 use crate::ffmpeg::{Ran, Stop};
@@ -83,12 +83,17 @@ pub fn pictures(
     let mut drawn = Vec::with_capacity(tiles.len());
     for Tile { name, frame, embed } in tiles {
         stop()?;
-        let mut picture = scene.still(*frame, pictures.guides);
-        if let Some(TileEmbed { picture: file, lines }) = embed {
-            let file = file.as_ref().map(|file| file_of(file)).transpose()?;
-            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-            picture = embed_still(&picture, file.as_deref(), &lines)?;
-        }
+        let picture = match embed {
+            None => scene.still(*frame, pictures.guides, None)?,
+            Some(TileEmbed::Picture(file)) => {
+                let clip = ClipPicture::Picture(&file_of(file)?);
+                scene.still(*frame, pictures.guides, Some(&clip))?
+            }
+            Some(TileEmbed::Card(lines)) => {
+                let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+                scene.still(*frame, pictures.guides, Some(&ClipPicture::Card(&lines)))?
+            }
+        };
         drawn.push((name, picture));
     }
 
@@ -137,7 +142,7 @@ pub fn clip_memory(VideoFormat { width, height, .. }: VideoFormat, clips: usize)
 /// The memory of the decoder of a clip of 3840 × 2160 pixels. ffmpeg opens all the clips of a chapter at its start.
 const CLIP_MEMORY: u64 = 140 << 20;
 
-/// Draws the frames of `chapter`, each with its caption over it, at `width` × `height` pixels. `encoder` encodes them to the
+/// Draws the frames of `chapter`, each with its caption over it and transparent where a clip shows, at `width` × `height` pixels. `encoder` encodes them to the
 /// video: how it ended. `None` when it is not on the PATH. It calls `drew` after each frame, with the number of the frames.
 pub fn clip(
     scene: &Scene,
@@ -156,7 +161,12 @@ pub fn clip(
                     chapter.captions.iter().find(|caption| (caption.from..caption.to).contains(&k));
                 let over =
                     over.map(|ExportCaption { commands, geometry, .. }| (&**commands, &**geometry));
-                let picture = scene.rgba(*frame, width, height, over);
+                let in_clip = chapter
+                    .clips
+                    .iter()
+                    .any(|clip| (clip.from as usize..clip.to as usize).contains(&k));
+                let behind = if in_clip { Behind::Clip } else { Behind::World };
+                let picture = scene.rgba(*frame, width, height, over, behind);
                 match stdin.write_all(picture) {
                     // ffmpeg stopped: its exit code and its message say why.
                     Err(error) if error.kind() == ErrorKind::BrokenPipe => break,

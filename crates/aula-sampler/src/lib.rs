@@ -88,7 +88,7 @@ use std::cell::RefCell;
 
 use aula_caption::Commands;
 use aula_contract::{CaptionColors, CaptionSize};
-use aula_scene::Sampler;
+use aula_scene::{Behind, Sampler};
 use aula_stage::music::{Ducks, Mix};
 use aula_stage::saved::{CLOCK, Piece, SavedVideo};
 use aula_stage::spoken::Sentence;
@@ -288,10 +288,11 @@ pub extern "C" fn picture_hash_ptr(handle: u32, i: u32) -> u32 {
 }
 
 /// Samples the scene `handle` at `seconds`, with the ambient motion at its second `ambient_seconds` (issue
-/// #1247): the number of words of its commands.
+/// #1247): the number of words of its commands. With `clip` = 1 a clip shows behind it ([`Behind::Clip`]).
 #[unsafe(no_mangle)]
-pub extern "C" fn frame(handle: u32, seconds: f64, ambient_seconds: f64) -> u32 {
-    sampler(handle, |s| s.frame(seconds, ambient_seconds).commands.len() as u32)
+pub extern "C" fn frame(handle: u32, seconds: f64, ambient_seconds: f64, clip: u32) -> u32 {
+    let behind = if clip == 1 { Behind::Clip } else { Behind::World };
+    sampler(handle, |s| s.frame(seconds, ambient_seconds, behind).commands.len() as u32)
 }
 
 /// Samples the scene `handle` at `seconds`, with the ambient motion at its second
@@ -311,7 +312,7 @@ pub extern "C" fn slide(
         (text != u32::MAX).then(|| sampler(text, |s| s.owned_text_frame(text_seconds)));
     sampler(handle, |s| match &text_frame {
         Some(text) => s.frame_with_text(seconds, ambient_seconds, text).commands.len() as u32,
-        None => s.frame(seconds, ambient_seconds).commands.len() as u32,
+        None => s.frame(seconds, ambient_seconds, Behind::World).commands.len() as u32,
     })
 }
 
@@ -704,9 +705,9 @@ mod tests {
         });
         let handle = load();
         assert!(handle >= 0);
-        let words = frame(handle as u32, 1.5 / FPS, 1.5 / FPS);
+        let words = frame(handle as u32, 1.5 / FPS, 1.5 / FPS, 0);
         let mut direct = Sampler::new(bytes).unwrap();
-        assert_eq!(direct.frame(1.5 / FPS, 1.5 / FPS).commands.len() as u32, words);
+        assert_eq!(direct.frame(1.5 / FPS, 1.5 / FPS, Behind::World).commands.len() as u32, words);
         let same = sampler(handle as u32, |s| s.last().commands == direct.last().commands);
         assert!(same);
         release(handle as u32);

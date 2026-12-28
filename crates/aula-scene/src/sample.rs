@@ -72,7 +72,7 @@ use aula_mobject::rate::{Named, smooth, table_at};
 use aula_stage::chapter::FPS;
 
 use crate::binary::{LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, kind, window};
-use crate::layers::{Shown, World};
+use crate::layers::{Screen, Shown, World};
 use crate::scene::{RATE_LOOP, RATE_TABLE, Space, View};
 
 /// The ops of the commands.
@@ -95,6 +95,8 @@ pub mod op {
     pub const FOCUS: u32 = 8;
     /// Mix a colour over what is drawn, outside the mask.
     pub const LIGHT: u32 = 7;
+    /// Make the frame transparent: a clip shows behind it.
+    pub const EMPTY: u32 = 9;
 
     /// The words of a `CLEAR` command, the op word included.
     pub const CLEAR_WORDS: u32 = 4;
@@ -114,9 +116,11 @@ pub mod op {
     pub const CLIP_WORDS: u32 = 9;
     /// The words of an `UNCLIP` command: the op word.
     pub const UNCLIP_WORDS: u32 = 1;
+    /// The words of an `EMPTY` command: the op word.
+    pub const EMPTY_WORDS: u32 = 1;
 
-    /// The words of a command `op` that is not `CLEAR`, and the place of its transform in them; none for
-    /// `CLEAR` and for a word that is no op.
+    /// The words of a command `op` that is not the first of a frame, and the place of its transform in
+    /// them; none for `CLEAR`, for `EMPTY` and for a word that is no op.
     pub fn layout(op: u32) -> Option<(usize, Option<usize>)> {
         let (words, transform) = match op {
             FILL => (FILL_WORDS, Some(3)),
@@ -168,6 +172,16 @@ struct Round {
     place: Affine,
     opacity: f64,
     done: f64,
+}
+
+/// What screen space is over in a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behind {
+    /// The world of the chapter.
+    World,
+    /// The picture of a clip (`embed`), which the painter puts there: the frame starts with
+    /// [`op::EMPTY`], and has only screen space.
+    Clip,
 }
 
 /// The command buffer of one frame.
@@ -381,16 +395,16 @@ impl Sampler {
     /// The commands of the picture at `seconds`, with the ambient motion at its second `ambient_seconds` (issue
     /// #1247). The export and the player at 1× give `seconds`; the player at speed `s`
     /// gives `seconds / s`, so the ambient motion moves at its 1× pace in real time. A time before the scene
-    /// is its start, and a time after it is its end.
-    pub fn frame(&mut self, seconds: f64, ambient_seconds: f64) -> Frame<'_> {
-        self.sample(seconds, ambient_seconds)
+    /// is its start, and a time after it is its end. `behind` is what screen space is over.
+    pub fn frame(&mut self, seconds: f64, ambient_seconds: f64, behind: Behind) -> Frame<'_> {
+        self.sample(seconds, ambient_seconds, behind)
     }
 
     /// An owned copy of the frame at `seconds` of a text scene, with the words of its scene: the frame a
     /// slide paints over its picture ([`Sampler::frame_with_text`]). The ambient motion is the
     /// identity (the picture's sampler gives the ambient motion, at a depth).
     pub fn owned_text_frame(&mut self, seconds: f64) -> OwnedFrame {
-        let frame = self.sample(seconds, 0.0);
+        let frame = self.sample(seconds, 0.0, Behind::World);
         let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let words = (0..scene.words() as u32).map(|i| scene.word(i)).collect();
@@ -421,7 +435,7 @@ impl Sampler {
                 (f64::from(scene.width()), f64::from(scene.height())),
             )
         };
-        self.sample(seconds, ambient_seconds);
+        self.sample(seconds, ambient_seconds, Behind::World);
         if !(text.commands.len() <= 4 || text.words.is_empty()) {
             let (w, h) = size;
             let close = {
@@ -506,7 +520,7 @@ impl Sampler {
     }
 
     /// The commands of the picture at `seconds`.
-    fn sample(&mut self, seconds: f64, ambient_seconds: f64) -> Frame<'_> {
+    fn sample(&mut self, seconds: f64, ambient_seconds: f64, behind: Behind) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let t = moment(&scene, seconds);
         self.stamp = self.stamp.wrapping_add(1);
@@ -523,11 +537,6 @@ impl Sampler {
         out.commands.clear();
         out.loops.clear();
         out.geometry.clear();
-        // The ambient motion is on the screen, after the camera frame: it moves the screen by the same
-        // pixels at each size of the frame.
-        let ambient = ambient_motion_at(&scene, moment(&scene, ambient_seconds));
-        let frame = camera_frame_at(&scene, t, &mut out.clocks);
-        let view = frame.map_or(ambient, |frame| compose(ambient, frame));
         let now = t + NEAR;
         // A layer is in one node of the path of the second of `now`: the lists of the nodes have no
         // layer in common, and together they are in the drawing order once sorted.
@@ -540,13 +549,25 @@ impl Sampler {
             let layer = scene.layer(id as usize);
             now >= layer.start && now < layer.stop && layer.flags & LOOP == 0
         });
-        let mut world = World::new(out, Shown { scene, t, ids: &self.layers }, view);
-        world.objects();
-        world.effect(CameraEffect::Focus);
-        world.effect(CameraEffect::Light);
-        world.zoomed_display();
-        world.end_fade();
-        world.screen().objects();
+        let shown = Shown { scene, t, ids: &self.layers };
+        let screen = match behind {
+            Behind::Clip => Screen::over_clip(out, shown),
+            Behind::World => {
+                // The ambient motion is on the screen, after the camera frame: it moves the screen by
+                // the same pixels at each size of the frame.
+                let ambient = ambient_motion_at(&scene, moment(&scene, ambient_seconds));
+                let frame = camera_frame_at(&scene, t, &mut out.clocks);
+                let view = frame.map_or(ambient, |frame| compose(ambient, frame));
+                let mut world = World::new(out, shown, view);
+                world.objects();
+                world.effect(CameraEffect::Focus);
+                world.effect(CameraEffect::Light);
+                world.zoomed_display();
+                world.end_fade();
+                world.screen()
+            }
+        };
+        screen.objects();
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
 
@@ -1515,7 +1536,7 @@ mod tests {
         r.frame(std::slice::from_ref(&rect));
         let mut s = sampler(&r);
         assert_eq!(s.scene().seconds(), at(4));
-        let at = |s: &mut Sampler, k| fills(s.frame(at(k), at(k)));
+        let at = |s: &mut Sampler, k| fills(s.frame(at(k), at(k), Behind::World));
         let (first, last) = (at(&mut s, 0), at(&mut s, 3));
         assert_eq!(first.len(), 1);
         assert_eq!(first[0].color, [1.0, 0.0, 0.0, 1.0]);
@@ -1541,7 +1562,8 @@ mod tests {
         r.frame(stage.mobjects());
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
-        let top = |s: &mut Sampler, k| fills(s.frame(at(k), at(k))).last().unwrap().color;
+        let top =
+            |s: &mut Sampler, k| fills(s.frame(at(k), at(k), Behind::World)).last().unwrap().color;
         assert_eq!(top(&mut s, 1), [0.0, 0.0, 1.0, 1.0], "blue is on top before");
         assert_eq!(top(&mut s, 2), [1.0, 0.0, 0.0, 1.0], "red is on top after");
     }
@@ -1565,7 +1587,8 @@ mod tests {
         anim.0.finish(&mut stage);
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
-        let ids: Vec<u32> = (0..10).map(|k| fills(s.frame(at(k), at(k)))[0].path[0]).collect();
+        let ids: Vec<u32> =
+            (0..10).map(|k| fills(s.frame(at(k), at(k), Behind::World))[0].path[0]).collect();
         // The first and the last look are keys of the scene; the morph changes the path.
         assert_ne!(ids[0], 0);
         assert_ne!(ids[0], ids[9]);
@@ -1734,7 +1757,7 @@ mod tests {
         let mut s = sampler(&recording);
         let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
         let top = h * (1.0 - SLIDE_BAND_SHARE);
-        let plain = commands(s.frame(at(0), at(0)));
+        let plain = commands(s.frame(at(0), at(0), Behind::World));
         let mut text_recording = Recording::default();
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
@@ -1803,16 +1826,17 @@ mod tests {
         ]);
         let mut s = sampler(&recording.borrow());
         for n in [10u32, 25, 40, 55] {
-            let at_1x = fills(s.frame(at(n), at(n)));
-            let at_2x = fills(s.frame(at(2 * n), at(n)));
+            let at_1x = fills(s.frame(at(n), at(n), Behind::World));
+            let at_2x = fills(s.frame(at(2 * n), at(n), Behind::World));
             assert_eq!(at_2x, at_1x, "{n}");
-            assert_ne!(fills(s.frame(at(2 * n), at(2 * n))), at_1x, "{n}");
+            assert_ne!(fills(s.frame(at(2 * n), at(2 * n), Behind::World)), at_1x, "{n}");
         }
         // An ambient motion between two frames (speed 1.5) is on the curve between them.
-        let between = fills(s.frame(at(30), (20.0 + 1.0 / 3.0) / FPS))[0].transform[0];
+        let between =
+            fills(s.frame(at(30), (20.0 + 1.0 / 3.0) / FPS, Behind::World))[0].transform[0];
         let (a, b) = (
-            fills(s.frame(at(20), at(20)))[0].transform[0],
-            fills(s.frame(at(21), at(21)))[0].transform[0],
+            fills(s.frame(at(20), at(20), Behind::World))[0].transform[0],
+            fills(s.frame(at(21), at(21), Behind::World))[0].transform[0],
         );
         assert!(a < between && between < b);
     }
@@ -1883,7 +1907,7 @@ mod tests {
             let scene = s.scene();
             (0..scene.words() as u32).map(|i| scene.word(i)).collect()
         };
-        let frame = s.frame(at(k), at(k));
+        let frame = s.frame(at(k), at(k), Behind::World);
         let (c, geometry) = (frame.commands, frame.geometry);
         let mut out = vec![];
         let mut i = 4;
@@ -2437,7 +2461,7 @@ mod tests {
         assert_eq!((scene.layers[0].start, scene.layers[0].stop), (at(1), at(2)));
         (scene.seconds, scene.layers[0].start, scene.layers[0].stop) = (3.0, 1.2345, 2.0);
         let mut s = Sampler::new(scene.to_bytes()).unwrap();
-        let mut shows = |t: f64| !fills(s.frame(t, t)).is_empty();
+        let mut shows = |t: f64| !fills(s.frame(t, t, Behind::World)).is_empty();
         let error = 1e-12;
         for (t, shown) in
             [(0.5, false), (1.2344, false), (1.2345, true), (1.9999, true), (2.0, false)]
@@ -2494,7 +2518,7 @@ mod tests {
         let mut s = Sampler::new(scene.to_bytes()).unwrap();
         let frames = frames(&s);
         let names = |s: &mut Sampler, k: u32| -> Vec<u32> {
-            fills(s.frame(at(k), at(k)))
+            fills(s.frame(at(k), at(k), Behind::World))
                 .iter()
                 .map(|c| (c.color[0] * layers as f32).round() as u32)
                 .collect()

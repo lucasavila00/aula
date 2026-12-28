@@ -226,8 +226,14 @@ interface GeneratedConstants {
   white: string;
   black: string;
   fps: number;
-  ops: Record<"clear" | "fill" | "stroke" | "picture" | "clip" | "unclip" | "area" | "focus" | "light", number>;
-  opWords: Record<"clear" | "fill" | "stroke" | "picture" | "clip" | "unclip" | "area" | "focus" | "light", number>;
+  ops: Record<
+    "clear" | "fill" | "stroke" | "picture" | "clip" | "unclip" | "area" | "focus" | "light" | "empty",
+    number
+  >;
+  opWords: Record<
+    "clear" | "fill" | "stroke" | "picture" | "clip" | "unclip" | "area" | "focus" | "light" | "empty",
+    number
+  >;
   kinds: {
     hold: number;
     transform: number;
@@ -294,6 +300,7 @@ function constantsSource(c: GeneratedConstants): string {
       ["LIGHT", c.ops.light],
       ["CLIP", c.ops.clip],
       ["UNCLIP", c.ops.unclip],
+      ["EMPTY", c.ops.empty],
     ]),
     objectText("OP_WORDS", [
       ["CLEAR", c.opWords.clear],
@@ -305,6 +312,7 @@ function constantsSource(c: GeneratedConstants): string {
       ["LIGHT", c.opWords.light],
       ["CLIP", c.opWords.clip],
       ["UNCLIP", c.opWords.unclip],
+      ["EMPTY", c.opWords.empty],
     ]),
     objectText("KIND", [
       ["HOLD", c.kinds.hold],

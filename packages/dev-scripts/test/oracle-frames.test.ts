@@ -66,7 +66,7 @@ class Flat {
 
 /** Frame `k` of `sampler`, in `out`. */
 function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
-  const f = sampler.frame(k / FPS, k / FPS);
+  const f = sampler.frame(k / FPS, k / FPS, "world");
   const [w, fl] = [f.words, f.floats];
   let form = out.form;
   let values = out.values;

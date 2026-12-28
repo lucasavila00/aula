@@ -3,7 +3,7 @@
 // (aula-engine) and paints it on the canvas of the stage, which it controls. Both
 // sides are aula's code, in the same run: the messages are read as their types.
 
-import type { CaptionColors, CaptionSize, SceneFile } from "aula-engine";
+import type { Behind, CaptionColors, CaptionSize, SceneFile } from "aula-engine";
 
 import type { Resolution } from "../settings.ts";
 
@@ -60,8 +60,9 @@ export type ToRender =
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
   /** Shows chapter `index` at its second `seconds`, with the ambient motion at its second `ambientSeconds`
-   * (#1247: `seconds / speed`), or no picture (null). The worker paints that exact time. */
-  | { kind: "show"; index: number | null | undefined; seconds: number; ambientSeconds: number }
+   * (#1247: `seconds / speed`), or no picture (null). The worker paints that exact time. With `behind` "clip" the page
+   * shows a clip below the canvas. */
+  | { kind: "show"; index: number | null | undefined; seconds: number; ambientSeconds: number; behind: Behind }
   /** Every chapter is gone. */
   | { kind: "clear" };
 

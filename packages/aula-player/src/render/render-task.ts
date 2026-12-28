@@ -51,6 +51,9 @@ import { screenGate, type ScreenCapability } from "./screen-gate.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
+/** No picture. */
+const NOTHING = { index: null, seconds: 0, ambientSeconds: 0, behind: "world" } as const;
+
 /** What the render task uses. */
 type TaskIo = AssetsCapability | BitmapsCapability | ClockCapability | RunStorageCapability | ScreenCapability;
 
@@ -119,15 +122,8 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   let stage = { width: 0, height: 0 };
   /** What shows now (a chapter, its second and the second of its ambient motion), and what was painted last
    * (so a picture is not painted two times). */
-  let wanted: { index: number | null | undefined; seconds: number; ambientSeconds: number } = {
-    index: null,
-    seconds: 0,
-    ambientSeconds: 0,
-  };
-  let painted:
-    | { index: number | null | undefined; seconds: number; ambientSeconds: number; chapter: Loaded | null | undefined }
-    | null
-    | undefined = null;
+  let wanted: Omit<Extract<ToRender, { kind: "show" }>, "kind"> = NOTHING;
+  let painted: (typeof wanted & { chapter: Loaded | null | undefined }) | null | undefined = null;
   /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
    * (`pnpm bench:fps`, as `aulaPaintTimes`, which the worker's entry gives). */
   const times = once(capabilities, PAINT_TIMES, (): number[] => []);
@@ -147,15 +143,16 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   function draw(tools: Tools<Path2D, Image>): void {
     if (!context || !canvas) return;
     const chapter = wanted.index == null ? null : chapters.get(wanted.index);
-    const { seconds, ambientSeconds } = wanted;
+    const { seconds, ambientSeconds, behind } = wanted;
     if (
       painted &&
       painted.chapter === chapter &&
       painted.seconds === seconds &&
-      painted.ambientSeconds === ambientSeconds
+      painted.ambientSeconds === ambientSeconds &&
+      painted.behind === behind
     )
       return;
-    painted = { index: wanted.index, seconds, ambientSeconds, chapter };
+    painted = { ...wanted, chapter };
     if (!chapter) {
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
@@ -164,7 +161,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     const start = capabilities.clock.now();
     const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
     paintStage ??= stagePainter(LIMITS.surfacePixels, tools, hiddenCanvas);
-    paintStage(context, chapter.sampler.frame(seconds, ambientSeconds), chapter, fit);
+    paintStage(context, chapter.sampler.frame(seconds, ambientSeconds, behind), chapter, fit);
     if (times.length >= 100_000) times.splice(0, 50_000);
     times.push(capabilities.clock.now() - start);
   }
@@ -336,12 +333,12 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
       case "show":
         // The page asks for one picture at a time (client.ts): when the worker needs more than one refresh of the
         // screen, the page asks less often, and the picture follows the audio clock.
-        wanted = { index: message.index, seconds: message.seconds, ambientSeconds: message.ambientSeconds };
+        wanted = message;
         draw(tools);
         return null;
       case "clear":
         for (const index of chapters.keys()) drop(index);
-        wanted = { index: null, seconds: 0, ambientSeconds: 0 };
+        wanted = NOTHING;
         break;
     }
     // A change of the canvas or of the chapters: paint the wanted frame again.

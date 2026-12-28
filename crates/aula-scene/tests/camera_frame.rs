@@ -11,7 +11,7 @@ use aula_mobject::shapes::{line, rectangle};
 use aula_mobject::{Color, FRAME_WIDTH, Mob, SCALE};
 use aula_scene::sample::op;
 use aula_scene::scene::{Scene, ViewKind};
-use aula_scene::{Recorder, Recording, Sampler};
+use aula_scene::{Behind, Recorder, Recording, Sampler};
 use aula_stage::Diagnostic;
 use aula_stage::narration::Cue;
 use aula_stage::{Chapter, Header, Narration, Options};
@@ -77,7 +77,7 @@ fn on_screen(
     ambient_seconds: f64,
     colour: &str,
 ) -> ([f64; 2], f64) {
-    let frame = sampler.frame(scene_seconds, ambient_seconds);
+    let frame = sampler.frame(scene_seconds, ambient_seconds, Behind::World);
     let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
     let scene = sampler.scene();
     let colour = Color::hex(colour);

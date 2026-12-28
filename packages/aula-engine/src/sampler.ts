@@ -91,6 +91,10 @@ export interface FrameCommands {
   geometryLength: number;
 }
 
+/** What screen space (a logo, the notice) is over in a frame: the world of the chapter, or the picture of a clip
+ * (`embed`), which the painter puts below the frame. With `clip` the frame is transparent, and has only screen space. */
+export type Behind = "world" | "clip";
+
 /** The number of each size and of the colours of a caption in the sampler. */
 const CAPTION_SIZE: Record<CaptionSize, number> = { small: 0, medium: 1, large: 2 };
 const CAPTION_COLORS: Record<CaptionColors, number> = { "white-on-dark": 0, "yellow-on-dark": 1 };
@@ -252,8 +256,8 @@ export class SceneSampler implements Disposable {
   /** The commands of the picture at exactly `seconds` of the chapter, with the ambient motion at its second
    * `ambientSeconds`: `seconds` at 1×, `seconds / speed` in the player at a speed, so the ambient motion keeps its 1×
    * pace. A time after the end gives the end. */
-  frame(seconds: number, ambientSeconds: number): FrameCommands {
-    return this.#drawn(this.#exports.frame(this.#handle, seconds, ambientSeconds));
+  frame(seconds: number, ambientSeconds: number, behind: Behind): FrameCommands {
+    return this.#drawn(this.#exports.frame(this.#handle, seconds, ambientSeconds, behind === "clip" ? 1 : 0));
   }
 
   /** A slide: like `frame` scaled into the

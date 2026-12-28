@@ -10,7 +10,7 @@ use aula_mobject::shapes::rectangle;
 use aula_mobject::{Color, Mob, SCALE};
 use aula_scene::sample::op;
 use aula_scene::scene::{Scene, ViewKind};
-use aula_scene::{Recorder, Recording, Sampler};
+use aula_scene::{Behind, Recorder, Recording, Sampler};
 use aula_stage::Diagnostic;
 use aula_stage::narration::Cue;
 use aula_stage::{Chapter, Header, Narration, Options};
@@ -74,7 +74,7 @@ struct Fill {
 }
 
 fn fills(sampler: &mut Sampler, seconds: f64, ambient_seconds: f64) -> Vec<Fill> {
-    let frame = sampler.frame(seconds, ambient_seconds);
+    let frame = sampler.frame(seconds, ambient_seconds, Behind::World);
     let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
     let scene = sampler.scene();
     let number = |k: usize| f64::from(f32::from_bits(commands[k]));

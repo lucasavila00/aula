@@ -18,7 +18,8 @@ mod picture;
 mod player;
 mod sheet;
 
-pub use embed::still as embed_still;
+pub use aula_scene::Behind;
+pub use embed::ClipPicture;
 pub use encode::png;
 pub use player::Player;
 pub use sheet::tile as sheet;

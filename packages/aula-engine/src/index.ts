@@ -154,5 +154,5 @@ export type {
 } from "./generated/site.ts";
 export type { ChapterResult, ClipSource, Host, MediaSource, StackFrame } from "./run.ts";
 export type { VideoPiece } from "./saved-video.ts";
-export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
+export type { Behind, FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export type { TexCapability, TexClient } from "./tex.ts";

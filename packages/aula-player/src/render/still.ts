@@ -71,7 +71,7 @@ export async function paintStills<P extends PathLike, I, O>(
       [...new Set(times)].map((at) => {
         const canvas = surface.makeCanvas(STILL_SIZE.width, STILL_SIZE.height);
         // At 1× the ambient motion has the time of the picture, as in the live video at speed 1.
-        paint(canvas.context, sampler.frame(at, at), painted, fit, tools);
+        paint(canvas.context, sampler.frame(at, at, "world"), painted, fit, tools);
         return [at, canvas.picture()] as const;
       }),
     );

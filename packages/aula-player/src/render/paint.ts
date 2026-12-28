@@ -381,6 +381,7 @@ function wordsOf(op: number | null | undefined): number {
   if (op === OP.LIGHT) return OP_WORDS.LIGHT;
   if (op === OP.CLIP) return OP_WORDS.CLIP;
   if (op === OP.UNCLIP) return OP_WORDS.UNCLIP;
+  if (op === OP.EMPTY) return OP_WORDS.EMPTY;
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
@@ -575,6 +576,10 @@ export function paint<P extends PathLike, I>(
       context.fillStyle = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
       context.fillRect(0, 0, fit.width, fit.height);
       i += OP_WORDS.CLEAR;
+    } else if (op === OP.EMPTY) {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, fit.width, fit.height);
+      i += OP_WORDS.EMPTY;
     } else if (op === OP.FILL || op === OP.STROKE) {
       const id = words[i + 1] ?? 0;
       const at = words[i + 2] ?? 0;

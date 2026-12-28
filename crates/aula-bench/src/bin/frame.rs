@@ -22,7 +22,8 @@ fn main() -> Result<(), String> {
         if frame as usize >= player.frames() {
             return Err(format!("the scene has no frame {frame}"));
         }
-        out.write_all(player.rgba(frame, width, height, None)).map_err(|e| e.to_string())?;
+        out.write_all(player.rgba(frame, width, height, None, aula_render::Behind::World))
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
