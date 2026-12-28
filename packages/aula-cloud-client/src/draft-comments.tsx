@@ -2,19 +2,19 @@
 // of the draft has it below the video. The server calls such a comment, with its answers, a thread. What a person writes
 // on a published video is an issue: issues.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Empty, LayerCard } from "@cloudflare/kumo";
-import { ArrowBendUpLeftIcon, ArrowCounterClockwiseIcon, CheckIcon } from "@phosphor-icons/react";
+import { Badge, Button, DropdownMenu, Empty, LayerCard } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import { type MouseEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { ClosedButton, ListHead } from "./closed-issues.tsx";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { CommitRef } from "./git-parts.tsx";
-import { BELOW, ITEM, MessageAction, MessageText } from "./message.tsx";
+import { BELOW, ITEM, MessageText } from "./message.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
-import { AskAgent } from "./prompt-dialog.tsx";
+import { usePromptDialog } from "./prompt-dialog.tsx";
 import { threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 
@@ -31,7 +31,7 @@ const DIALOGS: Record<Writing, { readonly title: string; readonly label: string;
 function useWriting(
   capabilities: Capabilities<CloudInertiaCapability>,
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
-  /** What gets the focus when the button of the dialog is not on the page any more. */
+  /** What gets the focus when the "…" button of the thread is not on the page any more. */
   instead: () => HTMLElement | null | undefined,
 ) {
   const { url } = usePage();
@@ -39,12 +39,12 @@ function useWriting(
   const [open, setOpen] = useState(false);
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly thread: Thread } | null | undefined>(null);
-  const button = useRef<HTMLElement>(null);
+  const button = useRef<HTMLButtonElement | null | undefined>(null);
   const writing = about?.writing ?? "answer";
   const last = about?.thread.messages.at(-1);
   return {
-    ask: (next: Writing, thread: Thread, { currentTarget }: MouseEvent<HTMLElement>): void => {
-      button.current = currentTarget;
+    ask: (next: Writing, thread: Thread, more: HTMLButtonElement | null | undefined): void => {
+      button.current = more;
       setAbout({ writing: next, thread });
       setOpen(true);
     },
@@ -95,6 +95,36 @@ function Did({
   );
 }
 
+/** The "…" menu of a thread. */
+function ThreadMenu({
+  thread,
+  onWrite,
+  onAsk,
+}: {
+  readonly thread: Thread;
+  /** Opens the dialog that writes in the thread. `more` is the "…" button. */
+  readonly onWrite: (writing: Writing, thread: Thread, more: HTMLButtonElement | null | undefined) => void;
+  readonly onAsk: () => void;
+}) {
+  const more = useRef<HTMLButtonElement>(null);
+  const item = (name: string, writing: Writing) => (
+    <DropdownMenu.Item onClick={() => onWrite(writing, thread, more.current)}>{name}</DropdownMenu.Item>
+  );
+  return (
+    <MoreMenu name={`the comment of ${thread.messages[0]?.person ?? ""}`} button={more}>
+      {thread.open ? (
+        <>
+          {item("Answer", "answer")}
+          <DropdownMenu.Item onClick={onAsk}>Ask agent</DropdownMenu.Item>
+          {item("Close", "close")}
+        </>
+      ) : (
+        item("Open again", "open")
+      )}
+    </MoreMenu>
+  );
+}
+
 /** The comments on a draft: the open ones, which stop its publish. A button shows the closed ones, after the others. */
 export function DraftComments({
   capabilities,
@@ -117,6 +147,7 @@ export function DraftComments({
     { org, address, branch },
     () => closedButton.current ?? start.current,
   );
+  const prompt = usePromptDialog(capabilities);
   const [open, closed] = [threads.filter((thread) => thread.open), threads.filter((thread) => !thread.open)];
   const shown = [...open.toReversed(), ...(showsClosed ? closed.toReversed() : [])];
   const row = (thread: Thread) => {
@@ -155,22 +186,12 @@ export function DraftComments({
               </ol>
             )
           }
-          actions={
-            !takesComment || thread.archived ? null : thread.open ? (
-              <>
-                <MessageAction
-                  icon={ArrowBendUpLeftIcon}
-                  name="Answer"
-                  onClick={(event) => ask("answer", thread, event)}
-                />
-                <AskAgent capabilities={capabilities} prompt={threadPrompt({ org, address, branch }, thread)} />
-                <MessageAction icon={CheckIcon} name="Close" onClick={(event) => ask("close", thread, event)} />
-              </>
-            ) : (
-              <MessageAction
-                icon={ArrowCounterClockwiseIcon}
-                name="Open again"
-                onClick={(event) => ask("open", thread, event)}
+          menu={
+            !takesComment || thread.archived ? null : (
+              <ThreadMenu
+                thread={thread}
+                onWrite={ask}
+                onAsk={() => prompt.ask(threadPrompt({ org, address, branch }, thread))}
               />
             )
           }
@@ -204,6 +225,7 @@ export function DraftComments({
       ) : (
         <LayerCard render={<ul />}>{shown.map(row)}</LayerCard>
       )}
+      {prompt.dialog}
       {dialog}
       <NewThreadDialog
         capabilities={capabilities}

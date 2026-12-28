@@ -1,8 +1,6 @@
 // The one look of what a person wrote: an issue on a video, and a message of a thread. The text is first. The
-// person and the day are below it, small and grey. The actions are icons at the end of the row.
-import { Button } from "@cloudflare/kumo";
-import type { Icon } from "@phosphor-icons/react";
-import type { MouseEvent, ReactNode } from "react";
+// person and the day are below it, small and grey. The "…" menu with the actions is at the end of the row.
+import type { ReactNode } from "react";
 
 import { Person } from "./done-by.tsx";
 import type { Message } from "./generated/contract.ts";
@@ -52,18 +50,19 @@ export function Byline({
   );
 }
 
-/** One message: the text, then its quiet line. On a phone the actions are at the end of the quiet line, so the text
+/** One message: the text, then its quiet line. On a phone the menu is at the end of the quiet line, so the text
  * has all the width. */
 export function MessageText({
   text,
   below,
-  actions,
+  menu,
   ...byline
 }: Parameters<typeof Byline>[0] & {
   readonly text: string;
   /** What is under the quiet line. */
   readonly below?: ReactNode | null | undefined;
-  readonly actions?: ReactNode | null | undefined;
+  /** The "…" menu. None when the person can do nothing with the message. */
+  readonly menu?: ReactNode | null | undefined;
 }) {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 upto640:gap-x-1 wrap-anywhere">
@@ -71,34 +70,10 @@ export function MessageText({
       <div className="col-start-1 min-w-0">
         <Byline {...byline} />
       </div>
-      {actions != null && (
-        <div className="col-start-2 row-start-1 -my-1.5 -mr-2 flex self-start upto640:row-start-2 pointer-coarse:-my-2.5 pointer-coarse:-mr-3">
-          {actions}
-        </div>
+      {menu != null && (
+        <div className="col-start-2 row-start-1 -my-2 -mr-2 flex self-start upto640:row-start-2">{menu}</div>
       )}
       {below != null && <div className="col-span-2 mt-1 text-[13px] leading-5 text-kumo-subtle">{below}</div>}
     </div>
-  );
-}
-
-/** A quiet action of a message: an icon, with its name for a screen reader and in a tooltip. */
-export function MessageAction({
-  icon: Glyph,
-  name,
-  onClick,
-}: {
-  readonly icon: Icon;
-  readonly name: string;
-  readonly onClick: (event: MouseEvent<HTMLElement>) => void;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      shape="square"
-      title={name}
-      icon={<Glyph aria-hidden="true" size={16} />}
-      className="size-8 text-kumo-subtle hover:text-kumo-default pointer-coarse:size-10"
-      onClick={onClick}
-    />
   );
 }

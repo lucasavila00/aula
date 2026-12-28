@@ -1,8 +1,7 @@
 // The issues on all the videos of a project: the list of the tab Issues. It has the open or the closed ones. The server
 // gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
-import { Badge, Empty, LayerCard, Tabs } from "@cloudflare/kumo";
-import { CheckIcon } from "@phosphor-icons/react";
+import { Badge, DropdownMenu, Empty, LayerCard, Tabs } from "@cloudflare/kumo";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 
@@ -11,11 +10,12 @@ import { Answer } from "./closed-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import type { IssuesProps, IssueView, ListedIssue } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
-import { ITEM, MessageAction, MessageText } from "./message.tsx";
+import { ITEM, MessageText } from "./message.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { oldParagraph } from "./page-texts.ts";
 import { WHOLE_ROW } from "./part.tsx";
-import { AskAgent } from "./prompt-dialog.tsx";
+import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 
 /** The name of a view and the number of its issues. */
@@ -118,6 +118,7 @@ export function ProjectIssues({
   readonly open: number;
 }) {
   const { close, dialog } = useClosing(capabilities, { org, address }, () => undefined);
+  const prompt = usePromptDialog(capabilities);
   const show = (next: IssueView, cursor: string | null | undefined): void =>
     void capabilities.inertia.post(
       "/{org}/actions/issues/show",
@@ -165,20 +166,27 @@ export function ProjectIssues({
                     <Closing capabilities={capabilities} org={org} address={address} state={issue.state} />
                   </div>
                 }
-                actions={
+                menu={
                   archived || issue.state.kind === "closed" ? null : (
                     <span className="relative flex">
-                      {issue.at.kind !== "noVideo" && (
-                        <AskAgent
-                          capabilities={capabilities}
-                          prompt={issuePrompt(
-                            { org, address },
-                            issue,
-                            issue.at.kind === "sentence" ? "in the video" : "gone",
-                          )}
-                        />
-                      )}
-                      <MessageAction icon={CheckIcon} name="Close" onClick={() => close(issue)} />
+                      <MoreMenu name={`the issue of ${issue.person}`}>
+                        {issue.at.kind !== "noVideo" && (
+                          <DropdownMenu.Item
+                            onClick={() =>
+                              prompt.ask(
+                                issuePrompt(
+                                  { org, address },
+                                  issue,
+                                  issue.at.kind === "sentence" ? "in the video" : "gone",
+                                ),
+                              )
+                            }
+                          >
+                            Ask agent
+                          </DropdownMenu.Item>
+                        )}
+                        <DropdownMenu.Item onClick={() => close(issue)}>Close</DropdownMenu.Item>
+                      </MoreMenu>
                     </span>
                   )
                 }
@@ -188,6 +196,7 @@ export function ProjectIssues({
         </LayerCard>
       )}
       <PageControls page={issues} onCursor={(cursor) => show(view, cursor)} />
+      {prompt.dialog}
       {dialog}
     </section>
   );
