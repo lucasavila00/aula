@@ -423,7 +423,7 @@ error: the aula daemon ended while it ran this command
 
 ### The types
 
-`check`, `timeline`, `preview`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
+`check`, `timeline`, `preview`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1.
 
 - aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check --video <id> <chapter>`. `aula check` with no chapter and no `--video` finds them all.
 - It does not check a package in `node_modules` or a JavaScript file.

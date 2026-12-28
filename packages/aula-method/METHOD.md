@@ -141,7 +141,7 @@ The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words)
 - Each command that loads the videos checks their types. With a type error, it gives only the type errors. A name that `m` or a mobject does not have, an option that does not exist and a missing field are errors `TS<number>` at their line. Do not run `tsc`.
 - After each change, run `aula timeline <chapter>` for the findings, and fix each finding under its item. Then run `aula preview <new folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter) for the pictures, and open the still of the line (`stills/L<line>.png`) and the contact sheets `sheet-*.png` of `stills/` and `motion/` with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](reference/cli.md#preview).
 
-**Check**: the count line of `aula timeline <chapter>` has no open move and no findings, other than the narration waits that only new words can fix. Then one [picture review](REVIEW.md#the-picture-review) of each finished chapter, against its notes and the `storyboard` header. The picture review of a chapter checks the recurring objects against the header, so the chapters agree with no review of the whole video.
+**Check**: the count line of `aula timeline <chapter>` has no open move and no findings, other than the narration waits that only new words can fix. Then one [picture review](REVIEW.md#the-picture-review) of each finished chapter, against its notes and the picture of [`asset-examples.ts`](#objects). The picture review of a chapter checks the recurring objects against this picture, so the chapters agree with no review of the whole video.
 
 ### The look
 
