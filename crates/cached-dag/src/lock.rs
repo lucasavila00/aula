@@ -59,7 +59,7 @@ impl LockFiles for Disk {
     }
     fn lock(&self, path: &Path) -> io::Result<Option<File>> {
         let file = File::options().write(true).create(true).truncate(false).open(path)?;
-        take_lock(file, || path.metadata().map(|at| (at.dev(), at.ino())))
+        lock_at(file, path)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::rename(from, to)
@@ -90,6 +90,11 @@ pub fn take_lock(
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         at => Ok((at? == (own.dev(), own.ino())).then_some(file)),
     }
+}
+
+/// Takes the lock of `file`, which was opened at `path`, with [`take_lock`].
+pub(crate) fn lock_at(file: File, path: &Path) -> io::Result<Option<File>> {
+    take_lock(file, || path.metadata().map(|at| (at.dev(), at.ino())))
 }
 
 /// What [`claim`] gives.
@@ -293,18 +298,16 @@ mod tests {
         let folder = folder();
         let path = folder.path().join("a");
         let folders = [Folder { path: folder.path().into(), limit: limit(0) }];
-        let run = AtomicUsize::new(4);
-        thread::scope(|scope| {
-            for _ in 0..4 {
-                scope.spawn(|| {
-                    for _ in 0..200 {
-                        let bytes = one_time(&disk(), &path, || vec![b'a'; 100_000]);
-                        assert!(bytes == vec![b'a'; 100_000], "a part of the result");
-                    }
-                    run.fetch_sub(1, Ordering::Relaxed);
-                });
+        let work = || {
+            for _ in 0..200 {
+                let bytes = one_time(&disk(), &path, || vec![b'a'; 100_000]);
+                assert!(bytes == vec![b'a'; 100_000], "a part of the result");
             }
-            while run.load(Ordering::Relaxed) > 0 {
+        };
+        thread::scope(|scope| {
+            let threads = [(); 4].map(|()| scope.spawn(work));
+            // A thread that panics is finished too: the scope then fails the test.
+            while threads.iter().any(|thread| !thread.is_finished()) {
                 clean(&folders, SystemTime::now() + 9 * DAY, &Disk).unwrap();
             }
         });

@@ -1,12 +1,14 @@
 //! The cleaning of the folders.
 
-use std::fs::{self, File, TryLockError};
+use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
+
+use crate::lock::lock_at;
 
 /// The time between two calls of [`clean`].
 pub const CLEAN_EVERY: Duration = Duration::from_secs(600);
@@ -72,7 +74,7 @@ pub trait CleanFiles {
     ///
     /// That of the system.
     fn used(&self, path: &Path) -> io::Result<SystemTime>;
-    /// Removes the file `path`. `false`: it stays, because a program writes it.
+    /// Removes the file `path`. `false`: a program writes it, or moved or removed it at this moment.
     ///
     /// # Errors
     ///
@@ -115,10 +117,10 @@ impl CleanFiles for Disk {
     fn remove(&self, path: &Path) -> io::Result<bool> {
         // The remove is before the drop of the lock. A program that opened the file before it then sees that the file is gone.
         let _lock = if path.extension().is_some_and(|end| end == "part") {
-            let part = File::options().write(true).open(path)?;
-            match part.try_lock() {
-                Err(TryLockError::WouldBlock) => return Ok(false),
-                done => done.map(|()| Some(part))?,
+            // The path can have the new file of another program now: only the lock of that file permits the remove.
+            match lock_at(File::options().write(true).open(path)?, path)? {
+                None => return Ok(false),
+                lock => lock,
             }
         } else {
             None
