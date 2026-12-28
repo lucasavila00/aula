@@ -1,10 +1,12 @@
 // `--speech-server` of `aula build --prebuilt` and of `aula export`: a voice that is not of aula, on the computer of a person.
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
-import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
+import { SERVER_VOICE, tonesWav } from "../fixtures/speech-wav.ts";
 import { EXPIRED, SECRET, startCloud } from "./cloud.ts";
 import { SHORT, aula, cachesWith, projectIn, said, temporary } from "./run.ts";
 
@@ -37,6 +39,7 @@ async function speaking(voice: string) {
     return { ...ran, asked: server.taken() };
   };
   return {
+    at: temp.at,
     server,
     url: server.url + SECRET,
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
@@ -72,6 +75,64 @@ test(
     // A voice of aula needs no server.
     const own = await made.export(made.url, "--narrator", "aula/george");
     expect([own.code, own.stderr, own.asked]).toEqual([0, "", []]);
+  },
+);
+
+/** The level of the tone at `hz` in the sound of the MP4 file `bytes`, in dB. */
+async function toneOf(bytes: Buffer, file: string, hz: number): Promise<number> {
+  await fs.writeFile(file, bytes);
+  const args = ["-v", "error", "-i", file, "-map", "0:a", "-ar", "48000", "-f", "f32le", "-"];
+  const { stdout } = spawnSync("ffmpeg", args, { maxBuffer: 1 << 28 });
+  const samples = new Float32Array(new Uint8Array(stdout).buffer);
+  // The mean of the power at the frequency in pieces of 10 ms.
+  let power = 0;
+  for (let from = 0; from + 480 <= samples.length; from += 480) {
+    let [cos, sin] = [0, 0];
+    for (let i = 0; i < 480; i++) {
+      const angle = (2 * Math.PI * hz * i) / 48_000;
+      cos += (samples[from + i] ?? 0) * Math.cos(angle);
+      sin += (samples[from + i] ?? 0) * Math.sin(angle);
+    }
+    power += cos ** 2 + sin ** 2;
+  }
+  return 10 * Math.log10(power);
+}
+
+test.each([44_100, 48_000])(
+  "a tone at 15 kHz in a speech at %i Hz is in the MP4 file and in the saved sound",
+  { tags: ["program"], timeout: 60_000 },
+  async (rate) => {
+    await using made = await speaking(SERVER_VOICE);
+    made.server.wav = (text) => tonesWav(text, rate, [500, 15_000]);
+    const exported = await made.export(made.url);
+    expect([exported.code, exported.stderr]).toEqual([0, ""]);
+    // `aula export-cloud` reads the saved sound.
+    const built = await made.build(made.url);
+    expect([built.code, built.stderr]).toEqual([0, ""]);
+    const page = String(built.files.get(`site/${SHORT}/index.html`));
+    const data: PageData = JSON.parse(
+      /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
+    );
+    await fs.mkdir(made.at("video"));
+    await fs.writeFile(made.at("video/video.json"), JSON.stringify(Object.values(data.videos)[0]));
+    const mix = "site/aula-mix/";
+    for (const [file, bytes] of built.files)
+      if (file.startsWith(mix)) await fs.writeFile(made.at("video", file.slice(mix.length)), bytes);
+    const saved = await aula(["export-cloud", made.at("video"), made.at("saved/a.mp4"), "--fps", "30"], {
+      cwd: made.at(),
+      out: made.at("saved"),
+      input: "",
+      env: { AULA_CACHE: made.at("cloud-cache") },
+    });
+    expect([saved.code, saved.stderr]).toEqual([0, ""]);
+    for (const { files } of [exported, saved]) {
+      const video = files.get("a.mp4") ?? Buffer.of();
+      const [low, high] = [
+        await toneOf(video, made.at("tone.mp4"), 500),
+        await toneOf(video, made.at("tone.mp4"), 15_000),
+      ];
+      expect(Math.abs(high - low)).toBeLessThan(1);
+    }
   },
 );
 

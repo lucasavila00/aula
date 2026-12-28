@@ -1,0 +1,20 @@
+# ADR 80: The sound of a video has 48,000 samples a second
+
+The speech, the music, the mix, the saved sound, the player and the MP4 file have one rate: 48 kHz. So a video keeps all that a person can hear of a good voice. It is the highest rate of Opus and the usual rate of a video file, and a sound of 44.1 kHz loses nothing that a person can hear.
+
+## The rate of the video and the rate of a source
+
+| Rate | Name in the code | Who has it |
+| --- | --- | --- |
+| 48 kHz | `aula_stage::music::RATE` | Each time and each sound of a video |
+| 24 kHz | `aula_voice_tts::SAMPLE_RATE` | The voices of aula: it is the rate of their model |
+| 24 kHz | `aula_stage::music::STEM_RATE` | The files of the music on [the asset host](38-asset-host.md) |
+| Its own | The header of its WAV file | [A speech server](../contracts/speech-server.md#the-sample-rate) |
+
+- **aula changes the rate of a source one time**, when the sound comes in, with [one filter](../../crates/aula-stage/src/resample.rs). After that, no code knows the rate of the source.
+- **The times of a voice of aula come from the sound of its model**, and are then exact times at 48 kHz. So the rate of the video does not move a word.
+- A higher rate cannot give back what a source does not have. A voice of aula and the music have nothing above 12 kHz.
+
+## The cost
+
+The final sound has the same size as at 24 kHz, because its bitrate is constant. The mix of a chapter needs two times the memory. The player of a video whose sentences the browser speaks also keeps the loops of the music at 48 kHz.

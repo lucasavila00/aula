@@ -74,7 +74,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   const length = () => seek.getAttribute("max").then(Number);
   // The seek bar has the exact length of the video before a sound loads.
   const samples = times.chapters.reduce((sum, { samples: own }) => sum + own, 0);
-  await expect.poll(length, { timeout: 60_000 }).toBeCloseTo(samples / 24_000, 3);
+  await expect.poll(length, { timeout: 60_000 }).toBeCloseTo(samples / 48_000, 3);
   const before = await length();
   audio.resolve(undefined);
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
@@ -92,7 +92,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   await page.keyboard.press("Escape");
 
   // A change of the speed in the last chapter: the video goes on from the same place.
-  const start = (times.chapters[0]?.samples ?? 0) / 24_000;
+  const start = (times.chapters[0]?.samples ?? 0) / 48_000;
   await seek.fill(String(start + 1));
   await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

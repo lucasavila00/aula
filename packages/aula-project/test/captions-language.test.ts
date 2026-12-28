@@ -35,7 +35,7 @@ const capabilities = Capabilities.create<AssetsCapability | HighlightCapability 
     ...tested,
   },
 );
-const RATE = 24_000;
+const RATE = 48_000;
 
 /** The fake narrator: 0.3 s of a constant for each word. */
 const speak = ({ words }: Sentence): SentenceSpeech => {

@@ -35,7 +35,7 @@ export class BrowserVoice {
     return new BrowserVoice(exports);
   }
 
-  /** The speech of a sentence, 24,000 samples a second. `sentence` is the list of `speak` of crates/aula-browser-voice. */
+  /** The speech of a sentence, 48,000 samples a second. `sentence` is the list of `speak` of crates/aula-browser-voice. */
   speak(sentence: Uint32Array): Float32Array<ArrayBuffer> {
     const e = this.#exports;
     stage(e, sentence);

@@ -18,12 +18,12 @@ use crate::music::RATE;
 /// The first stage of the K-weighting at [`RATE`]: a high shelf. The coefficients of both stages
 /// come from the analog prototype of BS.1770, as in libebur128.
 const SHELF: Biquad = Biquad {
-    b: [1.487_900_220_962_276_3, -2.246_205_468_141_136_8, 0.904_909_123_246_438],
-    a: [-1.390_234_605_192_820_3, 0.536_838_481_260_397_9],
+    b: [1.535_124_859_586_970_2, -2.691_696_189_406_380_7, 1.198_392_810_852_85],
+    a: [-1.690_659_293_182_410_3, 0.732_480_774_215_850_1],
 };
 /// The second stage of the K-weighting at [`RATE`]: a high-pass.
 const HIGH_PASS: Biquad =
-    Biquad { b: [1.0, -2.0, 1.0], a: [-1.980_144_126_228_932_3, 0.980_242_817_859_276_4] };
+    Biquad { b: [1.0, -2.0, 1.0], a: [-1.990_047_454_833_979_7, 0.990_072_250_366_209_9] };
 
 /// The samples between the starts of two blocks: 100 ms.
 const STEP: usize = (RATE / 10.0) as usize;
@@ -54,11 +54,15 @@ pub struct Levels {
 
 /// The filters of the two bands in which the music can come too near to a voice: the mids, from 500 to 2,000 Hz, and the
 /// highs, over 4,800 Hz. A band is a sound that goes two times through its filters.
+///
+/// The numbers of the highs give the curve that a Butterworth filter at 4,800 Hz has at 24,000 samples a second: it is
+/// steeper than one at [`RATE`], and [`crate::music::BAND_UNDER_VOICE`] comes from it.
 pub(crate) fn bands() -> [Vec<Biquad>; 2] {
     let filter = |shape, hz| Biquad::new(shape, hz, RATE);
     let (above, below) =
         (Shape::HighPass { q: FRAC_1_SQRT_2 }, Shape::LowPass { q: FRAC_1_SQRT_2 });
-    [vec![filter(above, 500.0), filter(below, 2_000.0)], vec![filter(above, 4_800.0)]]
+    let highs = filter(Shape::HighPass { q: 0.78 }, 5_250.0);
+    [vec![filter(above, 500.0), filter(below, 2_000.0)], vec![highs]]
 }
 
 /// The [`Levels`] of mono `samples` at [`RATE`].

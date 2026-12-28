@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::types::SnapshotLook;
 
-/// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
+/// The resample of the sound of a clip to 48 kHz, the rate of the sound of a video, with a long filter (swresample, in every ffmpeg). A
 /// filter of 64 taps with the cutoff at 0.97 makes a tone at 11 kHz 0.12 dB weaker; 256 taps with
 /// the cutoff at 0.99 keep it.
 const RESAMPLE: &str = "aresample=48000:filter_size=256:phase_shift=10:cutoff=0.99";
@@ -231,14 +231,12 @@ fn overlay_args(chapter: &ExportChapter, format: VideoFormat, folder: &str) -> V
 }
 
 /// The ffmpeg arguments of the sound of a video: the sound `wav` with that of each of `clips`, which are in `folder`, encoded
-/// to `out`. Each sound becomes 48 kHz mono before the mix.
+/// to `out`. The sound of a clip becomes 48 kHz mono before the mix, as `wav` is.
 #[must_use]
 pub fn sound_args(wav: &str, clips: &[HeardClip], folder: &str, out: &str) -> Vec<String> {
     let mut args = ["-i", wav].map(str::to_owned).to_vec();
-    if clips.is_empty() {
-        args.extend(["-af", RESAMPLE].map(str::to_owned));
-    } else {
-        let mut graph = vec![format!("[0:a]{RESAMPLE}[video]")];
+    if !clips.is_empty() {
+        let mut graph = Vec::new();
         let mut sounds = String::new();
         for (i, HeardClip { file, at, seconds }) in clips.iter().enumerate() {
             args.extend(["-t".to_owned(), format!("{seconds:.3}")]);
@@ -251,7 +249,7 @@ pub fn sound_args(wav: &str, clips: &[HeardClip], folder: &str, out: &str) -> Ve
             sounds.push_str(&format!("[a{i}]"));
         }
         graph.push(format!(
-            "[video]{sounds}amix=inputs={}:duration=first:normalize=0[mix]",
+            "[0:a]{sounds}amix=inputs={}:duration=first:normalize=0[mix]",
             clips.len() + 1
         ));
         args.extend(["-filter_complex", &graph.join(";"), "-map", "[mix]"].map(str::to_owned));
@@ -481,11 +479,12 @@ mod tests {
         assert_eq!(clips, [HeardClip { file: "clip.mp4".into(), at: 2.5, seconds: 0.5 }]);
         let sound = sound_args("/w/a.wav", &clips, "/s", "/w/a.m4a").join(" ");
         assert!(sound.contains("adelay=2500:all=1"), "{sound}");
+        assert!(sound.contains(";[0:a][a0]amix=inputs=2"), "{sound}");
         assert!(sound.ends_with("-c:a aac -b:a 256k -ar 48000 -ac 1 -aac_coder fast /w/a.m4a"));
     }
 
     fn time(seconds: f64) -> Time {
-        Time { sample: (seconds * 24000.0) as i64, seconds }
+        Time { sample: (seconds * 48000.0) as i64, seconds }
     }
 
     fn block() -> Block {
@@ -511,7 +510,7 @@ mod tests {
         };
         CaptionedVideo {
             video: Video {
-                clock: Clock { rate: 24000.0, fps: 60.0 },
+                clock: Clock { rate: 48000.0, fps: 60.0 },
                 end: time(4.0),
                 chapters: vec![chapter(0.0, Vec::new()), chapter(2.0, clips)],
             },
