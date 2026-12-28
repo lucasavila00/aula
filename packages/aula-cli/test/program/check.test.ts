@@ -243,8 +243,8 @@ test(
     const refused = said(await typed.run(["check"]));
     expect(refused).toMatchInlineSnapshot(`
       "local-kit/side.ts
-        1:46 error[import-not-literal]: the code computes the path of this import: aula must know all the files before the code runs
-             fix: write one \`import()\` for each file, each with its path as a text, like \`import("./one.ts")\`
+        1:46 error[import-dynamic]: \`import()\` loads a file while the code runs: aula must know all the files before
+             fix: write an \`import\` statement at the top of the file
       exit 1
       "
     `);

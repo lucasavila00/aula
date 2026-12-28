@@ -1,4 +1,4 @@
-//! The facts of a project for the rules of its themes. The graph of the loader (`aula-runtime`) gives the modules.
+//! The facts of a project for the rules of its themes. The graph of its files (`aula-runtime`) gives the modules.
 
 use std::collections::{HashMap, HashSet};
 
@@ -9,15 +9,13 @@ use aula_site::project::RunVideo;
 use serde::Serialize;
 use ts_rs::TS;
 
-/// The project of a run, for its facts. A path is from the root of the tree.
+/// The project of a run, for its facts. A path is from its folder.
 #[derive(Debug)]
 pub struct ProjectInfo<'a> {
     /// The theme modules: that of the project, then those of its playlists.
     pub themes: Vec<&'a str>,
     /// The folder of `aula.json`, absolute.
     pub folder: &'a str,
-    /// The root of the tree, absolute.
-    pub tree_root: &'a str,
     /// The working directory: the messages name each file from it.
     pub cwd: &'a str,
     /// The paths of the files of the project, from its folder. None for a check of some of its videos: the files and the
@@ -86,7 +84,7 @@ pub struct ProjectFacts {
     pub modules: Vec<ProjectModule>,
     /// Each video.
     pub videos: Vec<ProjectVideo>,
-    /// Each `import` statement between two of `modules`. An `import()` is not here.
+    /// Each `import` statement between two of `modules`.
     pub imports: Vec<ProjectImport>,
 }
 
@@ -98,15 +96,14 @@ pub fn project_facts(
     videos: &[RunVideo],
     info: &ProjectInfo<'_>,
 ) -> ProjectFacts {
-    let ProjectInfo { folder, tree_root, cwd, files, .. } = info;
-    // A path from the folder of `aula.json`: what a rule reads.
-    let path = |module: &str| relative(folder, &resolve(tree_root, module));
-    // The name of a file of the tree, from the working directory: the place of a finding.
-    let name = |module: &str| relative(cwd, &resolve(tree_root, module));
+    let ProjectInfo { folder, cwd, files, .. } = info;
+    // The name of a file of the project, from the working directory: the place of a finding.
+    let name = |path: &str| relative(cwd, &resolve(folder, path));
     let named =
         |place: &Location| Location { file: name(&place.file), line: place.line, col: place.col };
     let start = |file: String| Location { file, line: 1, col: 1 };
-    let listed = |module: &str| ProjectModule { path: path(module), place: start(name(module)) };
+    let listed =
+        |module: &str| ProjectModule { path: module.to_owned(), place: start(name(module)) };
     let own = || loaded.iter().filter(|m| !m.package_module);
     let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
     let mut imports = Vec::new();
@@ -124,8 +121,8 @@ pub fn project_facts(
                 *kept = place;
             }
             imports.push(ProjectImport {
-                from: path(&record.module),
-                to: path(target),
+                from: record.module.clone(),
+                to: target.to_owned(),
                 place: named(place),
             });
         }
@@ -133,18 +130,18 @@ pub fn project_facts(
     let mut modules: Vec<ProjectModule> = own()
         .map(|record| record.module.as_str())
         .map(|module| ProjectModule {
-            path: path(module),
+            path: module.to_owned(),
             place: first.get(module).map_or_else(|| start(name(module)), |place| named(place)),
         })
         .collect();
     modules.sort_unstable_by(|a, b| a.path.cmp(&b.path));
     ProjectFacts {
-        themes: info.themes.iter().map(|theme| path(theme)).collect(),
+        themes: info.themes.iter().map(|&theme| theme.to_owned()).collect(),
         files: files
             .clone()
             .unwrap_or_else(|| modules.iter().map(|module| module.path.clone()).collect())
             .into_iter()
-            .map(|path| ProjectFile { place: start(relative(cwd, &resolve(folder, &path))), path })
+            .map(|path| ProjectFile { place: start(name(&path)), path })
             .collect(),
         modules,
         videos: videos

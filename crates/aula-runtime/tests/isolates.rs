@@ -5,17 +5,16 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::opened::host_with;
+use crate::opened::host_in;
 use crate::steps::modules;
 use crate::support::{Output, kept as kept_of, program};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Program, RunError};
-use serde_json::json;
 
-/// Checks the project `name` with the videos `ids`, whose code is `main` after that of the steps.
+/// Checks the project `name` with the videos `ids`. The code of the program is `main` after that of the steps.
 fn ran(name: &str, ids: &[&str], main: &str) -> Result<(i32, Output), RunError> {
     let modules = modules(main);
-    let (host, output) = host_with(name, ids);
+    let (host, output) = host_in(name, ids);
     program(&modules).run(&Command::new(CommandName::Check), host).map(|code| (code, output))
 }
 
@@ -32,8 +31,7 @@ fn values(output: &str) -> Vec<serde_json::Value> {
 #[test]
 fn isolates_do_the_steps_of_a_run() {
     let main = "
-        const ids = Array.from({ length: 20 }, (_, i) => `v${i}`);
-        export const serve = () => steps(ids, async (id) => {
+        export const serve = (declared) => steps(declared.videos.map(({ id }) => id), async (id) => {
             console.log(`step ${id}`);
             await new Promise((done) => setTimeout(done, 5));
             return { value: id };
@@ -52,19 +50,18 @@ fn isolates_do_the_steps_of_a_run() {
 fn an_isolate_that_ended_gets_a_new_one() {
     let main = "
         let ended = false;
-        const ids = Array.from({ length: 12 }, (_, i) => `v${i}`);
-        export const serve = () => steps(ids, (id) => {
+        export const serve = (declared) => steps(declared.videos.map(({ id }) => id), (id) => {
             const at = Number(id.slice(1)) % 3;
             const value = { ended };
             ended = at !== 0;
             if (at === 1) throw new Error('error[step]: ' + JSON.stringify(value));
             return { value, last: at === 2 };
         });";
-    let ids: Vec<String> = (0..12).map(|i| format!("v{i}")).collect();
-    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
-    let (_, output) = ran("ended", &ids, main).expect("the run ends");
+    let ids: [String; 12] = std::array::from_fn(|i| format!("v{i}"));
+    let (_, output) =
+        ran("ended", &ids.each_ref().map(String::as_str), main).expect("the run ends");
     let values = values(&output.stdout.take());
-    assert_eq!(values, vec![json!({ "ended": false }); 12]);
+    assert_eq!(values, vec![serde_json::json!({ "ended": false }); 12]);
 }
 
 #[test]
@@ -103,7 +100,7 @@ const GLOBALS: &str = "AggregateError Array ArrayBuffer BigInt BigInt64Array Big
 #[test]
 fn an_isolate_has_only_the_functions_of_the_project() {
     let main = "export const serve = async (declared, host) => {
-            const names = (await host.project.load()).default['index.ts'].default;
+            const names = (await host.project.load('index.ts')).default;
             const all = () => [Object.getOwnPropertyNames(host), Object.getOwnPropertyNames(host.project), names()]
                 .map((names) => names.sort().join(' '));
             const list = () => left(JSON.stringify(all()));
@@ -111,13 +108,13 @@ fn an_isolate_has_only_the_functions_of_the_project() {
         };";
     for first in ["{}", "{ list }"] {
         let modules = modules(&main.replace("FIRST", first));
-        let (host, output) = host_with("functions", &["other"]);
+        let (host, output) = host_in("functions", &["other"]);
         let index = "export default () => Object.getOwnPropertyNames(globalThis);\n";
         fs::write(Path::new(&host.cwd).join("index.ts"), index).expect("the file is written");
         let ran = program(&modules).run(&Command::new(CommandName::Check), host);
         ran.expect("the run ends");
         let output = output.stdout.take() + &output.stderr.take();
-        let expected = json!([[
+        let expected = serde_json::json!([[
             "highlight project wasm",
             "exists load mediaSize name place readMedia",
             GLOBALS,
@@ -134,7 +131,7 @@ fn a_step_with_no_end_ends_its_run() {
     let ran = |main: &str| {
         let modules = modules(main);
         let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
-        let (host, output) = host_with("step", &["v"]);
+        let (host, output) = host_in("step", &["v"]);
         program.run(&Command::new(CommandName::Check), host).map(|_| values(&output.stdout.take()))
     };
     let chapter = "export const serve = () => steps(['v'], () => { for (;;); });";
@@ -155,7 +152,7 @@ fn with_little_free_memory_one_isolate_does_all_the_steps() {
             return { value: ++count };
         });",
     );
-    let (host, output) = host_with("memory", &["a", "b", "c", "d"]);
+    let (host, output) = host_in("memory", &["a", "b", "c", "d"]);
     let program = Program { kept: kept_of(4, 700 << 20), ..program(&modules) };
     assert_eq!(program.run(&Command::new(CommandName::Check), host), Ok(1));
     let mut counts = values(&output.stdout.take());

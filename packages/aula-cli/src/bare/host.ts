@@ -4,13 +4,13 @@
 import type { Capability } from "@beff/diy";
 import type { CoreModule, Highlight } from "aula-engine";
 
-/** The open project. A path is from the root of the tree, which has the folder of the project. */
+/** The open project. Its files are those of `RunProject` and of the imports: the real path of a file, from the folder of
+ * `aula.json`. */
 interface Project {
-  /** Imports the entry: the exports of the modules of `RunProject`, by their path (`projectVideos`). An import
-   * reads its file: a module that nothing imports is never read. */
-  readonly load: () => Promise<unknown>;
+  /** Imports the module `file` of `RunProject`: its exports. A module that nothing imports is never read. */
+  readonly load: (file: string) => Promise<unknown>;
   /** The name of a file in the messages, or null for a file of aula. */
-  readonly name: (path: string) => string | null | undefined;
+  readonly name: (file: string) => string | null | undefined;
   /** The file, the line and the column of a place in the code of a module, from its URL. Null for a module that is not one
    * of the project. */
   readonly place: (
@@ -20,9 +20,9 @@ interface Project {
   ) => readonly [file: string, line: number, column: number] | null | undefined;
   /** Whether the project has the file `path`, from the folder of its `aula.json`. */
   readonly exists: (path: string) => boolean;
-  /** The size of the picture, the clip or the font `path`, or null when no import of the run loaded it. */
-  readonly mediaSize: (path: string) => number | null | undefined;
-  readonly readMedia: (path: string) => Uint8Array;
+  /** The size of the picture, the clip or the font `file`, or null when no import names it. */
+  readonly mediaSize: (file: string) => number | null | undefined;
+  readonly readMedia: (file: string) => Uint8Array;
 }
 export type ProjectCapability = Capability<"project", Project>;
 

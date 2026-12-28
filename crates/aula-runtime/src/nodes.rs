@@ -321,7 +321,12 @@ impl cached_dag::Node for VideoNode {
                 let project = &context.of_project()?.project;
                 let sheet = Pictures { scene, out, page, guides: *guides };
                 let stop = || context.stop.check();
-                pictures(&*context.files, sheet, |name| project.file(name), stop)?;
+                pictures(
+                    &*context.files,
+                    sheet,
+                    |id| project.graph.bytes(&project.media(id)?),
+                    stop,
+                )?;
                 Output::Sheet(())
             }
             Self::SavedSound { folder, times, chapter } => {

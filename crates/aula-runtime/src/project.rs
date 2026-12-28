@@ -1,25 +1,25 @@
-//! The project of a run: the folder with its `aula.json`, the loader of its modules, and the check of its types. The code
+//! The project of a run: the folder with its `aula.json`, the graph of its files, and the check of its types. The code
 //! has it as `host.project`, and `aula draw` opens it from here. All the isolates of a run have one project.
 
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_check::targets::run_videos;
+use aula_check::targets::{preview_targets, run_targets, run_videos};
 use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
 use aula_site::link_id::Random;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aula_json};
 
+use crate::Files;
 use crate::chapters::Failed;
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
-use crate::load::{Input, Loader, TREE};
+use crate::load::{FileId, Graph, Package, TREE};
 use crate::modules;
 use crate::run::{State, string};
 use crate::types::questions;
 use crate::update::check_version;
-use crate::web::{bytes, method, number, throw_type};
-use crate::{Files, Kind};
+use crate::web::{bytes, method, number};
 
 /// The name of the module with the code on stdin of `aula draw`. The end of the name makes it TypeScript.
 const CODE: &str = "<stdin>.ts";
@@ -31,12 +31,15 @@ pub struct Project {
     pub declared: DeclaredProject,
     /// What the code of the run gets: the videos of the command.
     pub run: RunProject,
-    pub loader: Loader,
+    pub graph: Graph,
+    /// The files that the command starts from: the themes, the chapters and the thumbnails that it uses, or the code of `aula
+    /// draw`.
+    pub start: Vec<FileId>,
 }
 
 impl Project {
-    /// Reads the `aula.json` of `folder`, and picks the videos of `command`. `code` is the code on stdin of `aula draw`: the
-    /// entry then imports it, and no video.
+    /// Reads the `aula.json` of `folder`, and picks the videos of `command`: none for `aula draw`, whose code on stdin is
+    /// `code`.
     fn read(
         files: Arc<dyn Files>,
         cwd: String,
@@ -58,7 +61,25 @@ impl Project {
             getrandom::fill(&mut random).expect("the computer gives random bytes");
             random
         };
-        let declared = declared(&cwd, folder, written.as_deref(), exists, random)?;
+        let code = match code {
+            None => None,
+            Some(text) => {
+                let path = relative(folder, &resolve(&cwd, CODE));
+                if path.starts_with("../") {
+                    return Err(vec![Diagnostic::error(format!(
+                        "the current folder is not in {folder}, the folder of --project"
+                    ))
+                    .code("wrong-argument")
+                    .hint("run aula draw in the folder of aula.json: a path in the code starts at the current folder")]);
+                }
+                Some((path, text))
+            }
+        };
+        let of_code = code.as_ref().map(|(path, _)| path.clone());
+        let written_code = code.as_ref().map(|(path, text)| (&**path, text.clone()));
+        let graph = Graph::new(files, Path::new(folder), written_code, provided);
+        let listed = |path: &str| graph.listed(path).map(|id| id.to_string());
+        let declared = declared(&cwd, folder, written.as_deref(), listed, random)?;
         let ids = match command.name {
             CommandName::Draw => vec![],
             name => {
@@ -73,28 +94,10 @@ impl Project {
             }
         };
         let run = declared.run(&ids);
-        let code = match code {
-            None => None,
-            Some(code) => {
-                let path = relative(&declared.tree_root, &resolve(&cwd, CODE));
-                if path.starts_with("../") {
-                    return Err(vec![Diagnostic::error(format!(
-                        "the current folder is not in {folder}, the folder of --project"
-                    ))
-                    .code("wrong-argument")
-                    .hint("run aula draw in the folder of aula.json: a path in the code starts at the current folder")]);
-                }
-                Some((path, code))
-            }
-        };
-        let input = Input {
-            root: declared.tree_root.clone(),
-            folder: declared.json_folder().to_owned(),
-            entry: run.entry(code.as_ref().map(|(path, _)| &**path)),
-            code,
-            provided,
-        };
-        Ok(Self { cwd, declared, run, loader: Loader::new(files, input) })
+        let start = starts(&run, command).into_iter().map(str::to_owned).chain(of_code);
+        let start = start.map(|path| graph.listed(&path)).collect::<Result<_, _>>();
+        let start = start.map_err(|problem| vec![problem])?;
+        Ok(Self { cwd, declared, run, graph, start })
     }
 
     /// The video `id`.
@@ -103,22 +106,22 @@ impl Project {
         video.ok_or_else(|| Failed::Isolate(format!("no video {id}")))
     }
 
-    /// The name of the module or the file `path` in the messages. `None`: it is a file of aula.
-    pub fn name(&self, path: &str) -> Option<String> {
-        let in_tree = !path.is_empty() && !path.starts_with('/') && !path.contains(":/");
-        in_tree.then(|| self.declared.name(&self.cwd, path))?
+    /// The name of the file `id` in the messages: its path from the working directory, or `node_modules/<name>/…` for a file
+    /// of a package. `None`: it is a file of aula.
+    pub fn name(&self, id: &str) -> Option<String> {
+        if let Some(Package { name, folder }) = self.graph.package(id) {
+            let path = resolve(&self.graph.folder().to_string_lossy(), id);
+            let inside = relative(&folder.to_string_lossy(), &path);
+            return (!name.starts_with("@beff/aula"))
+                .then(|| format!("node_modules/{name}/{inside}"));
+        }
+        let is_file = !id.is_empty() && !id.starts_with('/') && !id.contains(":/");
+        is_file.then(|| relative(&self.cwd, &resolve(&self.declared.folder, id)))
     }
 
-    /// The path in the tree of the picture or the clip with this name in the messages. `None`: no import loaded it.
-    pub fn asset(&self, name: &str) -> Option<String> {
-        self.loader.assets().into_iter().find(|path| self.name(path).as_deref() == Some(name))
-    }
-
-    /// The path on the disk of the file of `asset`.
-    pub fn file(&self, name: &str) -> Result<String, Failure> {
-        let at = self.asset(name).and_then(|path| self.loader.asset(&path));
-        at.map(|at| at.to_string_lossy().into_owned())
-            .ok_or_else(|| format!("no import loaded {name}").into())
+    /// The file of the picture, the clip or the font `id`, that of an asset or of a timeline.
+    pub fn media(&self, id: &str) -> Result<FileId, Failure> {
+        self.graph.media(id).ok_or_else(|| format!("no import names the file {id}").into())
     }
 
     /// `problem` with the name of its file.
@@ -130,6 +133,31 @@ impl Project {
         }
         problem
     }
+}
+
+/// The paths of the modules of `run` that `command` uses. A chapter that is not there is an error of the command.
+fn starts<'a>(run: &'a RunProject, command: &Command) -> Vec<&'a str> {
+    let given = &*command.positional;
+    let mut all = vec![&*run.theme];
+    for video in &run.videos {
+        let RunVideo { theme, playlist_theme, thumbnail, chapters, .. } = video;
+        all.extend(playlist_theme.iter().chain(theme).map(String::as_str));
+        let plan = match command.name {
+            CommandName::Check => {
+                run_targets(video.count(), given).map(|plan| (plan, given.is_empty()))
+            }
+            CommandName::Timeline => run_targets(video.count(), given).map(|plan| (plan, false)),
+            CommandName::Preview => {
+                preview_targets(video.count(), given.get(1..).unwrap_or_default())
+            }
+            _ => run_targets(video.count(), &[]).map(|plan| (plan, true)),
+        };
+        let Ok((plan, with_thumbnail)) = plan else { continue };
+        let targets = plan.targets.iter().filter_map(|one| one.chapter.checked_sub(1));
+        all.extend(targets.map(|at| &*chapters[at as usize]));
+        all.extend(with_thumbnail.then_some(&**thumbnail));
+    }
+    all
 }
 
 /// What the opening of a project gives: the project, or why the command cannot use it.
@@ -184,16 +212,19 @@ fn opened(scope: Scope<'_, '_, '_>) -> Option<Arc<Project>> {
     settled(scope, project.ok_or_else(|| "no project is open".to_owned().into()))
 }
 
-/// `project.load()`: a promise of the exports of the entry.
-fn load(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    if opened(scope).is_some()
-        && let Some(exports) = modules::load_entry(scope)
+/// `project.load(file)`: a promise of the exports of a module of `RunProject`.
+fn load(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+    let Some(file) = text(scope, &args, 0) else { return };
+    let Some(project) = opened(scope) else { return };
+    let id = project.graph.known(&file).ok_or_else(|| format!("aula.json names no {file}").into());
+    if let Some(id) = settled(scope, id)
+        && let Some(exports) = modules::load_file(scope, &id)
     {
         given.set(exports.into());
     }
 }
 
-/// `project.name(file)`: the name of a file of the tree in the messages, or null.
+/// `project.name(file)`: the name of a file in the messages, or null.
 fn name(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
@@ -209,9 +240,10 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let place = arguments::<(String, u32, u32)>(scope, &args, 3, "project.place");
     let Some((url, line, col)) = place else { return };
     let Some(project) = opened(scope) else { return };
-    let place = url.strip_prefix(TREE).map(|path| {
-        let (line, col) = project.loader.original(path, (line, col)).unwrap_or((line, col));
-        (path, line, col)
+    let id = url.strip_prefix(TREE).and_then(|id| project.graph.known(id));
+    let place = id.as_ref().map(|id| {
+        let (line, col) = project.graph.original(id, (line, col)).unwrap_or((line, col));
+        (id.as_str(), line, col)
     });
     answer(scope, given, &place);
 }
@@ -225,13 +257,14 @@ fn exists(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     given.set_bool(matches!(found, Ok(Some(_))));
 }
 
-/// `project.mediaSize(file)`: the size of a picture, a clip or a font that an import loaded, or null.
+/// `project.mediaSize(file)`: the size of a picture, a clip or a font that an import names, or null.
 fn media_size(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(file) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    let at = project.loader.asset(&file);
-    match at.map(|at| State::of(scope).files.stat(&at, true)) {
-        Some(Ok((Kind::File, size))) => given.set(number(scope, size).into()),
+    let graph = &project.graph;
+    let size = graph.media(&file).map(|id| graph.files.stat(&graph.path(&id), true));
+    match size {
+        Some(Ok((_, size))) => given.set(number(scope, size).into()),
         _ => given.set_null(),
     }
 }
@@ -240,10 +273,7 @@ fn media_size(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(file) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    let Some(at) = project.loader.asset(&file) else {
-        return throw_type(scope, &format!("project.readMedia: no import loaded {file}"));
-    };
-    let read = read(&*State::of(scope).files, &at.to_string_lossy());
+    let read = project.media(&file).and_then(|id| project.graph.bytes(&id));
     if let Some(read) = settled(scope, read)
         && let Some(read) = bytes(scope, &read)
     {

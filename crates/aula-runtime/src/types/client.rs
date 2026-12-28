@@ -23,12 +23,12 @@ const CALLBACKS: &str = "--callbacks=writeFile:error,removeFile:error,readFile,f
 pub struct Open(Mutex<HashMap<PathBuf, (Arc<Tsc>, Instant)>>);
 
 impl Open {
-    /// The `tsc` of the project `folder` in the tree `root`: the open one, or a new one of the program `tsc`.
-    pub fn of(&self, folder: &Path, tsc: &Path, root: &Path) -> io::Result<Arc<Tsc>> {
+    /// The `tsc` of the project `folder`: the open one, or a new one of the program `tsc`.
+    pub fn of(&self, folder: &Path, tsc: &Path) -> io::Result<Arc<Tsc>> {
         let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let one = match open.get(folder) {
             Some((one, _)) => Arc::clone(one),
-            None => Arc::new(Tsc::start(tsc, root)?),
+            None => Arc::new(Tsc::start(tsc, folder)?),
         };
         open.insert(folder.to_owned(), (Arc::clone(&one), Instant::now()));
         Ok(one)
@@ -73,10 +73,10 @@ impl Drop for Tsc {
 }
 
 impl Tsc {
-    fn start(tsc: &Path, root: &Path) -> io::Result<Self> {
+    fn start(tsc: &Path, folder: &Path) -> io::Result<Self> {
         let mut child = Command::new(tsc)
             .args(["--api", "--async", "--useCaseSensitiveFileNames=true", CALLBACKS, "--cwd"])
-            .arg(root)
+            .arg(folder)
             // It has no use for the variables of the person or of the server.
             .env_clear()
             .stdin(Stdio::piped())

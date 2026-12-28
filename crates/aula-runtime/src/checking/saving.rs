@@ -6,7 +6,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
-use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,6 +19,7 @@ use aula_contract::{
     VideoTimes, file_name,
 };
 use aula_diagnostic::Diagnostic;
+use aula_media::extension;
 use aula_narration::captions::{Block, captioned};
 use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
 use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, time};
@@ -35,7 +35,6 @@ use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Time, Timed, VideoChapter, sounds};
 use cached_dag::in_order;
 use serde_json::{Value, to_vec};
-use sha2::{Digest as _, Sha256};
 use tokio::sync::{OnceCell, oneshot};
 
 use super::running::Progress;
@@ -45,6 +44,7 @@ use crate::Files;
 use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::{Failure, remove};
+use crate::load::{FileId, Graph};
 use crate::nodes::{Place, run};
 use crate::run::Printed;
 use crate::speech_server::SpeechServer;
@@ -107,23 +107,6 @@ impl StoredVoice {
     }
 }
 
-/// A file that is written in parts, and the SHA-256 of what it has.
-struct Hashed {
-    file: Box<dyn Write>,
-    hash: Sha256,
-}
-
-impl Write for Hashed {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let count = self.file.write(bytes)?;
-        self.hash.update(&bytes[..count]);
-        Ok(count)
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
-    }
-}
-
 /// The folder of the saved files. The name of a file is the SHA-256 of its bytes, with the extension of a clip or of a PNG
 /// file. The last drop removes the folder when the save did not come to its end.
 pub(super) struct Folder {
@@ -131,8 +114,6 @@ pub(super) struct Folder {
     path: PathBuf,
     /// The size of each file in bytes, by its name.
     all: Mutex<HashMap<String, u64>>,
-    /// The name of the copy of each clip, by its path in the project.
-    clips: Mutex<HashMap<String, String>>,
     /// Whether it has each file.
     whole: AtomicBool,
 }
@@ -161,30 +142,12 @@ impl Folder {
     /// The folder `path`, new or empty.
     pub(super) fn new(files: Arc<dyn Files>, path: PathBuf) -> Result<Self, Failure> {
         make_folder(&*files, &path)?;
-        Ok(Self {
-            files,
-            path,
-            all: Mutex::default(),
-            clips: Mutex::default(),
-            whole: false.into(),
-        })
+        Ok(Self { files, path, all: Mutex::default(), whole: false.into() })
     }
 
     /// It has each file: it stays.
     pub(super) fn is_whole(&self) {
         self.whole.store(true, Ordering::Relaxed);
-    }
-
-    /// Copies `file` in parts, and makes the hash of its name from the bytes that the copy has: a clip is large, and a
-    /// person can change it during the build. It gives the name and the size.
-    fn copy(&self, path: &Path, from: &dyn Files, file: &Path) -> io::Result<(String, u64)> {
-        let copy = self.path.join("copy");
-        let mut to = Hashed { file: self.files.create(&copy)?, hash: Sha256::new() };
-        let size = io::copy(&mut from.open(file)?, &mut to)?;
-        let extension = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-        let name = format!("{:x}.{extension}", to.hash.finalize());
-        self.files.rename(&copy, &self.path.join(&name))?;
-        Ok((name, size))
     }
 }
 
@@ -197,41 +160,36 @@ impl Own {
         self.add_as(file_name(bytes), bytes)
     }
 
-    /// Adds the file `name` with `bytes`. The first one that adds a name writes the file.
+    /// Adds the file `name` with `bytes`.
     fn add_as(&self, name: String, bytes: &[u8]) -> Result<SavedFile, Failure> {
-        let (folder, size) = (&self.folder, bytes.len() as u64);
-        let known = lock(&folder.all).insert(name.clone(), size);
-        if known.is_none() {
-            write(&*folder.files, &folder.path.join(&name), bytes)?;
-        }
-        lock(&self.files).insert(name.clone(), size);
-        Ok(SavedFile { name, bytes: bytes.len() as u32 })
+        let to = |path: &Path| write(&*self.folder.files, path, bytes).map(|_| ());
+        self.add_with(name, bytes.len() as u64, to)
     }
 
-    /// Copies the clip at `path` in the project, or the picture of its sound, from `file` of `from`: the name of the copy.
-    fn clip(
+    /// Adds the file `name` with `size` bytes. The first one that adds a name writes the file with `write`.
+    fn add_with(
         &self,
-        path: &str,
-        from: &dyn Files,
-        file: impl Fn() -> Result<String, Failure>,
-    ) -> Result<String, Failure> {
+        name: String,
+        size: u64,
+        write: impl FnOnce(&Path) -> Result<(), Failure>,
+    ) -> Result<SavedFile, Failure> {
         let folder = &self.folder;
-        // One copy at a time: they have one name until their end.
-        let mut clips = lock(&folder.clips);
-        let name = match clips.get(path) {
-            Some(name) => name.clone(),
-            None => {
-                let file = file()?;
-                let (name, size) = folder
-                    .copy(Path::new(path), from, Path::new(&file))
-                    .map_err(|error| Failure::of_file(&error, &format!("copy {file}")))?;
-                lock(&folder.all).insert(name.clone(), size);
-                clips.insert(path.to_owned(), name.clone());
-                name
-            }
-        };
-        lock(&self.files).insert(name.clone(), lock(&folder.all)[&name]);
-        Ok(name)
+        let known = lock(&folder.all).insert(name.clone(), size);
+        if known.is_none() {
+            write(&folder.path.join(&name))?;
+        }
+        lock(&self.files).insert(name.clone(), size);
+        Ok(SavedFile { name, bytes: size as u32 })
+    }
+
+    /// Adds a copy of the clip `id` of `graph`, or of the picture of its sound: its name.
+    fn clip(&self, graph: &Graph, id: &FileId) -> Result<String, Failure> {
+        let hash: String = graph.hash(id)?.iter().map(|byte| format!("{byte:02x}")).collect();
+        let name = format!("{hash}.{}", extension(id.as_str()));
+        let failed = |error| Failure::of_file(&error, &format!("copy {id}"));
+        let (_, size) = graph.files.stat(&graph.path(id), true).map_err(failed)?;
+        let to = |path: &Path| graph.copy(id, self.folder.files.create(path).map_err(failed)?);
+        Ok(self.add_with(name, size, to)?.name)
     }
 
     fn scene(&self, Scene { bytes, pictures }: &Scene) -> Result<SavedScene, Failure> {
@@ -545,7 +503,7 @@ impl Checking {
 
     /// The clips of `chapter`, copied into the files `own`.
     fn clip_times(&self, chapter: &VideoChapter, own: &Own) -> Result<Vec<ClipTimes>, Failure> {
-        let copy = |path: &String| own.clip(path, &*self.files, || self.project.file(path));
+        let copy = |id: &String| own.clip(&self.project.graph, &self.project.media(id)?);
         let clips = chapter.clips.iter().map(|clip| {
             Ok(ClipTimes {
                 path: clip.path.clone(),

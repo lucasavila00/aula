@@ -215,8 +215,8 @@ test(
             fix: write \`export default () => m.Circle()\`: a function that gives one object, and m.VGroup(a, b) for more
 
       <stdin>.ts
-        4:29 error[import-not-literal]: the code computes the path of this import: aula must know all the files before the code runs
-             fix: write one \`import()\` for each file, each with its path as a text, like \`import("./one.ts")\`
+        4:29 error[import-dynamic]: \`import()\` loads a file while the code runs: aula must know all the files before
+             fix: write an \`import\` statement at the top of the file
 
       error[wrong-argument]: there is no code on stdin
       fix: give the code of a module: aula draw scale.png < sketch.ts, or <<'EOF' and the lines of the code

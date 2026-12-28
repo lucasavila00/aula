@@ -13,10 +13,8 @@ use oxc::span::{GetSpan, Span};
 pub enum How {
     /// An `import` or `export … from` statement.
     Import,
-    /// `import()`.
-    Lazy,
-    /// `import()` of a path that the code computes.
-    Computed,
+    /// `import()`: an error, also with a path that is a text.
+    Dynamic,
     /// `require()`.
     Require,
     /// An `import type` or `export type … from` statement, or `/// <reference path>`: only TypeScript reads the
@@ -43,7 +41,7 @@ pub type Attributes = Vec<(String, String)>;
 /// One import in the text of a module.
 #[derive(Clone, Debug)]
 pub struct Written {
-    /// The name of the module, or the code that computes it.
+    /// The name of the module. That of an `import()` is code.
     pub specifier: String,
     pub how: How,
     /// The place of the name.
@@ -56,7 +54,7 @@ pub struct Written {
     pub assert: bool,
     /// Whether it is an `export … from` statement.
     pub exports: bool,
-    /// Whether it must be right before the code of the module runs: not one of types, and not one that loads later.
+    /// Whether it must be right before the code of the module runs: it is not one of types.
     pub runs: bool,
     /// The names that it takes from the module. `*` is all of them.
     names: Vec<String>,
@@ -124,9 +122,7 @@ fn name_of(path: &str) -> String {
 
 /// The imports of the module `program`, whose text is `source`. A text with an error that ends the parser has none.
 pub fn imports(program: &Program<'_>, source: &str) -> Vec<Written> {
-    let starts = source.match_indices('\n').map(|(at, _)| at + 1);
-    let lines = std::iter::once(0).chain(starts).collect();
-    let mut imports = Imports { source, lines, found: Vec::new() };
+    let mut imports = Imports { source, found: Vec::new() };
     for comment in &program.comments {
         imports.reference(comment.span);
     }
@@ -137,16 +133,12 @@ pub fn imports(program: &Program<'_>, source: &str) -> Vec<Written> {
 /// Finds the imports in a text.
 struct Imports<'t> {
     source: &'t str,
-    /// The byte where each line starts: the entry of a large project has thousands of imports.
-    lines: Vec<usize>,
     found: Vec<Written>,
 }
 
 impl Imports<'_> {
     fn place(&self, at: u32) -> Place {
-        let line = self.lines.partition_point(|start| *start <= at as usize);
-        let before = &self.source[self.lines[line - 1]..at as usize];
-        (line as u32, before.encode_utf16().count() as u32 + 1)
+        place_in(self.source, at)
     }
 
     /// Adds the import of the module `specifier`, which is the text `whole` with the name at `name`.
@@ -244,23 +236,8 @@ impl<'a> Visit<'a> for Imports<'_> {
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
         let name = it.source.span();
-        let specifier = match &it.source {
-            Expression::StringLiteral(text) => Some(text.value.display().to_string()),
-            Expression::TemplateLiteral(text) => {
-                text.single_quasi().map(|text| text.display().to_string())
-            }
-            _ => None,
-        };
-        if let Some(specifier) = specifier {
-            self.add(specifier, name, How::Lazy, it.span).with = match &it.options {
-                None => Some(Vec::new()),
-                Some(Expression::ObjectExpression(options)) => attributes(options),
-                Some(_) => None,
-            };
-        } else {
-            let code = self.source[name.start as usize..name.end as usize].to_owned();
-            self.add(code, name, How::Computed, it.span);
-        }
+        let code = self.source[name.start as usize..name.end as usize].to_owned();
+        self.add(code, name, How::Dynamic, it.span);
         walk::walk_import_expression(self, it);
     }
 

@@ -1,8 +1,6 @@
-//! The modules of a project: what the loader of the `aula` program gets, what it loaded, and the rules of an
-//! import. The loader is in `aula-runtime`, which has V8.
+//! The modules of a project, and the errors of an import. The graph that finds the files is in `aula-runtime`.
 //!
-//! Each path is from the root of the tree, `/`-separated, with no `/` at its start. The tree is the
-//! folder that has the project and its packages.
+//! Each path is from the folder of `aula.json`, with `/`.
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{FileUse, extension, is_asset_file};
@@ -88,46 +86,6 @@ pub fn is_known_file(path: &str) -> bool {
     is_code_file(path) || extension(path) == "json" || is_asset_file(path)
 }
 
-/// The folder of `path`.
-#[must_use]
-pub fn folder_of(path: &str) -> &str {
-    path.rfind('/').map_or("", |at| &path[..at])
-}
-
-/// `relative` from the folder `from`.
-#[must_use]
-pub fn join(from: &str, relative: &str) -> String {
-    let mut parts: Vec<&str> = from.split('/').filter(|part| !part.is_empty()).collect();
-    for part in relative.split('/') {
-        match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|last| *last != "..") => {
-                parts.pop();
-            }
-            _ => parts.push(part),
-        }
-    }
-    parts.join("/")
-}
-
-/// Whether `path` is in a package: `node_modules/<name>/…`.
-#[must_use]
-pub fn in_package(path: &str) -> bool {
-    !path.starts_with("../")
-        && (path.starts_with("node_modules/") || path.contains("/node_modules/"))
-}
-
-/// The name of the package and the path in it of `path`, a file of a package: that of the last `node_modules` folder.
-#[must_use]
-pub fn package_file(path: &str) -> Option<(&str, &str)> {
-    let inside = match path.rsplit_once("/node_modules/") {
-        Some((_, inside)) => inside,
-        None => path.strip_prefix("node_modules/")?,
-    };
-    let (name, file) = package_of(inside);
-    (!file.is_empty()).then_some((name, file))
-}
-
 /// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.
 #[must_use]
 pub fn package_of(specifier: &str) -> (&str, &str) {
@@ -138,39 +96,8 @@ pub fn package_of(specifier: &str) -> (&str, &str) {
     }
 }
 
-/// The path of `file` from `folder`, or none when it is not in it.
-fn path_in<'a>(folder: &str, file: &'a str) -> Option<&'a str> {
-    if file == ".." || file.starts_with("../") {
-        return None;
-    }
-    if folder.is_empty() {
-        return Some(file);
-    }
-    file.strip_prefix(folder)?.strip_prefix('/')
-}
-
-/// Whether `file` is in the folder `folder` of `aula.json`, or below it.
-#[must_use]
-pub fn in_folder(folder: &str, file: &str) -> bool {
-    path_in(folder, file).is_some()
-}
-
 /// Whether `specifier` is a relative path, and not the name of a package.
 #[must_use]
 pub fn is_relative(specifier: &str) -> bool {
     matches!(specifier, "." | "..") || specifier.starts_with("./") || specifier.starts_with("../")
-}
-
-/// The error of the import of `specifier` in the module `importer`, when it is a path that leaves the folder
-/// `folder` of `aula.json` (ADR 24). It reads the path as written: a symbolic link in the folder is a file of
-/// the folder. A module of a package and the name of a package give none: the loader checks the file that
-/// they find.
-#[must_use]
-pub fn outside_import(folder: &str, importer: &str, specifier: &str) -> Option<Diagnostic> {
-    if specifier.starts_with('/') {
-        return Some(outside_file(specifier));
-    }
-    let own = path_in(folder, importer).filter(|_| is_relative(specifier))?;
-    let path = join(folder_of(own), specifier);
-    (!in_folder("", &path)).then(|| outside_file(specifier))
 }

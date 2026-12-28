@@ -30,8 +30,7 @@ const MARK = "aula.asset";
 /** A file of the video or of a kit: the default export of an import of the file (`import logo
  * from "./brand/logo.svg"`). `m.Image`, `embed` and the fonts of a theme take it. */
 export interface Asset {
-  /** The file, as the module loader names it: an absolute path in a command, a path from the
-   * root of the site in the web app. */
+  /** The file, as the module loader names it: in a command, its real path from the folder of `aula.json`. */
   readonly file: string;
 }
 
@@ -92,10 +91,11 @@ interface AssetHost {
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
-/** A resolved file: its path from the project of the run, and its bytes. */
+/** A resolved file: the file, its name in the messages, and its bytes. */
 export interface ResolvedAsset {
-  /** The path from the project of the run (`node_modules/<name>/…` for a file of a package outside
-   * the project). */
+  /** The file, as the module loader names it (`Asset.file`). */
+  readonly file: string;
+  /** The name in the messages (`Host.name`): nothing finds a file by it. */
   readonly path: string;
   read(): Uint8Array;
   /** `d`, an error of this file that the engine found (with no place), at the line of the use. */
@@ -188,7 +188,7 @@ export function resolveAsset(
   const problem = getEngine(capabilities).engine.checkFile(use, path, source == null ? null : BigInt(source.size));
   if (problem != null) return at(problem);
   if (source == null) return fault(`no file ${path} after its check`);
-  return { path, read: () => source.read(), at };
+  return { file: value.file, path, read: () => source.read(), at };
 }
 
 /** True when a value is a diagnostic, not a resolved file. */

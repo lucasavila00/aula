@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{env, fs, process, thread};
 
-use crate::support;
 use crate::tls::tls;
+use crate::{project, support};
 use aula_command::{Command, CommandName};
 use aula_runtime::Folders;
 use rustls::{ServerConnection, StreamOwned};
@@ -53,11 +53,9 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("a file");
     for (name, text) in [
-        (
-            "aula.json",
-            r#"{ "theme": "./index.ts", "language": "en", "title": "All", "playlists": [{ "id": "all", "title": "All", "videos": [{ "id": "v", "title": "V", "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": [] }] }] }"#,
-        ),
-        ("index.ts", "export default {};\n"),
+        ("aula.json", &*project::aula_json::<&str>(&[("v", &[])])),
+        project::THEME,
+        ("index.ts", ""),
     ] {
         fs::write(folder.join(name), text).expect("a file");
     }
@@ -82,11 +80,10 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
             ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
         ]);
-        let positional = match name {
-            CommandName::BuildCloud => vec![out.to_string_lossy().into_owned()],
-            _ => vec![],
-        };
-        let command = Command { positional, ..Command::new(name) };
+        let mut command = Command::new(name);
+        if name == CommandName::BuildCloud {
+            command.positional.push(out.to_string_lossy().into_owned());
+        }
         (support::program(&modules).run(&command, host), output.stderr.take())
     };
     let ran = |name: CommandName| {

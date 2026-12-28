@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use aula_runtime::Module;
 
-/// JavaScript for `main.js`: `steps(ids, task)` gives what `serve` gives. The project has the videos `ids`, each with one
-/// chapter, or with `chapters` ones. `task` gets the id of a video and does the step of its chapter in another isolate. It gives `{ value, last }`,
-/// and the value is the message of an error of the chapter, as JSON. `first` replaces steps of the first isolate.
+/// JavaScript for `main.js`: `steps(ids, task)` gives what `serve` gives. `ids` are videos of `aula.json`, each with one
+/// chapter, or with `chapters` ones. `task` gets the id of a video and the number of a
+/// chapter, and does the step of the chapter in another isolate. It gives `{ value, last }`, and the value is the message of an error of the chapter, as JSON. `first` replaces steps of the first isolate.
 const STEPS: &str = r#"
     export const provided = {};
     // The names are gone when a function of the program runs.
@@ -25,10 +25,10 @@ const STEPS: &str = r#"
     };
     const steps = (ids, task, first, chapters = 1) => {
         const own = {
-            list: () => right(ids.map((id) => ({ id, place, chapters, narrator: 'aula/george' }))),
+            list: () => right(ids.map((id) => ({ id, narrator: 'aula/george' }))),
             load: ({ videos }) => right(videos.map(() => ({
                 _tag: 'Right',
-                right: { ...loaded, names: loaded.names.slice(0, chapters + 1), ambientMotions: loaded.ambientMotions.slice(0, chapters + 1) },
+                right: { ...loaded, names: Array.from({ length: chapters + 1 }, (_, at) => `${at}`), ambientMotions: Array(chapters + 1).fill('off') },
             }))),
             thumbnail: () => ({ ...right({ diagnostics: [], pictures: [] }), bytes: [new Uint8Array()] }),
             rules: () => right({ playlist: [], project: [] }),
@@ -36,7 +36,7 @@ const STEPS: &str = r#"
         };
         return async (step) => {
             if (own[step.step] != null) return await own[step.step](step);
-            const { value, last } = await task(step.video);
+            const { value, last } = await task(step.video, step.chapter);
             return left(JSON.stringify(value), last);
         };
     };

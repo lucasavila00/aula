@@ -19,7 +19,7 @@ use aula_runtime::{Disk, Kept, Module, Program, RunError, RunStop};
 /// The first run compiles the module, and the next one finds it. A run with another `Kept` does not.
 #[test]
 fn the_next_run_finds_the_compiled_module() {
-    let folder = opened::folder("compiled");
+    let folder = opened::folder("compiled", &["v"]);
     let file = folder.join("empty.wasm");
     fs::write(&file, b"\0asm\x01\0\0\0").expect("the file is written");
     let modules = modules(&format!(
@@ -96,7 +96,7 @@ fn host_of(starts: Sender<()>) -> TestHost {
         }
     };
     let (mut host, _) = host(Seen { files: Disk::default(), read });
-    host.cwd = opened::folder("kept").display().to_string();
+    host.cwd = opened::folder("kept", &["v", "a"]).display().to_string();
     host
 }
 
@@ -139,7 +139,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
         ))
     };
     let (endless, ends) = (
-        main("'v'", "started(); for (;;);"),
+        main("'a'", "started(); for (;;);"),
         main("'a', 'b', 'c', 'd'", "return { value: 'ended' };"),
     );
     let check = Command::new(CommandName::Check);
@@ -153,7 +153,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
         });
         started.recv_timeout(Duration::from_secs(5)).expect("the code starts");
         let second = Program { kept: Arc::clone(&kept), ..program(&ends) };
-        let (host, output) = opened::host_with("kept", &["a", "b", "c", "d"]);
+        let (host, output) = opened::host_in("kept", &["a", "b", "c", "d"]);
         assert_eq!(second.run(&check, host), Ok(1));
         assert_eq!(output.stdout.take().matches("\"ended\"").count(), 4);
         stop.stop();

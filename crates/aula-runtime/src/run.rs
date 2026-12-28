@@ -19,7 +19,7 @@ use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::progress::{ProgressLine, Reader};
 use crate::project::Project;
-use crate::types::questions::{Questions, ask_loading};
+use crate::types::questions::Questions;
 use crate::types::verdict::Wrong;
 use crate::{Files, Host, Program, RunError, checking, drawing, platform, web};
 
@@ -88,16 +88,12 @@ impl State {
         value
     }
 
-    /// Waits until the types of all that loaded are correct. With `false`, the run ends: do nothing more.
+    /// Waits until the types of the command are correct. With `false`, the run ends: do nothing more.
     pub fn types_pass(&mut self) -> bool {
-        if let Some(types) = &mut self.types {
-            types.ask();
-            self.step.pause();
-            let passes = self.own.types.passes(&self.own);
-            self.step.go_on();
-            return passes;
-        }
-        true
+        self.step.pause();
+        let passes = self.own.types.passes(&self.own);
+        self.step.go_on();
+        passes
     }
 
     /// Writes `text` to the output, or to the messages with `message`. The types are correct then.
@@ -179,7 +175,6 @@ pub fn in_isolate<T>(
         platform::open(address);
         watch = Watch::start(isolate, address, own, Arc::clone(&step));
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
-        isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
@@ -362,9 +357,6 @@ pub fn settle<'s>(
     let first = State::of(scope).isolates.is_some();
     loop {
         scope.perform_microtask_checkpoint();
-        if ask_loading(scope) {
-            continue;
-        }
         if own.ended() {
             return Err(String::new());
         }
