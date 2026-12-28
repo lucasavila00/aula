@@ -191,7 +191,7 @@ of only the chapters that changed.
 A file has the answer, with its warnings and its lines of `console.log`. Its name is a hash of all that decides the answer
 (`kept_answer.rs`): the files that the chapter can reach, its number, the inputs of the step, the build of aula and the kind
 of computer. So a change of a file runs again only the chapters that reach it. An answer with an error is not kept. `aula
-preview`, `aula timeline`, and `aula check` of a chapter or with `--video` keep nothing: they do not read all the files of
+preview`, `aula timeline`, and `aula check` of a chapter or with `--video` keep no answer: they do not read all the files of
 the project.
 
 `aula-check/` also has what the voice reads in a text, for each command: the script of the title and of each chapter, and the
