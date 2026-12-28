@@ -170,12 +170,16 @@ test("four commands at the same time see a change of the types", LIMITS, async (
 
 test("the commands of all projects share one daemon", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const folders = await Promise.all(["one", "two"].map((name) => daemon.project(name)));
+  const names = ["one", "two"];
+  const folders = await Promise.all(names.map((name) => daemon.project(name)));
   await using other = await otherPath();
   const ran = await Promise.all(
     folders.flatMap((cwd) => [AULA, AULA, AULA, other.program].map((of) => daemon.runOf(of, cwd, ["check"]))),
   );
-  for (const one of ran) expect(one).toEqual({ ...ran[0], code: 0 });
+  for (const [at, one] of ran.entries()) {
+    const stdout = `${names[Math.floor(at / 4)] ?? ""}: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes\n`;
+    expect(one).toEqual({ ...ran[0], code: 0, stdout });
+  }
   const logs = await daemon.filesOf(".log");
   expect(logs).toHaveLength(1);
   const log = await fs.readFile(logs[0] ?? "", "utf8");

@@ -35,7 +35,6 @@ async function project() {
   return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "slides",
       music: false,
       title: say`Slides`,
       chapters: [lazy(chapter)],

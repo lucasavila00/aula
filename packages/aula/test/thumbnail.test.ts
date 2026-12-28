@@ -14,7 +14,6 @@ const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: 
 
 const video = await resolvedVideo(
   AulaVideo({
-    id: "v",
     title: say`V`,
     music: false,
     chapters: [],

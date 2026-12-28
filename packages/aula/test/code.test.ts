@@ -94,7 +94,6 @@ test("a language with no grammar is an error at the Code call", async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "code",
       music: false,
       title: say`Code`,
       theme: { picture: { ...theme, ...sizes } },

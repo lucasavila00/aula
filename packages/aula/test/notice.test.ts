@@ -6,7 +6,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaPlaylist,
   AulaVideo,
   checkChapter,
   m,
@@ -16,7 +15,7 @@ import {
   renderChapter,
   renderScene,
   say,
-  resolveVideos,
+  resolveVideo,
   show,
   type Card,
   type Rule,
@@ -64,7 +63,6 @@ async function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["p
   return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "notes",
       music: false,
       title: say`Notes`,
       theme: { picture },
@@ -96,14 +94,12 @@ test("a notice is a text, { text } or false; a video takes the notice of its pla
   const chapters: Lazy<AulaChapter>[] = [];
   const plain = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "plain",
     music: false,
     title: say`Plain`,
     chapters,
   });
   const own = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "own",
     music: false,
     title: say`Own`,
     theme: { picture: { notice: "Draft" } },
@@ -111,28 +107,18 @@ test("a notice is a text, { text } or false; a video takes the notice of its pla
   });
   const open = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "open",
     music: false,
     title: say`Open`,
     theme: { picture: { notice: false } },
     chapters,
   });
-  const playlist = AulaPlaylist({
-    id: "course",
-    title: "Course",
-    theme: { picture: { notice: NOTICE } },
-    videos: [plain, own, open],
-  });
-  expect(resolveVideos(playlist, EN).videos.map((each) => noticeText(each.theme.picture.notice))).toEqual([
-    NOTICE,
-    "Draft",
-    undefined,
-  ]);
+  const inputs = { ...EN, playlistTheme: { picture: { notice: NOTICE } } };
+  const notices = [plain, own, open].map((each) => noticeText(resolveVideo(each, inputs).theme.picture.notice));
+  expect(notices).toEqual([NOTICE, "Draft", undefined]);
   for (const notice of ["", "two\nlines", 3, { text: "Draft" }, { words: "x" }, true]) {
     expect(() =>
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "bad",
         music: false,
         title: say`Bad`,
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types

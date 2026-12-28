@@ -1,5 +1,12 @@
 {
-  "entry": "./index.ts",
+  "language": "pt-BR",
   "theme": "./theme.ts",
-  "language": "pt-BR"
+  "title": "Um vídeo em português",
+  "playlists": [
+    {
+      "id": "language-pt-br",
+      "title": "Português do Brasil",
+      "videos": [{ "id": "language-pt-br", "linkId": "BBgLZ59fyTmykR6d60QZzQ", "module": "./language-pt-br/index.ts" }]
+    }
+  ]
 }

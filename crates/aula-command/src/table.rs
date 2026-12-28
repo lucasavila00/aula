@@ -48,7 +48,7 @@ pub const CLOUD: (&str, &str) = (
 
 macro_rules! one_video {
     () => {
-        "It needs one video: on a playlist, give --video <id>. <chapter>[:<line>] limits it to a chapter, or to the paragraph that holds that line of the chapter module."
+        "It needs one video: give --video <id>. <chapter>[:<line>] limits it to a chapter, or to the paragraph that holds that line of the chapter module."
     };
 }
 
@@ -70,7 +70,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--video",
         value: Some("<id>"),
         choices: &[],
-        about: "the video of a playlist, by the id of AulaVideo({ id })",
+        about: "the video, by its id in aula.json",
     },
     OptionRow {
         name: "--json",
@@ -200,7 +200,7 @@ pub const COMMANDS: &[CommandRow] = &[
         options: &["--video", "--json"],
         required: &[],
         summary: "The gate: every check that draws no frames, on each video.",
-        description: "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A playlist prints its progress on stderr when stderr is a terminal, and its videos print in project order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its playlist, so the theme of the playlist applies, and chapters are allowed with it; with no --video, a playlist is checked every video, with no chapters.",
+        description: "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. It prints its progress on stderr when stderr is a terminal, and the videos print in the order of aula.json at the end. A run that is not clean ends with one next: line. With --video <id>, it checks and loads only that video. A check of chapters needs --video.",
     },
     CommandRow {
         name: CommandName::Timeline,
@@ -223,7 +223,7 @@ pub const COMMANDS: &[CommandRow] = &[
         required: &[],
         summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
         description: concat!(
-            "The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0 (run timeline to see the findings). ",
+            "The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail and the count line (run timeline to see the findings). ",
             one_video!()
         ),
     },
@@ -257,7 +257,7 @@ pub const COMMANDS: &[CommandRow] = &[
         ],
         required: &[],
         summary: "The video file to send to a person, never a check: narrated in this run.",
-        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate; 2160 needs 8 GB of memory, or --ignore-memory) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
+        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate; 2160 needs 8 GB of memory, or --ignore-memory) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration, its voice and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: give --video <id>.",
     },
     CommandRow {
         name: CommandName::ExportCloud,
@@ -280,7 +280,7 @@ pub const COMMANDS: &[CommandRow] = &[
         options: &["--base", "--copy-cdn", "--prebuilt", "--speech-server"],
         required: &[],
         summary: "A website of the videos, as plain files for any static host.",
-        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. A voice that is not of aula needs --speech-server <url>, and the option is only for --prebuilt. The title is the title of the entry module.",
+        description: "A website of the videos: the videos that aula.json lists, with the files and the packages that they import, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. A voice that is not of aula needs --speech-server <url>, and the option is only for --prebuilt. The title is the title of aula.json.",
     },
     CommandRow {
         name: CommandName::BuildCloud,

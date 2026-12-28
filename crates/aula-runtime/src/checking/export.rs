@@ -76,9 +76,7 @@ impl Checking {
         server: Option<&Arc<SpeechServer>>,
     ) -> Result<Vec<ServerVoice>, Failed> {
         let language = self.project.declared.json.language;
-        let video = selected.one()?.to_owned();
-        let videos = &mut selected.project.videos;
-        let one = videos.iter_mut().find(|one| one.id == video).expect("it is one of the project");
+        let one = selected.videos.first_mut().expect("an export has one video");
         if let Some(asked) = &command.narrator {
             one.narrator.clone_from(asked);
         }
@@ -97,7 +95,7 @@ impl Checking {
             return Ok(voices);
         }
         if server.is_some()
-            && let Some(problem) = catalog::not_on_server(&video, &ids, &voices)
+            && let Some(problem) = catalog::not_on_server(&one.id, &ids, &voices)
         {
             return Err(problem.into());
         }
@@ -152,7 +150,7 @@ impl Checking {
                 return Err(Failed::Problems(problems));
             }
             Err(NotSaved::Wrong(checked)) => {
-                let lines = vec![stopped_line(checked.selected.one()?)];
+                let lines = vec![stopped_line(&checked.selected.one()?.id)];
                 return Ok(CheckEnd { lines, ok: false });
             }
             Err(NotSaved::Failed(failed)) => return Err(failed),
@@ -169,7 +167,7 @@ impl Checking {
         let Made { seconds, srt } =
             folder.film(times, voice, &file, &work, &ffmpeg, &self.runner, say).await?;
         let music = video.loaded.look.music.as_ref().map(|music| music.track.as_str());
-        let mut lines = vec![result_line(&out, seconds, command.narrator.as_deref(), music)];
+        let mut lines = vec![result_line(&out, seconds, voice, music)];
         lines.extend(srt);
         Ok(CheckEnd { lines, ok: true })
     }

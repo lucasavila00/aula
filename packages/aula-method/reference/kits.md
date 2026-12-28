@@ -94,7 +94,7 @@ The rules of the method, their default severity, their options and their values 
 | `music-same-seed` | `warn` | — | — | Two videos of the playlist have the same music seed. |
 | `music-same-bed` | `warn` | — | — | Two videos of the playlist with different seeds get the same music bed. |
 | `file-names` | `warn` | `names = {"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}":"kebab-case"}` | — | The name of a file does not have the style of its pattern. |
-| `project-layout` | `warn` | — | — | A module of a playlist or a library is not in the folder of its video or in `shared/`. |
+| `project-layout` | `warn` | — | — | A module is not in the folder of its video or in `shared/`. |
 | `project-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
 <!-- rules:end -->
 

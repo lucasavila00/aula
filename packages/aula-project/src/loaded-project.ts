@@ -1,6 +1,5 @@
-// The videos of a tree of files: the entry module of its project, a video
-// (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the entry
-// with the caller's `LoadEntry`, and runs the chapters on the engine.
+// The videos of a command: the modules that `aula.json` names. Each load imports the entry, a module that aula writes, with
+// the caller's `LoadEntry`, and runs the chapters on the engine.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -18,59 +17,31 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { DeclaredProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/site";
 import { placeOf } from "./thumbnail.ts";
 
-/** The hint of an entry module whose default export is not a video or a playlist. */
-const ENTRY_HINT =
-  "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`";
-
-/** Imports the entry of a project: the default export is that of the module `entry` of `aula.json`, and `__aulaTheme` is
- * that of the module `theme`. */
+/** Imports the entry of a project: its default export has the exports of each module of `RunProject`, by its path. */
 export type LoadEntry = () => Promise<unknown>;
 
-/** The videos of a project, in order, with their chapters not loaded (`loadedVideo`), and what
- * its root gives the site: its kind, its title, its description and its playlists (`ResolvedRoot` of
- * `@beff/aula`). */
-interface LoadedProject {
-  root: Engine.ResolvedRoot["kind"];
-  title: string;
-  description: string | null | undefined;
-  /** The playlists, in order: each with the ids of its videos. */
-  playlists: readonly Engine.ResolvedPlaylist[];
-  videos: Engine.LazyVideo[];
-}
+/** The default export of the module `path`, from `exports`, those of the entry. */
+const defaultOf = (exports: unknown, path: string): unknown =>
+  propertyOf(propertyOf(propertyOf(exports, "default"), path), "default");
 
-/** The theme part of a theme module's default export (#1433), validated as a part of a theme.
- * A Left is the `bad-entry` diagnostics, naming the `aula.json` that declares it (`source.file`,
- * display path), when the export is not a theme part. `source.module` is where the error points. */
-function themePartOf(
-  source: { file: string; written: string; module: string },
-  exported: unknown,
-): Either<Diagnostic[], Engine.ThemePart> {
-  const diagnostic = (detail: string): Diagnostic =>
-    error(`${source.file} declares theme "${source.written}": ${detail}`, {
-      code: "bad-entry",
-      location: { file: source.module, line: 1, col: 0 },
-    });
+/** The error of the default export of the module `name`. */
+const badModule = (name: string, message: string, hint?: string | null | undefined): Diagnostic =>
+  error(message, { code: "bad-module", location: { file: name, line: 1, col: 0 }, hint });
+
+/** The theme part that the theme module `path` exports (#1433). A Left has what is wrong in it. */
+function themePartOf(exports: unknown, path: string, host: Host): Either<Diagnostic[], Engine.ThemePart> {
+  const name = host.name(path) ?? path;
+  const exported = defaultOf(exports, path);
   if (exported == null) {
-    return {
-      _tag: "Left",
-      left: [
-        error(`${source.module} has no default export: ${source.file} declares it as the theme`, {
-          code: "bad-entry",
-          location: { file: source.module, line: 1, col: 0 },
-          hint: "write `export default { ... }` with the fields of the theme, or `export default {}`",
-        }),
-      ],
-    };
+    const hint = "write `export default { ... }` with the fields of the theme, or `export default {}`";
+    return { _tag: "Left", left: [badModule(name, `the theme ${name} has no default export`, hint)] };
   }
-  const prefix = `${source.file}: `;
-  const problems = Engine.themePartProblems(source.file, exported, "theme").map((problem) =>
-    diagnostic(problem.message.startsWith(prefix) ? problem.message.slice(prefix.length) : problem.message),
-  );
+  const problems = Engine.themePartProblems(name, exported, "theme").map(({ message }) => badModule(name, message));
   if (problems.length > 0) return { _tag: "Left", left: problems };
-  // `checkThemePart` has validated the export as a theme part above.
+  // `themePartProblems` has validated the export as a theme part above.
   return { _tag: "Right", right: exported };
 }
 
@@ -85,64 +56,47 @@ export async function loadEntry(
   return { _tag: "Right", right: loaded.right };
 }
 
-/** What the `aula.json` of a project gives its videos (#1433, #1429): its theme part, its language and its
- * warnings-are-errors mode. `exports` are the exports of the entry. */
-export function videoInputs(
-  declared: DeclaredProject,
+/** What each video of `project` has from its `aula.json` (#1433, #1429): the theme of the project, the language and the
+ * warnings-are-errors mode. `exports` are those of the entry. */
+export function projectInputs(
+  { theme, language, warningsAreErrors }: RunProject,
   exports: unknown,
   host: Host,
-): Either<Diagnostic[], Engine.VideoInputs> {
-  const { language, warningsAreErrors, theme: written } = declared;
-  const file = host.name(declared.file) ?? declared.file;
-  const module = host.name(declared.themePath) ?? declared.themePath;
-  const part = themePartOf({ file, written, module }, propertyOf(exports, "__aulaTheme"));
+): Either<Diagnostic[], Omit<Engine.VideoInputs, "id" | "playlistTheme">> {
+  const part = themePartOf(exports, theme, host);
   if (part._tag === "Left") return part;
   return { _tag: "Right", right: { projectTheme: part.right, language, warningsAreErrors } };
 }
 
-/** The videos of the entry of the project `declared`: it imports the entry through
- * `load`, and resolves each video for its own project part, language
- * and warnings-are-errors mode. It loads no chapter. The caller has an aula run open (`videoRun`). */
-export async function entryVideos(
+/** The videos of `project`, in order, with their chapters not loaded (`loadedVideo`): it imports the entry through `load`.
+ * The caller has an aula run open (`videoRun`). */
+export async function projectVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  declared: DeclaredProject,
+  project: RunProject,
   host: Host,
   load: LoadEntry,
-): Promise<Either<Diagnostic[], LoadedProject>> {
+): Promise<Either<Diagnostic[], Engine.LazyVideo[]>> {
   await getEngineMemoized(capabilities);
   const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;
-  const exported = propertyOf(loaded.right, "default");
-  const at = host.name(declared.entryPath) ?? declared.entryPath;
-  const shownFile = host.name(declared.file) ?? declared.file;
-  if (!Engine.isAulaVideo(exported) && !Engine.isAulaPlaylist(exported) && !Engine.isAulaLibrary(exported)) {
-    return {
-      _tag: "Left",
-      left: [
-        error(
-          exported == null
-            ? `${at} has no default export: ${shownFile} declares it as the entry`
-            : `the default export of ${at} is not an AulaVideo, an AulaPlaylist or an AulaLibrary, as ${shownFile} declares it as entry`,
-          { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
-        ),
-      ],
-    };
-  }
-  const inputs = videoInputs(declared, loaded.right, host);
+  const inputs = projectInputs(project, loaded.right, host);
   if (inputs._tag === "Left") return inputs;
-  const listed = runUserCode(() => Engine.resolveVideos(exported, inputs.right));
-  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, listed.left, at, host)] };
-  const tree = listed.right;
-  return {
-    _tag: "Right",
-    right: {
-      root: tree.kind,
-      title: tree.title,
-      description: tree.description,
-      playlists: tree.playlists,
-      videos: tree.videos,
-    },
-  };
+  const videos: Engine.LazyVideo[] = [];
+  for (const { id, module, playlistTheme } of project.videos) {
+    const video = defaultOf(loaded.right, module);
+    const name = host.name(module) ?? module;
+    if (!Engine.isAulaVideo(video)) {
+      const message = `the default export of ${name}, the module of the video ${id}, is not an AulaVideo`;
+      const hint = "write `export default AulaVideo({ title, music, thumbnail, chapters })`";
+      return { _tag: "Left", left: [badModule(name, message, hint)] };
+    }
+    const theme = playlistTheme == null ? null : themePartOf(loaded.right, playlistTheme, host);
+    if (theme?._tag === "Left") return theme;
+    const made = runUserCode(() => Engine.resolveVideo(video, { ...inputs.right, id, playlistTheme: theme?.right }));
+    if (made._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, made.left, name, host)] };
+    videos.push(made.right);
+  }
+  return { _tag: "Right", right: videos };
 }
 
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter

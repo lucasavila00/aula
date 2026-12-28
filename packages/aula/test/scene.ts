@@ -134,7 +134,6 @@ export async function sceneOf(
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "move",
       music: false,
       title: say`Move`,
       // The plays of a card keep their run times, so each frame of the screen is a frame of the recording.

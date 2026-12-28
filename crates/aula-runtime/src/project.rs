@@ -4,10 +4,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_command::CommandName;
+use aula_check::targets::run_videos;
+use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
+use aula_site::link_id::Random;
 use aula_site::paths::{relative, resolve};
-use aula_site::project::{DeclaredProject, declared, no_aula_json};
+use aula_site::project::{DeclaredProject, RunProject, declared, no_aula_json};
 
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
 use crate::load::{Input, Loader, TREE};
@@ -26,38 +28,60 @@ pub struct Project {
     /// The working directory: the messages name each file from it.
     pub cwd: String,
     pub declared: DeclaredProject,
+    /// What the code of the run gets: the videos of the command.
+    pub run: RunProject,
     pub loader: Loader,
 }
 
 impl Project {
-    /// Reads the `aula.json` of `folder`. `code` is the code on
-    /// stdin of `aula draw`: the entry then imports it, and no video.
+    /// Reads the `aula.json` of `folder`, and picks the videos of `command`. `code` is the code on stdin of `aula draw`: the
+    /// entry then imports it, and no video.
     fn read(
         files: Arc<dyn Files>,
         cwd: String,
         folder: &str,
+        command: &Command,
         code: Option<String>,
         provided: Vec<String>,
-    ) -> Result<Self, Diagnostic> {
+    ) -> Result<Self, Vec<Diagnostic>> {
         let exists = |path: &str| matches!(look(&*files, Path::new(path), true), Ok(Some(_)));
         let file = format!("{folder}/aula.json");
         if !exists(&file) {
             let from = relative(&cwd, folder);
-            return Err(no_aula_json(if from.is_empty() { "." } else { &from }));
+            return Err(vec![no_aula_json(if from.is_empty() { "." } else { &from })]);
         }
         let written = read(&*files, &file).ok();
         let written = written.as_deref().map(String::from_utf8_lossy);
-        let declared = declared(&cwd, folder, written.as_deref(), exists)?;
+        let random = || {
+            let mut random = Random::default();
+            getrandom::fill(&mut random).expect("the computer gives random bytes");
+            random
+        };
+        let declared = declared(&cwd, folder, written.as_deref(), exists, random)?;
+        let ids = match command.name {
+            CommandName::Draw => vec![],
+            name => {
+                let one = match name {
+                    CommandName::Check => !command.positional.is_empty(),
+                    CommandName::Timeline | CommandName::Preview | CommandName::Export => true,
+                    _ => false,
+                };
+                let all = declared.videos.iter().map(|video| video.id.clone()).collect();
+                run_videos(name.as_str(), &declared.shown, all, command.video.as_deref(), one)
+                    .map_err(|problem| vec![problem])?
+            }
+        };
+        let run = declared.run(&ids);
         let code = match code {
             None => None,
             Some(code) => {
                 let path = relative(&declared.tree_root, &resolve(&cwd, CODE));
                 if path.starts_with("../") {
-                    return Err(Diagnostic::error(format!(
+                    return Err(vec![Diagnostic::error(format!(
                         "the current folder is not in {folder}, the folder of --project"
                     ))
                     .code("wrong-argument")
-                    .hint("run aula draw in the folder of aula.json: a path in the code starts at the current folder"));
+                    .hint("run aula draw in the folder of aula.json: a path in the code starts at the current folder")]);
                 }
                 Some((path, code))
             }
@@ -65,14 +89,11 @@ impl Project {
         let input = Input {
             root: declared.tree_root.clone(),
             folder: declared.json_folder().to_owned(),
-            entry: match &code {
-                Some((path, _)) => declared.drawing_entry(path),
-                None => declared.entry(),
-            },
+            entry: run.entry(code.as_ref().map(|(path, _)| &**path)),
             code,
             provided,
         };
-        Ok(Self { cwd, declared, loader: Loader::new(files, input) })
+        Ok(Self { cwd, declared, run, loader: Loader::new(files, input) })
     }
 
     /// The name of the module or the file `path` in the messages. `None`: it is a file of aula.
@@ -113,13 +134,13 @@ pub type Opened = Result<Arc<Project>, Vec<Diagnostic>>;
 pub fn open(
     scope: Scope<'_, '_, '_>,
     folder: &str,
-    command: CommandName,
+    command: &Command,
     code: Option<String>,
 ) -> Result<Opened, Failure> {
     if State::of(scope).project.get().is_some() {
         return Err("a run opens one project".to_owned().into());
     }
-    if let Err(problem) = check_version(scope, command, folder) {
+    if let Err(problem) = check_version(scope, command.name, folder) {
         return Ok(Err(vec![problem]));
     }
     if let Some(wrong) = State::of(scope).wrong.take() {
@@ -128,10 +149,10 @@ pub fn open(
     let provided = modules::provided(scope)?;
     let state = State::of(scope);
     let cwd = state.host.env().cwd;
-    let project = Project::read(Arc::clone(&state.files), cwd, folder, code, provided);
+    let project = Project::read(Arc::clone(&state.files), cwd, folder, command, code, provided);
     let project = match project {
         Ok(project) => Arc::new(project),
-        Err(problem) => return Ok(Err(vec![problem])),
+        Err(problems) => return Ok(Err(problems)),
     };
     let _ = state.project.set(Arc::clone(&project));
     questions::start(scope, &project)?;

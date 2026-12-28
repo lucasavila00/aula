@@ -2,15 +2,14 @@
 
 use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, Published, PublishedVideo, VideosProps,
+    ProjectSettingsProps, PublishedVideo, VideosProps,
 };
 use aula_cloud_store::projects::Project;
-use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
 use super::listed::{home_page, project_page};
-use super::playlist::{playlist_href, playlists, share_of_page};
+use super::playlist::{playlist_href, share_of_page};
 use super::view::{Passed, View, page_head, project_href};
 use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
@@ -39,7 +38,7 @@ pub async fn videos(
     for project in app.server.readable_projects(&view.member.in_web_app()).await? {
         let published = app.server.published(&project.id).await?;
         projects.push(ProjectRow {
-            published: playlists_of(&app.server, &project, published.as_ref()).await?,
+            playlists: playlists_of(&app.server, &project, published.as_ref()).await?,
             open_drafts: app.server.open_drafts(&project.id).await?,
             org: project.org.to_string(),
             address: project.address.to_string(),
@@ -80,13 +79,12 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
     let server = &view.server;
     let project = view.project(&path.address).await?;
     let published = server.published(&project.id).await?;
-    let Published { kind, playlists } = playlists_of(server, &project, published.as_ref()).await?;
+    let playlists = playlists_of(server, &project, published.as_ref()).await?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
         head: page_head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
-        kind,
         playlists,
     })
 }
@@ -117,8 +115,6 @@ pub async fn head_of(
 ) -> sqlx::Result<ProjectHead> {
     let listed: Vec<_> =
         published.into_iter().flat_map(|published| published.site.playlists()).collect();
-    let kind = published.map_or(BuildRoot::Playlist, |published| published.site.site.root);
-    let playlists = (kind != BuildRoot::Video).then_some(listed.len());
     let videos = listed.iter().map(|(_, videos)| videos.len()).sum();
     Ok(ProjectHead {
         org: project.org.to_string(),
@@ -128,7 +124,7 @@ pub async fn head_of(
         visibility_set: project.visibility_set.clone(),
         archived: project.archived.clone(),
         share: share_of_page(server, project, &project_href(project)),
-        counts: ProjectCounts { playlists, videos },
+        counts: ProjectCounts { playlists: listed.len(), videos },
         open_drafts: server.open_drafts(&project.id).await?,
         open_issues: server.open_issue_count(&project.id).await?,
     })
@@ -139,13 +135,12 @@ async fn playlists_of(
     server: &Server,
     project: &Project,
     published: Option<&Passed>,
-) -> Result<Published, Failure> {
+) -> Result<Vec<Playlist>, Failure> {
     let Some(published) = published else {
-        return Ok(Published { kind: BuildRoot::Playlist, playlists: Vec::new() });
+        return Ok(Vec::new());
     };
     let site = &published.site;
     let lost = server.lost_issues(&project.id, site).await?;
-    let has_pages = !playlists(&site.site).is_empty();
     let mut shown = Vec::new();
     for (playlist, videos) in site.playlists() {
         let videos = server.published_videos(project, published, videos).into_iter();
@@ -155,9 +150,9 @@ async fn playlists_of(
         });
         shown.push(Playlist {
             title: playlist.title.clone(),
-            link: has_pages.then(|| playlist_href(project, None, &playlist.id)),
+            link: playlist_href(project, None, &playlist.id),
             videos: videos.collect(),
         });
     }
-    Ok(Published { kind: site.site.root, playlists: shown })
+    Ok(shown)
 }

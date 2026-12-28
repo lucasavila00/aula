@@ -1,7 +1,6 @@
 //! The site list (`site-<hash>.json`). These types are the one definition: `aula build` writes the list from
 //! them, and the TypeScript types and the parser of the player come from them (`src/bin/typescript.rs`).
 
-use aula_contract::BuildRoot;
 use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
@@ -43,8 +42,6 @@ pub struct SiteListPlaylist {
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
-    /// What the project exports.
-    pub root: BuildRoot,
     /// The title of the project.
     pub title: String,
     /// The description of the project, when it has one.

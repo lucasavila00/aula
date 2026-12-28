@@ -4,8 +4,6 @@ import { AulaVideo, say } from "@beff/aula";
 // when `aula check` runs. The test of this fixture proves that the chapter warns with no such
 // setting.
 export default AulaVideo({
-  id: "rule-off",
-  linkId: "YqQG-RXZO1yOHG2GwfNqLA",
   music: false,
   title: say`Rule off`,
   theme: { rules: { "slow-move": "off" } },

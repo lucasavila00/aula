@@ -13,7 +13,8 @@ mod speaking;
 
 pub use self::saving::{ChapterToSave, SavedChapter, StoredVoice, mix_memory};
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
+use std::iter;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -23,10 +24,10 @@ use aula_check::modules::{
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
-    ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep,
-    RulesVideo, ThumbnailDrawn, ThumbnailStep,
+    ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep, RulesVideo,
+    ThumbnailDrawn, ThumbnailStep,
 };
-use aula_check::targets::{RunPlan, VideoRun, run_targets, run_videos};
+use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::timeline_text;
 use aula_check::types::{
     ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, SnapshotChapter, SnapshotMusic,
@@ -34,15 +35,13 @@ use aula_check::types::{
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
-use aula_contract::{BuildRoot, Finding, SnapshotVideo};
+use aula_contract::{Finding, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Location, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
 use aula_site::catalog;
-use aula_site::link_id::{self, LinkedVideo, Random};
-use aula_site::modules::TypesVideos;
 use aula_site::paths::resolve;
-use aula_site::project::ENTRY;
+use aula_site::project::{ENTRY, VideoModules};
 use aula_site::stems;
 use aula_stage::timeline::Clip;
 use futures_util::stream::{FuturesOrdered, StreamExt};
@@ -89,23 +88,16 @@ pub struct Checking {
     printed: Mutex<Vec<Printed>>,
 }
 
-/// A listed project, and the ids of the videos of the command, in their order.
+/// The videos of the command, in their order.
 struct Selected {
-    project: ListedProject,
     ids: Vec<String>,
+    videos: Vec<ListedVideo>,
 }
 
 impl Selected {
-    /// The listed videos of the command.
-    fn videos(&self) -> impl Iterator<Item = &ListedVideo> {
-        let of = |id: &String| self.project.videos.iter().find(|video| video.id == *id);
-        self.ids.iter().filter_map(of)
-    }
-
-    /// The id of the video of a command that needs one.
-    fn one(&self) -> Result<&str, Failed> {
-        let id = self.ids.first().map(String::as_str);
-        id.ok_or_else(|| Failed::Isolate("no video".to_owned()))
+    /// The video of a command that needs one.
+    fn one(&self) -> Result<&ListedVideo, Failed> {
+        self.videos.first().ok_or_else(|| Failed::Isolate("no video".to_owned()))
     }
 }
 
@@ -265,48 +257,10 @@ impl Checking {
         Ok((of_json(&value)?, bytes, last))
     }
 
-    /// Gives the check of the types the videos of the command: from then on, the run waits for the types before it changes
-    /// something.
-    async fn use_videos(&self, videos: TypesVideos) {
-        let used = self.first.ask(|scope| {
-            if let Some(types) = &mut State::of(scope).types {
-                types.use_videos(videos);
-            }
-        });
-        used.await;
-    }
-
-    /// Lists the videos, and picks those of `command`. With `one`, it needs one video.
-    async fn select(
-        &self,
-        command: CommandName,
-        only: Option<&str>,
-        one: bool,
-    ) -> Result<Selected, Failed> {
-        let project: ListedProject = match self.step(&ProjectStep::List).await {
-            Ok((project, ..)) => project,
-            Err(failed) => {
-                // No video is known: the check of the types leaves out nothing.
-                self.use_videos(TypesVideos { used: vec![], unused: vec![] }).await;
-                return Err(failed);
-            }
-        };
-        let run = VideoRun {
-            command: command.as_str().to_owned(),
-            entry: self.project.declared.entry_name.clone(),
-            playlist: project.root != BuildRoot::Video,
-            only: only.map(str::to_owned),
-            one,
-        };
-        let ids = run_videos(run, project.videos.iter().map(|video| video.id.clone()).collect())?;
-        let (used, unused): (Vec<_>, Vec<_>) =
-            project.videos.iter().partition(|video| ids.contains(&video.id));
-        let files = |videos: Vec<&ListedVideo>| {
-            let files: BTreeSet<_> = videos.iter().map(|video| video.place.file.clone()).collect();
-            files.into_iter().collect()
-        };
-        self.use_videos(TypesVideos { used: files(used), unused: files(unused) }).await;
-        Ok(Selected { project, ids })
+    /// The videos of the command.
+    async fn select(&self) -> Result<Selected, Failed> {
+        let (videos, ..) = self.step::<Vec<ListedVideo>>(&ProjectStep::List).await?;
+        Ok(Selected { ids: videos.iter().map(|video| video.id.clone()).collect(), videos })
     }
 
     /// Loads the videos of `selected`, with only `chapters` when it has some, and checks their voices.
@@ -326,7 +280,7 @@ impl Checking {
             loaded.findings.splice(0..0, voices.into_iter().map(|one| self.project.named(one)));
             Ok(loaded)
         };
-        Ok(selected.videos().zip(videos).map(checked).collect())
+        Ok(selected.videos.iter().zip(videos).map(checked).collect())
     }
 
     /// Draws the thumbnail of the video `id`, and says whether it stopped the engine.
@@ -367,7 +321,7 @@ impl Checking {
 
     /// Waits for the types: a command changes no file before they are correct.
     async fn may_change(&self) -> Result<(), Failed> {
-        let passes = self.first.ask(|scope| State::of(scope).all_types_pass()).await;
+        let passes = self.first.ask(|scope| State::of(scope).types_pass()).await;
         if passes { Ok(()) } else { Err(Failed::Isolate("the run ended".to_owned())) }
     }
 
@@ -397,10 +351,9 @@ impl Checking {
 
     /// `aula timeline`: the text, and whether it has no error.
     async fn timeline(&self, command: &Command) -> Result<CheckEnd, Failed> {
-        let selected = self.select(command.name, command.video.as_deref(), true).await?;
-        let count = selected.videos().next().map_or(0, |video| video.chapters);
-        let plan = run_targets(count, &command.positional)?;
-        let id = selected.one()?;
+        let selected = self.select().await?;
+        let ListedVideo { id, chapters, .. } = selected.one()?;
+        let plan = run_targets(*chapters, &command.positional)?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
         let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
@@ -411,66 +364,41 @@ impl Checking {
         Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 })
     }
 
-    /// The problem of the link id of each listed video. With `cloud`, each video needs one.
-    fn links(
-        &self,
-        project: &ListedProject,
-        cloud: bool,
-    ) -> Result<Vec<Option<Diagnostic>>, Failed> {
-        let linked = |video: &ListedVideo| LinkedVideo {
-            id: video.id.clone(),
-            link_id: video.link_id.clone(),
-            place: Some(video.place.clone()),
-        };
-        let videos: Vec<_> = project.videos.iter().map(linked).collect();
-        let random = || {
-            let mut random = Random::default();
-            getrandom::fill(&mut random).map(|()| random)
-        };
-        link_id::problems(&videos, cloud, random)
-            .map_err(|error| Failed::Isolate(format!("the link ids: {error}")))
-    }
-
-    /// The listed videos with the chapters that loaded.
+    /// The videos of the project, with the chapters that loaded. A video that is not of the command has none.
     fn placed(&self, selected: &Selected, loaded: &[Loaded]) -> Vec<PlacedVideo> {
-        let chapters = |id: &String| {
-            let at = selected.ids.iter().position(|one| one == id)?;
-            Some(loaded.get(at)?.as_ref().ok()?.chapters.clone())
+        let of = |video: &VideoModules| {
+            let at = selected.ids.iter().position(|id| *id == video.id);
+            let loaded = at.and_then(|at| loaded.get(at)?.as_ref().ok());
+            PlacedVideo {
+                id: video.id.clone(),
+                module: video.module.clone(),
+                chapters: loaded.map(|video| video.chapters.clone()).unwrap_or_default(),
+            }
         };
-        let placed = |video: &ListedVideo| PlacedVideo {
-            id: video.id.clone(),
-            place: video.place.clone(),
-            chapters: chapters(&video.id).unwrap_or_default(),
-        };
-        selected.project.videos.iter().map(placed).collect()
+        self.project.declared.videos.iter().map(of).collect()
     }
 
-    /// The findings of the link id and of the lazy parts of each video of the command.
+    /// The findings of the lazy parts of each video of the command.
     fn parts(
         &self,
         selected: &Selected,
         thumbnails: &[Thumbnail],
         placed: &[PlacedVideo],
-        cloud: bool,
-    ) -> Result<Vec<Vec<Diagnostic>>, Failed> {
-        let Project { cwd, declared, loader } = &*self.project;
+    ) -> Vec<Vec<Diagnostic>> {
+        let Project { cwd, declared, loader, .. } = &*self.project;
         let chapters: HashSet<_> =
             placed.iter().flat_map(|video| video.chapters.iter().map(|at| &at.file)).collect();
         let parts = loader.parts().into_iter().filter(|part| !chapters.contains(part));
         let with_entry = loader.graph.walk(parts.chain([ENTRY.to_owned()]), |_, one| one.loads());
         let modules = static_chapters(&loader.graph.statements(&with_entry), placed);
-        let links = self.links(&selected.project, cloud)?;
         let of = |(at, id): (usize, &String)| {
-            let listed = selected.project.videos.iter().position(|video| video.id == *id);
-            let link = listed.and_then(|at| links.get(at).cloned().flatten());
+            let listed = placed.iter().position(|video| video.id == *id);
             let modules = listed.and_then(|at| modules.get(at).cloned()).unwrap_or_default();
             let thumbnail = thumbnails.get(at).and_then(|one| one.as_ref().err());
             let thumbnail = thumbnail.cloned().unwrap_or_default();
-            let parts =
-                part_findings(modules, thumbnail, &declared.tree_root, cwd, &declared.folder);
-            link.into_iter().chain(parts).collect()
+            part_findings(modules, thumbnail, &declared.tree_root, cwd, &declared.folder)
         };
-        Ok(selected.ids.iter().enumerate().map(of).collect())
+        selected.ids.iter().enumerate().map(of).collect()
     }
 
     /// The files of the project. A folder with an `aula.json` of its own is of another one.
@@ -490,29 +418,23 @@ impl Checking {
         placed: &[PlacedVideo],
         whole: bool,
     ) -> Result<Vec<Diagnostic>, Failed> {
-        let Project { cwd, declared, loader } = &*self.project;
-        let Selected { project, ids } = selected;
-        let (used, unused): (Vec<_>, Vec<_>) =
-            project.videos.iter().partition(|video| ids.contains(&video.id));
-        let all = unused.is_empty();
+        let Project { cwd, declared, loader, .. } = &*self.project;
+        let ids = &selected.ids;
+        let all = ids.len() == declared.videos.len();
         let facts = if whole {
             let files = if all { Some(self.files()) } else { None };
             let files = files
                 .transpose()
                 .map_err(|failure| Diagnostic::error(failure.message).code("thrown"))?;
             let info = ProjectInfo {
-                entry: &declared.entry_path,
-                theme: &declared.theme_path,
-                single_video: project.root == BuildRoot::Video,
+                themes: declared.themes(),
                 folder: &declared.folder,
                 tree_root: &declared.tree_root,
                 cwd,
                 files,
             };
-            let file = |video: &ListedVideo| video.place.file.clone();
-            let used = loader.parts().into_iter().chain(used.into_iter().map(file));
-            let unused = unused.into_iter().map(file).collect();
-            let modules = loader.graph.of_command(used, &unused, |_, one| one.loads());
+            let roots = loader.parts().into_iter().chain([ENTRY.to_owned()]);
+            let modules = loader.graph.walk(roots, |_, one| one.loads());
             Some(project_facts(&loader.graph.statements(&modules), placed, &info))
         } else {
             None
@@ -535,7 +457,6 @@ impl Checking {
     /// the thumbnail.
     fn clips(
         &self,
-        project: &ListedProject,
         listed: &ListedVideo,
         loaded: &LoadedVideo,
         thumbnail: Option<&String>,
@@ -543,14 +464,18 @@ impl Checking {
     ) -> Result<Vec<Vec<ClipHash>>, Failed> {
         let chapters = loaded.chapters.iter().map(|place| &place.file);
         let parts = chapters.clone().chain(thumbnail).cloned().collect();
-        let videos = project.videos.iter().map(|video| video.module.clone()).collect();
+        let declared = &self.project.declared;
+        let own = declared.videos.iter().find(|video| video.id == listed.id);
+        let own = own.ok_or_else(|| Failed::Isolate(format!("no video {}", listed.id)))?;
         let of = |(module, chapter): (&String, &SnapshotChapter)| {
             let modules = Modules {
                 chapter: module,
-                video: &listed.module,
-                theme: &self.project.declared.theme_path,
+                video: &own.module,
+                themes: iter::once(&declared.theme)
+                    .chain(&own.playlist_theme)
+                    .map(|one| &**one)
+                    .collect(),
                 parts: &parts,
-                videos: listed.entry_theme.then_some(&videos),
             };
             let files = self.graph.as_ref().map(|graph| graph.of_step(&modules));
             let hash = |name: &String| {
@@ -567,7 +492,7 @@ impl Checking {
         chapters.zip(&said.chapters).map(of).collect()
     }
 
-    /// Loads the videos of `selected` and checks them at the same time. A build has `ahead`.
+    /// Loads the videos of the command and checks them at the same time. A build has `ahead`.
     async fn project(
         &self,
         selected: Selected,
@@ -581,7 +506,7 @@ impl Checking {
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
         // Chapters need one video. A wrong one fails its check, and not the command.
-        let chapters = selected.videos().next().map_or(0, |video| video.chapters);
+        let chapters = selected.videos.first().map_or(0, |video| video.chapters);
         let plan = run_targets(chapters, given);
         let (loaded, (thumbnails, stopped)) = match plan {
             Err(problem) => (vec![Err(vec![problem])], Default::default()),
@@ -599,8 +524,7 @@ impl Checking {
         let placed = self.placed(&selected, &loaded);
         let beds = loaded.iter().map(bed_name).collect::<Result<Vec<_>, _>>()?;
         let parts = if whole {
-            let cloud = cloud || declared.json.cloud.is_some();
-            self.parts(&selected, &thumbnails, &placed, cloud)?
+            self.parts(&selected, &thumbnails, &placed)
         } else {
             vec![vec![]; loaded.len()]
         };
@@ -622,7 +546,7 @@ impl Checking {
                 let plan = run_targets(loaded.last_chapter(), given)?;
                 let keeps = if cloud { DrawKeeps::Files } else { DrawKeeps::Timeline };
                 let kept = to.as_ref().map(|_| loaded.clone());
-                let listed = selected.videos().find(|video| video.id == *id).cloned();
+                let listed = selected.videos.iter().find(|video| video.id == *id).cloned();
                 let open_moves_are_errors = *command == CommandName::Export;
                 let video = self.video(id, loaded, plan);
                 let video = VideoToCheck { parts, keeps, open_moves_are_errors, ..video };
@@ -648,8 +572,7 @@ impl Checking {
                             bytes.thumbnail.clone_from(&thumbnail.bytes);
                         }
                         let module = module.as_ref();
-                        let clips =
-                            self.clips(&selected.project, listed, loaded, module, &video)?;
+                        let clips = self.clips(listed, loaded, module, &video)?;
                         for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
                             chapter.clips = clips;
                         }
@@ -719,8 +642,7 @@ impl Checking {
     /// `aula check`.
     async fn check(&self, command: &Command) -> Result<CheckEnd, Failed> {
         let scope = Scope { given: &command.positional, command: command.name };
-        let one = !scope.given.is_empty();
-        let selected = self.select(command.name, command.video.as_deref(), one).await?;
+        let selected = self.select().await?;
         Ok(self.project(selected, &scope, command.json, None).await?.end)
     }
 
@@ -766,7 +688,7 @@ fn needs_all(command: &Command) -> bool {
 /// The error of the file `name` of a clip that a chapter shows and does not import. `module` is that of the chapter.
 fn not_imported(name: &str, module: &str) -> Diagnostic {
     Diagnostic::error(format!(
-        "the chapter shows {name}, and no import of the chapter, its video or its theme reaches this file"
+        "the chapter shows {name}, and no import of the chapter, its video or its themes reaches this file"
     ))
     .code("asset-not-imported")
     .at_opt(Some(Location::new(module, 1, 0)))
@@ -841,7 +763,7 @@ fn made(
     }
     let exports = load(scope, entry)?;
     State::of(scope).show(Some("loading the project")).map_err(failed)?;
-    if let Err(problems) = project::open(scope, folder, command.name, None).map_err(failed)? {
+    if let Err(problems) = project::open(scope, folder, command, None).map_err(failed)? {
         let ended = match cloud {
             Some(out) => {
                 Ok(cloud::refused(State::of(scope), vec![], &out, &problems).map_err(failed)?)

@@ -1,8 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "a-second-music-video",
-  linkId: "jmLLKxruGGXYKbMRQDph2Q",
   music: { seed: "a-second-music-video" },
   title: say`A Second Music Video`,
   storyboard: `A test fixture: a second narrated video with a music bed and four chapters.`,

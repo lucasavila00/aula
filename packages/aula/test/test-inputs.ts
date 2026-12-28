@@ -12,8 +12,9 @@ import {
 } from "../src/index.ts";
 import { pageEngine } from "aula-engine/test";
 
-/** The inputs of an English project with no `aula.json` theme. */
+/** The inputs of the video `video` of an English project with no `aula.json` theme. */
 export const EN: VideoInputs = {
+  id: "video",
   projectTheme: {},
   language: "en",
   warningsAreErrors: false,

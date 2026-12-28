@@ -47,7 +47,6 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "many-chapters",
       music: false,
       title: say`Many chapters`,
       chapters: Array.from({ length: 20 }, (_, i) =>
@@ -108,7 +107,6 @@ test("an object of a run that ended is an error", async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "runs",
       music: false,
       title: say`Runs`,
       chapters: [lazy(chapter("first", say`First`)), lazy(chapter("second", say`Second`))],
@@ -149,7 +147,6 @@ test("a run that an error stops also frees its objects", async () => {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "runs",
       music: false,
       title: say`Runs`,
       chapters: [lazy(chapter("first", say`First`, true)), lazy(chapter("second", say`Second`, false))],

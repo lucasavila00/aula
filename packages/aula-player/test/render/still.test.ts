@@ -146,7 +146,6 @@ async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile }> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "still",
       music: false,
       title: say`Still`,
       chapters: [lazy(chapter)],
@@ -210,7 +209,6 @@ test("a still has no part of the card: the title and its chapter number do not p
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "still",
       music: false,
       title: say`Still`,
       chapters: [lazy(chapter)],
@@ -257,7 +255,6 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "still",
       music: false,
       title: say`Still`,
       ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
@@ -343,7 +340,6 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "still",
       music: false,
       title: say`Still`,
       chapters: [lazy(chapter)],

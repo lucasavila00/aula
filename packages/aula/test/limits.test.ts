@@ -47,7 +47,6 @@ async function firstError(timeline: () => TimelineItem[], seconds: number) {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "limits",
       music: false,
       title: say`Limits`,
       theme,

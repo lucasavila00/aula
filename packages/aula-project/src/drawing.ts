@@ -14,9 +14,9 @@ import {
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
-import type { DeclaredProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/site";
 
-import { loadEntry, type LoadEntry, videoInputs } from "./loaded-project.ts";
+import { loadEntry, type LoadEntry, projectInputs } from "./loaded-project.ts";
 import { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 const HINT = "write `export default () => m.Circle()`: a function that gives one object, and m.VGroup(a, b) for more";
@@ -24,7 +24,7 @@ const HINT = "write `export default () => m.Circle()`: a function that gives one
 /** What `drawingScene` draws. */
 export interface DrawingInput {
   /** The project of the code: a drawing has its theme. */
-  readonly declared: DeclaredProject;
+  readonly project: RunProject;
   /** The code on stdin of `aula draw`: a module that is no file, with its path from the root of the tree. */
   readonly code: { readonly path: string; readonly text: string };
 }
@@ -36,17 +36,17 @@ function defaultExport(text: string): { line: number; col: number } {
   return { line: before.length, col: (before.at(-1)?.length ?? 0) + 1 };
 }
 
-/** The scene of the object that the code gives, one frame. `load` imports the entry of the project, whose default export
+/** The scene of the object that the code gives, one frame. `load` imports the entry of the project, whose `code`
  * imports the code, a lazy part. A Left has the errors. Call it in an open `videoRun`. */
 export async function drawingScene(
   capabilities: Capabilities<RunStorageCapability>,
-  { declared, code }: DrawingInput,
+  { project, code }: DrawingInput,
   host: Host,
   load: LoadEntry,
 ): Promise<Either<Diagnostic[], SceneFile>> {
   const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;
-  const inputs = videoInputs(declared, loaded.right, host);
+  const inputs = projectInputs(project, loaded.right, host);
   if (inputs._tag === "Left") return inputs;
 
   const place = defaultExport(code.text);
@@ -58,7 +58,7 @@ export async function drawingScene(
         hint: HINT,
       }),
     );
-  const importCode = propertyOf(loaded.right, "default");
+  const importCode = propertyOf(loaded.right, "code");
   const thumbnail = async (): Promise<{ default: Engine.AulaThumbnail }> => {
     const draw = propertyOf(typeof importCode === "function" ? await importCode() : null, "default");
     if (draw == null) throw invalid("the code has no default export");
@@ -77,8 +77,11 @@ export async function drawingScene(
   const placed: Host = { ...host, frames: (made) => (made === call ? [frame, frame] : host.frames(made)) };
   // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.
   const projectTheme = { ...inputs.right.projectTheme, rules: {} };
-  const fields = { id: "drawing", title: Engine.say`Drawing`, music: false, thumbnail, chapters: [] } as const;
-  const video = { ...Engine.resolveVideo(Engine.AulaVideo(fields), { ...inputs.right, projectTheme }), call };
+  const fields = { title: Engine.say`Drawing`, music: false, thumbnail, chapters: [] } as const;
+  const video = {
+    ...Engine.resolveVideo(Engine.AulaVideo(fields), { ...inputs.right, id: "drawing", projectTheme }),
+    call,
+  };
 
   const module = await thumbnailModule(capabilities, video, placed);
   return module._tag === "Left" ? module : thumbnailScene(video, module.right, placed);

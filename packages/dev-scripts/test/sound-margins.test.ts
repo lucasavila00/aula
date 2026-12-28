@@ -264,7 +264,6 @@ test.for(["en", "pt-BR", "es"] as const)(
     const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "banks",
         music: false,
         title: say`Banks`,
         chapters: [lazy(chapter)],

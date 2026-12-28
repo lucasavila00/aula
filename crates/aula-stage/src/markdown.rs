@@ -85,12 +85,11 @@ pub struct LlmsVideo {
     pub notice: Option<String>,
 }
 
-/// A list of `llms.txt`: its `##` heading (the title of a playlist of a library; none in a site of
-/// one playlist) and its videos, in list order.
+/// A list of `llms.txt`: a playlist, with its videos in list order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LlmsSection {
-    /// The `##` heading of the section, when it has one.
-    pub heading: Option<String>,
+    /// The `##` heading of the section: the title of the playlist.
+    pub heading: String,
     /// The videos of the section, in list order.
     pub videos: Vec<LlmsVideo>,
 }
@@ -110,9 +109,7 @@ pub fn llms_txt(title: &str, sections: &[LlmsSection]) -> String {
         doc.push(format!("> Notice: {}", escape(shared)));
     }
     for section in sections {
-        if let Some(heading) = &section.heading {
-            doc.push(format!("## {}", escape(heading)));
-        }
+        doc.push(format!("## {}", escape(&section.heading)));
         let rows = section.videos.iter().map(|video| {
             let link = format!("- [{}]({})", escape(&video.title), video.href);
             match (&video.notice, shared) {
@@ -144,7 +141,7 @@ mod tests {
 
     /// The sections of a site of one playlist with the videos `videos`.
     fn course(videos: Vec<LlmsVideo>) -> Vec<LlmsSection> {
-        vec![LlmsSection { heading: None, videos }]
+        vec![LlmsSection { heading: "Basics".into(), videos }]
     }
 
     #[test]

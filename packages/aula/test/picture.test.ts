@@ -97,7 +97,6 @@ async function check(given: string): Promise<string[]> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "pictures",
       music: false,
       title: say`Pictures`,
       theme,
@@ -142,7 +141,6 @@ async function sized(move: (s: m.Scene, logo: m.Mobject) => void): Promise<strin
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "pictures",
       music: false,
       title: say`Pictures`,
       theme: { ...theme, rules: { pixels } },

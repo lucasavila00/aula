@@ -52,7 +52,6 @@ async function video(
   return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "rules",
       music: false,
       title: say`Rules`,
       theme: { rules },
@@ -214,7 +213,6 @@ function severityVideo(severity: "off" | "warn" | "error"): ReturnType<typeof Au
   };
   return AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: `rules-${severity}`,
     music: false,
     title: say`Rules`,
     theme: { rules: { probed: rule } },

@@ -1,7 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "from-chapter-module-to-video",
   music: { seed: "from-chapter-module-to-video" },
   title: say`From Chapter Module to Video`,
   storyboard: `What aula does with one chapter file: how its words get their times, how its code becomes a scene, and how a page plays it. It follows From Request to Video, and it uses the same small video about the Moon and the same objects. Every claim about aula comes from a file of this repository.

@@ -1,6 +1,14 @@
 {
-  "entry": "./index.ts",
-  "theme": "./theme.ts",
   "language": "es",
+  "theme": "./theme.ts",
+  "title": "Videos de aula",
+  "description": "Cómo aula hace un video narrado a partir de una petición: las fuentes, el plan, los objetos, el guion y la animación.",
+  "playlists": [
+    {
+      "id": "aula-videos",
+      "title": "Cómo funciona aula",
+      "videos": [{ "id": "from-request-to-video", "module": "./from-request-to-video/index.ts" }]
+    }
+  ],
   "warningsAreErrors": true
 }

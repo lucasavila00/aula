@@ -5,8 +5,6 @@ import { AulaVideo, say } from "@beff/aula";
 // la raíz da los límites del método para el español. Los colores son los del kit, y su léxico es para la
 // narración en inglés.
 export default AulaVideo({
-  id: "language-es",
-  linkId: "z_j_8JoHCjU-Bz5yBK9muw",
   music: false,
   title: say`Un video en español latinoamericano`,
   storyboard: `Un ejemplo corto de la narración en español latinoamericano: la voz, los números, los montos y los nombres de archivos leídos como palabras. Dos capítulos, un minuto de voz.`,

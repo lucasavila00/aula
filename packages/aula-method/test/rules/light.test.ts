@@ -32,7 +32,6 @@ async function findings(timeline: (valve: m.Mobject, pump: m.Mobject) => Timelin
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "light",
       music: false,
       title: say`Light`,
       theme: { rules: { "unlit-text": rules["unlit-text"] } },

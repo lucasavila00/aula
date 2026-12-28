@@ -1,7 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "from-request-to-video",
   music: { seed: "from-request-to-video-pt-br" },
   title: say`Do pedido ao vídeo`,
   // As cores do kit. O léxico dele é para a narração em inglês.

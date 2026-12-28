@@ -329,7 +329,6 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("demo-videos"),
     archived: null,
     openDrafts: 2,
-    kind: "library",
     playlists: [
       { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
       { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
@@ -341,7 +340,6 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("product-launch"),
     archived: null,
     openDrafts: 2,
-    kind: "playlist",
     playlists: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
   {
@@ -350,7 +348,6 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("safety"),
     archived: null,
     openDrafts: 0,
-    kind: "playlist",
     playlists: [],
   },
 ];
@@ -391,13 +388,11 @@ export const videosCodeModeOff: VideosProps = {
 export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  kind: "video",
   playlists: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
-  kind: "library",
   playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
@@ -419,7 +414,6 @@ export const projectListed: ProjectProps = {
 export const projectLongNames: ProjectProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
-  kind: "playlist",
   playlists: [
     {
       title: LONG_PLAYLIST,
@@ -449,13 +443,11 @@ export const settingsLongName: ProjectSettingsProps = {
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  kind: "library",
   playlists: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  kind: "video",
   playlists: [],
 };
 
@@ -1257,7 +1249,6 @@ export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes:
 export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
-  kind: "library",
   playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
@@ -1376,7 +1367,6 @@ export const listedProject: ListedProjectProps = {
     org: "acme",
     address: "demo-videos",
     name: projectTypicalWriter.project.name,
-    kind: "library",
     playlists: projectTypicalWriter.playlists.map(({ title, link, videos }) => ({
       title,
       description: null,
@@ -1390,17 +1380,16 @@ export const listedProjectEmpty: ListedProjectProps = {
   ...listedProject,
   project: { ...listedProject.project, playlists: [] },
 };
-/** A listed project of one video. */
+/** A listed project with one video. */
 const listedOfOneVideo: ListedProjectProps["project"] = {
   org: "acme",
   address: "first-week",
   name: "Your first week",
-  kind: "video",
   playlists: [
     {
       title: "Your first week",
       description: null,
-      link: null,
+      link: playlistHref("first-week", "first-week"),
       videos: listedProject.project.playlists[0]?.videos.slice(0, 1) ?? [],
     },
   ],
@@ -1436,8 +1425,6 @@ export const listedPlaylist: ListedPlaylistProps = {
   },
   videos: typicalVideos,
 };
-/** The video of a project of one video: it has no playlist. */
-export const videoAlone: VideoProps = { ...videoTypical, playlist: null };
 /** A video of a draft. The bar has the state of the draft and the way to it. */
 const videoOfDraft = (state: DraftState): VideoProps => ({
   ...page(inDrafts("demo-videos"), {

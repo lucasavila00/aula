@@ -8,7 +8,7 @@ import type { Capabilities } from "@beff/diy";
 import { type Host, type RunStorageCapability, stackFrames } from "aula-engine";
 
 /** The root of the workspace: the host names each file from it. */
-export const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
 /** The folders of the code that has no name: aula itself. */
 const OWN = ["packages/aula/", "packages/aula-engine/", "packages/aula-project/src/"];

@@ -93,15 +93,13 @@ function DraftsLink({
 
 /** The playlists of a project, one row for each, with a line between two rows. The title of a playlist is
  * the link of its page. Each playlist and each
- * video has the menu of its prompts: they ask an agent for work, so an archived project has none. A project of one video has no playlist: its row has only the
- * video. */
+ * video has the menu of its prompts: they ask an agent for work, so an archived project has none. */
 export function PlaylistRows({
   capabilities,
   codeMode,
   org,
   address,
   name,
-  kind,
   playlists,
   archived,
   headingLevel,
@@ -117,23 +115,19 @@ export function PlaylistRows({
     <Playlists
       playlists={playlists.map((one, at) => ({
         id: `${address}-${String(at)}`,
-        title: kind === "video" ? name : one.title,
+        title: one.title,
         href: one.link,
         videos: one.videos.map((video) => videoOfList(video, false)),
       }))}
       strings={PLAYLIST_STRINGS}
-      showPlaylistTitles={kind !== "video"}
       headingLevel={headingLevel}
       onPlay={(video) => navigate(capabilities, { href: video.href })}
-      onPlaylist={({ href }) => {
-        if (href != null) navigate(capabilities, { href });
-      }}
+      onPlaylist={({ href }) => navigate(capabilities, { href })}
       renderNote={(video) => <LostIssues count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
         if (archived != null) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const last = quoted(one.videos.at(-1)?.title ?? "");
-        const ofPlaylist = kind === "video" ? "" : ` of ${playlist}`;
         return video == null ? (
           <PromptMenu
             capabilities={capabilities}
@@ -146,7 +140,7 @@ export function PlaylistRows({
             capabilities={capabilities}
             name={`the video ${video.title}`}
             prompts={VIDEO_PROMPTS}
-            names={{ project, it: `the video ${quoted(video.title)}${ofPlaylist}`, last }}
+            names={{ project, it: `the video ${quoted(video.title)} of ${playlist}`, last }}
           />
         );
       }}
@@ -159,13 +153,13 @@ export function PlaylistRows({
 export function ProjectBox({
   capabilities,
   codeMode,
-  project: { org, address, name, kind, playlists, archived },
+  project: { org, address, name, playlists, archived },
   actions,
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
-  readonly project: Pick<ProjectRow, "org" | "address" | "name" | "kind"> & {
+  readonly project: Pick<ProjectRow, "org" | "address" | "name"> & {
     readonly archived?: ProjectRow["archived"] | null | undefined;
     readonly playlists: readonly { readonly videos: readonly unknown[] }[];
   };
@@ -174,7 +168,7 @@ export function ProjectBox({
   readonly children: ReactNode;
 }) {
   const counts = {
-    playlists: kind === "video" ? null : playlists.length,
+    playlists: playlists.length,
     videos: playlists.flatMap((one) => one.videos).length,
   };
   return (

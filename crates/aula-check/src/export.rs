@@ -350,12 +350,11 @@ pub fn stopped_line(name: &str) -> String {
     format!("export {name}: stopped at check: fix the errors above")
 }
 
-/// The result of an export: the MP4 file, its length in seconds and the track of its music.
+/// The result of an export: the MP4 file, its length in seconds, its voice and the track of its music.
 #[must_use]
-pub fn result_line(file: &str, seconds: f64, voice: Option<&str>, music: Option<&str>) -> String {
-    let voice = voice.map(|id| format!(", voice {id}")).unwrap_or_default();
+pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -> String {
     let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
-    format!("{file}: {}{voice}{music}", aula_stage::numbers::duration_text(seconds))
+    format!("{file}: {}, voice {voice}{music}", aula_stage::numbers::duration_text(seconds))
 }
 
 /// A clip that plays in the video: its files, where it starts and how long it covers, whether it
@@ -463,17 +462,15 @@ mod tests {
     #[test]
     fn the_lines_of_an_export() {
         assert_eq!(stopped_line("demo"), "export demo: stopped at check: fix the errors above");
-        let music = Some("major-125");
+        let voice = "aula/george";
         assert_eq!(
-            result_line("out.mp4", 252.0, None, music),
-            "out.mp4: 4 min 12 s, music major-125"
+            result_line("out.mp4", 252.0, voice, Some("major-125")),
+            "out.mp4: 4 min 12 s, voice aula/george, music major-125"
         );
-        let voice = Some("aula/george");
         assert_eq!(
-            result_line("out.mp4", 12.44, voice, music),
-            "out.mp4: 12.4 s, voice aula/george, music major-125"
+            result_line("out.mp4", 12.44, voice, None),
+            "out.mp4: 12.4 s, voice aula/george"
         );
-        assert_eq!(result_line("out.mp4", 12.44, None, None), "out.mp4: 12.4 s");
     }
 
     #[test]
