@@ -4,6 +4,7 @@
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
+import { added } from "./paragraphs.ts";
 import { revisionOf } from "./revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
@@ -865,16 +866,7 @@ const changesOf = (draft: StoryDraft, commit: string): Changes => {
               picture: false,
               fingerprint: { before: "2e955f982b", after: isAdded ? "8c41d07e6a" : "2e955f982b" },
               link: isAdded ? chapter.link : null,
-              paragraphs: isAdded
-                ? [
-                    {
-                      state: "changed",
-                      seconds: chapter.start + 6.4,
-                      link: chapter.link,
-                      text: [{ text: adds.sentence, change: "added" }],
-                    },
-                  ]
-                : [],
+              paragraphs: isAdded ? [added(chapter.link, [chapter.start + 6.4, adds.sentence])] : [],
             };
           })
         : adds == null
@@ -1083,6 +1075,7 @@ const draftPage = (at: Place): BranchProps => {
     issues: [],
     threads: [],
     takesComment: true,
+    missingVersion: null,
     notPublishable: notPublishable(check),
     newLinks: [],
     refused: null,
@@ -1275,6 +1268,7 @@ export const draftClosedPlain: BranchProps = {
   state: "closed",
   closed: { person: DIEGO, time: "2026-12-22T09:30:00Z" },
   takesComment: false,
+  missingVersion: null,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
 };
 /** Seven revisions with code mode off: ready, failed, stopped and refused ones. */

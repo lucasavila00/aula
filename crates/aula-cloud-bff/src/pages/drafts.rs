@@ -12,7 +12,8 @@ use aula_cloud_s2s_contract::{
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
-    self, Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
+    self, Build, DraftRow, ShownBuild, VersionRow, current, missing_version, newest,
+    not_publishable,
 };
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
@@ -165,7 +166,9 @@ pub async fn draft_page(
     let threads = server.threads(id, branch).await?;
     let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
-    let not_publishable = not_publishable(&draft, ShownBuild::of(builds), open_threads);
+    let missing_version = missing_version(versions.first(), base.commit());
+    let not_publishable =
+        not_publishable(&draft, missing_version, ShownBuild::of(builds), open_threads);
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
     // The commits of a published draft are in its version.
     let repository = id.repository().clone();
@@ -210,6 +213,7 @@ pub async fn draft_page(
         issues,
         threads,
         takes_comment,
+        missing_version,
         not_publishable,
         refused,
         info: shown.as_ref().map(|shown| info(&shown.site)),

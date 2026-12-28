@@ -3,13 +3,14 @@
 //! A video changed when its text file is another one. The page reads what a video says only then.
 
 use aula_cloud_contract::{
-    Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
+    Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, ParagraphText,
+    VideoChange,
 };
 use aula_cloud_s2s_contract::{BaseOf, CommitId};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::stored::{SiteFile, changes_line};
-use aula_contract::{ChangeState, SiteVideo, SnapshotChapter};
+use aula_contract::{ChangeSpan, ChangeState, SiteVideo, SnapshotChapter};
 use aula_diagnostic::plural;
 use aula_site::snapshot::{VideoDiff, video_diff, whole_video};
 
@@ -225,20 +226,19 @@ fn video_change(
         let mut in_new = new_at.into_iter().flat_map(|(of, at)| &of.starts().paragraphs[at]);
         let mut number = 0;
         let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| {
-            let was = (paragraph.state != ChangeState::New).then(|| in_old.next()).flatten();
-            // The video of the link does not have a removed paragraph: its time is of the base.
-            let removed = paragraph.state == ChangeState::Removed;
             // `starts::check` refuses a build with no time for a paragraph.
-            let start = if removed { was } else { in_new.next() };
-            ParagraphChange {
-                state: paragraph.state,
+            let text = |text: Vec<ChangeSpan>, start: Option<&f64>| ParagraphText {
                 seconds: *start.expect("each paragraph of a build has its time"),
-                text: paragraph.text,
-                link: link.as_ref().filter(|_| !removed).map(|link| {
-                    number += 1;
-                    video_at(link, &chapter.id, Some(number))
-                }),
-            }
+                text,
+            };
+            let before = paragraph.before.map(|before| text(before, in_old.next()));
+            let after = paragraph.after.map(|after| text(after, in_new.next()));
+            // The video of the link does not have a removed paragraph.
+            let link = link.as_ref().filter(|_| after.is_some()).map(|link| {
+                number += 1;
+                video_at(link, &chapter.id, Some(number))
+            });
+            ParagraphChange { state: paragraph.state, before, after, link }
         });
         ChapterChange {
             heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),

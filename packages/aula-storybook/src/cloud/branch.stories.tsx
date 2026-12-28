@@ -47,6 +47,8 @@ import {
   branchChangesWholeAndRemoved,
   branchNoChange,
   branchNewLink,
+  branchOutOfDate,
+  branchOutOfDateBuilding,
   branchPublishRefused,
   designCodeMode,
   designMain,
@@ -113,6 +115,9 @@ export const InfoOpen: Story = {
 export const Closed: Story = { args: branchClosed };
 export const Empty: Story = { args: branchEmptyWriter, play: showVideos };
 export const LongNames: Story = { args: branchLongNames, play: showVideos };
+/** Another draft was published: this one does not have the newest version. */
+export const OutOfDate: Story = { args: branchOutOfDate };
+export const OutOfDateBuilding: Story = { args: branchOutOfDateBuilding };
 /** Publish changes the link of a video. */
 export const NewLink: Story = { args: branchNewLink };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
