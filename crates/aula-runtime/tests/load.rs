@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use crate::project::{THEME, aula_json};
 use crate::seen::Seen;
@@ -778,6 +779,45 @@ fn only_a_file_that_an_import_loaded_is_media() {
         return JSON.stringify([text, sizes.map(project.mediaSize)]);",
     );
     assert_eq!(ran, r#"["<svg/>",[6,null,null,null,null]]"#);
+}
+
+/// The code gets what a clip is, and no bytes. The program opens each clip one time for all the calls.
+#[test]
+fn a_clip_gives_its_kind_and_its_length() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip");
+    let index = "import demo from \"./demo.mp4\";\nimport tone from \"./tone.wav\";\nimport shot from \"./tone.png\";\n\
+        import cut from \"./cut.mp4\";\nexport default [demo, tone, shot, cut].map((one) => one.file);\n";
+    let project = Project::new(&[("index.ts", index), ("cut.mp4", "a text")]);
+    for file in ["clips/demo.mp4", "samples/tone.wav", "samples/tone.png"] {
+        let name = Path::new(file).file_name().expect("a name");
+        fs::copy(folder.join(file), project.root.path().join(name)).expect("the file is there");
+    }
+    let serve = "const list = async () => {
+            const [demo, tone, shot, cut] = await load();
+            const { clip, clipImage } = host.project;
+            const all = [clip(demo, false), clip(demo, false), clip(demo, true), clip(tone, true), clip(shot, false)];
+            all.push(clip(cut, false), clipImage(shot), clipImage(tone));
+            const said = ({ right, left }) => (left ? `${left.code} ${left.message}` : right ? `${right.kind} ${right.seconds}` : 'fine');
+            return left(JSON.stringify(all.map(said).join('\\n')));
+        };
+        return steps([], null, { list });";
+    let opens = Arc::<Mutex<usize>>::default();
+    let seen = Arc::clone(&opens);
+    let ran = project.check(serve, move |path| {
+        if path.ends_with("demo.mp4") {
+            *seen.lock().expect("no panic") += 1;
+        }
+    });
+    let said = r#"video 1.534
+video 1.534
+asset-kind embed: "demo.mp4" is a video, which has its own picture: leave out { image }
+sound 1.2
+asset-kind embed: "tone.png" is a picture, and a picture goes with a sound: embed`note`(sound, { image: picture })
+asset-file embed: "cut.mp4" has an unknown format: aula plays MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture
+fine
+asset-kind embed: the image "tone.wav" is not a PNG or JPEG file"#;
+    assert_eq!(ran, said);
+    assert_eq!(*opens.lock().expect("no panic"), 1);
 }
 
 /// A run has one hash for a file: that of its first read.

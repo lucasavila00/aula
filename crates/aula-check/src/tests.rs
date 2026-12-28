@@ -111,7 +111,6 @@ fn model() -> CheckedVideo {
     CheckedVideo {
         name: "v".into(),
         title: "Squares".into(),
-        storyboard: "  A square doubles.  ".into(),
         voice: "aula/george".into(),
         errors: 1,
         warnings: 1,
@@ -148,8 +147,6 @@ fn the_text_of_a_timeline() {
     assert_eq!(
         timeline_text(&model()),
         "# Squares
-
-A square doubles.
               note[ambiguous]: \"sin\": the context decides its reading, and the lexicon says \"sine\"
               fix: give the word its reading with pronounce or in the video lexicon
 
@@ -279,7 +276,6 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
     CheckOptions {
         name: "demo".into(),
         title: "Demo".into(),
-        storyboard: String::new(),
         voice: String::new(),
         findings: vec![finding(Severity::Warning, "font", "font", None)],
         title_card: passes(&[], None, &[]),
@@ -671,7 +667,6 @@ fn check(chapters: Vec<CheckedChapter>, found: Vec<Diagnostic>) -> CheckedVideo 
     let options = CheckOptions {
         name: "v".into(),
         title: "How speech is made".into(),
-        storyboard: "bars for phonemes".into(),
         findings: found,
         title_card: ChapterFindings::default(),
         title_timeline: None,
@@ -732,9 +727,11 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
     assert!(text.contains(
         "The teacher  chapter.ts\n              1:1 error[test]: AulaChapter: no metaphor\n"
     ));
-    assert!(text.starts_with(
-        "# How speech is made\n\nbars for phonemes\n              error[test]: the fonts are missing\n"
-    ));
+    assert!(
+        text.starts_with(
+            "# How speech is made\n              error[test]: the fonts are missing\n"
+        )
+    );
     // With no timing there is no pace.
     assert!(!text.contains("Pace"));
     assert!(text.ends_with("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes"));

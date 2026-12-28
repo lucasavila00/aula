@@ -20,6 +20,6 @@ A command that needs one chapter must not read the others, and an error in one c
 - The program loads a file only when `aula.json` or an import of a loaded file names it, and removes the types.
 - `@beff/aula` and `@beff/aula-method` come from the program, so the videos and the commands have one engine.
 - Only ES modules load. A CommonJS file is an error: there is no wrapper.
-- aula gives the bytes of a picture, a font or a clip only when an import names that file.
+- aula gives the bytes of a picture or a font only when an import names that file. Of a clip, the code gets only the kind and the length: the program reads them from the file, one time in a run.
 - The code is only in modules: `eval` and `new Function` throw an error. The code of a project has no `WebAssembly` and no `SharedArrayBuffer`.
 - All isolates of a run get the same text of a file. No cache goes from one run to the next.

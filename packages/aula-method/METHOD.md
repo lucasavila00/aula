@@ -29,7 +29,7 @@ The work on a video has five steps. Each one uses the result of the one before i
 | Step | What the agent makes | Where it is |
 | --- | --- | --- |
 | 1. Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
-| 2. Plan | the chapters, and the list of the objects that come back, with the states and the sizes of each one | the comment at the top of `asset-examples.ts` |
+| 2. Plan | the chapters, and the list of the objects that come back, with the states and the sizes of each one | the chapter files with their `metaphor`, and the comments of `asset-examples.ts` |
 | 3. Objects | an SVG file for each icon, a function for each object, and one picture of all of them | `assets.ts`, `asset-examples.ts` and `thumbnail.ts` in the folder of the video, and the kit |
 | 4. Script and storyboard | the spoken words, and what each move shows | each `paragraph` and `say`; each `metaphor`, `ambientMotion`, and the note and the timing of each `show` |
 | 5. Animation | the code that draws each move | the function of each `show` |
@@ -66,11 +66,11 @@ The sources are the files that the script states facts from. The request gives t
 
 ### Plan
 
-The plan says what the video explains, and with which objects. Write it in the comment at the top of `asset-examples.ts`, before any chapter module.
+The plan says what the video explains, and with which objects. Its two parts are the chapter files and the comments of `asset-examples.ts`, in the folder of the video.
 
 - Read the sources. List the claims, numbers and examples that the video can use.
-- Choose the chapters. The recap is the last paragraph of the last chapter, not one more chapter (Scripts 9). Write the idea of each one and its central object.
-- List each object that comes back in the video, with each state that it needs ("the lamp: off, on") and its largest and smallest size. If its name is on the screen, write the name here, and again in the note that shows it. Add the symbols and the colours (Storyboards 5).
+- Choose the chapters. The recap is the last paragraph of the last chapter, not one more chapter (Scripts 9). Write a module for each one, with its `heading` and its `metaphor`: the central object, and how it shows the idea of the chapter (Storyboards 1).
+- In `asset-examples.ts`, write a comment for each object that comes back in the video, with each state that it needs ("the lamp: off, on") and its largest and smallest size. If its name is on the screen, write the name here, and again in the note that shows it. At the top of the file, write what each symbol and colour means (Storyboards 5).
 
 **Check**: each chapter has its central object, and the object can show the idea of the chapter with no text (Storyboards 1 and 4).
 
@@ -84,12 +84,18 @@ Draw the objects before you write the script: a note can then use only what work
 
 Each object has one function in `assets.ts`, a usual module in the folder of the video. When a second video needs the object, move it to the kit. An object that one chapter shows one time stays in that chapter. `thumbnail.ts` draws the main object with its function.
 
-Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in each state and at the smallest size of the plan. Keep the code of the picture in `asset-examples.ts`:
+Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in each state and at the smallest size of the plan. Write the code of the picture in `asset-examples.ts`, with the comment of each object at its import:
 
 ```ts
 // bikes/asset-examples.ts
+// Yellow is light. Grey is a thing that no one uses.
 import { m } from "@beff/aula";
-import { bicycle, lamp } from "./assets.ts";
+import {
+  // From the side, with two wheels. 3 to 0.7.
+  bicycle,
+  // Off: grey. On: yellow, with three rays. 1.
+  lamp,
+} from "./assets.ts";
 
 export default () => m.VGroup(bicycle(3), bicycle(0.7), lamp(false), lamp(true)).arrange(m.RIGHT);
 ```
@@ -101,14 +107,14 @@ npx aula draw /tmp/assets.png --project .. < asset-examples.ts
 
 **Check**: open the picture with your image tool, and correct the objects until a viewer can name each one at its smallest size and see the difference between its states. Then compare each object and state with the sources: does it say something that they do not say? Gold bars that move between banks are false when the source says that two accounts change.
 
-When a later step needs a new object or a new state, come back to this step for it: add the function or the option, add it to `asset-examples.ts`, and draw the picture again. A chapter only calls the function: it does not draw the object again (Storyboards 5).
+When a later step needs a new object or a new state, come back to this step for it: add the function or the option, add it to `asset-examples.ts` with its comment, and draw the picture again. A chapter only calls the function: it does not draw the object again (Storyboards 5).
 
 ### Script and storyboard
 
 The script and the storyboard are written together (Scripts 6), in the chapter modules, with no functions. The goal: a script that the sources support, for the ear, and a storyboard whose pictures show each mechanism with no text, that obey RULES.md and the project guide.
 
 - Complete the video in `aula.json`: the `title`, the `music` (Scripts 13) and the `chapters` in order.
-- For each chapter, write the `heading`, the `metaphor`, the `ambientMotion` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8). A note uses the objects of `asset-examples.ts`, or a thing that only this chapter shows, one time.
+- For each chapter, complete the module: the `ambientMotion` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8). A note uses the objects of `asset-examples.ts`, or a thing that only this chapter shows, one time.
 - For each `say`, ask: "Does the viewer know where to look, and can they see it?" The answer is usually yes, because the part moves or is new. If not, follow Storyboards 9.
 
 **Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md.
