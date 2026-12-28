@@ -401,8 +401,14 @@ impl Install {
                 "player/1.9.0.json",
                 r#"{"full":"full-01234567.html","lite":"lite-01234567.html","files":[]}"#,
             ),
-            ("player/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
-            ("player/1.9.0/full-01234567.html", "<html><head><title>full</title></head></html>"),
+            (
+                "player/1.9.0/lite-01234567.html",
+                r#"<html><head><title>aula</title></head><div class="splash-still"></div></html>"#,
+            ),
+            (
+                "player/1.9.0/full-01234567.html",
+                r#"<html><head><title>full</title></head><div class="splash-still"></div></html>"#,
+            ),
         ] {
             self.server.store.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
         }
@@ -558,15 +564,20 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     assert_eq!((&*script.body, script.header("cache-control")), ("player", Some(hashed)));
 
     // The page of the video: the server writes it, with the player of its aula version. Only the app shows it in a frame.
+    // Its loading screen has the picture of the video.
+    let picture = format!("http://app.test/acme/v/{link_id}/{main}/{PICTURE}");
+    let still = format!(r#"<img src="{picture}" alt="Bonds">"#);
     for view in ["", "article/", "slides/"] {
         let page = install.read(&format!("/acme/v/{link_id}/{main}/bonds/{view}")).await;
+        // The article and the slides have another loading screen, with no picture.
+        let still = if view.is_empty() { &*still } else { "" };
         assert_eq!(
             page.body,
             format!(
                 "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
                  <script id=\"aula-start\" type=\"application/json\">\
                  {{\"app\":\"http://app.test\",\"files\":\"http://app.test/acme/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}}}}\
-                 </script><title>full</title></head></html>"
+                 </script><title>full</title></head><div class=\"splash-still\">{still}</div></html>"
             )
         );
         assert_eq!(page.header("content-type"), Some("text/html; charset=utf-8"));
@@ -597,7 +608,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
             "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
              <script id=\"aula-start\" type=\"application/json\">\
              {{\"app\":\"http://app.test\",\"files\":\"http://app.test/acme/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}},\"fills\":true,\"page\":\"http://app.test/acme/v/{link_id}\"}}\
-             </script><title>aula</title></head></html>"
+             </script><title>aula</title></head><div class=\"splash-still\">{still}</div></html>"
         )
     );
     let headers: HashMap<_, _> = embed
@@ -891,8 +902,9 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     assert_eq!(finance.link_id("bonds").await, link_id);
     let page = format!("/acme/v/{link_id}/{first}/bonds/");
     let code = format!(
-        "<iframe src=\"http://app.test/acme/embed/{link_id}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
-         allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"Bonds\"></iframe>"
+        "<iframe src=\"http://app.test/acme/embed/{link_id}\" title=\"Bonds\" loading=\"lazy\" \
+         style=\"width:100%;aspect-ratio:16/9;border:0;background:#111\" \
+         allow=\"autoplay *; fullscreen *\" allowfullscreen></iframe>"
     );
     let share = json!({ "link": url, "embed": code, "visibility": "public-unlisted" });
     assert_eq!(install.page(&link).await.1["share"], share);

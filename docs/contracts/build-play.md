@@ -214,6 +214,8 @@ With another answer, also `200` with the full file, the player shows an error th
 | `<base>` with the URL of the folder of the player | The full player, and the lite player in the [embed page](public-urls.md#the-player-in-a-page-of-another-site). The card has none: it makes each `src` and `href` of the page absolute. |
 | [The start](#the-start-of-the-player) | Each page |
 
+The loading screen of a page has one empty `<div class="splash-still"></div>`. The host puts an `<img>` in it, with the picture of the video and its title as the text. The player fades it out over its first picture. The host puts none in the page of the article or of the slides.
+
 | Player | Its frame | Its files |
 | --- | --- | --- |
 | Full | `allow="autoplay *; fullscreen *; screen-wake-lock *"` | |

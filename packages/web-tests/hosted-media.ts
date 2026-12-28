@@ -93,6 +93,14 @@ function startOf(site: string, media: string, id: string, app: string): Start {
 }
 export const videoStart = (media: string): Start => startOf(HOSTED_SITE, media, VIDEO, "http://127.0.0.1/");
 
+/** The name of the picture of the video. */
+export function videoPicture(): string {
+  const built: BuildJson = JSON.parse(readFileSync(join(videosOf(HOSTED_SITE), BUILD_JSON), "utf8"));
+  const video = built.result === "built" ? built.videos.find(({ id }) => id === VIDEO) : null;
+  if (video == null) throw new Error(`the host has no video ${VIDEO}`);
+  return video.picture;
+}
+
 /** The page of a video with the start `start`, as aula-cloud writes it. */
 function videoPage(site: string, start: Start): string {
   const json = JSON.stringify(start).replaceAll("<", "\\u003c");

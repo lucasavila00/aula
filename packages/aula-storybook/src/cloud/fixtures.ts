@@ -323,8 +323,11 @@ const LONG_PLAYLIST = "A very long playlist title for the company's video catalo
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
 const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
 
-/** The URL of the MCP server of the install. */
-const INSTALL = { connector: `${APP}/mcp` };
+/** The URL of the MCP server of the install, and the ways to connect an agent. */
+const INSTALL: Pick<VideosProps, "connector" | "agentSetups"> = {
+  connector: `${APP}/mcp`,
+  agentSetups: ["claude", "claudeTeam"],
+};
 
 // The Videos page.
 const typicalProjects: VideosProps["projects"] = [
@@ -1328,7 +1331,7 @@ export const videoOfPublic: VideoProps = {
   ...videoTypical,
   share: {
     link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`,
-    embed: `<iframe src="${APP}/acme/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
+    embed: `<iframe src="${APP}/acme/embed/3q2-7wAAECk0NTY3ODkxMg" title="${videoTypical.title}" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0;background:#111" allow="autoplay *; fullscreen *" allowfullscreen></iframe>`,
     visibility: "public-unlisted",
   },
 };

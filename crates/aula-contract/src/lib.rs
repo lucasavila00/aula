@@ -52,6 +52,9 @@ pub const CONTRACT: u64 = 1;
 pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.
 pub const START_ID: &str = "aula-start";
+/// The empty place for the picture of the video in the loading screen of a player page. The host puts an `<img>` in it, so
+/// the picture shows before each script.
+pub const STILL_PLACE: &str = r#"<div class="splash-still"></div>"#;
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The file of the [`PlayerList`], in the folder that `aula player` writes.

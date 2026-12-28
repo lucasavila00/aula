@@ -141,8 +141,10 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 `<org>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no write button. Its aula button opens `<org>/v/<link id>`, the page of the full video, in a new tab. The page is of the version that is published when it loads. **Share** gives the code:
 
 ```html
-<iframe src="https://videos.example.com/acme/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
+<iframe src="https://videos.example.com/acme/embed/3q2-7wAAECk0NTY3ODkxMg" title="Bonds" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0;background:#111" allow="autoplay *; fullscreen *" allowfullscreen></iframe>
 ```
+
+The dark background shows before the page loads. The page has the picture of the video in its HTML, so the picture shows before the player starts.
 
 | Header of the page | Value | Why |
 | --- | --- | --- |

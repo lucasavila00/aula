@@ -46,6 +46,7 @@ import {
   playerPagePath,
   PREBUILT,
   VIDEO,
+  videoPicture,
   videoStart,
 } from "../hosted-media.ts";
 import { HOSTED_SITE } from "../sites.ts";
@@ -567,6 +568,20 @@ test("the page of a video says that a newer revision of its draft came and is re
   await watch.click();
   await expect(page).toHaveURL(new URL(next, server.url).href);
   await expect(status).toHaveText("Revision 2Newest");
+});
+
+test("with one way to connect an agent, the steps have no tab", async ({ page }) => {
+  const props: VideosProps = { ...videosCodeModeOff, projects: [], agentSetups: ["claudeTeam"] };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { "/acme": { component: "Videos", props: () => props } },
+    () => true,
+  );
+  await page.goto(new URL("/acme", server.url).href);
+  const steps = page.getByRole("main").getByRole("list").filter({ hasText: "1. Connect Claude" });
+  await expect(steps.getByRole("link", { name: /^Open your connectors/ })).toBeVisible();
+  await expect(steps).toContainText("2. Ask your agent");
+  await expect(page.getByRole("tab", { name: "Claude" })).toHaveCount(0);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
@@ -1355,6 +1370,7 @@ const watched = (media: string): Watched => ({
   state: "ready",
   player: `${media}${playerPagePath("lite", HOSTED_SITE)}`,
   start: videoStart(media),
+  still: `${videoStart(media).files}${videoPicture()}`,
   paragraphs: [],
 });
 
@@ -1560,6 +1576,42 @@ const LATE: VideoParagraph = {
   starts: { "aula/george": 3 },
   text: "It is late.",
 };
+
+test("the card: the picture of the video shows before the scripts of the player, and goes when the player draws", async ({
+  page,
+}) => {
+  const scripts = Promise.withResolvers<undefined>();
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+    ALL_SOUNDS,
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("article iframe");
+  const still = player.locator(".splash-still img");
+  await expect(still).toBeVisible();
+  await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(player.locator("main")).toHaveCount(0);
+  scripts.resolve(undefined);
+  await expect(player.locator("#splash")).toHaveCount(0, { timeout: 60_000 });
+  await expect(player.locator(".stage > canvas.frame")).toBeVisible();
+});
+
+test("the card: with no picture, the player starts as with one", async ({ page }) => {
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    (path) => !path.endsWith(".png"),
+    ALL_SOUNDS,
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("article iframe");
+  await expect(player.locator("#splash")).toHaveCount(0, { timeout: 60_000 });
+  await expect(player.locator(".center-play")).toBeVisible();
+});
 
 test("the card: the aula button of the player opens the link of the card, also when a person can write nothing", async ({
   page,

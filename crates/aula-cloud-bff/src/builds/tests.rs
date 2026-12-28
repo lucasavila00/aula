@@ -14,6 +14,7 @@ use std::slice;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use aula_cloud_contract::AgentSetup;
 use aula_cloud_git_build::settings as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log};
@@ -24,7 +25,7 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::{Origin, Secrets};
 use aula_cloud_store::stored::RunReport;
-use aula_contract::{NarrationLanguage, PlayerList, SpeechRequest};
+use aula_contract::{NarrationLanguage, PlayerList, STILL_PLACE, SpeechRequest};
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
@@ -240,6 +241,7 @@ impl Install {
             auto_join_org: Some(seed().address),
             seed_org: Some(Seed { admin_email: ANA.to_owned(), ..seed() }),
             can_create_orgs: false,
+            agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
             database_url: database,
@@ -622,7 +624,10 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let list = fs::read(player.join("player.json")).unwrap();
     let PlayerList { full, files, .. } = serde_json::from_slice(&list).unwrap();
     let full = fs::read_to_string(player.join(full)).unwrap();
-    assert!(body.ends_with(full.split_once("<head>").unwrap().1), "{body}");
+    let (_, after) = full.split_once("<head>").unwrap();
+    let (before_still, after_still) = after.split_once(STILL_PLACE).unwrap();
+    assert!(body.contains(before_still) && body.ends_with(after_still), "{body}");
+    assert!(body.contains(&format!(r#"<div class="splash-still"><img src="{page}"#)), "{body}");
     let version = support::version();
     let key = format!("player/{version}.json");
     assert_eq!(install.server.store.bucket.text(&key).await.unwrap().as_bytes(), list);
@@ -1419,6 +1424,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         assert_eq!(answer.headers()["access-control-allow-headers"], "range");
     }
     assert_eq!(install.get(&wrong, &[("range", "bytes=0-9")]).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(install.get(&part("/still"), &[]).await.0, StatusCode::OK);
     let player = install.get(&part("/player"), &[]).await;
     assert_eq!(player.0, StatusCode::OK);
     assert!(part("/player").contains("/lite-"), "{}", part("/player"));

@@ -73,7 +73,7 @@ ${LANGUAGE_STYLE}
  * there as it does here. The UI sets it again when it starts.
  * And while the page's script has not started (`data-live`), an error of the page (a file that did
  * not load, or a script that threw at once) sets `data-failed` on the splash: it says that the app did
- * not load, in place of a loading screen that waits for ever. A page that aula loads again (`RELOAD_MARK`)
+ * not load, in place of a loading screen that waits for ever. The picture of the video does not count. A page that aula loads again (`RELOAD_MARK`)
  * says nothing: the reload stops its files.
  * The host of the player lite says in the start of the player (`fills` of `Start`) whether the player fills its frame: the
  * root element gets `data-fills` (the variant `filled` of the stylesheet) before the first paint.
@@ -102,7 +102,9 @@ function splashScriptRun(
   page.document.documentElement.setAttribute("data-mode", mode);
   page.addEventListener(
     "error",
-    () => {
+    (event) => {
+      // The page works without the picture of the video.
+      if (event.target instanceof HTMLImageElement) return;
       const splash = page.document.getElementById("splash");
       if (!splash || splash.hasAttribute("data-live") || page.document.documentElement.hasAttribute(reloadMark)) return;
       splash.setAttribute("data-failed", "");

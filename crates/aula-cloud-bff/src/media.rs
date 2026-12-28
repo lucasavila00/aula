@@ -25,7 +25,7 @@ use crate::embed;
 use crate::grants::{self, Access};
 use crate::levels::Member;
 use crate::pages::WebApp;
-use crate::players;
+use crate::players::{self, Still};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 use crate::sites::{Played, VideoFile};
@@ -95,7 +95,7 @@ pub async fn watch_file(
         Some(OpenedFile::Page(played)) => {
             let folder =
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
-            return video_page(&app.server, &folder, played).await;
+            return video_page(&app.server, &folder, &path, played).await;
         }
         Some(OpenedFile::File(file)) => {
             stored(&app.server.store.bucket, &headers, &path, file).await?
@@ -139,10 +139,11 @@ pub async fn site_file(
         let Some(found) = server.site(&site).await? else { return Ok(not_found()) };
         let Some(of) = found.video(video) else { return Ok(not_found()) };
         let played = server.played(&found, of).await?;
-        let path = format!("{video}/");
+        let folder = format!("{video}/");
         return video_page(
             server,
-            &SITE_FILE.href(&SiteFilePath { org: address, site, path }),
+            &SITE_FILE.href(&SiteFilePath { org: address, site, path: folder }),
+            &path,
             played,
         )
         .await;
@@ -217,17 +218,22 @@ pub fn page_of(path: &str) -> Option<&str> {
     videos.find(|video| !video.contains('/'))
 }
 
-/// The page of a video: the full player of the aula version of its build. `folder` is the path of its files.
+/// The page of a video: the full player of the aula version of its build. `folder` is the path of its files, and `path` that of
+/// the page in the site.
 async fn video_page(
     server: &Server,
     folder: &str,
-    Played { aula, player }: Played,
+    path: &str,
+    Played { aula, player, picture, title }: Played,
 ) -> Result<Response, Failure> {
     let app = server.settings.app_url.url.clone();
     let files = format!("{app}{folder}");
     let start = Start { files, app, player, takes: None, fills: None, page: None };
+    // The article and the slides have another loading screen.
+    let shows = path.split_once('/').is_some_and(|(_, view)| view.is_empty());
+    let still = shows.then_some(Still { picture: &picture, title: &title });
     let full = players::player(&server.store.bucket, &aula).await?.full;
-    let html = players::page(server, &aula, &full, &start).await?;
+    let html = players::page(server, &aula, &full, &start, still).await?;
     let mut answer = html.into_response();
     put(&mut answer, [PAGE]);
     Ok(answer)

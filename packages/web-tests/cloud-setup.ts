@@ -242,6 +242,7 @@ export async function installImages(
     seedOrg: { address: "acme", name: "Acme", adminEmail: "Alice@Example.com" },
     autoJoinOrg: "acme",
     canCreateOrgs: false,
+    agentSetups: ["claude", "claudeTeam"],
     gitBuildUrl: GIT_BUILD,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
     limits: { buildsPerPersonPerHour, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour },
