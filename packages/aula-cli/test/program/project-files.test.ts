@@ -269,6 +269,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       second/more/chapter.ts
         2:16 warning[project-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
              fix: move the chapter module into second/
+      project: 1 video, 0 errors, 4 warnings, 0 open moves, 0 notes
       next: aula timeline --video two
       exit 0
       "

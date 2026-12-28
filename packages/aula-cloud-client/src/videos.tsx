@@ -47,14 +47,12 @@ function VideoItem({
   capabilities,
   video,
   codeMode,
-  startOpen,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   video: TabVideo;
   codeMode: boolean;
-  startOpen: boolean;
 }) {
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(false);
   return (
     <li className="flex flex-wrap gap-4 border-b border-kumo-hairline p-4 last:border-b-0">
       <Thumbnail capabilities={capabilities} video={video} />
@@ -140,13 +138,7 @@ export function VideoList({
       </Text>
       <LayerCard render={<ul />}>
         {current.videos.map((video) => (
-          <VideoItem
-            key={video.id}
-            capabilities={capabilities}
-            video={video}
-            codeMode={codeMode}
-            startOpen={current.videos.length === 1}
-          />
+          <VideoItem key={video.id} capabilities={capabilities} video={video} codeMode={codeMode} />
         ))}
       </LayerCard>
     </section>

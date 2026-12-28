@@ -223,7 +223,7 @@ pub const COMMANDS: &[CommandRow] = &[
         required: &[],
         summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
         description: concat!(
-            "The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0 (run timeline to see the findings). ",
+            "The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail and the count line (run timeline to see the findings). ",
             one_video!()
         ),
     },

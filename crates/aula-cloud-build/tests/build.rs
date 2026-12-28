@@ -73,7 +73,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "drawing the thumbnails",
         "checking 1/1 one",
         "checked 1/1 one",
-        "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
+        "project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes",
         "-- speak",
         "-- save",
         "saving the chapters",

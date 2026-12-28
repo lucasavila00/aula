@@ -48,6 +48,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
     stdout: `<out>/title: stills/sheet-00.png, motion/sheet-00.png
 <out>/a-bank-in-two-columns: stills/sheet-00.png, motion/sheet-00..01.png
 <out>/thumbnail.png
+two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
     stderr: "",
     files: null,
@@ -264,7 +265,7 @@ test("build-cloud writes its result, and says the progress", { tags: ["program"]
   expect([built.code, built.stderr]).toEqual([0, ""]);
   // A server reads the progress and the start of each step on stdout. A slow computer adds lines to it.
   expect(built.stdout).toMatch(
-    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\nstep: speak\n[^]*step: save\nsaving the chapters\n(?:[^]*\n)?built 1 video\n$/,
+    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\nproject: 1 video, 0 errors, .*\nstep: speak\n[^]*step: save\nsaving the chapters\n(?:[^]*\n)?built 1 video\n$/,
   );
   expect(built.json).toMatchObject({
     aula: version,

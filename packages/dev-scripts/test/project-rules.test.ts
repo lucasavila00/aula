@@ -67,12 +67,12 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
     `);
     // One video: its files, and no file of another video.
     expect(said(await files.run(["check", "--video", "one"]))).toMatchInlineSnapshot(`
-      "one: 0 errors, 0 warnings, 0 open moves, 0 notes
-      one/index.ts
+      "one/index.ts
         1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
              fix: move it into shared/ or the folder of a video, or make it the entry or the theme
         1:19 warning[project-import]: video one: the module one/index.ts imports helpers.ts, outside one/ and shared/
              fix: import only files of one/, shared/ and packages
+      project: 1 video, 0 errors, 2 warnings, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0
       "

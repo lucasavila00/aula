@@ -123,11 +123,11 @@ finance/
 - It checks each video of the project, or the one that `--video` names.
 - With `--video`, aula reads the files of that video and the `index.ts` of each video, and no other chapter. The rules of the project read only the files that the entry, the theme and that video load, and say nothing about another file. A check with no `--video` reads all of them.
 - With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
-- A clean video in a project of more than one video prints no line. The last line gives the totals: `<name>: N videos, N errors, M warnings, T open moves, N notes`. The count line of one video is `<id>: N errors, M warnings, T open moves, N notes`.
+- After the findings of a video comes its count line: `<id>: N errors, M warnings, T open moves, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, T open moves, N notes`.
 - A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
-- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
+- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `video` is the id of the video of a finding or a note. A finding of the project has no `video`. Assert on `code`, never on `message`.
 
 ## timeline
 
@@ -143,7 +143,7 @@ finance/
 
 ## preview
 
-- It runs the order pass of `check` first, and stops on an error. It prints one line for each chapter folder, then the thumbnail, and the count line when a count is not 0.
+- It runs the order pass of `check` first, and stops on an error. It prints one line for each chapter folder, then the thumbnail and the count line.
 - It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
 - `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets. A picture on these sheets is 480 × 270 pixels. The file of one frame is 854 × 480 pixels: open it to see a small detail.
