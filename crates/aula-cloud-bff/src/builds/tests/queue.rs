@@ -549,7 +549,7 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     assert!(said.contains(AGAIN), "{said}");
     let next = number(&said, "\nRun ");
     let said = install.agent("download", json!({ "id": download })).await;
-    let waits = format!("download {download} is not ready: run {next} waits. ");
+    let waits = format!("download {download} is not ready: run {next} is queued. ");
     assert!(next > new && said.starts_with(&waits), "{said}");
     let activity = install.activity().await;
     let kinds =
