@@ -9,19 +9,8 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import {
-  aulaJson,
-  fixtureJson,
-  LINK_ID,
-  aula,
-  cachesWith,
-  NO_PROGRAMS,
-  type Ran,
-  ROOT,
-  said,
-  temporary,
-  writeFiles,
-} from "./run.ts";
+import { aulaJson, LINK_ID } from "../aula-json.ts";
+import { fixtureJson, aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
 import { ONE, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");

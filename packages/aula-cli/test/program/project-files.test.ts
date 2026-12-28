@@ -4,7 +4,8 @@ import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { aulaJson, aula, NO_PROGRAMS, said } from "./run.ts";
+import { aulaJson } from "../aula-json.ts";
+import { aula, NO_PROGRAMS, said } from "./run.ts";
 import { inFolders, ONE, CHAPTER, NO_THEME, videoModule, writtenProject } from "./written.ts";
 
 const chapter = (head: string, object: string): string => `${head}

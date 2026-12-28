@@ -8,7 +8,8 @@ import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson, LINK_ID, type Ran } from "./run.ts";
+import { aulaJson, LINK_ID } from "../aula-json.ts";
+import { type Ran } from "./run.ts";
 import { inFolders, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
 const LOGO =

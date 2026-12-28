@@ -189,29 +189,20 @@ function writeSample(folder: string): void {
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
   const fixture = path.join(ROOT, "fixtures/first-video");
   const video = readFileSync(path.join(fixture, "index.ts"), "utf8");
-  for (const { id, linkId, title, voice } of VIDEOS) {
+  for (const { id, title, voice } of VIDEOS) {
     cpSync(fixture, path.join(folder, id), { recursive: true });
     write(
       `${id}/index.ts`,
-      video
-        .replace(
-          'id: "first-video"',
-          `id: "${id}",\n  linkId: "${linkId}",\n  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } }`,
-        )
-        .replace("say`First Video`", `say\`${title}\``),
+      video.replace(
+        "say`First Video`",
+        `say\`${title}\`,\n  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } }`,
+      ),
     );
   }
-  write(
-    "index.ts",
-    `import { AulaPlaylist } from "@beff/aula";
-import george from "./first-video-george/index.ts";
-import hugh from "./first-video-hugh/index.ts";
-
-export default AulaPlaylist({ id: "sample", title: "Sample", videos: [hugh, george] });
-`,
-  );
   write("theme.ts", 'export { method as default } from "@beff/aula-method";\n');
-  write("aula.json", jsonFile({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }));
+  const videos = VIDEOS.map(({ id, linkId }) => ({ id, linkId, module: `./${id}/index.ts` }));
+  const playlists = [{ id: "sample", title: "Sample", videos }];
+  write("aula.json", jsonFile({ language: "en", theme: "./theme.ts", title: "Sample", playlists, cloud: APP }));
   const dependencies = { "@beff/aula": version, "@beff/aula-cli": version, "@beff/aula-method": version };
   write("package.json", jsonFile({ private: true, type: "module", dependencies }));
   write(".gitignore", "node_modules/\n");

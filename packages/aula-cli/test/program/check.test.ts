@@ -6,7 +6,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson, LINK_ID, aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
+import { aulaJson, LINK_ID } from "../aula-json.ts";
+import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
 import {
   ONE,
   inFolders,

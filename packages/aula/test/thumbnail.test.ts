@@ -36,7 +36,7 @@ test("a video with no thumbnail function is thumbnail-missing at the AulaVideo c
   await using _opened = await videoRun(await pageEngine());
   const run = runUserCode(() =>
     // @ts-expect-error The thumbnail is required.
-    AulaVideo({ id: "v", title: say`V`, music: false, chapters: [] }),
+    AulaVideo({ title: say`V`, music: false, chapters: [] }),
   );
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);

@@ -8,7 +8,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
-import { aulaJson, temporary, writeFiles } from "./run.ts";
+import { aulaJson } from "../aula-json.ts";
+import { temporary, writeFiles } from "./run.ts";
 import { inFolders, NO_THEME } from "./written.ts";
 
 const { version }: { version: string } = JSON.parse(

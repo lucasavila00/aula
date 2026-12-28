@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { aulaJson } from "../aula-cli/test/aula-json.ts";
 import type { Place } from "./stress-verdict.ts";
 
 const CASES = fileURLToPath(new URL("stress-cases.ts", import.meta.url));
@@ -22,7 +23,7 @@ export async function writeStress(folder: string, chapters: readonly StressChapt
   await fs.copyFile(CASES, path.join(folder, "stress-cases.ts"));
   for (const file of ["clips/demo.mp4", "samples/tone.wav", "samples/tone.png"])
     await fs.copyFile(path.join(CLIPS, file), path.join(folder, path.basename(file)));
-  await write("aula.json", JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }));
+  await write("aula.json", aulaJson({ stress: "./index.ts" }, {}));
   await write("theme.ts", "export default {};\n");
   await write(
     "thumbnail.ts",
@@ -33,7 +34,6 @@ export async function writeStress(folder: string, chapters: readonly StressChapt
     `import { AulaVideo, say } from "@beff/aula";
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "stress",
   music: false,
   title: say\`Stress\`,
   chapters: [${chapters.map((_, i) => `() => import("./chapter-${String(i)}.ts")`).join(", ")}],

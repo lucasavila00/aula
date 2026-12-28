@@ -54,7 +54,6 @@ test("music that is not false or { seed } is an error", async () => {
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "empty",
       title: say`Empty`,
       // @ts-expect-error An empty object has no seed.
       music: {},
@@ -64,7 +63,6 @@ test("music that is not false or { seed } is an error", async () => {
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "true",
       title: say`True`,
       // @ts-expect-error true is not a form of music.
       music: true,
@@ -74,7 +72,6 @@ test("music that is not false or { seed } is an error", async () => {
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "string",
       title: say`String`,
       // @ts-expect-error A bare string is not a form of music.
       music: "my-video",
@@ -84,7 +81,6 @@ test("music that is not false or { seed } is an error", async () => {
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "more",
       title: say`More`,
       // @ts-expect-error music takes only the seed.
       music: { seed: "a", volume: 1 },
@@ -98,7 +94,6 @@ test("an empty seed is an error", async () => {
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "empty-seed",
       title: say`Empty seed`,
       // @ts-expect-error The seed must not be empty.
       music: { seed: "" },

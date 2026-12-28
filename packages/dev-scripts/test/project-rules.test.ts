@@ -2,8 +2,9 @@
 // from the theme of a kit.
 import { expect, test } from "vitest";
 
+import { aulaJson } from "../../aula-cli/test/aula-json.ts";
 import { said } from "../../aula-cli/test/program/run.ts";
-import { aulaJson, videoModule, writtenProject } from "../../aula-cli/test/program/written.ts";
+import { ONE, videoModule, writtenProject } from "../../aula-cli/test/program/written.ts";
 
 /** The theme of the method with the settings `rules`. */
 const methodTheme = (rules: string): string => `import { m } from "@beff/aula";
@@ -19,13 +20,8 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using files = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson({ one: "./one/index.ts", two: "./second/index.ts" }, {}),
       "theme.ts": methodTheme("{}"),
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import one from "./one/index.ts";
-import two from "./second/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
-`,
       "one/index.ts": noChapters("one", 'import { a } from "../helpers.ts";\nexport const b = a;'),
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),
       "shared/words.ts": 'import { b } from "../one/index.ts";\nexport const c = b;\n',
@@ -42,7 +38,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       "one/OldDrafts/maçã-verde.test.ts": "",
       "one/OldDrafts/WhatInterestIs.ts": "",
       // Another project.
-      "Other/aula.json": aulaJson({}),
+      "Other/aula.json": aulaJson(ONE, {}),
       "Other/Bad Name.ts": "",
     });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
@@ -120,7 +116,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using files = await writtenProject({
-      "aula.json": aulaJson({ theme: "./shared/a-kit/theme.ts" }),
+      "aula.json": aulaJson(ONE, { theme: "./shared/a-kit/theme.ts" }),
       "index.ts": noChapters("one", ""),
       "chartOne.svg": "",
       "old_chart.svg": "",

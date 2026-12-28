@@ -141,7 +141,6 @@ test("a title or a heading that is not a say does not compile, and is an error w
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "video",
       music: false,
       // @ts-expect-error A show is not a title.
       title: show`a note``25%`,
@@ -167,7 +166,6 @@ test("a plain string title or heading is an error at the line of its call, with 
     titleLine = here() + 1;
     return AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "video",
       music: false,
       // @ts-expect-error A title is a say.
       title: "Pipes",

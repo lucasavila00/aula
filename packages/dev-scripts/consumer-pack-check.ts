@@ -25,6 +25,8 @@ import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
 
+import { aulaJson } from "../aula-cli/test/aula-json.ts";
+
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
 const temp = tempFolder.path;
@@ -241,7 +243,6 @@ writeFileSync(
   `import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
 export default AulaVideo({
 thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-id: "consumer",
 music: false,
 title: say\`Consumer\`,
 theme: { narration: { lexicon: { aula: { say: "ow la" } } } },
@@ -249,7 +250,7 @@ chapters: [() => import("./chapter.ts")],
 });
 `,
 );
-writeFileSync(join(install, "aula.json"), JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }));
+writeFileSync(join(install, "aula.json"), aulaJson({ consumer: "./index.ts" }, {}));
 writeFileSync(
   join(install, "theme.ts"),
   `const theme = { music: { track: "major-125" as const } };\nexport default theme;\n`,

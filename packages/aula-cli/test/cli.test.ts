@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { AULA } from "./program.ts";
-import { aulaJson, aula, NO_PROGRAMS } from "./program/run.ts";
+import { aulaJson } from "./aula-json.ts";
+import { aula, NO_PROGRAMS } from "./program/run.ts";
 import { ONE, CHAPTER, ONE_CHAPTER, videoModule, writtenProject } from "./program/written.ts";
 
 describe("aula CLI", () => {
