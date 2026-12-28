@@ -31,7 +31,7 @@ use aula_site::{catalog, stems};
 use aula_stage::EmbedKind;
 use aula_stage::chapter::FPS;
 use aula_stage::timeline::{Time, Timed, VideoChapter};
-use cached_dag::in_order;
+use cached_dag::{both, in_order};
 use serde_json::{Value, to_vec};
 use sha2::{Digest, Sha256};
 use tokio::sync::{OnceCell, oneshot};
@@ -325,8 +325,8 @@ struct OfVideo<'a> {
     /// The title and the paragraphs of each chapter, the title card first.
     titles: Vec<String>,
     texts: Vec<Vec<String>>,
-    /// The scene of the texts of its paragraphs.
-    slide_texts: Vec<Option<SavedScene>>,
+    /// The scene of the texts of its paragraphs. The first voice draws them.
+    slide_texts: OnceCell<Vec<Option<SavedScene>>>,
     markdown: String,
     /// The music that the browser mixes.
     music: Option<VideoMusic>,
@@ -387,23 +387,23 @@ fn place_of(video: usize, voice: usize) -> Place {
 }
 
 impl Checking {
-    /// The scene of the texts of the slides of each chapter, the title card first: none for a chapter with no paragraph.
+    /// Saves the scene of the texts of the slides of each chapter of `one`, the title card first: none for a chapter with no
+    /// paragraph.
     async fn slide_texts(
         &self,
-        id: &str,
-        texts: &[Vec<String>],
+        one: &OfVideo<'_>,
         place: Place,
-    ) -> Result<Vec<Option<Scene>>, Failed> {
-        let (video, chapters) = (id.to_owned(), texts.to_vec());
+    ) -> Result<Vec<Option<SavedScene>>, Failed> {
+        let (video, chapters) = (one.video.listed.id.clone(), one.texts.clone());
         let step = SlideTextsStep { video, chapters, seconds: TEXT_SECONDS };
         let Answer { value, bytes, .. } = run!(self.runner, place, SlideTexts { step })?;
         of_json::<()>(&value)?;
         let mut scenes = bytes.into_iter();
         let scene = |own: &Vec<String>| {
             let bytes = if own.is_empty() { None } else { scenes.next() };
-            bytes.map(|bytes| Scene { bytes, pictures: vec![] })
+            bytes.map(|bytes| one.own.scene(&Scene { bytes, pictures: vec![] })).transpose()
         };
-        Ok(texts.iter().map(scene).collect())
+        Ok(one.texts.iter().map(scene).collect::<Result<_, _>>()?)
     }
 
     /// Saves a chapter of a video: its speech by the voice `voice`, its picture on the times of the speech, and its final
@@ -507,7 +507,10 @@ impl Checking {
             saving.texts.ended(place, self.chapter(saving, one, known, place).await)
         });
         let (mut made, mut problems) = (Vec::new(), Vec::new());
-        for one in in_order(chapters).await? {
+        // The speech of the chapters does not wait for this drawing.
+        let slide_texts = slide_texts.get_or_try_init(|| self.slide_texts(one, place));
+        let (slide_texts, all) = both(slide_texts, in_order(chapters)).await?;
+        for one in all {
             match one {
                 Ok(chapter) => made.push(chapter),
                 Err(own) => problems.push(own),
@@ -574,10 +577,6 @@ impl Checking {
         let title = || std::iter::once(loaded.title.clone());
         let titles: Vec<_> = title().chain(text.headings()).collect();
         let texts: Vec<_> = std::iter::once(vec![]).chain(text.paragraphs()).collect();
-        let slide_texts = self.slide_texts(id, &texts, place_of(at, 0)).await?.into_iter();
-        let slide_texts: Vec<_> = slide_texts
-            .map(|scene| scene.map(|scene| own.scene(&scene)).transpose())
-            .collect::<Result<_, _>>()?;
         let look = &loaded.look;
         let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
         let markdown =
@@ -601,7 +600,7 @@ impl Checking {
             own: Arc::clone(&own),
             titles,
             texts,
-            slide_texts,
+            slide_texts: OnceCell::new(),
             markdown,
             music: music.transpose()?,
             mixed_music: OnceCell::new(),
