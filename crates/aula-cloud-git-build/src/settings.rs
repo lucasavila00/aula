@@ -161,7 +161,7 @@ mod tests {
             ("10,", "0,", "cache.speech.maxGigabytes is 0, but it must be larger than 0"),
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),
             ("90 }", "2 }", "cache.speech.unusedDays is 2, but it must be 3 or more"),
-            ("\"exportDays\"", "// \"exportDays\"", "limits: missing field `exportDays`"),
+            ("\"downloadDays\"", "// \"downloadDays\"", "limits: missing field `downloadDays`"),
             (
                 "AtOnce\": 16",
                 "AtOnce\": 0",

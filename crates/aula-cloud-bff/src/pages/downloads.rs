@@ -5,10 +5,10 @@ use aula_cloud_contract::{
     DownloadsQuery, ProjectPath, ShowDownloads,
 };
 use aula_cloud_store::activity::{Actor, platform};
-use aula_cloud_store::exports;
+use aula_cloud_store::downloads as files;
 use aula_cloud_store::iso;
-use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
+use aula_cloud_store::tasks::TaskId;
 use aula_inertia::{Reply, Request, failure, page_at};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -18,8 +18,8 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use super::WebApp;
 use super::view::{View, missing, page_head, path_of, relative_time};
 use crate::answer::{Failure, text};
-use crate::exports::Export;
-use crate::grants::{self, Download};
+use crate::downloads::Download;
+use crate::grants::{self, Opens};
 use crate::media::{put, ranged};
 use crate::server::Server;
 use aula_cloud_store::orgs::Org;
@@ -32,17 +32,17 @@ const ENDED: &str = "This link is no longer valid. Ask for a new one in the chat
 const NOT_VALID: &str = "This link is not valid. Ask for a new one in the chat.";
 
 /// The link of an MP4 file.
-pub fn file_href(project: &Project, job: JobId) -> String {
+pub fn file_href(project: &Project, id: TaskId) -> String {
     DOWNLOAD.href(&DownloadPath {
         org: project.org.to_string(),
         address: project.address.to_string(),
-        file: job.key(),
+        download: id.key(),
     })
 }
 
-/// The link of the tab Downloads of a project, with only the file of the job `job`.
-pub fn download_href(project: &Project, job: JobId) -> String {
-    DOWNLOADS.href(&path_of(project), &DownloadsQuery { video: None, file: Some(job.key()) })
+/// The link of the tab Downloads of a project, with only the download `id`.
+pub fn download_href(project: &Project, id: TaskId) -> String {
+    DOWNLOADS.href(&path_of(project), &DownloadsQuery { video: None, download: Some(id.key()) })
 }
 
 pub async fn downloads(
@@ -63,9 +63,9 @@ async fn downloads_page(
     cursor: Option<&str>,
 ) -> Result<DownloadsProps, Reply> {
     let (server, project) = (&view.server, view.project(&path.address).await?);
-    let page = server.exports(&project.id, &query, cursor).await?;
+    let page = server.downloads(&project.id, &query, cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let rows: Vec<_> = page.items.iter().map(|export| row(server, &project, export)).collect();
+    let rows: Vec<_> = page.items.iter().map(|download| row(server, &project, download)).collect();
     let rows: Vec<_> = stream::iter(rows).buffered(AT_ONCE).try_collect().await?;
     let title = match &query.video {
         None => None,
@@ -89,24 +89,29 @@ async fn downloads_page(
     })
 }
 
-async fn row(server: &Server, project: &Project, export: &Export) -> Result<DownloadRow, Failure> {
-    let options = &export.options;
+async fn row(
+    server: &Server,
+    project: &Project,
+    download: &Download,
+) -> Result<DownloadRow, Failure> {
+    let options = &download.options;
     Ok(DownloadRow {
-        job: export.job.key(),
-        video: export.video.clone(),
-        title: export.title.clone(),
-        commit: export.commit.clone(),
-        version: export.version.clone(),
+        id: download.id.key(),
+        run: download.run.key(),
+        video: download.video.clone(),
+        title: download.title.clone(),
+        commit: download.commit.clone(),
+        version: download.version.clone(),
         narrator: options.narrator.clone(),
         height: options.height,
         fps: options.fps,
         captions: options.captions,
         options: options.text(),
-        person: export.person.clone(),
-        platform: platform(&export.platform),
-        asked_at: iso(export.created_at),
-        time: relative_time(export.created_at),
-        state: server.state_of(project, export).await?,
+        person: download.person.clone(),
+        platform: platform(&download.platform),
+        asked_at: iso(download.created_at),
+        time: relative_time(download.created_at),
+        state: server.state_of(project, download).await?,
     })
 }
 
@@ -131,19 +136,19 @@ pub async fn file(
 
 async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Result<Response, Reply> {
     let project = view.project(&path.address).await?;
-    let export = view.server.export_of(JobId::of(path.file)).await?;
-    let export = export.filter(|export| export.project == project.id);
-    let export = export.ok_or_else(|| missing("the project has no such file"))?;
-    if export.made.is_none() {
+    let download = view.server.download(TaskId::of(path.download)).await?;
+    let download = download.filter(|download| download.project == project.id);
+    let download = download.ok_or_else(|| missing("the project has no such file"))?;
+    if download.made.is_none() {
         return Err(missing("this file is not ready"));
     }
     let server = &view.server;
-    let (answer, size) = film(server, headers, &export)
+    let (answer, size) = film(server, headers, &download)
         .await?
         .ok_or_else(|| missing("this file is expired: ask your agent to export the video again"))?;
     // The other parts of a download, and a file that the browser has, are not one more download.
     if answer.status() == StatusCode::OK {
-        server.record_download(&project, &export, size, Actor::web(&view.member.person.id)).await?;
+        server.record_download(download.id, size, Actor::web(&view.member.person.id)).await?;
     }
     Ok(answer)
 }
@@ -158,33 +163,33 @@ pub async fn file_of_link(
     let (parts, _) = request.into_parts();
     let server = &app.server;
     let Some(org) = org else { return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)) };
-    let export = match grants::download(server, &token)? {
-        Download::File(id) => match server.export_of(id).await? {
-            Some(export) if server.is_in(&export.project, &org.id).await? => Some(export),
+    let download = match grants::download(server, &token)? {
+        Opens::File(id) => match server.download(id).await? {
+            Some(download) if server.is_in(&download.project, &org.id).await? => Some(download),
             Some(_) => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
             None => None,
         },
-        Download::Ended => None,
-        Download::Unknown => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
+        Opens::Ended => None,
+        Opens::Unknown => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
     };
-    let film = match export {
-        Some(export) => film(server, &parts.headers, &export).await?,
+    let film = match download {
+        Some(download) => film(server, &parts.headers, &download).await?,
         None => None,
     };
     Ok(film.map_or_else(|| text(StatusCode::GONE, ENDED), |(answer, _)| answer))
 }
 
-/// The answer with the file of `export`, or with the part of it that the request asks for, and the size of the file. `None`: the
+/// The answer with the file of `download`, or with the part of it that the request asks for, and the size of the file. `None`: the
 /// file is expired.
 async fn film(
     server: &Server,
     headers: &HeaderMap,
-    export: &Export,
+    download: &Download,
 ) -> Result<Option<(Response, i64)>, Failure> {
-    let Some((size, _)) = server.ready(export).await? else { return Ok(None) };
-    let (bucket, file) = (&server.store.bucket, exports::file(export.job));
+    let Some((size, _)) = server.ready(download).await? else { return Ok(None) };
+    let (bucket, file) = (&server.store.bucket, files::file(download.id));
     let mut answer = ranged(bucket, headers, &file, &file, size.try_into()?).await?;
-    let name = format!("attachment; filename=\"{}.mp4\"", export.video);
+    let name = format!("attachment; filename=\"{}.mp4\"", download.video);
     put(
         &mut answer,
         [

@@ -17,11 +17,11 @@ use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::jobs::{Job, JobId};
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::Build;
+use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::{Access, Limits, Origin};
-use aula_cloud_store::stored::BuildResult;
+use aula_cloud_store::stored::RunReport;
 use aula_contract::{NarrationLanguage, PlayerList, SpeechRequest};
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -97,7 +97,7 @@ pub fn limits(hourly: u32) -> Limits {
         builds_at_once: 1.try_into().unwrap(),
         max_memory_gigabytes: 4.0.try_into().unwrap(),
         speech_requests_at_once: 8.try_into().unwrap(),
-        export_days: 3.try_into().unwrap(),
+        download_days: 3.try_into().unwrap(),
         max_project_media_megabytes: 500.try_into().unwrap(),
         max_file_megabytes: 50.try_into().unwrap(),
     }
@@ -243,35 +243,35 @@ impl Install {
         // No page shows a project with no address.
         self.sql("INSERT INTO projects (id, org, name) SELECT '00000000-0000-0000-0000-000000000000', id, 'occupied' FROM orgs").await;
         self.sql(
-            r#"WITH job AS (
-                 INSERT INTO jobs (kind, project, makes, asked_by, platform, state, created_at)
+            r#"WITH run AS (
+                 INSERT INTO runs (kind, project, makes, asked_by, platform, state, created_at)
                  VALUES ('build', '00000000-0000-0000-0000-000000000000', 'occupied', 'ana', 'web', 'running', '2026-01-01T00:00:00.000Z')
                  RETURNING id
                )
-               INSERT INTO builds (job, branch, "commit", subject, n) SELECT id, 'draft', '0', '', 1 FROM job"#,
+               INSERT INTO builds (run, branch, "commit", subject, n) SELECT id, 'draft', '0', '', 1 FROM run"#,
         )
         .await;
     }
 
     pub async fn free(&self) {
-        self.sql("DELETE FROM jobs WHERE makes = 'occupied'").await;
+        self.sql("DELETE FROM runs WHERE makes = 'occupied'").await;
         self.sql("DELETE FROM projects WHERE name = 'occupied'").await;
     }
 
     /// The result of an ended build.
-    pub async fn result(&self, id: JobId) -> Option<BuildResult> {
-        let job = self.job(id).await;
-        self.server.result(job.result.as_deref()).await.unwrap()
+    pub async fn result(&self, id: RunId) -> Option<RunReport> {
+        let run = self.run(id).await;
+        self.server.result(run.result.as_deref()).await.unwrap()
     }
 
     /// Gives an ended build the errors or the warnings (`field`) `found`.
-    async fn sets(&self, id: JobId, field: &str, found: &[Value]) {
+    async fn sets(&self, id: RunId, field: &str, found: &[Value]) {
         let mut result = serde_json::to_value(self.result(id).await.unwrap()).unwrap();
         result[field] = json!(found);
         let warnings = i64::try_from(result["warnings"].as_array().unwrap().len()).unwrap();
-        let result: BuildResult = serde_json::from_value(result).unwrap();
+        let result: RunReport = serde_json::from_value(result).unwrap();
         let result = result.keep(&self.server.store.bucket).await.unwrap();
-        sqlx::query("UPDATE jobs SET result = $1, warnings = $2 WHERE id = $3")
+        sqlx::query("UPDATE runs SET result = $1, warnings = $2 WHERE id = $3")
             .bind(result)
             .bind(warnings)
             .bind(id)
@@ -281,14 +281,14 @@ impl Install {
     }
 
     /// The texts of the log of a build.
-    pub async fn log(&self, id: JobId) -> String {
+    pub async fn log(&self, id: RunId) -> String {
         let lines = self.server.log(id, 0).await.unwrap().0;
         lines.into_iter().filter_map(|line| line.text).collect::<Vec<_>>().join("\n")
     }
 
     /// Waits until the log of each build that ended is in the bucket.
     pub async fn kept_logs(&self) {
-        let left = "SELECT COUNT(*) FROM job_log JOIN jobs ON id = job WHERE ended_at IS NOT NULL";
+        let left = "SELECT COUNT(*) FROM run_log JOIN runs ON id = run WHERE ended_at IS NOT NULL";
         support::until(support::SOON, "the logs in the bucket", async || {
             let left: i64 =
                 sqlx::query_scalar(left).fetch_one(&self.server.store.database).await.unwrap();
@@ -431,22 +431,22 @@ impl Install {
         log[0].id.to_string()
     }
 
-    /// The job of the build `n` of a commit of the project, when there is one.
-    pub async fn build(&self, commit: &str, n: i64) -> JobId {
-        job_of(&self.server, &self.finance().await, commit, n).await
+    /// The run of the build `n` of a commit of the project, when there is one.
+    pub async fn build(&self, commit: &str, n: i64) -> RunId {
+        run_of(&self.server, &self.finance().await, commit, n).await
     }
 
-    /// The job `id`.
-    pub async fn job(&self, id: JobId) -> Job {
-        self.server.store.job(id).await.unwrap().unwrap()
+    /// The run `id`.
+    pub async fn run(&self, id: RunId) -> Run {
+        self.server.store.run(id).await.unwrap().unwrap()
     }
 
     /// Makes the build 1 of a commit, which passed, a stopped one: a person can retry it.
     async fn stopped(&self, commit: &str) {
         let id = self.build(commit, 1).await;
         for text in [
-            "UPDATE jobs SET state = 'stopped' WHERE id = $1",
-            "UPDATE builds SET site = NULL WHERE job = $1",
+            "UPDATE runs SET state = 'stopped' WHERE id = $1",
+            "UPDATE builds SET site = NULL WHERE run = $1",
         ] {
             let database = &self.server.store.database;
             sqlx::query(text).bind(id.key()).execute(database).await.unwrap();
@@ -454,21 +454,21 @@ impl Install {
     }
 
     /// Retries the newest build of a commit of the project.
-    pub async fn retry(&self, commit: &str) -> Result<JobId, String> {
+    pub async fn retry(&self, commit: &str) -> Result<RunId, String> {
         self.retry_in(&self.project().await, commit).await
     }
 
     /// Retries the newest build of a commit of `project`.
-    async fn retry_in(&self, project: &Unarchived<Project>, commit: &str) -> Result<JobId, String> {
+    async fn retry_in(&self, project: &Unarchived<Project>, commit: &str) -> Result<RunId, String> {
         let store = &self.server.store;
         let newest = store.builds_of(&project.id, commit).await.unwrap().remove(0);
-        let job = self.job(newest.id).await;
+        let run = self.run(newest.id).await;
         let most = self.server.settings.limits.builds_per_person_per_hour;
-        store.retry(project, &job, Actor::web(&ana()), most).await.unwrap()
+        store.retry(project, &run, Actor::web(&ana()), most).await.unwrap()
     }
 
     /// The build `id` when it ended: its state and its error.
-    pub async fn ended(&self, id: JobId) -> (String, String) {
+    pub async fn ended(&self, id: RunId) -> (String, String) {
         let build = ended(&self.server, id).await;
         (format!("{:?}", build.state), build.error.unwrap_or_default())
     }
@@ -484,8 +484,8 @@ impl Install {
     }
 }
 
-/// The job of the build `n` of a commit of `project`, when there is one.
-pub async fn job_of(server: &Server, project: &ProjectId, commit: &str, n: i64) -> JobId {
+/// The run of the build `n` of a commit of `project`, when there is one.
+pub async fn run_of(server: &Server, project: &ProjectId, commit: &str, n: i64) -> RunId {
     let of = async || {
         let builds = server.store.builds_of(project, commit).await.unwrap();
         builds.into_iter().find(|build| build.n == n).map(|build| build.id)
@@ -495,7 +495,7 @@ pub async fn job_of(server: &Server, project: &ProjectId, commit: &str, n: i64) 
 }
 
 /// The build `id` when it ended.
-pub async fn ended(server: &Server, id: JobId) -> Build {
+pub async fn ended(server: &Server, id: RunId) -> Build {
     let build = async || server.store.build(id).await.unwrap().unwrap();
     support::until(support::BUILT, "the end of the build", async || !build().await.is_active())
         .await;
@@ -686,7 +686,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     assert_eq!(install.get(&wrong, &[]).await.0, StatusCode::FORBIDDEN);
 
     // A build that passed has no retry.
-    let why = format!("job {id} passed, and what it made is there");
+    let why = format!("run {id} passed, and what it made is there");
     assert_eq!(install.retry(&commit).await.unwrap_err(), why);
 
     let builds = install.props("/acme/projects/finance/builds").await["builds"].take();
@@ -948,7 +948,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(not_publishable(&install).await, why);
     let active = install.retry(&commit).await.unwrap_err();
     install.free().await;
-    assert_eq!(active, format!("job {id} is not ended: retry it when it ends"));
+    assert_eq!(active, format!("run {id} is not ended: retry it when it ends"));
     assert_eq!(install.ended(id).await.0, "Failed");
     let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
     assert_eq!(not_publishable(&install).await, why);
@@ -962,14 +962,14 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
     install
         .sql(
-            "UPDATE jobs SET state = 'running', ended_at = NULL, log = NULL, result = NULL;
+            "UPDATE runs SET state = 'running', ended_at = NULL, log = NULL, result = NULL;
              UPDATE builds SET site = NULL",
         )
         .await;
     install.queue = queue::start(&install.git_build).await;
     let (state, error) = install.ended(id).await;
     assert_eq!(state, "Stopped");
-    assert!(error.contains("the server stopped") && error.ends_with("Retry the job."), "{error}");
+    assert!(error.contains("the server stopped") && error.ends_with("Retry the run."), "{error}");
     install.sql("UPDATE projects SET archived_by = NULL, archived_at = NULL").await;
     let why =
         "the build of the draft stopped: retry it, and publish the draft when its build passes";
@@ -1114,7 +1114,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
 
     // The first one ends: it is in the list below, and the places move up.
     let first = install.build(one, 1).await;
-    let first = install.job(first).await;
+    let first = install.run(first).await;
     assert!(install.server.store.stop(&first, Actor::web(&ana())).await.unwrap());
     let props = queue(json!([[two, "running", null], [three, "queued", 1]])).await;
     assert_eq!(count(&props["builds"]), 1);
@@ -1188,7 +1188,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     let ended = install.lines(&page, 0).await["lines"].take();
     // The bucket has the same lines.
     install.kept_logs().await;
-    let log = "SELECT log FROM jobs WHERE id = $1";
+    let log = "SELECT log FROM runs WHERE id = $1";
     let log = sqlx::query_scalar(log).bind(id.key()).fetch_one(&install.server.store.database);
     let log: String = log.await.unwrap();
     let object = install.server.store.bucket.text(&format!("logs/{log}")).await.unwrap();
@@ -1294,14 +1294,14 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(takes(&published).await, json!("issue"));
 
     // A crash after git moved main: the next start gives main its version and its build.
-    install.sql("DELETE FROM versions; DELETE FROM jobs USING builds WHERE job = id AND branch = 'main'").await;
+    install.sql("DELETE FROM versions; DELETE FROM runs USING builds WHERE run = id AND branch = 'main'").await;
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
-    // Its Retry of the web app answers while the job waits for its place. Two at the same time make one job.
+    // Its Retry of the web app answers while the run waits for its place. Two at the same time make one run.
     install.stopped(&commit).await;
     install.occupy().await;
-    let retry = |job: i64| install.act("job/retry", json!({ "job": job }));
+    let retry = |run: i64| install.act("run/retry", json!({ "run": run }));
     let (one, two) = tokio::join!(retry(id.key()), retry(id.key()));
     let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
     let path = format!("/acme/projects/finance/builds/{commit}/2");
@@ -1310,20 +1310,20 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let message = |(status, page): (StatusCode, Value)| {
         (status, page["props"]["message"].as_str().unwrap().to_owned())
     };
-    let why = format!("job {next} does the work of job {id} again");
+    let why = format!("run {next} does the work of run {id} again");
     assert_eq!(message(refused), (StatusCode::CONFLICT, why));
-    let why = format!("job {next} is not ended: retry it when it ends");
+    let why = format!("run {next} is not ended: retry it when it ends");
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
     let props = install.props(&path).await;
     assert_eq!(props["build"]["state"], "queued");
-    assert_eq!(props["retryJob"], json!(null));
+    assert_eq!(props["retryRun"], json!(null));
     install.free().await;
     assert_eq!(install.ended(next).await.0, "Passed");
     let props = install.props(&path).await;
-    assert_eq!((&props["build"]["state"], &props["retryJob"]), (&json!("passed"), &json!(null)));
-    let why = format!("job {next} passed, and what it made is there");
+    assert_eq!((&props["build"]["state"], &props["retryRun"]), (&json!("passed"), &json!(null)));
+    let why = format!("run {next} passed, and what it made is there");
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
-    let why = "there is no job 7000 in the projects that you can read";
+    let why = "there is no run 7000 in the projects that you can read";
     assert_eq!(message(retry(7000).await), (StatusCode::NOT_FOUND, why.to_owned()));
 
     // The view of the cards.
@@ -1470,7 +1470,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert_eq!(builds(&commit).await, 1);
     let activity = vec![row("bruno", "mcp", "draftPushed")];
     assert_eq!(install.activity().await, activity);
-    let by = "SELECT asked_by FROM jobs";
+    let by = "SELECT asked_by FROM runs";
     let by: String = sqlx::query_scalar(by).fetch_one(&server.store.database).await.unwrap();
     assert_eq!(by, "bruno");
     let draft = install.props(DRAFT).await;
@@ -1529,7 +1529,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories.join(bare)).unwrap();
     install
-        .sql("DELETE FROM versions; DELETE FROM jobs; DELETE FROM drafts; DELETE FROM activity")
+        .sql("DELETE FROM versions; DELETE FROM runs; DELETE FROM drafts; DELETE FROM activity")
         .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
@@ -1586,7 +1586,7 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     rounds.abort();
 }
 
-/// The clock of the job is one year later than that of the files.
+/// The clock of the run is one year later than that of the files.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_server_cleans_the_results_in_the_asset_cache() {
     let install = Install::new(1).await;
@@ -1610,7 +1610,7 @@ async fn push_draft(
     address: &str,
     draft: &str,
     main: Option<&str>,
-) -> (String, JobId) {
+) -> (String, RunId) {
     let project = install
         .server
         .store
@@ -1641,7 +1641,7 @@ async fn push_draft(
         by: "ana".to_owned(),
     };
     install.git_build.pushed(&push).await.unwrap();
-    let build = job_of(&install.server, &project.id, &commit, 1).await;
+    let build = run_of(&install.server, &project.id, &commit, 1).await;
     (commit, build)
 }
 
@@ -1696,7 +1696,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let (_, listed) = install.tool("list", json!({})).await;
     let listed = listed["content"][0]["text"].as_str().unwrap();
     assert!(listed.contains(taken), "{listed}");
-    let (_, errors) = install.tool("errors", json!({ "job": again })).await;
+    let (_, errors) = install.tool("errors", json!({ "run": again })).await;
     let error = &errors["structuredContent"]["errors"]["items"][0];
     let fix = error["fix"].as_str().unwrap();
     let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
@@ -1828,8 +1828,8 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
 
     // A new build makes the speech again.
     install.stopped(&main).await;
-    let again = json!({ "job": id });
-    assert_eq!(install.act("job/retry", again).await.0, StatusCode::SEE_OTHER);
+    let again = json!({ "run": id });
+    assert_eq!(install.act("run/retry", again).await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.ended(install.build(&main, 2).await).await.0, "Passed");
 }
 
@@ -1868,11 +1868,11 @@ async fn git_and_the_tools_take_an_old_address() {
     let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
     let id = install.build(&commit, 1).await;
-    let (_, retried) = install.tool("retry", json!({ "job": id })).await;
+    let (_, retried) = install.tool("retry", json!({ "run": id })).await;
     for (answer, part, refused) in [
-        (listed, format!("(job {id})"), false),
+        (listed, format!("(run {id})"), false),
         (shown, format!("{app}/acme/projects/money/commit/{commit}/videos/one"), false),
-        (retried, format!("retry refused: job {id} passed"), true),
+        (retried, format!("retry refused: run {id} passed"), true),
     ] {
         let text = answer.to_string();
         assert_eq!(answer["isError"] == true, refused, "{text}");
@@ -1916,10 +1916,10 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
 
     // An error of another step has the step and its text.
     let listed = list().await;
-    assert!(listed.contains(&format!("the build failed (job {id}) at npm ci\n")), "{listed}");
+    assert!(listed.contains(&format!("the build failed (run {id}) at npm ci\n")), "{listed}");
     assert!(listed.contains(&format!("\n    {why}\n    draft page: ")), "{listed}");
-    let first = errors(json!({ "job": id })).await;
-    assert_eq!((&first["job"], &first["step"]), (&json!(id), &json!("npm ci")));
+    let first = errors(json!({ "run": id })).await;
+    assert_eq!((&first["run"], &first["step"]), (&json!(id), &json!("npm ci")));
     assert_eq!(first["errors"]["items"], json!([{ "message": why }]));
 
     // The result of a check with 61 errors: the list has the first ones, and the tool has them all.
@@ -1933,11 +1933,11 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
         .collect();
     install.sets(id, "errors", &all).await;
     let listed = list().await;
-    let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this job\n";
+    let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this run\n";
     assert!(listed.contains(tenth), "{listed}");
-    let first = errors(json!({ "job": id })).await;
+    let first = errors(json!({ "run": id })).await;
     assert_eq!(first["errors"]["items"], json!(all[..50]));
-    let last = errors(json!({ "job": id, "cursor": first["errors"]["nextCursor"] })).await;
+    let last = errors(json!({ "run": id, "cursor": first["errors"]["nextCursor"] })).await;
     assert_eq!(
         (&last["errors"]["items"], &last["errors"]["total"]),
         (&json!(all[50..]), &json!(61))
@@ -1961,7 +1961,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     // The output of git push gives the number that the tools take.
     let told = install.pushed("ana", &commit).await.unwrap();
     let id = install.build(&commit, 1).await;
-    let line = format!("Job {id} builds the commit. Call list until it shows links or errors.");
+    let line = format!("Run {id} builds the commit. Call list until it shows links or errors.");
     assert_eq!(told[0], line);
     assert_eq!(install.ended(id).await.0, "Passed");
     // The result of a check with 61 warnings: one is of the project.
@@ -1981,20 +1981,20 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     };
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
     let list = text_of(&call("list", json!({})).await);
-    let count = "\n    passed with 61 warnings: call warnings with this job, correct those that are right, and push again\n    draft page: ";
+    let count = "\n    passed with 61 warnings: call warnings with this run, correct those that are right, and push again\n    draft page: ";
     assert!(list.contains(count) && !list.contains("it is small"), "{list}");
 
     let (_, tools) = install.mcp("tools/list", json!({})).await;
     let tool = tools["tools"].as_array().unwrap().iter().find(|tool| tool["name"] == "warnings");
     let schema = &tool.unwrap()["outputSchema"];
-    assert_eq!(schema["required"], json!(["job", "summary", "warnings"]));
+    assert_eq!(schema["required"], json!(["run", "summary", "warnings"]));
     let page = schema["properties"]["warnings"]["$ref"].as_str().unwrap();
     let page = schema.pointer(page.strip_prefix('#').unwrap()).unwrap();
     let fields = json!(["items", "total", "start", "size", "previousCursor", "nextCursor"]);
     assert_eq!(page["required"], fields);
 
     // The first page, as a whole.
-    let first = call("warnings", json!({ "job": id })).await;
+    let first = call("warnings", json!({ "run": id })).await;
     let of = |video: &str, rule: &str, count: u32| json!({ "video": video, "rule": rule, "count": count });
     let summary = json!([
         of("bonds", "layout-tiny", 55),
@@ -2003,7 +2003,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
         { "video": null, "rule": "old-voice", "count": 1 },
     ]);
     let expected = json!({
-        "job": id,
+        "run": id,
         "summary": summary,
         "warnings": {
             "items": warnings[..50],
@@ -2040,7 +2040,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let mut read = Vec::new();
     let mut cursor = Value::Null;
     loop {
-        let answer = call("warnings", json!({ "job": id, "cursor": cursor })).await;
+        let answer = call("warnings", json!({ "run": id, "cursor": cursor })).await;
         let page = &answer["structuredContent"]["warnings"];
         read.extend(page["items"].as_array().unwrap().clone());
         cursor = page["nextCursor"].clone();
@@ -2052,24 +2052,24 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!(read, warnings);
 
     // The filters keep the summary of the build.
-    let tiny = call("warnings", json!({ "job": id, "rule": "layout-tiny" })).await;
+    let tiny = call("warnings", json!({ "run": id, "rule": "layout-tiny" })).await;
     let tiny = &tiny["structuredContent"];
     assert_eq!((&tiny["warnings"]["total"], &tiny["summary"]), (&json!(57), &summary));
-    let none = call("warnings", json!({ "job": id, "video": "one", "rule": "no-such-rule" })).await;
+    let none = call("warnings", json!({ "run": id, "video": "one", "rule": "no-such-rule" })).await;
     let empty = json!({
         "items": [], "total": 0, "start": 0, "size": 50, "previousCursor": null, "nextCursor": null,
     });
     assert_eq!((&none["structuredContent"]["warnings"], &none["isError"]), (&empty, &json!(false)));
 
     for cursor in ["7", "100", "next"] {
-        let wrong = call("warnings", json!({ "job": id, "cursor": cursor })).await;
+        let wrong = call("warnings", json!({ "run": id, "cursor": cursor })).await;
         let why = format!("the cursor \"{cursor}\" is not of this list");
         assert!(wrong["isError"] == true && text_of(&wrong).contains(&why), "{wrong}");
     }
-    let unknown = call("warnings", json!({ "job": 7000 })).await;
+    let unknown = call("warnings", json!({ "run": 7000 })).await;
     assert_eq!(unknown["isError"], true);
     assert_eq!(
         text_of(&unknown),
-        "warnings refused:\nthere is no job 7000 in the projects that you can read"
+        "warnings refused:\nthere is no run 7000 in the projects that you can read"
     );
 }

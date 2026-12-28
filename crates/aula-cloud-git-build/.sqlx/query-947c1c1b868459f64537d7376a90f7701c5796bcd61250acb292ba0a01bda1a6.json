@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET state = $1, error = $2, report = $5, warnings = $6,\n           step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($3, step) END,\n           ended_at = now()\n         WHERE id = $4 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "947c1c1b868459f64537d7376a90f7701c5796bcd61250acb292ba0a01bda1a6"
+}

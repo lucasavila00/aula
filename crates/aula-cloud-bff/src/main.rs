@@ -30,8 +30,8 @@
 //!
 //! # The builds
 //!
-//! A build is a job. `src/jobs.rs` finds the job that a person or an agent names by its number, when they can read its project.
-//! `aula_cloud_store::jobs` stops it, retries it and moves it. Each one is only a row, and the queue of the other server
+//! A build is a run. `src/runs.rs` finds the run that a person or an agent names by its number, when they can read its project.
+//! `aula_cloud_store::runs` stops it, retries it and moves it. Each one is only a row, and the queue of the other server
 //! reads the rows. `src/media.rs` serves the files of the builds from the bucket.
 //!
 //! # A new page
@@ -89,14 +89,13 @@ mod answer;
 mod builds;
 mod card;
 mod cdn;
+mod downloads;
 mod embed;
-mod exports;
 mod git;
 mod git_build;
 mod grants;
 mod issuer;
 mod issues;
-mod jobs;
 mod levels;
 mod limits;
 mod log;
@@ -114,6 +113,7 @@ mod players;
 mod projects;
 mod records;
 mod routes;
+mod runs;
 mod sealed;
 mod server;
 mod session;

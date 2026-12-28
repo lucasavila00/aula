@@ -13,8 +13,8 @@ use aula_cloud_contract::LogLevel;
 use aula_cloud_git_build::queue::start;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::jobs::Job;
 use aula_cloud_store::records::Build;
+use aula_cloud_store::runs::Run;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
@@ -29,8 +29,8 @@ const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
 /// The code of a video that has no end.
 pub const SLOW: &str = "let count = 0; while (count >= 0) count++;";
 
-/// The end of the error of a job that the queue makes again.
-const AGAIN: &str = "Its work starts again by itself, in a new job.";
+/// The end of the error of a run that the queue makes again.
+const AGAIN: &str = "Its work starts again by itself, in a new run.";
 
 /// An `ffmpeg` that starts, and then hangs with a program that it started.
 const HANGS: &str = "#!/bin/sh
@@ -132,9 +132,9 @@ impl Install {
         answer["content"][0]["text"].as_str().unwrap().to_owned()
     }
 
-    /// The job of the build `n` of `commit`.
-    async fn job_at(&self, commit: &str, n: i64) -> Job {
-        self.job(self.build(commit, n).await).await
+    /// The run of the build `n` of `commit`.
+    async fn run_at(&self, commit: &str, n: i64) -> Run {
+        self.run(self.build(commit, n).await).await
     }
 
     /// The row of the build `n` of `commit`.
@@ -150,7 +150,7 @@ impl Install {
     /// Each build in the order of the rows: its commit, its number and its state.
     async fn states(&self) -> Vec<(String, i64, String)> {
         let rows =
-            r#"SELECT "commit", n, state FROM builds JOIN jobs ON id = job ORDER BY created_at"#;
+            r#"SELECT "commit", n, state FROM builds JOIN runs ON id = run ORDER BY created_at"#;
         sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
 }
@@ -214,7 +214,7 @@ async fn a_killed_server_loses_no_build() {
     }
     let (state, error) = install.ended(install.build(&first, 2).await).await;
     assert_eq!(state, "Stopped");
-    assert!(error.ends_with("Retry the job."), "{error}");
+    assert!(error.ends_with("Retry the run."), "{error}");
     let expected = [
         row(&first, 1, "stopped"),
         row(&second, 1, "failed"),
@@ -223,7 +223,7 @@ async fn a_killed_server_loses_no_build() {
     ];
     assert_eq!(install.states().await, expected);
     let order =
-        r#"SELECT "commit" FROM builds JOIN jobs ON id = job WHERE n = 1 ORDER BY started_at"#;
+        r#"SELECT "commit" FROM builds JOIN runs ON id = run WHERE n = 1 ORDER BY started_at"#;
     let order: Vec<String> =
         sqlx::query_scalar(order).fetch_all(&install.server.store.database).await.unwrap();
     assert_eq!(order, [first.clone(), second, third]);
@@ -231,7 +231,7 @@ async fn a_killed_server_loses_no_build() {
     install.kept_logs().await;
     let lines = install.server.log(id, 0).await.unwrap().0;
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    let start = ["the job has a place to run", &line];
+    let start = ["the run has a place to run", &line];
     assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
     let last = lines.last().unwrap();
     assert_eq!(last.level, Some(LogLevel::Error));
@@ -315,14 +315,14 @@ async fn the_builds_start_in_the_order_of_their_places() {
     assert_eq!(waiting().await, expected(&[(one, 1), (two, 1), (three, 1)]));
 
     // A server that stopped in the second one left it so: its next build is at the top.
-    let stopped = "UPDATE jobs SET state = 'stopped', ended_at = now() WHERE id = $1";
+    let stopped = "UPDATE runs SET state = 'stopped', ended_at = now() WHERE id = $1";
     let next = r#"WITH next AS (
-                    INSERT INTO jobs (kind, project, makes, asked_by, platform, state, created_at, queued_at, moved_at, by_queue, retry_of)
+                    INSERT INTO runs (kind, project, makes, asked_by, platform, state, created_at, queued_at, moved_at, by_queue, retry_of)
                     SELECT kind, project, makes, asked_by, platform, 'queued', now(), now(), now(), TRUE, id
-                    FROM jobs WHERE id = $1 RETURNING id
+                    FROM runs WHERE id = $1 RETURNING id
                   )
-                  INSERT INTO builds (job, branch, "commit", subject, n)
-                  SELECT next.id, branch, "commit", subject, 2 FROM builds, next WHERE job = $1"#;
+                  INSERT INTO builds (run, branch, "commit", subject, n)
+                  SELECT next.id, branch, "commit", subject, 2 FROM builds, next WHERE run = $1"#;
     let first = install.build(two, 1).await;
     let database = &install.server.store.database;
     for change in [stopped, next] {
@@ -334,8 +334,8 @@ async fn the_builds_start_in_the_order_of_their_places() {
     let person = ana();
     let by = Actor::web(&person);
     for (commit, n) in [(two, 2), (three, 1)] {
-        let job = install.job_at(commit, n).await;
-        install.server.store.move_to_top(&job, by).await.unwrap();
+        let run = install.run_at(commit, n).await;
+        install.server.store.move_to_top(&run, by).await.unwrap();
     }
     // The build that the queue made does not count for the hour, also after the move: the person has one more.
     install.fakes.files.insert("push.txt".to_owned(), "3".to_owned());
@@ -347,17 +347,17 @@ async fn the_builds_start_in_the_order_of_their_places() {
     for (_, commit, n) in &places {
         assert_eq!(install.ended(install.build(commit, *n).await).await.0, "Failed");
     }
-    let started = r#"SELECT "commit", n FROM builds JOIN jobs ON id = job WHERE started_at IS NOT NULL ORDER BY started_at"#;
+    let started = r#"SELECT "commit", n FROM builds JOIN runs ON id = run WHERE started_at IS NOT NULL ORDER BY started_at"#;
     let started: Vec<(String, i64)> =
         sqlx::query_as(started).fetch_all(&install.server.store.database).await.unwrap();
     let places: Vec<_> = places.into_iter().map(|(_, commit, n)| (commit, n)).collect();
     assert_eq!(started, places);
 
     // A build that does not wait does not move.
-    let ended = install.job_at(one, 1).await;
+    let ended = install.run_at(one, 1).await;
     install.server.store.move_to_top(&ended, by).await.unwrap();
     let kinds = install.activity().await.into_iter().map(|(_, _, kind)| kind);
-    assert_eq!(kinds.filter(|kind| kind == "jobMovedToTop").count(), 2);
+    assert_eq!(kinds.filter(|kind| kind == "runMovedToTop").count(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -368,7 +368,7 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     install.narrator("aula/dora-pt");
     let commit = install.push().await;
     // The queue starts the build, and then its task cannot open the log.
-    install.sql("ALTER TABLE job_log RENAME TO away").await;
+    install.sql("ALTER TABLE run_log RENAME TO away").await;
     install.free().await;
     let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
     until(SOON, "the start of the build", async || install.states().await == [row(1, "running")])
@@ -377,7 +377,7 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     assert_eq!(install.states().await, [row(1, "running")]);
 
     // The same server ends it when the database works again.
-    install.sql("ALTER TABLE away RENAME TO job_log").await;
+    install.sql("ALTER TABLE away RENAME TO run_log").await;
     let (state, error) = install.ended(install.build(&commit, 1).await).await;
     assert_eq!(state, "Stopped");
     assert!(error.ends_with(AGAIN), "{error}");
@@ -403,13 +403,13 @@ async fn a_person_stops_and_restarts_a_build() {
     // A build that waits leaves the queue. The second stop does nothing.
     let one = install.build_row(&waits, 1).await;
     assert_eq!(one.place, Some(1));
-    let job = install.job(one.id).await;
+    let run = install.run(one.id).await;
     for stopped in [true, false] {
-        assert_eq!(install.server.store.stop(&job, by).await.unwrap(), stopped);
+        assert_eq!(install.server.store.stop(&run, by).await.unwrap(), stopped);
     }
     let stopped = install.build_row(&waits, 1).await;
     assert_eq!((stopped.place, stopped.stopped_by.as_deref()), (None, Some("ana@acme.com")));
-    assert!(install.log(stopped.id).await.ends_with("a person stopped the job"));
+    assert!(install.log(stopped.id).await.ends_with("a person stopped the run"));
     // The agent hears who stopped it.
     let (_, list) = install.tool("list", json!({})).await;
     let says = "the build was stopped by ana@acme.com: do not retry it unless the person asks";
@@ -422,7 +422,7 @@ async fn a_person_stops_and_restarts_a_build() {
 
     // A restart stops the build that runs, and its next build is the last one of the queue.
     let before = processes(&install.work());
-    let one = install.job_at(&slow, 1).await;
+    let one = install.run_at(&slow, 1).await;
     let (project, store) = (install.project().await, &install.server.store);
     let most = 4.try_into().unwrap();
     let next = store.restart(&project, &one, by, most).await.unwrap().unwrap();
@@ -432,10 +432,10 @@ async fn a_person_stops_and_restarts_a_build() {
     assert!(processes(&install.work()).iter().all(|process| !before.contains(process)));
 
     // The hour of the person is full: the build that runs continues.
-    let two = install.job(next).await;
+    let two = install.run(next).await;
     let why = store.restart(&project, &two, by, most).await.unwrap().unwrap_err();
     assert!(why.starts_with("Build limit reached: 4 builds"), "{why}");
-    assert!(why.ends_with(&format!("\nJob {next} continues.")), "{why}");
+    assert!(why.ends_with(&format!("\nRun {next} continues.")), "{why}");
     assert_eq!(install.states().await.pop(), Some(row(&slow, 2, "running")));
 
     // The stop of a build that runs leaves no process and no work folder.
@@ -445,12 +445,12 @@ async fn a_person_stops_and_restarts_a_build() {
     })
     .await;
     // An ended build stays as it is.
-    let failed = install.job_at(&last, 1).await;
+    let failed = install.run_at(&last, 1).await;
     assert!(!store.stop(&failed, by).await.unwrap());
     let why = store.restart(&project, &failed, by, most).await.unwrap().unwrap_err();
-    assert_eq!(why, format!("job {} ended: load its page again", failed.id));
+    assert_eq!(why, format!("run {} ended: load its page again", failed.id));
     install.kept_logs().await;
-    assert!(install.log(two.id).await.ends_with("a person stopped the job"));
+    assert!(install.log(two.id).await.ends_with("a person stopped the run"));
     let expected = [
         row(&slow, 1, "stopped"),
         row(&waits, 1, "stopped"),
@@ -462,18 +462,18 @@ async fn a_person_stops_and_restarts_a_build() {
     let expected = [
         "draftCreated",
         "draftPushed",
-        "jobStopped",
+        "runStopped",
         "draftPushed",
-        "jobStopped",
-        "jobRetried",
-        "jobStopped",
+        "runStopped",
+        "runRetried",
+        "runStopped",
     ];
     assert_eq!(kinds, expected);
 }
 
-/// Stop ends the programs of a job, also those that a program of it started, and the next job starts.
+/// Stop ends the programs of a run, also those that a program of it started, and the next run starts.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agent_stops_a_job_that_hangs_and_retries_it() {
+async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     let calls = 20.try_into().unwrap();
     let mut install =
         Install::with(Limits { mcp_tool_calls_per_person_per_hour: calls, ..limits(4) }).await;
@@ -497,7 +497,7 @@ async fn an_agent_stops_a_job_that_hangs_and_retries_it() {
     let number = |text: &str, before: &str| -> i64 {
         text.split_once(before).unwrap().1.split(' ').next().unwrap().parse().unwrap()
     };
-    let file = number(&asked, "the file of job ");
+    let file = number(&asked, "the file of run ");
     let name = |process: &String| fs::read_to_string(format!("/proc/{process}/comm"));
     until(BUILT, "an ffmpeg that hangs", async || {
         let names: Vec<_> =
@@ -508,49 +508,49 @@ async fn an_agent_stops_a_job_that_hangs_and_retries_it() {
     let of_export = processes(&install.work());
     install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
     let slow = install.push().await;
-    let said = install.agent("stop", json!({ "job": file })).await;
+    let said = install.agent("stop", json!({ "run": file })).await;
     let title = "MP4 file of The first video, One, Zoey, 1080p, 60 fps";
     assert_eq!(
         said,
-        format!("stopped: job {file} ({title}). To do it again, call retry with {file}.")
+        format!("stopped: run {file} ({title}). To do it again, call retry with {file}.")
     );
 
-    // The next job starts: a build, whose code has no end.
+    // The next run starts: a build, whose code has no end.
     install.runs(&slow, 1).await;
     assert!(of_export.iter().all(|process| !fs::exists(format!("/proc/{process}")).unwrap()));
     let title = format!("Build of {}", &slow[..7]);
     let first = install.build(&slow, 1).await;
-    let input = json!({ "job": first });
+    let input = json!({ "run": first });
     let said = install.agent("retry", input.clone()).await;
-    let why = format!("retry refused: job {first} is not ended: retry it when it ends");
+    let why = format!("retry refused: run {first} is not ended: retry it when it ends");
     assert_eq!(said, why);
     let said = install.agent("stop", input.clone()).await;
     let again = format!("To do it again, call retry with {first}.");
-    assert_eq!(said, format!("stopped: job {first} ({title}). {again}"));
+    assert_eq!(said, format!("stopped: run {first} ({title}). {again}"));
     let said = install.agent("stop", input.clone()).await;
-    let ended = format!("job {first} ended before: stopped by {ANA}. Nothing changed.");
+    let ended = format!("run {first} ended before: stopped by {ANA}. Nothing changed.");
     assert_eq!(said, ended);
 
-    // Retry of the build and of the file answers at once, with the new job.
+    // Retry of the build and of the file answers at once, with the new run.
     let said = install.agent("retry", input).await;
-    let next = number(&said, "job ");
-    let says = format!("job {next} does the work of job {first} again ({title}). ");
+    let next = number(&said, "run ");
+    let says = format!("run {next} does the work of run {first} again ({title}). ");
     assert!(next != first.key() && said.starts_with(&says), "{said}");
     install.runs(&slow, 2).await;
-    let said = install.agent("stop", json!({ "job": next })).await;
-    assert!(said.starts_with(&format!("stopped: job {next} (")), "{said}");
+    let said = install.agent("stop", json!({ "run": next })).await;
+    assert!(said.starts_with(&format!("stopped: run {next} (")), "{said}");
     until(SOON, "the end of the processes", async || processes(&install.work()).is_empty()).await;
     install.terminate(other).await;
-    let said = install.agent("retry", json!({ "job": file })).await;
-    let new = number(&said, "job ");
+    let said = install.agent("retry", json!({ "run": file })).await;
+    let new = number(&said, "run ");
     // An equal request finds it.
     let asked = install.agent("export", options).await;
-    assert!(asked.starts_with(&format!("waits: the file of job {new} (")), "{asked}");
+    assert!(asked.starts_with(&format!("waits: the file of run {new} (")), "{asked}");
     let activity = install.activity().await;
-    let kinds = activity.iter().filter(|(_, _, kind)| kind.starts_with("job"));
+    let kinds = activity.iter().filter(|(_, _, kind)| kind.starts_with("run"));
     let kinds = kinds.map(|(person, platform, kind)| [&**person, platform, kind]);
     let of = |kind: &'static str| ["ana", "mcp", kind];
     let expected =
-        [of("jobStopped"), of("jobStopped"), of("jobRetried"), of("jobStopped"), of("jobRetried")];
+        [of("runStopped"), of("runStopped"), of("runRetried"), of("runStopped"), of("runRetried")];
     assert_eq!(kinds.collect::<Vec<_>>(), expected);
 }

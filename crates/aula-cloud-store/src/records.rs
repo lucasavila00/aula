@@ -6,7 +6,7 @@
 //! The columns of the drafts and the versions that repeat git are a copy, and only `copy_from_git` of
 //! `crates/aula-cloud-git-build` writes them: `docs/adr/31-cloud-git-owns-the-work.md`.
 
-use aula_cloud_contract::{BuildState, DoneBy, DraftState};
+use aula_cloud_contract::{DoneBy, DraftState, RunState};
 use aula_cloud_s2s_contract::CommitId;
 use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
@@ -15,44 +15,47 @@ use serde::de::IntoDeserializer as _;
 use serde::de::value::{self, StrDeserializer};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
-use sqlx::{Decode, PgExecutor, Postgres, Result, Type};
+use sqlx::{Decode, PgExecutor, PgPool, Postgres, Result, Type};
 
 use crate::Store;
-use crate::jobs::JobId;
 use crate::projects::ProjectId;
+use crate::runs::{RunId, why};
+use crate::tasks::TaskId;
 
-/// A build: a row of `builds`, and that of its job.
+/// A run of a build, with its build.
 #[derive(Clone)]
 pub struct Build {
-    /// The id of its job.
-    pub id: JobId,
+    /// The number of the build.
+    pub task: TaskId,
+    /// The number of the run.
+    pub run: RunId,
     /// Its project.
     pub project: ProjectId,
-    /// The branch of its draft, or `main`.
+    /// The branch of the draft whose push asked for it first, or `main` when the caller asked for the build of a commit of `main`.
     pub branch: String,
     /// The id of its commit.
     pub commit: String,
     /// The first line of the message of the commit.
     pub subject: String,
-    /// The number of the version that the commit is, for a build of `main`.
+    /// The number of the version that published the commit.
     pub version: Option<i64>,
-    /// 1 for the first build of the commit, then one more for each other one.
+    /// 1 for the first run of the build, then one more for each other one.
     pub n: i64,
     /// Its state.
-    pub state: BuildState,
-    /// The place of a build that waits: 1 for the next one that starts. It counts the jobs of all the projects.
+    pub state: RunState,
+    /// The place of a build that waits: 1 for the next one that starts. It counts the runs of all the projects.
     pub place: Option<i64>,
     /// The step that runs, or the last one.
     pub step: Option<String>,
     /// The hash of its site file, when it passed.
     pub site: Option<String>,
-    /// The hash of its result file, when it ended.
-    pub result: Option<String>,
+    /// The hash of its report, when it ended.
+    pub report: Option<String>,
     /// The first line of its error.
     pub error: Option<String>,
     /// The number of the warnings of the check.
     pub warnings: i64,
-    /// The number of the sentences that the speech server spoke for it.
+    /// The number of the sentences that the speech server spoke for the build, in all its runs.
     pub new_sentences: i64,
     /// The number of their characters.
     pub new_characters: i64,
@@ -73,13 +76,7 @@ pub struct Build {
 impl Build {
     /// Why it did not pass, in one line.
     pub fn why(&self) -> Option<String> {
-        let stopped = self.stopped_by.as_ref().map(|person| format!("stopped by {person}"));
-        stopped.or_else(|| self.error.clone())
-    }
-
-    /// Whether it is not ended.
-    pub const fn is_active(&self) -> bool {
-        matches!(self.state, BuildState::Queued | BuildState::Running)
+        why(self.stopped_by.as_deref(), self.error.as_deref())
     }
 }
 
@@ -90,7 +87,7 @@ pub fn newest(builds: &[Build]) -> Option<&Build> {
 
 /// The newest build of a commit that passed.
 pub fn current(builds: &[Build]) -> Option<&Build> {
-    builds.iter().filter(|build| build.state == BuildState::Passed).max_by_key(|build| build.n)
+    builds.iter().filter(|build| build.state == RunState::Passed).max_by_key(|build| build.n)
 }
 
 /// What a commit shows of its builds.
@@ -111,16 +108,16 @@ impl<'a> ShownBuild<'a> {
     pub fn of(builds: &'a [Build]) -> Self {
         match (current(builds), newest(builds)) {
             (Some(passed), _) => Self::Passed(passed),
-            (None, Some(newest)) if newest.is_active() => Self::Active(newest),
+            (None, Some(newest)) if newest.state.is_active() => Self::Active(newest),
             (None, Some(newest)) => Self::Ended(newest),
             (None, None) => Self::None,
         }
     }
 }
 
-/// The column `state` of `jobs`: the text of a `BuildState`.
+/// The column `state` of `runs`: the text of a `RunState`.
 #[derive(Debug)]
-pub struct StateColumn(BuildState);
+pub struct StateColumn(RunState);
 
 impl Type<Postgres> for StateColumn {
     fn type_info() -> PgTypeInfo {
@@ -131,11 +128,11 @@ impl Type<Postgres> for StateColumn {
 impl<'r> Decode<'r, Postgres> for StateColumn {
     fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
         let text = <&str as Decode<Postgres>>::decode(value)?.into_deserializer();
-        Ok(Self(BuildState::deserialize::<StrDeserializer<value::Error>>(text)?))
+        Ok(Self(RunState::deserialize::<StrDeserializer<value::Error>>(text)?))
     }
 }
 
-impl From<StateColumn> for BuildState {
+impl From<StateColumn> for RunState {
     fn from(column: StateColumn) -> Self {
         column.0
     }
@@ -258,24 +255,24 @@ macro_rules! versions {
     };
 }
 
-/// The builds of the end of a query, which can name each column of `builds` and of `jobs`. The column `place` has the order of `take` of the queue.
+/// The runs of builds of the end of a query, which can name each column of `builds`, `tasks` and `runs`.
 #[macro_export]
 macro_rules! builds {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
             $crate::records::Build,
-            r#"SELECT id AS "id: aula_cloud_store::jobs::JobId", project AS "project: aula_cloud_store::projects::ProjectId", branch, "commit", subject,
-                 (SELECT number FROM versions WHERE versions.project = jobs.project
-                   AND versions."commit" = builds."commit" AND builds.branch = 'main') AS version, n,
+            r#"SELECT tasks.id AS "task: aula_cloud_store::tasks::TaskId", runs.id AS "run: aula_cloud_store::runs::RunId",
+                 project AS "project: aula_cloud_store::projects::ProjectId", branch, "commit", subject,
+                 (SELECT number FROM versions
+                   WHERE versions.project = tasks.project AND versions.source = builds."commit") AS version,
+                 (SELECT COUNT(*) FROM runs AS before WHERE before.task = tasks.id AND before.id <= runs.id) AS "n!",
                  state AS "state: aula_cloud_store::records::StateColumn",
-                 CASE WHEN state = 'queued' THEN (SELECT place FROM (
-                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
-                   FROM jobs WHERE state = 'queued'
-                 ) AS waiting WHERE waiting.id = jobs.id) END AS place, step, site, result, error, warnings,
-                 new_sentences, new_characters,
+                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,
+                 CASE state WHEN 'passed' THEN site END AS site, report, error, warnings, new_sentences, new_characters,
                  (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  platform, created_at, started_at, ended_at,
-                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds JOIN jobs ON jobs.id = builds.job "# + $end,
+                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
+               FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id "# + $end,
             $($value),*
         )
     };
@@ -302,19 +299,35 @@ pub async fn latest(
         .await
 }
 
-/// The build that anyone watches as the project: the newest one that passed of the commit of its newest version.
-pub async fn published(
+/// The build that anyone watches as the project: that of the commit of its newest version.
+pub async fn published(database: &PgPool, project: &ProjectId) -> Result<Option<Build>> {
+    let Some(version) = latest(database, project).await? else { return Ok(None) };
+    Ok(current(&builds_of(database, project, version.commit.as_str()).await?).cloned())
+}
+
+/// The runs of the build of a commit, newest first. A version has two commits with the same files: the head of its draft, which
+/// got the build, and its commit of `main`, which has the same build.
+async fn builds_of(
     database: impl PgExecutor<'_>,
     project: &ProjectId,
-) -> Result<Option<Build>> {
-    builds!(
-        r#"WHERE project = $1 AND state = 'passed' AND "commit" =
-             (SELECT "commit" FROM versions WHERE versions.project = $1 ORDER BY number DESC LIMIT 1)
-           ORDER BY n DESC LIMIT 1"#,
+    commit: &str,
+) -> Result<Vec<Build>> {
+    let mut builds = builds!(
+        r#"WHERE project = $1 AND "commit" = COALESCE(
+             (SELECT source FROM versions WHERE versions.project = $1 AND versions."commit" = $2), $2)
+           ORDER BY runs.id DESC"#,
         project.key(),
+        commit,
     )
-    .fetch_optional(database)
-    .await
+    .fetch_all(database)
+    .await?;
+    for build in &mut builds {
+        if build.commit != commit {
+            commit.clone_into(&mut build.commit);
+            "main".clone_into(&mut build.branch);
+        }
+    }
+    Ok(builds)
 }
 
 /// Why a draft cannot be published, or `None` when it can: it is open, its build passed, and it has no open thread.
@@ -343,11 +356,11 @@ pub fn not_publishable(
         ShownBuild::Active(_) => {
             "the build of the draft has not ended: publish the draft when its build passes"
         }
-        ShownBuild::Ended(Build { state: BuildState::Refused, error, .. }) => {
+        ShownBuild::Ended(Build { state: RunState::Refused, error, .. }) => {
             let error = error.as_deref().unwrap_or_default();
             return Some(format!("the build of the draft was refused: {error}"));
         }
-        ShownBuild::Ended(Build { state: BuildState::Stopped, .. }) => {
+        ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => {
             "the build of the draft stopped: retry it, and publish the draft when its build passes"
         }
         ShownBuild::Ended(_) => {
@@ -375,20 +388,14 @@ pub async fn open_threads(
 }
 
 impl Store {
-    /// The builds of a commit, newest first.
+    /// The runs of the build of a commit, newest first. A commit of `main` has the build of the draft that it published.
     pub async fn builds_of(&self, project: &ProjectId, commit: &str) -> Result<Vec<Build>> {
-        builds!(
-            r#"WHERE project = $1 AND "commit" = $2 ORDER BY created_at DESC, id DESC"#,
-            project.key(),
-            commit,
-        )
-        .fetch_all(&self.database)
-        .await
+        builds_of(&self.database, project, commit).await
     }
 
-    /// The build of the job `id`.
-    pub async fn build(&self, id: JobId) -> Result<Option<Build>> {
-        builds!("WHERE id = $1", id.key()).fetch_optional(&self.database).await
+    /// The run `id` of a build.
+    pub async fn build(&self, id: RunId) -> Result<Option<Build>> {
+        builds!("WHERE runs.id = $1", id.key()).fetch_optional(&self.database).await
     }
 
     /// The draft `branch`, or `None` when there is no such draft.

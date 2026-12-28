@@ -3,7 +3,7 @@
 //! Who can open the page of the build can read it, and no one else. The code of a video can write a line: each answer
 //! has a type that is not HTML, and tells the browser to keep it.
 
-use aula_cloud_contract::{BuildLog, BuildPath, LogLine};
+use aula_cloud_contract::{BuildLog, BuildPath};
 use aula_cloud_store::log::ORDER;
 use aula_inertia::{Reply, failure, fault};
 use axum::Json;
@@ -11,12 +11,13 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::Utc;
 
 use super::WebApp;
 use super::builds;
 use super::view::View;
 use crate::answer::{Failure, text};
+use crate::log::plain;
 use crate::session::parameter;
 
 /// The lines after `?after=<next>`, or from the first one.
@@ -37,7 +38,7 @@ async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<
     let after = after.parse().map_err(wrong)?;
     // The build is read before its log: with an end, the log has each line.
     let (_, build) = builds::at(view, path).await?;
-    let (lines, next) = view.server.log(build.id, after).await.map_err(fault)?;
+    let (lines, next) = view.server.log(build.run, after).await.map_err(fault)?;
     let until = build.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
     let steps = ORDER.map(ToOwned::to_owned).to_vec();
     let log = BuildLog { steps, lines, next, until };
@@ -57,7 +58,7 @@ pub async fn raw(
 
 async fn raw_of(view: &View, path: &BuildPath) -> Result<Response, Reply> {
     let (_, build) = builds::at(view, path).await?;
-    let (lines, _) = view.server.log(build.id, 0).await.map_err(fault)?;
+    let (lines, _) = view.server.log(build.run, 0).await.map_err(fault)?;
     let lines: Vec<_> = lines.iter().map(plain).collect();
     Ok(text(StatusCode::OK, lines.join("\n")))
 }
@@ -78,14 +79,4 @@ async fn only_text(
     let nosniff = HeaderValue::from_static("nosniff");
     answer.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, nosniff);
     Ok(answer)
-}
-
-/// A line with its time: `2026-12-18T14:05:00.000Z checking 1/3 intro`.
-fn plain(LogLine { at, step, text, .. }: &LogLine) -> String {
-    let at = DateTime::<Utc>::from_timestamp_millis(*at).unwrap_or_default();
-    let at = at.to_rfc3339_opts(SecondsFormat::Millis, true);
-    match text {
-        Some(text) => format!("{at} {text}"),
-        None => format!("{at} ## {step}"),
-    }
 }

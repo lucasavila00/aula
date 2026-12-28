@@ -119,16 +119,16 @@ aula_inertia::routes! {
         action "/{org}/actions/builds/show" => SHOW_BUILDS(path: OrgPath, body: ShowBuilds);
         action "/{org}/actions/build/warnings" => SHOW_WARNINGS(path: OrgPath, body: ShowWarnings);
 
-        // The jobs of each kind.
-        action "/{org}/actions/job/stop" => STOP_JOB(path: OrgPath, body: JobAction);
-        action "/{org}/actions/job/retry" => RETRY_JOB(path: OrgPath, body: JobAgain);
-        action "/{org}/actions/job/restart" => RESTART_JOB(path: OrgPath, body: JobAgain);
-        action "/{org}/actions/job/move-to-top" => MOVE_JOB_TO_TOP(path: OrgPath, body: JobAction);
+        // The runs of each kind.
+        action "/{org}/actions/run/stop" => STOP_RUN(path: OrgPath, body: RunAction);
+        action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: RunAgain);
+        action "/{org}/actions/run/restart" => RESTART_RUN(path: OrgPath, body: RunAgain);
+        action "/{org}/actions/run/move-to-top" => MOVE_RUN_TO_TOP(path: OrgPath, body: RunAction);
 
         // The MP4 files of the videos.
         page "/{org}/projects/{address}/downloads"
             => DOWNLOADS(path: ProjectPath, query: DownloadsQuery) -> DownloadsProps;
-        get "/{org}/projects/{address}/downloads/{file}" => DOWNLOAD(path: DownloadPath);
+        get "/{org}/projects/{address}/downloads/{download}" => DOWNLOAD(path: DownloadPath);
         action "/{org}/actions/downloads/show" => SHOW_DOWNLOADS(path: OrgPath, body: ShowDownloads);
 
         // The issues of the published videos, and the threads of the drafts.

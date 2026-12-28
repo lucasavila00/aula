@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM builds JOIN tasks ON tasks.id = task JOIN projects ON projects.id = project\n                 WHERE builds.site = $1 AND org = $2 AND (archived_at IS NULL OR $3)\n               ) AS \"reads!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reads!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f0df9951d3101cfa86d970bc85bb58397331c8e27418829b9114f4b3bb9db2ca"
+}

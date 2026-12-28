@@ -254,9 +254,10 @@ So code that a person does not trust runs in a process of its own, and another p
 
 ### The cores and the memory
 
-One queue ([`cached-dag`](../cached-dag)) starts each piece of work of all the runs with the same `Kept`: a step in an
-isolate, or a `VideoNode`. `src/nodes.rs` has the list of them: a sentence, a contact sheet, the sound of a chapter, or the
-video of a chapter with its `ffmpeg`. `VideoNode::memory` gives the estimate of the memory of each one.
+One queue ([`cached-dag`](../cached-dag)) starts each piece of work of all the runs with the same `Kept`: a `VideoNode`.
+`src/nodes.rs` has the list of them: the code of a chapter, a sentence, a contact sheet, the sound of a chapter, or the video of
+a chapter with its `ffmpeg`. `VideoNode::memory` gives the estimate of the memory of each one. The code of a chapter runs in an
+isolate of its run that has no step, or in a new one (`src/isolates.rs`). All other nodes are native work.
 
 ```text
 budget = the most memory of `Kept::new` - 360 MB

@@ -1,17 +1,16 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
 use aula_cloud_contract::{ActivityRow, PageAfter, Right, Visibility};
-use aula_cloud_store::activity::{
-    Action, Draft, OnExport, OnJob, OnNarrationUrl, OnVideo, platform,
-};
+use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnRun, OnTask, OnVideo, platform};
 use aula_cloud_store::iso;
-use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
+use aula_cloud_store::runs::RunId;
+use aula_cloud_store::tasks::TaskId;
 use sqlx::Result;
 use sqlx::types::Json;
 
 use crate::answer::Failure;
-use crate::exports::size_text;
+use crate::downloads::size_text;
 use crate::levels::Member;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
@@ -28,8 +27,10 @@ enum Target<'a> {
     Draft(&'a str),
     /// The id of a published video.
     Video(&'a str),
-    /// A job.
-    Job(JobId),
+    /// The newest run of a build, or a download.
+    Task(TaskId),
+    /// A run.
+    Run(RunId),
 }
 
 /// The id of the project of the action, and what the action names there. `None`: the action is of no project.
@@ -40,13 +41,10 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         | Action::ProjectAddressChanged { project, .. }
         | Action::ProjectArchived { project, .. }
         | Action::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
-        Action::JobRetried(OnJob { project, job, .. })
-        | Action::JobStopped(OnJob { project, job, .. })
-        | Action::JobMovedToTop(OnJob { project, job, .. })
-        | Action::ExportRequested(OnExport { project, job, .. })
-        | Action::ExportDownloaded { on: OnExport { project, job, .. }, .. } => {
-            (project, Target::Job(*job))
-        }
+        Action::TaskRetried(on)
+        | Action::DownloadRequested(on)
+        | Action::FileDownloaded { on, .. } => (&on.project, Target::Task(on.task)),
+        Action::RunStopped(on) | Action::RunMovedToTop(on) => (&on.of.project, Target::Run(on.run)),
         Action::DraftRenamed { project, branch, .. }
         | Action::DraftCreated(Draft { project, branch, .. })
         | Action::DraftPushed(Draft { project, branch, .. })
@@ -89,16 +87,16 @@ fn text(action: &Action) -> String {
         }
         Action::DraftPublished(draft) => format!("published {}", text_of(draft)),
         Action::DraftClosed(draft) => format!("closed {}", text_of(draft)),
-        Action::JobRetried(on) => format!("retried {}", job_text(on)),
-        Action::JobStopped(on) => format!("stopped {}", job_text(on)),
-        Action::JobMovedToTop(on) => format!("moved {} to the top of the queue", job_text(on)),
+        Action::TaskRetried(on) => format!("retried {}", task_text(on)),
+        Action::RunStopped(on) => format!("stopped {}", run_text(on)),
+        Action::RunMovedToTop(on) => format!("moved {} to the top of the queue", run_text(on)),
         Action::ThreadStarted(on) => format!("commented on {}", text_of(&on.draft)),
         Action::ThreadClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
         Action::ThreadReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
         Action::ThreadArchived(on) => format!("archived a comment on {}", text_of(&on.draft)),
-        Action::ExportRequested(on) => format!("asked for {}", file_text(on)),
-        Action::ExportDownloaded { on, size } => {
-            format!("downloaded {}: {}", file_text(on), size_text(*size))
+        Action::DownloadRequested(on) => format!("asked for {}", task_text(on)),
+        Action::FileDownloaded { on, size } => {
+            format!("downloaded the file of {}: {}", task_text(on), size_text(*size))
         }
         Action::NarrationUrlMade(OnNarrationUrl { name, .. }) => {
             format!("made the narration URL {name}")
@@ -125,18 +123,18 @@ fn text_of(draft: &Draft) -> String {
     format!("the draft {} in {}", draft.draft_name, draft.project_name)
 }
 
-/// A job in the text of an action.
-fn job_text(OnJob { project_name, job, title, .. }: &OnJob) -> String {
-    format!("job {job} in {project_name} ({title})")
+/// A build or a download in the text of an action.
+fn task_text(OnTask { project_name, title, .. }: &OnTask) -> String {
+    format!("{title} in {project_name}")
 }
 
-/// An MP4 file in the text of an action.
-fn file_text(OnExport { video_title, project_name, version, options, .. }: &OnExport) -> String {
-    format!("the MP4 file of the video {video_title} in {project_name} ({version}, {options})")
+/// A run in the text of an action.
+fn run_text(OnRun { run, of }: &OnRun) -> String {
+    format!("run {run} of {}", task_text(of))
 }
 
 /// A time for a person: `45 s`, or `2 min 5 s`.
-fn duration_text(seconds: i64) -> String {
+pub fn duration_text(seconds: i64) -> String {
     match (seconds / 60, seconds % 60) {
         (0, seconds) => format!("{seconds} s"),
         (minutes, seconds) => format!("{minutes} min {seconds} s"),
@@ -219,18 +217,18 @@ impl Server {
         }))
     }
 
-    /// The text of an action. That of a request for an MP4 file says how the work ended, when it ended.
+    /// The text of an action. That of a request for a download says how its newest run ended, when it ended.
     async fn text_of(&self, action: &Action) -> Result<String, Failure> {
         let text = text(action);
-        let Action::ExportRequested(OnExport { job, .. }) = action else { return Ok(text) };
-        let Some(export) = self.export_of(*job).await? else { return Ok(text) };
-        let took = export.started_at.zip(export.ended_at);
+        let Action::DownloadRequested(on) = action else { return Ok(text) };
+        let Some(download) = self.download(on.task).await? else { return Ok(text) };
+        let took = download.started_at.zip(download.ended_at);
         let took = took.map(|(start, end)| duration_text((end - start).num_seconds()));
-        Ok(match (export.made, export.failure(), took) {
-            (Some((size, _)), _, Some(took)) => {
+        Ok(match (download.why, download.made, took) {
+            (Some(why), _, _) => format!("{text}: {why}"),
+            (None, Some((size, _)), Some(took)) => {
                 format!("{text}: made in {took}, {}", size_text(size))
             }
-            (None, Some(why), _) => format!("{text}: {why}"),
             _ => text,
         })
     }
@@ -245,20 +243,20 @@ impl Server {
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
             return Ok(None);
         };
-        let video = match target {
+        let run = match target {
             Target::Project => return Ok(Some(project_href(project))),
             Target::Draft(branch) => return Ok(Some(draft_href(project, branch))),
-            Target::Job(id) => {
-                let job = self.store.job(id).await?;
-                let job = job.ok_or_else(|| format!("there is no job {id}"))?;
-                return Ok(Some(self.job_href(project, &job).await?));
+            Target::Video(video) => {
+                // A later version can remove the video.
+                let published = self.published(&project.id).await?;
+                let video = published.as_ref().and_then(|published| published.site.video(video));
+                return Ok(video.map(|video| self.watch_link(project, &video.link_id)));
             }
-            Target::Video(video) => video,
+            Target::Task(id) => self.store.newest_run(id).await?,
+            Target::Run(id) => self.store.run(id).await?,
         };
-        // A later version can remove the video.
-        let published = self.published(&project.id).await?;
-        let video = published.as_ref().and_then(|published| published.site.video(video));
-        Ok(video.map(|video| self.watch_link(project, &video.link_id)))
+        let run = run.ok_or("the run of an action has no row")?;
+        Ok(Some(self.run_href(project, &run).await?))
     }
 }
 
