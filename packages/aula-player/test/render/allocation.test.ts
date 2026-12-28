@@ -1,8 +1,8 @@
 // The painter makes no new object for each picture while the video plays: a garbage collection stops the video. The test
-// plays a chapter with the real sampler and the painter of the stage on plain fake canvases, and reads the bytes that
-// V8 gave to the program. A garbage collection does not change that number.
+// plays a chapter with the real sampler and the painter of the stage on plain fake canvases, and adds the sizes of all
+// the objects that V8 made for it, also of those that a garbage collection removed.
 
-import v8 from "node:v8";
+import { type HeapProfiler, Session } from "node:inspector/promises";
 
 import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
 import { estimateNarration, fileAsset, getSamplerMemoized, type SceneFile } from "aula-engine";
@@ -14,13 +14,32 @@ import { photoHost } from "../fixtures/photo.ts";
 import { fitOf } from "../../src/render/paint.ts";
 import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 
-/** The most bytes for each picture. The painter has 100 to 700, and had 6,000 when it made its paths and its records
- * again for each picture: the limit has much room, and finds only a large mistake. */
-const MOST = 3000;
-/** The most with a light and a focus. The painter has 3,000 to 10,000, and had 50,000 when it put the points of a lit shape in a
- * list. */
-const MOST_WITH_EFFECTS = 20_000;
+/** The most bytes for each picture. The painter has 100 to 600. A painter that makes its records again for each picture
+ * has 2,400 or more. */
+const MOST = 1200;
+/** The most with a light and a focus. The painter has 4,500 to 5,000. A painter that puts the points of a lit shape in a
+ * list has 9,900 or more. */
+const MOST_WITH_EFFECTS = 7000;
 const FRAMES = 400;
+
+const session = new Session();
+session.connect();
+
+const bytesOf = ({ selfSize, children }: HeapProfiler.SamplingHeapProfileNode): number =>
+  children.reduce((bytes, child) => bytes + bytesOf(child), selfSize);
+
+/** The bytes of all the objects that `run` makes. */
+async function allocated(run: () => void): Promise<number> {
+  await session.post("HeapProfiler.startSampling", {
+    // Each object is a sample.
+    samplingInterval: 1,
+    includeObjectsCollectedByMajorGC: true,
+    includeObjectsCollectedByMinorGC: true,
+  });
+  run();
+  const { profile } = await session.post("HeapProfiler.stopSampling");
+  return bytesOf(profile.head);
+}
 
 const tested = await pageEngine();
 
@@ -120,16 +139,16 @@ test.each([
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake: the painter gives it back to the context
       const tools = { newPath: () => new Counter() as unknown as Path2D, pick: module.pick.bind(module) };
       const paintStage = stagePainter((3840 * 2160) / strips, tools, hidden);
-      const play = (): number => {
-        const before = v8.getHeapStatistics().total_allocated_bytes;
+      const play = (): void => {
         for (let k = 0; k < FRAMES; k++) {
           const seconds = (info.seconds * k) / FRAMES;
           paintStage(context, sampler.frame(seconds, seconds), scene, fit);
         }
-        return (v8.getHeapStatistics().total_allocated_bytes - before) / FRAMES;
       };
-      // V8 compiles the painter while it plays, so some plays allocate more.
-      const plays = Array.from({ length: 20 }, play);
+      // V8 compiles the painter in the first plays, and then the painter makes fewer objects.
+      for (let k = 0; k < 20; k++) play();
+      const plays: number[] = [];
+      for (let k = 0; k < 5; k++) plays.push((await allocated(play)) / FRAMES);
       expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
     }
     // The chapter has a shape that changes, and pictures that blend two levels.
