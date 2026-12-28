@@ -619,7 +619,9 @@ impl Checking {
         }
 
         let no_thumbnail = || Failed::Isolate(format!("the video {id} has no thumbnail"));
-        let thumbnail = thumbnail.as_ref().ok_or_else(no_thumbnail)?;
+        // The speech and the chapters did not wait for it.
+        let thumbnail = thumbnail.as_ref().ok_or_else(no_thumbnail)?.get().await?;
+        let thumbnail = thumbnail.as_ref().as_ref().map_err(|_| no_thumbnail())?;
         let picture = thumbnail.list_picture()?;
         let picture = own.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = own.scene(thumbnail)?;
