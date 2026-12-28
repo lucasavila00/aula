@@ -25,7 +25,7 @@ export const inFolders = (ids: readonly string[]): Record<string, ListedVideo> =
   Object.fromEntries(ids.map((id) => [id, videoIn(id, "chapter.ts")]));
 
 /** The one video of an `aula.json`: its `chapter.ts` is next to it. */
-export const ONE = { one: videoIn(".", "chapter.ts") };
+export const ONE = { one: { linkId: LINK_ID, ...videoIn(".", "chapter.ts") } };
 
 /** The videos `videos`, by their ids, as a playlist lists them. */
 export const listed = (videos: Readonly<Record<string, ListedVideo>>): object[] =>

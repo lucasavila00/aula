@@ -20,10 +20,11 @@ use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, RunError, RunStop}
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);
 
-/// The `aula.json` of a project with the videos `videos`: their ids, and the module that is the theme and the thumbnail of each one.
-fn aula_json(videos: &[(String, String)]) -> String {
+/// The `aula.json` of a project with the videos `videos`: their ids, the module that is the theme and the thumbnail of each
+/// one, and their chapters.
+fn aula_json(videos: &[(String, String, Vec<String>)]) -> String {
     let videos: Vec<_> =
-        videos.iter().map(|(id, module)| json!({ "id": id, "title": id, "music": false, "theme": module, "thumbnail": module, "chapters": [] })).collect();
+        videos.iter().map(|(id, module, chapters)| json!({ "id": id, "title": id, "music": false, "theme": module, "thumbnail": module, "chapters": chapters })).collect();
     let playlists = json!([{ "id": "all", "title": "All", "videos": videos }]);
     json!({ "theme": "./theme.ts", "language": "en", "title": "All", "playlists": playlists })
         .to_string()
@@ -45,7 +46,7 @@ fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("types").join(name);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(folder.join("videos")).expect("the folder is made");
-    let base = aula_json(&[("v".to_owned(), "./index.ts".to_owned())]);
+    let base = aula_json(&[("v".to_owned(), "index.ts".to_owned(), vec![])]);
     for (file, text) in [("aula.json", &*base)].iter().chain(files) {
         fs::write(folder.join("videos").join(file), text).expect("the file is written");
     }
@@ -111,7 +112,7 @@ fn run_in(
         export async function drawing(input, host) {{
             const entry = async () => {{
                 const loaded = await host.project.load();
-                await loaded.code();
+                await loaded.parts['<stdin>.ts']();
                 return loaded;
             }};
             const load = async (name) => {{
@@ -135,20 +136,22 @@ fn run_in(
     Program { stop, kept, ..support::program(&modules) }.run(&command, host)
 }
 
-/// Checks the video `video` of the project of `host`, or all its videos. `task` is the code of the step of a chapter in
+/// Checks the video `video` of the project of `host`, or all its videos. Each one has `chapters` chapters. `task` is the code of the step of a chapter in
 /// another isolate, with `load`.
 fn check(
     mut host: TestHost,
     folder: &Path,
     video: Option<&str>,
     task: &str,
+    chapters: usize,
 ) -> Result<i32, RunError> {
     host.cwd = folder.display().to_string();
+    let id = video.unwrap_or("v0");
     let modules = steps::modules(&format!(
         "export const serve = async (declared, host) => {{
             const loaded = await host.project.load();
             const load = (name) => loaded.default['theme.ts'].default(name);
-            return steps(['v'], async () => {{ {task}; return {{ value: 'it ran' }}; }});
+            return steps(['{id}'], async () => {{ {task}; return {{ value: 'it ran' }}; }}, {{}}, {chapters});
         }};"
     ));
     let command = aula_command::Command {
@@ -271,6 +274,30 @@ fn the_check_finds_the_file_that_the_program_loads() {
     assert_eq!(ran, (Ok(1), RAN.to_owned()));
 }
 
+#[test]
+fn an_import_with_an_error_does_not_hide_one_of_another_file() {
+    let index = "import { a } from \"./a.ts\";\nimport type { b } from \"./b.ts\";\nexport const both: (string | typeof b)[] = [a];\n";
+    let a = "import data from \"./data.json\" with { type: \"json\" };\nexport const a: string = data.side;\n";
+    let b = "import data from \"./data.json\";\nexport const b = data;\n";
+    let data = "{ \"side\": 1 }";
+    let files = [("index.ts", index), ("a.ts", a), ("b.ts", b), ("data.json", data)];
+    let ran = run(&project("same-import", &files), "await entry()", Disk::default());
+    assert_eq!(ran, (Ok(1), "TS2322 a.ts:2, import-form b.ts:1".to_owned()));
+}
+
+#[test]
+fn each_way_to_import_a_type_checks_its_file() {
+    let side = "export type Side = number;\nexport const text: string = 1;\n";
+    for index in [
+        "import type { Side } from \"./side.ts\";\nexport const side: Side = 1;\n",
+        "export const side: import(\"./side.ts\").Side = 1;\n",
+    ] {
+        let folder = project("import-type", &[("index.ts", index), ("side.ts", side)]);
+        let ran = run(&folder, "await entry()", Disk::default());
+        assert_eq!(ran, (Ok(1), "TS2322 side.ts:2".to_owned()));
+    }
+}
+
 /// Imports that do not load a file when the code runs, one in each line of a module: the import, and the whole text of
 /// its error, or `""`. The one error is that of aula, and not one of
 /// TypeScript. A fix prints only with the first error that has it.
@@ -342,7 +369,7 @@ const NOT_RUN: &[(&str, &str)] = &[
 #[test]
 fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
     let index: String = NOT_RUN.iter().map(|(import, _)| format!("{import};\n")).collect();
-    let index = format!("{index}export const right: A3 = {{ side: 1 }};\n");
+    let index = format!("{index}export const right: typeof A3 = {{ side: 1 }};\n");
     let a = "export type A1 = 1;\nexport default 1;\n";
     let files = [("index.ts", &*index), ("a.ts", a), ("clip.mp4", ""), ("style.css", "")];
     let folder = project("not-run", &files);
@@ -413,7 +440,8 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
 #[test]
 fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let read = Arc::default();
-    let (theme, json) = (theme(&["one"]), aula_json(&[("v".to_owned(), "./index.ts".to_owned())]));
+    let (theme, json) =
+        (theme(&["one"]), aula_json(&[("v".to_owned(), "index.ts".to_owned(), vec![])]));
     let files = [
         ("aula.json", &*json),
         ("index.ts", ""),
@@ -445,14 +473,15 @@ fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
 fn the_text_of_the_entry_comes_when_the_types_of_the_command_pass() {
     let prints = "declare const console: { log(text: string): void };\nconsole.log(\"entry\");\n";
     let wrong = "export const side: number = \"a\";\n";
-    let videos = ["used", "other"].map(|id| (id.to_owned(), format!("./{id}.ts")));
+    let videos =
+        ["used", "other"].map(|id| (id.to_owned(), format!("{id}.ts"), vec![format!("{id}.ts")]));
     let json = aula_json(&videos);
     let checked = |name: &str, used: &str| {
         let used = format!("{prints}{used}");
         let files = [("aula.json", &*json), ("used.ts", &*used), ("other.ts", wrong)];
         let folder = project(name, &files).join("videos");
         let (host, output) = support::host(Disk::default());
-        let ran = check(host, &folder, Some("used"), "");
+        let ran = check(host, &folder, Some("used"), "", 1);
         assert_eq!(ran, Ok(1));
         (output.stdout.take(), errors(&output.stderr.take()))
     };
@@ -482,7 +511,8 @@ const GOOD: [(&str, &str); 3] =
 const WRONG_KIT: &str = "export const side = \"a\";\n";
 const IN_INDEX: &str = "TS2362 index.ts:2";
 
-/// The files of a project, in memory, and those that a run read. It has no link.
+/// The files of a project, in memory, and those that a run read. It has no link. A run reads each file of code one time, so
+/// the code that runs is the code that the check gets.
 struct Memory {
     files: BTreeMap<PathBuf, String>,
     folders: BTreeSet<PathBuf>,
@@ -497,7 +527,8 @@ impl Files for Memory {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let text = self.files.get(path).ok_or(io::ErrorKind::NotFound)?;
         let name = path.strip_prefix(PROJECT).expect("a file of the project").to_string_lossy();
-        self.read.lock().expect("no panic").insert(name.into_owned());
+        let first = self.read.lock().expect("no panic").insert(name.to_string());
+        assert!(first || name == "aula.json", "a second read of {name}");
         Ok(text.clone().into_bytes())
     }
     fn list(&self, _: &Path) -> io::Result<Vec<(String, Kind)>> {
@@ -544,17 +575,10 @@ const PROJECT: &str = "/project/videos";
 #[test]
 fn a_check_of_one_chapter_reads_no_other_chapter_of_a_large_project() {
     const VIDEOS: usize = 1000;
-    let chapters: String = (0..9).map(|at| format!("() => import(\"./{at}.ts\"), ")).collect();
     let mut files = BTreeMap::new();
     for at in 0..VIDEOS {
-        let video = format!(
-            "import {{ type Chapter, one }} from \"../kit.ts\";
-import type {{ Side }} from \"./side.ts\";
-export const side: Side = one;
-export const video: readonly Chapter[] = [{chapters}];
-"
-        );
-        files.insert(format!("v{at}/index.ts"), video);
+        let video = "import { one } from \"../kit.ts\";\nimport type { Side } from \"./side.ts\";\nexport const side: Side = one;\n";
+        files.insert(format!("v{at}/index.ts"), video.to_owned());
         files.insert(format!("v{at}/side.ts"), "export type Side = number;\n".to_owned());
         for chapter in 0..9 {
             files.insert(
@@ -563,10 +587,13 @@ export const video: readonly Chapter[] = [{chapters}];
             );
         }
     }
-    let kit = "export type Chapter = () => Promise<{ default: number }>;\nexport const one = 1;\n";
+    let kit = "export const one = 1;\n";
     files.insert("kit.ts".to_owned(), kit.to_owned());
-    let videos: Vec<_> =
-        (0..VIDEOS).map(|at| (format!("v{at}"), format!("./v{at}/index.ts"))).collect();
+    let video = |at| {
+        let chapters = (0..9).map(|chapter| format!("v{at}/{chapter}.ts")).collect();
+        (format!("v{at}"), format!("v{at}/index.ts"), chapters)
+    };
+    let videos: Vec<_> = (0..VIDEOS).map(video).collect();
     files.insert("aula.json".to_owned(), aula_json(&videos));
     files.insert("theme.ts".to_owned(), theme(&["v7/2"]));
     // An error in each other video, and in another chapter of the video: no one asked for it.
@@ -588,14 +615,14 @@ export const video: readonly Chapter[] = [{chapters}];
     let expected: BTreeSet<_> = expected.map(str::to_owned).into();
     let read = Arc::default();
     let (host, output) = support::host(memory(&read));
-    let ran = check(host, Path::new(PROJECT), Some("v7"), "await load('v7/2')");
+    let ran = check(host, Path::new(PROJECT), Some("v7"), "await load('v7/2')", 9);
     let messages = output.stdout.take() + &output.stderr.take();
     assert_eq!((ran, messages.contains("it ran")), (Ok(1), true), "{messages}");
     assert_eq!(*read.lock().expect("no panic"), expected);
 
     // A check of all the videos sees the error of each one.
     let (host, output) = support::host(memory(&Arc::default()));
-    assert_eq!(check(host, Path::new(PROJECT), None, ""), Ok(1));
+    assert_eq!(check(host, Path::new(PROJECT), None, "", 9), Ok(1));
     assert_eq!(errors(&output.stderr.take()), "TS2322 v8/index.ts:1");
 }
 

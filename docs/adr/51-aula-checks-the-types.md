@@ -6,8 +6,8 @@ aula removes the types and runs the code. Without a check, an option that does n
 
 | When | The files that count |
 | --- | --- |
-| The videos load | The entry, the theme and the modules of the videos of the command, with what they import with a statement |
-| A chapter or a thumbnail loads | Its module, with what it imports with a statement |
+| The videos load | The themes and the modules of the videos of the command, with what they import with a statement or with `import("…")` in a type |
+| A chapter or a thumbnail loads | Its module, with what it imports in the same way |
 | A chapter or a video that the command does not use | None |
 
 - So `aula check <chapter>` works while another agent writes another chapter.

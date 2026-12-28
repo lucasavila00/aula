@@ -48,9 +48,9 @@ const picture = m.Image(photo, { height: 3 });
 | `import-outside` | The path of an import goes out of the folder of `aula.json`, or is absolute ([Project layout](./cli.md#project-layout)). |
 | `import-kind` | An import of a file that aula does not load. |
 | `import-form` | An import with the wrong `with`, an import of a name from JSON or from a picture, a clip, a sound or a font, an import of a value from a file of types (`.d.ts`), or `require()` ([What an import finds](./runtime.md#what-an-import-finds)). |
-| `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules` or that does not give the file, a module of Node, an import of a name that the module does not export, or a CommonJS module. |
+| `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules` or that does not give the file, a package with two folders (two versions), a module of Node, an import of a name that the module does not export, or a CommonJS module. |
 | `asset-path` | A value that is not an imported file, for example a string. |
-| `asset-not-imported` | `aula build-cloud`: a chapter shows a file that no import of the chapter, its video or its theme reaches. |
+| `asset-not-imported` | `aula build-cloud`: a chapter plays a clip that no import of the chapter, its video or its themes reaches. |
 | `asset-kind` | The wrong kind for the call. |
 | `asset-missing` | The file is gone since the import. |
 | `asset-file` | The file is too large, or aula refuses its content. |
@@ -101,7 +101,6 @@ s.play(ana.animate.shift([3, 0]));
 
 ```ts
 export default AulaVideo({
-  id: "inside-the-rust-engine",
   title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme: { picture: { bodyFont: "Inter" } },
@@ -117,14 +116,10 @@ import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 ```
 
-- `id` names the video in the commands and in the URL of a site. It is unique in the project. aula never makes or changes it, and has no redirect. The video module is `<id>/index.ts`, in the folder named by `id` ([Project layout](./cli.md#project-layout)).
-- `linkId` is the link of the video on aula-cloud, for example `linkId: "3q2-7wAAECk0NTY3ODkxMg"`. It is required when `aula.json` has `cloud`. It is 22 random characters:
-  - Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
-  - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
-  - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
+- The `id` of the video and the path of its module are in `aula.json` ([The project file](./cli.md#the-project-file)). The video module is `<id>/index.ts`, in the folder named by the `id` ([Project layout](./cli.md#project-layout)).
 - `music` is required: `{ seed }` or `false`.
 - `theme` is optional: only what this video changes. The look of the kit comes from the project ([Themes](./kits.md#themes)).
-- `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
+- `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: each command then loads it, also a command for another chapter (`chapter-static-import`).
 - `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - Each chapter `id` is unique in the video.
@@ -142,12 +137,6 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 - A text names a family in `font`. A weight or italic with no face is an error. `slant: m.OBLIQUE` is a faux italic. The built-in families have no italic face.
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
 - Check the licence of a font before you add it.
-
-## A playlist and a library: `AulaPlaylist`, `AulaLibrary`
-
-`AulaPlaylist({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, playlists, theme? })` lists its playlists, in order ([The order of the videos](./site.md#the-order-of-the-videos)).
-
-The parts of a theme and their order: [Themes](./kits.md#themes).
 
 ## Limits
 

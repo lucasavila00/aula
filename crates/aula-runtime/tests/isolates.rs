@@ -5,25 +5,12 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::opened::host_in;
+use crate::opened::host_with;
 use crate::steps::modules;
-use crate::support::{Output, TestHost, kept as kept_of, program};
+use crate::support::{Output, kept as kept_of, program};
 use aula_command::{Command, CommandName};
 use aula_runtime::{Program, RunError};
 use serde_json::json;
-
-/// The host of a run in a new project of the test `name`, with the videos `ids`.
-fn host_with(name: &str, ids: &[&str]) -> (TestHost, Output) {
-    let (host, output) = host_in(name, &[]);
-    let video = |id| json!({ "id": id, "title": id, "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": ["index.ts"] });
-    let videos: Vec<_> = ids.iter().map(video).collect();
-    let playlists = json!([{ "id": "all", "title": "All", "videos": videos }]);
-    let text =
-        json!({ "theme": "theme.ts", "language": "en", "title": "All", "playlists": playlists });
-    let file = Path::new(&host.cwd).join("aula.json");
-    fs::write(file, text.to_string()).expect("the file is written");
-    (host, output)
-}
 
 /// Checks the project `name` with the videos `ids`, whose code is `main` after that of the steps.
 fn ran(name: &str, ids: &[&str], main: &str) -> Result<(i32, Output), RunError> {

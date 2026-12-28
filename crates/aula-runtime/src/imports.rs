@@ -124,7 +124,9 @@ fn name_of(path: &str) -> String {
 
 /// The imports of the module `program`, whose text is `source`. A text with an error that ends the parser has none.
 pub fn imports(program: &Program<'_>, source: &str) -> Vec<Written> {
-    let mut imports = Imports { source, found: Vec::new() };
+    let starts = source.match_indices('\n').map(|(at, _)| at + 1);
+    let lines = std::iter::once(0).chain(starts).collect();
+    let mut imports = Imports { source, lines, found: Vec::new() };
     for comment in &program.comments {
         imports.reference(comment.span);
     }
@@ -135,12 +137,16 @@ pub fn imports(program: &Program<'_>, source: &str) -> Vec<Written> {
 /// Finds the imports in a text.
 struct Imports<'t> {
     source: &'t str,
+    /// The byte where each line starts: the entry of a large project has thousands of imports.
+    lines: Vec<usize>,
     found: Vec<Written>,
 }
 
 impl Imports<'_> {
     fn place(&self, at: u32) -> Place {
-        place_in(self.source, at)
+        let line = self.lines.partition_point(|start| *start <= at as usize);
+        let before = &self.source[self.lines[line - 1]..at as usize];
+        (line as u32, before.encode_utf16().count() as u32 + 1)
     }
 
     /// Adds the import of the module `specifier`, which is the text `whole` with the name at `name`.

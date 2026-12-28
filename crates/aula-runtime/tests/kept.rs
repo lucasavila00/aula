@@ -139,7 +139,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
         ))
     };
     let (endless, ends) = (
-        main("'a'", "started(); for (;;);"),
+        main("'v'", "started(); for (;;);"),
         main("'a', 'b', 'c', 'd'", "return { value: 'ended' };"),
     );
     let check = Command::new(CommandName::Check);
@@ -153,7 +153,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
         });
         started.recv_timeout(Duration::from_secs(5)).expect("the code starts");
         let second = Program { kept: Arc::clone(&kept), ..program(&ends) };
-        let (host, output) = opened::host_in("kept", &[]);
+        let (host, output) = opened::host_with("kept", &["a", "b", "c", "d"]);
         assert_eq!(second.run(&check, host), Ok(1));
         assert_eq!(output.stdout.take().matches("\"ended\"").count(), 4);
         stop.stop();

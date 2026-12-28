@@ -28,7 +28,8 @@ use aula_check::steps::{
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::timeline_text;
 use aula_check::types::{
-    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotChapter, SnapshotMusic, VideoOutcome,
+    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, SnapshotChapter, SnapshotMusic,
+    VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
@@ -40,6 +41,7 @@ use aula_site::catalog;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::{ENTRY, RunVideo};
 use aula_site::stems;
+use aula_stage::timeline::Clip;
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 use tokio::sync::oneshot;
@@ -51,7 +53,7 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
-use crate::load::{FullGraph, Hash, Modules};
+use crate::load::{FullGraph, Modules};
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
 use crate::progress::{ProgressLine, Reader};
@@ -421,12 +423,12 @@ impl Checking {
         Ok(playlist)
     }
 
-    /// The hashes of the files that each chapter of the video `listed` shows. `said` has their paths.
-    fn shown(
+    /// The hashes of the clips of each chapter of the video `listed`. `said` has the clips.
+    fn clips(
         &self,
         listed: &ListedVideo,
         said: &aula_check::types::SnapshotVideo,
-    ) -> Result<Vec<Vec<Hash>>, Failed> {
+    ) -> Result<Vec<Vec<ClipHash>>, Failed> {
         let own = self.project.video(&listed.id)?;
         let of = |(module, chapter): (&String, &SnapshotChapter)| {
             let modules = Modules {
@@ -438,12 +440,16 @@ impl Checking {
                     .collect(),
             };
             let files = self.graph.as_ref().map(|graph| graph.of_step(&modules));
-            let hash = |path: &String| {
-                let hash = files.as_ref().and_then(|files| files.get(path)?.hash);
-                let name = self.project.name(path).unwrap_or_else(|| path.clone());
-                hash.ok_or_else(|| self.project.named(not_imported(&name, module)).into())
+            let hash = |name: &String| {
+                let path = self.project.asset(name);
+                let hash = path.and_then(|path| files.as_ref()?.get(&path)?.hash);
+                hash.ok_or_else(|| self.project.named(not_imported(name, module)))
             };
-            chapter.shown.iter().map(hash).collect()
+            let clip = |clip: &Clip| {
+                let image = clip.image.as_ref().map(hash).transpose()?;
+                Ok(ClipHash { file: hash(&clip.path)?, image })
+            };
+            chapter.clips.iter().map(clip).collect()
         };
         own.chapters.iter().zip(&said.chapters).map(of).collect()
     }
@@ -518,9 +524,9 @@ impl Checking {
                     if let Some(thumbnail) = thumbnail {
                         bytes.thumbnail.clone_from(&thumbnail.bytes);
                     }
-                    let files = self.shown(listed, &video)?;
-                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
-                        chapter.files = files;
+                    let clips = self.clips(listed, &video)?;
+                    for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
+                        chapter.clips = clips;
                     }
                     Ok::<_, Failed>(snapshot_video(&video, &bytes))
                 });
@@ -630,7 +636,7 @@ fn needs_all(command: &Command) -> bool {
     }
 }
 
-/// The error of the file `name`, which a chapter shows and does not import. `module` is that of the chapter.
+/// The error of the file `name` of a clip that a chapter shows and does not import. `module` is that of the chapter.
 fn not_imported(name: &str, module: &str) -> Diagnostic {
     Diagnostic::error(format!(
         "the chapter shows {name}, and no import of the chapter, its video or its themes reaches this file"

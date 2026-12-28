@@ -18,7 +18,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<video>` | The id of a video. | `first-week` |
-| `<link id>` | The `linkId` of a video, from its code. | `3q2-7wAAECk0NTY3ODkxMg` |
+| `<link id>` | The `linkId` of a video, from `aula.json`. | `3q2-7wAAECk0NTY3ODkxMg` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
 ## The places
@@ -128,7 +128,7 @@ One row for each project. The list of the projects comes from this table.
 
 ### `link_ids`
 
-The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project of the organization has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project of the organization can take the link.
+The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-aula-json.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project of the organization has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project of the organization can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -497,13 +497,13 @@ A build that passed has one site file, and each of its videos has a text file an
 
 | File | Type | What it has |
 | --- | --- | --- |
-| `sites/<hash>` | `SiteFile` | The project, the version of aula, the playlists, and for each video what a list shows: the title, the length, the picture and the chapters. It names the text file and the play file of each video. |
+| `sites/<hash>` | `SiteFile` | The project and its description, the version of aula, the playlists, and for each video what a list shows: the title, the length, the picture and the chapters. It names the text file and the play file of each video. |
 | `texts/<hash>` | [`SnapshotVideo`](../../crates/aula-contract/src/lib.rs) | What the video says and shows. It has no times: they are in the play file. |
 | `plays/<hash>` | `PlayFile` | For each voice when each part starts, what the player reads ([the start](build-play.md#the-start-of-the-player)), and the size and the type of each file of the video. |
 
 ```json
 {
-  "project": "6f1c2a0e-…", "aula": "0.54.0", "root": "playlist",
+  "project": "6f1c2a0e-…", "aula": "0.54.0",
   "playlists": [{ "id": "money", "title": "Money", "description": null, "videos": ["mortgage"] }],
   "videos": [
     {

@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson, inFolders, LINK_ID, listed, videoIn } from "../aula-json.ts";
+import { aulaJson, inFolders, listed, ONE, videoIn } from "../aula-json.ts";
 import { type Ran } from "./run.ts";
 import { NO_THEME, writtenProject } from "./written.ts";
 
@@ -217,7 +217,7 @@ test(
   },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({ one: { linkId: LINK_ID, ...videoIn(".", "chapter.ts") } }, {}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
       "chapter.ts": COUNTED,
       "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";

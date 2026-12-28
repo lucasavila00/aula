@@ -11,7 +11,7 @@ test("a Spanish page with JavaScript off shows its loading screen in Spanish, an
 }) => {
   await using context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto(`http://127.0.0.1:${SPANISH_PORT}/`);
+  await page.goto(`http://127.0.0.1:${SPANISH_PORT}/language-es/`);
   const spanish = uiStrings("es").splash;
   const english = uiStrings("en").splash;
   const shown = await page.locator("#splash").innerText();

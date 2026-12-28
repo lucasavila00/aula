@@ -29,7 +29,7 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
       await route.continue();
     },
   );
-  await page.goto("/");
+  await page.goto("/offline-site/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 3 * 60_000 });
   await press(page.locator("main .play"));

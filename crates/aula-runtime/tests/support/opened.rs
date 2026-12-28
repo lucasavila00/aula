@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use aula_runtime::Folders;
+use serde_json::json;
 
 use crate::project::PROJECT;
 use crate::support::{Output, TestHost, host};
@@ -29,5 +30,18 @@ pub fn host_in(name: &str, more: &[&Path]) -> (TestHost, Output) {
     let files = Folders::open([&[&*project], more].concat()).expect("the folders open");
     let (mut host, output) = host(files);
     host.cwd = project.display().to_string();
+    (host, output)
+}
+
+/// The host of a run in a new project of the test `name`, with the videos `ids`.
+pub fn host_with(name: &str, ids: &[&str]) -> (TestHost, Output) {
+    let (host, output) = host_in(name, &[]);
+    let video = |id| json!({ "id": id, "title": id, "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": ["index.ts"] });
+    let videos: Vec<_> = ids.iter().map(video).collect();
+    let playlists = json!([{ "id": "all", "title": "All", "videos": videos }]);
+    let text =
+        json!({ "theme": "theme.ts", "language": "en", "title": "All", "playlists": playlists });
+    let file = Path::new(&host.cwd).join("aula.json");
+    fs::write(file, text.to_string()).expect("the file is written");
     (host, output)
 }

@@ -101,13 +101,14 @@ impl RunProject {
         let of_videos =
             self.videos.iter().flat_map(|video| video.chapters.iter().chain([&video.thumbnail]));
         let parts: BTreeSet<_> = of_videos.map(String::as_str).chain(code).collect();
+        // One line for each part: the place of an import is counted from the start of its line.
         let parts: String = parts
             .into_iter()
             .map(|path| {
-                format!(" {}: () => import({}),", quoted(path), quoted(&format!("./{path}")))
+                format!("  {}: () => import({}),\n", quoted(path), quoted(&format!("./{path}")))
             })
             .collect();
-        format!("{imports}export default {{{exports} }};\nexport const parts = {{{parts} }};\n")
+        format!("{imports}export default {{{exports} }};\nexport const parts = {{\n{parts}}};\n")
     }
 }
 
@@ -279,13 +280,17 @@ mod tests {
 import * as module1 from "./videos/en/one/look.ts";
 import * as module2 from "./videos/en/theme.ts";
 export default { "videos/en/a.ts": module0, "videos/en/one/look.ts": module1, "videos/en/theme.ts": module2, };
-export const parts = { "videos/en/one/1.ts": () => import("./videos/en/one/1.ts"), "videos/en/one/2.ts": () => import("./videos/en/one/2.ts"), "videos/en/one/t.ts": () => import("./videos/en/one/t.ts"), };
+export const parts = {
+  "videos/en/one/1.ts": () => import("./videos/en/one/1.ts"),
+  "videos/en/one/2.ts": () => import("./videos/en/one/2.ts"),
+  "videos/en/one/t.ts": () => import("./videos/en/one/t.ts"),
+};
 "#
         );
         assert!(!entry("two").contains("one"));
         let drawing = project.run(&[]).entry(Some("videos/<stdin>.ts"));
         assert!(drawing.ends_with(
-            "export const parts = { \"videos/<stdin>.ts\": () => import(\"./videos/<stdin>.ts\"), };\n"
+            "export const parts = {\n  \"videos/<stdin>.ts\": () => import(\"./videos/<stdin>.ts\"),\n};\n"
         ));
     }
 
