@@ -339,6 +339,25 @@ pub async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Re
 }
 
 impl Store {
+    /// What an agent calls after it started a run of `task`, or when the run passed. A build of a published draft is that of
+    /// `main`.
+    pub async fn next_call(&self, project: &Project, task: &Task) -> Result<String> {
+        let branch = match &task.kind {
+            TaskKind::Download(_) => {
+                return Ok(format!("For the link, call download with {}.", task.id));
+            }
+            TaskKind::Build(build) => &build.branch,
+        };
+        let draft = self.draft(&project.id, branch).await?;
+        let path = project.path();
+        Ok(match draft.filter(|draft| draft.version.is_none()) {
+            Some(_) => {
+                format!("For the videos or the errors, call draft with {path} and {branch}.")
+            }
+            None => format!("For the videos or the errors, call project with {path}."),
+        })
+    }
+
     /// Whether [`Store::retry`] works for `task` now.
     pub async fn can_retry(&self, task: &Task) -> Result<bool, Failure> {
         let mut database = self.database.acquire().await?;

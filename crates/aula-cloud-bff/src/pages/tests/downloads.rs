@@ -113,9 +113,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     );
     assert!(state().await.starts_with(&says), "{}", state().await);
     let waits = install.link(id).await;
-    let call = format!("For the state, call run with {run}.");
+    let call = "Call download again after 15 seconds.";
     let says = format!("download {id} is not ready: run {run} is queued. {call}");
-    assert_eq!((&waits["isError"], text(&waits)), (&json!(true), &*says));
+    assert_eq!((&waits["isError"], text(&waits)), (&json!(false), &*says));
     let files = install.files("").await;
     let row = json!({
         "id": id, "run": run, "video": "bonds", "title": "Bonds",

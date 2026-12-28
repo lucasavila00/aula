@@ -535,8 +535,9 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
 
     // Retry of the build and of the file answers at once, with the new run.
     let said = install.agent("retry", input).await;
-    let next = number(&said, "call run with ");
-    let says = format!("{task}, run {next}. For the state, call run with {next}.");
+    let next = number(&said, ", run ");
+    let call = "For the videos or the errors, call draft with acme/finance and draft.";
+    let says = format!("{task}, run {next}. {call}");
     assert!(next != first.key() && said == says, "{said}");
     install.runs(&slow, 2).await;
     let said = install.agent("stop", json!({ "run": next })).await;
@@ -544,7 +545,8 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     until(SOON, "the end of the processes", async || processes(&install.work()).is_empty()).await;
     install.terminate(other).await;
     let said = install.agent("retry", json!({ "run": file })).await;
-    let new = number(&said, "call run with ");
+    let new = number(&said, ", run ");
+    assert!(said.ends_with(&format!("For the link, call download with {download}.")), "{said}");
     // An equal request finds it.
     let asked = install.agent("export", options).await;
     assert!(asked.starts_with(&format!("download {download} ({title}), run {new}. ")), "{asked}");

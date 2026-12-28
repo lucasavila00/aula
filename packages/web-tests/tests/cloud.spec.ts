@@ -788,7 +788,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
       const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
       expect(told.map((line) => line.trimEnd())).toEqual([
-        expect.stringMatching(/^remote: build \d+, run (\d+)\. For the state, call run with \1\.$/),
+        expect.stringMatching(
+          /^remote: build \d+, run \d+\. For the videos or the errors, call draft with acme\/finance and maria\/two-columns\.$/,
+        ),
         "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${ORG}/projects/finance/drafts/maria/two-columns`,
       ]);
@@ -3083,7 +3085,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(streamsOf(linked)).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
     // An equal request gives the same download, and starts no run.
     const again = await tool(bearer, "export", small);
-    expect(again.text).toMatch(new RegExp(`^download ${String(id)} .*, run ${String(run)}\\. The file is ready: `));
+    expect(again.text).toMatch(new RegExp(`^download ${String(id)} .*, run ${String(run)}\\. The file is ready\\. `));
     const downloads = page.waitForEvent("download");
     await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
     const download = await downloads;
