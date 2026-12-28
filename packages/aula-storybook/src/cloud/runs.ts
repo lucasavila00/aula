@@ -819,13 +819,18 @@ const RUNS_LEVEL = {
 };
 
 const VIDEOS = happyPath.draft.current?.videos ?? [];
-/** The videos of the build of `commit`. */
-const videosAt = (commit: string): TabVideos["videos"] =>
-  VIDEOS.map((video) => ({
-    ...video,
-    link: video.link.replace(HEAD, commit),
-    chapters: video.chapters.map((chapter) => ({ ...chapter, link: chapter.link.replace(HEAD, commit) })),
-  }));
+/** The videos of the revision `commit` of `draft`. Each commit of the stories is one push. */
+const videosAt = ({ branch, commits }: StoryDraft, commit: string): TabVideos["videos"] => {
+  const revision = commits.findIndex(({ hash }) => hash === commit) + 1;
+  return VIDEOS.map((video) => {
+    const link = cloudApp.href({
+      to: "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}",
+      params: { org: "acme", address: ADDRESS, branch, revision, video: video.id },
+    });
+    const chapters = video.chapters.map((chapter) => ({ ...chapter, link: `${link}?at=${chapter.id}` }));
+    return { ...video, link, chapters };
+  });
+};
 const BOND = "bond-prices";
 const INFO: Info = {
   aula: "0.53.1",
@@ -836,8 +841,9 @@ const INFO: Info = {
 };
 
 /** What the draft changes: one chapter with a new sentence, or each video of the first version. */
-const changesOf = ({ adds, branch }: StoryDraft, commit: string): Changes => {
-  const videos = videosAt(commit).map(({ id, title, link, seconds, chapters }): VideoChange => {
+const changesOf = (draft: StoryDraft, commit: string): Changes => {
+  const { adds, branch } = draft;
+  const videos = videosAt(draft, commit).map(({ id, title, link, seconds, chapters }): VideoChange => {
     const isChanged = id === adds?.video;
     return {
       id,
@@ -1000,7 +1006,7 @@ const commitPage = (at: Place): CommitProps => {
       author: draft.author,
       time: commit.time,
       check,
-      video: isPassed ? videosAt(commit.hash)[0]?.link : null,
+      video: isPassed ? videosAt(draft, commit.hash)[0]?.link : null,
       build:
         commit.runs.length === 0
           ? null
@@ -1039,13 +1045,12 @@ const draftPage = (at: Place): BranchProps => {
   const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
   const { author } = draft;
   const shown = commits.findLast((one) => checkOf(one)?.state === "passed");
-  // Each commit of the stories is one push.
   const revisionAt = (one: StoryCommit, index: number): Revision =>
     revisionOf(
       index + 1,
       { subject: one.subject, author, time: one.time, commit: one.hash },
       checkOf(one),
-      videosAt(one.hash)[0]?.link ?? "",
+      videosAt(draft, one.hash)[0]?.link ?? "",
     );
   const newest = revisionAt(commit, commits.length - 1);
   const older = commits.slice(0, -1).map(revisionAt).toReversed();
@@ -1071,7 +1076,7 @@ const draftPage = (at: Place): BranchProps => {
       return { hash, subject, body: "", author, time, check: checkOf(one) };
     }),
     commitCount: commits.length,
-    current: shown == null ? null : { commit: shown.hash, videos: videosAt(shown.hash) },
+    current: shown == null ? null : { commit: shown.hash, videos: videosAt(draft, shown.hash) },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
     codeChanges: codeOf(at, "version"),
     base: baseOf(draft),

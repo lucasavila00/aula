@@ -18,7 +18,6 @@ import {
   home,
   newProject,
   noProject,
-  playlist,
   project,
   projectIssues,
   published,
@@ -57,7 +56,6 @@ export const Overview: Story = {
         DraftVideos,
         DraftPublished,
         Project,
-        Playlist,
         Video,
         NewIssue,
         Issues,
@@ -125,10 +123,6 @@ export const DraftPublished = {
 export const Project = {
   name: "Project",
   render: () => <PageStory component={pages.Project} name="Project" props={{ ...project, ...bag }} />,
-} satisfies Story;
-export const Playlist = {
-  name: "Playlist",
-  render: () => <PageStory component={pages.Playlist} name="Playlist" props={{ ...playlist, ...bag }} />,
 } satisfies Story;
 /** The video with its eight open issues. The first one lost its paragraph. */
 export const Video = {

@@ -284,23 +284,6 @@ impl Server {
         format!("{}{}", self.settings.app_url.url, draft_href(project, branch))
     }
 
-    /// `videos` of the build `passed` of `project`, with the links of the commit.
-    pub fn commit_videos<'a>(
-        &self,
-        project: &Project,
-        Passed { build, id, .. }: &Passed,
-        videos: impl IntoIterator<Item = &'a SiteVideo>,
-    ) -> Vec<Video> {
-        let video = |video: &SiteVideo| {
-            video_of(
-                video,
-                self.commit_link(project, &build.commit, &video.id),
-                still_url(project, id, video),
-            )
-        };
-        videos.into_iter().map(video).collect()
-    }
-
     /// `videos` of the published build `published` of `project`, with their links.
     pub fn published_videos<'a>(
         &self,
@@ -313,28 +296,32 @@ impl Server {
         };
         videos.into_iter().map(video).collect()
     }
+}
 
-    /// The videos of a build of `project`, for the tab Videos.
-    pub fn tab_videos(&self, project: &Project, Passed { build, id, site }: &Passed) -> TabVideos {
-        let videos = site.videos.iter().map(|video| {
-            let link = self.commit_link(project, &build.commit, &video.id);
-            let chapters = video.chapters.iter().map(|chapter| TabChapter {
-                id: chapter.id.clone(),
-                heading: chapter.heading.clone(),
-                start: chapter.start,
-                link: video_at(&link, &chapter.id, None),
-            });
-            TabVideo {
-                chapters: chapters.collect(),
-                seconds: video.seconds,
-                still: still_url(project, id, video),
-                id: video.id.clone(),
-                title: video.title.clone(),
-                link,
-            }
+/// The videos of the build `passed` of `project`, for the tab Videos. `link` gives the link of a video.
+pub fn tab_videos(
+    project: &Project,
+    Passed { build, id, site }: &Passed,
+    link: impl Fn(&str) -> String,
+) -> TabVideos {
+    let videos = site.videos.iter().map(|video| {
+        let link = link(&video.id);
+        let chapters = video.chapters.iter().map(|chapter| TabChapter {
+            id: chapter.id.clone(),
+            heading: chapter.heading.clone(),
+            start: chapter.start,
+            link: video_at(&link, &chapter.id, None),
         });
-        TabVideos { commit: build.commit.clone(), videos: videos.collect() }
-    }
+        TabVideo {
+            chapters: chapters.collect(),
+            seconds: video.seconds,
+            still: still_url(project, id, video),
+            id: video.id.clone(),
+            title: video.title.clone(),
+            link,
+        }
+    });
+    TabVideos { commit: build.commit.clone(), videos: videos.collect() }
 }
 
 /// What the Info dialog says about the videos of `site`.

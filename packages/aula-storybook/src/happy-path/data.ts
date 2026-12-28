@@ -16,7 +16,6 @@ import type {
   HistoryProps,
   Info,
   PageHead,
-  PlaylistProps,
   IssuesProps,
   ProjectHead,
   ProjectProps,
@@ -63,6 +62,7 @@ import {
   TIME,
   VIDEO,
   VIDEO_TITLE,
+  revisionLinkOf,
   videoLinkOf,
 } from "./team.ts";
 import { finishedReview, review } from "./threads.ts";
@@ -237,14 +237,8 @@ const ONBOARDING: readonly StoryPlaylist[] = [
 
 const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
 const videoLink = (id: string): string => videoLinkOf(ADDRESS, id);
-const draftLink = (id: string): string => `/acme/projects/${ADDRESS}/commit/${HEAD}/videos/${id}`;
-
-/** The page of a playlist of a project. */
-const playlistHref = (address: string, playlist: string): string =>
-  cloudApp.href({
-    to: "/{org}/projects/{address}/playlists/{playlist}",
-    params: { org: "acme", address, playlist },
-  });
+const draftLink = (id: string): string => revisionLinkOf(3, id);
+const versionLink = (id: string): string => `/acme/projects/${ADDRESS}/history/3/videos/${id}`;
 
 const params = { org: "acme", address: ADDRESS };
 const projectHref = cloudApp.href({ to: "/{org}/projects/{address}", params });
@@ -313,9 +307,8 @@ const projectTab = tabOf(
 type Row = VideosProps["projects"][number];
 
 const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row["playlists"] =>
-  playlists.map(({ id: playlist, title, videos }) => ({
+  playlists.map(({ title, videos }) => ({
     title,
-    link: playlistHref(address, playlist),
     videos: videos.map(({ id, title: videoTitle, chapters }) => ({
       video: id,
       title: videoTitle,
@@ -577,8 +570,8 @@ export const draft: BranchProps = {
   commit: HEAD,
   newest: revisionOf(3, { ...pushed(2), time: TIME }, PASSED, draftLink(VIDEO)),
   older: [
-    revisionOf(2, { ...pushed(1), time: "2026-12-19T13:41:00Z" }, PASSED, draftLink(VIDEO)),
-    revisionOf(1, { ...pushed(0), time: "2026-12-19T13:20:00Z" }, PASSED, draftLink(VIDEO)),
+    revisionOf(2, { ...pushed(1), time: "2026-12-19T13:41:00Z" }, PASSED, revisionLinkOf(2, VIDEO)),
+    revisionOf(1, { ...pushed(0), time: "2026-12-19T13:20:00Z" }, PASSED, revisionLinkOf(1, VIDEO)),
   ],
   shown: 3,
   state: "open",
@@ -655,7 +648,11 @@ export const drafts: BranchesProps = {
   ],
 };
 
-const [firstPlaylist] = EXPLAINERS;
+/** The video after `VIDEO` in the first playlist. */
+const nextWith = (linkOf: (id: string) => string): VideoProps["next"] => {
+  const next = EXPLAINERS[0].videos[1];
+  return next && { title: next.title, link: linkOf(next.id) };
+};
 
 /** The page of the video with its issues, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
@@ -666,18 +663,13 @@ export const video = (frame: string): VideoProps => ({
   video: VIDEO,
   title: VIDEO_TITLE,
   frame,
-  playlist: {
-    title: firstPlaylist.title,
-    href: playlistHref(ADDRESS, firstPlaylist.id),
-    position: 1,
-    count: firstPlaylist.videos.length,
-  },
+  next: nextWith(videoLink),
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   paragraphs: PARAGRAPHS,
   issues,
   draftIssues: [],
   closed: closedOfVideo,
-  link: `${ADDRESS}/${VIDEO}/`,
+  link: videoLink(VIDEO),
   threads: [],
   takes: "issue",
 });
@@ -699,21 +691,16 @@ export const videoOfDraft = (frame: string): VideoProps => {
   });
   return {
     ...ofVersion,
-    bar: { ...inProject(draftsHref).bar, draft: { state: "open", href, revision: NEWEST } },
+    bar: {
+      ...page({ project: PROJECT_NAME, href: projectHref, level: { title: DRAFT, href } }).bar,
+      draft: { state: "open", href, revision: NEWEST },
+    },
     commit: HEAD,
     draft: BRANCH,
     share: null,
-    playlist: {
-      title: firstPlaylist.title,
-      href: cloudApp.href({
-        to: "/{org}/projects/{address}/commit/{commit}/playlists/{playlist}",
-        params: { org: "acme", address: ADDRESS, commit: HEAD, playlist: firstPlaylist.id },
-      }),
-      position: 1,
-      count: firstPlaylist.videos.length,
-    },
+    next: nextWith(draftLink),
     issues: [],
-    link: `${ADDRESS}/@${HEAD}/${VIDEO}/`,
+    link: draftLink(VIDEO),
     draftIssues: issuesBelowDraft(draftLink(VIDEO)),
     threads: review,
     takes: "comment",
@@ -730,18 +717,11 @@ export const videoOfOldRevision =
     return {
       ...newest,
       commit: SECOND_COMMIT,
+      link: revisionLinkOf(2, VIDEO),
+      next: nextWith((id) => revisionLinkOf(2, id)),
       bar: { ...newest.bar, draft: bar && { ...bar, revision: { number: 2, newest: 3, state, ready } } },
     };
   };
-
-/** The page of the playlist of the video. */
-export const playlist: PlaylistProps = {
-  ...page({ project: PROJECT_NAME, href: projectHref, level: null }),
-  title: firstPlaylist.title,
-  description: "What a bank does with your money, in six short videos.",
-  share: null,
-  videos: row.playlists[0]?.videos ?? [],
-};
 
 const version3: Version = {
   number: 3,
@@ -752,7 +732,7 @@ const version3: Version = {
   date: PUBLISHED,
   commit: VERSION_3,
 };
-const changes = changesWith(videoLink);
+const changes = changesWith(versionLink);
 
 export const version: VersionProps = {
   org: "acme",
@@ -765,7 +745,7 @@ export const version: VersionProps = {
   commits: commitRows,
   commitCount: commitRows.length,
   runs: [run],
-  current: videosOf(VERSION_3, videoLink),
+  current: videosOf(VERSION_3, versionLink),
   changes,
   base: VERSION_2,
   codeChanges: CODE,

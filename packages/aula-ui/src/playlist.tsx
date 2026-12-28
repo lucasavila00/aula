@@ -3,8 +3,8 @@
 // when they do not fit. On a narrow screen the title is above the cards. A card has a 16:9 thumbnail,
 // the number of the video in its playlist, its title and its count of chapters. The component takes
 // the data and the links as props: no host state and no router. A host gives a still URL for each
-// video. A plain click on a video or on the title of a
-// playlist calls the host's callback when it gives one; a click with a key or another button is the
+// video. A playlist with a link has it on its title. A plain click on a video or on that link
+// calls the host's callback when it gives one; a click with a key or another button is the
 // browser's.
 
 import { Button } from "@cloudflare/kumo";
@@ -26,12 +26,12 @@ export interface PlaylistVideo {
   readonly still?: string | null | undefined;
 }
 
-/** One playlist: its title, the link of its page, and its videos. */
+/** One playlist: its title, the link of its page when it has one, and its videos. */
 export interface PlaylistRow {
   readonly id: string;
   readonly title: string;
-  /** The link of the page of the playlist. */
-  readonly href: string;
+  /** The link of the page of the playlist. With none, the title is only a heading. */
+  readonly href?: string | null | undefined;
   readonly videos: readonly PlaylistVideo[];
 }
 
@@ -236,7 +236,7 @@ function Arrow({
   );
 }
 
-/** The row of a playlist: its title (a link to its page) and its count of videos, then its cards in one
+/** The row of a playlist: its title (a link to its page, when it has one) and its count of videos, then its cards in one
  * line that scrolls sideways when they do not fit. */
 function Row({
   playlist,
@@ -321,13 +321,17 @@ function Row({
       >
         <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3">
           <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
-            <Anchor
-              href={playlist.href}
-              className="playlist-link text-inherit no-underline hover:underline"
-              onActivate={activatePlaylist}
-            >
-              {playlist.title}
-            </Anchor>
+            {playlist.href == null ? (
+              playlist.title
+            ) : (
+              <Anchor
+                href={playlist.href}
+                className="playlist-link text-inherit no-underline hover:underline"
+                onActivate={activatePlaylist}
+              >
+                {playlist.title}
+              </Anchor>
+            )}
           </Heading>
           <p className="m-0 text-kumo-subtle">{strings.videosCount(playlist.videos.length)}</p>
         </div>

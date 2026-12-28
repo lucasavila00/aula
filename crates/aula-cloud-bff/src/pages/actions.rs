@@ -4,11 +4,11 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, COMMIT_VIDEO, CloseDraft, CloseIssue, CreateProject, NameErrors,
-    PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject, Retry, RunAction, SetCodeMode,
-    SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowClosedIssues, ShowCommits,
-    ShowNarrationUrls, ShowPeople, ShowProjects, ShowRuns, ShowWarnings, StartThread, TextErrors,
-    ThreadChange, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
+    ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, NameErrors, PROJECT,
+    ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, RunAction,
+    SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowClosedIssues,
+    ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects, ShowRuns, ShowWarnings, StartThread,
+    TextErrors, ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
@@ -308,14 +308,14 @@ pub async fn show_closed_issues(
     let shown = Some(ClosedPage { cursor: cursor.as_deref() });
     let query = VideoQuery { at: None };
     let of = VideoLink::read(&link).filter(|link| link.org() == view.org().org);
-    let of = of.ok_or_else(no_video)?;
-    let asked = VideoAt::read(&view.server, of, &view.member.in_web_app()).await?;
-    let page = video_page(&view, &asked.ok_or_else(no_video)?, &query, shown).await?;
-    if let Some(path) = WATCH.read(&link) {
-        return Ok(page_at(&WATCH, &path, &query, &page));
-    }
-    let path = COMMIT_VIDEO.read(&link).ok_or_else(no_video)?;
-    Ok(page_at(&COMMIT_VIDEO, &path, &query, &page))
+    let of = of.ok_or_else(|| no_video(None))?;
+    let asked = VideoAt::read(&view.server, &of, &view.member.in_web_app()).await?;
+    let page = video_page(&view, &asked.map_err(no_video)?, &query, shown).await?;
+    Ok(match &of {
+        VideoLink::Published(path) => page_at(&WATCH, path, &query, &page),
+        VideoLink::Revision(path) => page_at(&REVISION_VIDEO, path, &query, &page),
+        VideoLink::Version(path) => page_at(&VERSION_VIDEO, path, &query, &page),
+    })
 }
 
 /// The page of the commits of a branch, with another page of its list.

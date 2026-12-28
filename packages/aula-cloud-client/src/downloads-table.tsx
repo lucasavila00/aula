@@ -123,13 +123,7 @@ function DownloadItem({
         <Link
           variant="plain"
           className="font-medium text-kumo-strong"
-          render={
-            <InertiaLink
-              capabilities={capabilities}
-              to="/{org}/projects/{address}/commit/{commit}/videos/{video}"
-              params={{ org, address, commit: row.commit, video: row.video }}
-            />
-          }
+          render={<InertiaLink capabilities={capabilities} href={row.link} />}
         >
           {row.title}
         </Link>

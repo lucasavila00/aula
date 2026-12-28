@@ -25,7 +25,7 @@ use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
-    issues, narration_urls, orgs, people, playlist, projects, run_log, runs, video,
+    issues, narration_urls, orgs, people, projects, run_log, runs, video,
 };
 use crate::server::{Server, health};
 use crate::sign_in::Person;
@@ -46,15 +46,15 @@ impl Routes {
             PROJECT: page_handler(projects::project),
             DRAFTS: page_handler(drafts::drafts),
             DRAFT: page_handler(drafts::draft),
-            DRAFT_VIDEO: page_handler(drafts::video),
+            REVISION_VIDEO: page_handler(video::of_revision),
+            DRAFT_VIDEO_CHANGES: page_handler(drafts::video),
             COMMITS: page_handler(drafts::commits),
             COMMIT: page_handler(drafts::commit),
-            PLAYLIST: page_handler(playlist::playlist),
-            COMMIT_PLAYLIST: page_handler(playlist::commit_playlist),
             ISSUES: page_handler(issues::issues),
             HISTORY: page_handler(history::history),
             VERSION: page_handler(history::version),
-            VERSION_VIDEO: page_handler(history::video),
+            VERSION_VIDEO: page_handler(video::of_version),
+            VERSION_VIDEO_CHANGES: page_handler(history::video),
             PROJECT_SETTINGS: page_handler(projects::settings),
             TREE_ROOT: page_handler(code::root),
             TREE: page_handler(code::folder),
@@ -66,7 +66,6 @@ impl Routes {
             PEOPLE: page_handler(people::people),
             DOWNLOADS: page_handler(downloads::downloads),
             NARRATION_URLS: page_handler(narration_urls::narration_urls),
-            COMMIT_VIDEO: page_handler(video::commit_video),
             WATCH: page_handler(video::watch),
 
             CREATE_ORG: action_handler(orgs::create),

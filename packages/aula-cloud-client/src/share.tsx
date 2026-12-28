@@ -1,4 +1,4 @@
-// The button Share of a published video, of a listed project or of its playlist, with its dialog: who can open the link,
+// The button Share of a published video or of a listed project, with its dialog: who can open the link,
 // the link, and the code of the player of a public video.
 import { Button, ClipboardText, LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";

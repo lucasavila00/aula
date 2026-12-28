@@ -18,7 +18,6 @@ const meta = {
     capabilities: storyCapabilities,
     data: videoLongNames.bar,
     full: true,
-    playlist: videoLongNames.playlist,
     next: watchLongNames.next,
     onCopy: async () => {},
     children: videoTypical.share != null && <ShareButton title={videoTypical.title} share={videoTypical.share} />,
@@ -32,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 export const EveryPart: Story = {};
 
 /** Only the way up, as on a page with no video. */
-const ofPage = { full: false, playlist: null, next: null, children: null };
+const ofPage = { full: false, next: null, children: null };
 /** A run is in the tab Runs of its project. */
 export const OfRun: Story = { args: { ...ofPage, data: runPassed.bar } };
 /** A commit is in its draft. */

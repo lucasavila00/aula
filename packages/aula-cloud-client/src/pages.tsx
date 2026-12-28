@@ -53,7 +53,6 @@ import type {
   NarrationUrlsProps,
   PeopleProps,
   PersonRow,
-  PlaylistProps,
   ProjectHead,
   Base,
   RunProps,
@@ -73,7 +72,6 @@ import type {
   WelcomeProps,
   ListedHomeProps,
   PageHead,
-  ListedPlaylistProps,
   ListedProjectProps,
   VideosProps,
 } from "./generated/contract.ts";
@@ -116,7 +114,6 @@ import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialo
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
-import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
@@ -136,14 +133,7 @@ import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
-import {
-  PLAYLIST_STRINGS,
-  PlaylistRows,
-  ProjectBox,
-  ProjectCountsLine,
-  ProjectPanel,
-  videoOfList,
-} from "./project.tsx";
+import { PlaylistRows, ProjectBox, ProjectCountsLine, ProjectPanel } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadPage } from "./reload-page.tsx";
 import { Revisions, RevisionState, ShownRevisionLine } from "./revisions.tsx";
@@ -1988,39 +1978,6 @@ export function Run({
   );
 }
 
-/** The page of a playlist: its title, its description and its counts, **Play**, then its videos in order.
- * Each link goes to the build of the page: the published one, or the one of a commit. */
-export function Playlist({
-  capabilities,
-  bar,
-  head,
-  title,
-  description,
-  share,
-  videos,
-}: PlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      {bar.draft != null && (
-        <ShownRevisionLine
-          capabilities={capabilities}
-          revision={bar.draft.revision}
-          ended={bar.draft.state !== "open" || bar.archived}
-        />
-      )}
-      <PlaylistPage
-        title={title}
-        description={description}
-        stacked
-        videos={videos.map((video) => videoOfList(video, false))}
-        strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
-        actions={share != null && <ShareButton title={title} share={share} large />}
-        onPlay={(video) => navigate(capabilities, { href: video.href })}
-      />
-    </Shell>
-  );
-}
-
 /** The page of a listed project for a person with no sign-in: its name, its counts, and its playlists. */
 export function ListedProject({
   capabilities,
@@ -2050,28 +2007,7 @@ export function ListedProject({
   );
 }
 
-/** The page of a playlist of a listed project for a person with no sign-in. */
-export function ListedPlaylist({
-  capabilities,
-  bar,
-  head,
-  videos,
-}: ListedPlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PlaylistPage
-        title={head.title}
-        description={head.description}
-        stacked
-        videos={videos.map((video) => videoOfList(video, true))}
-        strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
-        onPlay={(video) => navigate(capabilities, { href: video.href })}
-      />
-    </Shell>
-  );
-}
-
-/** The page of a video link: the app's top bar with the playlist of the video, then the player of the one
+/** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
  * video in a frame, then its issues and, on a draft, first its comments. The bar and the frame fill the window less 4 rem, so the heading of the first list is in view. Each video gets a new frame. The address
  * bar keeps the app's URL. */
 export function Video({
@@ -2079,7 +2015,7 @@ export function Video({
   bar,
   head,
   frame,
-  playlist,
+  next,
   issues,
   draftIssues,
   closed,
@@ -2114,7 +2050,7 @@ export function Video({
           capabilities={capabilities}
           full
           data={bar}
-          playlist={playlist}
+          next={next}
           {...profileActions(capabilities, bar, url)}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         >
@@ -2503,13 +2439,12 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 }
 
 /** The page of a published video of a public project, for anyone with its link: the top bar with Sign in, the player,
- * then the title and the description. Only for a listed project, the bar has the playlist and the next video. */
+ * then the title and the description. Only for a listed project, the bar has the way up to the project and the next video. */
 export function Watch({
   capabilities,
   bar,
   head,
   frame,
-  playlist,
   next,
 }: WatchProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { title, description } = head;
@@ -2521,7 +2456,6 @@ export function Watch({
           capabilities={capabilities}
           full
           data={bar}
-          playlist={playlist}
           next={next}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         />
@@ -2590,7 +2524,6 @@ export function VideoDiff({
 export const pages = {
   Orgs,
   Authorize,
-  Playlist,
   Videos,
   Welcome,
   ListedHome,
@@ -2614,7 +2547,6 @@ export const pages = {
   Video,
   Watch,
   ListedProject,
-  ListedPlaylist,
   VideoDiff,
   Error,
 };

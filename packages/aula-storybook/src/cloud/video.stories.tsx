@@ -1,6 +1,6 @@
 // The Video page of the aula-cloud web app: a video link stays on the app, with the top bar and the
-// video in a frame. The bar has the playlist of the video, and for a draft its state and the way to
-// it. Look at the page at 1920 px, 1280 px, 768 px and 390 px: the ends of the bar line up with the player, and no button
+// video in a frame. The bar has the parent of the video and the next video, and for a draft its state and the way
+// to publish it. Look at the page at 1920 px, 1280 px, 768 px and 390 px: the ends of the bar line up with the player, and no button
 // goes away. The stories of an issue have the video of the happy path, which has the page with the typical issues and
 // the dialog **New issue**.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -16,7 +16,8 @@ import {
   videoOfOpenDraft,
   videoOfPublic,
   videoOfPublishedDraft,
-  videoOneInPlaylist,
+  videoLast,
+  videoOfVersion,
   videoTypical,
 } from "./fixtures.ts";
 import {
@@ -49,6 +50,7 @@ type Story = StoryObj<typeof meta>;
 export const OfOpenDraft: Story = { args: videoOfOpenDraft, play: paintPlayer };
 export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: paintPlayer };
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
+export const OfVersion: Story = { args: videoOfVersion, play: paintPlayer };
 
 /** The page of the video of the happy path, with the props `of`. */
 const withVideo = (of: typeof video, more?: Partial<Story> | null | undefined): Story => ({
@@ -143,8 +145,8 @@ export const ShareOpen: Story = {
 };
 export const ShareOpenPublic: Story = { ...ShareOpen, args: videoOfPublic };
 export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
-/** The playlist has only this video: the bar has no place. */
-export const OneInPlaylist: Story = { args: videoOneInPlaylist, play: paintPlayer };
+/** The last video of its playlist: the bar has no **Next**. */
+export const Last: Story = { args: videoLast, play: paintPlayer };
 
 export const Wide: Story = {
   args: videoTypical,

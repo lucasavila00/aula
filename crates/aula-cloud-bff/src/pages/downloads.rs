@@ -8,6 +8,7 @@ use aula_cloud_store::activity::{Actor, platform};
 use aula_cloud_store::downloads as files;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
+use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::tasks::TaskId;
 use aula_inertia::{Reply, Request, failure, page_at};
 use axum::extract;
@@ -65,7 +66,9 @@ async fn downloads_page(
     let (server, project) = (&view.server, view.project(&path.address).await?);
     let page = server.downloads(&project.id, &query, cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let rows: Vec<_> = page.items.iter().map(|download| row(server, &project, download)).collect();
+    let versions = &server.store.versions(&project.id).await?;
+    let rows = page.items.iter().map(|download| row(server, &project, versions, download));
+    let rows: Vec<_> = rows.collect();
     let rows: Vec<_> = stream::iter(rows).buffered(AT_ONCE).try_collect().await?;
     let title = match &query.video {
         None => None,
@@ -92,15 +95,28 @@ async fn downloads_page(
 async fn row(
     server: &Server,
     project: &Project,
+    versions: &[VersionRow],
     download: &Download,
 ) -> Result<DownloadRow, Failure> {
     let options = &download.options;
+    let commit = download.commit.as_str();
+    let at = |version: &&VersionRow| {
+        [version.commit.as_str(), version.source.as_str()].contains(&commit)
+    };
+    let link = match versions.iter().find(at) {
+        Some(version) => server.version_link(project, version.number, &download.video),
+        None => {
+            let revision = server.store.revision_at(&project.id, commit).await?;
+            let (branch, number) = revision.ok_or("a build is of no revision and of no version")?;
+            server.revision_link(project, &branch, number, &download.video)
+        }
+    };
     Ok(DownloadRow {
         id: download.id.key(),
         run: download.run.key(),
         video: download.video.clone(),
         title: download.title.clone(),
-        commit: download.commit.clone(),
+        link,
         version: download.version.clone(),
         narrator: options.narrator.clone(),
         height: options.height,

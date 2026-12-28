@@ -90,7 +90,7 @@ impl Examples<'_> {
         let (org, address) = (self.org.to_owned(), self.address.to_owned());
         let (commit, run) = (self.finance.main.clone(), self.finance.run);
         let branch = "ana/more-bonds".to_owned();
-        let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
+        let video = "bonds".to_owned();
         let (link_id, site) = (self.link_id.to_owned(), self.finance.site.clone());
         let (path, token) = (format!("bonds/{OF_VIDEO}"), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
@@ -100,19 +100,23 @@ impl Examples<'_> {
             Name::PROJECT => page!(PROJECT, ProjectPath { org, address }),
             Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }),
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
-            Name::DRAFT_VIDEO => {
-                page!(DRAFT_VIDEO, BranchVideoPath { org, address, video, branch })
+            Name::REVISION_VIDEO => {
+                let params = RevisionVideoPath { org, address, revision: 1, video, branch };
+                page!(REVISION_VIDEO, params, VideoQuery { at: None })
+            }
+            Name::DRAFT_VIDEO_CHANGES => {
+                page!(DRAFT_VIDEO_CHANGES, BranchVideoPath { org, address, video, branch })
             }
             Name::COMMITS => page!(COMMITS, BranchPath { org, address, branch }),
             Name::COMMIT => page!(COMMIT, CommitPath { org, address, commit }),
-            Name::PLAYLIST => page!(PLAYLIST, PlaylistPath { org, address, playlist }),
-            Name::COMMIT_PLAYLIST => {
-                page!(COMMIT_PLAYLIST, CommitPlaylistPath { org, address, commit, playlist })
-            }
             Name::HISTORY => page!(HISTORY, ProjectPath { org, address }),
             Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
-                page!(VERSION_VIDEO, VersionVideoPath { org, address, version: 1, video })
+                let params = VersionVideoPath { org, address, version: 1, video };
+                page!(VERSION_VIDEO, params, VideoQuery { at: None })
+            }
+            Name::VERSION_VIDEO_CHANGES => {
+                page!(VERSION_VIDEO_CHANGES, VersionVideoPath { org, address, version: 1, video })
             }
             Name::ISSUES => page!(ISSUES, ProjectPath { org, address }),
             Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { org, address }),
@@ -128,10 +132,6 @@ impl Examples<'_> {
             Name::ACTIVITY => page!(ACTIVITY, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
             Name::NARRATION_URLS => page!(NARRATION_URLS, of_org()),
-            Name::COMMIT_VIDEO => {
-                let params = CommitVideoPath { org, address, commit, video };
-                page!(COMMIT_VIDEO, params, VideoQuery { at: None })
-            }
             Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery { at: None }),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
@@ -515,9 +515,7 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
             assert_eq!(stranger.status, StatusCode::FOUND, "{path}: {stranger:?}");
             let link = stranger.header("location").unwrap();
             assert!(link.starts_with(TO_SIGN_IN) && link.contains("finance"), "{link}");
-            // The playlist of the path has the name `money` too.
-            let said = format!("{stranger:?}").replace("playlists%2Fmoney", "");
-            assert!(!said.contains("money"), "{path}: {stranger:?}");
+            assert!(!format!("{stranger:?}").contains("money"), "{path}: {stranger:?}");
         }
     }
     assert!(pages > 30, "{pages}");

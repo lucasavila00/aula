@@ -1,8 +1,8 @@
 //! The versions of a project: the list, the page of a version, and the diff of a video of it.
 
 use aula_cloud_contract::{
-    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, VersionPath, VersionProps, VersionVideoPath,
-    VideoDiffProps,
+    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionPath, VersionProps,
+    VersionVideoPath, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
@@ -13,7 +13,7 @@ use super::WebApp;
 use super::changes::base_of_version;
 use super::drafts::NO_CHANGES;
 use super::runs::rows_of;
-use super::view::{View, info, missing, page_head, path_of, project_href, version_of};
+use super::view::{View, info, missing, page_head, path_of, tab_videos, version_of};
 
 /// The link of the tab History of a project.
 pub fn history_href(project: &Project) -> String {
@@ -29,10 +29,18 @@ fn version_href(project: &Project, version: &VersionRow) -> String {
     aula_cloud_contract::VERSION.href(&path, &())
 }
 
+/// The level above the pages of a video of a version: the version.
+pub fn version_level(project: &Project, version: &VersionRow) -> TopBarLevel {
+    TopBarLevel {
+        title: format!("Version {}", version.number),
+        href: version_href(project, version),
+    }
+}
+
 fn video_href(project: &Project, version: &VersionRow, video: &str) -> String {
     let (ProjectPath { org, address }, video) = (path_of(project), video.to_owned());
     let path = VersionVideoPath { org, address, version: version.number, video };
-    aula_cloud_contract::VERSION_VIDEO.href(&path, &())
+    aula_cloud_contract::VERSION_VIDEO_CHANGES.href(&path, &())
 }
 
 /// The version `number` of `versions`, or the answer when there is none.
@@ -87,11 +95,13 @@ pub async fn version(
     let commit = version.commit.as_str();
     let builds = app.server.store.builds_of(&project.id, commit).await?;
     let passed = app.server.passed(current(&builds)).await?;
-    let videos = passed.as_ref().map(|passed| app.server.tab_videos(&project, passed));
+    let link = |video: &str| app.server.version_link(&project, version.number, video);
+    let videos = passed.as_ref().map(|passed| tab_videos(&project, passed, link));
     let href = |video: &str| Some(video_href(&project, version, video));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
-    let changes = app.server.changes(&project, &base, site.as_ref(), commit, href).await?;
+    let changes =
+        app.server.changes(&project, &base, site.as_ref(), |video| Some(link(video)), href).await?;
     let changes = changes.map(|changes| view.shown_changes(changes));
     let code_changes = view.code_changes_from(&request, &project, &base, &version.source).await?;
     let repository = project.id.repository().clone();
@@ -131,18 +141,18 @@ pub async fn video(
     let project = view.project(&path.address).await?;
     let versions = app.server.store.versions(&project.id).await?;
     let version = find(&versions, &project.address, path.version)?;
-    let commit = version.commit.as_str();
+    let link = |video: &str| Some(app.server.version_link(&project, version.number, video));
     let href = |video: &str| Some(video_href(&project, version, video));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
-    let changes = app.server.changes(&project, &base, site.as_ref(), commit, href).await?;
+    let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
     let changes = view.shown_changes(changes);
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
     Ok(VideoDiffProps {
-        bar: view.bar_in_project(&project, project_href(&project)),
+        bar: view.bar_in_level(&project, version_level(&project, version)),
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         video,
         changes,

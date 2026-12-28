@@ -273,7 +273,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let video = &*install.video("finance", "bonds").await;
     let links = [
         format!("http://app.test{video}"),
-        format!("http://app.test/acme/projects/finance/commit/{}/videos/bonds", finance.draft),
+        "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds".to_owned(),
     ];
     let with = |more: Value| {
         let mut body = on_draft.clone();

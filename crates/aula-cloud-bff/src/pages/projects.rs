@@ -2,14 +2,13 @@
 
 use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, PublishedVideo, Right, VideosProps,
+    ProjectSettingsProps, PublishedVideo, Right, Share, VideosProps, Visibility,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
 use super::listed::{home_page, project_page};
-use super::playlist::{playlist_href, share_of_page};
 use super::view::{Passed, View, page_head, project_href};
 use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
@@ -124,11 +123,19 @@ pub async fn head_of(
         visibility: project.visibility,
         visibility_set: project.visibility_set.clone(),
         archived: project.archived.clone(),
-        share: share_of_page(server, project, &project_href(project)),
+        share: share_of(server, project),
         counts: ProjectCounts { playlists: listed.len(), videos },
         open_drafts: server.open_drafts(&project.id).await?,
         open_issues: server.open_issue_count(&project.id).await?,
     })
+}
+
+/// The link of the page of a listed project, for the dialog **Share**. With another visibility, or for an archived project, the page is not for anyone, and there is none.
+fn share_of(server: &Server, project: &Project) -> Option<Share> {
+    let visibility = project.visibility;
+    let link = format!("{}{}", server.settings.app_url.url, project_href(project));
+    let open = visibility == Visibility::PublicListed && project.archived.is_none();
+    open.then_some(Share { link, embed: None, visibility })
 }
 
 /// The videos of the published version `published`, by playlist.
@@ -149,11 +156,7 @@ async fn playlists_of(
             lost_issues: lost.get(&video.video).copied().unwrap_or_default(),
             video,
         });
-        shown.push(Playlist {
-            title: playlist.title.clone(),
-            link: playlist_href(project, None, &playlist.id),
-            videos: videos.collect(),
-        });
+        shown.push(Playlist { title: playlist.title.clone(), videos: videos.collect() });
     }
     Ok(shown)
 }

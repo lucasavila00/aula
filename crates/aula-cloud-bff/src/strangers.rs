@@ -1,8 +1,8 @@
 //! What a stranger can read. A stranger is a request with no sign-in. It can open the home page.
 //!
 //! Each published video has a link id of 128 random bits, from `aula.json` (`link_ids`). In a public project, the link id
-//! opens the one video for a stranger too. A listed project also opens its own page and the pages of its playlists,
-//! which have the links of the videos.
+//! opens the one video for a stranger too. A listed project also opens its own page, which has the links of the
+//! videos.
 //!
 //! The table of the routes (`aula-cloud-contract/src/routes.rs`) says who can ask for each path. These rows are for a
 //! stranger too, and show data of the install:
@@ -12,7 +12,7 @@
 //! | `PersonOrStranger` | The home page of an organization, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
 //! | `PersonOrStrangerIfPublic` | `/<org>/v/<link id>` | [`Server::opens`] |
 //! | `CredentialHolder`, with `needs: Credential::LinkId` | `/<org>/embed/<link id>` and `/<org>/v/<link id>/<site>/<path>` | [`Server::opens`], and [`Server::opens_file`], which first asks it |
-//! | `PersonOrStrangerIfListed` | The page of a project, and those of its playlists | [`Server::listed`] |
+//! | `PersonOrStrangerIfListed` | The page of a project | [`Server::listed`] |
 //!
 //! All else is closed: each other page, each other action, a site by its hash, git and MCP. The guard gives their handlers
 //! a [`Member`](crate::levels::Member), which a stranger cannot make, or the handler checks its own credential.

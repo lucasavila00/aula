@@ -23,13 +23,11 @@ export function ListedRows({
       playlists={playlists.map((one, at) => ({
         id: `${address}-${String(at)}`,
         title: one.title,
-        href: one.link,
         videos: one.videos.map((video) => videoOfList(video, true)),
       }))}
       strings={PLAYLIST_STRINGS}
       headingLevel={headingLevel}
       onPlay={(video) => navigate(capabilities, { href: video.href })}
-      onPlaylist={({ href }) => navigate(capabilities, { href })}
     />
   );
 }

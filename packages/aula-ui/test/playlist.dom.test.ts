@@ -69,6 +69,22 @@ test("the list draws the title of a playlist, its videos with the still URL, and
   box.remove();
 });
 
+test("a playlist with no page has its title as a plain heading, with no link", () => {
+  const box = document.createElement("div");
+  document.body.append(box);
+  const root = createRoot(box);
+  const playlists = PLAYLISTS.map(({ id, title, videos }) => ({ id, title, videos }));
+  flushSync(() => {
+    root.render(createElement(Playlists, { playlists, strings: STRINGS }));
+  });
+  const heading = box.querySelector(".playlist-row h2");
+  expect(heading?.textContent).toBe("Basics");
+  expect(heading?.querySelector("a")).toBeNull();
+  expect(heading?.closest("a")).toBeNull();
+  root.unmount();
+  box.remove();
+});
+
 test("headingLevel 3 draws the playlist title as an h3", () => {
   const box = document.createElement("div");
   document.body.append(box);

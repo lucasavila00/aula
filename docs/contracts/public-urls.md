@@ -9,8 +9,8 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | URL | Who keeps it |
 | --- | --- |
 | `<org>/v/<link id>`, `<org>/embed/<link id>` | People, and the pages of other sites: the link of a [published video](#video-links) and [its player in a page](#the-player-in-a-page-of-another-site) |
-| `P/commit/<commit>/videos/<video>` | People: the link of the [video of a commit](#app-pages) |
-| `P/playlists/<playlist>`, `P/commit/<commit>/playlists/<playlist>` | People: the link of a [playlist](#app-pages) |
+| `P/revisions/<revision>/videos/<video>/<branch>` | People: the link of the [video of a draft](#app-pages) |
+| `P/history/<version>/videos/<video>` | People: the link of the [video of a version](#app-pages) |
 | `P` | People: the link of a [project](#app-pages) |
 | `P/drafts/<branch>` | People: the link of a [draft](#app-pages) |
 | `<org>/git/<address>.git` | Each clone of a project |
@@ -31,7 +31,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                                       | `first-week`                                  |
-| `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                        | `money`                                       |
+| `<revision>`     | The number of a [revision](stored-data.md#revisions) of a draft: 1 is the first.                          | `2`                                           |
 | `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<link id>`      | The `linkId` of a published video, from `aula.json` ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
@@ -57,21 +57,20 @@ An organization has addresses too, with the same rules. An admin changes the mai
 
 ## App pages
 
-A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. In this table, `P` stands for `<org>/projects/<address>`. Only [some of the pages](#the-urls-that-keep-working) keep their path. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+A person signs in to open these links. [Some of the pages](#with-no-sign-in) also open with no sign-in. In this table, `P` stands for `<org>/projects/<address>`. Only [some of the pages](#the-urls-that-keep-working) keep their path. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `<app>/`                                                                  | The organizations of the person. When people [cannot make organizations](../cloud/install.md#the-organizations) and the person has one, it redirects to that one. |
 | `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
 | `P`                                                                       | A project                                                                 |
-| `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
-| `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/issues`                                                                | The issues of the videos: the open ones, or the closed ones               |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
-| `P/commit/<commit>/videos/<video>`                                        | A video of the latest passed build of a commit                            |
+| `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
+| `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |
 | `P/downloads`                                                             | The MP4 files that people asked for. `?video=<video>` shows those of one video, and `?download=<download>` shows one [download](stored-data.md#downloads). |
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
@@ -84,9 +83,23 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
 
+### The parent of a page
+
+Each page has one parent, which its path names. The top bar has a link to each level above the page, and the arrow opens the nearest one. It is always the same page, from wherever the person came.
+
+| Page | Parent |
+| --- | --- |
+| A project | `<org>` |
+| A published video | Its project |
+| A draft, a version, a run | Its tab of the project |
+| A video of a draft or of a version, and the changes of one video | The draft or the version |
+| A commit, and the history of a branch | The draft. For `main`, the tab **History** |
+
+A playlist has no page. It is a group of videos on the page of its project.
+
 ### With no sign-in
 
-`<app>/` and `<org>` open for anyone. In a [listed project](../adr/25-cloud-visibility.md#a-public-project), two more pages need no sign-in: `P` and `P/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
+`<app>/` and `<org>` open for anyone. In a [listed project](../adr/25-cloud-visibility.md#a-public-project), `P` needs no sign-in too. A person with no sign-in sees only the published videos there.
 
 ## Video links
 
@@ -106,7 +119,7 @@ A published video has one link, `<org>/v/<link id>`. It is the same for each vis
 | The published version does not have the video | The link opens nothing. |
 | One project | The first project of an organization with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project of the organization with one of them fails. Two organizations can each have a video with the same `linkId`: the two links are different. |
 
-The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`. A [revision](stored-data.md#revisions) of a draft has no link of its own: its link has its commit, so it always opens the same videos, also after a new revision.
+The link of a video of a [revision](stored-data.md#revisions) or of a version is a [page of the app](#app-pages). It always opens the same videos, also after a new revision or a new version.
 
 ### Who can open what
 
@@ -114,9 +127,9 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 
 | Link | A member of the organization | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
 | --- | --- | --- | --- | --- |
-| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
+| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the project and the next video. A search engine can find it. |
 | `<org>/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
-| `P`, `P/playlists/<playlist>` | The page of the app | The sign-in | The sign-in | The published videos |
+| `P` | The page of the app | The sign-in | The sign-in | The published videos |
 | Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |
 
 - With no sign-in, a link that does not exist gives the same sign-in as a private one. The answer does not say which it is.

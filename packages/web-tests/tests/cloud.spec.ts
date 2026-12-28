@@ -66,9 +66,9 @@ import { FIXTURES_SITE } from "../sites.ts";
 // aula.json has the app as its `cloud`, and downloads its hosted files from the app. Then real
 // `git` pushes a project of two videos of the fixtures (npm ci gets the packed aula and CLI
 // from the fake npm registry) to branches with the clone command of `remote`, whose token is in an Authorization
-// header and not in the URL. Each push is built: the test plays a preview link
+// header and not in the URL. Each push is built: the test plays a link of a video of a draft
 // of `list`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
-// (../mcp-host.ts: Open plays the commit), and Publish of the web app (no MCP tool publishes): each
+// (../mcp-host.ts), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
 // a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second project of one video, "onboarding", is
@@ -341,6 +341,9 @@ const publishedOf = (name: string, video: string): string => `${ORG}/v/${linkIdO
 
 /** The link of the published video `video` of the project "finance". */
 const published = (video: string): string => publishedOf("finance", video);
+
+/** The link of a video of the first revision of the draft `name` of the project "finance". */
+const preview = (name: string, video: string): string => `${ORG}/projects/finance/revisions/1/videos/${video}/${name}`;
 
 /** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. aula-cloud builds only a
  * project that sets `cloud`. */
@@ -697,8 +700,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const end = rest.findIndex((line) => !line.startsWith("    "));
     return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
   };
-  const preview = (name: string, video: string) =>
-    `${ORG}/projects/finance/commit/${commits[name] ?? ""}/videos/${video}`;
   /** The second project, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
@@ -1057,7 +1058,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) revision 1 @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short ${await numbersOf(onboardingId, firstWeek, 1)}`,
+      `  your first week (first-week) revision 1 @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week ${await numbersOf(onboardingId, firstWeek, 1)}`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1227,10 +1228,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
   });
 
-  await step("the preview link of a commit stays on the app and plays in its frame", async () => {
-    const single = await frameUrlOf(`${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`, session);
+  await step("the link of a video of a draft stays on the app and plays in its frame", async () => {
+    const single = await frameUrlOf(
+      `${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`,
+      session,
+    );
     expect(new URL(single).pathname).toMatch(/^\/acme\/s\/[^/]+\/two-columns-short\/$/);
-    const noVideo = await fetch(`${ORG}/projects/onboarding/commit/${firstWeek}/videos/none`, {
+    const noVideo = await fetch(`${ORG}/projects/onboarding/revisions/1/videos/none/first-week`, {
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(noVideo.status).toBe(404);
@@ -1259,7 +1263,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toHaveAttribute(
       "href",
-      "/acme/projects/finance/drafts",
+      "/acme/projects/finance",
     );
     await expect(bar.getByRole("link", { name: "Review and publish", exact: true })).toHaveAttribute(
       "href",
@@ -1791,7 +1795,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const commit = "e".repeat(40);
       await addBuilds(financeId, `'${commit}'`, 1, "running");
       const run = String(await runOf(financeId, commit, 1));
-      const link = `${ORG}/projects/finance/commit/${commit}/videos/two-columns`;
+      const draft = `'${financeId}', 'draft'`;
+      await local.run(`INSERT INTO drafts (project, branch, name) VALUES (${draft}, 'draft')`);
+      await local.run(
+        `INSERT INTO revisions (project, branch, number, "commit", subject, pushed_at)
+         VALUES (${draft}, 1, '${commit}', 'draft', now())`,
+      );
+      const link = preview("draft", "two-columns");
       await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
       const { view } = await showInHost(chat.page, bearer, [link]);
       const card = view.getByRole("article");
@@ -1801,8 +1811,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run(`UPDATE runs SET state = 'failed', ended_at = now(), report = '${report}' WHERE id = ${run}`);
       await expect(card.getByText(/^The video could not be prepared\./)).toBeVisible({ timeout: 10_000 });
       await expect(card.locator("iframe")).toHaveCount(0);
-      await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
+      await expect(card.getByRole("link", { name: "Review and publish", exact: true })).toBeVisible();
       await local.run(`DELETE FROM tasks WHERE key = '${financeId}@${commit}'`);
+      await local.run(`DELETE FROM revisions WHERE (project, branch) = (${draft})`);
+      await local.run(`DELETE FROM drafts WHERE (project, branch) = (${draft})`);
     },
   );
 
@@ -1875,6 +1887,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       published("two-columns"),
     );
     await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
+    // A playlist is a group of videos, with no page of its own.
+    await expect(playlist.getByRole("heading", { name: "Finance", exact: true })).toBeVisible();
+    await expect(playlist.getByRole("link", { name: "Finance", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "1. Connect Claude", exact: true })).toHaveCount(0);
     expect(loads).toBe(loaded);
   });
@@ -2198,24 +2213,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
       await expect(building).toHaveCount(0, { timeout: 180_000 });
       await expect(page.getByRole("button", { name: PUBLISH })).toBeEnabled();
-      // The bar of a video of the draft opens the playlist of the same commit.
-      const ofDraft = (video: string) => `${ORG}/projects/finance/commit/${newer}/videos/${video}`;
-      await page.goto(ofDraft("two-columns"));
-      await page
-        .getByRole("navigation", { name: "Up" })
-        .getByRole("link", { name: "Playlist Finance", exact: true })
-        .click();
-      await page.waitForURL(new RegExp(`^${ORG}/projects/finance/commit/${newer}/playlists/[^/]+$`));
+      // Next shows the other video of the same revision, and the arrow goes to the draft.
+      await page.goto(preview("maria/two-columns-2", "two-columns"));
+      await page.getByRole("link", { name: "Next: Two Columns Short", exact: true }).click();
+      await page.waitForURL(preview("maria/two-columns-2", "two-columns-short"));
       await expect(page.locator(".aula-top-bar")).toContainText("Draft, not published");
-      const list = page.getByRole("main");
-      await expect(list.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
-        "href",
-        ofDraft("two-columns"),
-      );
-      await expect(list.getByRole("link", { name: /Two Columns Short/ })).toHaveAttribute(
-        "href",
-        ofDraft("two-columns-short"),
-      );
+      await expect(page.getByRole("link", { name: /^Next: / })).toHaveCount(0);
+      await page.getByRole("link", { name: /^Up to / }).click();
+      await page.waitForURL(`${ORG}/projects/finance/drafts/maria/two-columns-2`);
       await expect
         .poll(
           async () => {
@@ -2549,50 +2554,55 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
   });
 
-  await step("a signed-in preview link stays on the app, has the top bar, and the frame of its video", async () => {
-    const link = preview("bob/columns", "two-columns");
-    await page.goto(link);
-    expect(page.url()).toBe(link);
-    await plays(page);
-    const bar = page.locator(".aula-top-bar");
-    await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
-    await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
-    await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/acme");
-    // The way up has the project and the playlist, and the arrow goes to the playlist. The frame has no link to
-    // another page.
-    const up = page.getByRole("navigation", { name: "Up" });
-    await expect(up).toHaveText("Project finance/Playlist Finance· 1 of 2");
-    const ofPlaylist = await up.getByRole("link", { name: "Playlist Finance", exact: true }).getAttribute("href");
-    await expect(up.getByRole("link", { name: "Up to the playlist Finance" })).toHaveAttribute(
-      "href",
-      ofPlaylist ?? "",
-    );
-    const inFrame = page.frameLocator("iframe");
-    await expect(inFrame.locator(".up-link")).toHaveCount(0);
-    const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
-    expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
-    const player = page.frames().find((one) => one.url().includes("/acme/s/"));
-    expect(player?.url()).toMatch(new RegExp(`^${ORG}/s/[0-9a-f]+/two-columns/$`));
-    // One click goes from the video to the page that has Publish, and one click from there to the
-    // project, with no menu, also on a phone.
-    const desktop = page.viewportSize();
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 740 });
+  await step(
+    "the link of a video of a draft, with a sign-in, stays on the app, has the top bar, and the frame of its video",
+    async () => {
+      const link = preview("bob/columns", "two-columns");
       await page.goto(link);
-      await expect(bar).toContainText("Draft, not published");
-      // One line, also on a phone.
-      expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
-      await bar.getByRole("link", { name: "Review and publish", exact: true }).click();
-      await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
-      await expect(page.getByRole("button", { name: PUBLISH })).toBeVisible();
-      await expect(bar.getByRole("link", { name: "Review and publish" })).toHaveCount(0);
-      await bar.getByRole("link", { name: "Project finance", exact: true }).click();
-      await page.waitForURL(`${ORG}/projects/finance/drafts`);
-      await expect(page.getByRole("heading", { level: 1, name: "finance", exact: true })).toBeVisible();
-    }
-    if (desktop != null) await page.setViewportSize(desktop);
-  });
+      expect(page.url()).toBe(link);
+      await plays(page);
+      const bar = page.locator(".aula-top-bar");
+      await expect(bar).toBeVisible();
+      await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
+      await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
+      await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/acme");
+      // The way up has the project and the draft, and the arrow goes to the draft. The frame has no link to
+      // another page.
+      const up = page.getByRole("navigation", { name: "Up" });
+      await expect(up).toHaveText("Project finance/bob/columns");
+      const draftPage = "/acme/projects/finance/drafts/bob/columns";
+      const arrow = up.getByRole("link", { name: "Up to bob/columns", exact: true });
+      await expect(arrow).toHaveAttribute("href", draftPage);
+      await expect(up.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute("href", draftPage);
+      const inFrame = page.frameLocator("iframe");
+      await expect(inFrame.locator(".up-link")).toHaveCount(0);
+      const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
+      expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
+      const player = page.frames().find((one) => one.url().includes("/acme/s/"));
+      expect(player?.url()).toMatch(new RegExp(`^${ORG}/s/[0-9a-f]+/two-columns/$`));
+      // One click goes from the video to the page that has Publish, and one click from there to the
+      // project, with no menu, also on a phone.
+      const desktop = page.viewportSize();
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.goto(link);
+        await arrow.click();
+        await page.waitForURL(`${APP}${draftPage}`);
+        await page.goto(link);
+        await expect(bar).toContainText("Draft, not published");
+        // One line, also on a phone.
+        expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
+        await bar.getByRole("link", { name: "Review and publish", exact: true }).click();
+        await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
+        await expect(page.getByRole("button", { name: PUBLISH })).toBeVisible();
+        await expect(bar.getByRole("link", { name: "Review and publish" })).toHaveCount(0);
+        await bar.getByRole("link", { name: "Project finance", exact: true }).click();
+        await page.waitForURL(`${ORG}/projects/finance/drafts`);
+        await expect(page.getByRole("heading", { level: 1, name: "finance", exact: true })).toBeVisible();
+      }
+      if (desktop != null) await page.setViewportSize(desktop);
+    },
+  );
 
   await step("a time in Changes opens the video at its paragraph, and the player loads one time", async () => {
     const player = page.frameLocator("iframe");
@@ -2646,43 +2656,47 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(controls.locator(".time")).toContainText("0:00 /");
     expect([players, loads]).toEqual([2, loaded]);
     page.off("request", count);
+    // Next shows the other video of the same version, and the arrow goes to the version.
+    await page.getByRole("link", { name: "Next: Two Columns Short", exact: true }).click();
+    await page.waitForURL(`${ORG}/projects/finance/history/2/videos/two-columns-short`);
+    await page.getByRole("link", { name: "Up to Version 2", exact: true }).click();
+    await page.waitForURL(`${ORG}/projects/finance/history/2`);
+    await page.goto(video.startsWith("/") ? `${APP}${video}` : video);
+    await expect(controls).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     // The next steps have no kept setting.
     await player.locator("html").evaluate(() => {
       localStorage.clear();
     });
   });
 
-  await step("the bar of a published video opens its playlist, and Play and each video are visits", async () => {
-    const desktop = page.viewportSize();
-    const bar = page.getByRole("navigation", { name: "Up" });
-    const content = page.getByRole("main");
-    for (const width of [1920, 375]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(published("two-columns"));
-      const loaded = loads;
-      await expect(bar).toContainText("1 of 2");
-      await bar.getByRole("link", { name: "Playlist Finance", exact: true }).click();
-      await page.waitForURL(new RegExp(`^${ORG}/projects/finance/playlists/[^/]+$`));
-      const playlist = page.url();
-      await expect(content.getByRole("heading", { level: 1, name: "Finance", exact: true })).toBeVisible();
-      await content.getByRole("link", { name: /Two Columns Short/ }).click();
-      await page.waitForURL(published("two-columns-short"));
-      await expect(bar).toContainText("2 of 2");
-      expect(loads).toBe(loaded);
-      await page.reload();
-      await expect(page).toHaveURL(published("two-columns-short"));
-      await expect(bar).toContainText("2 of 2");
-      await page.goBack();
-      await expect(page).toHaveURL(playlist);
-      await content.getByRole("link", { name: "Play", exact: true }).click();
-      await page.waitForURL(published("two-columns"));
-    }
-    if (desktop != null) await page.setViewportSize(desktop);
-    // The one video of a project is in a playlist too.
-    await page.goto(publishedOf("onboarding", "two-columns-short"));
-    await expect(page.locator("main iframe")).toBeVisible();
-    await expect(bar).toHaveText("Project onboarding/Playlist Onboarding");
-  });
+  await step(
+    "Next shows the next video of the playlist, and the bar of a published video opens its project",
+    async () => {
+      const desktop = page.viewportSize();
+      const bar = page.getByRole("navigation", { name: "Up" });
+      const next = page.getByRole("link", { name: /^Next: / });
+      const content = page.getByRole("main");
+      for (const width of [1920, 375]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(published("two-columns"));
+        const loaded = loads;
+        await expect(bar).toHaveText("Project finance");
+        await next.click();
+        await page.waitForURL(published("two-columns-short"));
+        // The last video of the playlist.
+        await expect(next).toHaveCount(0);
+        expect(loads).toBe(loaded);
+        await page.reload();
+        await expect(page).toHaveURL(published("two-columns-short"));
+        await expect(next).toHaveCount(0);
+        await bar.getByRole("link", { name: "Project finance", exact: true }).click();
+        await page.waitForURL(`${ORG}/projects/finance`);
+        await content.getByRole("link", { name: /Two Columns(?! Short)/ }).click();
+        await page.waitForURL(published("two-columns"));
+      }
+      if (desktop != null) await page.setViewportSize(desktop);
+    },
+  );
 
   await step("a person writes an issue on a paragraph from the player, goes to it, and closes the issue", async () => {
     await page.goto(published("two-columns"));
@@ -3379,7 +3393,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const next = watching.page.getByRole("link", { name: "Watch revision 2", exact: true });
       await expect(next).toHaveAttribute(
         "href",
-        `${new URL(ORG).pathname}/projects/finance/commit/${bob}/videos/two-columns`,
+        `${new URL(ORG).pathname}/projects/finance/revisions/2/videos/two-columns/bob/columns`,
         {
           timeout: 30_000,
         },
@@ -3481,7 +3495,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(bar).not.toContainText("Draft");
       // A video of a published draft says so, with the link of the draft.
       await page.goto(preview("bob/columns", "two-columns"));
-      await expect(bar.getByRole("link", { name: "Draft, published", exact: true })).toHaveAttribute(
+      await expect(bar).toContainText("Draft, published");
+      await expect(bar.getByRole("link", { name: "Up to Bob's title", exact: true })).toHaveAttribute(
         "href",
         "/acme/projects/finance/drafts/bob/columns",
       );
@@ -3540,9 +3555,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${ORG}/projects/onboarding/history/1`);
     await page.waitForURL(`${ORG}/projects/first-steps/history/1`);
     await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
-    const ofCommit = `commit/${firstWeek}/videos/two-columns-short`;
-    await page.goto(`${ORG}/projects/onboarding/${ofCommit}?at=a-bank-in-two-columns.2`);
-    await page.waitForURL(`${ORG}/projects/first-steps/${ofCommit}`);
+    const ofDraft = "revisions/1/videos/two-columns-short/first-week";
+    await page.goto(`${ORG}/projects/onboarding/${ofDraft}?at=a-bank-in-two-columns.2`);
+    await page.waitForURL(`${ORG}/projects/first-steps/${ofDraft}`);
     await plays(page);
     // The link of a published video does not have the address.
     await page.goto(publishedOf("onboarding", "two-columns-short"));
@@ -3605,7 +3620,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await archivedPage.text()).toBe("there is no project onboarding");
     for (const link of [
       publishedOf("onboarding", "two-columns-short"),
-      `${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`,
+      `${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`,
     ]) {
       const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `aula-session=${session}` } });
       expect(answer.status, link).toBe(404);
@@ -3762,11 +3777,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(failed).toEqual([]);
 
     // The links with an address sign in.
-    for (const closed of [
-      `${ORG}/projects/finance`,
-      `${ORG}/projects/finance/playlists/finance`,
-      preview("maria/two-columns", "two-columns"),
-    ]) {
+    for (const closed of [`${ORG}/projects/finance`, preview("maria/two-columns", "two-columns")]) {
       const answer = await fetch(closed, { redirect: "manual" });
       expect(answer.status, closed).toBe(302);
       expect(answer.headers.get("location"), closed).toMatch(/^\/login\?next=/);
@@ -3779,7 +3790,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect([answer.status, answer.headers.get("location")]).toEqual([302, `/login?next=${encodeURIComponent(path)}`]);
     }
 
-    // Listed: the same link, from the page of the project and of its playlist.
+    // Listed: the same link, from the page of the project.
     await setVisibility("Public, listed");
     await page.getByRole("button", { name: "Share", exact: true }).click();
     const shareProject = page.getByRole("dialog", { name: /^Share / });
@@ -3798,16 +3809,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(stranger.page).toHaveTitle(name);
     await expect(stranger.page.getByRole("button", { name: /^More about / })).toHaveCount(0);
     await expect(stranger.page.locator(`a[href="${link}"]`).first()).toBeVisible();
-    await stranger.page.locator(`a[href="/acme/projects/finance/playlists/finance"]`).first().click();
-    await expect(stranger.page).toHaveURL(`${ORG}/projects/finance/playlists/finance`);
     const still = stranger.page.locator(`img[src^="${link}/"]`).first();
     await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await stranger.page.locator(`a[href="${link}"]`).first().click();
     await expect(stranger.page).toHaveURL(`${APP}${link}`);
     await plays(stranger.page);
-    await expect(stranger.page.getByRole("link", { name: "Playlist Finance", exact: true })).toHaveAttribute(
+    await expect(stranger.page.getByRole("link", { name: `Project ${name}`, exact: true })).toHaveAttribute(
       "href",
-      "/acme/projects/finance/playlists/finance",
+      "/acme/projects/finance",
     );
     await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     expect(await context.cookies()).toEqual([]);

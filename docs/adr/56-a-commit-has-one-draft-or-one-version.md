@@ -8,4 +8,4 @@ The newest commit of a push belongs to its draft, and to no other draft. The com
 - A commit that was only in the middle of a push has no build and no link, so another draft can have it.
 - The pushes to one project run one at a time.
 
-The link of a video has the commit and not the draft. With two drafts at one commit, a page could open the wrong one.
+A build has its commit and one draft or version. With two drafts at one commit, the page of the commit could open the wrong one.

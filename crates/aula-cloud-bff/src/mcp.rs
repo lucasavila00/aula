@@ -53,7 +53,7 @@ use crate::levels::{Allowed, Member};
 use crate::log::plain;
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::base_of;
-use crate::pages::video::VideoAt;
+use crate::pages::video::{VideoAt, VideoOf};
 use crate::pages::view::{Passed, root};
 use crate::paging::page;
 use crate::projects::Closed;
@@ -654,7 +654,7 @@ impl Tools {
                 lines.push(format!("{} ({}): {latest}{public}", project.name, project.path()));
             }
             if let Some(VersionRow { commit, .. }) = versions.first() {
-                let (state, _) = self.commit(&project, &versions, commit, false).await?;
+                let (state, _) = self.commit(&project, &versions, commit, None).await?;
                 lines.push(format!("  main @{commit}: {state}"));
             }
             let mut ended = 0;
@@ -665,7 +665,8 @@ impl Tools {
                 }
                 let DraftRow { branch, name, newest, .. } = &draft;
                 let Revision { number, commit, pushed_by, .. } = newest;
-                let (state, site) = self.commit(&project, &versions, commit, true).await?;
+                let (state, site) =
+                    self.commit(&project, &versions, commit, Some((branch, *number))).await?;
                 let by = pushed_by.as_deref().unwrap_or_default();
                 lines.push(format!(
                     "  {name} ({branch}) revision {number} @{commit}, pushed by {by}: {state}"
@@ -690,15 +691,17 @@ impl Tools {
     }
 
     /// What `list` says of a commit: the links of its current build, or else the state of its newest
-    /// run, then a line for each other run of its build. With it, the site of its current build.
+    /// run, then a line for each other run of its build. With it, the site of its current build. `revision` is the branch and
+    /// the number of the revision that the commit is: `None` for the published version.
     async fn commit(
         &self,
         project: &Project,
         versions: &[VersionRow],
         at: &CommitId,
-        draft: bool,
+        revision: Option<(&str, i64)>,
     ) -> Result<(String, Option<SiteFile>), Failure> {
         let (server, commit) = (&self.server, at.as_str());
+        let draft = revision.is_some();
         let builds = server.store.builds_of(&project.id, commit).await?;
         let shown = match ShownBuild::of(&builds) {
             ShownBuild::Passed(build) | ShownBuild::Active(build) | ShownBuild::Ended(build) => {
@@ -713,14 +716,12 @@ impl Tools {
         let mut text = if shown.state.is_active() {
             format!("{} (build {build}, run {run})", building(shown))
         } else if let Some(site) = &site {
-            let links: Vec<_> = if draft {
-                self.commit_links(project, commit, site)
-            } else {
-                let link = |video: &SiteVideo| {
-                    named(&video.id, &server.watch_link(project, &video.link_id))
-                };
-                site.videos.iter().map(link).collect()
+            let link = |video: &SiteVideo| match revision {
+                Some((branch, number)) => server.revision_link(project, branch, number, &video.id),
+                None => server.watch_link(project, &video.link_id),
             };
+            let links: Vec<_> =
+                site.videos.iter().map(|video| named(&video.id, &link(video))).collect();
             let mut text = format!("{} (build {build}, run {run})", links.join(" · "));
             if draft && let base = base_of(server, project, versions, at).await? {
                 let of_base = base.commit();
@@ -769,12 +770,6 @@ impl Tools {
             write!(text, "\n    run {} {state}{error}", other.run)?;
         }
         Ok((text, site))
-    }
-
-    /// The links of the videos of the site `site` of a commit, each with the id of its video.
-    fn commit_links(&self, project: &Project, commit: &str, site: &SiteFile) -> Vec<String> {
-        let link = |video: &str| self.server.commit_link(project, commit, video);
-        site.videos.iter().map(|video| named(&video.id, &link(&video.id))).collect()
     }
 
     /// The run with the number `number` and its project, when the person can read the project.
@@ -1178,14 +1173,14 @@ impl Tools {
     async fn write_issue(&self, person: &Person, input: WriteIssueInput) -> Answer {
         let WriteIssueInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_issue refused: {why}")));
-        let (_, VideoAt { project, commit, video, .. }) =
+        let (_, VideoAt { project, of, video, .. }) =
             match card::linked(&self.server, person, link).await? {
                 Ok(found) => found,
                 Err(reason) => return refused(&reason),
             };
-        if commit.is_some() {
+        if !matches!(of, VideoOf::Published) {
             return refused(&format!(
-                "{link} is the link of a video of a commit. Give the link of the published video, from the line main of list. For a draft, call start_thread"
+                "{link} is the link of a video of a draft or of a version. Give the link of the published video, from the line main of list. For a draft, call start_thread"
             ));
         }
         let path = project.path();
