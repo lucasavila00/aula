@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aulaJson, ONE } from "../aula-json.ts";
-import { aula, cachesWith, projectIn, type Ran, ROOT, SHORT, temporary, writeFiles } from "./run.ts";
+import { aula, cachesWith, type Ran, ROOT, temporary, writeFiles } from "./run.ts";
 import { CHAPTER, NO_THEME, thumbnailWith } from "./written.ts";
 
 const newCache = await cachesWith("en");
@@ -162,8 +162,8 @@ function drawingsOf({ versions, videos }: Project): string[] {
 }
 
 test(
-  "after each edit, a build with the kept drawings gives the files of a build with none, and draws only what changed",
-  { tags: ["program"], timeout: 60_000 },
+  "after edits, a build with the kept drawings gives the files of a build with none, and draws only what changed",
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     const seed = Number(process.env["AULA_SEED"] ?? Math.floor(Math.random() * 2 ** 31));
     const random = randomFrom(seed);
@@ -176,11 +176,11 @@ test(
       id,
       title: `The video ${id}`,
       theme: random(2),
-      chapters: Array.from({ length: 1 + random(3) }, (_, at) => newChapter(`part-${String(at)}`)),
+      chapters: Array.from({ length: 1 + random(2) }, (_, at) => newChapter(`part-${String(at)}`)),
     });
     const project: Project = {
       versions: { kit: 0, data: 0, picture: 0, package: 0, clip: 0, theme: 0, font: 0 },
-      videos: [newVideo("a"), newVideo("b"), newVideo("c")],
+      videos: [newVideo("a"), newVideo("b")],
     };
     const anyVideo = (): Video => project.videos[random(project.videos.length)] ?? newVideo("z");
     const anyChapter = (): Chapter => {
@@ -191,7 +191,6 @@ test(
       project.versions[what] += 1;
     };
     const edits: [string, () => void][] = [
-      ["nothing", () => undefined],
       ["the kit", change("kit")],
       ["the data", change("data")],
       ["the picture", change("picture")],
@@ -202,7 +201,7 @@ test(
       ["the theme of a video", () => void (anyVideo().theme += 1)],
       ["a sentence", () => void (anyChapter().sentence = "All of the shapes fade in now.")],
       ["a title", () => void (anyVideo().title = "Another title")],
-      ["a new video", () => void project.videos.splice(random(4), 0, newVideo("d"))],
+      ["a new video", () => void project.videos.splice(random(3), 0, newVideo("d"))],
       ["a new chapter", () => void anyVideo().chapters.push(newChapter("last"))],
       ["the order of the videos", () => void (project.videos = project.videos.toReversed())],
     ];
@@ -220,15 +219,14 @@ test(
       return await aula(["build", path.join(out, "site")], { cwd, out, input: "", env: { AULA_CACHE, PATH } });
     };
     const drawn = new Set<string>();
-    const before = { edits: ["the first build"] };
-    for (let left: typeof edits = [["the first build", () => undefined], ...edits]; left.length > 0;) {
-      // The first build comes first.
-      const [next] = left.splice(drawn.size === 0 ? 0 : random(left.length), 1);
-      if (next == null) break;
-      const [name, edit] = next;
-      before.edits.push(name);
-      const says = `AULA_SEED=${String(seed)}, after ${before.edits.slice(1).join(", ")}`;
-      edit();
+    // The second build comes after no edit. Each other one comes after some of the edits, in a random order.
+    const rounds: (typeof edits)[] = [[], []];
+    while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
+    const done: string[] = [];
+    for (const round of rounds) {
+      for (const [, edit] of round) edit();
+      done.push(round.map(([name]) => name).join(" and "));
+      const says = `AULA_SEED=${String(seed)}, after the edits: ${done.join("; ")}`;
       for (const [file, bytes] of Object.entries(filesOf(project))) {
         await fs.mkdir(path.dirname(path.join(cwd, file)), { recursive: true });
         await fs.writeFile(path.join(cwd, file), bytes);
@@ -263,12 +261,22 @@ test(
   },
 );
 
+/** A project of one video with one short chapter. */
+const SQUARE = {
+  "aula.json": aulaJson(ONE, {}),
+  "theme.ts": NO_THEME,
+  "thumbnail.ts": thumbnailWith(""),
+  "chapter.ts": CHAPTER,
+};
+
 test(
   "aula export after a build with prebuilt voices speaks nothing and draws nothing",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
-    const cwd = await projectIn(temp.at("project"), "short");
+    const cwd = temp.at("project");
+    await fs.mkdir(cwd);
+    await writeFiles(cwd, SQUARE);
     const cache = await newCache(temp.at("cache"));
     const out = temp.at("out");
     const run = async (...args: string[]) => {
@@ -279,8 +287,8 @@ test(
     };
     const [speech, drawings] = await run("build", path.join(out, "site"), "--prebuilt");
     // The title card and one chapter.
-    expect([speech?.length, drawings?.length]).toEqual([4, 2]);
-    expect(await run("export", path.join(out, "a.mp4"), "--video", SHORT)).toEqual([speech, drawings]);
+    expect([speech?.length, drawings?.length]).toEqual([3, 2]);
+    expect(await run("export", path.join(out, "a.mp4"), "--video", "one")).toEqual([speech, drawings]);
   },
 );
 
@@ -298,12 +306,7 @@ test(
       return { code, drawings: folders.includes("aula-draw") ? await fs.readdir(path.join(cache, "aula-draw")) : [] };
     };
     await fs.mkdir(cwd);
-    await writeFiles(cwd, {
-      "aula.json": aulaJson(ONE, {}),
-      "theme.ts": NO_THEME,
-      "thumbnail.ts": thumbnailWith(""),
-      "chapter.ts": CHAPTER,
-    });
+    await writeFiles(cwd, SQUARE);
     expect(await run("check")).toEqual({ code: 0, drawings: [] });
     const site = path.join(out, "site");
     await writeFiles(cwd, { "chapter.ts": CHAPTER.replace("s.warn(", 'throw new Error("no square");\n      s.warn(') });

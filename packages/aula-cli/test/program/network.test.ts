@@ -229,6 +229,9 @@ test(
     const broken = await projectIn(path.join(made.cwd, "../undrawable"), "undrawable");
     await fs.copyFile(path.join(broken, "photo.png"), path.join(made.cwd, "photo.png"));
     await fs.copyFile(path.join(broken, "a-bank-in-two-columns.ts"), made.chapter);
+    // The check draws on the times that the voice of aula predicts. So the error comes after a request for speech, which waits
+    // for no drawing (docs/adr/79-speech-never-waits-for-the-checks.md).
+    made.server.late = "/aula-voice/";
     const failed = await made.build(AULA);
     expect(failed).toMatchObject({ code: 0, result: "failed" });
     await made.asksOnce(failed);
