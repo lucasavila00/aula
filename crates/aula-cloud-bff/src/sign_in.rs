@@ -29,8 +29,6 @@ pub struct Person {
     pub email: String,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
-    /// Whether the person turned on **Show archived projects**. It counts only for an admin: `Member::in_web_app`.
-    pub show_archived: bool,
 }
 
 /// What a key of a sign-in gives.
@@ -159,7 +157,7 @@ impl Server {
         id: i64,
     ) -> Result<Option<Row>, Failure> {
         let row = sqlx::query!(
-            r#"SELECT person AS "person: PersonId", subject, email, code_mode, show_archived, upstream,
+            r#"SELECT person AS "person: PersonId", subject, email, code_mode, upstream,
                  EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS "age!",
                  CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown
                FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person
@@ -175,7 +173,6 @@ impl Server {
                 id: row.person,
                 email: row.email,
                 code_mode: row.code_mode,
-                show_archived: row.show_archived,
             },
             subject: row.subject,
             upstream: row.upstream,

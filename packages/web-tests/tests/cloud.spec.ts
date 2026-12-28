@@ -2088,7 +2088,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(menu).toContainText("alice@example.com");
     const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
     await expect(codeMode).toHaveAttribute("aria-checked", "false");
-    const showArchived = menu.getByRole("menuitemcheckbox", { name: "Show archived projects" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2098,12 +2097,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     await expect(codeMode).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(showArchived).toBeFocused();
-    await page.keyboard.press("ArrowDown");
     await expect(about).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(signOut).toBeFocused();
-    for (const item of [about, showArchived, codeMode]) {
+    for (const item of [about, codeMode]) {
       await page.keyboard.press("ArrowUp");
       await expect(item).toBeFocused();
     }
@@ -2772,13 +2769,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await close.click();
     await expect(dialog).toHaveCount(0);
     await expect(issues).toContainText("No open issue");
-    // The choice Closed shows the closed issue with its answer.
-    await issues.getByRole("tab", { name: /^Closed\s*1$/ }).click();
+    // The button shows the closed issue with its answer.
+    await issues.getByRole("button", { name: "Show 1 closed", exact: true }).click();
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).toContainText("The next chapter says it.");
     await expect(issues.getByRole("button", { name: /^Go to / })).toHaveCount(1);
     await expect(issues.getByRole("button", { name: MORE_ABOUT_ISSUE })).toHaveCount(0);
-    await issues.getByRole("tab", { name: /^Open/ }).click();
+    await issues.getByRole("button", { name: "Hide closed", exact: true }).click();
     await expect(issues).not.toContainText("Say what equity is.");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
@@ -3138,8 +3135,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A page of the app that answers 404 to an Inertia visit gives the Error page, in the shell
     // with the top bar and the same status, not plain text that Inertia shows in a modal.
     await page.goto(`${ORG}/projects/safety`);
-    const archived = await actionAs(session, "/acme/actions/project/archive", "POST", { address: "safety" });
-    expect(archived.status).toBe(303);
+    const moved = "WHERE org = (SELECT org FROM org_addresses WHERE address = 'acme')";
+    await local.run(`UPDATE project_addresses SET address = 'safety-moved' ${moved} AND address = 'safety'`);
     const loaded = loads;
     const answer = page.waitForResponse((response) => response.url() === `${ORG}/projects/safety/drafts`);
     await page.getByRole("tab", { name: /^Drafts, \d+ open$/ }).click();
@@ -3159,12 +3156,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await plain.text()).toBe("there is no project safety");
 
+    await local.run(`UPDATE project_addresses SET address = 'safety' ${moved} AND address = 'safety-moved'`);
+
     // An archived project has no rename, and a restored one keeps its name.
+    const archive = async (): Promise<number> =>
+      (await actionAs(session, "/acme/actions/project/archive", "POST", { address: "safety" })).status;
+    expect(await archive()).toBe(303);
     const rename = { address: "safety", name: "Closed", newAddress: "closed", back: "/acme" };
-    expect((await actionAs(session, "/acme/actions/project/rename", "POST", rename)).status).toBe(404);
+    expect((await actionAs(session, "/acme/actions/project/rename", "POST", rename)).status).toBe(403);
     await local.run("UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE name = 'Safety 2027'");
     expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (acme/safety): ");
-    expect((await actionAs(session, "/acme/actions/project/archive", "POST", { address: "safety" })).status).toBe(303);
+    expect(await archive()).toBe(303);
   });
 
   await step("a push that names main is refused as a whole", async () => {
@@ -3337,9 +3339,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
     await dialog.getByRole("button", { name: "Close comment" }).click();
     await expect(dialog).toHaveCount(0);
-    // The comment moves to Closed. The choice has the focus, because the menu of the comment is gone.
-    const closed = comments.getByRole("tab", { name: /^Closed\s*1$/ });
-    await expect(comments.getByRole("tab", { name: /^Open/ })).toBeFocused();
+    // The list hides a closed comment. The button that shows it has the focus.
+    const closed = comments.getByRole("button", { name: "Show 1 closed", exact: true });
+    await expect(closed).toBeFocused();
     await expect(comments.getByText("Is the title right?")).toHaveCount(0);
     await closed.click();
     await expect(comments).toContainText("Yes, Bob asked for it.");
@@ -3658,19 +3660,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(archived[0]?.["email"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
-    // Its pages and links give 404. The tool show of an admin reads it, and remote and Publish refuse it.
-    const archivedPage = await fetch(`${ORG}/projects/onboarding`, {
-      headers: { Cookie: `aula-session=${session}` },
-    });
-    expect(archivedPage.status).toBe(404);
-    expect(await archivedPage.text()).toBe("there is no project onboarding");
+    // Its pages and links open for an admin, and so does the tool show. The tool remote and Publish refuse it.
     for (const link of [
+      `${ORG}/projects/onboarding`,
       publishedOf("onboarding", "two-columns-short"),
       `${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`,
     ]) {
       const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `aula-session=${session}` } });
-      expect(answer.status, link).toBe(404);
-      expect(await answer.text(), link).toBe("no video at this link");
+      expect(answer.status, link).toBe(200);
     }
     const shown = await tool(bearer, "show", { links: [publishedOf("onboarding", "two-columns-short")] });
     expect(shown.refused, shown.text).toBe(false);
@@ -3684,8 +3681,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       commit: firstWeek,
       base: null,
     });
-    expect(refusedPublish.status).toBe(404);
-    expect(await refusedPublish.text()).toContain("there is no project onboarding");
+    expect(refusedPublish.status).toBe(403);
+    expect(await refusedPublish.text()).toContain("the project onboarding is archived");
 
     // A push is refused, and a new repository of the name is refused too.
     gitOk(onboarding, "switch", "first-week");
@@ -3703,20 +3700,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await duplicate.text()).toContain("An archived project has this address. Change it.");
   });
 
-  await step("an admin shows the archived projects, plays a video of one, and hides them again", async () => {
+  await step("an admin chooses the archived projects, and plays a video of one", async () => {
     await page.goto(ORG);
-    const profile = page.getByRole("button", { name: "alice@example.com" });
-    const show = page.getByRole("menuitemcheckbox", { name: "Show archived projects" });
-    await profile.click();
-    await show.click();
-    await expect(section("onboarding").getByText("Archived", { exact: true })).toBeVisible();
+    const choice = page.getByRole("tablist", { name: "Which projects" });
+    await choice.getByRole("tab", { name: /^Archived/ }).click();
+    await expect(section("onboarding").getByText(/^Archived by /)).toBeVisible();
+    await expect(section("finance")).toBeHidden();
     await expect(section("onboarding").getByRole("button", { name: /^More about / })).toHaveCount(0);
     await page.goto(publishedOf("onboarding", "two-columns-short"));
     await expect(page.getByRole("navigation", { name: "Up" }).getByText("Archived", { exact: true })).toBeVisible();
     await plays(page);
     await page.goto(ORG);
-    await profile.click();
-    await show.click();
+    await expect(section("finance")).toBeVisible();
     await expect(section("onboarding")).toBeHidden();
   });
 
@@ -3730,8 +3725,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
       await expect(rows).toHaveCount(10);
       await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
-      // An archived project has no page to go to.
-      await expect(rows.first().getByRole("link")).toHaveCount(0);
+      await expect(rows.first().getByRole("link")).toHaveAttribute("href", "/acme/projects/onboarding");
       const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
       await expect(publishedRow).toHaveCount(1);
       await page.getByRole("button", { name: "Next page" }).click();

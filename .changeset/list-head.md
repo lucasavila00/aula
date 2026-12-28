@@ -2,4 +2,4 @@
 "@beff/aula-cli": patch
 ---
 
-aula-cloud: each list has the same line above it, with a search and the choice of what the list shows.
+aula-cloud: the page Projects has a choice of the active or the archived projects beside its search, in place of the setting Show archived projects.

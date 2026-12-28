@@ -153,7 +153,6 @@ aula_inertia::routes! {
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
         action "/{org}/actions/people/level" => SET_LEVEL(path: OrgPath, body: SetLevel), needs: Right::ChangeLevels;
-        action "/{org}/actions/archived-projects" => SET_SHOW_ARCHIVED(path: OrgPath, body: SetShowArchived), needs: Right::ShowArchived;
     }
 
     // The servers for git and for the voices, the download of an MP4 file, and the player in another site. The handler

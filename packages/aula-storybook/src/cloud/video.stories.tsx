@@ -64,16 +64,16 @@ const withVideo = (of: typeof video, more?: Partial<Story> | null | undefined): 
   render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} />,
   ...more,
 });
-/** Chooses the closed issues. */
+/** Presses the button that shows the closed issues. */
 const showClosed: NonNullable<Story["play"]> = async ({ canvasElement }) => {
-  await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Closed/ }));
+  await userEvent.click(within(canvasElement).getByRole("button", { name: /^Show \d+ closed$/ }));
 };
 const withClosed = (of: typeof video): Story =>
   withVideo(of, {
     render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} post={done} />,
     play: showClosed,
   });
-/** The closed issues: one that a person closed, and two that a draft fixed. */
+/** The closed issues, after the open ones: one that a person closed, and two that a draft fixed. */
 export const ClosedIssues = withClosed(video);
 /** The first page of 120 closed issues. */
 export const ManyClosedIssues = withClosed(videoManyClosed);

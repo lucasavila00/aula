@@ -252,7 +252,6 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     level: options?.level ?? "admin",
     narrationUrls: (options?.level ?? "admin") === "admin",
     codeMode: options?.codeMode ?? true,
-    showArchived: false,
     archived: false,
     about: {
       name: "aula-cloud",

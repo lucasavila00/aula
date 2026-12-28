@@ -27,7 +27,7 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-engine/contract";
-import { usePage, useRemember } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import type { PageLink } from "aula-inertia";
 import { InertiaLink, navigate, useAction } from "aula-inertia/react";
@@ -47,7 +47,6 @@ import type {
   CommitProps,
   CommitsProps,
   DownloadsProps,
-  DraftState,
   ErrorProps,
   HistoryProps,
   IssuesProps,
@@ -118,7 +117,6 @@ import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialo
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
-import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
@@ -149,9 +147,8 @@ import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
-import { useListSearch } from "./use-list-search.ts";
 import { VISIBILITY } from "./visibility.ts";
-import { FIRST_PLAYLISTS, searchList } from "./search.ts";
+import { FIRST_PLAYLISTS } from "./search.ts";
 import { VideoList } from "./videos.tsx";
 import { WordCount } from "./word-count.tsx";
 
@@ -189,7 +186,7 @@ const profileActions = (
   capabilities: Capabilities<CloudInertiaCapability>,
   { org }: TopBarData,
   back: string,
-): Pick<TopBarProps, "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> => {
+): Pick<TopBarProps, "onSignOut" | "onCodeModeChange"> => {
   /** Ends the session in the app and at the issuer. */
   const onSignOut = (): void => void capabilities.inertia.post("/actions/sign-out", {}, {});
   if (org == null) return { onSignOut };
@@ -198,8 +195,6 @@ const profileActions = (
     onSignOut,
     onCodeModeChange: (codeMode) =>
       void capabilities.inertia.post("/{org}/actions/code-mode", { org }, { codeMode, back }, stays),
-    onShowArchivedChange: (shown) =>
-      void capabilities.inertia.post("/{org}/actions/archived-projects", { org }, { showArchived: shown, back }, stays),
   };
 };
 
@@ -672,14 +667,7 @@ export function Project({
   );
 }
 
-/** The states of a draft that a list shows one at a time, with their words. */
-const DRAFTS = [
-  { id: "open", word: "Open" },
-  { id: "published", word: "Published" },
-  { id: "closed", word: "Closed" },
-] as const;
-
-/** The Drafts tab: the open, the published or the closed drafts of the project, newest first, with the person of its newest commit. A row opens the
+/** The Drafts tab: every draft of the project, newest first, with the person of its newest commit. A row opens the
  * draft page. Code mode adds the branch of each draft. */
 export function Branches({
   capabilities,
@@ -689,56 +677,26 @@ export function Branches({
   branches,
 }: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { org, address } = project;
-  const [view, setView] = useRemember<DraftState>("open", "drafts");
-  const search = useListSearch("Search drafts");
-  const found = searchList(
-    branches,
-    ({ name, author, branch }) => (bar.codeMode ? [name, author, branch] : [name, author]),
-    search.text,
-  );
-  const shown = found.filter(({ state }) => state === view);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
-      <ListHead
-        search={search}
-        choice={{
-          name: "Which drafts",
-          value: view,
-          options: DRAFTS.map(({ id, word }) => ({
-            id,
-            word,
-            count: found.filter(({ state }) => state === id).length,
-          })),
-          onChange: setView,
-        }}
-      />
-      {shown.length === 0 ? (
-        <EmptyList
-          search={search}
-          what={`${view} draft`}
-          title={`No ${view} draft`}
-          description={view === "open" && !bar.archived ? "Your agent makes its changes in a draft." : null}
+      {branches.length === 0 ? (
+        <Empty
+          title="No draft yet"
+          {...(bar.archived ? {} : { description: "Your agent makes its changes in a draft." })}
         />
       ) : (
         <LayerCard>
-          {/* Fixed columns: they stay when a person chooses other drafts. */}
-          <Table layout="fixed">
-            <colgroup>
-              <col />
-              {bar.codeMode && <col className="w-[26%] upto640:hidden" />}
-              <col className="w-[22%] upto640:hidden" />
-              <col className="w-[110px] upto640:w-[96px]" />
-            </colgroup>
+          <Table>
             <Table.Header>
               <Table.Row>
-                <Table.Head>Draft</Table.Head>
+                <Table.Head className="upto640:w-full">Draft</Table.Head>
                 {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
                 <Table.Head className="upto640:hidden">Author</Table.Head>
                 <Table.Head>Updated</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {shown.map((draft) => {
+              {branches.map((draft) => {
                 const link = {
                   to: "/{org}/projects/{address}/drafts/{...branch}",
                   params: { org, address, branch: draft.branch },
@@ -760,6 +718,7 @@ export function Branches({
                           >
                             {draft.name}
                           </InertiaLink>
+                          <DraftBadge state={draft.state} />
                           {draft.state === "open" && (
                             <RevisionState
                               capabilities={capabilities}
@@ -785,9 +744,7 @@ export function Branches({
                     </Table.Cell>
                     {bar.codeMode && (
                       <Table.Cell className="upto640:hidden">
-                        <span className="flex">
-                          <BranchRef capabilities={capabilities} org={org} address={address} branch={draft.branch} />
-                        </span>
+                        <BranchRef capabilities={capabilities} org={org} address={address} branch={draft.branch} />
                       </Table.Cell>
                     )}
                     <Table.Cell className="upto640:hidden">
@@ -1319,7 +1276,7 @@ export function Branch({
         ) : (
           state === "open" && !bar.archived && <ReloadPage key="draft" every="draft" />
         )}
-        <div ref={views} tabIndex={-1} className="flex flex-col gap-6 upto640:gap-4">
+        <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <NotReadyBanner
             capabilities={capabilities}
@@ -1691,7 +1648,6 @@ export function Activity({
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
   const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
-  const search = useListSearch("Search activity");
   const show = (next: ActivityView, cursor: string | null | undefined): void =>
     void capabilities.inertia.post(
       "/{org}/actions/activity/show",
@@ -1703,20 +1659,19 @@ export function Activity({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Activity" />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="activity" />
-      <ListHead
-        search={search}
-        choice={{
-          name: "Whose activity",
-          value: view,
-          options: [
-            { id: "mine", word: "Mine" },
-            { id: "all", word: "All" },
-          ],
-          onChange: (next) => show(next, null),
-        }}
+      <Tabs
+        variant="segmented"
+        aria-label="Whose activity"
+        className="self-start"
+        value={view}
+        onValueChange={(next) => show(next === "all" ? "all" : "mine", null)}
+        tabs={[
+          { value: "mine", label: "Mine" },
+          { value: "all", label: "All" },
+        ]}
       />
       {items.length === 0 ? (
-        <EmptyList search={search} what="action" {...NO_ACTIVITY[view]} />
+        <Empty {...NO_ACTIVITY[view]} />
       ) : (
         lists.map(({ date, name }) => (
           <section key={date} className="flex flex-col gap-2">
@@ -1808,12 +1763,10 @@ export function People({
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const refusal = useId();
   const admin = bar.level === "admin";
-  const search = useListSearch("Search people");
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="People" />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="people" />
-      <ListHead search={search} />
       {!admin && (
         <Text variant="secondary" id={refusal}>
           Only an admin can change a level.
@@ -1864,14 +1817,12 @@ export function NarrationUrls({
   org,
   urls,
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const search = useListSearch("Search narration URLs");
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Narration URLs" tag={<PageTag kind={PAGE_KIND["/{org}/narration-urls"]} />}>
         <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
       </PageHeader>
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="narrationUrls" />
-      <ListHead search={search} />
       <NarrationUrlsList capabilities={capabilities} urls={urls.items} />
       <PageAfterControls
         page={urls}
@@ -2300,25 +2251,13 @@ export function History({
   project,
   versions,
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const search = useListSearch("Search versions");
-  const shown = searchList(
-    versions,
-    ({ number, publishedBy, draftName, summary }) => [`Version ${String(number)}`, publishedBy, draftName, summary],
-    search.text,
-  );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="history">
-      <ListHead search={search} />
-      {shown.length === 0 ? (
-        <EmptyList
-          search={search}
-          what="version"
-          title="No version yet"
-          description="Publish a draft to make the first version."
-        />
+      {versions.length === 0 ? (
+        <Empty title="No version yet" description="Publish a draft to make the first version." />
       ) : (
         <LayerCard render={<ol aria-label="Versions" />}>
-          {shown.map((version) => (
+          {versions.map((version) => (
             <li
               key={version.commit}
               className="relative flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-kumo-hairline px-4 py-3 last:border-b-0 hover:bg-kumo-tint"
@@ -2478,7 +2417,7 @@ export function Version({
         {info != null && <InfoMenu name={`version ${String(version.number)}`} info={info} app={bar.about.version} />}
       </PageHeader>
       <div className={REVIEW}>
-        <div className="flex flex-col gap-6 upto640:gap-4">
+        <div className="flex flex-col gap-4">
           <PageTabs
             capabilities={capabilities}
             label="Version views"

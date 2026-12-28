@@ -1,5 +1,6 @@
-// The search of the home page of an organization: which projects, playlists and videos it shows for a text, and
-// which parts of their texts the page highlights. With no text, it gives the page with no search. No I/O and no React.
+// The search of the lists: the words of a text, whether an item matches them, and which parts of its texts the page
+// highlights. `searchProjects` is the search of the home page of an organization. With no text, each item matches. No I/O and
+// no React.
 import UFuzzy from "@leeoniya/ufuzzy";
 
 import type { Playlist, ProjectRow, PublishedVideo } from "./generated/contract.ts";
@@ -61,49 +62,42 @@ const composed = (text: string): string => text.normalize("NFC");
 /** The text with no accents and no capital letters. */
 const plain = (text: string): string => UFuzzy.latinize(composed(text)).toLowerCase();
 
-/** The places of `word` in each of `texts`, by the text: the word as it is. When no text has it, the word with one
- * wrong letter. */
-function placesOf(word: string, texts: readonly string[]): ReadonlyMap<string, readonly [number, number]> {
-  const places = new Map<string, readonly [number, number]>();
-  const haystack = texts.map(plain);
-  for (const [n, text] of texts.entries()) {
-    const at = haystack[n]?.indexOf(word) ?? -1;
-    if (at !== -1) places.set(text, [at, at + word.length]);
-  }
-  if (places.size > 0) return places;
-  const { idx, ranges } = fuzzy.info(fuzzy.filter(haystack, word) ?? [], haystack, word);
-  for (const [n, index] of idx.entries()) {
-    const text = texts[index];
-    const [from, to] = ranges[n] ?? [];
-    if (text != null && from != null && to != null) places.set(text, [from, to]);
-  }
-  return places;
-}
-
-/** The words of the text of a search. */
+/** The words of the text of a search, with no accents and no capital letters. */
 const wordsOf = (search: string): readonly string[] => [...new Set(plain(search).match(/[\p{L}\p{N}]+/gu) ?? [])];
 
-/** The items of a list that match the search: each word of it is in one of the texts of the item. */
-export function searchList<Item>(
-  items: readonly Item[],
-  textsOf: (item: Item) => readonly string[],
-  search: string,
-): readonly Item[] {
-  const all = [...new Set(items.flatMap(textsOf))];
-  const places = wordsOf(search).map((word) => placesOf(word, all));
-  return items.filter((item) => places.every((ofWord) => textsOf(item).some((text) => ofWord.has(text))));
+/** True when each of `words` is in one of `texts`. */
+const matches = (words: readonly string[], texts: readonly string[]): boolean => {
+  const haystack = texts.map(plain);
+  return words.every((word) => haystack.some((text) => text.includes(word)));
+};
+
+/** The parts of `text`: the first place of each of `words` in it, and the parts between them. */
+function partsOf(text: string, words: readonly string[]): readonly TextPart[] {
+  const whole = composed(text);
+  const haystack = plain(text);
+  const places = words.flatMap((word) => {
+    const at = haystack.indexOf(word);
+    return at === -1 ? [] : [{ from: at, to: at + word.length }];
+  });
+  const edges = [...new Set([0, ...places.flatMap(({ from, to }) => [from, to]), whole.length])];
+  const inOrder = edges.toSorted((a, b) => a - b);
+  return inOrder.flatMap((from, n) => {
+    const part = whole.slice(from, inOrder[n + 1]);
+    return part === "" ? [] : [{ text: part, found: places.some((place) => place.from <= from && from < place.to) }];
+  });
 }
 
-/** The parts of `text`: those in one of `places`, and those between them. */
-function partsOf(text: string, places: readonly (readonly [number, number])[]): readonly TextPart[] {
-  const parts: TextPart[] = [];
-  const whole = composed(text);
-  const edges = [...new Set([0, ...places.flat(), whole.length])].toSorted((a, b) => a - b);
-  for (const [n, from] of edges.entries()) {
-    const part = whole.slice(from, edges[n + 1]);
-    if (part !== "") parts.push({ text: part, found: places.some(([start, end]) => start <= from && from < end) });
-  }
-  return parts;
+/** The forms of `word` in `texts`: the word. When no text has it, the parts of the texts that are the word with one wrong
+ * letter. */
+function formsOf(word: string, texts: readonly string[]): readonly string[] {
+  if (matches([word], texts)) return [word];
+  const haystack = texts.map(plain);
+  const { idx, ranges } = fuzzy.info(fuzzy.filter(haystack, word) ?? [], haystack, word);
+  return idx.flatMap((index, n) => {
+    const [from, to] = ranges[n] ?? [];
+    const form = haystack[index]?.slice(from, to) ?? "";
+    return form === "" ? [] : [form];
+  });
 }
 
 /** What the home page shows of `projects` for the text `search`. Each word of it must be in the name or the address of a
@@ -117,27 +111,31 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
       ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((video) => [video.title, video.video])]),
     ]),
   );
-  const places = words.map((word) => placesOf(word, [...texts]));
+  const forms = words.map((word) => formsOf(word, [...texts]));
+  /** For each word, the texts that have it. */
+  const having = forms.map(
+    (ofWord) => new Set([...texts].filter((text) => ofWord.some((form) => matches([form], [text])))),
+  );
   /** The numbers of the words that are in one of `some`. */
   const wordsIn = (...some: readonly string[]): readonly number[] =>
-    [...places.keys()].filter((word) => some.some((text) => places[word]?.has(text)));
+    [...having.keys()].filter((word) => some.some((text) => having[word]?.has(text)));
   /** True when `own` has a word, and `own` and `around` have all the words. */
-  const matches = (own: readonly number[], ...around: readonly number[]): boolean =>
+  const hasAll = (own: readonly number[], ...around: readonly number[]): boolean =>
     own.length > 0 && new Set([...own, ...around]).size === words.length;
 
   /** True when `own` has a word that `title` does not have. */
   const tellsMore = (own: string, title: string): boolean =>
-    places.some((ofWord) => ofWord.has(own) && !ofWord.has(title));
+    having.some((ofWord) => ofWord.has(own) && !ofWord.has(title));
 
   const shown = projects.flatMap((project): readonly ShownProject[] => {
     const ofProject = wordsIn(project.name, project.address);
     const whole = ofProject.length === words.length;
     const playlists = project.playlists.flatMap((playlist, at): readonly ShownPlaylist[] => {
       const ofPlaylist = wordsIn(playlist.title);
-      if ((whole && at < FIRST_PLAYLISTS) || matches(ofPlaylist, ...ofProject))
+      if ((whole && at < FIRST_PLAYLISTS) || hasAll(ofPlaylist, ...ofProject))
         return [{ playlist, videos: playlist.videos }];
       const videos = playlist.videos.filter((video) =>
-        matches(wordsIn(video.title, video.video), ...ofPlaylist, ...ofProject),
+        hasAll(wordsIn(video.title, video.video), ...ofPlaylist, ...ofProject),
       );
       return videos.length === 0 ? [] : [{ playlist, videos }];
     });
@@ -154,13 +152,10 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
     ];
   });
 
-  const found = new Map<string, readonly TextPart[]>();
-  for (const text of texts) {
-    const ofText = places.flatMap((ofWord) => {
-      const place = ofWord.get(text);
-      return place == null ? [] : [place];
-    });
-    if (ofText.length > 0) found.set(text, partsOf(text, ofText));
-  }
+  const found = new Map(
+    [...texts].flatMap((text) =>
+      having.some((ofWord) => ofWord.has(text)) ? [[text, partsOf(text, forms.flat())] as const] : [],
+    ),
+  );
   return { projects: shown, found };
 }

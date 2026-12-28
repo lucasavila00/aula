@@ -1,21 +1,42 @@
-// The closed issues of a video: each has what closed it. The list only
+// The closed issues of a video. One button shows them after the open ones, and each has what closed it. The list only
 // shows: nobody writes on a closed issue.
 import type { Capabilities } from "@beff/diy";
-import { Link } from "@cloudflare/kumo";
+import { Badge, Button, Link, Text } from "@cloudflare/kumo";
 import { InertiaLink, useAction } from "aula-inertia/react";
-import { useRemember } from "@inertiajs/react";
+import { type ReactNode, type Ref, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { ClosedIssue, ClosedIssues, IssueAnswer } from "./generated/contract.ts";
 import { DraftLink } from "./draft-link.tsx";
-import type { ListChoice } from "./list-head.tsx";
 import { BELOW, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { day, oldParagraph, shortTime } from "./page-texts.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
-/** The choice between the open and the closed issues of a video, the closed ones, and the controls of their pages. The
- * server gives the closed ones when a person chooses them. */
+/** The button that shows and hides the closed items of a list. None when there is no closed item. */
+export function ClosedButton({
+  count,
+  shown,
+  pending,
+  ref,
+  onClick,
+}: {
+  readonly count: number;
+  readonly shown: boolean;
+  /** The server gives the closed items now. */
+  readonly pending?: boolean | null | undefined;
+  readonly ref?: Ref<HTMLButtonElement> | null | undefined;
+  readonly onClick: () => void;
+}) {
+  if (count === 0) return null;
+  return (
+    <Button {...(ref == null ? {} : { ref })} variant="ghost" loading={pending ?? false} onClick={onClick}>
+      {shown ? "Hide closed" : `Show ${String(count)} closed`}
+    </Button>
+  );
+}
+
+/** The state of the closed issues of a video, their button and the controls of their pages. */
 export function useClosedList(
   capabilities: Capabilities<CloudInertiaCapability>,
   org: string,
@@ -23,31 +44,58 @@ export function useClosedList(
   link: string,
   closed: ClosedIssues,
 ) {
-  const [chosen, setChosen] = useRemember<"open" | "closed">("open", "issues");
+  const [shown, setShown] = useState(false);
   const show = useAction(capabilities, "/{org}/actions/issues/closed", { org });
+  const page = shown ? closed.page : null;
   const read = (cursor: string | null | undefined): void =>
     void show.submit(
       { link, cursor },
-      { only: ["closed"], preserveScroll: true, preserveState: true, onSuccess: () => setChosen("closed") },
+      { only: ["closed"], preserveScroll: true, preserveState: true, onSuccess: () => setShown(true) },
     );
-  const page = chosen === "closed" ? closed.page : null;
   return {
-    /** Null: the list shows the open issues. */
-    items: page?.items,
-    choiceWith: (open: number, count: number): ListChoice<"open" | "closed"> => ({
-      name: "Which issues",
-      value: page == null ? "open" : "closed",
-      options: [
-        { id: "open", word: "Open", count: open },
-        { id: "closed", word: "Closed", count },
-      ],
-      onChange: (next) => {
-        if (next === "open") setChosen("open");
-        else read(null);
-      },
-    }),
+    items: page?.items ?? [],
+    hide: (): void => setShown(false),
+    button: (
+      <ClosedButton
+        count={closed.count}
+        shown={shown}
+        pending={show.pending}
+        onClick={() => {
+          if (shown) setShown(false);
+          else read(null);
+        }}
+      />
+    ),
     controls: page == null ? null : <PageControls page={page} onCursor={read} />,
   };
+}
+
+/** The first line of a list below a video or in a tab: the heading with the number of the open items, then the button of
+ * the closed ones. */
+export function ListHead({
+  name,
+  count,
+  closed,
+  children,
+}: {
+  readonly name: "Issues" | "Comments";
+  /** Null: the tab is the heading. */
+  readonly count: number | null | undefined;
+  readonly closed: ReactNode;
+  /** At the end of the line. */
+  readonly children?: ReactNode | null | undefined;
+}) {
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-3">
+      {count != null && (
+        <Text variant="heading" as="h2">
+          {name} ({String(count)})
+        </Text>
+      )}
+      <span className={count == null ? "-ml-3 empty:hidden" : "-ml-2 empty:hidden"}>{closed}</span>
+      <span className="ml-auto flex items-center gap-3">{children}</span>
+    </div>
+  );
 }
 
 /** What closed an issue: a person with an answer, or the version of a draft. */
@@ -138,6 +186,7 @@ export function ClosedRow({
       text={issue.text}
       said={issue}
       id={codeMode ? issue.id : null}
+      mark={<Badge variant="secondary">Closed</Badge>}
       below={
         <div className="flex flex-col gap-1">
           {place == null ? <p className="m-0">{oldParagraph(issue)}</p> : <GoTo place={place} video={video} />}

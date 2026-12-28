@@ -610,7 +610,7 @@ impl Tools {
         }
         let mut lines = Vec::new();
         for member in members {
-            let projects = server.readable_projects(&member.in_chat()).await?;
+            let projects = server.readable_projects(&member.reader()).await?;
             if projects.is_empty() {
                 let org = &member.org.address;
                 lines.push(format!(
@@ -775,7 +775,7 @@ impl Tools {
     /// The run with the number `number` and its project, when the person can read the project.
     async fn run_of(&self, person: &Person, number: i64) -> Answer<ReadRun> {
         let members = self.server.memberships(person).await?;
-        let readers: Vec<_> = members.iter().map(Member::in_chat).collect();
+        let readers: Vec<_> = members.iter().map(Member::reader).collect();
         self.server.run(number, &readers).await
     }
 
@@ -988,7 +988,7 @@ impl Tools {
         let download = server.download(TaskId::of(id)).await?;
         if let Some(download) = &download {
             for member in server.memberships(person).await? {
-                let projects = server.readable_projects(&member.in_chat()).await?;
+                let projects = server.readable_projects(&member.reader()).await?;
                 project =
                     project.or_else(|| projects.into_iter().find(|one| one.id == download.project));
             }
@@ -1243,7 +1243,7 @@ impl Tools {
             Ok(found) => found,
             Err(reason) => return Ok(Err(reason)),
         };
-        let project = self.server.readable(address, &member.in_chat()).await?;
+        let project = self.server.readable(address, &member.reader()).await?;
         Ok(project.ok_or_else(|| Closed::Missing.why(path)))
     }
 
@@ -1253,7 +1253,7 @@ impl Tools {
             Ok(found) => found,
             Err(reason) => return Ok(Err(reason)),
         };
-        let project = self.server.unarchived(address, &member.in_chat()).await?;
+        let project = self.server.unarchived(address, &member.reader()).await?;
         Ok(project.map_err(|closed| closed.why(path)))
     }
 
@@ -1299,7 +1299,7 @@ impl Tools {
             return Ok(Err(reason.to_owned()));
         }
         let owner = server.store.owner(&org.id, address.as_str()).await?;
-        if matches!(owner, Some(Owner::Archived(_))) && !member.in_chat().reads_archived() {
+        if matches!(owner, Some(Owner::Archived(_))) && !member.reader().reads_archived() {
             return Ok(Err(format!(
                 "the address {path} is taken: call remote with another address"
             )));

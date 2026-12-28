@@ -96,7 +96,6 @@ impl Routes {
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
             SHOW_DOWNLOADS: action_handler(downloads::show),
             SET_CODE_MODE: action_handler(actions::code_mode),
-            SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
             SIGN_OUT: action_handler(session::sign_out),
 
             HEALTH: endpoint_handler(health),
@@ -376,7 +375,7 @@ async fn main_address(
 ) -> Result<Option<(&'static str, String)>, Failure> {
     let main = main_org(&view.member.org, params);
     let Some(address) = params.get("address").filter(|_| main.is_none()) else { return Ok(main) };
-    let project = view.server.readable(address, &view.member.in_web_app()).await?;
+    let project = view.server.readable(address, &view.member.reader()).await?;
     let main = project.map(|project| project.address.to_string());
     Ok(main.filter(|main| main != address).map(|main| ("address", main)))
 }

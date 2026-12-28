@@ -126,7 +126,6 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
         level: member.map(|member| member.level),
         narration_urls: member.is_some_and(|member| member.has(Right::NarrationUrls)),
         code_mode: person.is_some_and(|person| person.code_mode),
-        show_archived: person.is_some_and(|person| person.show_archived),
         archived: false,
         about: TopBarAbout {
             name: "aula-cloud",
@@ -159,14 +158,14 @@ pub fn bar_of_no_org(server: &Server, person: Option<&Person>) -> TopBarData {
 impl View {
     /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
-        let found = self.server.readable(address, &self.member.in_web_app()).await?;
+        let found = self.server.readable(address, &self.member.reader()).await?;
         found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }
 
     /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
     /// archived.
     pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
-        let found = self.server.unarchived(address, &self.member.in_web_app()).await?;
+        let found = self.server.unarchived(address, &self.member.reader()).await?;
         found.map_err(|closed| match closed {
             Closed::Archived => failure(StatusCode::FORBIDDEN, closed.why(address)),
             Closed::Missing => missing(closed.why(address)),

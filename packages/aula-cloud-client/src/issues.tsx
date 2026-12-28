@@ -1,7 +1,7 @@
 // The issues of a published video, in the list below it. The closed ones are in closed-issues.tsx, the list of a project
 // is in project-issues.tsx, and the issues that a draft closes are in draft-issues.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, DropdownMenu, LayerCard, Text } from "@cloudflare/kumo";
+import { Badge, DropdownMenu, Empty, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
@@ -10,15 +10,12 @@ import { useState } from "react";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { OpenIssue, VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
-import { ClosedRow, useClosedList } from "./closed-issues.tsx";
-import { EmptyList, ListHead } from "./list-head.tsx";
+import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
 import { ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { type Issue, oldParagraph, plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
-import { searchList } from "./search.ts";
-import { useListSearch } from "./use-list-search.ts";
 import { ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 import type { BelowVideo } from "./way-back.tsx";
 
@@ -35,6 +32,8 @@ const idIn = (codeMode: boolean, { id }: Issue): string | null | undefined => (c
 export function useClosing(
   capabilities: Capabilities<CloudInertiaCapability>,
   { org, address }: Pick<VideoProps, "org" | "address">,
+  /** The issue is closed. */
+  onClosed: () => void,
 ) {
   const { url } = usePage();
   const action = useAction(capabilities, "/{org}/actions/issue/close", { org });
@@ -62,6 +61,10 @@ export function useClosing(
               ...ONLY_ISSUES,
               only: [...ONLY_ISSUES.only, "closed", "project"],
               ...sent,
+              onSuccess: () => {
+                sent.onSuccess();
+                onClosed();
+              },
             },
           );
         }}
@@ -86,15 +89,9 @@ function byChapter(paragraphs: readonly VideoParagraph[], issues: readonly OpenI
   return [...Map.groupBy(said, ({ at }) => at.chapterNumber).values()];
 }
 
-/** What the search of a list of issues looks in. */
-export const textsOfIssue = ({ text, paragraph, person }: Pick<Issue, "text" | "paragraph" | "person">) => [
-  text,
-  paragraph,
-  person,
-];
-
-/** The issues of a published video, below it: the open ones in a list for each chapter, or the closed ones. The open ones
- * that lost their paragraph are first. A click on the time of a paragraph moves the video to it. */
+/** The issues of a published video, below it: a list of the open ones for each chapter, then the closed ones. Those that
+ * lost their paragraph are first. A
+ * click on the time of a paragraph moves the video to it. */
 export function VideoIssues({
   capabilities,
   codeMode,
@@ -117,13 +114,9 @@ export function VideoIssues({
     way: { go, forget, button: wayBack },
   } = video;
   const list = useClosedList(capabilities, org, video.link, closed);
-  const { close, dialog } = useClosing(capabilities, { org, address });
-  const search = useListSearch("Search issues");
-  const open = searchList(issues, textsOfIssue, search.text);
-  const closedOnes = list.items == null ? null : searchList(list.items, textsOfIssue, search.text);
-  const shown = closedOnes == null ? open : [];
+  const { close, dialog } = useClosing(capabilities, { org, address }, list.hide);
   const prompt = usePromptDialog(capabilities);
-  const lost = shown.filter(({ place }) => place == null);
+  const lost = issues.filter(({ place }) => place == null);
   const row = (issue: OpenIssue) => (
     <MessageText
       text={issue.text}
@@ -155,24 +148,16 @@ export function VideoIssues({
   );
   return (
     <section aria-label="Issues">
-      <div className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-        <ListHead
-          heading="Issues"
-          search={search}
-          choice={list.choiceWith(open.length, closedOnes?.length ?? closed.count)}
-        >
+      <div className="flex max-w-[880px] flex-col gap-4">
+        <ListHead name="Issues" count={issues.length} closed={list.button}>
           {wayBack}
         </ListHead>
-        {(closedOnes ?? open).length === 0 && (
-          <EmptyList
-            search={search}
-            what={closedOnes == null ? "open issue" : "closed issue"}
-            title={closedOnes == null ? "No open issue" : "No closed issue"}
-            description={
-              archived || closedOnes != null
-                ? null
-                : "To write one, press the speech balloon in the controls of the video."
-            }
+        {issues.length === 0 && list.items.length === 0 && (
+          <Empty
+            title="No open issue"
+            {...(archived
+              ? {}
+              : { description: "To write one, press the speech balloon in the controls of the video." })}
           />
         )}
         {lost.length > 0 && (
@@ -191,7 +176,7 @@ export function VideoIssues({
             </LayerCard>
           </div>
         )}
-        {byChapter(paragraphs, shown).map((said) => {
+        {byChapter(paragraphs, issues).map((said) => {
           const chapter = said[0]?.at;
           return (
             <div key={chapter?.chapter} className="flex flex-col gap-2 wrap-anywhere">
@@ -220,9 +205,9 @@ export function VideoIssues({
             </div>
           );
         })}
-        {closedOnes != null && closedOnes.length > 0 && (
+        {list.items.length > 0 && (
           <LayerCard render={<ul />}>
-            {closedOnes.map((issue) => (
+            {list.items.map((issue) => (
               <li key={issue.id} className={`px-4 py-3 ${ITEM}`}>
                 <ClosedRow
                   capabilities={capabilities}

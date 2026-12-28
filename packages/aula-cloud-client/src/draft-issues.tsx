@@ -7,17 +7,14 @@ import type { ReactNode } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Watch } from "./changes.tsx";
-import { ClosedRow, useClosedList } from "./closed-issues.tsx";
+import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
 import type { BranchProps, DraftIssue, VideoProps } from "./generated/contract.ts";
-import { textsOfIssue, useClosing } from "./issues.tsx";
-import { EmptyList, ListHead } from "./list-head.tsx";
+import { useClosing } from "./issues.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt, type PromptText } from "./prompts.ts";
-import { searchList } from "./search.ts";
-import { useListSearch } from "./use-list-search.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** What the publish of a draft does to the issues on the published video, in one line below the title of the draft.
@@ -214,7 +211,7 @@ export function DraftIssues({
   );
 }
 
-/** The issues on the published video, below the video of a draft: the open or the closed ones. */
+/** The issues on the published video, below the video of a draft. A button shows the closed ones, after the others. */
 export function DraftVideoIssues({
   capabilities,
   codeMode,
@@ -232,29 +229,18 @@ export function DraftVideoIssues({
   readonly video: BelowVideo;
 }) {
   const list = useClosedList(capabilities, draft.org, video.link, closed);
-  const { close, dialog } = useClosing(capabilities, draft);
-  const search = useListSearch("Search issues");
-  const open = searchList(draft.issues, textsOfIssue, search.text);
-  const closedOnes = list.items == null ? null : searchList(list.items, textsOfIssue, search.text);
+  const { close, dialog } = useClosing(capabilities, draft, list.hide);
   const prompt = usePromptDialog(capabilities);
   return (
-    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-      <ListHead
-        heading="Issues"
-        search={search}
-        choice={list.choiceWith(open.length, closedOnes?.length ?? closed.count)}
-      >
+    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
+      <ListHead name="Issues" count={draft.issues.length} closed={list.button}>
         {video.way.button}
       </ListHead>
-      {(closedOnes ?? open).length === 0 ? (
-        <EmptyList
-          search={search}
-          what={closedOnes == null ? "open issue" : "closed issue"}
-          title={closedOnes == null ? "No open issue" : "No closed issue"}
-        />
+      {draft.issues.length + list.items.length === 0 ? (
+        <Empty title="No open issue" />
       ) : (
         <LayerCard render={<ul />}>
-          {(closedOnes == null ? open : []).map((issue) => (
+          {draft.issues.map((issue) => (
             <DraftIssueRow
               key={issue.id}
               capabilities={capabilities}
@@ -270,7 +256,7 @@ export function DraftVideoIssues({
               }}
             />
           ))}
-          {closedOnes?.map((issue) => (
+          {list.items.map((issue) => (
             <li key={issue.id} className={`px-4 py-3 ${ITEM}`}>
               <ClosedRow
                 capabilities={capabilities}

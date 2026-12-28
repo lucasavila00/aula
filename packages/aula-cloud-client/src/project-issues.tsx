@@ -1,7 +1,7 @@
 // The issues on all the videos of a project: the list of the tab Issues. It has the open or the closed ones. The server
 // gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
-import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
+import { Badge, DropdownMenu, Empty, LayerCard, Tabs } from "@cloudflare/kumo";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 
@@ -10,7 +10,6 @@ import { Answer } from "./closed-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import type { IssuesProps, IssueView, ListedIssue } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
-import { EmptyList, ListHead } from "./list-head.tsx";
 import { ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { PageControls } from "./page-controls.tsx";
@@ -18,7 +17,14 @@ import { oldParagraph } from "./page-texts.ts";
 import { WHOLE_ROW } from "./part.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
-import { useListSearch } from "./use-list-search.ts";
+
+/** The name of a view and the number of its issues. */
+const viewLabel = (name: string, count: number) => (
+  <span className="flex items-center gap-2">
+    {name}
+    <Badge variant="outline">{count}</Badge>
+  </span>
+);
 
 /** The video and the sentence of an issue. When the published version has the sentence, the video is the link of the whole
  * row. */
@@ -111,9 +117,8 @@ export function ProjectIssues({
   /** The number of the open issues. */
   readonly open: number;
 }) {
-  const { close, dialog } = useClosing(capabilities, { org, address });
+  const { close, dialog } = useClosing(capabilities, { org, address }, () => undefined);
   const prompt = usePromptDialog(capabilities);
-  const search = useListSearch("Search issues");
   const show = (next: IssueView, cursor: string | null | undefined): void =>
     void capabilities.inertia.post(
       "/{org}/actions/issues/show",
@@ -122,23 +127,20 @@ export function ProjectIssues({
       { only: ["issues", "view", "closed", "project"], preserveState: true },
     );
   return (
-    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-      <ListHead
-        search={search}
-        choice={{
-          name: "Which issues",
-          value: view,
-          options: [
-            { id: "open", word: "Open", count: open },
-            { id: "closed", word: "Closed", count: closed },
-          ],
-          onChange: (next) => show(next, null),
-        }}
+    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
+      <Tabs
+        variant="segmented"
+        aria-label="Which issues"
+        className="self-start"
+        value={view}
+        onValueChange={(next) => show(next === "closed" ? "closed" : "open", null)}
+        tabs={[
+          { value: "open", label: viewLabel("Open", open) },
+          { value: "closed", label: viewLabel("Closed", closed) },
+        ]}
       />
       {issues.items.length === 0 ? (
-        <EmptyList
-          search={search}
-          what={`${view} issue`}
+        <Empty
           title={view === "open" ? "No open issue" : "No closed issue"}
           {...(view === "closed" || archived
             ? {}

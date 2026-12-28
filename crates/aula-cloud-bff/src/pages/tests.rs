@@ -2507,8 +2507,6 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     assert_eq!(*items, json!([ana(false), bruno("admin", &items[1]["levelSet"])]));
     let archived = install.act_of("bruno", "project/archive", finance).await;
     assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/acme")));
-    let shown = json!({ "showArchived": true, "back": "/" });
-    assert_eq!(install.act("archived-projects", shown).await.0, StatusCode::SEE_OTHER);
     let (_, home) = install.page("/acme").await;
     let archived = &home["projects"][1]["archived"];
     assert_eq!(

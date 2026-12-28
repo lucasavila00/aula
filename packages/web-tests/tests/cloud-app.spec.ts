@@ -137,6 +137,7 @@ const {
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
 const { people }: { people: PeopleProps } = await happyPath("people");
+const { homeOfBen, homeWithArchived }: Record<"homeOfBen" | "homeWithArchived", VideosProps> = await happyPath("lists");
 const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
@@ -697,6 +698,53 @@ test("the search of the home page filters while a person types, and Back from a 
   await page.getByRole("status").getByRole("button", { name: "Clear the search" }).click();
   await expect(field).toBeFocused();
   await expect(projects).toHaveCount(videosManyProjects.projects.length);
+});
+
+test("an admin chooses the archived projects, and the search counts its matches in the two choices", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let props = homeWithArchived;
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => props },
+      [VIDEO_PAGE]: { component: "Video", props: () => plain(videoTypical) },
+    },
+    () => true,
+  );
+  const home = new URL("/acme", server.url).href;
+  await page.goto(home);
+  const projects = page.getByRole("listitem", { name: /^Project / });
+  const names = projects.getByRole("heading", { level: 2 });
+  const choice = page.getByRole("tablist", { name: "Which projects" });
+  const field = page.getByRole("searchbox", { name: "Search projects and videos" });
+  const options = choice.getByRole("tab");
+  const active = homeWithArchived.projects.filter(({ archived }) => archived == null).map(({ name }) => name);
+  await expect(names).toHaveText(active);
+  await expect(options).toHaveText([`Active${String(active.length)}`, "Archived2"]);
+
+  // The choice does not change by itself, also when only an archived project matches.
+  await field.fill("banking");
+  await expect(options).toHaveText(["Active0", "Archived1"]);
+  await expect(page.getByRole("status")).toContainText("No active project or video matches “banking”");
+  await options.last().click();
+  await expect(names).toHaveText(["Banking basics 2025"]);
+  await expect(names.locator("mark")).toHaveText(["Banking"]);
+
+  // Back shows the same choice, and a new visit starts with the active projects.
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  await page.goBack();
+  await expect(names).toHaveText(["Banking basics 2025"]);
+  await page.goto(home);
+  await expect(names).toHaveText(active);
+
+  // With no archived project there is nothing to choose.
+  props = homeOfBen;
+  await options.last().click();
+  await page.reload();
+  await expect(names).toHaveText(active);
+  await expect(choice).toHaveCount(0);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
@@ -1554,7 +1602,7 @@ test("the menu of an issue, of a comment and of a narration URL has each action 
   });
   await open("/acme/closed", /^Comments/);
   await expect(comments).toHaveCount(0);
-  await page.getByRole("tab", { name: /^Closed/ }).focus();
+  await page.getByRole("button", { name: /^Show \d+ closed$/ }).focus();
   await page.keyboard.press("Enter");
   await eachItem(comments.first(), { "Open again": "Open this comment again" });
 

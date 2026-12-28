@@ -6,7 +6,7 @@
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, NameErrors, PROJECT,
     ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, RunAction,
-    SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowClosedIssues,
+    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowClosedIssues,
     ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects, ShowRuns, ShowWarnings, StartThread,
     TextErrors, ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
@@ -309,7 +309,7 @@ pub async fn show_closed_issues(
     let query = VideoQuery { at: None };
     let of = VideoLink::read(&link).filter(|link| link.org() == view.org().org);
     let of = of.ok_or_else(|| no_video(None))?;
-    let asked = VideoAt::read(&view.server, &of, &view.member.in_web_app()).await?;
+    let asked = VideoAt::read(&view.server, &of, &view.member.reader()).await?;
     let page = video_page(&view, &asked.map_err(no_video)?, &query, shown).await?;
     Ok(match &of {
         VideoLink::Published(path) => page_at(&WATCH, path, &query, &page),
@@ -431,7 +431,7 @@ pub async fn set_level(
 
 /// The run with the number `number`, when the person can read its project.
 async fn run_of(view: &View, number: i64) -> Result<ReadRun, Reply> {
-    view.server.run(number, &[view.member.in_web_app()]).await?.map_err(missing)
+    view.server.run(number, &[view.member.reader()]).await?.map_err(missing)
 }
 
 /// Stops a run, also of an archived project: it has a place in the queue.
@@ -504,17 +504,6 @@ async fn refused(
         BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = draft_page(view, request, &path, Some(why)).await?;
     Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))
-}
-
-/// Shows the archived projects to an admin, or hides them.
-pub async fn show_archived(
-    app: WebApp,
-    (_, allowed): (View, Allowed),
-    _: Request,
-    body: SetShowArchived,
-) -> Result<Reply, Reply> {
-    app.server.set_show_archived(&allowed, body.show_archived).await?;
-    Ok(redirect(page_of(&app, &body.back)?))
 }
 
 pub async fn code_mode(

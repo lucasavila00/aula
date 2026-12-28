@@ -45,6 +45,5 @@ Only an admin archives a project, in the web app. No MCP tool does it. An archiv
 
 ### Who reads an archived project
 
-- In the web app, an admin who has **Show archived projects** on.
-- In a chat, each admin.
+- Each admin, in the web app and in a chat. On the page **Projects**, an admin chooses **Archived**.
 - Nobody else. They get the answer of a project that does not exist, and git gives [one answer](../contracts/git.md#a-push) to each address with no valid token.
