@@ -341,15 +341,15 @@ const publishedOf = (name: string, video: string): string => `${ORG}/v/${linkIdO
 /** The link of the published video `video` of the project "finance". */
 const published = (video: string): string => publishedOf("finance", video);
 
-/** The text of the `aula.json` of the project `name`, with the videos `videos` in one playlist. aula-cloud builds only a
+/** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. aula-cloud builds only a
  * project that sets `cloud`. */
-const projectJson = (name: string, title: string, videos: readonly string[]): string => {
+const projectJson = (name: string, heading: string, videos: readonly string[]): string => {
   const listed = videos.map((id) => ({ id, linkId: linkIdOf(name, id), module: `./${id}/index.ts` }));
-  const playlists = [{ id: "all", title, description: "Two videos.", videos: listed }];
-  return `${JSON.stringify({ language: "en", theme: "./theme.ts", title, playlists, cloud: APP }, null, 2)}\n`;
+  const playlists = [{ id: "all", title: heading, description: "Two videos.", videos: listed }];
+  return `${JSON.stringify({ language: "en", theme: "./theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
 };
 
-/** A project `name` in `folder` with the title `title`, which lists `videos` (of the fixtures two-columns and
+/** A project `name` in `folder` with the title `heading`, which lists `videos` (of the fixtures two-columns and
  * two-columns-short) and has the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
  * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
  * pushes. Gives its folder. */
@@ -357,14 +357,14 @@ async function testProject(
   folder: string,
   cloud: Cloud,
   name: string,
-  title: string,
+  heading: string,
   videos: readonly string[],
 ): Promise<string> {
   const project = join(folder, `${name}-project`);
   for (const video of ["two-columns", "two-columns-short"]) {
     await copiedFixture(video, join(project, video), join(project, "shared/example-kit"));
   }
-  await writeFile(join(project, "aula.json"), projectJson(name, title, videos));
+  await writeFile(join(project, "aula.json"), projectJson(name, heading, videos));
   await writeFile(
     join(project, "theme.ts"),
     `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
