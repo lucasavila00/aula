@@ -72,7 +72,10 @@ const host: Host = {
   clips: {
     clip: (file) =>
       file === "clips/cut.mp4"
-        ? { _tag: "Left", left: { severity: "error", code: "asset-file", message: "a cut file", stack: [], related: [] } }
+        ? {
+            _tag: "Left",
+            left: { severity: "error", code: "asset-file", message: "a cut file", stack: [], related: [] },
+          }
         : { _tag: "Right", right: { kind: file.endsWith(".mp4") ? "video" : "sound", seconds: 2 } },
     clipImage: () => ({ _tag: "Right", right: null }),
   },
