@@ -30,8 +30,9 @@
 //!
 //! # The builds
 //!
-//! `src/builds.rs` has what a person does with a build: Retry, Stop, Restart and Move to top. Each one is only a row, and
-//! the queue of the other server reads the rows. `src/media.rs` serves the files of the builds from the bucket.
+//! A build is a job. `src/jobs.rs` finds the job that a person or an agent names by its number, when they can read its project.
+//! `aula_cloud_store::jobs` stops it, retries it and moves it. Each one is only a row, and the queue of the other server
+//! reads the rows. `src/media.rs` serves the files of the builds from the bucket.
 //!
 //! # A new page
 //!
@@ -95,6 +96,7 @@ mod git_build;
 mod grants;
 mod issuer;
 mod issues;
+mod jobs;
 mod levels;
 mod limits;
 mod log;

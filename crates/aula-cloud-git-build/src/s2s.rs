@@ -4,11 +4,10 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
-    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, BuildHead, CONTRACT, Call, ChangesOf,
+    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
     CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
     SquashedBy, Tree, VersionCommits,
 };
-use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::{Failure, database};
@@ -70,11 +69,6 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, close: CloseDraft| async move {
             let CloseDraft { repository, draft, commit, person } = close;
             server.close_draft(&id(repository), &draft, &commit, &PersonId::of(person)).await
-        }))
-        .merge(on(|server, BuildHead { repository, commit, person, platform }| async move {
-            let person = PersonId::of(person);
-            let by = Actor { person: &person, platform };
-            server.build_head(&id(repository), &commit, by).await
         }))
         .with_state(server.clone())
         .merge(git)

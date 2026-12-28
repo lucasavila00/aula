@@ -9,17 +9,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_contract::{
-    BuildErrors, BuildState, BuildWarnings, Captions, DoneBy, DownloadState, DraftThreads, Issue,
-    MCP, NarrationUrls, ProjectIssues, Right, Visibility,
+    BuildState, Captions, DoneBy, DownloadState, DraftThreads, Issue, JobErrors, JobWarnings, MCP,
+    NarrationUrls, ProjectIssues, Right, Visibility,
 };
 use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::exports::Options;
 use aula_cloud_store::iso;
-use aula_cloud_store::jobs::JobId;
+use aula_cloud_store::jobs::{Job, JobId};
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
-use aula_cloud_store::records::{
-    Build, DraftRow, ShownBuild, VersionRow, build_name, current, open_threads,
-};
+use aula_cloud_store::records::{Build, DraftRow, ShownBuild, VersionRow, current, open_threads};
 use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
 use aula_contract::{ChangeState, ServerVoice, SiteVideo};
 use aula_diagnostic::plural;
@@ -42,10 +41,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::exports::Options;
+use crate::exports::Export;
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, download_url};
 use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
+use crate::jobs::ReadJob;
 use crate::levels::{Allowed, Member};
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
@@ -126,29 +126,30 @@ struct WatchInput {
     link: String,
 }
 
+/// The input of the tools that only take a job.
 #[derive(Deserialize, JsonSchema)]
-struct RetryInput {
-    /// The build id from list.
-    build: String,
+struct JobInput {
+    /// The number of the job, as list, retry, export and git push give it.
+    job: i64,
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct ErrorsInput {
-    /// The build id, as list and retry give it.
-    build: String,
-    /// The nextCursor of the answer before, with the same build. With no cursor, the first page.
+    /// The number of the job, as list, retry, export and git push give it.
+    job: i64,
+    /// The nextCursor of the answer before, with the same job. With no cursor, the first page.
     cursor: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct WarningsInput {
-    /// The build id, as list and retry give it.
-    build: String,
+    /// The number of the job, as list, retry and git push give it.
+    job: i64,
     /// Only the warnings of this video, by its id.
     video: Option<String>,
     /// Only the warnings of this rule.
     rule: Option<String>,
-    /// The nextCursor of the answer before, with the same build, video and rule. With no cursor, the first page.
+    /// The nextCursor of the answer before, with the same job, video and rule. With no cursor, the first page.
     cursor: Option<String>,
 }
 
@@ -156,8 +157,8 @@ struct WarningsInput {
 struct ExportInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The id of a file, as the first answer of export gave it: gives the state of that file, and asks for no new one. Give id alone with the address.
-    id: Option<String>,
+    /// The number of a job, as the first answer of export gave it: gives the state of its file, and asks for no new one. Give job alone with the address.
+    job: Option<i64>,
     /// For a file: the id of the video, as list gives it.
     video: Option<String>,
     /// The whole id of the commit, as list gives it. With no commit, the published version.
@@ -297,9 +298,10 @@ impl ServerHandler for Tools {
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
-            tool::<RetryInput>("retry", include_str!("mcp/retry.txt")),
-            tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<BuildErrors>(),
-            tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<BuildWarnings>(),
+            tool::<JobInput>("retry", include_str!("mcp/retry.txt")),
+            tool::<JobInput>("stop", include_str!("mcp/stop.txt")),
+            tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<JobErrors>(),
+            tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<JobWarnings>(),
             tool::<ExportInput>("export", include_str!("mcp/export.txt")),
             tool::<IssuesInput>("issues", include_str!("mcp/issues.txt")).with_output_schema::<ProjectIssues>(),
             tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
@@ -379,6 +381,10 @@ impl ServerHandler for Tools {
             },
             "retry" => match read(input) {
                 Ok(input) => self.retry(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "stop" => match read(input) {
+                Ok(input) => self.stop(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "errors" => match read(input) {
@@ -684,22 +690,14 @@ impl Tools {
             ShownBuild::Passed(build) | ShownBuild::Active(build) | ShownBuild::Ended(build) => {
                 build
             }
-            ShownBuild::None => {
-                let first = build_name(&project.path(), commit, 1);
-                let retry = if project.archived.is_some() {
-                    String::new()
-                } else {
-                    format!(": retry the build {first}")
-                };
-                return Ok((format!("not built{retry}"), None));
-            }
+            ShownBuild::None => return Ok(("not built".to_owned(), None)),
         };
-        let id = shown.name(&project.path());
-        let result = server.result(shown).await?;
+        let job = shown.id;
+        let result = server.result(shown.result.as_deref()).await?;
         let site = server.passed(Some(shown)).await?.map(|Passed { site, .. }| site);
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
-            building(shown)
+            format!("{} (job {job})", building(shown))
         } else if let Some(site) = &site {
             let links: Vec<_> = if draft {
                 self.commit_links(project, commit, site)
@@ -709,7 +707,7 @@ impl Tools {
                 };
                 site.videos.iter().map(link).collect()
             };
-            let mut text = format!("{} ({id})", links.join(" · "));
+            let mut text = format!("{} (job {job})", links.join(" · "));
             if draft && let base = base_of(server, project, versions, at).await? {
                 let of_base = commit_of(&base);
                 let before = match of_base {
@@ -737,25 +735,24 @@ impl Tools {
                     Some(person) => format!(
                         "the build was stopped by {person}: do not retry it unless the person asks"
                     ),
-                    None => format!("the build stopped: retry the build {id}"),
+                    None => format!("the build stopped: retry job {job}"),
                 },
                 _ => "the build failed".to_owned(),
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
             let errors = errors_text(result.as_ref()).replace('\n', "\n    ");
             let warnings = warnings_line(shown, draft);
-            format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
+            format!("{state} (job {job}){at}{steps}\n    {errors}{warnings}")
         };
         for other in builds.iter().filter(|other| other.n != shown.n) {
-            let state = if other.is_active() { building(other) } else { state_name(other) };
+            let state = if other.is_active() {
+                building(other)
+            } else {
+                state_name(other.state).to_owned()
+            };
             let error = other.why().filter(|error| !error.is_empty());
             let error = error.map(|error| format!(": {error}")).unwrap_or_default();
-            write!(
-                text,
-                "\n    build {} {state}{error} ({})",
-                other.n,
-                other.name(&project.path())
-            )?;
+            write!(text, "\n    build {} {state}{error} (job {})", other.n, other.id)?;
         }
         Ok((text, site))
     }
@@ -766,123 +763,132 @@ impl Tools {
         site.videos.iter().map(|video| named(&video.id, &link(&video.id))).collect()
     }
 
-    /// Runs a new build of the commit that the id of a build has to its end.
-    async fn retry(&self, person: &Person, input: RetryInput) -> Answer {
+    /// The job with the number `number` and its project, when the person can read the project.
+    async fn job(&self, person: &Person, number: i64) -> Answer<ReadJob> {
+        let members = self.server.memberships(person).await?;
+        let readers: Vec<_> = members.iter().map(Member::in_chat).collect();
+        self.server.job(number, &readers).await
+    }
+
+    /// Does the work of a job again. It does not wait for the new job.
+    async fn retry(&self, person: &Person, JobInput { job }: JobInput) -> Answer {
         let server = &self.server;
-        let refused = |reason: String| Ok(Err(format!("retry refused: {reason}")));
-        let name = input.build.trim();
-        let Some((address, commit, _)) = builds::parts(name) else {
-            return refused(format!("there is no build {name}"));
+        let refused = |why: String| Ok(Err(format!("retry refused: {why}")));
+        let found = match self.job(person, job).await? {
+            Ok(found) => found,
+            Err(why) => return refused(why),
         };
-        let project = match self.unarchived(person, address).await? {
+        let project = match found.unarchived() {
             Ok(project) => project,
-            Err(reason) => return refused(reason),
+            Err(why) => return refused(why),
         };
         let by = Actor::agent(&person.id);
-        let id = match builds::retry(server, &project, commit, by).await? {
-            Ok(id) => id,
-            Err(reason) => return refused(reason.why()),
+        let most = server.settings.limits.builds_per_person_per_hour;
+        let next = match server.store.retry(&project, &found.job, by, most).await? {
+            Ok(next) => next,
+            Err(why) => return refused(why),
         };
-        let build = builds::ended(server, &id).await?;
-        let (address, id) = (project.path(), build.name(&project.path()));
-        if build.is_active() {
+        let next = server.store.job(next).await?.ok_or("a new job has no row")?;
+        if next.state == BuildState::Refused {
+            let result = server.result(next.result.as_deref()).await?;
+            return refused(format!("job {}: {}", next.id, errors_text(result.as_ref())));
+        }
+        Ok(Ok(format!(
+            "job {} does the work of job {job} again ({}). For its state, call list for a build, or export with the address {} and this job for an MP4 file.",
+            next.id,
+            next.title,
+            project.path(),
+        )))
+    }
+
+    /// Stops a job, when it waits or runs.
+    async fn stop(&self, person: &Person, JobInput { job }: JobInput) -> Answer {
+        let store = &self.server.store;
+        let found = match self.job(person, job).await? {
+            Ok(found) => found.job,
+            Err(why) => return Ok(Err(why)),
+        };
+        if store.stop(&found, Actor::agent(&person.id)).await? {
             return Ok(Ok(format!(
-                "the build {id} did not end, and this app stops, for example in a deploy. The build goes on: call list, and do not retry it"
+                "stopped: job {job} ({}). To do it again, call retry with {job}.",
+                found.title
             )));
         }
-        let of = format!("build {} of {address}@{}", build.n, build.commit);
-        if let Some(passed) = server.passed(Some(&build)).await? {
-            let mut lines = vec![format!("{of} passed ({id})")];
-            lines.extend(self.commit_links(&project, &build.commit, &passed.site));
-            return Ok(Ok(lines.join("\n") + &warnings_line(&build, build.branch != "main")));
-        }
-        let why = match (build.state, &build.stopped_by) {
-            (BuildState::Refused, _) => "was refused".to_owned(),
-            (_, Some(person)) => {
-                format!("was stopped by {person}: do not retry it unless the person asks")
-            }
-            (BuildState::Stopped, None) => "stopped".to_owned(),
-            _ => "failed".to_owned(),
-        };
-        let at = build.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-        let errors = errors_text(server.result(&build).await?.as_ref());
-        let warnings = warnings_line(&build, build.branch != "main");
-        Ok(Err(format!("retry failed: {of} {why} ({id}){at}\n{errors}{warnings}")
-            .trim_end()
-            .to_owned()))
+        // It can have its end from after the read.
+        let ended = store.job(found.id).await?.unwrap_or(found);
+        let person = ended.stopped_by.as_ref().map(|person| format!(" by {person}"));
+        let next = ended.next.map(|next| format!(" Job {next} does it again."));
+        Ok(Ok(format!(
+            "job {job} ended before: {}{}. Nothing changed.{}",
+            state_name(ended.state),
+            person.unwrap_or_default(),
+            next.unwrap_or_default(),
+        )))
     }
 
-    /// The name and the row of the ended build `name`. `tool` reads it.
-    async fn ended(&self, person: &Person, name: &str, tool: &str) -> Answer<(String, Build)> {
-        let name = name.trim();
-        let none = || Ok(Err(format!("there is no build {name}")));
-        let Some((address, commit, n)) = builds::parts(name) else { return none() };
-        let project = match self.readable(person, address).await? {
-            Ok(project) => project,
-            Err(reason) => return Ok(Err(reason)),
+    /// The job with the number `number`, when it is ended, and its result. `tool` reads it.
+    async fn ended(&self, person: &Person, number: i64, tool: &str) -> Answer<(Job, BuildResult)> {
+        let job = match self.job(person, number).await? {
+            Ok(found) => found.job,
+            Err(why) => return Ok(Err(why)),
         };
-        let id = JobId::of_build(&project.id, commit, n);
-        let Some(build) = self.server.store.build(&id).await? else { return none() };
-        let id = build.name(&project.path());
-        if build.is_active() {
-            return Ok(Err(format!(
-                "the build {id} has not ended: call list, and call {tool} when it ends"
-            )));
+        if job.is_active() {
+            return Ok(Err(format!("job {number} has not ended: call {tool} when it ends")));
         }
-        Ok(Ok((id, build)))
+        let result = self.server.result(job.result.as_deref()).await?;
+        let result = result.ok_or_else(|| format!("job {number} has no result"))?;
+        Ok(Ok((job, result)))
     }
 
-    /// A page of the errors of a build, and the step that they are of.
+    /// A page of the errors of a job, and the step that they are of.
     async fn errors(&self, person: &Person, input: ErrorsInput) -> Answer<card::Told> {
-        let (id, build) = match self.ended(person, &input.build, "errors").await? {
-            Ok(ended) => ended,
-            Err(reason) => return Ok(Err(reason)),
-        };
-        let result = self.server.result(&build).await?;
-        let all = builds::errors(result.as_ref());
+        let (job, BuildResult { errors: all, .. }) =
+            match self.ended(person, input.job, "errors").await? {
+                Ok(ended) => ended,
+                Err(why) => return Ok(Err(why)),
+            };
         let cursor = input.cursor.as_deref();
         let errors = match page(cursor, FINDINGS_OF_PAGE, all.len(), |range| all[range].to_vec()) {
             Ok(errors) => errors,
             Err(reason) => return Ok(Err(reason)),
         };
-        let data = serde_json::to_value(BuildErrors { build: id, step: build.step, errors })?;
+        let data = serde_json::to_value(JobErrors { job: input.job, step: job.step, errors })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
-    /// A page of the warnings of a build, and the number of them for each video and rule.
+    /// A page of the warnings of a job, and the number of them for each video and rule.
     async fn warnings(&self, person: &Person, input: WarningsInput) -> Answer<card::Told> {
-        let (id, build) = match self.ended(person, &input.build, "warnings").await? {
-            Ok(ended) => ended,
-            Err(reason) => return Ok(Err(reason)),
-        };
-        let result = self.server.result(&build).await?;
-        let all = result.ok_or_else(|| format!("the build {id} has no result"))?.warnings;
-        let WarningsInput { video, rule, cursor, .. } = &input;
+        let WarningsInput { job, video, rule, cursor } = &input;
+        let (_, BuildResult { warnings: all, .. }) =
+            match self.ended(person, *job, "warnings").await? {
+                Ok(ended) => ended,
+                Err(why) => return Ok(Err(why)),
+            };
         let (video, rule, cursor) = (video.as_deref(), rule.as_deref(), cursor.as_deref());
         let warnings = match builds::warnings(&all, video, rule, cursor, FINDINGS_OF_PAGE) {
             Ok(warnings) => warnings,
             Err(reason) => return Ok(Err(reason)),
         };
         let summary = builds::summary_of(&all);
-        let data = serde_json::to_value(BuildWarnings { build: id, summary, warnings })?;
+        let data = serde_json::to_value(JobWarnings { job: *job, summary, warnings })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
     /// Asks for the MP4 file of a video, or gives the state of a file.
     async fn export(&self, person: &Person, input: ExportInput) -> Answer {
         let refused = |why: String| Ok(Err(format!("export refused: {why}")));
-        let ExportInput { address, id, video, commit, narrator, height, fps, captions } = input;
-        let video = match (id, video) {
-            (Some(id), None) => {
+        let ExportInput { address, job, video, commit, narrator, height, fps, captions } = input;
+        let video = match (job, video) {
+            (Some(job), None) => {
                 return match self.readable(person, &address).await? {
-                    Ok(project) => self.export_state(&project, &id).await,
+                    Ok(project) => self.export_state(&project, JobId::of(job)).await,
                     Err(reason) => refused(reason),
                 };
             }
             (None, Some(video)) => video,
             _ => {
                 return refused(
-                    "give video for a file, or id for the state of a file, one of the two"
+                    "give video for a file, or job for the state of a file, one of the two"
                         .to_owned(),
                 );
             }
@@ -933,27 +939,24 @@ impl Tools {
         let captions = captions.unwrap_or(Captions::Track);
         let options = Options { narrator, height, fps, captions };
         let by = Actor::agent(&person.id);
-        let id = self.server.export(&project, &passed, found, &options, by).await?;
-        self.export_state(&project, id.as_str()).await
+        let job = self.server.export(&project, &passed, found, options, by).await?;
+        self.export_state(&project, job).await
     }
 
-    /// The state of the MP4 file `id` of a project, and what to do next.
-    async fn export_state(&self, project: &Project, id: &str) -> Answer {
-        let export = self.server.export_of(id).await?;
-        let Some(export) = export.filter(|export| export.project == project.id) else {
-            return Ok(Err(format!("export refused: {} has no file {id}", project.path())));
+    /// The state of the MP4 file of the job `job` of a project, and what to do next.
+    async fn export_state(&self, project: &Project, job: JobId) -> Answer {
+        let found = self.server.export_of(job).await?;
+        let Some(export) = found.filter(|export| export.project == project.id) else {
+            return Ok(Err(format!(
+                "export refused: job {job} makes no file of {}",
+                project.path()
+            )));
         };
-        let title = self.server.title_of(&export).await?;
-        let of =
-            format!("the file {id} (\"{title}\", {}, {})", export.version, export.options.text());
-        let call = format!("call export with only the address {} and the id {id}", project.path());
+        let Export { title, version, options, .. } = &export;
+        let of = format!("the file of job {job} (\"{title}\", {version}, {})", options.text());
+        let call =
+            format!("call export with only the address {} and the job {job}", project.path());
         let again = format!("For its state, {call}, after about 30 seconds.");
-        let new = format!(
-            "For a new file, call export with the address {}, the video {}, the commit {} and the same options, and no id.",
-            project.path(),
-            export.video,
-            export.commit
-        );
         Ok(match self.server.state_of(project, &export).await? {
             DownloadState::Waits { place } => {
                 Ok(format!("waits: {of} has the place {place} in the queue. {again}"))
@@ -963,7 +966,7 @@ impl Tools {
                 Ok(format!("runs, {percent}%: {of}. {again}"))
             }
             DownloadState::Ready { size, until, .. } => {
-                let link = download_url(&self.server, project, &export.id, Utc::now() + DOWNLOAD)?;
+                let link = download_url(&self.server, project, job, Utc::now() + DOWNLOAD)?;
                 let until = until.replace('T', " ");
                 Ok(format!(
                     "ready, {size}: {of}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, {call}: the file is there until {} UTC.\n{link}",
@@ -971,9 +974,16 @@ impl Tools {
                     until.get(..16).unwrap_or(&until)
                 ))
             }
-            DownloadState::Expired => Err(format!("expired: {of} is not there any more. {new}")),
+            DownloadState::Expired => Err(format!(
+                "expired: {of} is not there any more. For a new file, call retry with {job}."
+            )),
             DownloadState::Failed { error } => {
-                Err(format!("failed: {of}: {}. {new}", error.trim_end_matches('.')))
+                let next = self.server.store.job(job).await?.and_then(|job| job.next);
+                let next = match next {
+                    Some(next) => format!("Job {next} does it again: call export with it."),
+                    None => format!("To do it again, call retry with {job}."),
+                };
+                Err(format!("failed: {of}: {}. {next}", error.trim_end_matches('.')))
             }
         })
     }
@@ -1352,14 +1362,13 @@ fn building(build: &Build) -> String {
     format!("building: {doing}, {since} s")
 }
 
-fn state_name(build: &Build) -> String {
-    let state = match build.state {
+const fn state_name(state: BuildState) -> &'static str {
+    match state {
         BuildState::Passed => "passed",
         BuildState::Refused => "refused",
         BuildState::Stopped => "stopped",
         _ => "failed",
-    };
-    state.to_owned()
+    }
 }
 
 /// The most errors of a build that the text of an answer has.
@@ -1373,7 +1382,7 @@ fn errors_text(result: Option<&BuildResult>) -> String {
     match errors.len().saturating_sub(ERRORS_OF_TEXT) {
         0 => shown,
         more => format!(
-            "{shown}\n{}: call errors with this build id",
+            "{shown}\n{}: call errors with this job",
             plural(more, "more error", "more errors")
         ),
     }
@@ -1393,7 +1402,7 @@ fn warnings_line(build: &Build, draft: bool) -> String {
         (false, _) => ("", format!("and correct {them} in the same push as the errors")),
     };
     let count = plural(count, "warning", "warnings");
-    format!("\n    {passed}{count}: call warnings with this build id, {then}")
+    format!("\n    {passed}{count}: call warnings with this job, {then}")
 }
 
 /// The most errors of an answer of the tool `errors`, and the most warnings of one of the tool `warnings`.

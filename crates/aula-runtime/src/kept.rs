@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::isolates::ISOLATE_MEMORY;
 use crate::nodes::{NO_WORK, Queue};
 use crate::times::Times;
 use crate::types::client::Open;
@@ -36,7 +35,7 @@ impl Kept {
             models: Models::default(),
             times: Mutex::default(),
             open: Open::default(),
-            queue: Arc::new(Queue::new(cores.max(1) as usize, max_memory, NO_WORK, ISOLATE_MEMORY)),
+            queue: Arc::new(Queue::new(cores.max(1) as usize, max_memory, NO_WORK)),
             last_run: AtomicU64::new(0),
         }
     }

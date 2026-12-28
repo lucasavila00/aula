@@ -1,21 +1,21 @@
 //! The Downloads tab of a project: the MP4 files that people asked for, and the download of a file.
 
 use aula_cloud_contract::{
-    DOWNLOAD, DOWNLOADS, DownloadAction, DownloadLinkPath, DownloadPath, DownloadRow,
-    DownloadsProps, DownloadsQuery, ProjectPath, ShowDownloads,
+    DOWNLOAD, DOWNLOADS, DownloadLinkPath, DownloadPath, DownloadRow, DownloadsProps,
+    DownloadsQuery, ProjectPath, ShowDownloads,
 };
 use aula_cloud_store::activity::{Actor, platform};
-use aula_cloud_store::exports::ExportId;
+use aula_cloud_store::exports;
 use aula_cloud_store::iso;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
-use aula_inertia::{Reply, Request, failure, page_at, redirect};
+use aula_inertia::{Reply, Request, failure, page_at};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use super::WebApp;
-use super::actions::page_of;
 use super::view::{View, missing, page_head, path_of, relative_time};
 use crate::answer::{Failure, text};
 use crate::exports::Export;
@@ -32,17 +32,17 @@ const ENDED: &str = "This link is no longer valid. Ask for a new one in the chat
 const NOT_VALID: &str = "This link is not valid. Ask for a new one in the chat.";
 
 /// The link of an MP4 file.
-pub fn file_href(project: &Project, id: &ExportId) -> String {
+pub fn file_href(project: &Project, job: JobId) -> String {
     DOWNLOAD.href(&DownloadPath {
         org: project.org.to_string(),
         address: project.address.to_string(),
-        file: id.as_str().to_owned(),
+        file: job.key(),
     })
 }
 
-/// The link of the tab Downloads of a project, with only the file `file`.
-pub fn download_href(project: &Project, file: &str) -> String {
-    DOWNLOADS.href(&path_of(project), &DownloadsQuery { video: None, file: Some(file.to_owned()) })
+/// The link of the tab Downloads of a project, with only the file of the job `job`.
+pub fn download_href(project: &Project, job: JobId) -> String {
+    DOWNLOADS.href(&path_of(project), &DownloadsQuery { video: None, file: Some(job.key()) })
 }
 
 pub async fn downloads(
@@ -92,9 +92,9 @@ async fn downloads_page(
 async fn row(server: &Server, project: &Project, export: &Export) -> Result<DownloadRow, Failure> {
     let options = &export.options;
     Ok(DownloadRow {
-        id: export.id.as_str().to_owned(),
+        job: export.job.key(),
         video: export.video.clone(),
-        title: server.title_of(export).await?,
+        title: export.title.clone(),
         commit: export.commit.clone(),
         version: export.version.clone(),
         narrator: options.narrator.clone(),
@@ -104,8 +104,8 @@ async fn row(server: &Server, project: &Project, export: &Export) -> Result<Down
         options: options.text(),
         person: export.person.clone(),
         platform: platform(&export.platform),
-        asked_at: iso(export.asked_at),
-        time: relative_time(export.asked_at),
+        asked_at: iso(export.created_at),
+        time: relative_time(export.created_at),
         state: server.state_of(project, export).await?,
     })
 }
@@ -116,39 +116,6 @@ pub async fn show(_: WebApp, view: View, _: Request, body: ShowDownloads) -> Res
     let path = ProjectPath { org: view.org().org, address };
     let page = downloads_page(&view, &path, query.clone(), cursor.as_deref()).await?;
     Ok(page_at(&DOWNLOADS, &path, &query, &page))
-}
-
-/// The file `file` of the project.
-async fn found(view: &View, project: &Project, file: &str) -> Result<Export, Reply> {
-    let export = view.server.export_of(file).await?;
-    let export = export.filter(|export| export.project == project.id);
-    export.ok_or_else(|| missing("the project has no such file"))
-}
-
-pub async fn stop(
-    app: WebApp,
-    view: View,
-    _: Request,
-    body: DownloadAction,
-) -> Result<Reply, Reply> {
-    let project = view.project(&body.address).await?;
-    let back = page_of(&app, &body.back)?;
-    let export = found(&view, &project, &body.file).await?;
-    app.server.stop_export(&export, Actor::web(&view.member.person.id)).await?;
-    Ok(redirect(back))
-}
-
-pub async fn move_to_top(
-    app: WebApp,
-    view: View,
-    _: Request,
-    body: DownloadAction,
-) -> Result<Reply, Reply> {
-    let project = view.project(&body.address).await?;
-    let back = page_of(&app, &body.back)?;
-    let export = found(&view, &project, &body.file).await?;
-    app.server.move_export_to_top(&export).await?;
-    Ok(redirect(back))
 }
 
 /// The bytes of an MP4 file, for a person who is signed in. Each download gets a row in the activity.
@@ -164,7 +131,9 @@ pub async fn file(
 
 async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Result<Response, Reply> {
     let project = view.project(&path.address).await?;
-    let export = found(view, &project, &path.file).await?;
+    let export = view.server.export_of(JobId::of(path.file)).await?;
+    let export = export.filter(|export| export.project == project.id);
+    let export = export.ok_or_else(|| missing("the project has no such file"))?;
     if export.made.is_none() {
         return Err(missing("this file is not ready"));
     }
@@ -190,7 +159,7 @@ pub async fn file_of_link(
     let server = &app.server;
     let Some(org) = org else { return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)) };
     let export = match grants::download(server, &token)? {
-        Download::File(id) => match server.export_of(&id).await? {
+        Download::File(id) => match server.export_of(id).await? {
             Some(export) if server.is_in(&export.project, &org.id).await? => Some(export),
             Some(_) => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
             None => None,
@@ -213,7 +182,7 @@ async fn film(
     export: &Export,
 ) -> Result<Option<(Response, i64)>, Failure> {
     let Some((size, _)) = server.ready(export).await? else { return Ok(None) };
-    let (bucket, file) = (&server.store.bucket, export.id.file());
+    let (bucket, file) = (&server.store.bucket, exports::file(export.job));
     let mut answer = ranged(bucket, headers, &file, &file, size.try_into()?).await?;
     let name = format!("attachment; filename=\"{}.mp4\"", export.video);
     put(

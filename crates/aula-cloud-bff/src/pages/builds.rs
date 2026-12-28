@@ -7,7 +7,6 @@ use aula_cloud_contract::{
     ListedBuild, NewestBuild, OrgPath, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath,
     QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
-use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{Build, newest};
 use aula_contract::Finding;
@@ -15,7 +14,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{draft_of, level_of, retryable};
+use super::drafts::{draft_of, level_of, retry_job};
 use super::view::{View, info, milliseconds_of, missing, page_head, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
@@ -124,8 +123,8 @@ pub async fn build(
 /// The project and the build at `path`, for a person who can open its page.
 pub async fn at(view: &View, path: &BuildPath) -> Result<(Project, Build), Reply> {
     let project = view.project(&path.address).await?;
-    let build =
-        view.server.store.build(&JobId::of_build(&project.id, &path.commit, path.n)).await?;
+    let builds = view.server.store.builds_of(&project.id, &path.commit).await?;
+    let build = builds.into_iter().find(|build| build.n == path.n);
     Ok((project, build.ok_or_else(|| missing("not found"))?))
 }
 
@@ -184,7 +183,7 @@ pub async fn build_page(
     let (server, commit) = (&view.server, &path.commit);
     let (project, build) = at(view, path).await?;
     let all = server.store.builds_of(&project.id, commit).await?;
-    let result = server.result(&build).await?;
+    let result = server.result(build.result.as_deref()).await?;
     let passed = server.passed(Some(&build)).await?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
@@ -220,7 +219,7 @@ pub async fn build_page(
         warnings,
         new_sentences: build.new_sentences,
         new_characters: build.new_characters,
-        retryable: retryable(&project, &all, false),
+        retry_job: retry_job(&project, &all),
         build: BuildDetail {
             build: row,
             errors,

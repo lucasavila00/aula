@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jobs (kind, project, makes, asked_by, platform, state, created_at, queued_at, moved_at, stalled, by_queue, retry_of)\n               SELECT kind, project, makes, asked_by, platform, 'queued', now(), now(), now(), $2, TRUE, id\n               FROM jobs WHERE id = $1 RETURNING id AS \"id: JobId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: JobId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f051704beb9f1659dbb6696c234a96a5c7420076d0a2d5f2dd026f31fb4660f5"
+}

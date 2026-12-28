@@ -6,6 +6,7 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::Failure;
+use crate::jobs::{Job, JobId};
 use crate::orgs::OrgId;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
@@ -117,12 +118,12 @@ pub enum Action {
     DraftPublished(Draft),
     /// A draft that nobody publishes.
     DraftClosed(Draft),
-    /// The next build of a commit.
-    BuildRetried(Draft),
-    /// A build that a person stopped.
-    BuildStopped(Draft),
-    /// A build that is now the first of the queue.
-    BuildMovedToTop(Draft),
+    /// A job whose work a new job does again.
+    JobRetried(OnJob),
+    /// A job that a person stopped.
+    JobStopped(OnJob),
+    /// A job that is now the first of the queue.
+    JobMovedToTop(OnJob),
     /// A person wants the MP4 file of a video.
     ExportRequested(OnExport),
     /// A person downloads the MP4 file.
@@ -167,7 +168,7 @@ pub struct Draft {
     pub project: String,
     /// The name of the project.
     pub project_name: String,
-    /// `main` for an action on a build of `main`.
+    /// Its branch.
     pub branch: String,
     /// The name of the draft.
     pub draft_name: String,
@@ -205,8 +206,22 @@ pub struct OnExport {
     pub version: String,
     /// The options, for a person.
     pub options: String,
-    /// The id of the file.
-    pub export: String,
+    /// The job that makes the file, or made it.
+    pub job: JobId,
+}
+
+/// The job of an action. Its fields are fields of the variant, with the same rule.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnJob {
+    /// The id of the project.
+    pub project: String,
+    /// The name of the project.
+    pub project_name: String,
+    /// The number of the job.
+    pub job: JobId,
+    /// What the job makes.
+    pub title: String,
 }
 
 /// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
@@ -247,6 +262,20 @@ impl Draft {
         )
         .fetch_one(database)
         .await
+    }
+}
+
+impl OnJob {
+    /// The job `job`, with the name that its project has now.
+    pub(crate) async fn of(database: impl PgExecutor<'_>, job: &Job) -> Result<Self> {
+        let project = job.project.key();
+        let name = sqlx::query_scalar!("SELECT name FROM projects WHERE id = $1", project);
+        Ok(Self {
+            project: project.to_owned(),
+            project_name: name.fetch_one(database).await?,
+            job: job.id,
+            title: job.title.clone(),
+        })
     }
 }
 

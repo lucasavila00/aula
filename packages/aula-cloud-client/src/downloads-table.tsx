@@ -33,19 +33,17 @@ const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "waits" ||
 function FileMenu({
   capabilities,
   org,
-  address,
-  row: { id, title, state },
+  row: { job, title, state },
   back,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
-  readonly address: string;
   readonly row: DownloadRow;
   readonly back: string;
 }) {
-  const move = useAction(capabilities, "/{org}/actions/download/move-to-top", { org });
-  const stop = useAction(capabilities, "/{org}/actions/download/stop", { org });
-  const body = { address, file: id, back };
+  const move = useAction(capabilities, "/{org}/actions/job/move-to-top", { org });
+  const stop = useAction(capabilities, "/{org}/actions/job/stop", { org });
+  const body = { job, back };
   return (
     <ActionsMenu
       name={`the file of ${title}`}
@@ -81,7 +79,7 @@ function FileState({
         {stateText(state)}
         {isWaiting(row) && (
           <span className="-my-1.5">
-            <FileMenu capabilities={capabilities} org={org} address={address} row={row} back={back} />
+            <FileMenu capabilities={capabilities} org={org} row={row} back={back} />
           </span>
         )}
       </span>
@@ -243,7 +241,7 @@ export function DownloadsList({
             <Table.Body>
               {downloads.items.map((row) => (
                 <FileRow
-                  key={row.id}
+                  key={row.job}
                   capabilities={capabilities}
                   org={org}
                   address={address}

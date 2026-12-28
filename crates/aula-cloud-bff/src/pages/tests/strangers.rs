@@ -1096,19 +1096,20 @@ impl Finance {
             }
         }
         let of_build = install.keeps(SITES, &site).await;
-        let from = JobId::of_build(&ProjectId::of(self.project.clone()), &self.main, 1);
-        let build = JobId::of_build(&id, &self.main, 1);
         sqlx::query(
-            r#"WITH new AS (
-                 INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
-                 SELECT $1, kind, $2, asked_by, platform, state, created_at, ended_at FROM jobs WHERE id = $3
+            r#"WITH old AS (
+                 SELECT * FROM builds JOIN jobs ON id = job WHERE project = $2 AND "commit" = $3
+               ), new AS (
+                 INSERT INTO jobs (kind, project, makes, asked_by, platform, state, result, created_at, ended_at)
+                 SELECT kind, $1, $1 || '@' || "commit", asked_by, platform, state, result, created_at, ended_at FROM old
+                 RETURNING id
                )
-               INSERT INTO builds (job, branch, "commit", subject, n, site, result)
-               SELECT $1, branch, "commit", subject, n, $4, result FROM builds WHERE job = $3"#,
+               INSERT INTO builds (job, branch, "commit", subject, n, site)
+               SELECT new.id, branch, "commit", subject, n, $4 FROM old, new"#,
         )
-        .bind(&build)
         .bind(id.key())
-        .bind(&from)
+        .bind(self.project.as_str())
+        .bind(&self.main)
         .bind(&of_build)
         .execute(&install.server.store.database)
         .await

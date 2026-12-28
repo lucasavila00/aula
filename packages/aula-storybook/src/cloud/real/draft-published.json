@@ -37,6 +37,7 @@
   "state": "published",
   "version": 1,
   "check": {
+    "job": 1240,
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
     "n": 1,
     "state": "passed",
@@ -44,7 +45,6 @@
     "errors": []
   },
   "builds": [],
-  "retryable": false,
   "commits": [],
   "commitCount": 8,
   "name": "A first video: what aula-cloud is for",

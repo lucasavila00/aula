@@ -110,7 +110,7 @@ impl GitBuild {
                     Ok(Followed { waits: Some(why), .. }) => {
                         format!("aula-cloud error: {of} waits: {why}")
                     }
-                    Ok(Followed { started: true, .. }) => {
+                    Ok(Followed { started: Some(_), .. } | Followed { written: true, .. }) => {
                         format!("aula-cloud repaired {of}: it has its build")
                     }
                     Ok(_) => format!("aula-cloud repaired {of}: its rows are those of git"),

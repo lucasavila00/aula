@@ -48,8 +48,8 @@ pub struct Examples<'a> {
     pub org: &'a str,
     pub address: &'a str,
     pub link_id: &'a str,
-    /// The id of an MP4 file.
-    pub film: &'a str,
+    /// The job of an MP4 file.
+    pub film: i64,
 }
 
 impl Examples<'_> {
@@ -155,14 +155,12 @@ impl Examples<'_> {
             Name::SHOW_NARRATION_URLS => action!(SHOW_NARRATION_URLS),
             Name::SHOW_PROJECTS => action!(SHOW_PROJECTS),
             Name::SET_LEVEL => action!(SET_LEVEL),
-            Name::RETRY_BUILD => action!(RETRY_BUILD),
-            Name::STOP_BUILD => action!(STOP_BUILD),
-            Name::RESTART_BUILD => action!(RESTART_BUILD),
-            Name::MOVE_BUILD_TO_TOP => action!(MOVE_BUILD_TO_TOP),
+            Name::RETRY_JOB => action!(RETRY_JOB),
+            Name::STOP_JOB => action!(STOP_JOB),
+            Name::RESTART_JOB => action!(RESTART_JOB),
+            Name::MOVE_JOB_TO_TOP => action!(MOVE_JOB_TO_TOP),
             Name::SHOW_ISSUES => action!(SHOW_ISSUES),
             Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
-            Name::STOP_DOWNLOAD => action!(STOP_DOWNLOAD),
-            Name::MOVE_DOWNLOAD_TO_TOP => action!(MOVE_DOWNLOAD_TO_TOP),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
             Name::SIGN_OUT => action_of_app!(SIGN_OUT),
@@ -176,7 +174,7 @@ impl Examples<'_> {
                 )
             }
             Name::DOWNLOAD => {
-                endpoint!(DOWNLOAD, DownloadPath { org, address, file: self.film.to_owned() })
+                endpoint!(DOWNLOAD, DownloadPath { org, address, file: self.film })
             }
             Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { org, token }),
             Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { org, address, commit, n: 1 }),
@@ -323,13 +321,8 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
-    let examples = Examples {
-        finance: &finance,
-        org: "acme",
-        address: "finance",
-        link_id: &link_id,
-        film: &film,
-    };
+    let examples =
+        Examples { finance: &finance, org: "acme", address: "finance", link_id: &link_id, film };
     for (visibility, public) in [("public-listed", true), ("private", false)] {
         finance.set(visibility).await;
         for route in ROUTES {
@@ -380,13 +373,8 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     let film = finance.film().await;
     finance.set("public-unlisted").await;
     let link_id = finance.link_id("bonds").await;
-    let examples = Examples {
-        finance: &finance,
-        org: "acme",
-        address: "finance",
-        link_id: &link_id,
-        film: &film,
-    };
+    let examples =
+        Examples { finance: &finance, org: "acme", address: "finance", link_id: &link_id, film };
     let asks = async |path: &str, asked: &[(&str, &str)]| {
         let mut request = Request::builder().uri(path).header(header::HOST, "app.test");
         for (name, value) in asked {
@@ -490,14 +478,14 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
         org: "acme",
         address: "finance",
         link_id: &link_id,
-        film: "none",
+        film: 7000,
     };
     let main = Examples {
         finance: &finance,
         org: "acme",
         address: "money",
         link_id: &link_id,
-        film: "none",
+        film: 7000,
     };
     let mut pages = 0;
     for (visibility, public) in [("public-listed", true), ("public-unlisted", false)] {
@@ -536,7 +524,7 @@ async fn a_link_is_of_one_row() {
         org: "acme",
         address: "finance",
         link_id: "none",
-        film: "none",
+        film: 7000,
     };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);

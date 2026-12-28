@@ -8,10 +8,9 @@
 use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
-    ASK_SPEECH, AnotherContract, AskSpeech, BuildHead, CONTRACT, Call, CloseDraft, CommitId, EMAIL,
-    NoBuild, PERSON, Publish, READ_FILE, ReadFile, SpeechRefusal,
+    ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, CommitId, EMAIL, PERSON,
+    Publish, READ_FILE, ReadFile, SpeechRefusal,
 };
-use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::ProjectId;
 use aula_diagnostic::causes;
 use axum::body::Body;
@@ -131,23 +130,6 @@ impl GitBuild {
             draft: draft.to_owned(),
             commit,
             person: person.id.key().to_owned(),
-        })
-        .await
-    }
-
-    /// Starts the first build of the commit `commit`, which has none, when it is the head of a branch. `false`: another
-    /// call did it.
-    pub async fn build_head(
-        &self,
-        project: &ProjectId,
-        commit: &str,
-        by: Actor<'_>,
-    ) -> Result<Result<bool, NoBuild>, Failure> {
-        self.call(BuildHead {
-            repository: project.repository().clone(),
-            commit: commit.to_owned(),
-            person: by.person.key().to_owned(),
-            platform: by.platform,
         })
         .await
     }

@@ -1,8 +1,11 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
 use aula_cloud_contract::{ActivityRow, PageAfter, Right, Visibility};
-use aula_cloud_store::activity::{Action, Draft, OnExport, OnNarrationUrl, OnVideo, platform};
+use aula_cloud_store::activity::{
+    Action, Draft, OnExport, OnJob, OnNarrationUrl, OnVideo, platform,
+};
 use aula_cloud_store::iso;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
 use sqlx::Result;
 use sqlx::types::Json;
@@ -10,7 +13,6 @@ use sqlx::types::Json;
 use crate::answer::Failure;
 use crate::exports::size_text;
 use crate::levels::Member;
-use crate::pages::downloads::download_href;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
 use crate::paging::{Asked, asked, page_after};
@@ -26,8 +28,8 @@ enum Target<'a> {
     Draft(&'a str),
     /// The id of a published video.
     Video(&'a str),
-    /// The id of an MP4 file.
-    Export(&'a str),
+    /// A job.
+    Job(JobId),
 }
 
 /// The id of the project of the action, and what the action names there. `None`: the action is of no project.
@@ -38,27 +40,18 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         | Action::ProjectAddressChanged { project, .. }
         | Action::ProjectArchived { project, .. }
         | Action::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
-        Action::BuildRetried(Draft { project, branch, .. })
-        | Action::BuildStopped(Draft { project, branch, .. })
-        | Action::BuildMovedToTop(Draft { project, branch, .. })
-            if branch == "main" =>
-        {
-            (project, Target::Project)
-        }
-        Action::ExportRequested(OnExport { project, export, .. })
-        | Action::ExportDownloaded { on: OnExport { project, export, .. }, .. } => {
-            (project, Target::Export(export))
+        Action::JobRetried(OnJob { project, job, .. })
+        | Action::JobStopped(OnJob { project, job, .. })
+        | Action::JobMovedToTop(OnJob { project, job, .. })
+        | Action::ExportRequested(OnExport { project, job, .. })
+        | Action::ExportDownloaded { on: OnExport { project, job, .. }, .. } => {
+            (project, Target::Job(*job))
         }
         Action::DraftRenamed { project, branch, .. }
         | Action::DraftCreated(Draft { project, branch, .. })
         | Action::DraftPushed(Draft { project, branch, .. })
         | Action::DraftPublished(Draft { project, branch, .. })
-        | Action::DraftClosed(Draft { project, branch, .. })
-        | Action::BuildRetried(Draft { project, branch, .. })
-        | Action::BuildStopped(Draft { project, branch, .. })
-        | Action::BuildMovedToTop(Draft { project, branch, .. }) => {
-            (project, Target::Draft(branch))
-        }
+        | Action::DraftClosed(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
         Action::ThreadStarted(on)
         | Action::ThreadClosed(on)
         | Action::ThreadReopened(on)
@@ -96,20 +89,9 @@ fn text(action: &Action) -> String {
         }
         Action::DraftPublished(draft) => format!("published {}", text_of(draft)),
         Action::DraftClosed(draft) => format!("closed {}", text_of(draft)),
-        Action::BuildRetried(Draft { branch, project_name, .. }) if branch == "main" => {
-            format!("retried a build of {project_name}")
-        }
-        Action::BuildRetried(draft) => format!("retried a build of {}", text_of(draft)),
-        Action::BuildStopped(Draft { branch, project_name, .. }) if branch == "main" => {
-            format!("stopped a build of {project_name}")
-        }
-        Action::BuildStopped(draft) => format!("stopped a build of {}", text_of(draft)),
-        Action::BuildMovedToTop(Draft { branch, project_name, .. }) if branch == "main" => {
-            format!("moved a build of {project_name} to the top of the queue")
-        }
-        Action::BuildMovedToTop(draft) => {
-            format!("moved a build of {} to the top of the queue", text_of(draft))
-        }
+        Action::JobRetried(on) => format!("retried {}", job_text(on)),
+        Action::JobStopped(on) => format!("stopped {}", job_text(on)),
+        Action::JobMovedToTop(on) => format!("moved {} to the top of the queue", job_text(on)),
         Action::ThreadStarted(on) => format!("commented on {}", text_of(&on.draft)),
         Action::ThreadClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
         Action::ThreadReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
@@ -141,6 +123,11 @@ fn text(action: &Action) -> String {
 /// A draft in the text of an action.
 fn text_of(draft: &Draft) -> String {
     format!("the draft {} in {}", draft.draft_name, draft.project_name)
+}
+
+/// A job in the text of an action.
+fn job_text(OnJob { project_name, job, title, .. }: &OnJob) -> String {
+    format!("job {job} in {project_name} ({title})")
 }
 
 /// An MP4 file in the text of an action.
@@ -235,8 +222,8 @@ impl Server {
     /// The text of an action. That of a request for an MP4 file says how the work ended, when it ended.
     async fn text_of(&self, action: &Action) -> Result<String, Failure> {
         let text = text(action);
-        let Action::ExportRequested(OnExport { export, .. }) = action else { return Ok(text) };
-        let Some(export) = self.export_of(export).await? else { return Ok(text) };
+        let Action::ExportRequested(OnExport { job, .. }) = action else { return Ok(text) };
+        let Some(export) = self.export_of(*job).await? else { return Ok(text) };
         let took = export.started_at.zip(export.ended_at);
         let took = took.map(|(start, end)| duration_text((end - start).num_seconds()));
         Ok(match (export.made, export.failure(), took) {
@@ -261,7 +248,11 @@ impl Server {
         let video = match target {
             Target::Project => return Ok(Some(project_href(project))),
             Target::Draft(branch) => return Ok(Some(draft_href(project, branch))),
-            Target::Export(id) => return Ok(Some(download_href(project, id))),
+            Target::Job(id) => {
+                let job = self.store.job(id).await?;
+                let job = job.ok_or_else(|| format!("there is no job {id}"))?;
+                return Ok(Some(self.job_href(project, &job).await?));
+            }
             Target::Video(video) => video,
         };
         // A later version can remove the video.

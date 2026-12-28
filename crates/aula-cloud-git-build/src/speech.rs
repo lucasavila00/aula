@@ -78,7 +78,7 @@ impl Asker {
     /// Its name in the line of `Turns`.
     fn name(&self) -> String {
         match self {
-            Self::Build(id) => format!("build {}", id.key()),
+            Self::Build(id) => format!("job {id}"),
             Self::NarrationUrl(id) => format!("narration URL {id}"),
         }
     }

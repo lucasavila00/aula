@@ -91,7 +91,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
 
     // A build does not pay for the sentence of the URL.
     let commit = install.push().await;
-    let (state, error) = install.ended(&install.build(&commit, 1).await).await;
+    let (state, error) = install.ended(install.build(&commit, 1).await).await;
     assert_eq!(state, "Passed", "{error}");
     assert_eq!(install.paid(), OTHERS.map(support::asked));
     let page = install.props(&format!("/acme/projects/finance/builds/{commit}/1")).await;
@@ -139,7 +139,7 @@ async fn two_builds_share_the_places_at_the_speech_server() {
     *chapter = chapter.replace("square", "circle").replace("m.Square", "m.Circle");
     let (_, circle) = push_draft(&install, "finance", "circle", None).await;
     let builds = [square, circle];
-    for build in &builds {
+    for build in builds {
         support::until(support::BUILT, "the speech of the two builds", async || {
             install.log(build).await.contains("speaking 3 sentences")
         })
@@ -150,7 +150,7 @@ async fn two_builds_share_the_places_at_the_speech_server() {
     let first = install.paid();
     assert_eq!(first.len(), 1);
     answers.send_replace(None);
-    for build in &builds {
+    for build in builds {
         assert_eq!(install.ended(build).await, ("Passed".to_owned(), String::new()));
     }
     // They have the title in common.

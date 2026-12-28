@@ -12,7 +12,6 @@ use aula_inertia::{Reply, Request};
 use super::WebApp;
 use super::builds::listed;
 use super::changes::base_of_version;
-use super::drafts::retryable;
 use super::view::{View, info, missing, page_head, path_of, project_href, version_of};
 use crate::server::Server;
 
@@ -98,7 +97,6 @@ pub async fn version(
     let squashed =
         app.server.git.call(VersionCommits { repository, commit: version.commit.clone() }).await?;
     let (commits, _) = view.squashed_commits(&project, &versions, &squashed).await?;
-    let is_newest = versions.first().is_some_and(|newest| newest.number == version.number);
     let listed = builds.iter().map(|build| listed(&project, build));
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project)),
@@ -107,7 +105,6 @@ pub async fn version(
         commits,
         commit_count: squashed.len(),
         builds: listed.collect(),
-        retryable: retryable(&project, &builds, is_newest),
         version: version_of(version),
         draft_name: app.server.store.branch_name(&project.id, &version.draft).await?,
         current: videos,

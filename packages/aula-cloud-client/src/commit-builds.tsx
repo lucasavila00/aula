@@ -82,60 +82,45 @@ function Attempt({
 export function CommitBuilds({
   capabilities,
   org,
-  address,
-  commit,
   builds,
-  retryable,
+  retryJob,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability | ClipboardCapability>;
   readonly org: string;
-  readonly address: string;
-  readonly commit: string;
   /** The newest first. */
   readonly builds: readonly CommitBuild[];
-  readonly retryable: boolean;
+  readonly retryJob: number | null | undefined;
 }) {
   const { url } = usePage();
   const newest = builds[0];
-  // An old commit with no build cannot get one.
-  if (newest == null && !retryable) return null;
+  if (newest == null) return null;
   return (
     <RowsPart
       title="Builds"
       count={builds.length > 1 ? plural(builds.length, "attempt", "attempts") : null}
       action={
-        !retryable ? null : (
+        retryJob == null ? null : (
           <span className="flex items-center gap-1">
-            {newest?.state === "failed" && (
+            {newest.state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={buildPrompt(newest, newest.errors)} place="card" />
             )}
-            <RetryButton
-              capabilities={capabilities}
-              org={org}
-              address={address}
-              commit={commit}
-              back={url}
-              size="sm"
-              quiet
-            />
+            <RetryButton capabilities={capabilities} org={org} job={retryJob} back={url} size="sm" quiet />
           </span>
         )
       }
     >
-      {newest != null && (
-        <Table layout="fixed" aria-label="Builds">
-          <colgroup>
-            <col className="w-[136px] upto640:w-[44px]" />
-            <col />
-            <col className="w-[32%] upto640:hidden" />
-          </colgroup>
-          <Table.Body>
-            {builds.map((build) => (
-              <Attempt key={build.id} capabilities={capabilities} build={build} />
-            ))}
-          </Table.Body>
-        </Table>
-      )}
+      <Table layout="fixed" aria-label="Builds">
+        <colgroup>
+          <col className="w-[136px] upto640:w-[44px]" />
+          <col />
+          <col className="w-[32%] upto640:hidden" />
+        </colgroup>
+        <Table.Body>
+          {builds.map((build) => (
+            <Attempt key={build.job} capabilities={capabilities} build={build} />
+          ))}
+        </Table.Body>
+      </Table>
     </RowsPart>
   );
 }

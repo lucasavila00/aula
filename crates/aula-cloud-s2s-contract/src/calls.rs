@@ -1,6 +1,6 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use aula_cloud_contract::{CodeChanges, CommitId, Platform, Squashed};
+use aula_cloud_contract::{CodeChanges, CommitId, Squashed};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -44,7 +44,6 @@ calls! {
     ChangesOf: "/changes" => CodeChanges,
     Publish: "/publish" => Result<(), String>,
     CloseDraft: "/close-draft" => Result<(), String>,
-    BuildHead: "/build-head" => Result<bool, NoBuild>,
 }
 
 /// Makes the repository of a new project, with no commit. A repository that is there does not change.
@@ -165,38 +164,6 @@ pub struct CloseDraft {
     pub commit: CommitId,
     /// The id of the person.
     pub person: String,
-}
-
-/// Starts the first build of a commit that has none. Only the head of a branch gets one. The answer says whether this
-/// call did it: another one can do it at the same time.
-#[derive(Serialize, Deserialize, TS)]
-pub struct BuildHead {
-    /// The repository.
-    pub repository: RepositoryId,
-    /// The commit, a text from outside.
-    pub commit: String,
-    /// The id of the person who retries: the build counts for the hour of the person.
-    pub person: String,
-    /// Who did it: the person, or their agent.
-    pub platform: Platform,
-}
-
-/// Why a commit gets no new build.
-#[derive(Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum NoBuild {
-    /// The caller read an old list of the builds.
-    Old(String),
-    /// The commit is of `main`, and a version waits for its rows: for the build of its draft, or for its publisher.
-    Draft(String),
-}
-
-impl NoBuild {
-    /// The text for the agent.
-    pub fn why(self) -> String {
-        let (Self::Old(why) | Self::Draft(why)) = self;
-        why
-    }
 }
 
 /// The path of the call `ReadFile`.

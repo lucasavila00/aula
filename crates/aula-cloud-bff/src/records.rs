@@ -57,7 +57,7 @@ impl Server {
         cursor: Option<&str>,
     ) -> Result<std::result::Result<PageAfter<Build>, String>, Failure> {
         let project = project.map(ProjectId::key);
-        let after = match asked::<String>(cursor) {
+        let after = match asked::<i64>(cursor) {
             Ok(Asked::First) => None,
             Ok(Asked::After(build)) => Some(build),
             // The build that is right before that page. `None`: it is the first page.
@@ -68,8 +68,8 @@ impl Server {
                            AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
                          AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job
                            WHERE its.project = jobs.project AND other."commit" = builds."commit")
-                         AND (created_at, id) > (SELECT created_at, id FROM jobs WHERE id = $2)
-                       ORDER BY created_at, id LIMIT 1 OFFSET $3"#,
+                         AND id > $2
+                       ORDER BY id LIMIT 1 OFFSET $3"#,
                     project,
                     build,
                     i64::try_from(BUILDS_OF_PAGE)?,
@@ -86,9 +86,8 @@ impl Server {
                    AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
                  AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job
                    WHERE its.project = jobs.project AND other."commit" = builds."commit")
-                 AND ($2::TEXT IS NULL
-                   OR (created_at, id) < (SELECT created_at, id FROM jobs WHERE id = $2))
-               ORDER BY created_at DESC, id DESC LIMIT $3"#,
+                 AND ($2::BIGINT IS NULL OR id < $2)
+               ORDER BY id DESC LIMIT $3"#,
             project,
             after,
             i64::try_from(BUILDS_OF_PAGE + 1)?,
@@ -96,7 +95,7 @@ impl Server {
         )
         .fetch_all(&self.store.database)
         .await?;
-        let key = |build: &Build| build.id.key().to_owned();
+        let key = |build: &Build| build.id.key();
         Ok(Ok(page_after(items, BUILDS_OF_PAGE, after.as_ref(), key)))
     }
 

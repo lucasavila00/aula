@@ -3,7 +3,7 @@
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::new_build::{Cause, Order, start};
+use aula_cloud_store::jobs::{BuildWork, JobId, JobKind, ask};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{self, DraftRow};
@@ -16,8 +16,6 @@ use crate::{ARCHIVED, GitBuild};
 pub enum By<'a> {
     /// The person pushed the draft now: the head is of them, and the build of their agent.
     Push(&'a PersonId),
-    /// The actor retries a head that has no build.
-    Retry(Actor<'a>),
     /// The person closed the draft: there is no build.
     Close(&'a PersonId),
     /// Only git knows it: a new head is of the person who has the email that git has, and the build of the person of
@@ -155,7 +153,7 @@ impl GitBuild {
     }
 
     /// Starts the build of the head of a draft, when the head has none. `subject` is the first line of the message of the
-    /// head. `new`: the draft had no row. It gives whether it did it, or why the head waits, and does not wait for the
+    /// head. `new`: the draft had no row. It gives the job that it made, or why the head waits, and does not wait for the
     /// build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
@@ -164,37 +162,44 @@ impl GitBuild {
         subject: &str,
         new: bool,
         by: By<'_>,
-    ) -> Result<Result<bool, String>, Failure> {
+    ) -> Result<Result<Option<JobId>, String>, Failure> {
         if !self.store.builds_of(&project.id, draft.head.as_str()).await?.is_empty() {
-            return Ok(Ok(false));
+            return Ok(Ok(None));
         }
-        let pushed = if new { Cause::Created } else { Cause::Moved };
         let of_git;
-        let (by, cause) = match by {
-            By::Push(person) => (Actor::agent(person), pushed),
-            By::Retry(actor) => (actor, Cause::Retried),
-            By::Close(_) => return Ok(Ok(false)),
-            By::Git if draft.closed.is_some() => return Ok(Ok(false)),
+        let by = match by {
+            By::Push(person) => Actor::agent(person),
+            By::Close(_) => return Ok(Ok(None)),
+            By::Git if draft.closed.is_some() => return Ok(Ok(None)),
             By::Git => {
                 let person = match &draft.pushed_by {
                     Some(email) => person_with(&self.store.database, &project.id, email).await?,
                     None => None,
                 };
                 let Some(person) = person else {
-                    let why = "nobody has the email of its person. A person can retry it";
+                    let why = "nobody has the email of its person: that person must sign in first";
                     return Ok(Err(why.to_owned()));
                 };
                 of_git = person;
-                (Actor::agent(&of_git), pushed)
+                Actor::agent(&of_git)
             }
         };
-        let order = Order {
-            project: project.id.clone(),
+        let build = JobKind::Build(BuildWork {
             branch: draft.branch.clone(),
             commit: draft.head.clone(),
-            n: 1,
-        };
+            subject: subject.to_owned(),
+        });
         let most = self.settings.limits.builds_per_person_per_hour;
-        Ok(Ok(start(&self.store, order, subject, by, cause, most).await?))
+        let mut change = self.store.database.begin().await?;
+        let asked = ask(&mut change, &self.store.bucket, project, &build, by, most).await?;
+        if !asked.new {
+            return Ok(Ok(None));
+        }
+        let of = Draft::of(&mut *change, &project.id, &draft.branch).await?;
+        let action = if new { Action::DraftCreated(of) } else { Action::DraftPushed(of) };
+        record(&mut change, by, &action).await?;
+        change.commit().await?;
+        asked.tell();
+        Ok(Ok(Some(asked.id)))
     }
 }

@@ -1,21 +1,10 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT project AS \"project: ProjectId\", branch, \"commit\" AS \"commit: CommitColumn\", n\n               FROM builds JOIN jobs ON jobs.id = job WHERE id = $1",
+  "query": "SELECT branch, \"commit\" AS \"commit: CommitColumn\", subject FROM builds WHERE job = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "project: ProjectId",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "jobs",
-            "name": "project"
-          }
-        }
-      },
-      {
-        "ordinal": 1,
         "name": "branch",
         "type_info": "Text",
         "origin": {
@@ -26,7 +15,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 1,
         "name": "commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -37,28 +26,27 @@
         }
       },
       {
-        "ordinal": 3,
-        "name": "n",
-        "type_info": "Int8",
+        "ordinal": 2,
+        "name": "subject",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "builds",
-            "name": "n"
+            "name": "subject"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Int8"
       ]
     },
     "nullable": [
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "db60f0be658e3fd10b1dd28ad8d4530fbf95c74b2f19ea9388e3315abe49c9c3"
+  "hash": "781bc08d21a09bc491c948c034178bd99353caa9e6dbc83db5b04cd9709cea89"
 }

@@ -119,10 +119,15 @@ CREATE INDEX activity_org ON activity (org, id);
 
 -- The queue of the git + build server, and each job that ended. The table of the kind of a job has the rest of it.
 CREATE TABLE jobs (
-  -- For a build: `<project id>@<commit>/<n>`. For an export: a UUID.
-  id TEXT PRIMARY KEY,
+  -- One series for all the kinds, the projects and the organizations. The database makes it.
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('build', 'export')),
   project TEXT NOT NULL REFERENCES projects (id),
+  -- What the job makes: two jobs with the same text make the same thing. For a build: `<project id>@<commit>`. For an export:
+  -- the hash of the project and of all that decides the bytes of the file.
+  makes TEXT NOT NULL,
+  -- The job whose work this one does again. NULL: it is a new request.
+  retry_of BIGINT REFERENCES jobs (id),
   asked_by TEXT NOT NULL REFERENCES people (id),
   -- As in `activity`.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
@@ -132,6 +137,10 @@ CREATE TABLE jobs (
   percent BIGINT CHECK (percent BETWEEN 0 AND 100),
   -- The first line of its first error.
   error TEXT,
+  -- The SHA-256 of its result file: the object `results/<result>`. NULL: the job did not end.
+  result TEXT,
+  -- How many warnings the result file has.
+  warnings BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL,
   queued_at TIMESTAMPTZ,
   -- The time when the job went to the top of the queue. NULL: its place is by queued_at.
@@ -149,6 +158,11 @@ CREATE TABLE jobs (
   log TEXT,
   CHECK ((state IN ('queued', 'running')) = (ended_at IS NULL))
 );
+-- Two jobs never make the same thing at the same time.
+CREATE UNIQUE INDEX jobs_makes ON jobs (makes) WHERE state IN ('queued', 'running');
+-- The newest job that makes a thing.
+CREATE INDEX jobs_makes_id ON jobs (makes, id);
+CREATE INDEX jobs_retry_of ON jobs (retry_of);
 CREATE INDEX jobs_project_created_at ON jobs (project, created_at);
 -- The list of the builds of all the projects.
 CREATE INDEX jobs_created_at ON jobs (created_at, id);
@@ -158,7 +172,7 @@ CREATE INDEX jobs_active ON jobs (state) WHERE state IN ('queued', 'running');
 
 -- The logs of the jobs: a row for each line. A row never changes.
 CREATE TABLE job_log (
-  job TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+  job BIGINT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
   -- The place of the line in the log of the job. The first is 1.
   n BIGINT NOT NULL,
   at TIMESTAMPTZ NOT NULL,
@@ -173,49 +187,41 @@ CREATE TABLE job_log (
 
 -- What only a build has. The row of its job has its project, its state and its times.
 CREATE TABLE builds (
-  -- The id has the project, the commit and `n`: two builds never have the same three.
-  job TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+  job BIGINT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
   branch TEXT NOT NULL,
   "commit" TEXT NOT NULL,
   -- The first line of the message of the commit.
   subject TEXT NOT NULL,
+  -- 1 for the first build of the commit, then one more for each other one.
   n BIGINT NOT NULL,
   -- The SHA-256 of its site file: the object `sites/<site>`. A build that passed has one, and no other build.
   site TEXT,
-  -- The SHA-256 of its result file: the object `results/<result>`. NULL: the build did not end.
-  result TEXT,
-  warnings BIGINT NOT NULL DEFAULT 0,
   -- The sentences that the speech server spoke for it, and their characters.
   new_sentences BIGINT NOT NULL DEFAULT 0,
-  new_characters BIGINT NOT NULL DEFAULT 0,
-  CHECK (site IS NULL OR result IS NOT NULL)
+  new_characters BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX builds_commit ON builds ("commit", n);
 CREATE INDEX builds_site ON builds (site);
 
--- One row for each MP4 file that the server makes. Equal requests have one row while it waits, runs or has its file. The row of its job has who asked, its project, its state and its times.
+-- What only an export has: the MP4 file of a video. The row of its job has its project, its state and its times.
 CREATE TABLE exports (
-  -- A UUID. The file is the object `exports/<id>.mp4`.
-  id TEXT PRIMARY KEY,
-  -- Its job. After a stop of the server, it is the job that does the work again.
-  job TEXT NOT NULL UNIQUE REFERENCES jobs (id),
+  -- The file is the object `exports/<job>.mp4`.
+  job BIGINT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
   -- The build that has the video: a build that passed. It gives the commit and the saved files.
-  build TEXT NOT NULL REFERENCES builds (job),
+  build BIGINT NOT NULL REFERENCES builds (job),
+  -- The id of the video, and its title in that build.
   video TEXT NOT NULL,
+  title TEXT NOT NULL,
   -- The id of the voice.
   narrator TEXT NOT NULL,
   height BIGINT NOT NULL CHECK (height IN (720, 1080)),
   fps BIGINT NOT NULL CHECK (fps IN (30, 60)),
   captions TEXT NOT NULL CHECK (captions IN ('track', 'picture', 'off')),
-  -- The hash of the project and of all that decides the bytes of the file. NULL: a newer row took its place.
-  content TEXT UNIQUE,
-  asked_at TIMESTAMPTZ NOT NULL,
   -- The bytes of the file, and the end of its time. NULL: the job did not make the file.
   size BIGINT,
   expires_at TIMESTAMPTZ,
   CHECK ((size IS NULL) = (expires_at IS NULL))
 );
-CREATE INDEX exports_asked_at ON exports (asked_at, id);
 
 -- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
 

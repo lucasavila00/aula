@@ -21,11 +21,6 @@ use crate::Store;
 use crate::jobs::JobId;
 use crate::projects::ProjectId;
 
-/// `<project>@<commit>/<n>`: what people and agents call the build `n` of a commit. `project` is a `Project::path`.
-pub fn build_name(project: &str, commit: &str, n: i64) -> String {
-    format!("{project}@{commit}/{n}")
-}
-
 /// A build: a row of `builds`, and that of its job.
 #[derive(Clone)]
 pub struct Build {
@@ -41,7 +36,7 @@ pub struct Build {
     pub subject: String,
     /// The number of the version that the commit is, for a build of `main`.
     pub version: Option<i64>,
-    /// 1 for the first build of the commit, then one more for each retry.
+    /// 1 for the first build of the commit, then one more for each other one.
     pub n: i64,
     /// Its state.
     pub state: BuildState,
@@ -76,11 +71,6 @@ pub struct Build {
 }
 
 impl Build {
-    /// What people and agents call the build of the project with the path `project`.
-    pub fn name(&self, project: &str) -> String {
-        build_name(project, &self.commit, self.n)
-    }
-
     /// Why it did not pass, in one line.
     pub fn why(&self) -> Option<String> {
         let stopped = self.stopped_by.as_ref().map(|person| format!("stopped by {person}"));
@@ -349,9 +339,7 @@ pub fn not_publishable(
                 plural(open_threads, "open comment", "open comments")
             ));
         }
-        ShownBuild::None => {
-            "the draft has no build: retry it, and publish the draft when its build passes"
-        }
+        ShownBuild::None => "the draft has no build: publish the draft when its build passes",
         ShownBuild::Active(_) => {
             "the build of the draft has not ended: publish the draft when its build passes"
         }
@@ -398,8 +386,8 @@ impl Store {
         .await
     }
 
-    /// The build with this id.
-    pub async fn build(&self, id: &JobId) -> Result<Option<Build>> {
+    /// The build of the job `id`.
+    pub async fn build(&self, id: JobId) -> Result<Option<Build>> {
         builds!("WHERE id = $1", id.key()).fetch_optional(&self.database).await
     }
 

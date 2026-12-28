@@ -9,7 +9,7 @@ import type { BuildRow } from "./generated/contract.ts";
 import { MoreMenu } from "./more-menu.tsx";
 
 interface ActiveBuild {
-  readonly build: Pick<BuildRow, "org" | "address" | "commit" | "n" | "place">;
+  readonly build: Pick<BuildRow, "org" | "job" | "place">;
   /** A build of an archived project does not restart. */
   readonly archived: boolean;
   /** The page after an action. */
@@ -42,13 +42,13 @@ export const stopWork = (pending: boolean, run: () => Promise<void>): Action => 
 /** What a person can do with the build. The first one of the queue is at the top already. */
 function useBuildActions(
   capabilities: Capabilities<CloudInertiaCapability>,
-  { build: { org, address, commit, n, place }, archived, back, afterRestart }: ActiveBuild,
+  { build: { org, job, place }, archived, back, afterRestart }: ActiveBuild,
 ): readonly Action[] {
-  const move = useAction(capabilities, "/{org}/actions/build/move-to-top", { org });
-  const restart = useAction(capabilities, "/{org}/actions/build/restart", { org });
-  const stop = useAction(capabilities, "/{org}/actions/build/stop", { org });
+  const move = useAction(capabilities, "/{org}/actions/job/move-to-top", { org });
+  const restart = useAction(capabilities, "/{org}/actions/job/restart", { org });
+  const stop = useAction(capabilities, "/{org}/actions/job/stop", { org });
   return [
-    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ address, commit, n, back }))] : []),
+    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ job, back }))] : []),
     ...(archived
       ? []
       : [
@@ -56,10 +56,10 @@ function useBuildActions(
             name: "Restart",
             Icon: ArrowClockwiseIcon,
             pending: restart.pending,
-            run: () => restart.submit({ address, commit, n, back: afterRestart }),
+            run: () => restart.submit({ job, back: afterRestart }),
           },
         ]),
-    stopWork(stop.pending, () => stop.submit({ address, commit, n, back })),
+    stopWork(stop.pending, () => stop.submit({ job, back })),
   ];
 }
 

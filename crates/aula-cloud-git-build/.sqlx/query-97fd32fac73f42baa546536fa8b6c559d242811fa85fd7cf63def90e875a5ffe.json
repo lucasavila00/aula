@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO builds (job, branch, \"commit\", subject, n, site)\n               VALUES ($1, 'main', $2, $3, 1, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97fd32fac73f42baa546536fa8b6c559d242811fa85fd7cf63def90e875a5ffe"
+}

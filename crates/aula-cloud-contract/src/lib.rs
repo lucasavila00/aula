@@ -12,8 +12,8 @@
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
 //! The crate also has seven answers of the MCP server: those to the cards of the videos in a chat, of the tools
-//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`BuildErrors`), `warnings`
-//! (`BuildWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
+//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`JobErrors`), `warnings`
+//! (`JobWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
 //! (`NarrationUrls`).
 //!
 //! # Change a page or an action
@@ -338,17 +338,6 @@ pub struct ShowDownloads {
     pub cursor: Option<String>,
 }
 
-/// Stops the work on an MP4 file, or puts a file that waits at the top of the queue. A file that is ready or failed stays as it
-/// is.
-#[derive(Deserialize, TS)]
-pub struct DownloadAction {
-    pub address: String,
-    /// The id of the file.
-    pub file: String,
-    /// The page to show again.
-    pub back: String,
-}
-
 /// Shows another page of the warnings of a build. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowWarnings {
@@ -406,33 +395,21 @@ pub enum Level {
     Admin,
 }
 
-/// Starts a new build of a commit. The commit can have no build when it is the head of a draft or of `main`.
+/// Stops a job that waits or runs, or puts a job that waits at the top of the queue. Each other job stays as it is.
 #[derive(Deserialize, TS)]
-pub struct RetryBuild {
-    pub address: String,
-    pub commit: String,
-    /// The page to show while the build runs. `null`: the page of the new build.
-    pub back: Option<String>,
-}
-
-/// Stops a build that waits or runs, or puts a build that waits at the top of the queue. Each other build stays as it
-/// is.
-#[derive(Deserialize, TS)]
-pub struct BuildAction {
-    pub address: String,
-    pub commit: String,
-    pub n: i64,
+pub struct JobAction {
+    /// The number of the job.
+    pub job: i64,
     /// The page to show again.
     pub back: String,
 }
 
-/// Stops a build that waits or runs, and starts a new build of its commit.
+/// Does the work of a job again, in a new job. Restart first stops the job.
 #[derive(Deserialize, TS)]
-pub struct RestartBuild {
-    pub address: String,
-    pub commit: String,
-    pub n: i64,
-    /// The page to show while the new build runs. `null`: the page of the new build.
+pub struct JobAgain {
+    /// The number of the job.
+    pub job: i64,
+    /// The page to show while the new job runs. `null`: the page of the new job.
     pub back: Option<String>,
 }
 
@@ -623,8 +600,8 @@ pub struct VideoQuery {
 pub struct DownloadsQuery {
     /// Only the files of this video, by its id.
     pub video: Option<String>,
-    /// Only the file with this id.
-    pub file: Option<String>,
+    /// Only the file of this job.
+    pub file: Option<i64>,
 }
 
 /// The path of an MP4 file of a project.
@@ -632,8 +609,8 @@ pub struct DownloadsQuery {
 pub struct DownloadPath {
     pub org: String,
     pub address: String,
-    /// The id of the file.
-    pub file: String,
+    /// The number of the job that made the file.
+    pub file: i64,
 }
 
 /// The changes of the files between two commits. The git + build server makes them, and a page shows them.
@@ -793,6 +770,8 @@ data! {
     /// over `buildsPerPersonPerHour` is refused. A build whose cause is the install (it did not start, its run
     /// stopped, or it passed its deadline) is stopped: retry it.
     pub struct Check {
+        /// The number of the job of the build.
+        pub job: i64,
         pub commit: String,
         pub n: i64,
         pub state: BuildState,
@@ -882,8 +861,8 @@ data! {
     }
     /// An MP4 file that a person asked for, or their agent.
     pub struct DownloadRow {
-        /// Its id: a UUID.
-        pub id: String,
+        /// The number of its job.
+        pub job: i64,
         /// The id of the video.
         pub video: String,
         /// The title of the video.
@@ -931,8 +910,8 @@ data! {
     pub struct BuildRow {
         /// The address of the organization.
         pub org: String,
-        /// `<organization>/<main address>@<commit>/<n>`.
-        pub id: String,
+        /// The number of its job.
+        pub job: i64,
         /// The main address of the project.
         pub address: String,
         /// The name of the project: what people read.
@@ -1025,10 +1004,10 @@ data! {
     }
     /// The `structuredContent` of the tool `warnings`.
     #[derive(JsonSchema)]
-    pub struct BuildWarnings {
-        /// The build id.
-        pub build: String,
-        /// The number of the warnings of the build for each video and rule, most first. The filters do
+    pub struct JobWarnings {
+        /// The number of the job.
+        pub job: i64,
+        /// The number of the warnings of the job for each video and rule, most first. The filters do
         /// not change it.
         pub summary: Vec<WarningCount>,
         /// The warnings that the filters keep.
@@ -1036,10 +1015,10 @@ data! {
     }
     /// The `structuredContent` of the tool `errors`.
     #[derive(JsonSchema)]
-    pub struct BuildErrors {
-        /// The build id.
-        pub build: String,
-        /// The step that ended the build: `npm ci`. The errors of the check are of `aula build`.
+    pub struct JobErrors {
+        /// The number of the job.
+        pub job: i64,
+        /// The step that ended the job: `npm ci`. The errors of the check are of `aula build`.
         pub step: Option<String>,
         pub errors: Page<Finding>,
     }
@@ -1581,9 +1560,6 @@ data! {
         pub errors: Vec<Finding>,
         /// All the builds of `commits`, retries included, newest first.
         pub builds: Vec<ListedBuild>,
-        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused, or the commit has
-        /// none.
-        pub retryable: bool,
         /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
         /// The number of all the commits that Publish squashes or squashed.
@@ -1647,9 +1623,9 @@ data! {
         pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
-        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused, or the commit has
-        /// none and is the head of a draft or of `main`.
-        pub retryable: bool,
+        /// The job that Retry does again: that of the newest build of the commit, when it failed, stopped or was refused. Null: the
+        /// page shows no Retry.
+        pub retry_job: Option<i64>,
     }
     /// The History tab: the versions of main, newest first.
     pub struct HistoryProps {
@@ -1695,9 +1671,6 @@ data! {
         pub commit_count: usize,
         /// All the builds of the commit of the version, retries included, newest first.
         pub builds: Vec<ListedBuild>,
-        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused, or the commit has
-        /// none and is the published one.
-        pub retryable: bool,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
         /// Null until the build passes.
@@ -1889,8 +1862,9 @@ data! {
         pub new_sentences: i64,
         /// The number of the characters of these sentences.
         pub new_characters: i64,
-        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused.
-        pub retryable: bool,
+        /// The job that Retry does again: that of the newest build of the commit, when it failed, stopped or was refused. Null: the
+        /// page shows no Retry.
+        pub retry_job: Option<i64>,
     }
     /// The page `/`: the organizations of the person.
     pub struct OrgsProps {
