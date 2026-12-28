@@ -18,7 +18,6 @@ test("the default voice is the default voice of the language", async () => {
       await resolvedVideo(
         AulaVideo({
           thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-          id: "no-voice",
           title: say`No voice`,
           music: false,
           chapters: [],
@@ -31,7 +30,6 @@ test("the default voice is the default voice of the language", async () => {
       await resolvedVideo(
         AulaVideo({
           thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-          id: "no-voice-pt",
           title: say`No voice`,
           music: false,
           chapters: [],
@@ -46,7 +44,6 @@ test("the default voice is the default voice of the language", async () => {
         await resolvedVideo(
           AulaVideo({
             thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-            id: "voice",
             title: say`Voice`,
             music: false,
             chapters: [],
@@ -68,7 +65,6 @@ test("a voice that is not in the list stays the recommendation of the video, for
   await using _opened = await videoRun(await pageEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "nope",
     title: say`Nope`,
     music: false,
     chapters: [],

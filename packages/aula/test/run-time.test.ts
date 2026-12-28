@@ -52,7 +52,6 @@ async function timings(
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "clocks",
       music: false,
       title: say`Clocks`,
       theme: m.mergeTheme(theme, { picture: { card } }),

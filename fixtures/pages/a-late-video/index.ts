@@ -1,8 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "a-late-video",
-  linkId: "yGG7Bof_inrdfttT-xwl9g",
   music: false,
   title: say`A Late Video Arrives Slowly`,
   storyboard: `A test fixture: a short narrated video with no music bed.`,

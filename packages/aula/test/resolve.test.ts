@@ -10,7 +10,6 @@ test("each input changes the resolved video", async () => {
   await using _run = await videoRun(await pageEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "v",
     title: say`V`,
     music: false,
     chapters: [],

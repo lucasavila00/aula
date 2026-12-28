@@ -1,6 +1,18 @@
 {
-  "entry": "./index.ts",
-  "theme": "./theme.ts",
   "language": "en",
+  "theme": "./theme.ts",
+  "title": "Aula videos",
+  "description": "How aula makes a narrated video from a request: the pipeline, the chapter module and the Rust engine.",
+  "playlists": [
+    {
+      "id": "aula-videos",
+      "title": "How aula works",
+      "videos": [
+        { "id": "from-request-to-video", "module": "./from-request-to-video/index.ts" },
+        { "id": "from-chapter-module-to-video", "module": "./from-chapter-module-to-video/index.ts" },
+        { "id": "inside-the-rust-engine", "module": "./inside-the-rust-engine/index.ts" }
+      ]
+    }
+  ],
   "warningsAreErrors": true
 }

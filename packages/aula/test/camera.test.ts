@@ -39,7 +39,6 @@ async function checked(...moves: ((s: m.Scene) => void)[]) {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "camera",
       music: false,
       title: say`Camera`,
       theme: { picture: { card: () => undefined }, rules: { seen } },

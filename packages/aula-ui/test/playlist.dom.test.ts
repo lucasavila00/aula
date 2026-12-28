@@ -81,22 +81,3 @@ test("headingLevel 3 draws the playlist title as an h3", () => {
   root.unmount();
   box.remove();
 });
-
-test("a host can hide the playlist headings", () => {
-  const box = document.createElement("div");
-  document.body.append(box);
-  const root = createRoot(box);
-  flushSync(() => {
-    root.render(
-      createElement(Playlists, {
-        playlists: PLAYLISTS,
-        strings: STRINGS,
-        showPlaylistTitles: false,
-      }),
-    );
-  });
-  expect(box.querySelector(".playlist-row h2")).toBeNull();
-  expect(box.querySelectorAll(".card")).toHaveLength(2);
-  root.unmount();
-  box.remove();
-});

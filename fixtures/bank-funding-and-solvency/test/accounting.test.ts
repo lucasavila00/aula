@@ -21,7 +21,6 @@ async function findings(...moves: OpenMove[]): Promise<string[]> {
   });
   const project = await resolvedVideo(
     AulaVideo({
-      id: "a-run",
       music: false,
       title: say`A run`,
       theme: { rules: { "bank-accounting-cash": accounting } },

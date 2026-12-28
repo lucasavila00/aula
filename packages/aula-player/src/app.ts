@@ -77,7 +77,7 @@ export interface App {
 }
 
 /** The list of a page with no files. */
-const NO_VIDEOS: Listing = { root: "playlist", title: "", description: null, playlists: [] };
+const NO_VIDEOS: Listing = { title: "", description: null, playlists: [], pages: false };
 
 /** Makes the app in `capabilities.document`, for the page with the start `site`, with the React part of `loadReact`. At its start, the page opens
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,

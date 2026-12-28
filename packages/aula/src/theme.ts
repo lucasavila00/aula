@@ -145,8 +145,8 @@ export interface Theme {
 export type ThemeGroup = Exclude<keyof Theme, "rules">;
 
 /** A part of a theme: each group and each field is optional. A
- * kit exports one, and a playlist and a video give one (`AulaPlaylist({ theme })`,
- * `AulaVideo({ theme })`). */
+ * kit exports one, and a project and a playlist give one (`theme` of `aula.json`), and a video gives one
+ * (`AulaVideo({ theme })`). */
 export type ThemePart = {
   readonly rules?:
     | {

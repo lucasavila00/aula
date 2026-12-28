@@ -4,7 +4,6 @@ import { clock } from "../rules.ts";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "held-picture",
   music: false,
   title: say`Held picture`,
   theme: { rules: { "test-clock": clock } },

@@ -40,7 +40,6 @@ test("a video turns off slow-move of the project theme with its rules; the same 
   const on = await resolved(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "rule-on",
       music: false,
       title: say`Rule on`,
       chapters: [lazy(chapter)],

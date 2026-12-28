@@ -89,7 +89,6 @@ async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "timeline",
       music: false,
       title: say`Timeline`,
       theme,

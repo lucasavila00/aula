@@ -1,8 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "light-theme",
-  linkId: "XgfT1tg_qsMftYE4Nl8-ow",
   music: false,
   title: say`A light theme`,
   theme: {

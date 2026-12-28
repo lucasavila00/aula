@@ -88,10 +88,9 @@ impl SiteFile {
         playlist.videos.iter().filter_map(|id| self.video(id)).collect()
     }
 
-    /// Each playlist that has a video, with its videos, in order.
+    /// Each playlist with its videos, in order.
     pub fn playlists(&self) -> impl Iterator<Item = (&BuildPlaylist, Vec<&SiteVideo>)> {
-        let playlists = self.playlists.iter().map(|playlist| (playlist, self.videos_of(playlist)));
-        playlists.filter(|(_, videos)| !videos.is_empty())
+        self.playlists.iter().map(|playlist| (playlist, self.videos_of(playlist)))
     }
 
     /// What this site changes from the site `base`: each of its videos, in order, then the removed ones. No base: each video

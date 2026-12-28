@@ -5,7 +5,6 @@ import { AulaVideo, pronounce, say } from "@beff/aula";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "offline-site",
   music: { seed: "offline" },
   title: say`Offline, ${pronounce("read", { say: "red" })} aloud`,
   chapters: [() => import("./a-dot-appears.ts")],

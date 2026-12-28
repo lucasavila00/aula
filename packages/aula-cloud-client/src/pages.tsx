@@ -636,7 +636,6 @@ export function Project({
   head,
   project,
   connector,
-  kind,
   playlists,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { org, address, name } = project;
@@ -656,7 +655,6 @@ export function Project({
             org={org}
             address={address}
             name={name}
-            kind={kind}
             playlists={playlists}
             archived={project.archived}
             headingLevel={2}
@@ -2076,9 +2074,9 @@ export function ListedProject({
   head,
   project,
 }: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { org, address, name, kind, playlists } = project;
+  const { org, address, name, playlists } = project;
   const counts = {
-    playlists: kind === "video" ? null : playlists.length,
+    playlists: playlists.length,
     videos: playlists.flatMap((one) => one.videos).length,
   };
   return (

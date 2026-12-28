@@ -69,9 +69,6 @@ async fn page(
     let playlist = site.playlists.iter().find(|playlist| playlist.id == id);
     let playlist = playlist.ok_or_else(no_playlist)?;
     let videos = site.videos_of(playlist);
-    if videos.is_empty() {
-        return Err(no_playlist());
-    }
     let videos = match commit {
         Some(_) => view.server.commit_videos(&project, &shown, videos),
         None => view.server.published_videos(&project, &shown, videos),

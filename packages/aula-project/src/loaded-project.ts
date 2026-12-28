@@ -28,7 +28,7 @@ const defaultOf = (exports: unknown, path: string): unknown =>
   propertyOf(propertyOf(propertyOf(exports, "default"), path), "default");
 
 /** The error of the default export of the module `name`. */
-const badModule = (name: string, message: string, hint?: string): Diagnostic =>
+const badModule = (name: string, message: string, hint?: string | null | undefined): Diagnostic =>
   error(message, { code: "bad-module", location: { file: name, line: 1, col: 0 }, hint });
 
 /** The theme part that the theme module `path` exports (#1433). A Left has what is wrong in it. */

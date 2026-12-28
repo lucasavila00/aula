@@ -499,7 +499,6 @@ async function arrowScene(): Promise<SceneFile> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "move",
       music: false,
       title: say`Move`,
       theme: { picture: { card: arrowMove } },

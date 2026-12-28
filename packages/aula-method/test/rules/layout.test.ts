@@ -6,7 +6,7 @@ import { AulaChapter, AulaThumbnail, AulaVideo, checkChapter, m, paragraph, say,
 
 import { method } from "../../src/index.ts";
 import { rules } from "../../src/rules/index.ts";
-import fixtureChapter from "../fixture/chapter.ts";
+import fixtureChapter from "../fixture/fixture/chapter.ts";
 import fixtureTheme from "../fixture/theme.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
@@ -36,7 +36,6 @@ async function findings(
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "layout",
       music: false,
       title: say`Layout`,
       theme: { ...theme, rules: options.rules ?? rules, picture: { ...theme.picture, ...options.picture } },
@@ -113,7 +112,6 @@ async function arrowCodes(part: m.ThemePart): Promise<(string | null | undefined
     await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "arrow",
         music: false,
         title: say`Arrow`,
         theme: part,

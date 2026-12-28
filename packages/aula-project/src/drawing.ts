@@ -78,7 +78,10 @@ export async function drawingScene(
   // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.
   const projectTheme = { ...inputs.right.projectTheme, rules: {} };
   const fields = { title: Engine.say`Drawing`, music: false, thumbnail, chapters: [] } as const;
-  const video = { ...Engine.resolveVideo(Engine.AulaVideo(fields), { ...inputs.right, id: "drawing", projectTheme }), call };
+  const video = {
+    ...Engine.resolveVideo(Engine.AulaVideo(fields), { ...inputs.right, id: "drawing", projectTheme }),
+    call,
+  };
 
   const module = await thumbnailModule(capabilities, video, placed);
   return module._tag === "Left" ? module : thumbnailScene(video, module.right, placed);

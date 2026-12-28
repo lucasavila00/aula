@@ -3,9 +3,8 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- the engine classes are `Disposable`: a project with an older `lib` gets the type from here
 /// <reference lib="esnext.disposable" preserve="true" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
-// and the timeline items; a video module imports `AulaVideo`, a playlist module `AulaPlaylist` and a
-// library module `AulaLibrary`. Each is a plain function that returns a plain object with a `_tag`;
-// `isAulaVideo`, `isAulaPlaylist`, `isAulaLibrary` and `isAulaChapter` check the tag:
+// and the timeline items; a video module imports `AulaVideo`. Each is a plain function that returns a plain
+// object with a `_tag`; `isAulaVideo` and `isAulaChapter` check the tag:
 //
 //   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 //   import { AulaVideo } from "@beff/aula";
@@ -29,12 +28,7 @@ export {
   show,
   tagText,
 } from "./engine.ts";
-export {
-  AulaVideo,
-  isAulaVideo,
-  resolveChapters,
-  resolveVideo,
-} from "./video.ts";
+export { AulaVideo, isAulaVideo, resolveChapters, resolveVideo } from "./video.ts";
 export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
 export {
   checkChapter,

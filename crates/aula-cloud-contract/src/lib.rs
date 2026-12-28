@@ -1897,8 +1897,8 @@ data! {
         pub title: String,
         /// The URL of the frame.
         pub frame: String,
-        /// The playlist of the video in the build of the page. Null for a project of one video.
-        pub playlist: Option<VideoPlaylist>,
+        /// The playlist of the video in the build of the page.
+        pub playlist: VideoPlaylist,
         /// The link to share. Null on the page of a commit.
         pub share: Option<Share>,
         /// The paragraphs of the video, in order.
@@ -1944,7 +1944,7 @@ data! {
         pub head: PageHead,
         /// The URL of the frame.
         pub frame: String,
-        /// Null when the project is not listed, or has no playlist.
+        /// Null when the project is not listed.
         pub playlist: Option<VideoPlaylist>,
         /// The next video of the playlist. Null when there is none.
         pub next: Option<NextVideo>,

@@ -1,7 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  id: "inside-the-rust-engine",
   music: { seed: "inside-the-rust-engine" },
   title: say`Inside the Rust Engine`,
   storyboard: `What is inside the engine of aula: how it keeps a picture, how it makes a movement, how it measures, what it saves, and who draws the result. It follows From Chapter Module to Video, where the engine is a machine with a window. This video opens that machine. It uses the same small picture of the Sun, the Earth and the Moon, and the same objects. Every claim about aula comes from a file of this repository, and one from the plan in issue 3283.

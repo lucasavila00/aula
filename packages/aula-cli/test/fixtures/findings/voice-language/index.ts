@@ -4,7 +4,6 @@ import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
-  id: "voice-language",
   music: false,
   title: say`Wrong language`,
   theme: { narration: { narrator: "aula/dora-pt" } },

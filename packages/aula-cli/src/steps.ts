@@ -157,8 +157,8 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
       );
     const errors = new Set<unknown>();
     return await Promise.all(
-      (await Promise.all(loading)).map(async (project): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
-        const made = await settled(Promise.resolve().then(() => loadedData(project, host)));
+      (await Promise.all(loading)).map(async (one): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
+        const made = await settled(Promise.resolve().then(() => loadedData(one, host)));
         if (made._tag === "Right") return made;
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(made.left)) return { _tag: "Left", left: [] };
@@ -185,7 +185,8 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
         checked.map(({ id, bed }) => ({ video: video(id), bed })),
         host,
       ),
-      project: facts == null ? [] : await projectFindings(rulesOf(valueOf(loaded)), project.language, async () => facts),
+      project:
+        facts == null ? [] : await projectFindings(rulesOf(valueOf(loaded)), project.language, async () => facts),
     };
   };
 
@@ -199,8 +200,8 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
       return { value: { _tag: "Right", right: null }, bytes: scenes.map((scene) => scene.bytes) };
     }
     if (step.step === "rules") return { value: { _tag: "Right", right: await rules(step) } };
-    const project = await withChapter(step.video, step.chapter);
-    const { value, bytes } = chapterStep(project, step, host);
+    const one = await withChapter(step.video, step.chapter);
+    const { value, bytes } = chapterStep(one, step, host);
     return { value: { _tag: "Right", right: value }, bytes };
   };
 

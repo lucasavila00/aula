@@ -1,5 +1,14 @@
 {
-  "entry": "./index.ts",
+  "language": "en",
   "theme": "./theme.ts",
-  "language": "en"
+  "title": "Method fixture",
+  "playlists": [
+    {
+      "id": "fixture",
+      "title": "Method fixture",
+      "videos": [
+        { "id": "fixture", "module": "./fixture/index.ts" }
+      ]
+    }
+  ]
 }

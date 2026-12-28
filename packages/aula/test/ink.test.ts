@@ -23,7 +23,6 @@ const host: Host = {
 const video = await resolvedVideo(
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "light",
     title: say`Light`,
     music: false,
     chapters: [],

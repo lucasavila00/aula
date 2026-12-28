@@ -501,7 +501,7 @@ impl Checking {
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
         // Chapters need one video. A wrong one fails its check, and not the command.
-        let chapters = selected.videos.iter().next().map_or(0, |video| video.chapters);
+        let chapters = selected.videos.first().map_or(0, |video| video.chapters);
         let plan = run_targets(chapters, given);
         let (loaded, (thumbnails, stopped)) = match plan {
             Err(problem) => (vec![Err(vec![problem])], Default::default()),

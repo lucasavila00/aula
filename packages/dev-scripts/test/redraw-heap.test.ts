@@ -32,7 +32,6 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "redraw",
       music: false,
       title: say`Redraw`,
       chapters: [

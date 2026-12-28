@@ -33,7 +33,6 @@ async function run(move: (s: m.Scene, log: (line: string) => void) => void): Pro
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "moves",
       music: false,
       title: say`Moves`,
       theme: m.mergeTheme(theme, { picture: { card } }),

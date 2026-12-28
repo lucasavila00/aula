@@ -1,5 +1,25 @@
 {
-  "entry": "./index.ts",
+  "language": "en",
   "theme": "./theme.ts",
-  "language": "en"
+  "title": "Findings",
+  "playlists": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "videos": [
+        { "id": "errors", "module": "./errors/index.ts" },
+        { "id": "move-errors", "module": "./move-errors/index.ts" },
+        { "id": "unloaded", "module": "./unloaded/index.ts" },
+        { "id": "notes", "module": "./notes/index.ts" },
+        { "id": "ambient-motion", "module": "./ambient-motion/index.ts" },
+        { "id": "held-picture", "module": "./held-picture/index.ts" },
+        { "id": "voice-language", "module": "./voice-language/index.ts" },
+        { "id": "bad-font", "module": "./bad-font/index.ts" },
+        { "id": "bad-title", "module": "./bad-title/index.ts" },
+        { "id": "bad-lexicon", "module": "./bad-lexicon/index.ts" },
+        { "id": "clean", "module": "./clean/index.ts" },
+        { "id": "open", "module": "./open/index.ts" }
+      ]
+    }
+  ]
 }
