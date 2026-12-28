@@ -187,6 +187,13 @@ pub struct Scratch {
     duration_out: Vec<u32, Arena>,
 }
 
+impl Scratch {
+    /// Whether each of the `frames` frames of the last audio is voiced.
+    pub fn voiced(&self, frames: usize) -> Vec<bool> {
+        self.condition.as_chunks::<3>().0[..frames].iter().map(|row| row[1] > 0.5).collect()
+    }
+}
+
 impl Default for Scratch {
     fn default() -> Self {
         let arena = Arena::default();
