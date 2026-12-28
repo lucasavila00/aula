@@ -33,7 +33,7 @@ const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]; bytes
 /** What the drawing of a thumbnail gives, and its files as those of `sceneBytes`. */
 export interface ThumbnailMade {
   value: ThumbnailDrawn;
-  bytes?: Uint8Array[];
+  bytes?: Uint8Array[] | null | undefined;
 }
 
 /** The answer for `scene`, the drawing of a thumbnail. */
