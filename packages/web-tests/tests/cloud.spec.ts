@@ -1811,7 +1811,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run(`UPDATE runs SET state = 'failed', ended_at = now(), report = '${report}' WHERE id = ${run}`);
       await expect(card.getByText(/^The video could not be prepared\./)).toBeVisible({ timeout: 10_000 });
       await expect(card.locator("iframe")).toHaveCount(0);
-      await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
+      await expect(card.getByRole("link", { name: "Review and publish", exact: true })).toBeVisible();
       await local.run(`DELETE FROM tasks WHERE key = '${financeId}@${commit}'`);
       await local.run(`DELETE FROM revisions WHERE (project, branch) = (${draft})`);
       await local.run(`DELETE FROM drafts WHERE (project, branch) = (${draft})`);
