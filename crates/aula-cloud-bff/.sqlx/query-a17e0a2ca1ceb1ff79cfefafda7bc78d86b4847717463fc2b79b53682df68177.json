@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT tasks.id AS \"id: TaskId\", project AS \"project: ProjectId\", video, title, builds.\"commit\",\n                 (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS \"version!\",\n                 narrator, height, fps, captions, size, expires_at,\n                 runs.id AS \"run: RunId\", state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, error,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM downloads JOIN tasks ON tasks.id = downloads.task JOIN builds ON builds.task = downloads.build\n                 JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id) WHERE project = $1 AND ($2::TEXT IS NULL OR video = $2) AND ($3::BIGINT IS NULL OR tasks.id = $3)\n               AND ($4::BIGINT IS NULL OR runs.id < $4)\n             ORDER BY runs.id DESC LIMIT $5",
+  "query": "SELECT tasks.id AS \"id: TaskId\", project AS \"project: ProjectId\", video, title, builds.\"commit\",\n                 (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS \"version!\",\n                 narrator, height, fps, captions, size, expires_at,\n                 runs.id AS \"run: RunId\", state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, error,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM downloads JOIN tasks ON tasks.id = downloads.task JOIN builds ON builds.task = downloads.build\n                 JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id) WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2) AND ($3::BIGINT IS NULL OR runs.id < $3)\n             ORDER BY runs.id DESC LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -240,7 +240,6 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text",
         "Int8",
         "Int8",
         "Int8"
@@ -272,5 +271,5 @@
       null
     ]
   },
-  "hash": "f0e86c773435d9f79484ec004e362eeb2ee862d34682ca88aa007475c903985b"
+  "hash": "a17e0a2ca1ceb1ff79cfefafda7bc78d86b4847717463fc2b79b53682df68177"
 }

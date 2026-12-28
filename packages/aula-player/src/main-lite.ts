@@ -33,6 +33,7 @@ import "virtual:polyfills";
 import { fault, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
+import { BUILD_FACTS } from "./build-facts.ts";
 import { chapterAtLoad, onChapter } from "./embed-chapter.ts";
 import { cardOf, frameHost, openInCard } from "./frame-host.ts";
 import { playerBugReport } from "./report.ts";
@@ -56,8 +57,7 @@ const crashed = async (error: unknown, place: string | null | undefined): Promis
       },
       report: () =>
         playerBugReport({
-          tag: "",
-          commit: "",
+          build: BUILD_FACTS,
           url: document.URL,
           voice: "the voice of the build of aula-cloud",
           browser: navigator.userAgent,

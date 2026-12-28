@@ -48,7 +48,7 @@ import { voiceFiles } from "aula-engine/test";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
-import { expectPlayingVoice, press } from "../controls.ts";
+import { expectNarrator, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
@@ -1348,7 +1348,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
     await expectNoNarratorRow(frame);
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
@@ -1363,7 +1362,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(link);
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     // A voice that the browser kept from another video does not speak this one.
     const opened = (): Frame => {
       const player = page.frames().find((one) => one.url() === videoUrl);
@@ -1376,7 +1374,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }, maeve);
     await page.reload();
     await expect(full.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     await expectNoNarratorRow(full);
     // The voice stays kept for the videos that have it. The next steps have no kept setting.
     expect(await opened().evaluate(() => localStorage.getItem("aula.narrator"))).toBe(maeve);
@@ -1426,7 +1423,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     page.on("request", ask);
     await pick(GEORGE.id);
     await expect.poll(() => sounds.length, { timeout: 30_000 }).toBeGreaterThan(0);
-    await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
+    await expectNarrator(page, GEORGE.name, full);
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await player.locator(".play").click();
     await expect(player).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
@@ -1434,7 +1431,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The next steps have no kept setting.
     await openVoices(full);
     await pick("");
-    await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
+    await expectNarrator(page, VOICE.name, full);
     // A change of the narrator does not load the player again.
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
     // The time of an issue is that of the voice, and a click on it moves the player to that time (ADR 57).
@@ -1454,7 +1451,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     for (const voice of [VOICE, GEORGE]) {
       await openVoices(full);
       await pick(voice.id);
-      await expectPlayingVoice(page, `voice ${voice.name}`, full, 120_000);
+      await expectNarrator(page, voice.name, full);
       await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
       await full.getByRole("slider", { name: "Seek" }).fill("0");
       await expect(player.locator(".time")).toContainText("0:00 /");
@@ -1468,7 +1465,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     await openVoices(full);
     await pick("");
-    await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
+    await expectNarrator(page, VOICE.name, full);
     await local.run("DELETE FROM issues WHERE id = 'voices'");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
@@ -2975,9 +2972,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” of the playlist “Onboarding” with the tool export. Give me the link of the file when it is ready.",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” of the playlist “Onboarding”. Choose where to make it:",
     );
-    await expect(download.getByRole("listitem")).toHaveCount(4);
+    // The two ways, and the rule of the agent.
+    await expect(download.getByRole("columnheader")).toHaveText(["", "On the agent's computer", "On aula-cloud"]);
+    for (const fact of ["With 8 GB of memory or more", "a voice of the server and no narration URL", "can make 4K"])
+      await expect(download).toContainText(fact);
+    await expect(download.getByRole("listitem")).toHaveCount(5);
     await page.keyboard.press("Escape");
     await expect(download).toBeHidden();
     await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
@@ -3092,12 +3093,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(download.suggestedFilename()).toBe("two-columns-short.mp4");
     // The picture, the sound and the captions.
     expect(streamsOf(await download.path())).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
-    // The page of the video has the link to its files.
+    // The page of the video has the same dialog as its menu. The prompt of a video of a draft has its commit.
+    const prompt = page.getByRole("dialog", { name: "Download video" });
     await page.goto(`${ORG}/projects/onboarding`);
     await page.getByRole("link", { name: videoCard("Your First Week") }).click();
-    await page.getByRole("link", { name: "Downloads of this video" }).click();
-    await page.waitForURL(`${ORG}/projects/onboarding/downloads?video=two-columns-short`);
-    await expect(row).toHaveCount(1);
+    for (const commit of [null, firstWeek]) {
+      if (commit != null) await page.goto(`${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`);
+      const url = page.url();
+      await page.getByRole("button", { name: "Download video" }).click();
+      const at = commit == null ? "" : ` at the commit ${commit}`;
+      await expect(prompt).toContainText(
+        `make the MP4 file of the video “Your First Week”${at}. Choose where to make it:`,
+      );
+      expect(page.url()).toBe(url);
+    }
   });
 
   await step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {

@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import compat from "core-js-compat";
 import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } from "vite";
 
-import { buildTag } from "./src/build-tag.ts";
 import { BROWSER_TARGETS, BROWSERS } from "./browsers.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { splashScript } from "./src/splash/markup.ts";
@@ -21,12 +20,12 @@ import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 
-/** The release of aula-voice (https://github.com/lucasavila00/aula-voice) of the English voice. */
-const AULA_VOICE_RELEASE = "v0.0.18-george";
+/** The version of aula-voice (https://github.com/lucasavila00/aula-voice) of the English voice: its release `v<version>`. */
+const AULA_VOICE_VERSION = "0.0.18-george";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The version of `@beff/aula` from its package.json, for the bug report and the Info dialog. */
+/** The version of `@beff/aula` from its package.json, for the bug report and Info. */
 function aulaPackageVersion(): string {
   const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
   if (typeof raw !== "object" || raw == null) throw new Error("packages/aula/package.json is not an object");
@@ -35,7 +34,7 @@ function aulaPackageVersion(): string {
   return version;
 }
 
-/** The git commit of the checkout, for the bug report. It is in the hash of the files: the player in the
+/** The git commit of the checkout, for the bug report and Info. It is in the hash of the files: the player in the
  * aula program and the player of the npm package are two builds of one commit, and aula-cloud serves the
  * files of the second to a page of the first. */
 const commitSha = (): string => execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
@@ -373,11 +372,11 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     root: options.root,
     base: "./",
     appType: "mpa",
-    // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned
-    // release, and the commit (`commitSha`).
+    // The facts of the build (src/build-facts.ts) and the names of the files of the workers.
     define: {
-      "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
-      "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
+      "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
+      "import.meta.env.AULA_VOICE_VERSION": JSON.stringify(AULA_VOICE_VERSION),
+      "import.meta.env.AULA_COMMIT": JSON.stringify(commitSha()),
       AULA_FILE_PAINT_WORKER: JSON.stringify(`./${fileSlot("paint-worker")}`),
       AULA_FILE_BITMAP_WORKER: JSON.stringify(`./${fileSlot("bitmap-worker")}`),
       AULA_FILE_VOICE_WORKER: JSON.stringify(`./${fileSlot("voice-worker")}`),

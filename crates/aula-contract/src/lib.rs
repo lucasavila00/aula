@@ -941,8 +941,28 @@ pub enum PlayerMessage {
         /// The id of a prebuilt voice.
         narrator: String,
     },
+    /// The player shows this view now. It sends this when it opens, and when the person changes the view. Only the full player
+    /// sends it.
+    AulaView {
+        /// The view.
+        view: ShownView,
+    },
     /// A person pressed the aula button in a card: the card opens the page of the full video. Only the lite player sends it.
     AulaOpen,
+}
+
+/// What the full player shows of a video: one tab of its views.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ShownView {
+    /// The picture, with the chapters or the transcript.
+    Video,
+    /// The text with a picture for each chapter.
+    Article,
+    /// The slides.
+    Slides,
+    /// The text as Markdown.
+    Markdown,
 }
 
 /// The place of a paragraph of narration in a video.

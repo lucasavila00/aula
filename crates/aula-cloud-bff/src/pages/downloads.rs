@@ -43,7 +43,7 @@ pub fn file_href(project: &Project, id: TaskId) -> String {
 
 /// The link of the tab Downloads of a project, with only the download `id`.
 pub fn download_href(project: &Project, id: TaskId) -> String {
-    DOWNLOADS.href(&path_of(project), &DownloadsQuery { video: None, download: Some(id.key()) })
+    DOWNLOADS.href(&path_of(project), &DownloadsQuery { download: Some(id.key()) })
 }
 
 pub async fn downloads(
@@ -70,24 +70,11 @@ async fn downloads_page(
     let rows = page.items.iter().map(|download| row(server, &project, versions, download));
     let rows: Vec<_> = rows.collect();
     let rows: Vec<_> = stream::iter(rows).buffered(AT_ONCE).try_collect().await?;
-    let title = match &query.video {
-        None => None,
-        Some(video) => {
-            let published = server.published(&project.id).await?;
-            let published = published.as_ref().and_then(|published| published.site.video(video));
-            let title = published.map(|video| video.title.clone());
-            // A video of a draft only.
-            title
-                .or_else(|| rows.first().map(|row| row.title.clone()))
-                .or_else(|| Some(video.clone()))
-        }
-    };
     Ok(DownloadsProps {
         bar: view.bar_of_project(&project),
         head: page_head(&["Downloads", &project.name]),
         project: view.head_of(&project).await?,
         query,
-        title,
         downloads: page.map(|_| rows),
     })
 }

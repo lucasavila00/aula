@@ -1,13 +1,8 @@
-import { execFile } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as consumers from "node:stream/consumers";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
-import { expect, type Frame, type Locator, type Page, test } from "@playwright/test";
-import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine/page-tokens";
+import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
+import { PAGE_TOKENS } from "aula-engine/page-tokens";
 
 import type {
   ActivityProps,
@@ -34,14 +29,13 @@ import type {
   VideoParagraph,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
-import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-ui/src/clock.ts";
+import { type App, appServer, CLIENT, FILE_MISSING, type Shown } from "../app-server.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import {
   ALL_SOUNDS,
-  type Has,
   mediaServer,
   NO_SOUND,
   playerPagePath,
@@ -52,14 +46,12 @@ import {
 } from "../hosted-media.ts";
 import { HOSTED_SITE } from "../sites.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
-import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app, with the pages of the
 // Storybook. The videos are on a second server, with a built site and its real player.
 // cloud.spec.ts tests the real server.
 
-const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
 const CODE = "/acme/projects/demo-videos/code";
 const FOLDER = "/acme/projects/demo-videos/tree/main/src";
 const FILE = "/acme/projects/demo-videos/blob/main/src/pages.tsx";
@@ -137,6 +129,9 @@ const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
 
+/** The page of a video of an archived project. */
+const videoArchived: VideoProps = { ...videoTypical, share: null, bar: { ...videoTypical.bar, archived: true } };
+
 /** The page with an issue on the last paragraph of the second chapter. */
 const WITH_ISSUE = videoTypical.paragraphs.findLast((one) => one.chapterNumber === 2);
 const videoIssues: VideoProps = {
@@ -158,114 +153,6 @@ const videoIssues: VideoProps = {
 
 /** The time of that issue with the voice `voice`. */
 const timeWith = (voice: string): string => clockOf(WITH_ISSUE?.starts[voice] ?? Number.NaN);
-
-test.beforeAll(async () => {
-  test.setTimeout(120_000);
-  await promisify(execFile)("pnpm", ["--dir", CLIENT, "build"]);
-});
-
-/** The answer of the server of the web app: the Inertia page of `path`, and what the server is. */
-interface App {
-  /** The version of the web app on the server now. */
-  version: string;
-  /** The URL (path and query) of each Inertia visit. */
-  visits: string[];
-}
-
-/** The page of a path, for the query and the body of its request. An action answers with the page of another
- * `url`. */
-interface Shown {
-  component: string;
-  props: (query: URLSearchParams, body: unknown) => object;
-  /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
-  once?: (() => { prop: string; key: string }) | null | undefined;
-  url?: string | null | undefined;
-  /** The status of an answer that the server makes before it compares the version: the error page of a path that does
-   * not exist or of a refusal, and each answer of an action. */
-  status?: number | null | undefined;
-}
-
-/** The server of the web app, with `props` as the page of each path. `log` answers for the log of a run. */
-async function appServer(
-  app: App,
-  pages: Record<string, Shown>,
-  has: Has,
-  log?: ((after: string, response: ServerResponse) => void) | null | undefined,
-) {
-  const manifest: Record<string, { file: string; isEntry?: boolean | null | undefined }> = JSON.parse(
-    readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
-  );
-  const script = Object.values(manifest).find((one) => one.isEntry === true)?.file ?? "";
-  // With no style, the backdrop of a dialog is over the dialog.
-  const style = readdirSync(join(CLIENT, "dist/app")).find((file) => file.endsWith(".css")) ?? "";
-  const answer = (path: string, response: ServerResponse, request: IncomingMessage): boolean => {
-    const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
-    if (log != null && path.endsWith("/log")) {
-      log(url.searchParams.get("after") ?? "", response);
-      return true;
-    }
-    if (path.startsWith("/app/")) {
-      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"));
-      return true;
-    }
-    const html = (content: string): true => {
-      response.writeHead(200, fileHeaders("index.html"));
-      response.end(`<!doctype html><html>${content}</html>`);
-      return true;
-    };
-    // A page that is no player and sends the message of one.
-    if (path === "/other")
-      return html(
-        `<script>parent.postMessage(${JSON.stringify(FILE_MISSING)}, "*"); parent.postMessage("sent", "*")</script>`,
-      );
-    const shown = pages[path];
-    if (shown == null) return false;
-    void consumers.text(request).then((sent) => {
-      const body: unknown = sent === "" ? null : JSON.parse(sent);
-      const props: Record<string, unknown> = { errors: {}, ...shown.props(url.searchParams, body) };
-      const once = shown.once?.();
-      const kept = request.headers["x-inertia-except-once-props"]?.toString().split(",") ?? [];
-      if (once != null && kept.includes(once.key)) delete props[once.prop];
-      const page = {
-        component: shown.component,
-        props,
-        url: shown.url ?? url.pathname + url.search,
-        version: app.version,
-        ...(once == null ? {} : { onceProps: { [once.key]: { prop: once.prop } } }),
-      };
-      const visit = request.headers["x-inertia-version"];
-      if (visit == null) {
-        const data = JSON.stringify(page).replaceAll("<", "\\u003c");
-        html(`<head><script>${MODE_SCRIPT}</script><style>${PAGE_STYLE}</style><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
-<body><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
-        return;
-      }
-      app.visits.push(url.pathname + url.search);
-      if (shown.status == null && visit !== app.version) {
-        response.writeHead(409, { "X-Inertia-Location": url.href });
-        response.end();
-        return;
-      }
-      // A partial reload gets only the props that it asks for, and the errors.
-      const only = request.headers["x-inertia-partial-data"]?.toString().split(",");
-      if (only != null)
-        page.props = Object.fromEntries(
-          Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
-        );
-      response.writeHead(shown.status ?? 200, {
-        "Content-Type": "application/json",
-        "X-Inertia": "true",
-        Vary: "X-Inertia",
-      });
-      response.end(JSON.stringify(page));
-    });
-    return true;
-  };
-  return siteServer(join(CLIENT, "dist"), answer);
-}
-
-/** The message of a player whose file did not load. */
-const FILE_MISSING = { type: "aula-file-missing", file: "a.js" };
 
 /** Counts the loads of the documents of `page` whose URL starts with `url()`. A redirect is one load. */
 function countLoads(page: Page, url: () => string): () => number {
@@ -587,6 +474,48 @@ test("the page of a video says that a newer revision of its draft came and is re
   await watch.click();
   await expect(page).toHaveURL(new URL(next, server.url).href);
   await expect(status).toHaveText("Revision 2Newest");
+});
+
+test("the name of a draft is in the bar of its video, and on a phone in the line below the bar, in full", async ({
+  page,
+}) => {
+  const name = "Shorter chapters for new teams";
+  const { bar } = videoOfOpenDraft;
+  const { up } = bar;
+  if (up?.level == null) throw new Error("the bar has no draft");
+  const level = { ...up.level, title: name };
+  let revision: ShownRevision | null | undefined = bar.draft?.revision;
+  const props = () => ({
+    ...videoOfOpenDraft,
+    bar: { ...bar, up: { ...up, level }, draft: { ...bar.draft, revision } },
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [VIDEO_PAGE]: { component: "Video", props } },
+    () => true,
+  );
+  const inBar = page.locator(".aula-top-bar").getByRole("link", { name, exact: true });
+  const links = page.getByRole("link", { name, exact: true });
+  const arrow = page.getByRole("link", { name: `Up to ${name}`, exact: true });
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  await expect(inBar).toBeVisible();
+  await expect(links).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(inBar).toBeHidden();
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveAttribute("href", level.href);
+  await expect(arrow).toHaveAttribute("href", level.href);
+  for (const button of ["Download video", "Review"])
+    await expect(page.getByRole(button === "Review" ? "link" : "button", { name: button })).toBeVisible();
+  // The full name: no part is cut.
+  expect(await links.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+  await expect(page.getByText("Revision 2", { exact: true })).toBeVisible();
+  // The banner of an older revision takes the full width, below the name.
+  revision = { number: 1, newest: 2, state: "passed", ready: { number: 2, link: level.href } };
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "not the newest" })).toBeVisible();
+  expect((await page.getByRole("status").boundingBox())?.width).toBe(390 - 32);
+  await expect(links).toHaveCount(1);
 });
 
 test("with one way to connect an agent, the steps have no tab", async ({ page }) => {
@@ -1753,6 +1682,76 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   const files = ["aula-npm/assets/controls.js", "aula-npm/assets/lite.js", "aula-npm/lite.html"];
   // React comes after the first picture. The card has the start of the player: it reads no data and no list.
   await expect.poll(() => withNoHash(asked)).toEqual([...PREBUILT_PLAYER, ...files].toSorted());
+});
+
+/** Opens Info of `player` and gives its text, then closes it. */
+async function infoOf(player: FrameLocator): Promise<string> {
+  await press(player.locator("main .settings-button"), player);
+  for (const item of ["advanced", "info"]) await player.locator(`#settings-menu [data-item=${item}]`).click();
+  const info = player.getByRole("dialog", { name: "Info" });
+  await expect(info).toBeVisible();
+  const text = (await info.getByRole("term").or(info.getByRole("definition")).allTextContents()).join(" ");
+  await info.getByRole("button", { name: "Close" }).click();
+  await expect(info).toBeHidden();
+  return text;
+}
+
+test("Info has the same facts in a card and on the page of a video, before and after the first play", async ({
+  page,
+}) => {
+  let appUrl = "http://127.0.0.1/";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const lite = card.frameLocator("iframe");
+  await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+  const facts = await infoOf(lite);
+  expect(facts).toMatch(/^aula \d+\.\d+\.\d+ aula-voice \d+\.\d+\.\d+-george Commit [\da-f]{9}$/);
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, videoTypical) } },
+    () => true,
+  );
+  appUrl = server.url;
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  const player = page.frameLocator("iframe");
+  const main = player.locator("main");
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+  expect(await infoOf(player)).toBe(facts);
+  await press(main.locator(".play"), player);
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  expect(await infoOf(player)).toBe(facts);
+});
+
+test("the button Download of a video opens the dialog of its menu, and the prompt has the commit only when the video is not the published one", async ({
+  page,
+}) => {
+  const pages = { [VIDEO_PAGE]: videoTypical, "/draft": videoOfOpenDraft, "/archived": videoArchived };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(
+      Object.entries(pages).map(([path, props]) => [path, { component: "Video", props: () => props }]),
+    ),
+    () => true,
+  );
+  const button = page.getByRole("button", { name: "Download video" });
+  for (const [path, { title, commit }] of Object.entries({ [VIDEO_PAGE]: videoTypical, "/draft": videoOfOpenDraft })) {
+    const { href } = new URL(path, server.url);
+    await page.goto(href);
+    await expect(button).toHaveText("Download");
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Download video" });
+    const at = path === "/draft" ? ` at the commit ${commit}` : "";
+    await expect(dialog).toContainText(`make the MP4 file of the video “${title}”${at}. Choose where to make it:`);
+    await expect(dialog.getByRole("row")).toHaveCount(4);
+    expect(page.url()).toBe(href);
+  }
+  await page.goto(new URL("/archived", server.url).href);
+  await expect(page.locator("main iframe")).toBeVisible();
+  await expect(button).toHaveCount(0);
 });
 
 test("the full player plays the saved scenes and sounds, and asks for no other file", async ({ page }) => {

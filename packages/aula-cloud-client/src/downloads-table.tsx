@@ -82,7 +82,7 @@ function DownloadStateCell({
             back={cloudApp.href({
               to: "/{org}/projects/{address}/downloads",
               params: { org, address },
-              search: { video: query.video, download: query.download },
+              search: { download: query.download },
             })}
           />
           {state.kind === "run" && state.state === "failed" && (
@@ -154,21 +154,19 @@ function DownloadItem({
   );
 }
 
-/** Which downloads the list has, when it does not have all of them, and the link to all. */
-function Filter({
+/** Says that the list has only the download of the query, with the link to all. */
+function OneDownload({
   capabilities,
   org,
   address,
-  text,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
-  readonly text: string;
 }) {
   return (
     <p className="m-0 flex flex-wrap gap-x-3 gap-y-1">
-      <span className="wrap-anywhere">{text}</span>
+      <span>One download</span>
       <Link
         render={
           <InertiaLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }} />
@@ -187,24 +185,21 @@ export function DownloadsList({
   archived,
   codeMode,
   query,
-  title,
   downloads,
-}: Pick<DownloadsProps, "query" | "title" | "downloads"> & {
+}: Pick<DownloadsProps, "query" | "downloads"> & {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   readonly codeMode: boolean;
 }) {
-  const filter =
-    query.download == null ? (title == null ? null : `The downloads of the video ${title}`) : "One download";
   return (
     <>
-      {filter != null && <Filter capabilities={capabilities} org={org} address={address} text={filter} />}
+      {query.download != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
       {downloads.items.length === 0 ? (
         <Empty
           title="No download yet"
-          description="To get the MP4 file of a video, select Download video in the menu of the video."
+          description="To get the MP4 file of a video, select Download on the page of the video, or Download video in its menu."
         />
       ) : (
         <LayerCard>

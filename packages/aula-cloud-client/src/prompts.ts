@@ -22,6 +22,12 @@ export interface PromptOf {
   readonly last: string;
 }
 
+/** Two ways to do one thing, and what is true of each. */
+export interface Ways {
+  readonly names: readonly [string, string];
+  readonly facts: readonly { readonly name: string; readonly values: readonly [string, string] }[];
+}
+
 /** The dialog of a prompt. */
 export interface PromptText {
   readonly title: string;
@@ -29,6 +35,8 @@ export interface PromptText {
   readonly description?: string | null | undefined;
   /** What the person changes in the prompt, when a part of it is an example. */
   readonly example?: string | null | undefined;
+  /** The two ways in which the agent can do it: a table with a column for each. */
+  readonly ways?: Ways | null | undefined;
   /** What else the person can ask for. */
   readonly options?: readonly string[] | null | undefined;
   readonly text: string;
@@ -73,6 +81,47 @@ export const PLAYLIST_PROMPTS: readonly Prompt[] = [
   },
 ];
 
+/** The prompt that makes the MP4 file of a video. The agent chooses where: METHOD.md of aula-method, "Share", has the same rule
+ * and its reasons. */
+export const DOWNLOAD_VIDEO = {
+  item: "Download video",
+  title: "Download video",
+  description: "Your agent makes the file. Copy this and give it to your agent.",
+  ways: {
+    names: ["On the agent's computer", "On aula-cloud"],
+    facts: [
+      { name: "Size", values: ["Up to 4K", "Up to 1080p, 60 frames a second"] },
+      {
+        name: "Needs",
+        values: ["ffmpeg and the source of the project. For 4K, 8 GB of memory or more", "Nothing"],
+      },
+      {
+        name: "Voices",
+        values: [
+          "The voices of aula. A voice of the server needs a narration URL, which an admin makes",
+          "Each voice of the video",
+        ],
+      },
+    ],
+  },
+  options: [
+    "Burned-in subtitles: always in the picture, for social media",
+    "No subtitles",
+    "4K: only on the agent's computer",
+    "A smaller file: 720p, or 30 frames a second",
+    "Another voice of the video",
+  ],
+  text: ({ project, it }: Pick<PromptOf, "project" | "it">) =>
+    [
+      `In the aula-cloud project ${project}, make the MP4 file of ${it}. Choose where to make it:`,
+      "1. Look at your computer: its memory, and if ffmpeg is there.",
+      "2. With 8 GB of memory or more, ffmpeg, and a voice of aula: clone the project and run aula export with --resolution 1080.",
+      "3. With less memory, no ffmpeg, or a voice of the server and no narration URL: use the tool export of aula-cloud.",
+      "4. Only your computer can make 4K, with --resolution 2160. In ~/.config/aula/config.jsonc, set limits.maxMemoryGigabytes to 8 or more, from the memory that your computer has: with no setting, aula uses 4. When your computer cannot make 4K, tell me why, and ask me before you make a smaller file.",
+      "5. Tell me which of the two you used, and give me the file or its link.",
+    ].join("\n"),
+} satisfies Prompt;
+
 export const VIDEO_PROMPTS: readonly Prompt[] = [
   {
     item: "Rename",
@@ -94,20 +143,7 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
     text: ({ project, it }) =>
       `In the aula-cloud project ${project}, change the narrator of ${it} to “George”. Show me the draft.`,
   },
-  {
-    item: "Download video",
-    title: "Download video",
-    description: "Your agent makes the file. Copy this and give it to your agent.",
-    // Each option is one of the tool `export`.
-    options: [
-      "Burned-in subtitles: always in the picture, for social media",
-      "No subtitles",
-      "A smaller file: 720p, or 30 frames a second",
-      "Another voice of the video",
-    ],
-    text: ({ project, it }) =>
-      `In the aula-cloud project ${project}, make the MP4 file of ${it} with the tool export. Give me the link of the file when it is ready.`,
-  },
+  DOWNLOAD_VIDEO,
   {
     item: "Remove the video",
     title: "Remove a video",

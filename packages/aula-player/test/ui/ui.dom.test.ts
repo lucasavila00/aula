@@ -1,10 +1,9 @@
-import { createStore } from "@tanstack/store";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { pageShell, REACT } from "../fixtures/page.ts";
+import { BUILD, pageShell, REACT } from "../fixtures/page.ts";
 import type { Offered } from "../../src/page-start.ts";
 import { markup } from "../../src/markup.ts";
 import { PlayerControls } from "../../src/pages/settings.tsx";
@@ -147,7 +146,7 @@ const open = (fake: Fake, full: Element | null | undefined, offered?: Offered | 
     shell: {
       mounts: { main, player: dom.player, dialogs: dom.player.querySelector<HTMLElement>(".dialogs") ?? main },
       strings: uiStrings("en"),
-      voice: createStore<string | null | undefined>("aula/george"),
+      build: BUILD,
       ui: { state: ui.store, send },
     },
   });
@@ -643,8 +642,10 @@ test("a video with one voice has no Narrator row and plays with that voice, not 
   expect(shownVoice(ui.state)).toBe("aula/george");
 });
 
-test("the Info row of the Advanced submenu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
-  const ui = open(fakeEdge(memory()), null, { initial: "aula/george", voices: voices(["aula/george"]) });
+test("the Info row of the Advanced submenu and Info of the player's context menu open the Info dialog with the versions and the commit, for each voice; Close and Escape close it", () => {
+  const ui = open(fakeEdge(memory()), null, MAEVE);
+  const facts = () => [...(dialog()?.querySelectorAll("dl > *") ?? [])].map((one) => one.textContent);
+  const build = ["aula", "0.56.2", "aula-voice", "0.0.18-george", "Commit", "53220c158"];
   settingsButton().click();
   menuItem("advanced").click();
   expect(menuItem("info").textContent.trim()).toBe("Info");
@@ -652,12 +653,10 @@ test("the Info row of the Advanced submenu and Info of the player's context menu
   const info = dialog();
   if (info == null) throw new Error("no Info dialog");
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  // The name of the voice, as the Narrator row shows it: no versions, commit or voice id (#2422).
-  expect(info.querySelector(".playing-voice")?.textContent).toBe("voice George");
-  expect(info.querySelector(".made-with")?.textContent).toBe("Made with aula.");
-  expect(info.querySelectorAll("a")).toHaveLength(0);
+  expect(facts()).toEqual(build);
   info.querySelector<HTMLElement>("[aria-label=Close]")?.click();
   expect(dialog()).toBeNull();
+  ui.send({ type: "voice click", picked: "acme/hugh" });
   // A right-click on the picture: the player's menu, with the focus on its one item.
   const right = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 10 });
   document.body.querySelector(".stage")?.dispatchEvent(right);
@@ -674,7 +673,7 @@ test("the Info row of the Advanced submenu and Info of the player's context menu
     ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   context?.querySelector("button")?.click();
   expect(context?.hidden).toBe(true);
-  expect(dialog()?.querySelector(".made-with")).not.toBeNull();
+  expect(facts()).toEqual(build);
   escape();
   expect(ui.state.info).toBe(false);
   expect(dialog()).toBeNull();

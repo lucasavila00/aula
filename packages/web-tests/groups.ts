@@ -11,7 +11,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), and
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
 // not here runs only in the `*-chromium` projects. In a file that is here, a test with the tag `@chromium` also
@@ -27,6 +27,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
   "clip.spec.ts": ["chromium", "firefox", "webkit"],
+  "video-page.spec.ts": ["chromium", "firefox", "webkit"],
   "no-dispose.spec.ts": ["webkit"],
 };
 
@@ -60,7 +61,7 @@ export const GROUPS: readonly Group[] = [
     testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts", "cloud-lock.spec.ts"],
   },
   { name: "one-vm", packages: [], workers: 1, testMatch: ["one-vm.spec.ts"] },
-  { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts"] },
+  { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts", "video-page.spec.ts"] },
   {
     name: "player",
     packages: PLAYER,
@@ -127,8 +128,8 @@ export function groupsOfFile(file: string): readonly string[] {
  * browser. The second job has fewer tests: it installs WebKit, and it builds the site `golden`. The groups `cloud`
  * and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["cloud-app", "player", "pages", "site"], firefox: ["player", "pages", "site", "offline"] },
-  { chromium: ["golden", "base", "offline"], webkit: ["player", "pages", "site", "golden", "offline"] },
+  { chromium: ["cloud-app", "player", "pages", "site"], firefox: ["cloud-app", "player", "pages", "site", "offline"] },
+  { chromium: ["golden", "base", "offline"], webkit: ["cloud-app", "player", "pages", "site", "golden", "offline"] },
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups

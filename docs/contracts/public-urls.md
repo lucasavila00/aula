@@ -72,7 +72,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
 | `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |
-| `P/downloads`                                                             | The MP4 files that people asked for. `?video=<video>` shows those of one video, and `?download=<download>` shows one [download](stored-data.md#downloads). |
+| `P/downloads`                                                             | The MP4 files that people asked for. `?download=<download>` shows one [download](stored-data.md#downloads). |
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
