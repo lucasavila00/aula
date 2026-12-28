@@ -286,13 +286,14 @@ test(
   },
 );
 
-test("a build asks for speech while it draws a thumbnail", { tags: ["program"], timeout: 10_000 }, async () => {
+test("a build asks for speech while it draws a thumbnail", { tags: ["program"], timeout: 20_000 }, async () => {
   await using made = await spokenBy(SERVER_VOICE);
   // A drawing with no end: a build that waits for it never asks for speech.
   const thumbnail = `import { AulaThumbnail } from "@beff/aula";\nexport default AulaThumbnail(() => {\n  for (;;);\n});\n`;
   await fs.writeFile(path.join(made.cwd, "thumbnail.ts"), thumbnail);
   const { child, ended } = await made.start("one", "drawing the thumbnails");
-  await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
+  // The drawing keeps one core. The build first downloads the G2P into its empty cache.
+  await expect.poll(() => made.server.spoken(), { timeout: 10_000 }).toBeGreaterThan(0);
   child.kill("SIGINT");
   await ended();
 });
