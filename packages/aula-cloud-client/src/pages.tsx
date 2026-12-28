@@ -2012,13 +2012,15 @@ export function ListedProject({
  * The Article and the Markdown are longer than the window. There, the frame goes to the end of the window and `below` does
  * not show, so only the text scrolls. */
 function PlayerPage({
+  capabilities,
   bar,
   frame,
   below,
   children,
 }: {
+  readonly capabilities: Capabilities<AppearanceCapability>;
   readonly bar: ReactNode;
-  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "onView">;
+  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "onView">;
   readonly below: ReactNode;
   /** The dialogs. */
   readonly children?: ReactNode | null | undefined;
@@ -2031,7 +2033,12 @@ function PlayerPage({
       <div className={`flex flex-col ${reads ? "h-dvh" : "h-[calc(100dvh-4rem)]"}`}>
         {bar}
         <main className="grid min-h-0 flex-1">
-          <VideoFrame key={frame.src} {...frame} onView={(view) => setShown({ src: frame.src, view })} />
+          <VideoFrame
+            key={frame.src}
+            capabilities={capabilities}
+            {...frame}
+            onView={(view) => setShown({ src: frame.src, view })}
+          />
         </main>
       </div>
       {/* It keeps what a person wrote in it. */}
@@ -2079,6 +2086,7 @@ export function Video({
   };
   return (
     <PlayerPage
+      capabilities={capabilities}
       bar={
         <>
           <DocumentHead head={head} />
@@ -2105,7 +2113,6 @@ export function Video({
         </>
       }
       frame={{
-        capabilities,
         title,
         src: frame,
         takes,
@@ -2475,6 +2482,7 @@ export function Watch({
   const { title, description } = head;
   return (
     <PlayerPage
+      capabilities={capabilities}
       bar={
         <>
           <DocumentHead head={head} />
@@ -2487,7 +2495,7 @@ export function Watch({
           />
         </>
       }
-      frame={{ capabilities, title, src: frame }}
+      frame={{ title, src: frame }}
       below={
         <div className="max-w-[960px] px-4 py-4 medium:px-aula-6 wide:px-aula-3">
           <PageHeader
