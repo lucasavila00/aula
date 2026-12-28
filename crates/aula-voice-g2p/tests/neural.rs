@@ -50,6 +50,22 @@ fn the_model_gets_words_cut_into_sentences() {
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
 }
 
+/// The small model reads each letter as itself, so the words of the phonemes are those of the text.
+#[test]
+fn each_phoneme_has_its_word_of_the_text() {
+    let mut g2p = letters(Language::English, "{\"it\": [\"et\", \"at\"]}", &ALL);
+    for (text, phonemes, words, numbers) in [
+        ("say it", "say et", "say it", &[1, 1, 1, 0, 2, 2][..]),
+        ("a b-c, d", "a b-c, d", "a b - c , d", &[1, 0, 2, 3, 4, 5, 0, 6]),
+        ("a [b.c](/x y/) d", "a x y d", "a b . c d", &[1, 0, 2, 0, 2, 0, 5]),
+        ("a b. c d.", "a b. c d.", "a b . c d .", &[1, 0, 2, 3, 0, 4, 0, 5, 6]),
+    ] {
+        let reading = g2p.read(text).unwrap();
+        assert_eq!((&*reading.phonemes, &*reading.text), (phonemes, words), "{text}");
+        assert_eq!(reading.words, numbers, "{text}");
+    }
+}
+
 #[test]
 fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
     let mut g2p = letters(Language::English, "{}", &ALL);

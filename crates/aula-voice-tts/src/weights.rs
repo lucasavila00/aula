@@ -9,7 +9,8 @@
 //! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
 //! "student_config": {...}, "tensors": [[name, shape, dtype], ...]}`. `student_config` is that of
 //! the model's config.json: the engine checks it against its constants (config.rs), and reads the equalizer of the
-//! voice from it (eq.rs). The tensors
+//! voice from it (eq.rs). A model that knows the meaning of the words (meaning.rs) also has `"vocabulary"`: the pieces of words
+//! of its language model, one on each line. The tensors
 //! must be those of the model, in order, with the shapes that the config gives. Layouts: linear
 //! [in, out], convolution [kernel, in, out], depthwise convolution [kernel, channels]. The
 //! `dtype` of a tensor gives its bytes, all little endian:
@@ -23,8 +24,9 @@
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
-use crate::config::{self, Settings};
+use crate::config::{self, Parts, Settings};
 use crate::flow;
+use crate::meaning::{self, Vocabulary};
 use crate::model::BINS;
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
@@ -51,6 +53,12 @@ pub(crate) const HEAD_KERNEL: usize = 7;
 pub(crate) const LEVELS: usize = 35;
 /// Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
 const BINS3: usize = 3 * BINS;
+/// The names of the tensors where a part of the model starts.
+pub(crate) const VOWELS: &str = "vowel_tokens";
+pub(crate) const READING: &str = "model.reading_tokens.weight";
+pub(crate) const TEXT_STATES: &str = "model.text_states.weight";
+/// The key of the vocabulary of the language model, in the header of a weight file and in that of model.safetensors.
+const VOCABULARY: &str = "vocabulary";
 const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;
@@ -62,15 +70,19 @@ pub struct Weights {
     pub head_blocks: usize,
     /// The settings that are not constants of the engine.
     pub(crate) settings: Settings,
+    /// That of the language model, for a voice that has one.
+    pub(crate) vocabulary: Option<Vocabulary>,
     pub tensors: Vec<Vec<f32>>,
 }
 
-/// The names and shapes of the tensors of a model, in the order of the weight file.
-pub fn tensor_list(
+/// The names and shapes of the tensors of a model, in the order of the weight file. `pieces` is the size of the vocabulary
+/// of its language model.
+pub(crate) fn tensor_list(
     vocab: usize,
     voices: usize,
     head_blocks: usize,
-    high_levels: bool,
+    parts: Parts,
+    pieces: usize,
 ) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
@@ -84,7 +96,7 @@ pub fn tensor_list(
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
     STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
-    let levels = if high_levels { LEVELS } else { 0 };
+    let levels = if parts.high_levels { LEVELS } else { 0 };
     flow::tensors("model.prosody_flow", flow::CURVES + levels, &mut add);
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
@@ -112,12 +124,21 @@ pub fn tensor_list(
     // The source input of the head convnext-src: 3 × bins → head channels.
     add(s("model.head.source_in.weight"), &[BINS3, HEAD]);
     add(s("model.head.source_in.bias"), &[HEAD]);
-    if high_levels {
+    if parts.high_levels {
         // From the levels of the highs to the input of the blocks, and to the log magnitude of each bin.
         add(s("model.head.level_in.weight"), &[LEVELS, HEAD]);
         add(s("model.head.level_out.weight"), &[LEVELS, BINS]);
     }
-    add(s("vowel_tokens"), &[vocab]);
+    add(s(VOWELS), &[vocab]);
+    if parts.reading {
+        add(s(READING), &[vocab, c]);
+        STACK.tensors("model.reading_encoder", ENCODER_LAYERS, &mut add);
+        STACK.tensors("model.reading_stack", PROSODY_LAYERS, &mut add);
+    }
+    if parts.meaning {
+        add(s(TEXT_STATES), &[meaning::STATES, c]);
+        meaning::tensors("model.text_model", pieces, &mut add);
+    }
     list
 }
 
@@ -168,11 +189,17 @@ impl Weights {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
         let settings = config::check(settings, vocab, head_blocks)?;
+        let vocabulary = match header.get(VOCABULARY).and_then(Value::as_str) {
+            Some(pieces) if settings.parts.meaning => Some(Vocabulary::new(pieces)?),
+            None if settings.parts.meaning => return Err(bad("the header has no vocabulary")),
+            _ => None,
+        };
+        let pieces = vocabulary.as_ref().map_or(0, Vocabulary::len);
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(vocab, voices, head_blocks, settings.high_levels);
+        let expected = tensor_list(vocab, voices, head_blocks, settings.parts, pieces);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -232,7 +259,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, settings, tensors })
+        Ok(Weights { vocab, voices, head_blocks, settings, vocabulary, tensors })
     }
 }
 
@@ -260,7 +287,8 @@ fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error
 
 /// The engine's weight file of the student, all tensors `"f32"`, from the raw files of its
 /// release: `model` (a
-/// safetensors file: the student's state dict by its PyTorch names, each tensor F32) and `config`
+/// safetensors file: the student's state dict by its PyTorch names, each tensor F32, with the `vocabulary` of its language
+/// model in the metadata) and `config`
 /// (its `config.json`, format "aula-voice-raw" 1: the student's settings, `student_config`, and
 /// the facts of the token table, `tokens`, with the vowel ids). The file gives the same bytes on
 /// every machine: the callers pin its SHA-256. The tensors go in the order of the engine's tensor list, in
@@ -291,8 +319,8 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
             .collect::<Result<_, _>>()?,
         _ => return Err(raw("config.json has no tokens.vowel_ids".into())),
     };
-    let tensors =
-        safetensors::read(model).map_err(|m| raw(format!("model.safetensors {m}")))?.tensors;
+    let safetensors::File { metadata, tensors } =
+        safetensors::read(model).map_err(|m| raw(format!("model.safetensors {m}")))?;
     if let Some(t) = tensors.iter().find(|t| t.dtype != safetensors::Dtype::F32) {
         return Err(raw(format!("the tensor \"{}\" is not F32", t.name)));
     }
@@ -320,7 +348,10 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let list = tensor_list(vocab, voices, head_blocks, config::high_levels(settings)?);
+    let parts = Parts::of(settings)?;
+    let pieces = metadata.get(VOCABULARY).and_then(Value::as_str).filter(|_| parts.meaning);
+    let count = pieces.map_or(0, |pieces| pieces.lines().count());
+    let list = tensor_list(vocab, voices, head_blocks, parts, count);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -333,7 +364,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     }
     let mut laid: Vec<(&str, Vec<usize>, Vec<u8>)> = Vec::with_capacity(list.len());
     for ((name, _), raw_name) in list.iter().zip(&names) {
-        if name == "vowel_tokens" {
+        if name == VOWELS {
             let mut vowels = vec![0u8; vocab * 4];
             for &id in &vowel_ids {
                 vowels[id * 4..id * 4 + 4].copy_from_slice(&1f32.to_le_bytes());
@@ -356,8 +387,11 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
         })
         .collect();
     let student = json_text(settings);
+    let pieces = pieces
+        .map(|pieces| format!(", \"{VOCABULARY}\": {}", Value::from(pieces)))
+        .unwrap_or_default();
     let header = format!(
-        "{{\"kind\": \"{KIND}\", \"config\": {{\"vocab\": {vocab}, \"voices\": {voices}, \"channels\": {channels}, \"head_blocks\": {head_blocks}}}, \"student_config\": {student}, \"tensors\": [{}]}}",
+        "{{\"kind\": \"{KIND}\", \"config\": {{\"vocab\": {vocab}, \"voices\": {voices}, \"channels\": {channels}, \"head_blocks\": {head_blocks}}}, \"student_config\": {student}{pieces}, \"tensors\": [{}]}}",
         entries.join(", ")
     );
     let pad = |n: usize| n.div_ceil(16) * 16;
@@ -408,6 +442,10 @@ pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.
     "speakers": ["UK_George"], "unvoiced_noise": 4000.0, "vocab_size": 178,
     "voiced_vowels": false}"#;
 
+/// The vocabulary of the language model of [`synthetic_weight_file_with`].
+#[cfg(any(test, feature = "test-support"))]
+const SYNTHETIC_VOCABULARY: &str = "[UNK]\n[CLS]\n[SEP]\n.\n-\n'\nthe\ncat\n##s\nun\n##able\ncafe";
+
 /// A weight file of deterministic values, for tests, with [`STUDENT_CONFIG`]. `edit` changes one
 /// declared name or shape before the header is written. The tensor bytes stay those of the unedited
 /// list.
@@ -430,9 +468,10 @@ pub fn synthetic_weight_file_with(
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let high_levels =
-        serde_json::from_str(settings).is_ok_and(|s| config::high_levels(&s) == Ok(true));
-    let tensors = tensor_list(vocab, voices, 8, high_levels);
+    let parts = serde_json::from_str(settings).map(|settings| Parts::of(&settings));
+    let parts = parts.ok().and_then(Result::ok).unwrap_or_default();
+    let pieces = SYNTHETIC_VOCABULARY.lines().count();
+    let tensors = tensor_list(vocab, voices, 8, parts, pieces);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);
@@ -440,7 +479,8 @@ pub fn synthetic_weight_file_with(
     let list: Vec<String> =
         declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', "")).collect();
     let header = format!(
-        "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"student_config\":{settings},\"tensors\":[{}]}}",
+        "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"student_config\":{settings},\"vocabulary\":{},\"tensors\":[{}]}}",
+        Value::from(SYNTHETIC_VOCABULARY),
         list.join(",")
     );
     let mut file = b"AVW2".to_vec();
@@ -465,6 +505,8 @@ pub fn synthetic_weight_file_with(
                 5f64.ln() as f32
             } else if name == "model.duration_flow.scale" {
                 8.0
+            } else if name == "model.text_model.scale" {
+                1.0
             } else {
                 v
             };

@@ -23,6 +23,13 @@ const MODEL = "ed3076aa375d6c0d3b8d35a51627a491f3562e86e69713e09a1e8b8821197189"
 /** The phonemes of "Why does the move wait? It starts on the first word of its say, and not before.", the cue of the test. */
 const PHONEMES = "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.";
 
+/** The pieces of its words and marks in the vocabulary of the language model of the voice, one for each, with the start and
+ * the end. */
+const PIECES = [
+  101, 2339, 2515, 1996, 2693, 3524, 1029, 2009, 4627, 2006, 1996, 2034, 2773, 1997, 2049, 2360, 1010, 1998, 2025, 2077,
+  1012, 102,
+];
+
 /** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts):
  * the input of the split into its three parts. */
 const SPECTRUM = "/Add_752_output_0";
@@ -47,6 +54,15 @@ const tokens = Array.from(PHONEMES, (symbol) => {
   return id;
 });
 const ids = [0, ...tokens, 0];
+/** The number of the word or the mark of each token, from 1, or 0 for none: each word and each mark has one place. */
+let word = 0;
+const words = Array.from(PHONEMES, (symbol, at) => {
+  if (symbol === " ") return 0;
+  if ((PHONEMES[at - 1] ?? " ") === " " || ",.?".includes(symbol)) word += 1;
+  return word;
+});
+const row = (numbers: readonly number[]) =>
+  new ort.Tensor("int64", BigInt64Array.from(numbers, BigInt), [1, numbers.length]);
 
 const url = `https://github.com/lucasavila00/aula-voice/releases/download/${RELEASE}/model.onnx`;
 const model = new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -57,10 +73,13 @@ const session = await ort.InferenceSession.create(withSpectrum(model), {
   graphOptimizationLevel: "disabled",
 });
 const out = await session.run({
-  input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+  input_ids: row(ids),
   voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
   // The engine always speaks at speed 1 (issue #527).
   speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
+  pieces: row(PIECES),
+  piece_words: row(PIECES.map((_, at) => (at === PIECES.length - 1 ? 0 : at))),
+  words: row([0, ...words, 0]),
 });
 const audio = out["audio"]?.data;
 const durations = out["durations"]?.data;

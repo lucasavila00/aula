@@ -16,6 +16,8 @@ aula-kernels.workspace = true
 # musl's sinf and cosf (the workspace already has libm 0.2.16).
 libm = "=0.2.16"
 serde_json.workspace = true
+unicode-general-category = "1.1"
+unicode-normalization = "0.1.26"
 
 [dev-dependencies]
 aula-bench.workspace = true

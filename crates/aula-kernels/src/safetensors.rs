@@ -112,7 +112,9 @@ impl Tensor<'_> {
         let mut put = |to: usize, from: usize| {
             out[to * size..(to + 1) * size].copy_from_slice(&bytes[from * size..(from + 1) * size])
         };
-        let embedding = name.ends_with("tokens.weight") || name.ends_with("voices.weight");
+        let embedding = ["tokens.weight", "voices.weight", "places.weight"]
+            .iter()
+            .any(|table| name.ends_with(table));
         match shape[..] {
             [a, 1, c] if name.contains("depthwise") => {
                 for ch in 0..a {

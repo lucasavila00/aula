@@ -1,8 +1,8 @@
 //! The voice of a live player as a small core WebAssembly module, with no component model and no imports. The voice
 //! worker of the web app loads it and speaks one sentence at a time.
 //!
-//! `aula build` saves the tokens of each sentence, the length of each token, and where the sound starts and ends. So
-//! this module reads no text and guesses no word, and it samples no length: the speech has exactly as many
+//! `aula build` saves the tokens of each sentence, the length and the word of each token, and where the sound starts and
+//! ends. So this module guesses no word, and it samples no length: the speech has exactly as many
 //! samples as the times of the video have for it. The build measured it with the same model in native code, whose sound is
 //! near this one, not equal (`packages/tts-tests/test/native.test.ts` has the limits).
 //!
@@ -12,7 +12,8 @@
 //! - `load() -> status`: takes the staged weight file of the voice. A negative status is an error, here and in `speak`: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
 //! - `speak() -> n`: speaks the staged sentence, a list of `u32`: the first sample of its sound in the audio of
-//!   the model and the sample after its last one, its tokens, then the frames of each one. The `n` samples
+//!   the model and the sample after its last one, the number of its tokens, the tokens, the frames of each one, the number of
+//!   the word of each one, then the characters of the words (`SpeechSentence` of `aula-contract`). The `n` samples
 //!   (`f32`, mono, 24,000 a second) are at `samples_ptr()` until the next call.
 //!
 //! The pointers are byte addresses in the memory of the module. The memory can grow in `stage`, `load` and `speak`:
@@ -54,9 +55,16 @@ fn status(s: &mut State, result: Result<i32, String>) -> i32 {
 
 /// The speech of the sentence `list`, as [`speak`] takes it.
 fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
-    let [start, end, call @ ..] = list else { return Err("the sentence has no sound".into()) };
-    let (ids, frames) = call.split_at(call.len() / 2);
-    let options = Options { durations: Some(frames) };
+    let [start, end, count, call @ ..] = list else {
+        return Err("the sentence has no sound".into());
+    };
+    let count = *count as usize;
+    let short = || format!("a sentence of {count} tokens has only {} numbers", call.len());
+    let (tokens, text) = call.split_at_checked(3 * count).ok_or_else(short)?;
+    let (ids, rest) = tokens.split_at(count);
+    let (frames, words) = rest.split_at(count);
+    let text: String = text.iter().filter_map(|&c| char::from_u32(c)).collect();
+    let options = Options { durations: Some(frames), text: &text, words };
     let spoken = voice.speak(ids, &options).map_err(|error| error.to_string())?;
     let sound = SentenceSound { start: (*start).into(), end: (*end).into() };
     let mut samples = cut_sentence(&spoken.audio, sound, SAMPLE_RATE.into());
@@ -134,8 +142,10 @@ mod tests {
         assert_eq!(load(), 0);
         // The start mark, two sounds, the period and the end mark.
         let (ids, frames) = ([0, 50, 51, 4, 0], [10, 6, 8, 4, 12]);
-        let sound = [3000, 7200];
-        let list = sound.iter().chain(&ids).chain(&frames).flat_map(|n: &u32| n.to_le_bytes());
+        let (sound, count, words) = ([3000, 7200], [5], [0, 1, 1, 2, 0]);
+        let text: Vec<u32> = "ab .".chars().map(u32::from).collect();
+        let list = [&sound[..], &count, &ids, &frames, &words, &text].concat();
+        let list = list.iter().flat_map(|n| n.to_le_bytes());
         staged(&list.collect::<Vec<u8>>());
         // 0.15 seconds before the sound and 0.2 seconds after it.
         assert_eq!(speak(), 7200 - 3000 + 3600 + 4800);

@@ -18,8 +18,9 @@
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{SentenceSound, speech_by_level};
+use aula_voice_g2p::neural::Reading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
-use aula_voice_tts::{G2p, HOP, Phone, align_words};
+use aula_voice_tts::{G2p, HOP, Options, Phone, align_words};
 use serde::{Deserialize, Serialize};
 
 use crate::text::Reader;
@@ -50,10 +51,39 @@ pub struct SpokenSpeech {
     pub speech: SentenceSpeech,
     /// The first sample of its sound in the audio of the model call, and the sample after its last one.
     pub sound: (u32, u32),
-    /// The tokens of the call, with the pads.
-    pub tokens: Vec<u32>,
+    /// The call.
+    pub call: Call,
     /// The frames of each token.
     pub frames: Vec<u32>,
+}
+
+/// What a model reads for a sentence.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Call {
+    /// The tokens, with the pads.
+    pub tokens: Vec<u32>,
+    /// The words and the marks of the text, with a space between them (`Reading::text`).
+    pub text: String,
+    /// For each token, the number of its word or mark in `text`, from 1, or 0 for none.
+    pub words: Vec<u32>,
+}
+
+impl Call {
+    /// That of the reading of a text, and its phonemes that the voice knows.
+    fn of(reading: &Reading) -> (Self, String) {
+        let (phonemes, places) = tokens::keep_vocab(&reading.phonemes);
+        let pads = |inside: Vec<u32>| [&[tokens::PAD], &inside[..], &[tokens::PAD]].concat();
+        let words = places.iter().map(|&place| reading.words[place]).collect();
+        let tokens = pads(tokens::tokenize(&phonemes).0);
+        // The word of a pad is 0, none, as the pad itself.
+        (Self { tokens, text: reading.text.clone(), words: pads(words) }, phonemes)
+    }
+
+    /// The options of the engine for this call.
+    #[must_use]
+    pub fn options(&self) -> Options<'_> {
+        Options { text: &self.text, words: &self.words, ..Options::default() }
+    }
 }
 
 /// The predicted time of a sentence, or why it has no speech.
@@ -96,11 +126,10 @@ pub fn g2p_name(language: NarrationLanguage) -> &'static str {
     .name()
 }
 
-/// What the model reads of a sentence: its phonemes, the token ids of its model call with the pads, and its known phonemes.
+/// What the model reads of a sentence, and its phonemes: one for each token between the pads.
 struct Read {
     phonemes: String,
-    ids: Vec<u32>,
-    known: Vec<char>,
+    call: Call,
 }
 
 /// The number of `phonemes`, the phonemes of a sentence, when they are more than one call of the
@@ -117,32 +146,30 @@ fn read(
     sentence: &SpokenSentence,
 ) -> Result<Result<Read, SentenceTime>, Diagnostic> {
     let text = sentence.words.join(" ");
-    let phonemes = tokens::keep_vocab(&reader.phonemes(&text)?);
+    let (call, phonemes) = Call::of(&reader.read(&text)?);
     if let Some(count) = over_limit(&phonemes) {
         let written = crate::lexicon::written_words(&text);
         let written = aula_stage::words(&written);
         return Err(crate::text::too_many_phonemes(&written, count));
     }
-    let (ids, known) = tokens::tokenize(&phonemes);
-    if ids.is_empty() {
+    if phonemes.is_empty() {
         return Ok(Err(SentenceTime::NoPhonemes));
     }
-    if !known.iter().any(|&c| tokens::is_sound(c)) {
+    if !phonemes.chars().any(tokens::is_sound) {
         return Ok(Err(SentenceTime::NoSpoken));
     }
-    let ids = [&[tokens::PAD], &ids[..], &[tokens::PAD]].concat();
-    Ok(Ok(Read { phonemes, ids, known }))
+    Ok(Ok(Read { phonemes, call }))
 }
 
 /// The samples of each sound of one call: phoneme i is token i + 1 of the call, after the first pad. The voice
 /// learned to give the start of a sound to the stress marks before it, and the end of a nasal vowel to its tilde: a
 /// sound has the frames of these tokens too.
-fn sounds(known: &[char], durations: &[u32]) -> Vec<Phone> {
+fn sounds(phonemes: &str, durations: &[u32]) -> Vec<Phone> {
     let frames = |i: usize| i64::from(durations.get(i).copied().unwrap_or(0)) * HOP_SAMPLES;
     let mut edge = frames(0);
     let mut stress = None;
     let mut sounds: Vec<Phone> = Vec::new();
-    for (i, &phoneme) in known.iter().enumerate() {
+    for (i, phoneme) in phonemes.chars().enumerate() {
         let start = edge;
         edge += frames(i + 1);
         if tokens::is_stress(phoneme) {
@@ -204,14 +231,14 @@ fn starts(words: Vec<i64>) -> Vec<u32> {
 pub fn speak(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
-    model: impl FnOnce(&[u32]) -> Result<Said, Diagnostic>,
+    model: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
 ) -> Result<SpokenSpeech, Diagnostic> {
     let Ok(read) = read(reader, sentence)? else {
         let text = serde_json::Value::from(&*sentence.plain);
         return Err(Diagnostic::error(format!("Nothing to say: {text} has no spoken sounds")));
     };
-    let Said { samples, sound, frames } = model(&read.ids)?;
-    let spoken = sounds(&read.known, &frames);
+    let Said { samples, sound, frames } = model(&read.call)?;
+    let spoken = sounds(&read.phonemes, &frames);
     let (predicted, words) = sound_and_words(reader, &sentence.words, &spoken)?;
     // The first word is the one that starts before the predicted sound: the edge of the sentence is in it.
     let words: Vec<i64> = words
@@ -222,7 +249,7 @@ pub fn speak(
     Ok(SpokenSpeech {
         speech: SentenceSpeech { samples, words },
         sound: (sound.start as u32, sound.end as u32),
-        tokens: read.ids,
+        call: read.call,
         frames,
     })
 }
@@ -236,13 +263,13 @@ pub fn speak(
 pub fn predict(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
-    model: impl FnOnce(&[u32]) -> Result<Vec<u32>, Diagnostic>,
+    model: impl FnOnce(&Call) -> Result<Vec<u32>, Diagnostic>,
 ) -> Result<SentenceTime, Diagnostic> {
     let read = match read(reader, sentence)? {
         Ok(read) => read,
         Err(silent) => return Ok(silent),
     };
-    let spoken = sounds(&read.known, &model(&read.ids)?);
+    let spoken = sounds(&read.phonemes, &model(&read.call)?);
     let (sound, words) = sound_and_words(reader, &sentence.words, &spoken)?;
     let clock = sound.clock(&words, RATE);
     Ok(SentenceTime::Spoken {
@@ -280,7 +307,7 @@ pub fn warped(
     Ok(SentenceSpeech { samples, words })
 }
 
-/// The phonemes and the token ids of `text`, in one batch with no cut. None when it has no phonemes.
+/// The phonemes of `text` and what the model reads for it, with no cut. None when it has no phonemes.
 ///
 /// # Errors
 ///
@@ -288,10 +315,9 @@ pub fn warped(
 pub fn token_batches(
     reader: &mut Reader<'_>,
     text: &str,
-) -> Result<Option<(String, Vec<u32>)>, Diagnostic> {
-    let phonemes = tokens::keep_vocab(&reader.phonemes(text)?);
-    let ids = tokens::tokenize(&phonemes).0;
-    Ok((!phonemes.is_empty()).then_some((phonemes, ids)))
+) -> Result<Option<(String, Call)>, Diagnostic> {
+    let (call, phonemes) = Call::of(&reader.read(text)?);
+    Ok((!phonemes.is_empty()).then_some((phonemes, call)))
 }
 
 #[cfg(test)]
@@ -300,14 +326,14 @@ mod tests {
 
     use crate::lexicon::FrontEnd;
     use crate::text::G2p;
-    use aula_voice_g2p::neural::Reading;
 
     /// A G2P that reads a text as its letters, in lower case.
     struct Letters;
 
     impl G2p for Letters {
         fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
-            Ok(Reading { phonemes: text.to_lowercase(), guesses: Vec::new() })
+            let words = text.chars().map(|c| u32::from(c != ' ')).collect();
+            Ok(Reading { phonemes: text.to_lowercase(), text: text.into(), words, guesses: vec![] })
         }
     }
 
@@ -321,20 +347,19 @@ mod tests {
     }
 
     /// Two frames for each token.
-    fn frames(tokens: &[u32]) -> Vec<u32> {
-        vec![2; tokens.len()]
+    fn frames(call: &Call) -> Vec<u32> {
+        vec![2; call.tokens.len()]
     }
 
     fn time(text: &str) -> Result<SentenceTime, Diagnostic> {
-        predict(&mut reader(&mut Letters), &sentence(text), |tokens| Ok(frames(tokens)))
+        predict(&mut reader(&mut Letters), &sentence(text), |call| Ok(frames(call)))
     }
 
     #[test]
     fn the_first_word_starts_at_the_sound_and_the_others_at_their_predicted_places() {
         // The start mark, "hi", a space, "you", the period and the end mark.
         let sound = SentenceSound { start: 3 * HOP_SAMPLES, end: 15 * HOP_SAMPLES };
-        let model =
-            |tokens: &[u32]| Ok(Said { samples: vec![0.5; 100], sound, frames: frames(tokens) });
+        let model = |call: &Call| Ok(Said { samples: vec![0.5; 100], sound, frames: frames(call) });
         let spoken = speak(&mut reader(&mut Letters), &sentence("Hi you."), model).unwrap();
         assert_eq!(spoken.speech.samples, vec![0.5; 100]);
         // "Hi" starts at the sound, after the lead margin. "you" is three tokens of two frames after the first token.
@@ -366,7 +391,7 @@ mod tests {
     fn a_sentence_with_no_phonemes_or_no_sound_has_no_speech() {
         for (text, why) in [("\u{1}", SentenceTime::NoPhonemes), ("...", SentenceTime::NoSpoken)] {
             assert_eq!(time(text).unwrap(), why);
-            let model = |_: &[u32]| panic!("the model speaks nothing");
+            let model = |_: &Call| panic!("the model speaks nothing");
             let error = speak(&mut reader(&mut Letters), &sentence(text), model).err().unwrap();
             assert!(error.message.starts_with("Nothing to say: "), "{}", error.message);
         }
@@ -375,6 +400,11 @@ mod tests {
     #[test]
     fn token_batches_keep_the_phonemes_of_the_table() {
         let batches = token_batches(&mut reader(&mut Letters), "Ab, gb.").unwrap();
-        assert_eq!(batches, Some(("ab, b.".to_string(), vec![43, 44, 3, 16, 44, 4])));
+        let call = Call {
+            tokens: vec![0, 43, 44, 3, 16, 44, 4, 0],
+            text: "Ab, gb.".into(),
+            words: vec![0, 1, 1, 1, 0, 1, 1, 0],
+        };
+        assert_eq!(batches, Some(("ab, b.".to_string(), call)));
     }
 }

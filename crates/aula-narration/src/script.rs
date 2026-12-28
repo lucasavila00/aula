@@ -266,7 +266,7 @@ impl Read {
                 Err(error) => Some(error),
                 Ok(reading) => {
                     guesses.extend(reading.guesses);
-                    speech::over_limit(&tokens::keep_vocab(&reading.phonemes))
+                    speech::over_limit(&tokens::keep_vocab(&reading.phonemes).0)
                         .map(|count| too_many_phonemes(&words[start..end], count))
                 }
             };

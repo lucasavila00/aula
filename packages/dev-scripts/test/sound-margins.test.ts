@@ -18,7 +18,7 @@ import { AulaChapter, m, type NarrationLanguage, readChapter, renderChapter, say
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
-import { predictedWords, programSpeech, savedSentences } from "./program-voice.ts";
+import { predictedWords, programSpeech, savedSentences, spokenList } from "./program-voice.ts";
 import { resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {
@@ -126,7 +126,8 @@ test.for(["en", "pt-BR", "es"] as const)(
     for (const [i, plain] of SENTENCES[language].entries()) {
       const sentence = { words: plain.split(" "), plain };
       const speech = await speak(sentence);
-      const { samples, sound, tokens, frames } = saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
+      const spoken = saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
+      const { samples, sound, frames } = spoken;
       expect(speech.samples).toHaveLength(samples);
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
       // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in
@@ -140,7 +141,7 @@ test.for(["en", "pt-BR", "es"] as const)(
         expect(Math.abs(((speech.words[word] ?? 0) - LEAD) / RATE - (at - start))).toBeLessThanOrEqual(0.07);
       // All the audio of the model: a sound from its first sample to its last one has all of it between the margins.
       const length = frames.reduce((sum, count) => sum + count, 0) * HOP;
-      const whole = voice.speak(Uint32Array.from([0, length, ...tokens, ...frames]));
+      const whole = voice.speak(spokenList(spoken, [0, length]));
       const quiet = quietSpan(whole.slice(LEAD, LEAD + length));
       // Every frame above -60 dBFS is in the speech, and not in the outer 10 ms of its margins, which fade.
       expect(quiet.start).toBeGreaterThanOrEqual(sound[0] - LEAD + FRAME);

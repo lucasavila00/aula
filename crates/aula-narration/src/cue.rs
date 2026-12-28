@@ -7,7 +7,7 @@ use aula_stage::loudness::{Levels, levels};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::speech::{RATE, SentenceSpeech, SentenceTime, SpokenSpeech};
+use crate::speech::{Call, RATE, SentenceSpeech, SentenceTime, SpokenSpeech};
 
 /// The predicted clock of a cue, near the clock of its speech.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -95,8 +95,10 @@ pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
 #[must_use]
 pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
     let (mut clocks, mut sounds, mut speech) = (vec![], vec![], vec![]);
-    for SpokenSpeech { speech: one, sound, tokens, frames } in sentences {
-        speech.push(SpeechSentence { samples: one.samples.len() as u32, sound, tokens, frames });
+    for SpokenSpeech { speech: one, sound, call: Call { tokens, text, words }, frames } in sentences
+    {
+        let samples = one.samples.len() as u32;
+        speech.push(SpeechSentence { samples, sound, tokens, frames, text, words });
         clocks.push(clock(one.samples.len(), &one.words));
         sounds.push(one.samples);
     }

@@ -343,6 +343,10 @@ pub struct SpeechSentence {
     pub tokens: Vec<u32>,
     /// The length of each of them, in frames of the voice.
     pub frames: Vec<u32>,
+    /// The words and the marks that the voice reads, with a space between them.
+    pub text: String,
+    /// For each of `tokens`, the number of its word or mark in `text`, from 1, or 0 for none.
+    pub words: Vec<u32>,
 }
 
 /// A paragraph of a chapter. Its times are seconds of the scene of the chapter.

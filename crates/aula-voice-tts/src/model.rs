@@ -2,19 +2,24 @@
 //! networks that sample the lengths and the pitch) and its head (ConvNeXt with a seeded harmonic source,
 //! then an inverse STFT).
 
-use aula_kernels::transformer::{BLOCK_TENSORS, StackWork, depthwise, fill, linear, stack, take};
+use aula_kernels::transformer::{
+    BLOCK_TENSORS, StackWork, WIDTH, depthwise, fill, linear, stack, take,
+};
 use aula_kernels::{
     Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack, wide,
 };
 
+use crate::Error;
+use crate::config::Parts;
 use crate::fft::Plan;
 use crate::flow::{self, CURVES, Flow, FlowWork};
 use crate::kernels::{conv, im2col_weight};
+use crate::meaning::{self, MeaningWork, Vocabulary};
 use crate::musl::{self, eight};
 use crate::tables::STUDENT_WINDOW;
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
-    LEVELS, PROSODY_LAYERS, STACK, Weights, tensor_list,
+    LEVELS, PROSODY_LAYERS, READING, STACK, TEXT_STATES, VOWELS, Weights, tensor_list,
 };
 
 // The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
@@ -119,9 +124,18 @@ struct Layout {
     projection: usize,
     acoustic: usize,
     after: usize,
+    vowels: usize,
+    /// The token table, the encoder and the frame transformer of the text part of the two networks: those of the sound part
+    /// for a voice with one text part.
+    reading: usize,
+    reading_encoder: usize,
+    reading_stack: usize,
+    /// The layer of what the language model knows, then the language model.
+    text_states: Option<usize>,
 }
 
-fn layout() -> Layout {
+fn layout(list: &[(String, Vec<usize>)]) -> Layout {
+    let place = |name: &str| list.iter().position(|(other, _)| other == name);
     let encoder = 2;
     let duration = encoder + stack_tensors(ENCODER_LAYERS);
     let frame_voices = duration + flow::TENSORS;
@@ -129,6 +143,7 @@ fn layout() -> Layout {
     let curves = prosody + stack_tensors(PROSODY_LAYERS);
     let projection = curves + flow::TENSORS;
     let acoustic = projection + 2;
+    let own = place(READING);
     Layout {
         voices: 1,
         encoder,
@@ -139,6 +154,11 @@ fn layout() -> Layout {
         projection,
         acoustic,
         after: acoustic + stack_tensors(ACOUSTIC_LAYERS),
+        vowels: place(VOWELS).expect("the vowel table"),
+        reading: own.unwrap_or(0),
+        reading_encoder: own.map_or(encoder, |own| own + 1),
+        reading_stack: own.map_or(prosody, |own| own + 1 + stack_tensors(ENCODER_LAYERS)),
+        text_states: place(TEXT_STATES),
     }
 }
 
@@ -150,11 +170,17 @@ pub struct Scratch {
     rows: usize,
     stack: StackWork,
     embed: Vec<f32, Arena>,
+    /// The states of the tokens for the sound part.
     pub hidden: Vec<f32, Arena>,
+    /// Those for the networks of the lengths and of the pitch, for a voice with a text part of its own for them.
+    reading: Vec<f32, Arena>,
+    meaning: MeaningWork,
     logits: Vec<f32, Arena>,
     features: Vec<f32>,
     frames: Vec<f32>,
     prosody_hidden: Vec<f32>,
+    /// The states of the frames for the network of the pitch, as `reading`.
+    pitch_states: Vec<f32>,
     prosody: Vec<f32>,
     flow: FlowWork,
     condition: Vec<f32>,
@@ -203,10 +229,13 @@ impl Default for Scratch {
             stack: StackWork::default(),
             embed: Vec::new_in(arena.clone()),
             hidden: Vec::new_in(arena.clone()),
+            reading: Vec::new_in(arena.clone()),
+            meaning: MeaningWork::default(),
             logits: Vec::new_in(arena.clone()),
             features: Vec::new(),
             frames: Vec::new(),
             prosody_hidden: Vec::new(),
+            pitch_states: Vec::new(),
             prosody: Vec::new(),
             flow: FlowWork::default(),
             condition: Vec::new(),
@@ -242,10 +271,13 @@ impl Scratch {
     pub fn bytes(&self) -> usize {
         let floats = self.embed.capacity()
             + self.hidden.capacity()
+            + self.reading.capacity()
+            + self.meaning.floats()
             + self.logits.capacity()
             + self.features.capacity()
             + self.frames.capacity()
             + self.prosody_hidden.capacity()
+            + self.pitch_states.capacity()
             + self.prosody.capacity()
             + self.condition.capacity()
             + self.levels.capacity()
@@ -280,10 +312,11 @@ impl Scratch {
     pub fn grow_tokens(&mut self, tokens: usize) {
         if tokens > self.duration_out.len() {
             let tokens = tokens.next_multiple_of(GROW);
-            let floats = tokens * CHANNELS * 2 + tokens;
+            let floats = tokens * CHANNELS * 3 + tokens;
             self.arena = Arena::with_bytes((floats + tokens) * 4);
             self.embed = fill(&self.arena, tokens * CHANNELS);
             self.hidden = fill(&self.arena, tokens * CHANNELS);
+            self.reading = fill(&self.arena, tokens * CHANNELS);
             self.logits = fill(&self.arena, tokens);
             let mut durations = Vec::with_capacity_in(tokens, self.arena.clone());
             durations.resize(tokens, 0);
@@ -299,23 +332,25 @@ impl Scratch {
             self.rows = rows.next_multiple_of(GROW);
             // The output of the head is the widest product, but for the scores of a long call: a column for each row.
             let columns = self.rows.max(BINS3);
-            let bytes = StackWork::bytes_for(self.rows, columns, FEEDFORWARD);
+            let bytes = StackWork::bytes_for::<CHANNELS, WIDTH>(self.rows, columns, FEEDFORWARD);
             // The old buffers go before the new ones come.
             self.stack = StackWork::default();
-            self.stack.reserve(self.rows, columns, FEEDFORWARD, &Arena::with_bytes(bytes));
+            let arena = Arena::with_bytes(bytes);
+            self.stack.reserve::<CHANNELS, WIDTH>(self.rows, columns, FEEDFORWARD, &arena);
         }
     }
 }
 
 /// The step of the sizes of the buffers, in tokens and in frames.
-const GROW: usize = 256;
+pub(crate) const GROW: usize = 256;
 
 /// A model and its tensors.
 pub struct Model {
     pub vocab: usize,
     head_blocks: usize,
-    /// The voice has the levels of the highs (`high_levels` of config.json).
-    high_levels: bool,
+    parts: Parts,
+    /// That of the language model, for a voice that has one.
+    vocabulary: Option<Vocabulary>,
     t: Vec<Vec<f32>>,
     l: Layout,
     /// The network that samples the lengths of the tokens.
@@ -503,7 +538,6 @@ fn time_noise(n: i64) -> f32 {
 impl Model {
     /// A model from checked weights, with the FFT (see [`Model::set_parity`]).
     pub fn new(w: Weights) -> Model {
-        let l = layout();
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
         let linear = [
@@ -522,9 +556,13 @@ impl Model {
             "source_in.weight",
             "level_in.weight",
             "level_out.weight",
+            "text_states.weight",
+            "text_model.up.weight",
         ];
-        let high_levels = w.settings.high_levels;
-        let list = tensor_list(w.vocab, w.voices, w.head_blocks, high_levels);
+        let parts = w.settings.parts;
+        let pieces = w.vocabulary.as_ref().map_or(0, Vocabulary::len);
+        let list = tensor_list(w.vocab, w.voices, w.head_blocks, parts, pieces);
+        let l = layout(&list);
         for (tensor, (name, shape)) in t.iter_mut().zip(list) {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
                 *tensor = pack(tensor, shape[0], shape[1]);
@@ -536,7 +574,8 @@ impl Model {
         Model {
             vocab: w.vocab,
             head_blocks: w.head_blocks,
-            high_levels,
+            parts,
+            vocabulary: w.vocabulary,
             t,
             l,
             lengths,
@@ -565,24 +604,60 @@ impl Model {
             + self.seeded_phases.len())
     }
 
-    /// The encoder output (to `s.hidden` [count, CHANNELS]). The ids are checked. The voice is the first one of the file.
+    /// Whether the voice has a language model.
+    pub fn knows_words(&self) -> bool {
+        self.vocabulary.is_some()
+    }
+
+    /// What the networks of the lengths and of the pitch read of a call: the states of its tokens. The ids are checked.
+    /// `text` and `words` are those of [`crate::Options`].
+    pub fn read(
+        &self,
+        ids: &[u32],
+        text: &str,
+        words: &[u32],
+        s: &mut Scratch,
+    ) -> Result<(), Error> {
+        s.grow_tokens(ids.len());
+        if !self.parts.reading {
+            self.text_part(ids, self.l.reading, self.l.reading_encoder, false, s);
+            return Ok(());
+        }
+        if let (Some(vocabulary), Some(first)) = (&self.vocabulary, self.l.text_states) {
+            meaning::states(&self.t[first + 1..], vocabulary, text, words, &mut s.meaning)?;
+        }
+        self.text_part(ids, self.l.reading, self.l.reading_encoder, true, s);
+        Ok(())
+    }
+
+    /// What the sound part reads of a call, after `read`: a voice with one text part has it already.
     pub fn encode(&self, ids: &[u32], s: &mut Scratch) {
+        if self.parts.reading {
+            self.text_part(ids, 0, self.l.encoder, false, s);
+        }
+    }
+
+    /// The output of the encoder at the tensor `encoder` for the token table `table` [count, CHANNELS]: to `s.reading`, with what
+    /// the language model knows, or to `s.hidden`. The voice is the first one of the file.
+    fn text_part(&self, ids: &[u32], table: usize, encoder: usize, reading: bool, s: &mut Scratch) {
         let l = &self.l;
         let t = &self.t;
         let count = ids.len();
-        s.grow_tokens(count);
         let x = take(&mut s.embed, count * CHANNELS);
         let voices = &t[l.voices][..CHANNELS];
         for (i, row) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
-            let e = &t[0][ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
+            let e = &t[table][ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {
                 row[c] = e[c] + voices[c];
             }
         }
-        let hidden = take(&mut s.hidden, count * CHANNELS);
+        if let Some(layer) = l.text_states.filter(|_| reading) {
+            meaning::add(&t[layer], &s.meaning, count, x, &mut s.stack);
+        }
+        let hidden = take(if reading { &mut s.reading } else { &mut s.hidden }, count * CHANNELS);
         stack(
             STACK,
-            &t[l.encoder..l.encoder + stack_tensors(ENCODER_LAYERS)],
+            &t[encoder..encoder + stack_tensors(ENCODER_LAYERS)],
             ENCODER_LAYERS,
             x,
             count,
@@ -591,13 +666,14 @@ impl Model {
         );
     }
 
-    /// The duration logit of each token, after `encode`.
+    /// The duration logit of each token, after `read`.
     pub fn logits<'s>(&self, ids: &[u32], s: &'s mut Scratch) -> &'s [f32] {
         let logits = take(&mut s.logits, ids.len());
+        let states = if self.parts.reading { &s.reading } else { &s.hidden };
         self.lengths.sample(
             &self.t[self.l.duration..self.l.duration + flow::TENSORS],
             ids,
-            &s.hidden[..ids.len() * CHANNELS],
+            &states[..ids.len() * CHANNELS],
             ids.len(),
             logits,
             &mut s.flow,
@@ -606,7 +682,7 @@ impl Model {
         logits
     }
 
-    /// The predicted frames of each token, after `encode`:
+    /// The predicted frames of each token, after `read`:
     /// round((exp(clip(logit, 0, log 401)) - 1) / [`SPEED`]), ties to even, at least 1.
     pub fn durations<'s>(&self, ids: &[u32], s: &'s mut Scratch) -> &'s [u32] {
         self.logits(ids, s);
@@ -645,49 +721,42 @@ impl Model {
             features[3 * i + 1] = 1.0 - relative;
             features[3 * i + 2] = musl::logf(1.0 + owned as f32) / 4.0;
         }
-        let x = take(&mut s.frames, total * CHANNELS);
-        linear(
-            features,
-            total,
-            3,
-            &t[l.frame_voices + 1],
-            &t[l.frame_voices + 2],
-            CHANNELS,
-            x,
-            false,
-            &mut s.stack.gemm,
-        );
-        let voices = &t[l.frame_voices][..CHANNELS];
-        for (i, row) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
-            let h = &s.hidden[owner[i] as usize * CHANNELS..(owner[i] as usize + 1) * CHANNELS];
-            for c in 0..CHANNELS {
-                row[c] = (h[c] + row[c]) + voices[c];
-            }
+        // Frame transformer A, and that of the text part of the network of the pitch.
+        if self.parts.reading {
+            self.frames(
+                l.reading_stack,
+                &s.reading,
+                owner,
+                features,
+                &mut s.frames,
+                &mut s.pitch_states,
+                &mut s.stack,
+            );
         }
-        // Frame transformer A, and the pitch, the voicing and the energy.
-        let prosody_hidden = take(&mut s.prosody_hidden, total * CHANNELS);
-        stack(
-            STACK,
-            &t[l.prosody..l.prosody + stack_tensors(PROSODY_LAYERS)],
-            PROSODY_LAYERS,
-            x,
-            total,
-            prosody_hidden,
+        self.frames(
+            l.prosody,
+            &s.hidden,
+            owner,
+            features,
+            &mut s.frames,
+            &mut s.prosody_hidden,
             &mut s.stack,
         );
+        let states = if self.parts.reading { &s.pitch_states } else { &s.prosody_hidden };
+        // The pitch, the voicing and the energy.
         let curves = self.pitch.curves;
         let prosody = take(&mut s.prosody, total * curves);
         self.pitch.sample(
             &t[l.curves..l.curves + flow::TENSORS],
             ids,
-            prosody_hidden,
+            &states[..total * CHANNELS],
             total,
             prosody,
             &mut s.flow,
             &mut s.stack,
         );
-        // The vowel table is the last tensor.
-        let vowels = &t[t.len() - 1];
+        let prosody_hidden = &mut s.prosody_hidden[..total * CHANNELS];
+        let vowels = &t[l.vowels];
         let condition = take(&mut s.condition, total * 3);
         let levels = take(&mut s.levels, total * (curves - CURVES));
         for (i, row) in prosody.chunks_exact(curves).enumerate() {
@@ -725,6 +794,34 @@ impl Model {
             &mut s.stack,
         );
         self.head(total, s)
+    }
+
+    /// The output `y` of the frame transformer at the tensor `first`, for the token states `states`: each frame has the state of its
+    /// token (`owner`) and its place in it (`features`).
+    fn frames(
+        &self,
+        first: usize,
+        states: &[f32],
+        owner: &[u32],
+        features: &[f32],
+        x: &mut Vec<f32>,
+        y: &mut Vec<f32>,
+        work: &mut StackWork,
+    ) {
+        let (l, t, total) = (&self.l, &self.t, owner.len());
+        let x = take(x, total * CHANNELS);
+        let (weight, bias) = (&t[l.frame_voices + 1], &t[l.frame_voices + 2]);
+        linear(features, total, 3, weight, bias, CHANNELS, x, false, &mut work.gemm);
+        let voices = &t[l.frame_voices][..CHANNELS];
+        for (row, &token) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().zip(owner) {
+            let h = &states[token as usize * CHANNELS..][..CHANNELS];
+            for c in 0..CHANNELS {
+                row[c] = (h[c] + row[c]) + voices[c];
+            }
+        }
+        let y = take(y, total * CHANNELS);
+        let blocks = &t[first..first + stack_tensors(PROSODY_LAYERS)];
+        stack(STACK, blocks, PROSODY_LAYERS, x, total, y, work);
     }
 
     fn head(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
@@ -766,7 +863,7 @@ impl Model {
         );
         // The levels of the highs, through level_in: also before norm_in. It has no bias.
         let levels = &s.levels[..];
-        if self.high_levels {
+        if self.parts.high_levels {
             let w = &t[last + 6];
             gemm(levels, frames, LEVELS, w, HEAD, &[LEVELS], None, true, x, &mut s.stack.gemm);
         }
@@ -792,7 +889,7 @@ impl Model {
         let out = take(&mut s.head_out, frames * BINS3);
         linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false, &mut s.stack.gemm);
         // The straight way of the levels to the log magnitudes: level_out, with no bias.
-        if self.high_levels {
+        if self.parts.high_levels {
             let add = take(&mut s.level_out, frames * BINS);
             let w = &t[last + 7];
             gemm(levels, frames, LEVELS, w, BINS, &[LEVELS], None, false, add, &mut s.stack.gemm);
@@ -1036,9 +1133,10 @@ mod tests {
             settings: crate::config::Settings {
                 g2p: crate::G2p::AulaEn,
                 eq: None,
-                high_levels: false,
+                parts: Parts::default(),
             },
-            tensors: tensor_list(1, 1, 0, false)
+            vocabulary: None,
+            tensors: tensor_list(1, 1, 0, Parts::default(), 0)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),

@@ -7,7 +7,7 @@
 //!   file has no equalizer here: the ONNX graph gives the sound before it.
 //!   ONNX Runtime needs a minute to open a model, so its output is a file, which
 //!   `packages/tts-tests/scripts/onnx-output.ts` writes. This voice has all that the engine can do: the others do not have
-//!   the levels of the highs. So one voice is enough;
+//!   a language model and the levels of the highs. So one voice is enough;
 //! - the hosted file of each voice gives the length of the float32 file, and nearly the average level of each band. In int8
 //!   the pitch moves by some cents and a few tokens by some frames, so the frames of the two files are not compared.
 //!
@@ -16,11 +16,11 @@
 //! sensitive that PyTorch differs from itself. So the phase has the median over the frames, because a fault in it is in
 //! many frames, and the worst frames have the levels that the model asks for, which do not depend on the phase.
 //!
-//! The files (about 180 MB) come from the asset cache. A file that is not there is downloaded one time.
+//! The files (about 270 MB) come from the asset cache. A file that is not there is downloaded one time.
 
 use std::path::PathBuf;
 use std::process::Command;
-use std::{array, env, fs};
+use std::{array, env, fs, iter};
 
 use aula_contract::NarrationLanguage;
 use aula_site::catalog::voice_files;
@@ -36,8 +36,20 @@ struct Release {
     model: &'static str,
     config: &'static str,
     float32: &'static str,
-    /// The phonemes of real sentences.
-    calls: &'static [&'static str],
+    /// The phonemes of real sentences, and their words and marks with a space between them.
+    calls: &'static [(&'static str, &'static str)],
+}
+
+/// For each token of `phonemes`, with the pads, the number of its word or mark, from 1, or 0 for none. The calls have one
+/// word of the phonemes for each word of the text.
+fn words(phonemes: &str) -> Vec<u32> {
+    let (mut word, mut before) = (0, ' ');
+    let inside = phonemes.chars().map(|c| {
+        word += u32::from(c != ' ' && (before == ' ' || ",.!?".contains(c)));
+        before = c;
+        if c == ' ' { 0 } else { word }
+    });
+    iter::once(0).chain(inside).chain([0]).collect()
 }
 
 const RELEASES: [Release; 3] = [
@@ -48,9 +60,15 @@ const RELEASES: [Release; 3] = [
         config: "fdc6666bf568d6ca3e2277f21414c820f03e3ee26c7c5a326aad091e55185211",
         float32: "859af9dc5d936ca80a5f8271266d972c0e5683ae08603f255e759c02c00acaee",
         calls: &[
-            "wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.",
-            "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
-            "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.",
+            ("wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.", "one request , three layers ."),
+            (
+                "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
+                "in twenty twenty three , it covered two hundred fifty thousand dollars per depositor !",
+            ),
+            (
+                "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.",
+                "why does the move wait ? it starts on the first word of its say , and not before .",
+            ),
         ],
     },
     Release {
@@ -59,7 +77,7 @@ const RELEASES: [Release; 3] = [
         model: "294733cba1169d434dd52e6f00154a0eb2b79e4678471d5b0bf3c9c6e9dc1cdc",
         config: "3f27f0132a6438f1f7a59651b0b82a5ce25093c1f994a73e44080435970f84d7",
         float32: "7f42c47c23aeb57275d03cb218ac222458e5eaa26f7e63cdce203c77ab541866",
-        calls: &["ũ peʤˈidʊ, tɾˈes kɐmˈadɐs."],
+        calls: &[("ũ peʤˈidʊ, tɾˈes kɐmˈadɐs.", "um pedido , três camadas .")],
     },
     Release {
         language: NarrationLanguage::Es,
@@ -67,9 +85,10 @@ const RELEASES: [Release; 3] = [
         model: "1c4f61f231d268cecf082f048fc8882bc93c77d8b332b84e820858614be5bc1a",
         config: "30a3090767b926ad82ddcf1fcd4bec8e5938044edcd59acd6a72bec5e968c3e1",
         float32: "fb3a8c92d16dac1d4fb34b03a816f57a6bb340b7398c98901b35d2b041a63ff1",
-        calls: &[
+        calls: &[(
             "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!",
-        ],
+            "por qué espera la jugada ? empieza en la primera palabra de su frase , y no antes !",
+        )],
     },
 ];
 
@@ -204,7 +223,10 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let (ids, durations, reference, audio) = onnx_output();
             let mut plain =
                 Engine::new(&weight_file(&model, &without_equalizer(&config)).unwrap()).unwrap();
-            let ours = plain.speak(&ids, &Options::default()).unwrap();
+            let (phonemes, text) = release.calls[2];
+            let words = words(phonemes);
+            let options = Options { text, words: &words, ..Options::default() };
+            let ours = plain.speak(&ids, &options).unwrap();
             assert_eq!(ours.durations, durations);
             let (median, whole) = snrs(&ours.audio, &audio);
             let p99 = level_distance(&levels(&plain, &ours), &reference);
@@ -216,10 +238,12 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
         let [pinned] = &voice_files(release.language)[..] else { panic!("one file of a voice") };
         let url = format!("{}{}", pinned.host, pinned.name);
         let mut hosted = Engine::new(&cached(&url, &pinned.name, &pinned.sha256)).unwrap();
-        for phonemes in release.calls {
+        for &(phonemes, text) in release.calls {
+            let words = words(phonemes);
+            let options = Options { text, words: &words, ..Options::default() };
             let ids = [&[tokens::PAD], &tokens::tokenize(phonemes).0[..], &[tokens::PAD]].concat();
-            let reference = float32.speak(&ids, &Options::default()).unwrap();
-            let ours = hosted.speak(&ids, &Options::default()).unwrap();
+            let reference = float32.speak(&ids, &options).unwrap();
+            let ours = hosted.speak(&ids, &options).unwrap();
             let (frames, expected) = (ours.audio.len() / HOP, reference.audio.len() / HOP);
             let distance = average_distance(&levels(&hosted, &ours), &levels(&float32, &reference));
             println!(

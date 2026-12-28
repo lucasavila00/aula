@@ -35,8 +35,7 @@ export class BrowserVoice {
     return new BrowserVoice(exports);
   }
 
-  /** The speech of a sentence, 24,000 samples a second: `sentence` is the first sample of its sound in
-   * the audio of the model and the sample after its last one, its tokens, then the frames of each one. */
+  /** The speech of a sentence, 24,000 samples a second. `sentence` is the list of `speak` of crates/aula-browser-voice. */
   speak(sentence: Uint32Array): Float32Array<ArrayBuffer> {
     const e = this.#exports;
     stage(e, sentence);

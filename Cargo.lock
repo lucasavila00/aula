@@ -751,6 +751,8 @@ dependencies = [
  "aula-kernels",
  "libm",
  "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
 ]
 
 [[package]]
