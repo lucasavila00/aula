@@ -938,7 +938,7 @@ fn publish_refusals() {
     let moved = "your agent changed the draft: review its new changes, then publish it";
     refused("two", &first, None, moved);
     let base_moved =
-        "the changes of the draft are from another version now: review them again, then publish it";
+        "the changes of the draft are from no version now: review them again, then publish it";
     refused("one", &first, Some(&first), base_moved);
     assert_eq!(site.state(), before);
 
@@ -946,6 +946,8 @@ fn publish_refusals() {
     let before = site.state();
     refused("main", &one, Some(&one), none);
     let not_in_draft = "version 1 is not in this draft: ask your agent to update the draft, then review its changes again";
+    let base_moved =
+        "the changes of the draft are from version 1 now: review them again, then publish it";
     refused("two", &other, None, base_moved);
     refused("one", &first, Some(&one), "the draft is published as version 1");
     // A draft with no version in its history, although the page showed the newest main.

@@ -1,11 +1,9 @@
 //! The published versions: Publish, and the rows of a version. Also the link ids that a build takes.
 
-use aula_cloud_s2s_contract::{CommitId, Publish, Version};
+use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{
-    self, ShownBuild, current, missing_version, not_publishable, open_threads,
-};
+use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
@@ -37,10 +35,8 @@ impl GitBuild {
             return Ok(Err("the project has no such draft".to_owned()));
         };
         let open = open_threads(&mut *change, &project, &draft).await?;
-        let newest = records::latest(&mut *change, &project).await?;
-        let has = self.git.base(&project, &commit).await?;
-        let missing = missing_version(newest.as_ref(), has.as_ref().map(CommitId::as_str));
-        if let Some(why) = not_publishable(&row, missing, ShownBuild::of(&builds), open) {
+        // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
+        if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), open) {
             return Ok(Err(why));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;

@@ -12,8 +12,6 @@ use aula_cloud_contract::Squashed;
 use aula_cloud_s2s_contract::{CommitId, RepositoryId, Version, not_in_draft};
 
 const NO_DRAFT: &str = "the project has no such draft";
-const BASE_MOVED: &str =
-    "the changes of the draft are from another version now: review them again, then publish it";
 const CLOSED: &str = "the draft is closed: it opens again when your agent changes it";
 const DRAFT_MOVED: &str = "your agent changed the draft: review its new changes, then publish it";
 
@@ -73,7 +71,12 @@ impl Repositories {
         }
         let main = refs.main();
         if main != base {
-            return refused(BASE_MOVED);
+            let from = versions
+                .first()
+                .map_or("no version".to_owned(), |newest| format!("version {}", newest.number));
+            return refused(&format!(
+                "the changes of the draft are from {from} now: review them again, then publish it"
+            ));
         }
         let squashed = repository.squashed(commit, &versions)?;
         // A version has one or more commits: the reader refuses a message with none.

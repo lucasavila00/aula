@@ -356,7 +356,7 @@ test("the old and the new text of a paragraph are side by side, and one below th
   const now = chapter.getByRole("paragraph").filter({ hasText: /^Now: .*Interest/ });
   await expect(before.locator("mark")).toHaveText(["money."]);
   await expect(now.locator("mark")).toHaveText(["time."]);
-  await expect(chapter.getByText("1 paragraph unchanged")).toBeVisible();
+  await expect(chapter.getByText("1 paragraph unchanged")).toHaveCount(2);
   const removed = chapter.getByRole("paragraph").filter({ hasText: "This is a reserve." });
   const added = chapter.getByRole("paragraph").filter({ hasText: "You pay it each year." });
   const places = async () => {
