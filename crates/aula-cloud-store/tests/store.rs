@@ -52,7 +52,7 @@ async fn a_wrong_password_is_wrong() {
 async fn a_server_waits_for_a_database_that_its_user_cannot_make() {
     let databases = Databases::new().await;
     let mut url = databases.url("054");
-    let user = url.path()[1..].replace("054", "user");
+    let user = databases.url("user").path()[1..].to_owned();
     let name = url.path()[1..].to_owned();
     let mut postgres = PgConnection::connect(postgres().as_str()).await.unwrap();
     let make = format!(r#"CREATE ROLE "{user}" LOGIN PASSWORD '{}'"#, password());

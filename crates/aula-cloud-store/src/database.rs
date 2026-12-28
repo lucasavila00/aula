@@ -50,7 +50,7 @@ pub async fn open(url: &Url, password: &str) -> Result<PgPool, Refused> {
 async fn make(url: &Url, options: &PgConnectOptions) -> Result<(), Refused> {
     let refused = |error: Error| refused(url, &error);
     match options.connect().await {
-        Err(error) if code(&error).as_deref() == Some(NO_DATABASE) => {}
+        Err(Error::Database(error)) if error.code().as_deref() == Some(NO_DATABASE) => {}
         connected => return connected.map_err(refused)?.close().await.map_err(refused),
     }
     let mut postgres = match options.clone().database("postgres").connect().await {
@@ -71,10 +71,6 @@ async fn make(url: &Url, options: &PgConnectOptions) -> Result<(), Refused> {
         }
     }
     postgres.close().await.map_err(refused)
-}
-
-fn code(error: &Error) -> Option<String> {
-    Some(error.as_database_error()?.code()?.into_owned())
 }
 
 fn is_one_of(code: Option<&str>, codes: &[&str]) -> bool {

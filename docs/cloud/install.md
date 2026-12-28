@@ -66,7 +66,7 @@ The servers must reach these addresses:
    ```
 
 6. Set up [the proxy](#the-proxy).
-7. Read the two logs. A setting that is not correct stops its server, and the log says which one.
+7. Read the two logs. When a server does not start, its log says why.
 
    | Command | The server is ready when the log says |
    | --- | --- |
@@ -79,7 +79,7 @@ At its start, each server waits for Postgres and for the bucket, for 5 minutes a
 aula-cloud waits for the S3 bucket aula-cloud at http://s3:7070, for 5 minutes at most: HTTP 503
 ```
 
-After 5 minutes, the server stops, and the log has the last reason. A wrong password of Postgres or a wrong access key of the bucket stops it at once.
+A wrong host in `databaseUrl`, a wrong `s3.endpointUrl` or a wrong `s3.bucketName` makes the server wait too: the reason is in this line. After 5 minutes, the server stops, and the log has the last reason. A wrong password of Postgres or a wrong access key of the bucket stops it at once.
 
 The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that their releases have different calls, or that they have different databases.
 
