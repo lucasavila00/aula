@@ -36,14 +36,6 @@ const linkedJson = (
 
 test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 10_000 }, async () => {
   const cloud = "https://videos.example.com";
-  /** An `aula.json` with a line for each video, with these link ids. */
-  const json = (
-    linkIds: Readonly<Record<string, string | null>>,
-    fields: Readonly<Record<string, unknown>>,
-  ): string => {
-    const videos = Object.entries(linkIds).map(([id, linkId]) => [id, { linkId, ...videoIn(id) }]);
-    return aulaJson(Object.fromEntries(videos), fields).replaceAll('{"id"', '\n{"id"');
-  };
   const [copied, wrongId] = [LINK_ID, "my-first-video"];
   await using written = await writtenProject({
     "aula.json": linkedJson({ missing: null, wrong: wrongId, first: copied, copy: copied }, { cloud }),
