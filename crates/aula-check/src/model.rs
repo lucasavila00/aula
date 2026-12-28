@@ -273,7 +273,6 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
     let mut video = CheckedVideo {
         name: o.name.clone(),
         title: o.title.clone(),
-        storyboard: o.storyboard.clone(),
         voice: o.voice.clone(),
         errors: 0,
         warnings: 0,
