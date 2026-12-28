@@ -31,7 +31,7 @@ const OF_GIT_BUILD: OfOther = OfOther {
         "limits.speechRequestsAtOnce",
         "npmRegistryUrl",
         "repositoriesFolderName",
-        "speechServerUrl",
+        "speechServers",
     ],
 };
 

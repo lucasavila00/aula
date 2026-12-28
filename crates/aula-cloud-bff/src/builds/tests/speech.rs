@@ -168,6 +168,107 @@ async fn two_builds_share_the_places_at_the_speech_server() {
     assert_eq!(paid, all.map(support::asked));
 }
 
+/// The voice of the second speech server.
+const MAX: &str = "beta/max";
+
+impl Install {
+    /// Starts the two servers again with the speech servers `speech`.
+    async fn speaks_with(&mut self, speech: &[(&str, &Url)]) {
+        let named = speech.iter().map(|&(name, url)| (name.to_owned(), url.clone()));
+        self.speech = named.collect();
+        self.stop().await;
+        self.start("052").await;
+    }
+}
+
+/// A second speech server, with the voice `MAX`: its URL and what it got.
+async fn second() -> (Url, Arc<support::Shared>) {
+    let mut voices = support::voices();
+    voices.voices[0].voice.id = MAX.to_owned();
+    let shared = Arc::<support::Shared>::default();
+    *shared.voices.lock().unwrap() = Some(voices);
+    (support::serve(shared.clone()).await.parse().unwrap(), shared)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_moves_from_one_speech_server_to_another() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
+    install.speaks_with(&[("beta", &beta), ("acme", &acme)]).await;
+    let (_, answer) = install.tool("voices", json!({})).await;
+    let offered: Vec<Value> =
+        serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
+    let ids: Vec<_> = offered.iter().map(|voice| voice["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["aula/george", VOICE, MAX]);
+
+    // Each server gets only the sentences of its own voice.
+    let theme = format!(
+        "export default {{ narration: {{ narrator: \"{VOICE}\", prebuiltVoices: [\"{VOICE}\", \"{MAX}\"] }} }};"
+    );
+    install.fakes.files.insert("theme.ts".to_owned(), theme);
+    let built = install.build(&install.push().await, 1).await;
+    assert_eq!(install.ended(built).await, ("Passed".to_owned(), String::new()));
+    let sentences = [SENTENCE, OTHERS[0], OTHERS[1]].map(support::asked);
+    assert_eq!(install.paid(), sentences);
+    let mut paid = of_beta.requests.lock().unwrap().clone();
+    paid.retain(|request| request.starts_with("POST "));
+    paid.sort();
+    assert_eq!(paid, sentences.map(|asked| asked.replace(VOICE, MAX)));
+
+    install.speaks_with(&[("beta", &beta)]).await;
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let old = install.build(&install.push().await, 1).await;
+    let (state, error) = install.ended(old).await;
+    let says = format!("voice {VOICE}, but the speech server does not have it");
+    assert!(state == "Failed" && error.contains(&says), "{state} {error}");
+    install.narrator(MAX);
+    let new = install.build(&install.push().await, 1).await;
+    assert_eq!(install.ended(new).await, ("Passed".to_owned(), String::new()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_that_is_not_complete_is_an_error_with_the_name_of_the_server() {
+    const FIX: &str = "The person who runs the install must correct this, or remove a server from the setting speechServers";
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
+    install.speaks_with(&[("acme", &acme), ("beta", &beta)]).await;
+    let list = async |install: &Install| {
+        let said = install.says(install.http.get(format!("{url}/voices"))).await;
+        assert_eq!(said.status, StatusCode::BAD_GATEWAY);
+        said.text().to_owned()
+    };
+
+    *of_beta.voices.lock().unwrap() = Some(support::voices());
+    let same =
+        format!("the speech servers \"acme\" and \"beta\" have the same voice, {VOICE}. {FIX}");
+    assert_eq!(list(&install).await, same);
+    let (_, answer) = install.tool("voices", json!({})).await;
+    let says = format!(
+        "aula-cloud has no list of the voices: {same}. A video with no theme.narration needs no speech server: its \
+         voice is aula/george"
+    );
+    assert_eq!(answer["content"][0]["text"], says);
+    let built = install.build(&install.push().await, 1).await;
+    let (state, error) = install.ended(built).await;
+    assert!(state == "Stopped" && error.contains(&same), "{state} {error}");
+
+    let wrong = &mut support::voices();
+    wrong.voices[0].voice.id = "max".to_owned();
+    *of_beta.voices.lock().unwrap() = Some(wrong.clone());
+    let says = "the speech server \"beta\" gives a wrong list: \"max\" is not an id of the form";
+    assert!(list(&install).await.starts_with(says));
+    of_beta.voices.lock().unwrap().take();
+    let down = format!("the speech server \"beta\" gives HTTP 503: closed for today. {FIX}");
+    assert_eq!(list(&install).await, down);
+    install.speaks_with(&[("acme", &acme), ("beta", &"http://127.0.0.1:1".parse().unwrap())]).await;
+    let none = list(&install).await;
+    assert!(none.starts_with("the speech server \"beta\" gives no answer: "), "{none}");
+    assert!(none.contains("refused") && !none.contains("127.0.0.1"), "{none}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_narration_url_gives_each_error() {
     let install = Install::new(10).await;
@@ -178,7 +279,10 @@ async fn a_narration_url_gives_each_error() {
         let status = StatusCode::from_u16(status).unwrap();
         install.fakes.shared.unspoken.send_replace(Some((SENTENCE, Some(status))));
         let said = install.asks(&url, VOICE, SENTENCE).await;
-        assert_eq!((said.status, said.text()), (status, "closed for today"));
+        assert_eq!(
+            (said.status, said.text()),
+            (status, "closed for today (the speech server \"acme\")")
+        );
         let given = said.headers.get("retry-after").map(|after| after.to_str().unwrap());
         assert_eq!(given, after);
         assert_eq!(install.paid().len(), 1);

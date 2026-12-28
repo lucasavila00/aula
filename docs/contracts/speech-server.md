@@ -4,7 +4,7 @@ aula speaks one voice for each language. Each other voice comes from a speech se
 
 | Who uses it | Where the URL comes from |
 | --- | --- |
-| aula-cloud | The setting [`speechServerUrl`](../cloud/install.md#the-settings). aula-cloud is then [a speech server itself](#aula-cloud-is-a-speech-server) |
+| aula-cloud | The setting [`speechServers`](../cloud/install.md#the-settings), which can have more than one. aula-cloud is then [a speech server itself](#aula-cloud-is-a-speech-server) |
 | `aula export` and `aula build --prebuilt` on the computer of a person | The option `--speech-server <url>` |
 
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a speech server with English voices. It is free, and you can start your own server from its code.
@@ -81,17 +81,19 @@ The server must refuse a `POST /speech` with another content type than JSON, wit
 
 ## aula-cloud is a speech server
 
-Only the git + build server of aula-cloud asks the server of `speechServerUrl`. It answers the two requests of this page itself:
+Only the git + build server of aula-cloud asks the servers of `speechServers`. It answers the two requests of this page itself:
 
 | Who asks | The URL of the speech server |
 | --- | --- |
 | A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
 | A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
 
-- It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server one time. It does not ask again after a `429`: aula does that.
+- Its list has the voices of all the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
+- When a server gives no correct list, or when two servers have a voice with the same `id`, the answer to `GET /voices` is `502`. Its text names the servers.
+- It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.
 - The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
 - A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer.
-- Each other answer of the server goes back with its status, its text and its `Retry-After`. The status is `502` when the server gives no answer, and `404` when its list does not have the voice.
+- Each other answer of the server to `POST /speech` goes back with its status, its text and its `Retry-After`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice.
 - A new sentence adds to the numbers of the build or of the narration URL.
 
 A narration URL that does not work gives one of these answers. The text is for an agent:
@@ -109,6 +111,6 @@ An install asks for a sentence one time, and keeps its sound in the volume `buil
 {"text":"A bank owes deposits.","version":"1","voice":"acme/zoey"}
 ```
 
-So it asks for the sentence again only when its text changes, or the `id` or the `version` of the voice.
+So it asks for the sentence again only when its text changes, or the `id` or the `version` of the voice. The hash does not have the server: a voice can move to another server and keep its sentences.
 
 An install also asks again for each sentence when [the volume is lost](../cloud/install.md#the-cost-of-a-lost-volume).

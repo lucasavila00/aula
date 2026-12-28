@@ -35,8 +35,8 @@ compares git with the rows at the start and then each minute, and calls `follow`
 cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 starts the runs that wait: it reads the rows each second. `tasks.rs` gives the work to the code of the kind. `making.rs`
 makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
-download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
-`speechServerUrl` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
+download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
+`speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
 
 ## Change a query
 
