@@ -3,20 +3,10 @@
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  checkChapter,
-  m,
-  paragraph,
-  say,
-  show,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, checkChapter, m, paragraph, say, show, videoRun } from "../src/index.ts";
 import type { Rule } from "../src/rules.ts";
 import { KEY_ERROR, sceneOf } from "./scene.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 /** What `aula check` finds in a chapter whose moves are `moves`: the codes and the hints of the errors, and after
  * each play the centre and the width of what the camera shows, and the widths of the regions, to 0.001. */
@@ -36,28 +26,22 @@ async function checked(...moves: ((s: m.Scene) => void)[]) {
       },
     }),
   };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Camera`,
-      theme: { picture: { card: () => undefined }, rules: { seen } },
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "camera",
-            heading: say`Camera`,
-            metaphor: "a map",
-            ambientMotion: "off",
-            timeline: () => [
-              paragraph({}, {}),
-              ...moves.flatMap((move) => [say`The camera moves.`, show`the camera moves``50%`(move)]),
-            ],
-          }),
-        ),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Camera",
+    theme: { picture: { card: () => undefined }, rules: { seen } },
+    chapters: [
+      AulaChapter({
+        id: "camera",
+        heading: say`Camera`,
+        metaphor: "a map",
+        ambientMotion: "off",
+        timeline: () => [
+          paragraph({}, {}),
+          ...moves.flatMap((move) => [say`The camera moves.`, show`the camera moves``50%`(move)]),
+        ],
+      }),
+    ],
+  });
   const { diagnostics } = checkChapter(project, 1, {});
   const errors = diagnostics.filter((d) => d.severity === "error").map((d) => [d.code, d.hint]);
   return { views, regions, errors };

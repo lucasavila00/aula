@@ -5,8 +5,6 @@ import { expect, expectTypeOf, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaVideo,
-  m,
   paragraph,
   pronounce,
   readChapter,
@@ -17,11 +15,10 @@ import {
   type Pronounce,
   type TimelineItem,
   type ThemePart,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import { stackFrames } from "aula-engine";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -59,15 +56,7 @@ const read = async (timeline: () => TimelineItem[]) => {
     ambientMotion: "off",
     timeline,
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Timeline`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Timeline", theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);

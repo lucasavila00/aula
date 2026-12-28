@@ -9,9 +9,9 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { aulaJson, LINK_ID } from "../aula-json.ts";
+import { aulaJson, LINK_ID, listed, ONE, videoIn } from "../aula-json.ts";
 import { fixtureJson, aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
-import { ONE, CHAPTER, NO_THEME, ONE_CHAPTER, oneVideo, videoModule, writtenProject } from "./written.ts";
+import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
 
@@ -23,26 +23,26 @@ test(
   async () => {
     await using wrong = await writtenProject({
       "none/readme.txt": "",
-      "no-module/aula.json": aulaJson(ONE, {}),
+      "no-files/aula.json": aulaJson(ONE, {}),
       "extra/aula.json": aulaJson(ONE, { extra: 1 }),
-      "not-video/aula.json": aulaJson(ONE, {}),
-      "not-video/theme.ts": NO_THEME,
-      "not-video/index.ts": 'export default { title: "Not a video" };\n',
+      "not-chapter/aula.json": aulaJson(ONE, {}),
+      "not-chapter/theme.ts": NO_THEME,
+      "not-chapter/chapter.ts": 'export default { title: "Not a chapter" };\n',
       "no-default/aula.json": aulaJson(ONE, {}),
       "no-default/theme.ts": NO_THEME,
-      "no-default/index.ts": "export const video = {};\n",
+      "no-default/chapter.ts": "export const chapter = {};\n",
       "no-default-theme/aula.json": aulaJson(ONE, {}),
       "no-default-theme/theme.ts": "export const theme = {};\n",
-      "no-default-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
+      "no-default-theme/chapter.ts": CHAPTER,
       "not-theme/aula.json": aulaJson(ONE, {}),
       "not-theme/theme.ts": "export default 3;\n",
-      "not-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
+      "not-theme/chapter.ts": CHAPTER,
     });
     const lines = async (...args: string[]): Promise<string> =>
       `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
     const inFindings = ["--project", path.relative(wrong.cwd, FINDINGS)];
     const texts: string[] = [];
-    const folders = ["none", "no-module", "extra", "not-video", "no-default", "no-default-theme", "not-theme"];
+    const folders = ["none", "no-files", "extra", "not-chapter", "no-default", "no-default-theme", "not-theme"];
     for (const folder of folders) texts.push(await lines("check", "--project", folder));
     for (const args of [
       ["check", "1"],
@@ -152,8 +152,8 @@ test(
             {
               id: "all",
               title: "All",
-              theme: "./playlist-theme.ts",
-              videos: [{ id: "one", linkId: LINK_ID, module: "./video.ts" }],
+              theme: "playlist-theme.ts",
+              videos: listed({ one: { linkId: LINK_ID, ...videoIn(".", "a.ts", "b.ts") } }),
             },
           ],
         },
@@ -167,16 +167,6 @@ const card: m.Card = (s, heading) => {
   m.card(s, heading);
 };
 export default { picture: { card } };
-`,
-      "kit.ts": `import { AulaVideo, say } from "@beff/aula";
-export const videoOf = (parts: Pick<Parameters<typeof AulaVideo>[0], "chapters" | "thumbnail">) =>
-  AulaVideo({ ...parts, music: false, title: say\`One\` });
-`,
-      "video.ts": `import { videoOf } from "./kit.ts";
-export default videoOf({
-  thumbnail: () => import("./thumbnail.ts"),
-  chapters: [() => import("./a.ts"), () => import("./b.ts")],
-});
 `,
       "a.ts": pictureChapter("a"),
       "a.svg": svg(2),
@@ -200,7 +190,7 @@ export default videoOf({
 
 test("a command that times a chapter writes no file", { tags: ["program"], timeout: 30_000 }, async () => {
   await using one = await writtenProject({
-    ...oneVideo(ONE_CHAPTER, {}),
+    "aula.json": aulaJson(ONE, {}),
     "theme.ts": NO_THEME,
     "chapter.ts": CHAPTER,
   });

@@ -100,7 +100,7 @@ impl Served {
         for (name, text) in [
             (
                 "aula.json",
-                r#"{ "theme": "./index.ts", "language": "en", "title": "All", "playlists": [{ "id": "all", "title": "All", "videos": [{ "id": "v", "module": "./index.ts" }] }] }"#,
+                r#"{ "theme": "./index.ts", "language": "en", "title": "All", "playlists": [{ "id": "all", "title": "All", "videos": [{ "id": "v", "title": "V", "music": false, "theme": "index.ts", "thumbnail": "index.ts", "chapters": [] }] }] }"#,
             ),
             ("index.ts", "export default {};\n"),
         ] {

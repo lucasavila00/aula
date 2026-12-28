@@ -252,7 +252,7 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
     }
 }
 
-/// A project whose video has the module `index`, with the package `kit`: its `package.json` and its files.
+/// A project whose video has the theme `index`, with the package `kit`: its `package.json` and its files.
 fn with_kit(index: &str, manifest: &str, files: &[(&str, &str)]) -> Project {
     let kit = |path: &str| format!("node_modules/kit/{path}");
     let files: Vec<_> = files.iter().map(|(path, text)| (kit(path), *text)).collect();

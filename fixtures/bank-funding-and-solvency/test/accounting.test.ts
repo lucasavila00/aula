@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, type OpenMove, videoRun } from "@beff/aula";
+import { checkChapter, AulaChapter, say, show, type OpenMove, videoRun } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 import { accounting } from "../accounting.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The findings of the accounting rule of `check` on a one-paragraph chapter with these open
@@ -19,18 +19,11 @@ async function findings(...moves: OpenMove[]): Promise<string[]> {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      music: false,
-      title: say`A run`,
-      theme: { rules: { "bank-accounting-cash": accounting } },
-      thumbnail: () =>
-        Promise.resolve({
-          default: AulaThumbnail((theme) => m.Square({ sideLength: 4, color: theme.picture.accent })),
-        }),
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "A run",
+    theme: { rules: { "bank-accounting-cash": accounting } },
+    chapters: [chapter],
+  });
   return checkChapter(project, 1, {}).diagnostics.map((d) => d.message);
 }
 

@@ -5,7 +5,6 @@
 import {
   checkFonts,
   checkLexicon,
-  isAulaThumbnail,
   type LazyVideo,
   noticeText,
   projectFindings,
@@ -18,7 +17,6 @@ import {
   type AssetsCapability,
   chapterNames,
   type ChapterStep,
-  definedAt,
   type Diagnostic,
   diagnosticsOf,
   type Either,
@@ -28,10 +26,8 @@ import {
   type ListedVideo,
   type LoadedVideo,
   type LoadStep,
-  type Location,
   Problems,
   type ProjectStep,
-  propertyOf,
   type RuleFindings,
   type RulesStep,
   type RunStorageCapability,
@@ -41,11 +37,11 @@ import {
 } from "aula-engine";
 import type { RunProject } from "aula-engine/site";
 import {
+  loadedThumbnail,
   loadedVideo,
   playlistChecks,
   projectVideos,
   slideTextScenes,
-  thumbnailModule,
   thumbnailScene,
 } from "aula-project";
 
@@ -81,12 +77,6 @@ function valueOf<T>(one: Either<readonly Diagnostic[], T>): T {
   return one.right;
 }
 
-/** The place of the define call of `definition`, from the root of the tree of the modules. */
-const placeOf = (definition: { readonly call: Error }, host: Host): Location => {
-  const { file, line, col } = definedAt(definition, host);
-  return { file, line, col };
-};
-
 /** The findings of `project` that no chapter gives: those of its fonts and its lexicon. */
 const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
   ...checkFonts(project, { host }),
@@ -98,10 +88,9 @@ function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
   const { theme, music } = project;
   return {
     title: project.title,
-    storyboard: project.storyboard ?? "",
+    storyboard: "",
     names: chapterNames(project),
     ambientMotions: ["off", ...project.chapters.map((chapter) => chapter.ambientMotion ?? "off")],
-    chapters: project.chapters.flatMap((chapter, at) => (project.unloaded.has(at + 1) ? [] : [placeOf(chapter, host)])),
     text: videoText(project, [], host),
     findings: ownFindings(project, host),
     look: {
@@ -140,14 +129,14 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
   const list = (): ListedVideo[] =>
     valueOf(loaded).map((each) => {
       const { narrator, prebuiltVoices } = each.theme.narration;
-      return { id: each.id, place: placeOf(each, host), chapters: each.chapters.length, narrator, prebuiltVoices };
+      return { id: each.id, narrator, prebuiltVoices };
     });
 
   const load = async ({
     videos,
     chapters: numbers,
   }: LoadStep): Promise<Either<readonly Diagnostic[], LoadedVideo>[]> => {
-    // The errors of a video are at its `AulaVideo` call when its chapters are not the ones that the person asked for.
+    // The errors of a video are at its title in `aula.json` when its chapters are not the ones that the person asked for.
     const loading = videos
       .map(video)
       .map(async (each) =>
@@ -170,13 +159,11 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
 
   const thumbnail = async (id: string): Promise<Pick<StepAnswer, "value" | "bytes">> => {
     const each = video(id);
-    const module = await thumbnailModule(capabilities, each, host);
-    const scene = module._tag === "Left" ? module : thumbnailScene(each, module.right, host);
+    const loadedOne = await loadedThumbnail(capabilities, each, host);
+    const scene = loadedOne._tag === "Left" ? loadedOne : thumbnailScene(each, loadedOne.right, host);
     if (scene._tag === "Left") return { value: { _tag: "Right", right: { diagnostics: scene.left, pictures: [] } } };
     const { pictures, bytes } = sceneBytes(scene.right);
-    const drawn = module._tag === "Right" ? propertyOf(module.right, "default") : null;
-    const file = isAulaThumbnail(drawn) ? placeOf(drawn, host).file : null;
-    return { value: { _tag: "Right", right: { diagnostics: [], pictures, module: file } }, bytes };
+    return { value: { _tag: "Right", right: { diagnostics: [], pictures } }, bytes };
   };
 
   const rules = async ({ videos: checked, facts }: RulesStep): Promise<RuleFindings> => {

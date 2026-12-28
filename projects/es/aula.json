@@ -1,13 +1,31 @@
 {
   "language": "es",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Videos de aula",
   "description": "Cómo aula hace un video narrado a partir de una petición: las fuentes, el plan, los objetos, el guion y la animación.",
   "playlists": [
     {
       "id": "aula-videos",
       "title": "Cómo funciona aula",
-      "videos": [{ "id": "from-request-to-video", "module": "./from-request-to-video/index.ts" }]
+      "videos": [
+        {
+          "id": "from-request-to-video",
+          "title": "De la petición al video",
+          "music": {
+            "seed": "from-request-to-video-es-419"
+          },
+          "thumbnail": "from-request-to-video/thumbnail.ts",
+          "chapters": [
+            "from-request-to-video/a-request-becomes-a-video.ts",
+            "from-request-to-video/sources-come-first.ts",
+            "from-request-to-video/objects-before-words.ts",
+            "from-request-to-video/words-and-pictures-together.ts",
+            "from-request-to-video/code-draws-each-note.ts",
+            "from-request-to-video/the-voice-is-the-clock.ts",
+            "from-request-to-video/watch-then-ask.ts"
+          ]
+        }
+      ]
     }
   ],
   "warningsAreErrors": true

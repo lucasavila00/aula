@@ -1,19 +1,55 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Pages fixtures",
   "playlists": [
     {
       "id": "pages",
       "title": "Music and time",
       "videos": [
-        { "id": "a-long-music-video", "linkId": "h0AgUXms4Ty_BY-fLqcpbw", "module": "./a-long-music-video/index.ts" },
+        {
+          "id": "a-long-music-video",
+          "linkId": "h0AgUXms4Ty_BY-fLqcpbw",
+          "title": "A Long Music Video",
+          "music": {
+            "seed": "warm-field"
+          },
+          "thumbnail": "a-long-music-video/thumbnail.ts",
+          "chapters": [
+            "a-long-music-video/a-seed-is-planted.ts",
+            "a-long-music-video/rain-feeds-the-plants.ts",
+            "a-long-music-video/a-river-onward.ts",
+            "a-long-music-video/a-garden-through-the-season.ts",
+            "a-long-music-video/the-harvest-gathered.ts"
+          ]
+        },
         {
           "id": "a-second-music-video",
           "linkId": "jmLLKxruGGXYKbMRQDph2Q",
-          "module": "./a-second-music-video/index.ts"
+          "title": "A Second Music Video",
+          "music": {
+            "seed": "a-second-music-video"
+          },
+          "thumbnail": "a-second-music-video/thumbnail.ts",
+          "chapters": [
+            "a-second-music-video/a-workshop-begins.ts",
+            "a-second-music-video/tools-on-the-bench.ts",
+            "a-second-music-video/frames-and-joints.ts",
+            "a-second-music-video/the-finished-work.ts"
+          ]
         },
-        { "id": "a-late-video", "linkId": "yGG7Bof_inrdfttT-xwl9g", "module": "./a-late-video/index.ts" }
+        {
+          "id": "a-late-video",
+          "linkId": "yGG7Bof_inrdfttT-xwl9g",
+          "title": "A Late Video Arrives Slowly",
+          "music": false,
+          "thumbnail": "a-late-video/thumbnail.ts",
+          "chapters": [
+            "a-late-video/a-quiet-arrival.ts",
+            "a-late-video/a-steady-pace.ts",
+            "a-late-video/a-late-finish.ts"
+          ]
+        }
       ]
     }
   ]

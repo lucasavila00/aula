@@ -2,21 +2,10 @@
 // limit at the author's call, with its fix, and not a wasm trap. A scene at the limit draws.
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
 import { stackHost, videoText } from "aula-engine";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { chapterNarration, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -44,17 +33,11 @@ function here(): number {
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
 async function firstError(timeline: () => TimelineItem[], seconds: number) {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Limits`,
-      theme,
-      chapters: [
-        lazy(AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", ambientMotion: "off", timeline })),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Limits",
+    theme,
+    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", ambientMotion: "off", timeline })],
+  });
   const read = readChapter(project, 1, {});
   const errors = read.diagnostics.filter((d) => d.severity === "error");
   if (read.value == null || errors.length > 0) return described(errors[0]);

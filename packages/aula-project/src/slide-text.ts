@@ -32,7 +32,7 @@ export function slideTextScene(
  * chapter. A scene shows each paragraph for `seconds`. */
 export function slideTextScenes(
   capabilities: Capabilities<RunStorageCapability>,
-  video: Pick<LazyVideo, "theme" | "call" | "language">,
+  video: Pick<LazyVideo, "theme" | "place" | "language">,
   chapters: readonly (readonly string[])[],
   seconds: number,
   host: Host,

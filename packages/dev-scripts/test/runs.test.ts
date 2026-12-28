@@ -14,8 +14,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
   checkChapter,
   m,
   paragraph,
@@ -31,7 +29,7 @@ import {
 } from "@beff/aula";
 
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { drawChapters } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -44,34 +42,28 @@ const tested = await pageEngine();
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Many chapters`,
-      chapters: Array.from({ length: 20 }, (_, i) =>
-        lazy(
-          AulaChapter({
-            id: `chapter-${String(i)}`,
-            heading: say`A chapter`,
-            metaphor: "a text in a box",
-            ambientMotion: "off",
-            timeline: () => {
-              const text = m.Text("before the change");
-              return [
-                paragraph({}, {}),
-                say`The text changes.`,
-                show`the text morphs``25%`((s) => {
-                  s.play(m.Write(text));
-                  s.play(m.Transform(text, m.Text("after the change")));
-                }),
-              ];
-            },
-          }),
-        ),
-      ),
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Many chapters",
+    chapters: Array.from({ length: 20 }, (_, i) =>
+      AulaChapter({
+        id: `chapter-${String(i)}`,
+        heading: say`A chapter`,
+        metaphor: "a text in a box",
+        ambientMotion: "off",
+        timeline: () => {
+          const text = m.Text("before the change");
+          return [
+            paragraph({}, {}),
+            say`The text changes.`,
+            show`the text morphs``25%`((s) => {
+              s.play(m.Write(text));
+              s.play(m.Transform(text, m.Text("after the change")));
+            }),
+          ];
+        },
+      }),
+    ),
+  });
   const memory: number[] = [];
   await drawChapters(tested, project, 3, async () => {
     // An object of the engine that has no wrapper goes when JavaScript collects its handle (`wrap`).
@@ -104,14 +96,10 @@ test("an object of a run that ended is an error", async () => {
         ];
       },
     });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Runs`,
-      chapters: [lazy(chapter("first", say`First`)), lazy(chapter("second", say`Second`))],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Runs",
+    chapters: [chapter("first", say`First`), chapter("second", say`Second`)],
+  });
   expect(readChapter(project, 1, {}).ok).toBe(true);
   const second = readChapter(project, 2, {});
   expect(second.ok).toBe(false);
@@ -144,14 +132,10 @@ test("a run that an error stops also frees its objects", async () => {
         ];
       },
     });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Runs`,
-      chapters: [lazy(chapter("first", say`First`, true)), lazy(chapter("second", say`Second`, false))],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Runs",
+    chapters: [chapter("first", say`First`, true), chapter("second", say`Second`, false)],
+  });
   const first = readChapter(project, 1, {});
   expect(first.ok).toBe(false);
   expect(first.diagnostics.map((d) => d.message)).toEqual(["the rows stopped"]);

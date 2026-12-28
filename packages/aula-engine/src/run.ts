@@ -84,7 +84,7 @@ export const stackHost = (capabilities: Capabilities<RunStorageCapability>): Hos
   exists: () => true,
 });
 
-/** The place of a define call (`AulaChapter`, `AulaVideo`): the frame of its caller, as
+/** The place of a define call (`AulaChapter`): the frame of its caller, as
  * `host` reads it. */
 export function definedAt(definition: { readonly call: Error }, host: Host): StackFrame {
   return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };

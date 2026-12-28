@@ -16,13 +16,12 @@
       "id": "basics",
       "title": "Basics",
       "theme": "./basics-theme.ts",
-      "videos": [{ "id": "first-video", "module": "./first-video/index.ts" }]
+      "videos": [{ "id": "first-video" }]
     }
   ]
 }
 ```
 
-- The `id` and the `linkId` of a video are in `aula.json`. `AulaVideo` has no `id` and no `linkId`.
 - `AulaPlaylist` and `AulaLibrary` go away. The theme of a playlist is a file.
 - A new video in the list changes no other video. `aula check --video <id>` loads only that video.
 - The first page of a site is always the page of the project, with a part for each playlist.

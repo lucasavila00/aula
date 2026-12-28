@@ -72,7 +72,7 @@ pub struct Pauses {
 
 #[cfg(test)]
 impl Default for Pauses {
-    /// The defaults of `AulaVideo`.
+    /// The defaults of the theme of the video.
     fn default() -> Pauses {
         Pauses { paragraphs: 2.0, sentences: 1.0 }
     }

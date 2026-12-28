@@ -20,7 +20,7 @@ import {
   type Weight,
   walkTimeline,
 } from "./engine.ts";
-import { drawThumbnail, invalidThumbnail, isAulaThumbnail } from "./thumbnail.ts";
+import { type AulaThumbnail, drawThumbnail } from "./thumbnail.ts";
 import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
@@ -38,7 +38,6 @@ import {
   type Host,
   isError,
   stackHost,
-  type StackFrame,
   type Diagnostic,
   type Location,
   type ChapterText,
@@ -93,39 +92,35 @@ export interface ReadOptions {
   host?: Host | undefined | null;
 }
 
-/** The place of the define call of `definition` as diagnostics name it. */
-function placeOf(definition: { readonly call: Error }, host: Host): Location {
-  const frame = definedAt(definition, host);
-  return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-}
+/** The place `at` of the tree of the modules, as diagnostics name it. */
+const placeOf = ({ file, line, col }: Location, host: Host): Location => ({ file: host.name(file) ?? file, line, col });
 
 /** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
  * which runs with the project file) the places that the errors name. */
 function assetPlace(
-  project: Pick<ResolvedVideo, "call">,
+  project: Pick<ResolvedVideo, "place">,
   host: Host,
   index: number,
-  chapterFrame: StackFrame,
+  chapterFrame: Location,
 ): AssetPlace {
   return {
     host,
-    related: index === 0 ? [{ label: "title card of", location: placeOf(project, host) }] : [],
+    related: index === 0 ? [{ label: "title card of", location: placeOf(project.place, host) }] : [],
     fallback: chapterFrame,
   };
 }
 
-/** The parts of a project that its fonts come from. */
 /** The fields of a video that its fonts come from. */
-export type FontProject = Pick<ResolvedVideo, "theme" | "call" | "language">;
+export type FontProject = Pick<ResolvedVideo, "theme" | "place" | "language">;
 
 /** The font files of `project` in the engine's form, read with the host, and the problem of
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
  * be read goes to the engine with its problem, so a text in its family names the file. */
 function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; problems: Diagnostic[] } {
-  const place = assetPlace(project, host, -1, definedAt(project, host));
+  const place = assetPlace(project, host, -1, project.place);
   const problems: Diagnostic[] = [];
   const files = project.theme.picture.fonts.map((font): LoadedFont => {
-    const found = resolveAsset(currentRun().capabilities, place, font.file, project.call, "fonts");
+    const found = resolveAsset(currentRun().capabilities, place, font.file, null, "fonts");
     const written = assetName(host, font.file);
     const fail = (d: Diagnostic): LoadedFont["bytes"] => {
       problems.push({
@@ -145,7 +140,7 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
     }
     return {
       family: font.family,
-      ...(font.weight == null ? {} : { weight: weightNumber("AulaVideo", font.weight) }),
+      ...(font.weight == null ? {} : { weight: weightNumber("fonts", font.weight) }),
       italic: font.style === "italic",
       path: isUnresolved(found) ? written : found.path,
       bytes,
@@ -208,13 +203,13 @@ export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T
 }
 
 /** The problems of the font files of the theme (`theme.picture.fonts`) and of its role fonts
- * (`headingFont`, `bodyFont` and `monoFont`), at the `AulaVideo` call: a file that is missing, too large
+ * (`headingFont`, `bodyFont` and `monoFont`), at the title of the video in `aula.json`: a file that is missing, too large
  * or not a font, two files for one face, and a theme family that is not given. `aula check`
  * gives them once for the project. A text in a family or a weight that has no file is an error
  * at the text. */
 export function checkFonts(project: FontProject, options: ReadOptions): Diagnostic[] {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  const location = placeOf(project, host);
+  const location = placeOf(project.place, host);
   const problems = fontProblems(project, host);
   return [
     ...problems.files,
@@ -229,15 +224,15 @@ export function checkFonts(project: FontProject, options: ReadOptions): Diagnost
 }
 
 /** The slot of a run of `project`: chapter `index` (from 1), or the title card (0) with the
- * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
+ * place of the video as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
  * and the fonts find their files by one rule in each chapter and on the title card. */
 function projectSlot(
-  project: Pick<ResolvedVideo, "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "chapters" | "theme" | "place" | "language">,
   index: number,
   host: Host,
 ): ChapterSlot {
   const chapter = index === 0 ? undefined : project.chapters[index - 1];
-  const frame = definedAt(chapter ?? project, host);
+  const frame = chapter == null ? project.place : definedAt(chapter, host);
   const place = assetPlace(project, host, index, frame);
   return {
     number: index,
@@ -272,7 +267,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
@@ -298,7 +293,7 @@ export interface ChapterCheckOptions extends ReadOptions {
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ChapterCheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -306,7 +301,7 @@ export function checkChapter(
   const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
-    const at = placeOf(project, host);
+    const at = placeOf(project.place, host);
     return withProjectFonts(project, host, () =>
       attempt(slot.source, host, { chapter: 0 }, () => checkTitleCard(project.title, theme, slot, at)),
     );
@@ -321,42 +316,32 @@ export function checkChapter(
   );
 }
 
-/** The problems of the shape of the lexicon of the theme (`theme.narration.lexicon`), at the `AulaVideo`
- * call: a reading with a key that is not `say`, or with no `say`. `aula check` gives them once for the project. The
+/** The problems of the shape of the lexicon of the theme (`theme.narration.lexicon`), at the title of the video
+ * in `aula.json`: a reading with a key that is not `say`, or with no `say`. `aula check` gives them once for the project. The
  * narrator gives those of its words. */
 export function checkLexicon(
-  project: Pick<ResolvedVideo, "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "theme" | "place" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  const location = placeOf(project, host);
+  const location = placeOf(project.place, host);
   return badReadings(project.theme.narration.lexicon).map(({ message, hint }) =>
     error(message, { code: "lexicon-shape", location, hint }),
   );
 }
 
-/** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its
- * default export is an `AulaThumbnail`), drawn for the theme and the language of `video`, with
- * the font files of the theme: the scene of one frame. A module that gives no `AulaThumbnail` is
- * `thumbnail-invalid` at the `AulaVideo` call `video.call`. An error that its code throws has the
- * prefix `video <id>, thumbnail: `. */
+/** Draws `thumbnail` for the theme and the language of `video`, with
+ * the font files of the theme: the scene of one frame. */
 export function renderThumbnail(
-  video: Pick<ResolvedVideo, "id" | "theme" | "language" | "call">,
-  module: unknown,
+  video: Pick<ResolvedVideo, "theme" | "language">,
+  thumbnail: AulaThumbnail,
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  const thumbnail: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
-  if (!isAulaThumbnail(thumbnail)) {
-    const { diagnostic } = invalidThumbnail(null);
-    return {
-      ok: false,
-      diagnostics: [{ ...diagnostic, location: placeOf({ call: video.call }, host) }],
-    };
-  }
   // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:
   // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
-  const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
+  const { file, line, col } = definedAt(thumbnail, host);
+  const project = { theme: video.theme, language: video.language, place: { file, line, col }, chapters: [] };
   const slot = projectSlot(project, 0, host);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, {}, () => ({
@@ -391,7 +376,7 @@ const unruled = <P extends Pick<ResolvedVideo, "theme">>(project: P): P => ({
 /** Runs the moves of chapter `index` (0 is the title card) of `project` with no clock and no frames, so that the
  * host sees the files that they ask for. It only draws, as `drawOnly` of `RenderOptions`. */
 export function walkChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ReadOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -412,7 +397,7 @@ export function walkChapter(
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -431,7 +416,7 @@ export function renderChapter(
   };
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
-    const at = placeOf(project, host);
+    const at = placeOf(project.place, host);
     return withProjectFonts(project, host, () =>
       attempt(slot.source, host, { chapter: 0 }, () => drawTitle(project.title, theme, slot, at, drawing)),
     );

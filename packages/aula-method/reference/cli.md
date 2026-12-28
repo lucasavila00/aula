@@ -20,13 +20,21 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 ```json
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "A Course",
   "playlists": [
     {
       "id": "basics",
       "title": "Basics",
-      "videos": [{ "id": "compound-interest", "module": "./compound-interest/index.ts" }]
+      "videos": [
+        {
+          "id": "compound-interest",
+          "title": "Compound Interest",
+          "music": { "seed": "compound-interest" },
+          "thumbnail": "compound-interest/thumbnail.ts",
+          "chapters": ["compound-interest/what-interest-is.ts", "compound-interest/interest-on-interest.ts"]
+        }
+      ]
     }
   ]
 }
@@ -52,17 +60,21 @@ A playlist:
 | `theme` | No | The path of a theme module for the videos of this playlist ([Themes](./kits.md#themes)). |
 | `videos` | Yes | One video or more, in the order of the playlist. |
 
-A video:
+### A video
 
 | Field | Required | Value |
 | --- | --- | --- |
 | `id` | Yes | Its URL, and its name in the commands. |
-| `module` | Yes | The path of its module. The default export is an [`AulaVideo`](./api.md#the-video-aulavideo). |
+| `title` | Yes | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme. |
+| `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
+| `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
+| `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaThumbnail`](./api.md#the-thumbnail). |
+| `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
 | `linkId` | With `cloud` | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
 
 - An id has lowercase letters and digits, in words joined by one `-`. It is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
-- `theme` and `module` are paths from the folder of `aula.json`, to a file in this folder.
-- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal ids, or one module two times, are `id-duplicate`.
+- `theme`, `thumbnail` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
+- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal ids, or one chapter two times in a video, are `id-duplicate`.
 - A path with no file, or a module with the wrong default export, is `bad-module`.
 
 ### The link of a video
@@ -148,13 +160,13 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 
 | Import | Result |
 | --- | --- |
-| `"../shared/names.ts"` in `compound-interest/index.ts` | Correct: the file is in the folder. |
-| `"../other/names.ts"` in `index.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
+| `"../shared/names.ts"` in `compound-interest/assets.ts` | Correct: the file is in the folder. |
+| `"../other/names.ts"` in `theme.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
 | `"/home/me/names.ts"` | The error `import-outside`: an absolute path. |
 
 An import of a package gives a kit or a method. [What an import finds](./runtime.md#what-an-import-finds) gives each kind of import.
 
-No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. Each `theme` and `module` of `aula.json` also names a file in the folder (`bad-module`).
+No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. Each path in `aula.json` also names a file in the folder (`bad-module`).
 
 ### The layout of the method
 
@@ -166,13 +178,13 @@ finance/
 ├── package.json  theme.ts
 ├── shared/                     code that any video can import
 └── compound-interest/          one video: the folder has the name of the video id
-    ├── index.ts                AulaVideo
     ├── thumbnail.ts
+    ├── theme.ts                only when this video changes the theme
     ├── what-interest-is.ts     a chapter
     └── assets.ts  chart.svg    the other files of the video
 ```
 
-- The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`project-layout`).
+- The chapters, the thumbnail and the theme of a video are files directly in its folder, `<id>/` (`project-layout`).
 - Each other module of the project is in a video folder or in `shared/`, or is a theme of `aula.json` (`project-layout`).
 - A file of a video imports only its own folder, `shared/` and packages. `shared/` and the themes import only `shared/` and packages (`project-import`).
 - These two rules read only the modules that a theme or a video loads. A module of a package is not a module of the project. `file-names` checks each code file, also one that no module imports.
@@ -424,8 +436,8 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
-| Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-not-literal`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-not-imported`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-invalid`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-not-literal`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-not-imported`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

@@ -1,12 +1,24 @@
 {
   "language": "pt-BR",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Um vídeo em português",
   "playlists": [
     {
       "id": "portuguese",
       "title": "Português do Brasil",
-      "videos": [{ "id": "language-pt-br", "linkId": "BBgLZ59fyTmykR6d60QZzQ", "module": "./language-pt-br/index.ts" }]
+      "videos": [
+        {
+          "id": "language-pt-br",
+          "linkId": "BBgLZ59fyTmykR6d60QZzQ",
+          "title": "Um vídeo em português brasileiro",
+          "music": false,
+          "thumbnail": "language-pt-br/thumbnail.ts",
+          "chapters": [
+            "language-pt-br/sound-of-the-language.ts",
+            "language-pt-br/numbers-on-screen.ts"
+          ]
+        }
+      ]
     }
   ]
 }

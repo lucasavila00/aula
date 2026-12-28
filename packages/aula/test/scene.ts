@@ -13,18 +13,8 @@ import {
 } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-} from "../src/index.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show } from "../src/index.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 export const { LAYER, KIND } = engineConstants;
 const { OP, OP_WORDS } = engineConstants;
@@ -131,18 +121,12 @@ export async function sceneOf(
   lights: LightAt[];
   bytes: number;
 }> {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Move`,
-      // The plays of a card keep their run times, so each frame of the screen is a frame of the recording.
-      theme: { picture: { card: move } },
-      chapters: [
-        lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline })),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Move",
+    // The plays of a card keep their run times, so each frame of the screen is a frame of the recording.
+    theme: { picture: { card: move } },
+    chapters: [AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline })],
+  });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const engine = await pageEngine();

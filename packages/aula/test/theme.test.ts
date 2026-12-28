@@ -4,8 +4,8 @@
 import { expect, test } from "vitest";
 
 import { fileAsset, AulaError, runUserCode } from "aula-engine";
-import { AulaThumbnail, AulaVideo, isAulaVideo, m, resolveVideo, say, videoRun, type Rule } from "../src/index.ts";
-import { EN } from "./test-inputs.ts";
+import { m, videoRun, type Rule } from "../src/index.ts";
+import { lazyVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 test("m.theme gives every field of every group", async () => {
@@ -72,58 +72,49 @@ test("the ink of the video wins over the ink of the playlist, and the playlist o
   expect(m.mergeTheme(m.theme, { picture: { background: "#FAFAFA" } }).picture.ink).toBe("#FFFFFF");
 });
 
-/** A video with the theme part `theme`, from JavaScript with no types. */
-const videoWith = (theme: unknown): unknown =>
-  Reflect.apply(AulaVideo, undefined, [
-    {
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      title: say`V`,
-      music: false,
-      chapters: [],
-      theme,
-    },
-  ]);
+/** The theme part `theme`, from JavaScript with no types: a merge checks it. */
+const mergedPart = (theme: unknown): unknown => Reflect.apply(m.mergeTheme, undefined, [theme]);
 
 test("a group, a field or a value that a theme does not have is an error at the call", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
-  expect(() => videoWith({ picture: { glow: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field glow");
-  expect(() => videoWith({ picture: { ink: "black" } })).toThrow(
-    'AulaVideo: theme.picture.ink must be a colour "#RRGGBB"; it is "black"',
+  expect(() => mergedPart({ colours: {} })).toThrow("m.mergeTheme: a theme has no group colours");
+  expect(() => mergedPart({ picture: { glow: "#FFFFFF" } })).toThrow("m.mergeTheme: theme.picture has no field glow");
+  expect(() => mergedPart({ picture: { ink: "black" } })).toThrow(
+    'm.mergeTheme: theme.picture.ink must be a colour "#RRGGBB"; it is "black"',
   );
   expect(() => Reflect.apply(m.mergeTheme, undefined, [{ picture: { ink: 0 } }])).toThrow(
     "m.mergeTheme: theme.picture.ink must be a colour",
   );
-  expect(() => videoWith({ picture: "dark" })).toThrow("AulaVideo: theme.picture must be an object of fields");
-  expect(() => videoWith({ picture: { background: 1 } })).toThrow(
+  expect(() => mergedPart({ picture: "dark" })).toThrow("m.mergeTheme: theme.picture must be an object of fields");
+  expect(() => mergedPart({ picture: { background: 1 } })).toThrow(
     'theme.picture.background must be a colour "#RRGGBB"; it is 1',
   );
-  expect(() => videoWith({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");
-  expect(() => videoWith({ picture: { bodyFont: "" } })).toThrow("theme.picture.bodyFont must be the name of a font");
-  expect(() => videoWith({ picture: { bodyWeight: "HEAVIEST" } })).toThrow("is not a Pango weight name");
-  expect(() => videoWith({ picture: { card: "m.card" } })).toThrow("theme.picture.card must be a function");
-  expect(() => videoWith({ picture: { fonts: [{ family: "", file: fileAsset("a.ttf") }] } })).toThrow(
+  expect(() => mergedPart({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");
+  expect(() => mergedPart({ picture: { bodyFont: "" } })).toThrow("theme.picture.bodyFont must be the name of a font");
+  expect(() => mergedPart({ picture: { bodyWeight: "HEAVIEST" } })).toThrow("is not a Pango weight name");
+  expect(() => mergedPart({ picture: { card: "m.card" } })).toThrow("theme.picture.card must be a function");
+  expect(() => mergedPart({ picture: { fonts: [{ family: "", file: fileAsset("a.ttf") }] } })).toThrow(
     "theme.picture.fonts[0]: family must be a name",
   );
-  expect(() => videoWith({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
+  expect(() => mergedPart({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
     "theme.picture.fonts[0].file: give an imported file, not null",
   );
-  expect(() => videoWith({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
-  expect(() => videoWith({ captions: { size: "huge" } })).toThrow(
+  expect(() => mergedPart({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
+  expect(() => mergedPart({ captions: { size: "huge" } })).toThrow(
     'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
   );
-  expect(() => videoWith({ captions: { on: "yes" } })).toThrow("theme.captions.on must be true or false");
-  expect(() => videoWith({ captions: { position: "bottom" } })).toThrow(
-    "AulaVideo: theme.captions has no field position",
+  expect(() => mergedPart({ captions: { on: "yes" } })).toThrow("theme.captions.on must be true or false");
+  expect(() => mergedPart({ captions: { position: "bottom" } })).toThrow(
+    "m.mergeTheme: theme.captions has no field position",
   );
-  expect(() => videoWith({ captions: { colors: "#FFFF00" } })).toThrow(
+  expect(() => mergedPart({ captions: { colors: "#FFFF00" } })).toThrow(
     'theme.captions.colors must be "white-on-dark" or "yellow-on-dark"; it is "#FFFF00"',
   );
-  expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
+  expect(() => mergedPart({ picture: { background: { dark: "#000000" } } })).toThrow(
     'theme.picture.background must be a colour "#RRGGBB"',
   );
   // A part leaves out a field that it does not give: undefined is not a value.
-  expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
+  expect(() => mergedPart({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
   // @ts-expect-error A picture has no logo.
   expect(() => m.mergeTheme({ picture: { logo: "x" } })).toThrow("m.mergeTheme: theme.picture has no field logo");
 });
@@ -134,36 +125,27 @@ test("the music track of a playlist wins over the kit, and a video's over the pl
   expect(m.mergeTheme(m.theme, kit).music.track).toBe("minor-94");
   expect(m.mergeTheme(m.theme, kit, { captions: { on: false } }).music.track).toBe("minor-94");
   expect(m.mergeTheme(m.theme, kit, { music: { track: "major-125" } }).music.track).toBe("major-125");
-  expect(codeOf(() => videoWith({ music: { track: "lofi" } }))).toBe("track-unknown");
-  expect(() => videoWith({ music: { track: "lofi" } })).toThrow(
-    'AulaVideo: theme.music.track: "lofi" is not a track of aula\'s music',
+  expect(codeOf(() => mergedPart({ music: { track: "lofi" } }))).toBe("track-unknown");
+  expect(() => mergedPart({ music: { track: "lofi" } })).toThrow(
+    'm.mergeTheme: theme.music.track: "lofi" is not a track of aula\'s music',
   );
-  const ran = runUserCode(() => videoWith({ music: { track: "lofi" } }));
+  const ran = runUserCode(() => mergedPart({ music: { track: "lofi" } }));
   expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
     'give one of the tracks: "major-125", "minor-94", "major-107"',
   );
-  expect(() => videoWith({ music: { seed: "a" } })).toThrow("AulaVideo: theme.music has no field seed");
+  expect(() => mergedPart({ music: { seed: "a" } })).toThrow("m.mergeTheme: theme.music has no field seed");
 });
 
 test("a video with music and no track gets major-107; a theme's track wins (#2013)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const video = AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    title: say`V`,
-    music: { seed: "v" },
-    chapters: [],
+  const music = { seed: "v" };
+  expect(lazyVideo(music).music).toEqual({ seed: "v", track: "major-107" });
+  expect(lazyVideo({ ...music, themes: [{ music: { track: "minor-94" } }] }).music).toEqual({
+    seed: "v",
+    track: "minor-94",
   });
-  expect(resolveVideo(video, EN).music).toEqual({ seed: "v", track: "major-107" });
-  const projectTheme: m.ThemePart = { music: { track: "minor-94" } };
-  expect(resolveVideo(video, { ...EN, projectTheme }).music).toEqual({ seed: "v", track: "minor-94" });
   // A video with no music needs no track.
-  const silent = AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    title: say`S`,
-    music: false,
-    chapters: [],
-  });
-  expect(resolveVideo(silent, EN).music).toBe(false);
+  expect(lazyVideo({}).music).toBe(false);
 });
 
 /** The code of the error of `run`, or undefined when it does not throw. */
@@ -171,13 +153,6 @@ const codeOf = (run: () => unknown): string | undefined | null => {
   const ran = runUserCode(run);
   if (ran._tag === "Right") return undefined;
   return ran.left instanceof AulaError ? ran.left.diagnostic.code : "not an AulaError";
-};
-
-/** The video of `theme`, resolved: the resolve checks the rules. */
-const resolved = (theme: unknown): unknown => {
-  const video = videoWith(theme);
-  if (!isAulaVideo(video)) throw new Error("not a video");
-  return resolveVideo(video, EN);
 };
 
 /** A rule with no options, with a chapter hook that reports `message`. */
@@ -257,11 +232,9 @@ test("a theme setting wins over the language defaults of a rule for every langua
 
 test("a rule setting names an id of the theme, and an unknown id is an error with the nearest id", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(codeOf(() => resolved({ rules: { "slow-mov": "off" } }))).toBe("api-error");
+  expect(codeOf(() => lazyVideo({ theme: { rules: { "slow-mov": "off" } } }))).toBe("api-error");
   const projectTheme: m.ThemePart = { rules: { "slow-move": { options: { factor: 3 }, create: () => ({}) } } };
-  const video = videoWith({ rules: { "slow-mov": "off" } });
-  if (!isAulaVideo(video)) throw new Error("not a video");
-  expect(() => resolveVideo(video, { ...EN, projectTheme })).toThrow(
+  expect(() => lazyVideo({ themes: [projectTheme], theme: { rules: { "slow-mov": "off" } } })).toThrow(
     'unknown rule id "slow-mov"; did you mean "slow-move"?',
   );
 });
@@ -274,11 +247,7 @@ test("a rule setting checks its severity, options and option types at the comple
     create: () => ({}),
   };
   const projectTheme: m.ThemePart = { rules: { "slow-move": slowRule } };
-  const atRoot = (part: m.ThemePart) => {
-    const video = videoWith(part);
-    if (!isAulaVideo(video)) throw new Error("not a video");
-    return resolveVideo(video, { ...EN, projectTheme });
-  };
+  const atRoot = (theme: m.ThemePart) => lazyVideo({ themes: [projectTheme], theme });
   expect(() => atRoot({ rules: { "slow-move": ["warn", { speed: 4 }] } })).toThrow(
     'the rule "slow-move" has no option "speed"; its options are "factor"',
   );
@@ -288,22 +257,20 @@ test("a rule setting checks its severity, options and option types at the comple
   expect(() => atRoot({ rules: { "slow-move": ["warn", { factor: Number.NaN }] } })).toThrow(
     'the rule "slow-move": the option "factor" must be a number; it is null',
   );
-  expect(() => videoWith({ rules: { "slow-move": "fatal" } })).toThrow(
+  expect(() => mergedPart({ rules: { "slow-move": "fatal" } })).toThrow(
     'the rule "slow-move" has the severity "fatal"; give "off", "warn" or "error"',
   );
-  expect(() => videoWith({ rules: { "slow-move": 3 } })).toThrow(
+  expect(() => mergedPart({ rules: { "slow-move": 3 } })).toThrow(
     'the rule "slow-move" must be "off", "warn", "error" or [severity, options]',
   );
-  expect(() => videoWith({ rules: { "slow-move": ["warn", 4] } })).toThrow(
+  expect(() => mergedPart({ rules: { "slow-move": ["warn", 4] } })).toThrow(
     'the rule "slow-move": its options must be an object',
   );
-  expect(() => videoWith({ rules: [] })).toThrow("theme.rules must be an object of rules by id");
-  expect(() => videoWith({ rules: { "slow-move": {} } })).toThrow('theme.rules["slow-move"] is not a rule');
+  expect(() => mergedPart({ rules: [] })).toThrow("theme.rules must be an object of rules by id");
+  expect(() => mergedPart({ rules: { "slow-move": {} } })).toThrow('theme.rules["slow-move"] is not a rule');
   const noOptions: Rule = { summary: "A rule reports a finding.", options: {}, create: () => ({}) };
   const rootNo = { rules: { "layout-brief": noOptions } };
-  expect(() => {
-    const video = videoWith({ rules: { "layout-brief": ["warn", { gap: 1 }] } });
-    if (!isAulaVideo(video)) throw new Error("not a video");
-    return resolveVideo(video, { ...EN, projectTheme: rootNo });
-  }).toThrow('the rule "layout-brief" has no option "gap"; it has no options');
+  expect(() => lazyVideo({ themes: [rootNo], theme: { rules: { "layout-brief": ["warn", { gap: 1 }] } } })).toThrow(
+    'the rule "layout-brief" has no option "gap"; it has no options',
+  );
 });

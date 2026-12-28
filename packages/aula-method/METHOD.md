@@ -10,13 +10,13 @@ A project uses the skills through its own short skill. Read the project skill fi
 
 The files of `reference/` give the full format: [Chapters](reference/chapters.md), [API](reference/api.md), [CLI](reference/cli.md), [Runtime](reference/runtime.md), [Kits](reference/kits.md), [Narration](reference/narration.md) and [Web app and site](reference/site.md). Read a file only when you need it.
 
-- **Video**: one folder named by its `id`. Its video module is `<id>/index.ts`, which calls `AulaVideo({ title, music, theme, storyboard, thumbnail, chapters })` (refer to [The video](reference/api.md#the-video-aulavideo)). `id` is in `aula.json`: it names the video in its URL and in the commands. `linkId`, next to it, is its link on aula-cloud: `aula check` makes it. `music` is required (Scripts 13). `chapters` lists the chapter modules in order, each as `() => import("./double-the-side.ts")`. `thumbnail` is the picture of the video in the lists of the site, `() => import("./thumbnail.ts")`: it shows the main object of the video, made with the video's own functions, and no title (the card writes the title under it). The thumbnail module imports only what it draws, never a chapter. `theme` has only what this video changes; the words with one reading in all of the video are in `theme.narration.lexicon` (Scripts 12). The folder also has one chapter module for each chapter, directly in the folder, and the notes and pictures of the video. A video imports only the files of its folder, `shared/` and packages.
+- **Video**: one folder named by its `id`. `aula.json` has all of the video that is not code: `id`, `title`, `music`, `theme`, `thumbnail` and `chapters` (refer to [A video](reference/cli.md#a-video)). `id` names the video in its URL and in the commands. `linkId` is its link on aula-cloud: `aula check` makes it. `music` is required (Scripts 13). `chapters` lists the paths of the chapter modules in order, each as `"<id>/double-the-side.ts"`. `thumbnail` is the path of the module that draws the picture of the video in the lists of the site: it shows the main object of the video, made with the video's own functions, and no title (the card writes the title under it). The thumbnail module imports only what it draws. `theme` is the path of a theme module, which has only what this video changes; the words with one reading in all of the video are in its `narration.lexicon` (Scripts 12). The folder also has one chapter module for each chapter, directly in the folder, and the notes and pictures of the video. A video imports only the files of its folder, `shared/` and packages.
 - **Playlist**: a group of videos with one look and one initial voice. `aula.json` lists the playlists, and the videos of each one. A video takes each theme value that it does not give from its playlist (refer to [Themes](reference/kits.md#themes)).
 - **Project**: the folder of an `aula.json`. Run each command in it. `check` and `build` run on every video (with `--video <id>`, `check` runs only on that video). `preview`, `export`, `timeline` and `check <chapter>` need one video (`--video <id>`). `aula.json` lists the playlists and the videos (refer to [The project file](reference/cli.md#the-project-file)), and code that two or more videos import is in `shared/`. Refer to [Project layout](reference/cli.md#project-layout), [The order of the videos](reference/site.md#the-order-of-the-videos) and [Arguments](reference/cli.md#arguments).
 - **Chapter**: one module, `export default AulaChapter({ id, heading, metaphor, ambientMotion, timeline })` (refer to [The chapter module](reference/chapters.md#the-chapter-module)). `id` is the name of its folder of `aula preview`, for example `double-the-side`: lowercase words joined by `-`, unique in the video. A command takes the number of the chapter, not its `id`: `aula timeline 1`, or `aula timeline 1:42` for only the paragraph at line 42 of its module. `ambientMotion` is the ambient motion (Storyboards 8). `timeline` returns the items in time order. The title card is the first scene of the video: it is not a chapter, and `check` and `preview` of the whole video include it.
 - **Items**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``` show`note``25%` ``` is an **open move**: a storyboard note with its timing and no animation. ``` show`note``25%`((s) => { … }) ``` is a move with its animation. Each `show` gives its timing (Scripts 8). The text of an item is on one line, in backticks, with no `${…}`, except `pronounce` in a `say` (Scripts 12). Each paragraph has a minimum of one `show`, and a `say` a maximum of one (Storyboards 2). A file that the person gave you is an import at the top of the module: `import shot from "./pictures/shot.png"`, and the path starts at the folder of the module (refer to [Files](reference/api.md#files)). ``` embed`note`(demo) ``` plays a clip (refer to [Clips between says](reference/chapters.md#clips-between-says)). `m.Image(shot)` draws a picture (refer to [Images](reference/api.md#images)).
 - **Pronunciation**: refer to [Pronunciation](reference/narration.md#pronunciation) (Scripts 12).
-- **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method`. A video module imports `AulaVideo` and `say` from `@beff/aula`. It imports no theme: the project's `theme.ts` gives the theme of the kit to each video.
+- **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method`. A video imports no theme: the project's `theme.ts` gives the theme of the kit to each video.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`. Do not use the core `paragraph()` of `@beff/aula`: it has no notes of the method.
 - **The rules of the method**: `method` of `@beff/aula-method` is the theme part of the rules of the method, given by the project's `theme.ts` (`export default method`, named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`, and a project theme of `export default {}` reports none of the [check] rules of RULES.md. Refer to [RULES.md](RULES.md) for who changes a rule, and to [Arguments](reference/cli.md#arguments) for `warningsAreErrors`.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the item by its quoted text, not by its old line.
@@ -29,12 +29,12 @@ The work on a video has five steps. Each one uses the result of the one before i
 | Step | What the agent makes | Where it is |
 | --- | --- | --- |
 | 1. Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
-| 2. Plan | the chapters, and the list of the objects that come back, with the states and the sizes of each one | the `storyboard` header |
+| 2. Plan | the chapters, and the list of the objects that come back, with the states and the sizes of each one | the comment at the top of `asset-examples.ts` |
 | 3. Objects | an SVG file for each icon, a function for each object, and one picture of all of them | `assets.ts`, `asset-examples.ts` and `thumbnail.ts` in the folder of the video, and the kit |
 | 4. Script and storyboard | the spoken words, and what each move shows | each `paragraph` and `say`; each `metaphor`, `ambientMotion`, and the note and the timing of each `show` |
 | 5. Animation | the code that draws each move | the function of each `show` |
 
-**The look** (the theme, the initial voice, the music and the title, in the video module) is outside the steps. No step uses it, and it uses none.
+**The look** (the theme, the initial voice, the music and the title, in `aula.json` and the theme module of the video) is outside the steps. No step uses it, and it uses none.
 
 This order matters: each step is checked before the next one starts. A defect that a check finds late deletes the work of each step after it. Inside a step, the order of the work is free. A thing that comes back in the video, for example a phone or a bank, is an **object**.
 
@@ -46,7 +46,7 @@ When a person rejects a step, that step and each later step that uses the reject
 | --- | --- | --- | --- |
 | Some items ("the date is wrong", "that arrow points the wrong way", "it says G-B") | those items, with the checks of [Rewrites](#rewrites) | everything else | lowest |
 | An object ("this phone is ugly") | that object, with the check of [Objects](#objects) | everything else | low: a preview of each chapter that shows it |
-| The look ("a darker background", "a male voice") | the video module | everything else | low: the pictures are drawn again, and nothing is written again |
+| The look ("a darker background", "a male voice") | the theme module of the video | everything else | low: the pictures are drawn again, and nothing is written again |
 | The animation, and the notes are fine ("keep the plan, the moves are ugly") | the animation | the rest | medium: the picture review of each chapter is most of the time of a video |
 | The pictures ("the pictures are bad", "redo the animation from scratch") | the storyboard and the animation, and the objects that do not show the idea | the sources, the chapters and the spoken words | medium, plus the text review of the new notes |
 | The script ("the facts are right, but it explains nothing") | the plan and each step after it; an object that the new plan also has stays | the sources | high |
@@ -66,7 +66,7 @@ The sources are the files that the script states facts from. The request gives t
 
 ### Plan
 
-The plan says what the video explains, and with which objects. Write it in the `storyboard` header of the video module, before any chapter module.
+The plan says what the video explains, and with which objects. Write it in the comment at the top of `asset-examples.ts`, before any chapter module.
 
 - Read the sources. List the claims, numbers and examples that the video can use.
 - Choose the chapters. The recap is the last paragraph of the last chapter, not one more chapter (Scripts 9). Write the idea of each one and its central object.
@@ -105,9 +105,9 @@ When a later step needs a new object or a new state, come back to this step for 
 
 ### Script and storyboard
 
-The script and the storyboard are written together (Scripts 6), in the video module and the chapter modules, with no functions. The goal: a script that the sources support, for the ear, and a storyboard whose pictures show each mechanism with no text, that obey RULES.md and the project guide.
+The script and the storyboard are written together (Scripts 6), in the chapter modules, with no functions. The goal: a script that the sources support, for the ear, and a storyboard whose pictures show each mechanism with no text, that obey RULES.md and the project guide.
 
-- Complete the video module: the `title`, the `music` (Scripts 13) and the `chapters` in order.
+- Complete the video in `aula.json`: the `title`, the `music` (Scripts 13) and the `chapters` in order.
 - For each chapter, write the `heading`, the `metaphor`, the `ambientMotion` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8). A note uses the objects of `asset-examples.ts`, or a thing that only this chapter shows, one time.
 - For each `say`, ask: "Does the viewer know where to look, and can they see it?" The answer is usually yes, because the part moves or is new. If not, follow Storyboards 9.
 
@@ -139,7 +139,7 @@ The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words)
 
 ### The look
 
-The look is the theme, the initial voice, the music and the title, in the video module. A change of the look writes no script and no note, but each picture is drawn again.
+The look is the theme, the initial voice, the music and the title, in `aula.json` and the theme module of the video. A change of the look writes no script and no note, but each picture is drawn again.
 
 **The narrators** are the initial narrator and the [prebuilt voices](reference/narration.md#voices). The theme sets both.
 
@@ -226,7 +226,7 @@ The skill uses five commands, each with one job.
 
 | Command | Job |
 | --- | --- |
-| `aula timeline` | **The view of the agent**: read the video here. The storyboard header, each chapter file, metaphor and ambient motion, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings (with the [warnings](#the-warnings)) and the notes under their items, the pace, the start of each chapter, the length of the video, and the count line `<name>: N errors, M warnings, T open moves, N notes`. |
+| `aula timeline` | **The view of the agent**: read the video here. The title, each chapter file, metaphor and ambient motion, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings (with the [warnings](#the-warnings)) and the notes under their items, the pace, the start of each chapter, the length of the video, and the count line `<name>: N errors, M warnings, T open moves, N notes`. |
 | `aula check` | **The gate**: the same findings as `timeline`, with no items, then the same count line for each video that is not clean, and the totals of the project. It runs on every video (with `--video <id>`, only on that video): use it for "is it clean?" and in CI. With chapters, it runs only those chapters, prints only their findings, and the count line counts only those chapters. A note is a finding with the severity `note`: it does not change the exit code. `--json` prints it all as one JSON object. `warningsAreErrors` in `aula.json` applies here ([Exit codes](reference/cli.md#exit-codes)). |
 | `aula preview` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. An error stops it. It prints one line for each chapter folder, the thumbnail and the count line, not the findings. |
 | `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. |
@@ -274,7 +274,7 @@ A small change gets the checks of what it changed, not a new review of the step.
 | The picture of one move | delete the function, write a new note | a text review of the note; then the animation and the picture review of the chapter |
 | Move or remove paragraphs | the items from one `paragraph` to the next | a text review of the chapter; the picture review of the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |
 | Move or remove chapters | the `chapters` list | a text review of the recap and of each sentence that refers to another chapter |
-| The theme, the initial voice, the music or the title | the video module | `aula check`; a preview of each chapter when a colour or a font changed; the person listens for the voice and the music |
+| The theme, the initial voice, the music or the title | the video in `aula.json`, or its theme module | `aula check`; a preview of each chapter when a colour or a font changed; the person listens for the voice and the music |
 
 ## When aula is wrong
 
@@ -329,12 +329,12 @@ A project has these files:
 | `tsconfig.json` | The TypeScript settings for the editor. aula has the same settings in it and does not read this file. Relative imports end in `.ts`. |
 | The kit | A module in `shared/` that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](reference/kits.md). |
 | `theme.ts` | `method`, then the `theme` of the kit, then the values of this project, laid over each other one time for all the videos. `aula.json` names it. |
-| The video module | In the video folder `<slug>/`. It gives a `theme` only for what this video changes. |
 | `aula.json` | The language, the theme, the title, and the playlists with their videos. The order of `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The project file](reference/cli.md#the-project-file). |
+| `<slug>/theme.ts` | Only for a video that changes something of the theme: it has only what this video changes. |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter. |
 | `notes/<video>/` | The sources of the video `<video>`, if the project skill gives no other place. |
 
-The files of a first video are in [Chapters](reference/chapters.md#the-chapter-module), [The video](reference/api.md#the-video-aulavideo) and [The theme of the project](reference/kits.md#the-theme-of-the-project-and-the-two-contracts).
+The files of a first video are in [Chapters](reference/chapters.md#the-chapter-module), [A video](reference/cli.md#a-video), [The thumbnail](reference/api.md#the-thumbnail) and [The theme of the project](reference/kits.md#the-theme-of-the-project-and-the-two-contracts).
 
 ## Update aula
 

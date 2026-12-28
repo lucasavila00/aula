@@ -145,7 +145,7 @@ pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
     [
         (
             "aula.json",
-            aula_json(cloud, json!([{ "id": "one", "linkId": "b25lLW9uZS1vbmUtb25lLQ", "module": "./index.ts" }])),
+            aula_json(cloud, json!([video("one", "b25lLW9uZS1vbmUtb25lLQ", "chapter.ts")])),
         ),
         ("theme.ts", if cloud.is_some() { theme } else { "export default {};" }.to_owned()),
         (
@@ -153,7 +153,7 @@ pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
             "import { AulaThumbnail, m } from \"@beff/aula\";\nexport default AulaThumbnail(() => m.Circle());"
                 .to_owned(),
         ),
-        ("index.ts", video("")),
+        ("video-theme.ts", video_theme("")),
         ("chapter.ts", CHAPTER.to_owned()),
     ]
     .into_iter()
@@ -161,19 +161,17 @@ pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
     .collect()
 }
 
-/// The module of the video, with the code `head` before it.
-pub fn video(head: &str) -> String {
-    format!(
-        "{head}
-import {{ AulaVideo, say }} from \"@beff/aula\";
-export default AulaVideo({{
-  thumbnail: () => import(\"./thumbnail.ts\"),
-  music: false,
-  title: say`The first video`,
-  chapters: [() => import(\"./chapter.ts\")],
-}});
-"
-    )
+/// The video `id` of an `aula.json`, with the chapter `chapter`. Its theme is `video-theme.ts` ([`video_theme`]).
+pub fn video(id: &str, link_id: &str, chapter: &str) -> serde_json::Value {
+    json!({
+        "id": id, "linkId": link_id, "title": "The first video", "music": false,
+        "theme": "video-theme.ts", "thumbnail": "thumbnail.ts", "chapters": [chapter],
+    })
+}
+
+/// The module of the theme of the video, with the code `head` before it. Each step of a build runs it.
+pub fn video_theme(head: &str) -> String {
+    format!("import \"@beff/aula\";\n{head}\nexport default {{}};\n")
 }
 
 /// A `.tar.gz` file with `files`. A path can be a wrong one.

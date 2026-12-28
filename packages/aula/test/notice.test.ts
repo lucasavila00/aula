@@ -6,7 +6,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaVideo,
   checkChapter,
   m,
   noticeText,
@@ -15,12 +14,10 @@ import {
   renderChapter,
   renderScene,
   say,
-  resolveVideo,
   show,
   type Card,
   type Rule,
   type Stage,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import {
@@ -35,9 +32,8 @@ import {
   type SceneFile,
 } from "aula-engine";
 import { LAYER } from "./scene.ts";
-import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
+import { lazyVideo, resolvedVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
-import type { Lazy } from "../src/thumbnail.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -60,15 +56,7 @@ async function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["p
       }),
     ],
   });
-  return await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Notes`,
-      theme: { picture },
-      chapters: [lazy(chapter)],
-    }),
-  );
+  return await resolvedVideo({ title: "Notes", theme: { picture }, chapters: [chapter] });
 }
 
 /** The codes of the findings of chapter `index` of `project`. */
@@ -91,41 +79,14 @@ function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) =
 test("a notice is a text, { text } or false; a video takes the notice of its playlist, and false removes it", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(noticeText(m.theme.picture.notice)).toBeUndefined();
-  const chapters: Lazy<AulaChapter>[] = [];
-  const plain = AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    music: false,
-    title: say`Plain`,
-    chapters,
-  });
-  const own = AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    music: false,
-    title: say`Own`,
-    theme: { picture: { notice: "Draft" } },
-    chapters,
-  });
-  const open = AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    music: false,
-    title: say`Open`,
-    theme: { picture: { notice: false } },
-    chapters,
-  });
-  const inputs = { ...EN, playlistTheme: { picture: { notice: NOTICE } } };
-  const notices = [plain, own, open].map((each) => noticeText(resolveVideo(each, inputs).theme.picture.notice));
+  const themes = [{ picture: { notice: NOTICE } }];
+  const parts = [{}, { picture: { notice: "Draft" } }, { picture: { notice: false } }] as const;
+  const notices = parts.map((theme) => noticeText(lazyVideo({ themes, theme }).theme.picture.notice));
   expect(notices).toEqual([NOTICE, "Draft", undefined]);
   for (const notice of ["", "two\nlines", 3, { text: "Draft" }, { words: "x" }, true]) {
-    expect(() =>
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        music: false,
-        title: say`Bad`,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types
-        theme: { picture: { notice } } as m.ThemePart,
-        chapters,
-      }),
-    ).toThrow(/theme\.picture\.notice/);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types
+    const theme = { picture: { notice } } as m.ThemePart;
+    expect(() => lazyVideo({ theme })).toThrow(/theme\.picture\.notice/);
   }
 });
 

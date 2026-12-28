@@ -2,19 +2,8 @@
 // in some part of that say.
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  checkChapter,
-  m,
-  paragraph,
-  say,
-  show,
-  type TimelineItem,
-  videoRun,
-} from "@beff/aula";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { AulaChapter, checkChapter, m, paragraph, say, show, type TimelineItem, videoRun } from "@beff/aula";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 import { rules } from "../../src/rules/index.ts";
@@ -29,15 +18,11 @@ async function findings(timeline: (valve: m.Mobject, pump: m.Mobject) => Timelin
     ambientMotion: "off",
     timeline: () => timeline(m.Text("Valve").shift([-3, 0]), m.Text("pump").shift([3, 0])),
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Light`,
-      theme: { rules: { "unlit-text": rules["unlit-text"] } },
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Light",
+    theme: { rules: { "unlit-text": rules["unlit-text"] } },
+    chapters: [chapter],
+  });
   return checkChapter(project, 1, {})
     .diagnostics.filter((d) => d.code === "unlit-text")
     .map((d) => d.message);

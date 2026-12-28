@@ -3,19 +3,8 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "@beff/aula";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
+import { resolvedVideo } from "@beff/aula/test";
 import {
   type CaptionBlock,
   estimateNarration,
@@ -496,19 +485,13 @@ const quiet = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50%`(
 
 /** The scene of a chapter that starts with `arrowMove`. */
 async function arrowScene(): Promise<SceneFile> {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Move`,
-      theme: { picture: { card: arrowMove } },
-      chapters: [
-        lazy(
-          AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline: quiet }),
-        ),
-      ],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Move",
+    theme: { picture: { card: arrowMove } },
+    chapters: [
+      AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline: quiet }),
+    ],
+  });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(await pageEngine(), project, [read.value], 1);

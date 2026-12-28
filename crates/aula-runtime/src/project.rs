@@ -9,8 +9,9 @@ use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
 use aula_site::link_id::Random;
 use aula_site::paths::{relative, resolve};
-use aula_site::project::{DeclaredProject, RunProject, declared, no_aula_json};
+use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aula_json};
 
+use crate::chapters::Failed;
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
 use crate::load::{Input, Loader, TREE};
 use crate::modules;
@@ -94,6 +95,12 @@ impl Project {
             provided,
         };
         Ok(Self { cwd, declared, run, loader: Loader::new(files, input) })
+    }
+
+    /// The video `id`.
+    pub fn video(&self, id: &str) -> Result<&RunVideo, Failed> {
+        let video = self.declared.videos.iter().find(|video| video.id == id);
+        video.ok_or_else(|| Failed::Isolate(format!("no video {id}")))
     }
 
     /// The name of the module or the file `path` in the messages. `None`: it is a file of aula.

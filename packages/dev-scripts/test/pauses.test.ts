@@ -9,11 +9,11 @@
 import path from "node:path";
 
 import { Lazy, stackFrames, videoText } from "aula-engine";
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
+import { AulaChapter, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { programSpeech } from "./program-voice.ts";
-import { lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
 
@@ -62,14 +62,7 @@ async function paragraphs() {
       say`A loan becomes a new deposit. So the money supply grows.`,
     ],
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Banks`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Banks", chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between

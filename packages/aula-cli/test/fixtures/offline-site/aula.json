@@ -1,12 +1,24 @@
 {
   "language": "en",
-  "theme": "./project-theme.ts",
+  "theme": "project-theme.ts",
   "title": "Offline",
   "playlists": [
     {
       "id": "offline",
       "title": "Offline",
-      "videos": [{ "id": "offline-site", "module": "./index.ts" }]
+      "videos": [
+        {
+          "id": "offline-site",
+          "title": "Offline, read aloud",
+          "music": {
+            "seed": "offline"
+          },
+          "thumbnail": "thumbnail.ts",
+          "chapters": [
+            "a-dot-appears.ts"
+          ]
+        }
+      ]
     }
   ]
 }

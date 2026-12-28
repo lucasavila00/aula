@@ -1,26 +1,13 @@
-//! The lazy parts of a video (ADR 16): each chapter and the thumbnail is `() => import()`, and
-//! a command loads each one only when it needs it. It loads the modules of the
-//! videos to list them and draw the thumbnails, so no chapter module may load with them or with the file
-//! of another lazy part (a thumbnail). The graph of the loader (`aula-runtime`) gives the modules.
+//! The facts of a project for the rules of its themes. The graph of the loader (`aula-runtime`) gives the modules.
 
 use std::collections::{HashMap, HashSet};
 
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::Location;
 use aula_site::modules::ModuleImports;
 use aula_site::paths::{relative, resolve};
+use aula_site::project::RunVideo;
 use serde::Serialize;
 use ts_rs::TS;
-
-/// A video of a project, with paths and places from the root of the tree of the modules.
-#[derive(Clone, Debug)]
-pub struct PlacedVideo {
-    /// Its id.
-    pub id: String,
-    /// Its `module` in `aula.json`.
-    pub module: String,
-    /// The place of the `AulaChapter` call of each chapter that loaded.
-    pub chapters: Vec<Location>,
-}
 
 /// The project of a run, for its facts. A path is from the root of the tree.
 #[derive(Debug)]
@@ -71,15 +58,16 @@ pub struct ProjectImport {
     pub place: Location,
 }
 
-/// A video of the project: its id, its `module` in `aula.json`, and each chapter module at its `AulaChapter`
-/// call. A chapter of a package is not here. With `--video <id>`, each other video has no chapters here.
+/// A video of the project: its id, and the modules that `aula.json` gives it.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ProjectVideo {
     /// The id.
     pub id: String,
-    /// The module of the video.
-    pub module: ProjectModule,
-    /// The module of each chapter that is not in a package.
+    /// The module of its own theme.
+    pub theme: Option<ProjectModule>,
+    /// The module of its thumbnail.
+    pub thumbnail: ProjectModule,
+    /// The module of each chapter.
     pub chapters: Vec<ProjectModule>,
 }
 
@@ -102,31 +90,12 @@ pub struct ProjectFacts {
     pub imports: Vec<ProjectImport>,
 }
 
-/// The error `chapter-static-import` of each of `videos`, in their order: at each chapter that is one of `modules`, those that
-/// load with a theme or a video, or with a part that is not a chapter (a thumbnail). A command imports the videos to list
-/// them, so a chapter must load only when the command uses it.
-#[must_use]
-pub fn static_chapters(modules: &[ModuleImports], videos: &[PlacedVideo]) -> Vec<Vec<Diagnostic>> {
-    let loaded: HashSet<&str> = modules.iter().map(|one| one.module.as_str()).collect();
-    videos
-        .iter()
-        .map(|video| {
-            video
-                .chapters
-                .iter()
-                .filter(|place| loaded.contains(place.file.as_str()))
-                .map(|place| static_chapter(modules, video, place))
-                .collect()
-        })
-        .collect()
-}
-
 /// The facts of the project `info` for the rules of the theme. `loaded` are its modules, with those of its packages, and
 /// `videos` are its videos.
 #[must_use]
 pub fn project_facts(
     loaded: &[ModuleImports],
-    videos: &[PlacedVideo],
+    videos: &[RunVideo],
     info: &ProjectInfo<'_>,
 ) -> ProjectFacts {
     let ProjectInfo { folder, tree_root, cwd, files, .. } = info;
@@ -137,14 +106,15 @@ pub fn project_facts(
     let named =
         |place: &Location| Location { file: name(&place.file), line: place.line, col: place.col };
     let start = |file: String| Location { file, line: 1, col: 1 };
+    let listed = |module: &str| ProjectModule { path: path(module), place: start(name(module)) };
     let own = || loaded.iter().filter(|m| !m.package_module);
-    let own_modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
+    let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
     let mut imports = Vec::new();
     let mut first: HashMap<&str, &Location> = HashMap::new();
     for record in own() {
         for imported in &record.imports {
             let target = imported.module.as_str();
-            if !own_modules.contains(target) {
+            if !modules.contains(target) {
                 continue;
             }
             let place = &imported.place;
@@ -181,73 +151,11 @@ pub fn project_facts(
             .iter()
             .map(|video| ProjectVideo {
                 id: video.id.clone(),
-                module: ProjectModule {
-                    path: path(&video.module),
-                    place: start(name(&video.module)),
-                },
-                chapters: video
-                    .chapters
-                    .iter()
-                    .filter(|place| own_modules.contains(place.file.as_str()))
-                    .map(|place| ProjectModule { path: path(&place.file), place: named(place) })
-                    .collect(),
+                theme: video.theme.as_deref().map(listed),
+                thumbnail: listed(&video.thumbnail),
+                chapters: video.chapters.iter().map(|chapter| listed(chapter)).collect(),
             })
             .collect(),
         imports,
     }
 }
-
-/// The error `chapter-static-import` of the chapter at `place`: a module that loads with the
-/// videos imports it with an `import` statement.
-fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Location) -> Diagnostic {
-    let importers: Vec<&str> = modules
-        .iter()
-        .filter(|m| m.imports.iter().any(|imported| imported.module == place.file))
-        .map(|m| m.module.as_str())
-        .collect();
-    let by = if importers.is_empty() {
-        "an import statement".to_string()
-    } else {
-        format!("an import statement in {}", importers.join(", "))
-    };
-    Diagnostic::error(format!(
-        "video {}: the chapter module {} loads with the videos of the project: {by} imports it",
-        video.id, place.file
-    ))
-    .code("chapter-static-import")
-    .at(place.clone())
-    .hint(format!(
-        "write chapters: [() => import(\"{}\")], and import the chapter nowhere else",
-        relative_to(&video.module, &place.file)
-    ))
-}
-
-/// The path of `file` from the folder of `from` (two paths from the project), as an import writes it.
-fn relative_to(from: &str, file: &str) -> String {
-    let path = relative(from.rsplit_once('/').map_or("", |(folder, _)| folder), file);
-    if path.starts_with("../") { path } else { format!("./{path}") }
-}
-
-/// The findings of the lazy parts of one video, with files from the folder `folder` of `aula.json`: `thumbnail`, those of
-/// its thumbnail, whose files are from the working directory `cwd`, then `parts`, those of its modules, whose files are from
-/// `tree_root`.
-#[must_use]
-pub fn part_findings(
-    parts: Vec<Diagnostic>,
-    thumbnail: Vec<Diagnostic>,
-    tree_root: &str,
-    cwd: &str,
-    folder: &str,
-) -> Vec<Diagnostic> {
-    let named = |mut one: Diagnostic, base: &str| {
-        if let Some(at) = &mut one.location {
-            at.file = relative(folder, &resolve(base, &at.file));
-        }
-        one
-    };
-    let thumbnail = thumbnail.into_iter().map(|one| named(one, cwd));
-    thumbnail.chain(parts.into_iter().map(|one| named(one, tree_root))).collect()
-}
-
-#[cfg(test)]
-mod tests;

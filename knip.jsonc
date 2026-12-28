@@ -57,7 +57,7 @@
     },
     "packages/aula-storybook": {
       // `aula build` loads the videos of the stories by their folder path (build-player-site.ts).
-      "entry": ["videos/*/index.ts", "videos/theme.ts", "videos/shared/*-theme.ts"],
+      "entry": ["videos/**/*.ts"],
     },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
@@ -65,7 +65,7 @@
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them.
-      "entry": ["test/fixture/fixture/index.ts", "test/fixture/theme.ts"],
+      "entry": ["test/fixture/fixture/*.ts", "test/fixture/theme.ts"],
     },
     "packages/aula": {
       // The build scripts. Knip finds the public entries in the exports of package.json.
@@ -89,10 +89,9 @@
         // The JavaScript of the aula program: scripts/build-bare.ts bundles these by their paths.
         "src/bare/{drawing,serve}.ts",
         // The projects that the tests of test/program/ give to the program by their paths.
-        "test/fixtures/findings/{*/index,theme}.ts",
-        "test/fixtures/large-morph/{index,project-theme}.ts",
+        "test/fixtures/findings/**/*.ts",
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
-        "test/fixtures/offline-site/{index,project-theme}.ts",
+        "test/fixtures/offline-site/*.ts",
       ],
       // scripts/typescript.ts copies the files of the package of a system.
       "ignoreDependencies": ["@typescript/typescript-*"],

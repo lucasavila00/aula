@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaVideo,
   checkChapter,
   m,
   paragraph,
@@ -17,11 +16,10 @@ import {
   type NarrationLanguage,
   type Rule,
   type TimelineItem,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import { estimateNarration } from "aula-engine";
-import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo, type TestVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -49,16 +47,7 @@ async function video(
       }),
     ],
   });
-  return await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Rules`,
-      theme: { rules },
-      chapters: [lazy(chapter)],
-    }),
-    { ...EN, language: lang ?? "en" },
-  );
+  return await resolvedVideo({ title: "Rules", theme: { rules }, chapters: [chapter], language: lang ?? "en" });
 }
 
 /** A rule that reports each hook that aula calls, at the default place. */
@@ -204,30 +193,26 @@ const offChapter = (): TimelineItem[] => [
 ];
 
 /** A one-chapter video with a `probed` rule that reports `fired`, at `severity`. */
-function severityVideo(severity: "off" | "warn" | "error"): ReturnType<typeof AulaVideo> {
+function severityVideo(severity: "off" | "warn" | "error"): TestVideo {
   const rule: Rule = {
     summary: "A rule reports a finding.",
     severity,
     options: {},
     create: () => ({ chapter: (_chapter, report) => report({ message: "fired" }) }),
   };
-  return AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    music: false,
-    title: say`Rules`,
+  return {
+    title: "Rules",
     theme: { rules: { probed: rule } },
     chapters: [
-      lazy(
-        AulaChapter({
-          id: "rules",
-          heading: say`Rules`,
-          metaphor: "a sheet",
-          ambientMotion: "off",
-          timeline: offChapter,
-        }),
-      ),
+      AulaChapter({
+        id: "rules",
+        heading: say`Rules`,
+        metaphor: "a sheet",
+        ambientMotion: "off",
+        timeline: offChapter,
+      }),
     ],
-  });
+  };
 }
 
 test('a rule with severity "off" gives no finding; "warn" and "error" do', async () => {

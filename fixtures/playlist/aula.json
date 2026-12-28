@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Playlist",
   "description": "A playlist of two videos.",
   "playlists": [
@@ -8,8 +8,26 @@
       "id": "playlist",
       "title": "First steps",
       "videos": [
-        { "id": "start-here", "linkId": "hrrYl46D4PDcpeWopWX09g", "module": "./start-here/index.ts" },
-        { "id": "next-steps", "linkId": "qiAsnvRjh6_FxKaKuKuRJg", "module": "./next-steps/index.ts" }
+        {
+          "id": "start-here",
+          "linkId": "hrrYl46D4PDcpeWopWX09g",
+          "title": "Start Here",
+          "music": false,
+          "thumbnail": "start-here/thumbnail.ts",
+          "chapters": [
+            "start-here/a-dot-appears.ts"
+          ]
+        },
+        {
+          "id": "next-steps",
+          "linkId": "qiAsnvRjh6_FxKaKuKuRJg",
+          "title": "Next Steps",
+          "music": false,
+          "thumbnail": "next-steps/thumbnail.ts",
+          "chapters": [
+            "next-steps/a-dot-moves.ts"
+          ]
+        }
       ]
     }
   ]

@@ -11,7 +11,6 @@ import {
   checkChapter,
   checkFonts,
   AulaChapter,
-  AulaVideo,
   m,
   paragraph,
   readChapter,
@@ -23,12 +22,11 @@ import {
   type TimelineItem,
   type Rule,
   type ThemePart,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -96,15 +94,11 @@ async function project(make: () => Mobject, fonts: readonly FontFile[], projectT
     ];
   };
   const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", ambientMotion: "off", timeline });
-  return await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Fonts`,
-      theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
-      chapters: [lazy(chapter)],
-    }),
-  );
+  return await resolvedVideo({
+    title: "Fonts",
+    theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
+    chapters: [chapter],
+  });
 }
 
 /** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */

@@ -8,8 +8,6 @@ import { expect, test } from "vitest";
 import { fileAsset, type Host, stackFrames } from "aula-engine";
 import {
   AulaChapter,
-  AulaVideo,
-  m,
   embed,
   paragraph,
   readChapter,
@@ -17,10 +15,9 @@ import {
   show,
   type TimelineItem,
   type ThemePart,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -86,15 +83,7 @@ async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
     ambientMotion: "off",
     timeline,
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Timeline`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Timeline", theme, chapters: [chapter] });
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }

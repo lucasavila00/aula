@@ -415,16 +415,10 @@ impl SayText {
         let (long, unclear) =
             lines(&texts).iter().map(|line| title.listen(line, reader)).next().unwrap_or_default();
         if problems.is_empty() {
-            problems = if title.said.text.trim().is_empty() {
-                error(
-                    "empty-title",
-                    "AulaVideo: empty title".into(),
-                    "the title card is spoken first: give it a few words",
-                )
-            } else if !title.has_sound(reader) {
+            problems = if !title.has_sound(reader) {
                 error(
                     "title-no-spoken",
-                    format!("AulaVideo: title {:?} has no spoken words", title.said.text),
+                    format!("the title {:?} has no spoken words", title.said.text),
                     "give the title words that the narrator can say",
                 )
             } else {

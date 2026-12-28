@@ -7,18 +7,15 @@ import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
 
-import { aulaJson } from "../../aula-cli/test/aula-json.ts";
+import { aulaJson, videoIn } from "../../aula-cli/test/aula-json.ts";
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 
 const newCache = await cachesWith("en", "pt-BR", "es");
 
 /** The files of a project of one chapter in `language`, which says `texts`. */
 const project = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
-  "aula.json": aulaJson({ video: "./index.ts" }, { language }),
+  "aula.json": aulaJson({ video: { title: "One", ...videoIn(".", "chapter.ts") } }, { language }),
   "theme.ts": "export default {};",
-  "index.ts": `import { AulaVideo, say } from "@beff/aula";
-export default AulaVideo({ music: false, title: say\`One\`, storyboard: "",
-  thumbnail: () => import("./thumbnail.ts"), chapters: [() => import("./chapter.ts")] });`,
   "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail(() => m.Square());`,
   "chapter.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";

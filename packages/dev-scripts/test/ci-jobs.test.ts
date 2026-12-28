@@ -51,7 +51,7 @@ test.each<[string, string[], CiJobs]>([
     ["packages/aula-method/METHOD.md"],
     { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
   ],
-  ["a real video", ["projects/es/index.ts"], { ...NONE, lint: true, roots: "projects/es" }],
+  ["a real video", ["projects/es/aula.json"], { ...NONE, lint: true, roots: "projects/es" }],
   [
     "a web test",
     ["packages/web-tests/tests/pages.spec.ts"],

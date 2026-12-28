@@ -90,15 +90,18 @@ const folderOf = (path: string): string | null | undefined =>
 
 const isShared = (path: string): boolean => path.startsWith("shared/");
 
-/** The video that has the module `path`: its own module or chapter, or the one with the nearest folder
- * around it. */
+/** The modules that `aula.json` gives `video`. */
+const listedOf = ({ theme, thumbnail, chapters }: Video) => [thumbnail, ...(theme == null ? [] : [theme]), ...chapters];
+
+/** The video that has the module `path`: the one that lists it, or the one with the nearest folder around it. The folder
+ * of a video is that of its thumbnail. */
 function videoOf(videos: readonly Video[], path: string): Video | null | undefined {
-  const own = videos.find(({ module, chapters }) => [module, ...chapters].some((one) => one.path === path));
+  const own = videos.find((video) => listedOf(video).some((one) => one.path === path));
   if (own != null) return own;
-  const depth = (video: Video): number => folderOf(video.module.path)?.length ?? 0;
+  const depth = (video: Video): number => folderOf(video.thumbnail.path)?.length ?? 0;
   return videos
-    .filter(({ module }) => {
-      const folder = folderOf(module.path);
+    .filter(({ thumbnail }) => {
+      const folder = folderOf(thumbnail.path);
       return folder != null && path.startsWith(`${folder}/`);
     })
     .toSorted((a, b) => depth(b) - depth(a))[0];
@@ -110,22 +113,23 @@ export const projectLayout: Rule<NoOptions> = {
   options: {},
   create: () => ({
     project({ themes, modules, videos }, report) {
-      for (const { id, module, chapters } of videos) {
-        if (!`/${module.path}`.endsWith(`/${id}/index.ts`)) {
+      for (const video of videos) {
+        const { id, thumbnail } = video;
+        const folder = folderOf(thumbnail.path);
+        if (!`/${folder ?? ""}`.endsWith(`/${id}`)) {
           report({
-            message: `video ${id}: the video module ${module.path} is not ${id}/index.ts`,
-            hint: `move the video module to ${id}/index.ts`,
-            at: module.place,
+            message: `video ${id}: the thumbnail ${thumbnail.path} is not in the folder ${id}/`,
+            hint: `move the modules of the video into ${id}/, and correct their paths in aula.json`,
+            at: thumbnail.place,
           });
+          continue;
         }
-        const folder = folderOf(module.path);
-        const into = folder == null ? "the video folder" : `${folder}/`;
-        for (const chapter of chapters) {
-          if (folderOf(chapter.path) === folder) continue;
+        for (const { path, place } of listedOf(video)) {
+          if (folderOf(path) === folder) continue;
           report({
-            message: `video ${id}: the chapter module ${chapter.path} is not directly in ${into}`,
-            hint: `move the chapter module into ${into}`,
-            at: chapter.place,
+            message: `video ${id}: the module ${path} is not directly in ${folder ?? ""}/`,
+            hint: `move the module into ${folder ?? ""}/, and correct its path in aula.json`,
+            at: place,
           });
         }
       }
@@ -152,7 +156,7 @@ export const projectImport: Rule<NoOptions> = {
         const isTheme = themes.includes(from);
         const video = isTheme ? undefined : videoOf(videos, from);
         if (video != null) {
-          const folder = folderOf(video.module.path);
+          const folder = folderOf(video.thumbnail.path);
           if (folder == null ? !to.includes("/") : to.startsWith(`${folder}/`)) continue;
           const own = folder == null ? "its video folder" : `${folder}/`;
           report({

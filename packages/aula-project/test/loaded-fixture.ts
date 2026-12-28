@@ -27,7 +27,14 @@ interface AulaJson {
   readonly theme: string;
   readonly playlists: readonly {
     readonly theme?: string | null | undefined;
-    readonly videos: readonly { readonly id: string; readonly module: string }[];
+    readonly videos: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly music: false | { readonly seed: string };
+      readonly theme?: string | null | undefined;
+      readonly thumbnail: string;
+      readonly chapters: readonly string[];
+    }[];
   }[];
 }
 
@@ -61,17 +68,25 @@ export async function loadFixtures(
     videos: json.playlists.flatMap(({ theme, videos }) =>
       videos
         .filter(({ id }) => videoId == null || id === videoId)
-        .map(({ id, module }) => ({ id, module, playlistTheme: theme })),
+        .map(({ music, theme: own, ...video }) => ({
+          ...video,
+          theme: own,
+          place: { file: "aula.json", line: 1, col: 1 },
+          seed: music === false ? null : music.seed,
+          playlistTheme: theme,
+        })),
     ),
   };
+  const importOf = (at: string): Promise<unknown> => import(pathToFileURL(path.join(project, at)).href);
   const load = async (): Promise<unknown> => {
-    const themes = run.videos.flatMap(({ playlistTheme }) => (playlistTheme == null ? [] : [playlistTheme]));
-    const paths = new Set([run.theme, ...themes, ...run.videos.map(({ module }) => module)]);
-    const modules = [...paths].map(async (at): Promise<[string, unknown]> => [
-      at,
-      await import(pathToFileURL(path.join(project, at)).href),
-    ]);
-    return { default: Object.fromEntries(await Promise.all(modules)) };
+    const themes = [run.theme, ...run.videos.flatMap(({ playlistTheme, theme }) => [playlistTheme, theme])];
+    const paths = new Set(themes.flatMap((at) => (at == null ? [] : [at])));
+    const modules = [...paths].map(async (at): Promise<[string, unknown]> => [at, await importOf(at)]);
+    const parts = run.videos.flatMap(({ thumbnail, chapters }) => [thumbnail, ...chapters]);
+    return {
+      default: Object.fromEntries(await Promise.all(modules)),
+      parts: Object.fromEntries(parts.map((at) => [at, () => importOf(at)])),
+    };
   };
   const host = diskHost(capabilities);
   await using _run = await videoRun(capabilities);

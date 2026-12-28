@@ -1,4 +1,4 @@
-// The lexicon of the theme (#483, #1157): `AulaVideo({ theme: { narration: { lexicon } } })` gives each word one reading in all of
+// The lexicon of the theme (#483, #1157): `narration.lexicon` gives each word one reading in all of
 // the video. crates/aula-narration tests what the narrator does with it.
 import path from "node:path";
 
@@ -6,14 +6,11 @@ import { expect, test } from "vitest";
 import { stackFrames } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
-import { checkLexicon, AulaThumbnail, AulaVideo, m, say, videoRun } from "../src/index.ts";
+import { checkLexicon, videoRun } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
-
-/** The line of the call to `here`, in this file. */
-const here = (): number => stackFrames(tested, new Error("here"))[1]?.line ?? 0;
 
 /** Diagnostics name this file by its base name. */
 const host = {
@@ -28,14 +25,9 @@ const at = (d: { location?: { file: string; line: number } | undefined | null })
   d.location?.line,
 ];
 
-test("aula check: a reading with the wrong shape is an error at AulaVideo", async () => {
+test("aula check: a reading with the wrong shape is an error at the title in aula.json", async () => {
   await using _run = await videoRun(await pageEngine());
-  const line = here() + 1;
-  const defined = AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    music: false,
-    title: say`Words`,
-    chapters: [],
+  const project = await resolvedVideo({
     theme: {
       narration: {
         lexicon: {
@@ -44,7 +36,6 @@ test("aula check: a reading with the wrong shape is an error at AulaVideo", asyn
       },
     },
   });
-  const project = await resolvedVideo(defined);
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { say: "bad", words: "x" }],
@@ -60,6 +51,6 @@ test("aula check: a reading with the wrong shape is an error at AulaVideo", asyn
       'lexicon: the reading of "Manim": it has no say',
       'lexicon: the reading of "sin": its say is not a string',
       'lexicon: the reading of "tan": it is not an object',
-    ].map((message) => ["error", message, "lexicon.test.ts", line]),
+    ].map((message) => ["error", message, "aula.json", 1]),
   );
 });

@@ -8,9 +8,9 @@ import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson } from "../aula-json.ts";
+import { aulaJson, inFolders, listed, ONE, videoIn } from "../aula-json.ts";
 import { type Ran } from "./run.ts";
-import { inFolders, NO_THEME, ONE_CHAPTER, oneVideo, videoModule, writtenProject } from "./written.ts";
+import { NO_THEME, writtenProject } from "./written.ts";
 
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
@@ -18,7 +18,6 @@ const LOGO =
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
 /** The name of a saved file: the hash of its bytes. */
 const SAVED = /[0-9a-f]{64}(?=$|\.)/;
-const NONE = { head: "", fields: "", chapters: "" };
 /** A chapter that shows the logo of a kit. */
 const logoChapter = (kit: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import logo from "${kit}/index.ts";
@@ -37,9 +36,6 @@ export default AulaChapter({
 });
 `;
 
-/** The videos `ids` of a playlist, each with its module in the folder with its id. */
-const videos = (...ids: string[]) => ids.map((id) => ({ id, module: `./${id}/index.ts` }));
-
 test(
   "a site has the pages of its playlists and videos and the files that they import, and a second build takes the others away",
   { tags: ["program"], timeout: 30_000 },
@@ -52,18 +48,16 @@ test(
           title: "My videos",
           description: "Two logos.",
           playlists: [
-            { id: "last", title: "The last playlist", videos: videos("two") },
-            { id: "first", title: "The first playlist", videos: videos("one") },
+            { id: "last", title: "The last playlist", videos: listed(inFolders(["two"])) },
+            { id: "first", title: "The first playlist", videos: listed(inFolders(["one"])) },
           ],
         },
       ),
       "theme.ts": NO_THEME,
-      "one/index.ts": videoModule("one", ONE_CHAPTER),
       "one/chapter.ts": logoChapter("../kit"),
       "one/notes.md": "# Notes\n",
-      "two/index.ts": videoModule("two", ONE_CHAPTER),
       "two/chapter.ts": logoChapter("../other-kit"),
-      "unlisted/index.ts": videoModule("unlisted", NONE),
+      "unlisted/chapter.ts": logoChapter("../kit"),
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
       "kit/brand/logo.svg": LOGO,
       "kit/brand/unused.svg": LOGO,
@@ -155,8 +149,7 @@ test(
     // No file of the old playlists stays.
     const title = 'A & "B" <c>';
     await written.write({
-      "aula.json": aulaJson(inFolders(["one", "three"]), { title }),
-      "three/index.ts": videoModule("three", NONE),
+      "aula.json": aulaJson({ ...inFolders(["one"]), three: videoIn("three") }, { title }),
     });
     const one = await build();
     expect(one.names).toMatchInlineSnapshot(`
@@ -224,7 +217,7 @@ test(
   },
   async () => {
     await using written = await writtenProject({
-      ...oneVideo(ONE_CHAPTER, {}),
+      "aula.json": aulaJson(ONE, {}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
       "chapter.ts": COUNTED,
       "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
@@ -252,9 +245,19 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}, { playlists: [{ id: "one", title: "One", videos: videos("one", "one") }] }),
+      "aula.json": aulaJson(
+        {},
+        {
+          playlists: [
+            {
+              id: "one",
+              title: "One",
+              videos: [...listed({ one: videoIn("one") }), ...listed({ one: videoIn("one") })],
+            },
+          ],
+        },
+      ),
       "theme.ts": NO_THEME,
-      "one/index.ts": videoModule("one", NONE),
     });
     const out = written.at("site");
     await fs.mkdir(path.join(out, "old"), { recursive: true });
@@ -269,8 +272,8 @@ test(
     // Two videos with one id.
     await build(out);
     await written.write({
-      "aula.json": aulaJson(inFolders(["one", "two"]), {}),
-      "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "acme/hugh" } },' }),
+      "aula.json": aulaJson({ one: videoIn("one"), two: { theme: "two/theme.ts", ...videoIn("two") } }, {}),
+      "two/theme.ts": 'export default { narration: { narrator: "acme/hugh" } };\n',
     });
     // A folder in the project.
     await build(path.join(written.cwd, "site"));
@@ -279,7 +282,7 @@ test(
     const exported = await written.run(["export", written.at("two.mp4"), "--video", "two"]);
     errors.push(`${exported.stderr}exit ${String(exported.code)}`);
     // A site list that names no files.
-    await written.write({ "aula.json": aulaJson(inFolders(["one"]), {}) });
+    await written.write({ "aula.json": aulaJson({ one: videoIn("one") }, {}) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
     await build(out);
     // A thumbnail that throws.
@@ -290,11 +293,9 @@ test(
     await build(out);
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
       "aula.json
-        1:112 error[id-duplicate]: two parts of the site have the id "one"
+        1:110 error[id-duplicate]: two parts of the site have the id "one"
               fix: give each playlist and each video its own id: the id is its URL
-        1:151 error[id-duplicate]: two parts of the site have the id "one"
-        1:166 error[id-duplicate]: two videos have the module "./one/index.ts"
-              fix: list each video one time, and give each one its own module
+        1:206 error[id-duplicate]: two parts of the site have the id "one"
       exit 1
 
       project: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes

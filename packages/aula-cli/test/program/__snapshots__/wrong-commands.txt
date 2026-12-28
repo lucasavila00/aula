@@ -1,31 +1,37 @@
 $ aula check --project none
 error[no-aula-json]: no aula.json in none
-fix: create none/aula.json: {"language": "en", "theme": "./theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "module": "./first-video/index.ts"}]}]}
+fix: create none/aula.json: {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}
 exit 1
 
-$ aula check --project no-module
-no-module/aula.json
-  1:26 error[bad-module]: theme: no-module/theme.ts does not exist
+$ aula check --project no-files
+no-files/aula.json
+  1:26 error[bad-module]: theme: no-files/theme.ts does not exist
        fix: create the module, or correct the path
-  1:127 error[bad-module]: playlists[0].videos[0].module: no-module/index.ts does not exist
+  1:227 error[bad-module]: playlists[0].videos[0].chapters[0]: no-files/chapter.ts does not exist
 exit 1
 
 $ aula check --project extra
 extra/aula.json
-  1:184 error[bad-aula-json]: extra: unknown field `extra`, expected one of `language`, `theme`, `title`, `description`, `playlists`, `warningsAreErrors`, `cloud`
-        fix: write {"language": "en", "theme": "./theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "module": "./first-video/index.ts"}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" of a video
+  1:251 error[bad-aula-json]: extra: unknown field `extra`, expected one of `language`, `theme`, `title`, `description`, `playlists`, `warningsAreErrors`, `cloud`
+        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
 exit 1
 
-$ aula check --project not-video
-not-video/index.ts
-  1 error[bad-module]: the default export of not-video/index.ts, the module of the video one, is not an AulaVideo
-    fix: write `export default AulaVideo({ title, music, thumbnail, chapters })`
+$ aula check --project not-chapter
+not-chapter/chapter.ts
+  1 error[bad-module]: the default export of the module is not an AulaChapter
+    fix: write `export default AulaChapter(…)` in the module: aula.json lists it
+one: 1 error, 0 warnings, 0 open moves, 0 notes
+not-chapter: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video one
 exit 1
 
 $ aula check --project no-default
-no-default/index.ts
-  1 error[bad-module]: the default export of no-default/index.ts, the module of the video one, is not an AulaVideo
-    fix: write `export default AulaVideo({ title, music, thumbnail, chapters })`
+no-default/chapter.ts
+  1 error[bad-module]: the default export of the module is not an AulaChapter
+    fix: write `export default AulaChapter(…)` in the module: aula.json lists it
+one: 1 error, 0 warnings, 0 open moves, 0 notes
+no-default: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video one
 exit 1
 
 $ aula check --project no-default-theme

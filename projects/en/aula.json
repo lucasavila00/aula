@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Aula videos",
   "description": "How aula makes a narrated video from a request: the pipeline, the chapter module and the Rust engine.",
   "playlists": [
@@ -8,9 +8,56 @@
       "id": "aula-videos",
       "title": "How aula works",
       "videos": [
-        { "id": "from-request-to-video", "module": "./from-request-to-video/index.ts" },
-        { "id": "from-chapter-module-to-video", "module": "./from-chapter-module-to-video/index.ts" },
-        { "id": "inside-the-rust-engine", "module": "./inside-the-rust-engine/index.ts" }
+        {
+          "id": "from-request-to-video",
+          "title": "From Request to Video",
+          "music": {
+            "seed": "from-request-to-video"
+          },
+          "thumbnail": "from-request-to-video/thumbnail.ts",
+          "chapters": [
+            "from-request-to-video/a-request-becomes-a-video.ts",
+            "from-request-to-video/sources-come-first.ts",
+            "from-request-to-video/objects-before-words.ts",
+            "from-request-to-video/words-and-pictures-together.ts",
+            "from-request-to-video/code-draws-each-note.ts",
+            "from-request-to-video/the-voice-is-the-clock.ts",
+            "from-request-to-video/watch-then-ask.ts"
+          ]
+        },
+        {
+          "id": "from-chapter-module-to-video",
+          "title": "From Chapter Module to Video",
+          "music": {
+            "seed": "from-chapter-module-to-video"
+          },
+          "thumbnail": "from-chapter-module-to-video/thumbnail.ts",
+          "chapters": [
+            "from-chapter-module-to-video/a-chapter-is-one-file.ts",
+            "from-chapter-module-to-video/the-words-come-first.ts",
+            "from-chapter-module-to-video/words-become-times.ts",
+            "from-chapter-module-to-video/the-picture-waits-for-its-words.ts",
+            "from-chapter-module-to-video/code-asks-the-engine-draws.ts",
+            "from-chapter-module-to-video/rules-first-then-eyes.ts",
+            "from-chapter-module-to-video/the-page-plays-the-scenes.ts"
+          ]
+        },
+        {
+          "id": "inside-the-rust-engine",
+          "title": "Inside the Rust Engine",
+          "music": {
+            "seed": "inside-the-rust-engine"
+          },
+          "thumbnail": "inside-the-rust-engine/thumbnail.ts",
+          "chapters": [
+            "inside-the-rust-engine/a-picture-is-a-tree.ts",
+            "inside-the-rust-engine/only-the-start-and-the-end.ts",
+            "inside-the-rust-engine/a-run-with-no-voice.ts",
+            "inside-the-rust-engine/one-description-of-a-movement.ts",
+            "inside-the-rust-engine/the-engine-is-in-a-closed-box.ts",
+            "inside-the-rust-engine/two-painters-one-scene.ts"
+          ]
+        }
       ]
     }
   ],

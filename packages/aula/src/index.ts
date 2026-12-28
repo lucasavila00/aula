@@ -3,11 +3,10 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- the engine classes are `Disposable`: a project with an older `lib` gets the type from here
 /// <reference lib="esnext.disposable" preserve="true" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
-// and the timeline items; a video module imports `AulaVideo`. Each is a plain function that returns a plain
-// object with a `_tag`; `isAulaVideo` and `isAulaChapter` check the tag:
+// and the timeline items. Each is a plain function that returns a plain
+// object with a `_tag`; `isAulaChapter` checks the tag:
 //
 //   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
-//   import { AulaVideo } from "@beff/aula";
 //
 // Checks and renders are the `aula` command (`aula check`, `aula preview`, …). readChapter,
 // checkChapter and renderChapter run a chapter, as the CLI and the web app do; renderScene runs a
@@ -28,7 +27,7 @@ export {
   show,
   tagText,
 } from "./engine.ts";
-export { AulaVideo, isAulaVideo, resolveChapters, resolveVideo } from "./video.ts";
+export { badPart, resolveChapters, resolveVideo } from "./video.ts";
 export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
 export {
   checkChapter,
@@ -45,12 +44,11 @@ export { videoRun } from "./run-engine.ts";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";
 export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
-export { checkThemePart, themePartProblems } from "./theme.ts";
+export { themePartProblems } from "./theme.ts";
 
 // The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
 // all the modules, also those of aula-engine (scripts/build.ts).
-export type { Lazy } from "./thumbnail.ts";
-export type { FontFile, LazyVideo, ResolvedVideo, VideoInputs } from "./video.ts";
+export type { FontFile, LazyVideo, ResolvedVideo, VideoInputs, VideoPart } from "./video.ts";
 export type {
   Asset,
   AssetsCapability,

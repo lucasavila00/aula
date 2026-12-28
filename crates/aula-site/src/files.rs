@@ -625,8 +625,8 @@ mod tests {
     fn source() -> AulaJson {
         let text = r#"{"language": "en", "theme": "./theme.ts", "title": "Course", "description": "Two lessons.", "playlists": [
             {"id": "basics", "title": "The basics", "videos": [
-                {"id": "start-here", "module": "./start-here/index.ts"},
-                {"id": "next", "module": "./next/index.ts"}
+                {"id": "start-here", "title": "Start", "music": false, "thumbnail": "start-here/thumbnail.ts", "chapters": []},
+                {"id": "next", "title": "Next", "music": false, "thumbnail": "next/thumbnail.ts", "chapters": []}
             ]}
         ]}"#;
         aula_contract::aula_json::read("aula.json", Some(text)).unwrap()

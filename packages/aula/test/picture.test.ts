@@ -9,18 +9,16 @@ import { fileAsset, type Host, stackFrames } from "aula-engine";
 import {
   checkChapter,
   AulaChapter,
-  AulaVideo,
   m,
   paragraph,
   say,
   show,
   type TimelineItem,
   type Rule,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import { sceneOf } from "./scene.ts";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -94,15 +92,7 @@ async function check(given: string): Promise<string[]> {
     ambientMotion: "off",
     timeline,
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Pictures`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({ title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );
@@ -138,15 +128,11 @@ async function sized(move: (s: m.Scene, logo: m.Mobject) => void): Promise<strin
     ambientMotion: "breathe",
     timeline,
   });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Pictures`,
-      theme: { ...theme, rules: { pixels } },
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const project = await resolvedVideo({
+    title: "Pictures",
+    theme: { ...theme, rules: { pixels } },
+    chapters: [chapter],
+  });
   checkChapter(project, 1, { host });
   return seen;
 }

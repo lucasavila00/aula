@@ -1,13 +1,12 @@
-# ADR 16: A chapter is a lazy `import()`
+# ADR 16: `aula.json` names each chapter
 
 A command that needs one chapter must not read the others, and an error in one chapter must not stop them.
 
 ## The project is modules
 
-- A project is an `aula.json`, the modules that it names (the videos and the themes) and what they import. aula scans no folder, and finds no file by its name.
-- `aula.json` is data: aula knows the videos before it runs any code, and a command imports only the videos that it needs.
-- Each chapter and the thumbnail of a video are lazy parts: `() => import("./file.ts")`.
-- A chapter that loads with an `import` statement is an error.
+- A project is an `aula.json`, the modules that it names (the chapters, the thumbnails and the themes) and what they import. aula scans no folder, and finds no file by its name.
+- `aula.json` is data: aula knows each video, with the file of each chapter, before it runs any code. No code can give another file for a chapter.
+- aula writes the entry of a run from `aula.json`. It imports the themes with a statement, and each chapter and thumbnail with an `import()`: a command loads only the chapters that it needs.
 
 ## How aula loads a module
 

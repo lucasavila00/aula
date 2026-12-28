@@ -5,18 +5,16 @@ import { expect, test } from "vitest";
 import {
   checkChapter,
   AulaChapter,
-  AulaVideo,
   m,
   paragraph,
   readChapter,
   renderChapter,
   say,
   show,
-  AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import { estimateNarration } from "aula-engine";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -37,40 +35,34 @@ const theme: m.ThemePart = {
 test("shuffle gives the same order in each run of a chapter", async () => {
   await using _run = await videoRun(await pageEngine());
   const orders: string[] = [];
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Shuffle`,
-      theme,
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "shuffle",
-            heading: say`Shuffle`,
-            metaphor: "a deck",
-            ambientMotion: "off",
-            timeline: () => [
-              paragraph({}, {}),
-              say`Eight squares change their order.`,
-              show`the squares shuffle``1s`((s) => {
-                const squares: m.Mobject[] = Array.from({ length: 8 }, (_, i) =>
-                  m
-                    .Square()
-                    .scale(0.5)
-                    .shift([i * 1.5 - 5.25, 0]),
-                );
-                const g = m.VGroup(...squares);
-                g.shuffle();
-                orders.push(g.submobjects.map((x) => squares.indexOf(x)).join(""));
-                s.play(m.FadeIn(g));
-              }),
-            ],
+  const project = await resolvedVideo({
+    title: "Shuffle",
+    theme,
+    chapters: [
+      AulaChapter({
+        id: "shuffle",
+        heading: say`Shuffle`,
+        metaphor: "a deck",
+        ambientMotion: "off",
+        timeline: () => [
+          paragraph({}, {}),
+          say`Eight squares change their order.`,
+          show`the squares shuffle``1s`((s) => {
+            const squares: m.Mobject[] = Array.from({ length: 8 }, (_, i) =>
+              m
+                .Square()
+                .scale(0.5)
+                .shift([i * 1.5 - 5.25, 0]),
+            );
+            const g = m.VGroup(...squares);
+            g.shuffle();
+            orders.push(g.submobjects.map((x) => squares.indexOf(x)).join(""));
+            s.play(m.FadeIn(g));
           }),
-        ),
-      ],
-    }),
-  );
+        ],
+      }),
+    ],
+  });
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
   const read = readChapter(project, 1, {});

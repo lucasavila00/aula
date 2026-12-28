@@ -1,6 +1,7 @@
 // Runs the aula program of this checkout on a project in a temporary folder, for the tests of the program.
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -51,8 +52,15 @@ export const GOOD = "two-columns";
 export const SHORT = "one-frame-streak";
 
 /** The `aula.json` of the project of `projectIn` whose video is `id`, with `fields`. */
-export const fixtureJson = (id: string, fields: Readonly<Record<string, unknown>>): string =>
-  aulaJson({ [id]: { module: "./index.ts", linkId: LINK_ID } }, fields);
+export function fixtureJson(id: string, fields: Readonly<Record<string, unknown>>): string {
+  const { playlists }: { playlists: { videos: ({ id: string } & Parameters<typeof aulaJson>[0][string])[] }[] } =
+    JSON.parse(readFileSync(path.join(ROOT, "fixtures/aula.json"), "utf8"));
+  const video = playlists.flatMap(({ videos }) => videos).find((one) => one.id === id);
+  if (video == null) throw new Error(`fixtures/aula.json has no video ${id}`);
+  const own = (file: string): string => path.posix.relative(id, file);
+  const { title, thumbnail, chapters } = video;
+  return aulaJson({ [id]: { title, linkId: LINK_ID, thumbnail: own(thumbnail), chapters: chapters.map(own) } }, fields);
+}
 
 /** Makes a project of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
  * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
@@ -61,7 +69,7 @@ export async function projectIn(folder: string, kind: "good" | "broken" | "undra
   const fixture = kind === "short" ? SHORT : GOOD;
   await copiedFixture(fixture, folder, path.join(folder, "shared/example-kit"));
   await fs.writeFile(path.join(folder, "aula.json"), fixtureJson(fixture, {}));
-  await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(folder, "theme.ts"), 'import "@beff/aula";\nexport default {};\n');
   if (kind === "good" || kind === "short") return folder;
   const chapter = path.join(folder, "a-bank-in-two-columns.ts");
   const text = await fs.readFile(chapter, "utf8");

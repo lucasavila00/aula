@@ -139,7 +139,7 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_
   const failed = await preview();
   expect([failed.code, failed.stdout, failed.files.size]).toEqual([
     1,
-    expect.stringMatching(/^thumbnail\.ts\n {2}4:\d+ error\[asset-file\]: m\.Image: "pictures\/diagram\.svg" /),
+    expect.stringMatching(/^thumbnail\.ts\n {2}5:\d+ error\[asset-file\]: m\.Image: "pictures\/diagram\.svg" /),
     0,
   ]);
 });

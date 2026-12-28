@@ -30,8 +30,8 @@ async function sandboxFolder() {
     at: temp.at,
     cwd,
     run,
-    /** Adds `code` to the module of the video. */
-    add: (code: string) => fs.appendFile(path.join(cwd, "index.ts"), `\n${code}\n`),
+    /** Adds `code` to the theme of the project. */
+    add: (code: string) => fs.appendFile(path.join(cwd, "theme.ts"), `\n${code}\n`),
     [Symbol.asyncDispose]: () => temp[Symbol.asyncDispose](),
   };
 }

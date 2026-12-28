@@ -1,22 +1,11 @@
 import { expect, test } from "vitest";
-import {
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  readChapter,
-  renderChapter,
-  resolveChapters,
-  resolveVideo,
-  say,
-  videoRun,
-  type ResolvedVideo,
-} from "@beff/aula";
+import { readChapter, renderChapter, videoRun, type ResolvedVideo } from "@beff/aula";
 import { estimateNarration } from "aula-engine";
 
-import ruleOff from "../index.ts";
+import theme from "../theme.ts";
 import chapter from "../one.ts";
 import projectTheme from "../../theme.ts";
-import { EN, lazy } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -32,18 +21,10 @@ async function clockCodes(project: ResolvedVideo): Promise<(string | null | unde
 
 test("a video turns off slow-move of the project theme with its rules; the same chapter without it warns", async () => {
   await using run = await videoRun(await pageEngine());
-  const resolved = (video: AulaVideo) => resolveChapters(resolveVideo(video, { ...EN, projectTheme }));
-  const off = await resolved(ruleOff);
+  const off = await resolvedVideo({ themes: [projectTheme], theme, chapters: [chapter] });
   expect(off.theme.rules["slow-move"]?.severity).toBe("off");
   expect(await clockCodes(off)).not.toContain("slow-move");
 
-  const on = await resolved(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Rule on`,
-      chapters: [lazy(chapter)],
-    }),
-  );
+  const on = await resolvedVideo({ themes: [projectTheme], chapters: [chapter] });
   expect(await clockCodes(on)).toContain("slow-move");
 });

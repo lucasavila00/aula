@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "theme": "./theme.ts",
+  "theme": "theme.ts",
   "title": "Storybook",
   "playlists": [
     {
@@ -10,39 +10,190 @@
         {
           "id": "bank-funding-and-solvency",
           "linkId": "8o7itQn-w5QDsDatN-CBMA",
-          "module": "./bank-funding-and-solvency/index.ts"
+          "title": "Bank Funding and Solvency",
+          "music": false,
+          "theme": "bank-funding-and-solvency/theme.ts",
+          "thumbnail": "bank-funding-and-solvency/thumbnail.ts",
+          "chapters": [
+            "bank-funding-and-solvency/a-bank-in-two-columns.ts",
+            "bank-funding-and-solvency/how-a-run-feeds-itself.ts",
+            "bank-funding-and-solvency/insured-up-to-a-line.ts",
+            "bank-funding-and-solvency/who-absorbs-the-loss.ts",
+            "bank-funding-and-solvency/the-contract-and-the-court.ts"
+          ]
         },
-        { "id": "bank-reserves", "linkId": "zEest1rCaI-nl5BTP3g28g", "module": "./bank-reserves/index.ts" },
-        { "id": "compound-interest", "linkId": "XY4-lRlapu9_pXIX4uaxYg", "module": "./compound-interest/index.ts" },
-        { "id": "card-payment", "linkId": "bNZQMRQLhdKMIFfRIhS4EQ", "module": "./card-payment/index.ts" },
-        { "id": "mortgage", "linkId": "5xIGGmTVqWZNP7y-GAfNOg", "module": "./mortgage/index.ts" },
-        { "id": "central-bank", "linkId": "OlNyhAteGWQetEZeYSxYmw", "module": "./central-bank/index.ts" }
+        {
+          "id": "bank-reserves",
+          "linkId": "zEest1rCaI-nl5BTP3g28g",
+          "title": "Why Banks Keep a Reserve",
+          "music": false,
+          "thumbnail": "bank-reserves/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts"
+          ]
+        },
+        {
+          "id": "compound-interest",
+          "linkId": "XY4-lRlapu9_pXIX4uaxYg",
+          "title": "How Interest Compounds",
+          "music": false,
+          "thumbnail": "compound-interest/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts"
+          ]
+        },
+        {
+          "id": "card-payment",
+          "linkId": "bNZQMRQLhdKMIFfRIhS4EQ",
+          "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+          "music": false,
+          "thumbnail": "card-payment/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts",
+            "shared/parts/part-four.ts"
+          ]
+        },
+        {
+          "id": "mortgage",
+          "linkId": "5xIGGmTVqWZNP7y-GAfNOg",
+          "title": "How a Mortgage Is Paid Off",
+          "music": false,
+          "thumbnail": "mortgage/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts"
+          ]
+        },
+        {
+          "id": "central-bank",
+          "linkId": "OlNyhAteGWQetEZeYSxYmw",
+          "title": "What a Central Bank Does",
+          "music": false,
+          "thumbnail": "central-bank/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts",
+            "shared/parts/part-four.ts"
+          ]
+        }
       ]
     },
     {
       "id": "reading-the-numbers",
       "title": "Reading the numbers",
-      "theme": "./shared/reading-the-numbers-theme.ts",
+      "theme": "shared/reading-the-numbers-theme.ts",
       "videos": [
-        { "id": "equity-in-one-line", "linkId": "cTaZwTuD8rmzpnDHvEfc8A", "module": "./equity-in-one-line/index.ts" },
-        { "id": "cash-is-not-profit", "linkId": "XHM0L5tG8ibWnp5mhjogzQ", "module": "./cash-is-not-profit/index.ts" },
-        { "id": "three-statements", "linkId": "2aq_zGCEZcUVPzuKVr7Ntw", "module": "./three-statements/index.ts" }
+        {
+          "id": "equity-in-one-line",
+          "linkId": "cTaZwTuD8rmzpnDHvEfc8A",
+          "title": "Equity in One Line",
+          "music": false,
+          "thumbnail": "equity-in-one-line/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts"
+          ]
+        },
+        {
+          "id": "cash-is-not-profit",
+          "linkId": "XHM0L5tG8ibWnp5mhjogzQ",
+          "title": "Cash Is Not Profit",
+          "music": false,
+          "thumbnail": "cash-is-not-profit/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts"
+          ]
+        },
+        {
+          "id": "three-statements",
+          "linkId": "2aq_zGCEZcUVPzuKVr7Ntw",
+          "title": "The Three Statements",
+          "music": false,
+          "thumbnail": "three-statements/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts"
+          ]
+        }
       ]
     },
     {
       "id": "markets",
       "title": "Markets",
-      "videos": [{ "id": "bond-prices", "linkId": "De9aPVVBVFPKNBtzbn8Mww", "module": "./bond-prices/index.ts" }]
+      "videos": [
+        {
+          "id": "bond-prices",
+          "linkId": "De9aPVVBVFPKNBtzbn8Mww",
+          "title": "Why Bond Prices Fall When Rates Rise",
+          "music": false,
+          "thumbnail": "bond-prices/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts"
+          ]
+        }
+      ]
     },
     {
       "id": "first-week",
       "title": "Your first week",
-      "theme": "./shared/first-week-theme.ts",
+      "theme": "shared/first-week-theme.ts",
       "videos": [
-        { "id": "first-day", "linkId": "01sLnx5HFZmc0aD1Bd2uMA", "module": "./first-day/index.ts" },
-        { "id": "plan-the-week", "linkId": "qlKeI_5aSnMYrgtSGG3x0A", "module": "./plan-the-week/index.ts" },
-        { "id": "bug-report", "linkId": "Q-_rLdSrCxI_7R1Lwc9q0A", "module": "./bug-report/index.ts" },
-        { "id": "safe-account", "linkId": "lb5DJ1WpRM0OJaag-shhYQ", "module": "./safe-account/index.ts" }
+        {
+          "id": "first-day",
+          "linkId": "01sLnx5HFZmc0aD1Bd2uMA",
+          "title": "Your First Day",
+          "music": false,
+          "thumbnail": "first-day/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts"
+          ]
+        },
+        {
+          "id": "plan-the-week",
+          "linkId": "qlKeI_5aSnMYrgtSGG3x0A",
+          "title": "How We Plan the Week",
+          "music": false,
+          "thumbnail": "plan-the-week/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts"
+          ]
+        },
+        {
+          "id": "bug-report",
+          "linkId": "Q-_rLdSrCxI_7R1Lwc9q0A",
+          "title": "Write a Bug Report That Helps",
+          "music": false,
+          "thumbnail": "bug-report/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts",
+            "shared/parts/part-three.ts"
+          ]
+        },
+        {
+          "id": "safe-account",
+          "linkId": "lb5DJ1WpRM0OJaag-shhYQ",
+          "title": "Keep Your Account Safe",
+          "music": false,
+          "thumbnail": "safe-account/thumbnail.ts",
+          "chapters": [
+            "shared/parts/part-one.ts",
+            "shared/parts/part-two.ts"
+          ]
+        }
       ]
     }
   ]

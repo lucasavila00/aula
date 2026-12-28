@@ -111,10 +111,12 @@ fn project(folder: &Path) {
     fs::create_dir(folder).expect("a new folder");
     write(
         "aula.json",
-        r#"{"theme":"./theme.ts","language":"en","title":"Short","playlists":[
+        r#"{"theme":"theme.ts","language":"en","title":"Short","playlists":[
 {"id":"short","title":"Short","description":"Two videos.","videos":[
-{"id":"one","linkId":"VRLNl_1BQwfWA2516QWFvA","module":"./one/index.ts"},
-{"id":"two","linkId":"kyGtpO6lsyjSNT2OEqUSMQ","module":"./two/index.ts"}]}]}"#,
+{"id":"one","linkId":"VRLNl_1BQwfWA2516QWFvA","title":"one","music":false,
+ "thumbnail":"one/thumbnail.ts","chapters":["one/chapter.ts"]},
+{"id":"two","linkId":"kyGtpO6lsyjSNT2OEqUSMQ","title":"two","music":false,
+ "thumbnail":"two/thumbnail.ts","chapters":["two/chapter.ts"]}]}]}"#,
     );
     write(
         "theme.ts",
@@ -122,11 +124,6 @@ fn project(folder: &Path) {
     );
     for video in ["one", "two"] {
         fs::create_dir(folder.join(video)).expect("a new folder");
-        let index = r#"import { AulaVideo, say } from "@beff/aula";
-export default AulaVideo({ music: false, title: say`VIDEO`, storyboard: `A test.`,
-  thumbnail: () => import("./thumbnail.ts"), chapters: [() => import("./chapter.ts")] });
-"#;
-        write(&format!("{video}/index.ts"), &index.replace("VIDEO", video));
         write(
             &format!("{video}/thumbnail.ts"),
             r#"import { AulaThumbnail, m } from "@beff/aula";

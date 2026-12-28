@@ -187,7 +187,7 @@ pub fn voice_problem(id: &str, language: NarrationLanguage) -> Option<Diagnostic
     })
 }
 
-/// The errors of the voices of a video in `language`, at its `AulaVideo` call `place`: `narrator` is not one of
+/// The errors of the voices of a video in `language`, at `place`, that of the video in `aula.json`: `narrator` is not one of
 /// `prebuilt_voices` (`narrator-not-prebuilt`), and the error of each voice ([`voice_problem`]).
 pub fn voice_problems(
     narrator: &str,
@@ -198,8 +198,7 @@ pub fn voice_problems(
     let prebuilt = prebuilt_voices.unwrap_or_default();
     let mut problems = Vec::new();
     if prebuilt_voices.is_some() && prebuilt.iter().all(|id| id != narrator) {
-        let message =
-            format!("AulaVideo: theme.narration.prebuiltVoices must include \"{narrator}\"");
+        let message = format!("theme.narration.prebuiltVoices must include \"{narrator}\"");
         let problem = Diagnostic::error(message).code("narrator-not-prebuilt");
         problems.push(problem.hint("include the initial narrator or omit prebuiltVoices"));
     }
@@ -208,7 +207,7 @@ pub fn voice_problems(
     for id in all.filter(|id| seen.insert(*id)) {
         let Some(mut problem) = voice_problem(id, language) else { continue };
         let field = if id == narrator { "narrator" } else { "prebuiltVoices" };
-        problem.message = format!("AulaVideo: theme.narration.{field}: {}", problem.message);
+        problem.message = format!("theme.narration.{field}: {}", problem.message);
         problems.push(problem);
     }
     problems.into_iter().map(|problem| problem.at(place.clone())).collect()
@@ -298,7 +297,7 @@ mod tests {
             assert!(found.iter().all(|one| one.location.as_ref() == Some(&place)));
             found.into_iter().map(|one| (one.code.unwrap(), one.message)).collect::<Vec<_>>()
         };
-        let error = |code: &str, message: &str| (code.to_owned(), format!("AulaVideo: {message}"));
+        let error = |code: &str, message: &str| (code.to_owned(), message.to_owned());
         let zoey = "acme/zoey";
         assert_eq!(of("aula/george", None, En), []);
         assert_eq!(of(zoey, Some(&[zoey, "aula/george"]), En), []);

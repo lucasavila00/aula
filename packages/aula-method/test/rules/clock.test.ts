@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaVideo,
   m,
   paragraph,
   readChapter,
@@ -17,14 +16,13 @@ import {
   type TimelineItem,
   type TimedChapter,
   type TimedParagraph,
-  AulaThumbnail,
   videoRun,
 } from "@beff/aula";
 import { type Diagnostic, stackHost, videoText } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
-import { EN, lazy, resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo } from "@beff/aula/test";
 import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -52,18 +50,12 @@ async function run(
   lint: boolean,
   language?: NarrationLanguage | null | undefined,
 ): Promise<Diagnostic[]> {
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      music: false,
-      title: say`Clock`,
-      theme,
-      chapters: [
-        lazy(AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", ambientMotion: "off", timeline })),
-      ],
-    }),
-    { ...EN, language: language ?? "en" },
-  );
+  const project = await resolvedVideo({
+    title: "Clock",
+    theme,
+    chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", ambientMotion: "off", timeline })],
+    language: language ?? "en",
+  });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(

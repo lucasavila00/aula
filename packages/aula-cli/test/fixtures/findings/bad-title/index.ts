@@ -1,9 +1,0 @@
-// A project whose title has two bad `pronounce` words.
-import { AulaVideo, pronounce, say } from "@beff/aula";
-
-export default AulaVideo({
-  thumbnail: () => import("./thumbnail.ts"),
-  music: false,
-  title: say`The ${pronounce("lead pipes", { say: "led pipes" })} of ${pronounce("GB", { say: " " })}`,
-  chapters: [],
-});

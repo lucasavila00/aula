@@ -91,8 +91,9 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
 (
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json
-  echo '{ "language": "en", "theme": "./theme.ts", "title": "First", "playlists": [{ "id": "all", "title": "All",
-    "videos": [{ "id": "first-video", "module": "./index.ts" }] }] }' > fixtures/first-video/aula.json
+  echo '{ "language": "en", "theme": "theme.ts", "title": "First", "playlists": [{ "id": "all", "title": "All",
+    "videos": [{ "id": "first-video", "title": "First video", "music": false,
+      "thumbnail": "thumbnail.ts", "chapters": ["double-the-side.ts"] }] }] }' > fixtures/first-video/aula.json
   printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > fixtures/first-video/theme.ts
   npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" "$program"
   ln -s ../kit node_modules/example-kit

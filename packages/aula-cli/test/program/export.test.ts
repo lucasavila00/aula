@@ -288,7 +288,7 @@ test("an export with no end stops no other command, also when the process uses a
   const large = await projectIn(at("large"), "short");
   // The first isolate of the export has the memory until the end.
   await fs.appendFile(
-    path.join(large, "index.ts"),
+    path.join(large, "theme.ts"),
     "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n",
   );
   const args = ["export", at("a.mp4"), "--video", SHORT, "--resolution", "720"];

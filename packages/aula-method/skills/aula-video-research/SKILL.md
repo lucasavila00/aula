@@ -49,7 +49,7 @@ The skill ends with this report. There is no approval step. When the person aske
 
 ## Do not
 
-- Do not write or change a video module or a chapter module. Write no script, no chapter list and no storyboard.
+- Do not write or change `aula.json` or a chapter module. Write no script, no chapter list and no storyboard.
 - Do not write a claim that you did not read in an opened source. A result line of a search is not a source. A fact that you know is not a source.
 - Do not change the words of an extract, or join two passages into one.
 - Do not write a URL that you did not open. When a fetch fails, do not use the source, and say so in the report.

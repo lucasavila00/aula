@@ -1,7 +1,7 @@
 //! The steps of a check that run the code of the whole project: the list of its videos, their load and the rules of their
 //! themes. The steps of one chapter are those of `aula-narration`.
 
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::Diagnostic;
 use aula_narration::script::VideoText;
 use aula_stage::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
@@ -51,9 +51,6 @@ pub struct ThumbnailDrawn {
     pub diagnostics: Vec<Diagnostic>,
     /// The name of each picture of the scene.
     pub pictures: Vec<String>,
-    /// The module that has its `AulaThumbnail` call, from the root of the tree of the modules.
-    #[ts(optional = nullable)]
-    pub module: Option<String>,
 }
 
 /// The texts to draw. A scene shows one paragraph after the other. All the paragraphs of a video have one text size.
@@ -136,12 +133,6 @@ pub struct RulesVideo {
 pub struct ListedVideo {
     /// Its id.
     pub id: String,
-    /// The place of its `AulaVideo` call, from the root of the tree of the modules. It is in a kit when a function of a kit
-    /// has the call.
-    #[ts(type = "Location")]
-    pub place: Location,
-    /// The number of its chapters, with no title card.
-    pub chapters: u32,
     /// The id of its narrator, as its author wrote it.
     pub narrator: String,
     /// The ids of its prebuilt voices, as its author wrote them.
@@ -168,9 +159,6 @@ pub struct LoadedVideo {
     pub names: Vec<String>,
     /// The ambient motion of each chapter, the title card first.
     pub ambient_motions: Vec<String>,
-    /// The place of the `AulaChapter` call of each chapter that loaded, from the root of the tree of the modules.
-    #[ts(type = "Array<Location>")]
-    pub chapters: Vec<Location>,
     /// Its written text with no chapter.
     #[ts(type = "VideoText")]
     pub text: VideoText,

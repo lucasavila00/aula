@@ -188,21 +188,28 @@ function writeSample(folder: string): void {
   );
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
   const fixture = path.join(ROOT, "fixtures/first-video");
-  const video = readFileSync(path.join(fixture, "index.ts"), "utf8");
-  for (const { id, title, voice } of VIDEOS) {
+  const { playlists: fixtures }: { playlists: { videos: { id: string; chapters: string[] }[] }[] } = JSON.parse(
+    readFileSync(path.join(ROOT, "fixtures/aula.json"), "utf8"),
+  );
+  const first = fixtures.flatMap(({ videos }) => videos).find(({ id }) => id === "first-video");
+  if (first == null) throw new Error("fixtures/aula.json has no first-video");
+  for (const { id, voice } of VIDEOS) {
     cpSync(fixture, path.join(folder, id), { recursive: true });
-    write(
-      `${id}/index.ts`,
-      video.replace(
-        "say`First Video`",
-        `say\`${title}\`,\n  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } }`,
-      ),
-    );
+    const narration = { narrator: voice, prebuiltVoices: [voice] };
+    write(`${id}/theme.ts`, `export default ${JSON.stringify({ narration })};\n`);
   }
   write("theme.ts", 'export { method as default } from "@beff/aula-method";\n');
-  const videos = VIDEOS.map(({ id, linkId }) => ({ id, linkId, module: `./${id}/index.ts` }));
+  const videos = VIDEOS.map(({ id, title, linkId }) => ({
+    id,
+    linkId,
+    title,
+    music: false,
+    theme: `${id}/theme.ts`,
+    thumbnail: `${id}/thumbnail.ts`,
+    chapters: first.chapters.map((chapter) => chapter.replace("first-video", id)),
+  }));
   const playlists = [{ id: "sample", title: "Sample", videos }];
-  write("aula.json", jsonFile({ language: "en", theme: "./theme.ts", title: "Sample", playlists, cloud: APP }));
+  write("aula.json", jsonFile({ language: "en", theme: "theme.ts", title: "Sample", playlists, cloud: APP }));
   const dependencies = { "@beff/aula": version, "@beff/aula-cli": version, "@beff/aula-method": version };
   write("package.json", jsonFile({ private: true, type: "module", dependencies }));
   write(".gitignore", "node_modules/\n");

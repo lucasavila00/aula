@@ -468,14 +468,14 @@ impl FontError {
     pub fn hint(&self) -> String {
         match self {
             FontError::Family { known, .. } => format!(
-                "use one of these families: {}; give other font files to AulaVideo({{ fonts }})",
+                "use one of these families: {}; give other font files to picture.fonts of the theme",
                 known.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join(", ")
             ),
             FontError::Face { family, italic: true, .. } => format!(
-                "give the italic file of {family:?} to AulaVideo({{ fonts }}), or use the slant OBLIQUE for a slanted copy of the upright face"
+                "give the italic file of {family:?} to picture.fonts of the theme, or use the slant OBLIQUE for a slanted copy of the upright face"
             ),
             FontError::Face { family, .. } => format!(
-                "use a weight that {family:?} has, or give the file of this weight to AulaVideo({{ fonts }})"
+                "use a weight that {family:?} has, or give the file of this weight to picture.fonts of the theme"
             ),
         }
     }

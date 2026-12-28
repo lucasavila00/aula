@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 use aula_cloud_build::{BuildFailure, Event, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use serde_json::json;
-use support::{BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video};
+use support::{
+    BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video_theme,
+};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
@@ -150,8 +152,7 @@ async fn a_build_has_the_memory_of_the_install() {
     server.build(&server.commit(|_| ()), "small").await.result.unwrap();
     // aula looks at the memory every 5 seconds.
     let code = "const held = new Uint8Array(1.2 * 2 ** 30).fill(1);\nwhile (held[0] === 1);\n";
-    let index = format!("{code}{}", server.files["index.ts"]);
-    server.files.insert("index.ts".into(), index);
+    server.files.insert("video-theme.ts".into(), video_theme(code));
     let failure = server.build(&server.commit(|_| ()), "large").await.result.unwrap_err();
     let error = "error: the run used more than its 1 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
     assert!(failure.to_string().contains(error), "{failure}");
@@ -332,7 +333,7 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     ] {
         let mut server = Server::start().await;
         server.keep_program();
-        server.files.insert("index.ts".into(), video(&code));
+        server.files.insert("video-theme.ts".into(), video_theme(&code));
         // The files are next to the folder of the project and in the asset cache, and links in the folder point to them.
         let speech = server.install.cache.join("aula-speech");
         fs::create_dir_all(&speech).unwrap();
@@ -379,13 +380,11 @@ async fn each_error_of_the_check_has_its_fields() {
     server.files.extend([("chapter.ts".into(), silent), ("scene.ts".into(), scene)]);
     // An error in the order of the narration stops the drawing of its video, so the scene is of another video.
     let videos = json!([
-        { "id": "silent", "linkId": "c2lsZW50LXNpbGVudC1zaQ", "module": "./index.ts" },
-        { "id": "drawn", "linkId": "ZHJhd24tZHJhd24tZHJhdw", "module": "./drawn.ts" },
+        support::video("silent", "c2lsZW50LXNpbGVudC1zaQ", "chapter.ts"),
+        support::video("drawn", "ZHJhd24tZHJhd24tZHJhdw", "scene.ts"),
     ]);
     let cloud: serde_json::Value = serde_json::from_str(&server.files["aula.json"]).unwrap();
     server.files.insert("aula.json".into(), support::aula_json(cloud["cloud"].as_str(), videos));
-    let drawn = support::video("").replace("./chapter.ts", "./scene.ts");
-    server.files.insert("drawn.ts".into(), drawn);
     let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
     let of = |video: &str, rule: &str, file: &str, line: u32| {
         let text = |text: &str| Some(text.to_owned());
@@ -448,7 +447,7 @@ for (const say of [console.log, console.error]) {
   say(big);
   for (let i = 0; i < 20000; i++) say(String(i));
 }";
-    server.files.insert("index.ts".into(), video(code));
+    server.files.insert("video-theme.ts".into(), video_theme(code));
     let (mut lines, mut longest) = (0, 0);
     let commit = server.commit(|_| ());
     let built = server.build_with(&commit, "work", |event| {

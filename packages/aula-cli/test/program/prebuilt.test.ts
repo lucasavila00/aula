@@ -245,11 +245,9 @@ test(
     for (const file of ["tone.wav", "tone.png"]) {
       await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples", file), path.join(made.cwd, file));
     }
-    const index = await fs.readFile(path.join(made.cwd, "index.ts"), "utf8");
-    await fs.writeFile(
-      path.join(made.cwd, "index.ts"),
-      index.replace('import("./a-cup-shrinks.ts")', 'import("./a-cup-shrinks.ts"), () => import("./a-second-cup.ts")'),
-    );
+    const json = path.join(made.cwd, "aula.json");
+    const text = await fs.readFile(json, "utf8");
+    await fs.writeFile(json, text.replace('"a-cup-shrinks.ts"', '"a-cup-shrinks.ts","a-second-cup.ts"'));
     const site = path.join(made.out, "site");
     const copied = await made.run("build", site, "--copy-cdn", "--prebuilt");
     expect([copied.code, copied.stderr]).toEqual([0, ""]);
