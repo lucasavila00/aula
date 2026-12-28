@@ -43,7 +43,8 @@ const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
 /** The sites that each group of tests reads. */
 const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   pages: ["pages"],
-  site: ["fixtures", "golden"],
+  site: ["fixtures"],
+  golden: ["golden"],
   player: ["fixtures", "spanish"],
   base: ["base"],
   offline: ["offline", "prebuilt", "hosted"],

@@ -10,7 +10,7 @@ import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 const EDGES = edges();
 const WITH_TESTS = testFolders();
 const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [] };
-const PLAYER_GROUPS = "player pages site base offline";
+const PLAYER_GROUPS = "player pages site golden base offline";
 /** The web job of a change of only the aula-cloud tests or their app. */
 const CLOUD_APP_JOB = {
   browsers: "chromium",
@@ -25,14 +25,14 @@ const PLAYER_JOBS = [
     shard: 1,
     shards: 2,
     select:
-      "--project=player-chromium --project=pages-chromium --project=base-chromium --project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
+      "--project=player-chromium --project=pages-chromium --project=site-chromium --project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
   },
   {
     browsers: "chromium webkit",
     shard: 2,
     shards: 2,
     select:
-      "--project=site-chromium --project=offline-chromium --project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=2",
+      "--project=golden-chromium --project=base-chromium --project=offline-chromium --project=player-webkit --project=pages-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
   },
 ] as const;
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;

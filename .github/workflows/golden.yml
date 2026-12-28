@@ -31,7 +31,7 @@ jobs:
       matrix:
         browser: [chromium, webkit]
     env:
-      SELECT: --project=site-${{ matrix.browser }}
+      SELECT: --project=golden-${{ matrix.browser }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: golden-frames-player-${{ matrix.browser }}
-          path: packages/web-tests/tests/golden.spec.ts-snapshots/*-site-${{ matrix.browser }}-linux.png
+          path: packages/web-tests/tests/golden.spec.ts-snapshots/*-golden-${{ matrix.browser }}-linux.png
           if-no-files-found: error
 
   # One artifact with the baselines of each browser.
