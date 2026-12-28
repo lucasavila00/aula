@@ -10,7 +10,10 @@ export default AulaChapter({
   timeline: () => {
     const tank = m.Rectangle({ width: 2.4, height: 2.8 }).setFill(m.BLUE_E, { opacity: 1 }).shift([-4.5, 0.2]);
     const wheel = m.Star(5, { outerRadius: 1.1 }).setFill(m.RED, { opacity: 1 }).shift([-0.6, 0.2]);
-    const bar = m.Rectangle({ width: 12, height: 0.3 }).setFill(m.YELLOW, { opacity: 1 }).setStroke(m.WHITE, { width: 2 });
+    const bar = m
+      .Rectangle({ width: 12, height: 0.3 })
+      .setFill(m.YELLOW, { opacity: 1 })
+      .setStroke(m.WHITE, { width: 2 });
 
     return [
       paragraph(),
