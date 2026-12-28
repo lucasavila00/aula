@@ -529,6 +529,7 @@ impl Guest for Component {
     type AnimationHandle = AnimationRes;
     type TrackerHandle = mobject::TrackerRes;
     type ChapterHandle = chapter::ChapterRes;
+    type FinishedChapter = chapter::FinishedRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(content: String, settings: TextSettings) -> Result<MobjectHandle, Diagnostic> {

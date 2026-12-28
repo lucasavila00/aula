@@ -85,6 +85,7 @@ export type {
   CapStyle,
   CaptionBlock,
   ChapterHandle,
+  FinishedChapter,
   ChapterText,
   ClipFile,
   Color,

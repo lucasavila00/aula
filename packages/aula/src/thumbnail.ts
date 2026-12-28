@@ -6,7 +6,7 @@
 // demand (the stills of the article, aula-player); `aula preview` writes it.
 import { AulaError, error, FPS, ownModule } from "aula-engine";
 
-import { type ChapterSlot, drawScene, hasTag, Mobject, type Scene, type SceneRun } from "./engine.ts";
+import { type ChapterSlot, drawScene, hasTag, Mobject, placeIn, type Scene } from "./engine.ts";
 import type { Theme } from "./theme.ts";
 
 // A frame of this module is never the line of a use: an error is at the `AulaThumbnail` call.
@@ -34,15 +34,16 @@ export function isAulaThumbnail(v: unknown): v is AulaThumbnail {
 }
 
 /** Draws `thumbnail` for `theme`: the scene of one frame, its mobject on the background of the
- * theme. A value that is not a mobject is `thumbnail-invalid`, at the `AulaThumbnail` call. */
-export function drawThumbnail(thumbnail: AulaThumbnail, theme: Theme, slot: ChapterSlot): SceneRun {
+ * theme. A value that is not a mobject is `thumbnail-invalid`, and a scene over the limit `limit-scene`: each is at the
+ * `AulaThumbnail` call. */
+export function drawThumbnail(thumbnail: AulaThumbnail, theme: Theme, slot: ChapterSlot): ReturnType<typeof drawScene> {
   const draw = (s: Scene): void => {
     const picture: unknown = thumbnail.draw(theme);
     if (!(picture instanceof Mobject)) throw invalidThumbnail(thumbnail.call);
     s.add(picture);
     s.wait(1 / FPS);
   };
-  return drawScene(draw, theme.picture.background, slot);
+  return drawScene(draw, theme.picture.background, slot, placeIn(thumbnail.call, slot));
 }
 
 /** The error `thumbnail-invalid` at `call`: the function of the thumbnail does not give a mobject. */

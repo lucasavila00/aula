@@ -536,8 +536,6 @@ pub struct Chapter {
     pace: Option<Pace>,
     /// The clips that played, in order.
     played: Vec<Played>,
-    /// A Manim `construct`: no narration, no card. [`Chapter::finish`] does not pad.
-    scene: bool,
     /// The ambient motion of the chapter (`off` until the header gives one).
     ambient_motion: &'static AmbientMotion,
     /// The first step of the call that runs where the camera frame had another shape than the screen.
@@ -604,23 +602,17 @@ impl Chapter {
             start_places: vec![],
             pace: None,
             played: vec![],
-            scene: false,
             ambient_motion: AmbientMotion::off(),
             camera_breach: None,
         }
     }
 
-    /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 60 frames a
-    /// second, on frames of colour `background`. There is no narration, no card.
-    /// [`Chapter::finish`] does not pad and does not require a paragraph.
+    /// A Manim `construct`: the only chapter of a video, with an empty narration and no card.
+    /// `play` and `wait` run back to back from t = 0, at 60 frames a second, on frames of colour
+    /// `background`.
     pub fn scene(background: Color, sink: Option<Box<dyn FrameSink>>) -> Chapter {
-        Chapter {
-            clock: Clock { rate: 1.0, fps: FPS },
-            lint: false,
-            sink,
-            scene: true,
-            ..Chapter::blank(0, 1, background)
-        }
+        let narration = Narration { sample_rate: 1.0, end_frame: 0, cues: vec![] };
+        Chapter::new(&narration, 0, 1, background, Options { lint: false }, sink)
     }
 
     /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
@@ -1227,7 +1219,7 @@ impl Chapter {
     /// the stage (an object in screen space, such as the notice, does not count), it is an error
     /// at its last move.
     fn slide_empty_check(&mut self) {
-        if self.pass == Pass::Text || self.scene {
+        if self.pass == Pass::Text {
             return;
         }
         let Some(paragraph) = self.written.paragraphs.last() else { return };
@@ -1786,11 +1778,6 @@ impl Chapter {
     /// Pads to the chapter end and runs the final checks. An error when the chapter
     /// overran its narration. Call it last in every chapter.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
-        if self.scene {
-            self.chapter_frames = self.frame;
-            self.finished = true;
-            return Ok(());
-        }
         self.end_move()?;
         // The last paragraph ends at the chapter's last frame: its slide (#1262).
         self.slide_empty_check();
