@@ -449,6 +449,7 @@ export function Videos({
   canRename,
   app,
   connector,
+  agentSetups,
   projects,
 }: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(false);
@@ -479,7 +480,7 @@ export function Videos({
             {button}
           </div>
           <LayerCard className={STEPS}>
-            <ConnectSteps capabilities={capabilities} connector={connector} />
+            <ConnectSteps capabilities={capabilities} connector={connector} agentSetups={agentSetups} />
           </LayerCard>
         </>
       ) : (
@@ -504,6 +505,7 @@ export function Videos({
           <ConnectDialog
             capabilities={capabilities}
             connector={connector}
+            agentSetups={agentSetups}
             open={connecting}
             onOpenChange={setConnecting}
           />
@@ -624,6 +626,7 @@ export function Project({
   head,
   project,
   connector,
+  agentSetups,
   playlists,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { org, address, name } = project;
@@ -633,7 +636,7 @@ export function Project({
         <Empty title="No video" />
       ) : playlists.length === 0 ? (
         <LayerCard className={STEPS}>
-          <FirstVideo capabilities={capabilities} name={name} connector={connector} />
+          <FirstVideo capabilities={capabilities} name={name} connector={connector} agentSetups={agentSetups} />
         </LayerCard>
       ) : (
         <LayerCard>

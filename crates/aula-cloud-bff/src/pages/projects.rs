@@ -54,6 +54,7 @@ pub async fn videos(
         can_rename: view.member.has(Right::RenameOrg),
         app,
         connector: view.connector(),
+        agent_setups: view.server.settings.agent_setups.clone(),
         projects,
     })
 }
@@ -85,6 +86,7 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
         head: page_head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
+        agent_setups: view.server.settings.agent_setups.clone(),
         playlists,
     })
 }

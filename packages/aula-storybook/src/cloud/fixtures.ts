@@ -323,8 +323,11 @@ const LONG_PLAYLIST = "A very long playlist title for the company's video catalo
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
 const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
 
-/** The URL of the MCP server of the install. */
-const INSTALL = { connector: `${APP}/mcp` };
+/** The URL of the MCP server of the install, and the ways to connect an agent. */
+const INSTALL: Pick<VideosProps, "connector" | "agentSetups"> = {
+  connector: `${APP}/mcp`,
+  agentSetups: ["claude", "claudeTeam"],
+};
 
 // The Videos page.
 const typicalProjects: VideosProps["projects"] = [

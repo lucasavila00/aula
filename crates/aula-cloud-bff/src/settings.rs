@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 use std::path::Path;
 
+use aula_cloud_contract::AgentSetup;
 use aula_cloud_store::bucket::Place;
 use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::settings::{self, OfOther, Origin, Secrets, necessary};
@@ -59,6 +60,10 @@ pub struct Settings {
     pub auto_join_org: Option<OrgAddress>,
     /// Whether people can make organizations.
     pub can_create_orgs: bool,
+    /// The ways to connect an agent that the web app shows, in this order. The first one is open.
+    /// It has one or more, each one time: `read` checks it.
+    #[serde(default)]
+    pub agent_setups: Vec<AgentSetup>,
     /// The URL of the git + build server.
     pub git_build_url: Url,
     /// The origin of aula's CDN.
@@ -103,6 +108,12 @@ impl Settings {
     /// The settings of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let mut settings: Self = settings::read(path, &OF_GIT_BUILD)?;
+        let setups = &settings.agent_setups;
+        let is_twice = |setup| setups.iter().filter(|one| *one == setup).count() > 1;
+        if setups.is_empty() || setups.iter().any(is_twice) {
+            let why = "agentSetups must be a list with one or more of \"claude\" and \"claudeTeam\", each one time";
+            return Err(settings::wrong(path, why).into());
+        }
         if let Some(seed) = &mut settings.seed_org {
             seed.admin_email = seed.admin_email.to_lowercase();
         }
@@ -180,6 +191,37 @@ mod tests {
         }
     }
 
+    #[test]
+    fn agent_setups_has_each_way_one_time() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud-bff.jsonc");
+        let file = fs::read_to_string(&path).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let settings = folder.path().join("aula-cloud-bff.jsonc");
+        let read = |set: &str| {
+            let of_example = r#""agentSetups": ["claude"],"#;
+            assert!(file.contains(of_example));
+            fs::write(&settings, file.replace(of_example, set)).unwrap();
+            Settings::read(&settings, |_| Some(LONG.to_owned()))
+        };
+        let both = read(r#""agentSetups": ["claudeTeam", "claude"],"#).ok().unwrap();
+        assert_eq!(both.agent_setups, [AgentSetup::ClaudeTeam, AgentSetup::Claude]);
+        let list = r#"agentSetups must be a list with one or more of "claude" and "claudeTeam", each one time"#;
+        for (wrong, why) in [
+            ("", list),
+            (r#""agentSetups": [],"#, list),
+            (r#""agentSetups": ["claude", "claude"],"#, list),
+            (
+                r#""agentSetups": ["codex"],"#,
+                "unknown variant `codex`, expected `claude` or `claudeTeam`",
+            ),
+            (r#""agentSetups": "claude","#, "expected a sequence"),
+        ] {
+            let error = read(wrong).err().unwrap().to_string();
+            assert!(error.contains(settings.to_str().unwrap()), "{error}");
+            assert!(error.contains("agentSetups") && error.contains(why), "{wrong}: {error}");
+        }
+    }
+
     /// The names of the settings of `all` that `other` does not have.
     fn only_in(all: &Value, other: &Value) -> Vec<String> {
         let mut names = Vec::new();
@@ -220,7 +262,9 @@ mod tests {
         );
         let error = git_build::Settings::read(&bff, set, u64::MAX).err().unwrap().to_string();
         assert!(
-            error.contains("only aula-cloud-bff.jsonc has these settings: autoJoinOrg, "),
+            error.contains(
+                "only aula-cloud-bff.jsonc has these settings: agentSetups, autoJoinOrg, "
+            ),
             "{error}"
         );
         assert!(

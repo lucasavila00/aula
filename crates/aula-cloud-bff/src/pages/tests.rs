@@ -8,6 +8,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
+use aula_cloud_contract::AgentSetup;
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
@@ -86,6 +87,7 @@ fn settings(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Setti
         auto_join_org: Some(seed().address),
         seed_org: Some(seed()),
         can_create_orgs: false,
+        agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
         database_url,
@@ -593,6 +595,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page("/acme/projects/finance").await;
     assert_eq!(props["playlists"], playlists);
     assert_eq!(props["connector"], "http://app.test/mcp");
+    assert_eq!(props["agentSetups"], json!(["claude", "claudeTeam"]));
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/acme", "level": null }));
     let head = json!({
         "org": "acme", "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
@@ -1884,6 +1887,7 @@ async fn the_number_of_open_drafts() {
     let (_, home) = install.page("/acme").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
     assert_eq!(home["connector"], "http://app.test/mcp");
+    assert_eq!(home["agentSetups"], json!(["claude", "claudeTeam"]));
     for tab in ["", "/drafts", "/history", "/settings", "/tree", "/runs"] {
         let (_, props) = install.page(&format!("/acme/projects/finance{tab}")).await;
         assert_eq!(props["project"]["openDrafts"], 1, "{tab}");

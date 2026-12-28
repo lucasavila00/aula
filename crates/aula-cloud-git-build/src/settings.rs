@@ -17,6 +17,7 @@ use url::Url;
 pub const OF_BFF: OfOther = OfOther {
     file: "aula-cloud-bff.jsonc",
     settings: &[
+        "agentSetups",
         "autoJoinOrg",
         "canCreateOrgs",
         "cdnUrl",

@@ -350,7 +350,10 @@ const projects: readonly Row[] = [
   },
 ];
 
-const connector = `${APP}/mcp`;
+const install: Pick<VideosProps, "connector" | "agentSetups"> = {
+  connector: `${APP}/mcp`,
+  agentSetups: ["claude", "claudeTeam"],
+};
 
 export const home: VideosProps = {
   ...homePage,
@@ -358,7 +361,7 @@ export const home: VideosProps = {
   orgName: "Acme",
   canRename: true,
   app: `${APP}/acme`,
-  connector,
+  ...install,
   projects,
 };
 /** The home page of an install with no project. */
@@ -366,13 +369,13 @@ export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
 export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0, 0),
-  connector,
+  ...install,
   playlists: [],
 };
 export const settings: ProjectSettingsProps = { ...projectTab, app: `${APP}/acme` };
 export const project: ProjectProps = {
   ...projectTab,
-  connector,
+  ...install,
   playlists: row.playlists,
 };
 
