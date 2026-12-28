@@ -1,6 +1,9 @@
 //! The files that an `embed` plays: what a file is and how long it is, read from its header.
 
-use crate::bytes::{be32, be64, byte, bytes, has_at};
+use std::io::{self, Read, Seek};
+use std::iter;
+
+use crate::bytes::{Bytes, View, be32, be64, byte, bytes, has_at};
 use crate::wav::{Wav, wav};
 
 /// The formats that an `embed` plays, for the messages.
@@ -33,13 +36,23 @@ pub enum Clip {
 
 type Found = Result<Clip, String>;
 
-/// What the file `bytes` is, or why aula cannot play it (a problem that fits after the path of
-/// the file).
-pub fn probe_clip(b: &[u8]) -> Found {
-    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
+/// What `file` is, or why aula cannot play it (a problem that fits after the path of the file). It reads the file in parts, and
+/// only those that say it.
+///
+/// # Errors
+///
+/// A read of the file fails.
+pub fn probe_clip(file: impl Read + Seek) -> io::Result<Found> {
+    let view = View::new(file)?;
+    let found = probe(&view);
+    view.end(found)
+}
+
+fn probe(b: &(impl Bytes + ?Sized)) -> Found {
+    if has_at(b, 0, b"\x89PNG\r\n\x1a\n") {
         return Ok(Clip::Image { format: "png" });
     }
-    if b.starts_with(&[0xff, 0xd8, 0xff]) {
+    if has_at(b, 0, &[0xff, 0xd8, 0xff]) {
         return Ok(Clip::Image { format: "jpeg" });
     }
     if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WAVE") {
@@ -48,7 +61,7 @@ pub fn probe_clip(b: &[u8]) -> Found {
     if has_at(b, 4, b"ftyp") {
         return probe_mp4(b);
     }
-    if b.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
+    if has_at(b, 0, &[0x1a, 0x45, 0xdf, 0xa3]) {
         return probe_webm(b);
     }
     if let Some(mp3) = probe_mp3(b) {
@@ -68,7 +81,7 @@ fn length_of(seconds: f64) -> Result<f64, String> {
 
 // --- WAV ------------------------------------------------------------------------------------
 
-fn probe_wav(b: &[u8]) -> Found {
+fn probe_wav(b: &(impl Bytes + ?Sized)) -> Found {
     let Wav { code, byte_rate, data, .. } = wav(b).map_err(|why| format!("is {why}"))?;
     if code != 1 {
         return Err(format!("is a WAV file that is not PCM (format {code})"));
@@ -94,8 +107,8 @@ struct Mp3Frame {
 }
 
 /// The layer III frame header at `at`, or None.
-fn mp3_frame(b: &[u8], at: usize) -> Option<Mp3Frame> {
-    let (&b0, &b1, &b2) = (b.get(at)?, b.get(at + 1)?, b.get(at + 2)?);
+fn mp3_frame(b: &(impl Bytes + ?Sized), at: usize) -> Option<Mp3Frame> {
+    let [b0, b1, b2] = bytes(b, at).ok()?;
     if b0 != 0xff || b1 & 0xe0 != 0xe0 {
         return None;
     }
@@ -126,10 +139,10 @@ fn mp3_frame(b: &[u8], at: usize) -> Option<Mp3Frame> {
 }
 
 /// An MP3 file (None when the bytes are not one): the sum of the samples of its frames.
-fn probe_mp3(b: &[u8]) -> Option<Found> {
+fn probe_mp3(b: &(impl Bytes + ?Sized)) -> Option<Found> {
     let mut at = 0;
-    if let [b'I', b'D', b'3', _, _, _, size @ ..] = b
-        && let Some(size) = size.first_chunk::<4>()
+    if has_at(b, 0, b"ID3")
+        && let Ok(size) = bytes::<4>(b, 6)
     {
         at = 10 + size.iter().fold(0, |size, &x| (size << 7) | usize::from(x));
     }
@@ -159,8 +172,8 @@ fn probe_mp3(b: &[u8]) -> Option<Found> {
         at += frame.length;
     }
     // A Xing or Info frame has no sound: it is the first frame, and it is not in the length.
-    let head = b[first_at..].iter().skip(4).take(40).copied().collect::<Vec<_>>();
-    let tag = head.windows(4).any(|word| word == b"Xing" || word == b"Info");
+    let mut words = (first_at + 4..first_at + 41).filter_map(|at| bytes(b, at).ok());
+    let tag = words.any(|word: [u8; 4]| word == *b"Xing" || word == *b"Info");
     let sound = samples - if tag && frames > 1 { u64::from(first.samples) } else { 0 };
     Some(
         length_of(sound as f64 / f64::from(first.rate))
@@ -188,35 +201,37 @@ impl Box4 {
 }
 
 /// The boxes of `b` from `from` to `to`. A box that does not fit stops the list.
-fn boxes(b: &[u8], from: usize, to: usize) -> Vec<Box4> {
-    let mut out = vec![];
+fn boxes(b: &(impl Bytes + ?Sized), from: usize, to: usize) -> impl Iterator<Item = Box4> {
     let mut at = from;
-    while let Some(rest) = b.get(at..to) {
-        let (Ok(short), Ok(kind)) = (be32(rest, 0), bytes(rest, 4)) else { break };
+    iter::from_fn(move || {
+        let rest = to.checked_sub(at)?;
+        let (short, kind) = (be32(b, at).ok()?, bytes(b, at + 4).ok()?);
         let (head, size) = match short {
-            0 => (8, rest.len()),
-            1 => {
-                let Ok(size) = be64(rest, 8) else { break };
-                (16, usize::try_from(size).unwrap_or(usize::MAX))
-            }
+            0 => (8, rest),
+            1 => (16, usize::try_from(be64(b, at + 8).ok()?).unwrap_or(usize::MAX)),
             size => (8, size as usize),
         };
-        if size < head || size > rest.len() {
-            break;
+        if size < head || size > rest {
+            return None;
         }
-        out.push(Box4 { kind, start: at + head, end: at + size });
-        at += size;
-    }
-    out
+        let found = Box4 { kind, start: at + head, end: at + size };
+        at = found.end;
+        Some(found)
+    })
 }
 
-fn child_of(b: &[u8], parent: Option<Box4>, kind: &str, skip: usize) -> Option<Box4> {
+fn child_of(
+    b: &(impl Bytes + ?Sized),
+    parent: Option<Box4>,
+    kind: &str,
+    skip: usize,
+) -> Option<Box4> {
     let parent = parent?;
-    boxes(b, parent.start + skip, parent.end).into_iter().find(|x| x.is(kind))
+    boxes(b, parent.start + skip, parent.end).find(|x| x.is(kind))
 }
 
 /// The object type of the AAC description of an `mp4a` entry (`esds`), or None.
-fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
+fn aac_object_type(b: &(impl Bytes + ?Sized), entry: Box4) -> Option<u8> {
     // An audio sample entry has 28 bytes before its boxes.
     let esds = child_of(b, Some(entry), "esds", 28)?;
     // version and flags (4), then descriptors: ES (tag 3), then DecoderConfig (tag 4).
@@ -227,13 +242,13 @@ fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
                 break;
             }
             *at += 1;
-            if b[*at - 1] & 0x80 == 0 {
+            if b.get(*at - 1).is_none_or(|x| x & 0x80 == 0) {
                 break;
             }
         }
     };
     let next = |at: &mut usize| {
-        let x = b.get(*at).copied();
+        let x = b.get(*at);
         *at += 1;
         x
     };
@@ -247,7 +262,7 @@ fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
         at += 2;
     }
     if flags & 0x40 != 0 {
-        at += 1 + usize::from(*b.get(at)?);
+        at += 1 + usize::from(b.get(at)?);
     }
     if flags & 0x20 != 0 {
         at += 2;
@@ -256,11 +271,11 @@ fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
         return None;
     }
     length(&mut at);
-    b.get(at).copied()
+    b.get(at)
 }
 
 /// The time scale of the movie header `mvhd`, and its length in that scale.
-fn length_in(b: &[u8], mvhd: Box4) -> Result<(u32, u64), String> {
+fn length_in(b: &(impl Bytes + ?Sized), mvhd: Box4) -> Result<(u32, u64), String> {
     if byte(b, mvhd.start)? == 1 {
         Ok((be32(b, mvhd.start + 20)?, be64(b, mvhd.start + 24)?))
     } else {
@@ -268,8 +283,8 @@ fn length_in(b: &[u8], mvhd: Box4) -> Result<(u32, u64), String> {
     }
 }
 
-fn probe_mp4(b: &[u8]) -> Found {
-    let Some(moov) = boxes(b, 0, b.len()).into_iter().find(|x| x.is("moov")) else {
+fn probe_mp4(b: &(impl Bytes + ?Sized)) -> Found {
+    let Some(moov) = boxes(b, 0, b.len()).find(|x| x.is("moov")) else {
         return Err(
             "has an MP4 header with no movie box (moov): it may be cut, or not ready for streaming"
                 .into(),
@@ -287,12 +302,12 @@ fn probe_mp4(b: &[u8]) -> Found {
     let seconds = length as f64 / f64::from(scale);
     let mut video: Option<String> = None;
     let mut audio: Option<String> = None;
-    for trak in boxes(b, moov.start, moov.end).into_iter().filter(|x| x.is("trak")) {
+    for trak in boxes(b, moov.start, moov.end).filter(|x| x.is("trak")) {
         let mdia = child_of(b, Some(trak), "mdia", 0);
         let handler = child_of(b, mdia, "hdlr", 0).and_then(|h| bytes(b, h.start + 8).ok());
         let stsd = child_of(b, child_of(b, child_of(b, mdia, "minf", 0), "stbl", 0), "stsd", 0);
         // version and flags (4), the number of entries (4), then the first entry.
-        let Some(entry) = stsd.and_then(|s| boxes(b, s.start + 8, s.end).into_iter().next()) else {
+        let Some(entry) = stsd.and_then(|s| boxes(b, s.start + 8, s.end).next()) else {
             continue;
         };
         if handler == Some(*b"vide") && video.is_none() {
@@ -343,8 +358,8 @@ impl Element {
 }
 
 /// The element at `at`, or None at the end of the bytes or at a wrong id or size.
-fn element(b: &[u8], at: usize) -> Option<Element> {
-    let first = *b.get(at)?;
+fn element(b: &(impl Bytes + ?Sized), at: usize) -> Option<Element> {
+    let first = b.get(at)?;
     if first == 0 {
         return None;
     }
@@ -352,9 +367,10 @@ fn element(b: &[u8], at: usize) -> Option<Element> {
     if id_length > 4 || at + id_length >= b.len() {
         return None;
     }
-    let id = b[at..at + id_length].iter().fold(0u32, |id, &x| id * 256 + u32::from(x));
+    let id = (at..at + id_length).filter_map(|at| b.get(at));
+    let id = id.fold(0u32, |id, x| id * 256 + u32::from(x));
     let size_at = at + id_length;
-    let size_first = *b.get(size_at)?;
+    let size_first = b.get(size_at)?;
     if size_first == 0 {
         return None;
     }
@@ -365,7 +381,7 @@ fn element(b: &[u8], at: usize) -> Option<Element> {
     let mask = (0xffu32 >> size_length) as u8;
     let mut size = u64::from(size_first & mask);
     let mut unknown = size_first & mask == mask;
-    for &x in &b[size_at + 1..size_at + size_length] {
+    for x in (size_at + 1..size_at + size_length).filter_map(|at| b.get(at)) {
         size = size * 256 + u64::from(x);
         if x != 0xff {
             unknown = false;
@@ -378,17 +394,27 @@ fn element(b: &[u8], at: usize) -> Option<Element> {
 }
 
 /// The children of the element body `[from, to)`, up to the first element of unknown size.
-fn children(b: &[u8], from: usize, to: Option<usize>) -> Vec<Element> {
+fn children(
+    b: &(impl Bytes + ?Sized),
+    from: usize,
+    to: Option<usize>,
+) -> impl Iterator<Item = Element> {
     let to = to.unwrap_or(usize::MAX);
-    let mut out = vec![];
-    let mut at = from;
-    while at < to && at < b.len() {
-        let Some(e) = element(b, at) else { break };
-        out.push(e);
-        let Some(end) = e.end else { break };
-        at = end;
-    }
-    out
+    let mut next = Some(from);
+    iter::from_fn(move || {
+        let found = element(b, next.filter(|&at| at < to)?)?;
+        next = found.end;
+        Some(found)
+    })
+}
+
+/// The first child `id` of the element body `[from, to)`.
+fn child(
+    b: &(impl Bytes + ?Sized),
+    (from, to): (usize, Option<usize>),
+    id: u32,
+) -> Option<Element> {
+    children(b, from, to).find(|e| e.id == id)
 }
 
 const EBML_HEADER: u32 = 0x1a45dfa3;
@@ -402,52 +428,50 @@ const CODEC: u32 = 0x86;
 const SCALE: u32 = 0x2ad7b1;
 const DURATION: u32 = 0x4489;
 
-/// The body of `e`.
-fn body(b: &[u8], e: Element) -> &[u8] {
-    b.get(e.start..e.end_in(b.len())).unwrap_or_default()
+/// The body of `e`: no text and no number that aula reads is longer than 256 bytes.
+fn body(b: &(impl Bytes + ?Sized), e: Element) -> Vec<u8> {
+    (e.start..e.end_in(b.len())).take(256).filter_map(|at| b.get(at)).collect()
 }
 
-fn probe_webm(b: &[u8]) -> Found {
-    let find = |list: &[Element], id: u32| list.iter().copied().find(|e| e.id == id);
-    let top = children(b, 0, Some(b.len()));
+fn probe_webm(b: &(impl Bytes + ?Sized)) -> Found {
     let doc_type =
-        find(&top, EBML_HEADER).and_then(|h| find(&children(b, h.start, h.end), DOC_TYPE));
+        child(b, (0, None), EBML_HEADER).and_then(|h| child(b, (h.start, h.end), DOC_TYPE));
     if doc_type.is_none_or(|d| body(b, d) != b"webm") {
         return Err(format!(
             "has the EBML header of a file that is not WebM: aula plays {MEDIA_FORMATS}"
         ));
     }
-    let Some(segment) = find(&top, SEGMENT) else {
+    let Some(segment) = child(b, (0, None), SEGMENT) else {
         return Err("has no segment: a WebM file is cut".into());
     };
-    let parts = children(b, segment.start, Some(segment.end_in(b.len())));
-    let (Some(info), Some(tracks)) = (find(&parts, INFO), find(&parts, TRACKS)) else {
+    let parts = (segment.start, segment.end);
+    let (Some(info), Some(tracks)) = (child(b, parts, INFO), child(b, parts, TRACKS)) else {
         return Err("has no length in its header".into());
     };
-    let fields = children(b, info.start, info.end);
-    let timecode = find(&fields, SCALE).map_or(1_000_000.0, |scale| {
+    let fields = (info.start, info.end);
+    let timecode = child(b, fields, SCALE).map_or(1_000_000.0, |scale| {
         body(b, scale).iter().fold(0.0, |t, &x| t * 256.0 + f64::from(x))
     });
-    let long = match find(&fields, DURATION).map(|long| body(b, long)) {
+    let long = match child(b, fields, DURATION).map(|long| body(b, long)).as_deref() {
         Some(&[a, b, c, d]) => f64::from(f32::from_be_bytes([a, b, c, d])),
         Some(&[a, b, c, d, e, f, g, h]) => f64::from_be_bytes([a, b, c, d, e, f, g, h]),
         _ => 0.0,
     };
     let seconds = long * timecode / 1e9;
     let mut video = false;
-    for entry in children(b, tracks.start, tracks.end).into_iter().filter(|e| e.id == ENTRY) {
-        let fields = children(b, entry.start, entry.end);
-        let kind = find(&fields, TYPE).map(|t| body(b, t));
-        let name =
-            find(&fields, CODEC).map(|c| String::from_utf8_lossy(body(b, c))).unwrap_or_default();
-        if kind == Some(&[1]) {
+    for entry in children(b, tracks.start, tracks.end).filter(|e| e.id == ENTRY) {
+        let fields = (entry.start, entry.end);
+        let kind = child(b, fields, TYPE).map(|t| body(b, t));
+        let name = child(b, fields, CODEC).map(|c| body(b, c)).unwrap_or_default();
+        let name = String::from_utf8_lossy(&name);
+        if kind.as_deref() == Some(&[1]) {
             video = true;
             if name != "V_VP8" && name != "V_VP9" {
                 return Err(format!(
                     "has the video codec {name}, and aula plays VP8 or VP9 in WebM"
                 ));
             }
-        } else if kind == Some(&[2]) && name != "A_OPUS" && name != "A_VORBIS" {
+        } else if kind.as_deref() == Some(&[2]) && name != "A_OPUS" && name != "A_VORBIS" {
             return Err(format!(
                 "has the audio codec {name}, and aula plays Opus or Vorbis in WebM"
             ));

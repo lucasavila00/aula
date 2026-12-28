@@ -8,7 +8,7 @@ import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 export interface PromptOf {
   /** The project, in quotes, with its id in code mode. */
   readonly project: string;
-  /** The playlist or the video, in quotes. A video has its playlist too, when the project has playlists. */
+  /** The playlist or the video, in quotes. A video has its playlist too. */
   readonly it: string;
   /** The last video of the playlist, in quotes. */
   readonly last: string;

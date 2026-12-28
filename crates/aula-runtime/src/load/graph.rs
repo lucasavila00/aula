@@ -4,13 +4,13 @@
 use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::{self, Display};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_media::{extension, is_asset_file};
+use aula_media::{Clip, extension, is_asset_file, probe_clip};
 use aula_site::modules::{
     ModuleImport, ModuleImports, is_code_file, is_known_file, is_relative, missing_file,
     outside_file, unknown_file,
@@ -130,6 +130,8 @@ struct Known {
     package: Option<Package>,
     /// The hash of the first read of a picture, a clip or a font.
     hash: OnceLock<Hash>,
+    /// What the clip is.
+    clip: OnceLock<Result<Result<Clip, String>, Failure>>,
     file: OnceLock<Result<Arc<File>, Diagnostic>>,
 }
 
@@ -281,14 +283,41 @@ impl Graph {
         self.pass(id, to, "copy").map(|_| ())
     }
 
-    /// Reads the file `id` in parts into `to`: its hash. A run has one hash for a file, so other bytes than those of the first
-    /// read are an error. `work` says what the caller does.
+    /// What the clip `id` is, or why aula cannot play it. It reads the parts of the file that say it, one time in a run, and then the
+    /// hash of the same file.
+    pub fn clip(&self, id: &FileId) -> Result<Result<Clip, String>, Failure> {
+        let known = Arc::clone(&lock(&self.known)[id]);
+        let probe = || {
+            let failed = |error| Failure::of_file(&error, &format!("read {id}"));
+            let mut file = self.files.open(&self.path(id)).map_err(failed)?;
+            let clip = probe_clip(&mut file).map_err(failed)?;
+            file.rewind().map_err(failed)?;
+            self.hashed(id, file, io::sink(), "read")?;
+            Ok(clip)
+        };
+        known.clip.get_or_init(probe).clone()
+    }
+
+    /// Reads the file `id` in parts into `to`: its hash. `work` says what the caller does.
     fn pass(&self, id: &FileId, to: impl Write, work: &str) -> Result<Hash, Failure> {
+        let file = self.files.open(&self.path(id));
+        let file = file.map_err(|error| Failure::of_file(&error, &format!("{work} {id}")))?;
+        self.hashed(id, file, to, work)
+    }
+
+    /// Copies `from`, the file `id` from its start, into `to`: its hash. A run has one hash for a file, so other bytes than those of the first
+    /// read are an error.
+    fn hashed(
+        &self,
+        id: &FileId,
+        mut from: impl Read,
+        to: impl Write,
+        work: &str,
+    ) -> Result<Hash, Failure> {
         let known = Arc::clone(&lock(&self.known)[id]);
         let mut to = Hashed { to, hash: Sha256::new() };
-        let copied =
-            self.files.open(&self.path(id)).and_then(|mut from| io::copy(&mut from, &mut to));
-        copied.map_err(|error| Failure::of_file(&error, &format!("{work} {id}")))?;
+        io::copy(&mut from, &mut to)
+            .map_err(|error| Failure::of_file(&error, &format!("{work} {id}")))?;
         let hash = to.hash.finalize().into();
         if *known.hash.get_or_init(|| hash) != hash {
             let what =

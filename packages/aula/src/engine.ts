@@ -4679,13 +4679,13 @@ function clipFile(
     }
     return failed(main);
   }
-  const probed = engineCall(currentRun().capabilities, () => engine().probeClip(main.path, main.read(), image != null));
+  const probed = main.clip(image != null);
   if (probed._tag === "Left") return failed(main.at(probed.left));
   let picture: string | undefined | null;
   if (image != null) {
     const found = slot.asset(image, call, "embed image");
     if (isDiagnostic(found)) return failed(found);
-    const shown = engineCall(currentRun().capabilities, () => engine().probeClipImage(found.path, found.read()));
+    const shown = found.clipImage();
     if (shown._tag === "Left") return failed(found.at(shown.left));
     picture = found.file;
   }

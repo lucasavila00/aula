@@ -1,10 +1,12 @@
 //! The WAV files that aula reads and writes itself: the chunks of a RIFF file, the stems of the
 //! music library (mono 16-bit PCM) and the audio track of `aula export` (mono 32-bit float).
 
-use crate::bytes::{has_at, le16, le32};
+use std::ops::Range;
 
-/// A WAV file: what its `fmt ` chunk says, and the bytes of its samples.
-pub(crate) struct Wav<'a> {
+use crate::bytes::{Bytes, has_at, le16, le32};
+
+/// A WAV file: what its `fmt ` chunk says, and where the bytes of its samples are.
+pub(crate) struct Wav {
     /// The format of a sample: 1 is PCM, and 3 is float.
     pub(crate) code: u16,
     channels: u16,
@@ -12,39 +14,38 @@ pub(crate) struct Wav<'a> {
     /// The bytes of a second of sound.
     pub(crate) byte_rate: u32,
     bits: u16,
-    pub(crate) data: &'a [u8],
+    pub(crate) data: Range<usize>,
 }
 
 /// The WAV file `b`. The error is what `b` is: "a WAV file with no data".
-pub(crate) fn wav(b: &[u8]) -> Result<Wav<'_>, String> {
+pub(crate) fn wav(b: &(impl Bytes + ?Sized)) -> Result<Wav, String> {
     if !has_at(b, 0, b"RIFF") || !has_at(b, 8, b"WAVE") {
         return Err("not a WAV file".into());
     }
     let cut = |_| "a WAV file that is cut short in its header".to_string();
     let mut format = None;
-    let mut at = 12;
-    while let Some(rest) = b.get(at..).filter(|rest| rest.len() >= 8) {
-        let size = le32(rest, 4).map_err(cut)? as usize;
-        let body = &rest[8..];
-        if rest.starts_with(b"fmt ") {
-            let mut code = le16(body, 0).map_err(cut)?;
+    let mut at = 12usize;
+    while let Ok(size) = le32(b, at.saturating_add(4)) {
+        let (size, body) = (size as usize, at + 8);
+        if has_at(b, at, b"fmt ") {
+            let mut code = le16(b, body).map_err(cut)?;
             // WAVE_FORMAT_EXTENSIBLE: the format is the first two bytes of its sub-format.
             if code == 0xfffe && size >= 26 {
-                code = le16(body, 24).map_err(cut)?;
+                code = le16(b, body + 24).map_err(cut)?;
             }
             format = Some(Wav {
                 code,
-                channels: le16(body, 2).map_err(cut)?,
-                rate: le32(body, 4).map_err(cut)?,
-                byte_rate: le32(body, 8).map_err(cut)?,
-                bits: le16(body, 14).map_err(cut)?,
-                data: &[],
+                channels: le16(b, body + 2).map_err(cut)?,
+                rate: le32(b, body + 4).map_err(cut)?,
+                byte_rate: le32(b, body + 8).map_err(cut)?,
+                bits: le16(b, body + 14).map_err(cut)?,
+                data: 0..0,
             });
-        } else if rest.starts_with(b"data") {
+        } else if has_at(b, at, b"data") {
             let format = format.ok_or("a WAV file with no format before its data")?;
             // A size that is 0 or past the end of the file (a stream) is the rest of the file.
-            let size = if size == 0 { body.len() } else { size.min(body.len()) };
-            return Ok(Wav { data: &body[..size], ..format });
+            let end = if size == 0 { b.len() } else { body.saturating_add(size).min(b.len()) };
+            return Ok(Wav { data: body..end, ..format });
         }
         // A chunk of an odd size has a byte after it.
         at = at.saturating_add(8 + size % 2).saturating_add(size);
@@ -75,6 +76,7 @@ fn stem(b: &[u8], rate: u32, loop_samples: Option<u32>) -> Result<Vec<i16>, Stri
     if found != rate {
         return Err(format!("not {rate} samples a second"));
     }
+    let data = &b[data];
     let count = data.len() / 2;
     if count != loop_samples as usize {
         return Err(format!("{count} samples, not {loop_samples}"));
@@ -87,6 +89,7 @@ fn stem(b: &[u8], rate: u32, loop_samples: Option<u32>) -> Result<Vec<i16>, Stri
 pub fn speech_samples(b: &[u8]) -> Result<(u32, Vec<f32>), String> {
     let Wav { code, channels, rate, bits, data, .. } =
         wav(b).map_err(|why| format!("the speech is {why}"))?;
+    let data = &b[data];
     let mono: Vec<f32> = match (code, bits) {
         (1, 16) => {
             let samples = data.as_chunks::<2>().0.iter();

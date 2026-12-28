@@ -15,7 +15,7 @@ import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
 import { CallbackError } from "./engine-errors.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
+import type { ClipFile, Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
 import * as engineConstants from "./generated/constants.ts";
 
@@ -43,9 +43,19 @@ export interface Host {
   /** The picture, the clip or the font `file`, as the module loader names it (`Asset.file`), or undefined when there is
    * none (`resolveAsset`). A host with no files gives none. */
   media?: ((file: string) => MediaSource | undefined | null) | null | undefined;
+  /** What the clips of `embed` are. A host with no clips gives none. */
+  clips?: ClipSource | null | undefined;
 }
 
-/** A file of the project that the host can read: its size, and its bytes. */
+/** What the files of an `embed` are. The host reads them: no code gets the bytes of a clip. An error has no place. */
+export interface ClipSource {
+  /** The kind and the length of the clip `file`. `withImage` says if the `embed` has an `image`. */
+  clip(file: string, withImage: boolean): Either<Diagnostic, ClipFile>;
+  /** The check of `file`, the picture of a sound. */
+  clipImage(file: string): Either<Diagnostic, null>;
+}
+
+/** A picture, a clip or a font of the project: its size, and the bytes of a picture or a font. */
 export interface MediaSource {
   readonly size: number;
   read(): Uint8Array;

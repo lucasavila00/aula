@@ -362,9 +362,8 @@ impl Install {
         let of_site: Vec<_> = of_site.collect();
         let text = json!({ "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters });
         let site = json!({
-            "project": project.key(), "aula": "1.9.0", "playlists": [
+            "project": project.key(), "aula": "1.9.0", "description": "On finance.", "playlists": [
                 { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
-                { "id": "empty", "title": "Empty", "description": null, "videos": [] },
             ],
             "videos": [{
                 "id": "bonds", "linkId": "Ym9uZHMtYm9uZHMtYm9uZA", "title": "Bonds",
@@ -735,8 +734,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Playlist");
     assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
     assert_eq!(props["videos"][0]["link"], link);
-    // No such playlist, a playlist with no video, and no such commit.
-    for path in ["playlists/none", "playlists/empty", "commit/none/playlists/money"] {
+    // No such playlist, and no such commit.
+    for path in ["playlists/none", "commit/none/playlists/money"] {
         let (status, _) = install.get(&format!("/acme/projects/finance/{path}")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }

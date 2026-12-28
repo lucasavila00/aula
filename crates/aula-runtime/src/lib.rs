@@ -109,7 +109,9 @@
 //! | V8, for `tree:///<id>` | The JavaScript of the file. [oxc](https://oxc.rs) removes the types. |
 //! | The check of the types | The files that the command reaches, with their texts and their imports |
 //! | The rules of a theme | The files that run, with their imports |
-//! | A picture, a clip or a font, and the fingerprint of a chapter | The bytes of the file, and their hash |
+//! | A picture or a font | The bytes of the file |
+//! | A clip | Its kind and its length. The graph reads them one time in a run, from the parts of the file that have them. |
+//! | The fingerprint of a chapter | The hash of each clip |
 //!
 //! It reads a file when something asks for it. All the isolates share what it read: it keeps code and data, and reads them one
 //! time in a run. Of a picture, a clip or a font it keeps only the hash. When a later read finds other bytes, it is an error.
@@ -123,7 +125,9 @@
 //! | `exists(path)` | Says if the project has a file. The path is from the folder of its `aula.json`. |
 //! | `name(file)` | Gives the name of a file in the messages: its path from the current folder |
 //! | `place(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
-//! | `mediaSize(file)`, `readMedia(file)` | Give the size and the bytes of a picture, a clip or a font. The file is the one that its import gave. A file that no import names has no size. |
+//! | `mediaSize(file)` | Gives the size of a picture, a clip or a font. The file is the one that its import gave. A file that no import names has no size. |
+//! | `readMedia(file)` | Gives the bytes of a picture or a font |
+//! | `clip(file, withImage)`, `clipImage(file)` | Give the kind and the length of the clip of an `embed`, and check the picture of a sound: an `Either`, with the error of the file. The code never gets the bytes of a clip. |
 //!
 //! An import cannot leave the folder of `aula.json`
 //! ([ADR 24](../../docs/adr/24-one-unit-a-project.md)). `oxc_resolver` finds the file of a package, by the rules of Node. An error of an import, or of the text of
@@ -362,6 +366,7 @@
 mod alone;
 mod chapters;
 mod checking;
+mod clips;
 mod draw;
 mod drawing;
 mod entropy;
@@ -411,7 +416,7 @@ use std::time::Duration;
 
 pub use alone::host_call;
 pub use export_cloud::{ExportCloud, export_cloud};
-pub use files::{Disk, Files, Folders, Kind};
+pub use files::{Disk, Files, Folders, Kind, ReadSeek};
 pub use host::Either;
 pub use hosted::{asset_cache, cdn_files};
 pub use kept::{Kept, RunStop};
