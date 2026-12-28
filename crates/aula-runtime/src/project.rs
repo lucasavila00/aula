@@ -11,7 +11,6 @@ use aula_site::link_id::Random;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aula_json};
 
-use crate::Files;
 use crate::chapters::Failed;
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
 use crate::load::{FileId, Graph, Package, TREE};
@@ -20,6 +19,7 @@ use crate::run::{State, string};
 use crate::types::questions;
 use crate::update::check_version;
 use crate::web::{bytes, method, number};
+use crate::{Files, clips};
 
 /// The name of the module with the code on stdin of `aula draw`. The end of the name makes it TypeScript.
 const CODE: &str = "<stdin>.ts";
@@ -203,6 +203,8 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, project, "exists", exists);
     method(scope, project, "mediaSize", media_size);
     method(scope, project, "readMedia", read_media);
+    method(scope, project, "clip", clip);
+    method(scope, project, "clipImage", clip_image);
     project
 }
 
@@ -269,7 +271,7 @@ fn media_size(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     }
 }
 
-/// `project.readMedia(file)`: the bytes of a file of `mediaSize`.
+/// `project.readMedia(file)`: the bytes of a picture or a font.
 fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(file) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
@@ -278,5 +280,24 @@ fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
         && let Some(read) = bytes(scope, &read)
     {
         given.set(read.into());
+    }
+}
+
+/// `project.clip(file, withImage)`: the kind and the length of the clip of an `embed`, or the error of its file.
+fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let asked = arguments::<(String, bool)>(scope, &args, 2, "project.clip");
+    let Some((file, with_image)) = asked else { return };
+    let Some(project) = opened(scope) else { return };
+    if let Some(found) = settled(scope, clips::clip(&project, &file, with_image)) {
+        answer(scope, given, &found);
+    }
+}
+
+/// `project.clipImage(file)`: nothing, or the error of a file that is not the picture of a sound.
+fn clip_image(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(file) = text(scope, &args, 0) else { return };
+    let Some(project) = opened(scope) else { return };
+    if let Some(found) = settled(scope, clips::clip_image(&project, &file)) {
+        answer(scope, given, &found);
     }
 }

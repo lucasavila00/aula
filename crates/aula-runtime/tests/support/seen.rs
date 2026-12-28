@@ -1,10 +1,10 @@
 //! Files with a function that sees each read.
 
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aula_runtime::{Files, Kind};
+use aula_runtime::{Files, Kind, ReadSeek};
 
 /// `files`, with `read`, which gets the path of each file before its read.
 pub struct Seen<F, R> {
@@ -17,7 +17,7 @@ impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
         (self.read)(path);
         self.files.read(path)
     }
-    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
         (self.read)(path);
         self.files.open(path)
     }

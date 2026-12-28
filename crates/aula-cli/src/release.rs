@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::io::{self, Read, Write};
+use std::io::{self, Cursor, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use aula_runtime::{Files, Kind, Module};
+use aula_runtime::{Files, Kind, Module, ReadSeek};
 use rustix::io::Errno;
 use serde_json::Value;
 
@@ -71,11 +71,11 @@ impl Files for Release {
             None => self.0.read(path),
         }
     }
-    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
         match packaged(path) {
-            Some(path) => {
-                file(path).map(|bytes| Box::new(bytes) as _).ok_or_else(|| Errno::NOENT.into())
-            }
+            Some(path) => file(path)
+                .map(|bytes| Box::new(Cursor::new(bytes)) as _)
+                .ok_or_else(|| Errno::NOENT.into()),
             None => self.0.open(path),
         }
     }

@@ -49,5 +49,6 @@ export function projectHost(capabilities: Capabilities<ProjectCapability | RunSt
       const size = capabilities.project.mediaSize(file);
       return size == null ? null : { size, read: () => capabilities.project.readMedia(file) };
     },
+    clips: capabilities.project,
   };
 }

@@ -49,6 +49,7 @@ const files = new Map<string, Uint8Array>([
   ["clips/demo.mp4", example("clips/demo.mp4")],
   ["samples/tone.wav", example("samples/tone.wav")],
   ["samples/tone.png", example("samples/tone.png")],
+  ["clips/cut.mp4", new Uint8Array(8)],
   ["notes.txt", new TextEncoder().encode("not a clip")],
 ]);
 
@@ -59,7 +60,21 @@ const host: Host = {
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
-    return found == null ? undefined : { size: found[1].length, read: () => found[1] };
+    return found == null
+      ? undefined
+      : {
+          size: found[1].length,
+          read: () => {
+            throw new Error(`the engine read the clip ${file}`);
+          },
+        };
+  },
+  clips: {
+    clip: (file) =>
+      file === "clips/cut.mp4"
+        ? { _tag: "Left", left: { severity: "error", code: "asset-file", message: "a cut file", stack: [], related: [] } }
+        : { _tag: "Right", right: { kind: file.endsWith(".mp4") ? "video" : "sound", seconds: 2 } },
+    clipImage: () => ({ _tag: "Right", right: null }),
   },
 };
 
@@ -109,9 +124,7 @@ test("a file that is missing, or that is not a clip, is an error at the embed li
   expect(await diagnostics(clipRows("notes.txt"))).toEqual([
     `error ${String(CLIP_LINE)}: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound`,
   ]);
-  expect(await diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toEqual([
-    `error ${String(CLIP_LINE)}: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }`,
-  ]);
+  expect(await diagnostics(clipRows("clips/cut.mp4"))).toEqual([`error ${String(CLIP_LINE)}: a cut file`]);
   expect(await diagnostics(clipRows("samples/tone.png"))).toEqual([
     `error ${String(CLIP_LINE)}: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound`,
   ]);

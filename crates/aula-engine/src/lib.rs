@@ -589,44 +589,6 @@ impl Guest for Component {
     fn check_file(used: String, path: String, size: Option<u64>) -> Option<Diagnostic> {
         file_use::check_file(&used, &path, size).err()
     }
-    fn probe_clip(
-        path: String,
-        bytes: Vec<u8>,
-        with_image: bool,
-    ) -> Result<bindings::exports::aula::engine::engine::ClipFile, Diagnostic> {
-        use bindings::exports::aula::engine::engine::ClipFile;
-        let kind = |message: String| convert::err_code(message, None, "asset-kind");
-        match aula_media::probe_clip(&bytes) {
-            Err(problem) => {
-                Err(convert::err_code(format!("embed: {path:?} {problem}"), None, "asset-file"))
-            }
-            Ok(aula_media::Clip::Image { .. }) => Err(kind(format!(
-                "embed: {path:?} is a picture, and a picture goes with a sound: embed`note`(sound, {{ image: picture }})"
-            ))),
-            Ok(aula_media::Clip::Video { .. }) if with_image => Err(kind(format!(
-                "embed: {path:?} is a video, which has its own picture: leave out {{ image }}"
-            ))),
-            Ok(aula_media::Clip::Video { seconds, .. }) => {
-                Ok(ClipFile { kind: bindings::aula::engine::types::EmbedKind::Video, seconds })
-            }
-            Ok(aula_media::Clip::Sound { seconds, .. }) => {
-                Ok(ClipFile { kind: bindings::aula::engine::types::EmbedKind::Sound, seconds })
-            }
-        }
-    }
-    fn probe_clip_image(path: String, bytes: Vec<u8>) -> Result<(), Diagnostic> {
-        match aula_media::probe_clip(&bytes) {
-            Err(problem) => {
-                Err(convert::err_code(format!("embed: {path:?} {problem}"), None, "asset-file"))
-            }
-            Ok(aula_media::Clip::Image { .. }) => Ok(()),
-            Ok(_) => Err(convert::err_code(
-                format!("embed: the image {path:?} is not a PNG or JPEG file"),
-                None,
-                "asset-kind",
-            )),
-        }
-    }
     fn expand_tabs(code: String, width: u32) -> String {
         aula_mobject::code::expand_tabs(&code, width as usize)
     }
