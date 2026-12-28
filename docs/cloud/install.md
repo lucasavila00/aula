@@ -417,7 +417,7 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 
 An agent sees the voices with the MCP tool `voices`. To add a voice, change only the speech server.
 
-### Change the provider of the voices
+### Move from one speech server to another
 
 An install can use two or more speech servers at the same time. aula-cloud gives one list with all their voices, and asks for each sentence the server of its voice. So you can move the videos to other voices one at a time:
 

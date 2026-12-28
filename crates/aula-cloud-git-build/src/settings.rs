@@ -55,7 +55,8 @@ pub struct Settings {
     pub npm_registry_url: Url,
     /// The URL of each speech server, by its name: they speak the voices that are not of aula
     /// (`docs/contracts/speech-server.md`). With none, the install has only the voices of aula.
-    pub speech_servers: Option<BTreeMap<String, Url>>,
+    #[serde(default)]
+    pub speech_servers: BTreeMap<String, Url>,
     /// The limits of the install.
     pub limits: Limits,
     /// The secrets of the database and the bucket.
@@ -101,13 +102,6 @@ impl Settings {
             let reason = format!(
                 "repositoriesFolderName is \"{name}\", but it must be one name in dataFolder, with no / and not \"..\""
             );
-            return Err(wrong(path, reason));
-        }
-        let servers = settings.speech_servers.as_ref();
-        if servers.is_some_and(|servers| servers.is_empty() || servers.contains_key("")) {
-            let reason = "speechServers must have one speech server or more, and each one must have a name, for example \
-                          \"speechServers\": { \"phonon\": \"http://phonon-native-en:8080\" }. An install with no speech \
-                          server does not have this setting";
             return Err(wrong(path, reason));
         }
         settings.cache.check().map_err(|reason| wrong(path, reason))?;
@@ -219,12 +213,6 @@ mod tests {
             ("10,", "0,", "cache.speech.maxGigabytes is 0, but it must be larger than 0"),
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),
             ("90 }", "2 }", "cache.speech.unusedDays is 2, but it must be 3 or more"),
-            (
-                "{ \"phonon\": \"http://phonon-native-en:8080\" }",
-                "{}",
-                "speechServers must have one speech server",
-            ),
-            ("\"phonon\"", "\"\"", "speechServers must have one speech server"),
             (
                 "http://phonon-native-en:8080",
                 "phonon",

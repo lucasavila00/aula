@@ -153,8 +153,7 @@ impl GitBuild {
         };
         let sounds = settings.builds_folder.join("sounds");
         let at_once = settings.limits.speech_requests_at_once;
-        let speech =
-            Speech::open(settings.speech_servers.clone().unwrap_or_default(), at_once, sounds)?;
+        let speech = Speech::open(settings.speech_servers.clone(), at_once, sounds)?;
         Ok(Arc::new(Self {
             settings,
             port,

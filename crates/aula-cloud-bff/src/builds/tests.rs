@@ -140,7 +140,7 @@ pub fn git_settings(
         builds_folder: folder.join("builds"),
         cache: aula_results::BUILT_IN,
         video_language: NarrationLanguage::En,
-        speech_servers: Some(at_fakes(fakes)),
+        speech_servers: at_fakes(fakes),
         limits,
         npm_registry_url: fakes.join("registry/").unwrap(),
     }
@@ -225,7 +225,7 @@ impl Install {
         let app = &fakes.install.app;
         let mut git =
             git_settings(&folder, app, limits_of_git, names, port, database.clone(), &bucket.0);
-        git.speech_servers = Some(speech.clone());
+        git.speech_servers = speech.clone();
         let git_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let of_git = git_listener.local_addr().unwrap();
         let git_build = GitBuild::open(git, of_git.port()).await.unwrap();

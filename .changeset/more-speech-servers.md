@@ -2,7 +2,7 @@
 "@beff/aula-cli": patch
 ---
 
-An aula-cloud install can use two or more speech servers at the same time, so it can move from one provider of voices to another one video by video.
+An aula-cloud install can use two or more speech servers at the same time, so it can move from one speech server to another, one video at a time.
 
 **Before:** the setting `speechServerUrl` had the URL of one speech server.
 
