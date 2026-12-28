@@ -13,7 +13,7 @@ While a video plays, the player can draw it with fewer pixels than the screen sh
 
 - The viewer picks the resolution in the menu. The first value is **Auto**.
 - **Fewer pictures come first.** A slow computer goes down to about 30 pictures a second, and the picture keeps all its pixels.
-- **Then Auto goes down in small steps:** 100%, 75% and 50% of the width and of the height. It takes a step when there are fewer than about 30 pictures a second. When 50% does not help, it goes back to 100%, because the pixels were not the cause.
+- **Then Auto goes down in small steps:** 100%, 75% and 50% of the width and of the height. It takes a step when there are fewer than about 30 pictures a second. When 50% does not help, it goes back to the size before, because the pixels were not the cause.
 - **Auto never goes up again inside a video that got faster.** The size would change again and again on a computer near the limit.
 
 [`resolution.ts`](../../packages/aula-player/src/render/resolution.ts) has the numbers.

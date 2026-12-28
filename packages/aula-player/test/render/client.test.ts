@@ -159,6 +159,11 @@ function computer(hz: number, work: number, pixels: number, side: number) {
   );
   return {
     share: () => auto.share(),
+    /** The next part of the video: its paints take `nextWork` and `nextPixels` refreshes. */
+    part: (nextWork: number, nextPixels: number): void => {
+      work = nextWork;
+      pixels = nextPixels;
+    },
     /** Another video: the page starts Auto again. */
     open: (): void => {
       auto = autoResolution(side);
@@ -237,6 +242,19 @@ test("Auto: when 50% does not help, the picture gets all its pixels again, and A
     expect(await slow.play(8, { chapter: 3 }), `${String(hz)} Hz`).toEqual([1, 0.75]);
     expect(await slow.play(1, { chapter: 4 }), `${String(hz)} Hz`).toEqual([0.75, 1]);
   }
+});
+
+test("Auto: when 75% was enough and 50% does not help in a heavier part, the picture gets 75% again", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const heavy = [(26 * 60) / 1000, (39 * 60) / 1000] as const;
+  // 45 ms with all the pixels, and 27 ms with 75%. Then 65 ms, 48 ms and 36 ms: 15, 20 and 20 pictures in a second.
+  const slow = slowComputer(60, 4, 41, 2160);
+  expect(await slow.play(20, {})).toEqual([1, 0.75]);
+  slow.part(...heavy);
+  expect(await slow.play(60, {})).toEqual([0.75, 0.5, 0.75]);
+  // A chapter that starts before the result is known.
+  expect(await slow.play(8, { chapter: 2 })).toEqual([0.75, 0.5]);
+  expect(await slow.play(1, { chapter: 3 })).toEqual([0.5, 0.75]);
 });
 
 test("Auto: a smaller picture has 540 pixels or more on its shorter side", async () => {

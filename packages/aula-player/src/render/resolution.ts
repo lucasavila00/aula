@@ -2,7 +2,7 @@
 // numbers. A slow computer first gets fewer pictures, down to 30 a second (`pace` in client.ts), and the picture keeps all
 // its pixels. Auto counts the pictures that the paint worker finished in each second of play. When they are fewer than
 // that for 5 seconds, the picture gets the next smaller size of `SIZES`. When the smallest one did not help, the pixels
-// were not the cause: the picture gets all of them again.
+// were not the cause: the picture gets the size that it had before.
 
 /** The milliseconds of a second. */
 const SECOND = 1000;
@@ -17,8 +17,8 @@ const ENOUGH = 0.87;
 /** The sizes of the picture, as shares of the width and of the height of the stage. */
 const SIZES = [1, 0.75, 0.5] as const;
 type Size = (typeof SIZES)[number];
-/** The smallest size helped when the pictures of a second are this many times those with all the pixels. A picture that
- * needs 4 refreshes and not 5 helps (1.25 times), and one that needs 5 and not 6 does not (1.2 times). */
+/** The smallest size helped when the pictures of a second are this many times those before the first change. A picture
+ * that needs 4 refreshes and not 5 helps (1.25 times), and one that needs 5 and not 6 does not (1.2 times). */
 const HELPED = 1.22;
 /** The fewest pixels on the shorter side of a smaller picture. */
 const SMALLEST = 540;
@@ -52,8 +52,8 @@ export function autoResolution(side: number): Auto {
   let best = 0;
   /** The pictures of each of the last counted seconds. */
   let rates: number[] = [];
-  /** The pictures of a second with the size before the first change, while Auto looks if a smaller picture helps. */
-  let before: number | null | undefined = null;
+  /** The size before the first change and its pictures of a second, while Auto looks if a smaller picture helps. */
+  let before: { size: Size; pictures: number } | null | undefined = null;
   /** A smaller picture did not help in this chapter. */
   let held = false;
   let chapter: number | null | undefined = null;
@@ -87,16 +87,16 @@ export function autoResolution(side: number): Auto {
     }
     const smaller = SIZES.find((size) => size < share && size * side >= SMALLEST);
     if (smaller != null) {
-      before ??= mean;
+      before ??= { size: share, pictures: mean };
       change(smaller);
     } else if (before != null) {
-      const helped = mean >= HELPED * before;
+      const { size, pictures } = before;
       before = null;
-      if (helped) return;
+      if (mean >= HELPED * pictures) return;
       held = true;
       // The browser can have a new limit, for example to save the battery.
       best = 0;
-      change(1);
+      change(size);
     }
   };
 
@@ -107,7 +107,7 @@ export function autoResolution(side: number): Auto {
         chapter = now;
         held = false;
         // The seconds before the change were of another chapter.
-        if (before != null) share = 1;
+        if (before != null) share = before.size;
         before = null;
         rates = [];
         restart();
