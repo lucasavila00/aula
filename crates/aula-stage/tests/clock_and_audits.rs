@@ -2,6 +2,9 @@
 //! the facts of the stage after each animation of the order pass (#1392). The style rules that
 //! read these facts are in `@beff/aula-method`, with their tests.
 
+#[macro_use]
+mod support;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -11,50 +14,10 @@ use aula_mobject::graphing::{NumberLineOpts, number_line};
 use aula_mobject::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_mobject::text::text;
 use aula_mobject::{Color, Mob};
-use aula_stage::narration::{Cue, Word};
 use aula_stage::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, StageFacts, TextFact,
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Options, StageFacts, TextFact,
 };
-
-/// The place of the call: this test file and line.
-macro_rules! here {
-    () => {
-        aula_stage::Location::new(file!(), line!(), column!())
-    };
-}
-
-/// The narration of chapter 1 at 24 kHz: a heading cue (2 s) and one paragraph cue with word
-/// timings, 10 s in all.
-fn meta() -> Narration {
-    meta_of("A line ends there. It then restarts.")
-}
-
-/// [`meta`] with the paragraph cue `text`: its 7 words start at the same samples.
-fn meta_of(text: &str) -> Narration {
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
-        sentences: vec![],
-        text: text.into(),
-        spoken: None,
-        start_frame,
-        speech_start_frame,
-        end_frame,
-        words,
-    };
-    let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_stage::words(text)
-        .into_iter()
-        .zip(starts)
-        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
-        .collect();
-    Narration {
-        sample_rate: 24000.0,
-        end_frame: 240000,
-        cues: vec![
-            cue("A heading.", 0, 2000, 42000, vec![]),
-            cue(text, 48000, 52000, 232000, words),
-        ],
-    }
-}
+use support::narration;
 
 fn label(content: &str, size: f64) -> Mob {
     text(content, size, WHITE).expect("the house font")
@@ -85,7 +48,7 @@ impl FrameSink for Tape {
     }
 }
 
-/// The chapter of `meta()`: the heading, then one paragraph of two `say`
+/// The chapter of `narration()`: the heading, then one paragraph of two `say`
 /// rows. `between` runs after the first `say` ("A line ends there.").
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
@@ -123,7 +86,7 @@ fn run_finish(
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
     let options = Options { lint: sink.is_none() };
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, sink);
+    let mut s = Chapter::new(&narration(), 1, 2, BLACK, options, sink);
     let finished = written(&mut s, between);
     (s, finished)
 }
@@ -147,7 +110,7 @@ fn chapter_has_exactly_its_frames() {
 /// Runs `body` in the render pass (lint mode unless `sink`).
 fn drawn(body: &dyn Fn(&mut Chapter), sink: Option<Box<dyn FrameSink>>) -> Chapter {
     let options = Options { lint: sink.is_none() };
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, sink);
+    let mut s = Chapter::new(&narration(), 1, 2, BLACK, options, sink);
     body(&mut s);
     s
 }
@@ -181,7 +144,13 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
     // 🙂 and 𝑥 are one character each, and two UTF-16 units each (#488).
     let start = std::cell::Cell::new(0.0);
     let options = Options { lint: true };
-    let narration = meta_of("🙂 𝑥 ends there. It then restarts.");
+    let text = "🙂 𝑥 ends there. It then restarts.";
+    let mut narration = narration();
+    let paragraph = &mut narration.cues[1];
+    paragraph.text = text.into();
+    for (word, text) in paragraph.words.iter_mut().zip(aula_stage::words(text)) {
+        word.text = text.into();
+    }
     let mut s = Chapter::new(&narration, 1, 2, BLACK, options, None);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
@@ -556,7 +525,7 @@ fn an_empty_paragraph_is_an_engine_error() {
 fn the_heading_cue_has_its_times_and_clear_keeps_the_frame() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
     let options = Options { lint: true };
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
+    let mut s = Chapter::new(&narration(), 1, 2, BLACK, options, None);
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 5 and 105 at 60 fps.
     assert_eq!(s.heading_cue(), Some((5.0 / 60.0, 105.0 / 60.0)));
     let (logo, other) = (label("A logo", 24.0), label("other", 21.0));

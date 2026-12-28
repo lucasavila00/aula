@@ -1,18 +1,15 @@
 //! The ambient motion of a chapter (#762): the header requires one, and the facts of the stage give
 //! the safe area (#775), so it never changes them.
 
+#[macro_use]
+mod support;
+
 use aula_mobject::Mob;
 use aula_mobject::anim::fade_in;
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::text::text;
 use aula_stage::{Chapter, Header};
-
-/// The place of the call: this test file and line.
-macro_rules! here {
-    () => {
-        aula_stage::Location::new(file!(), line!(), column!())
-    };
-}
+use support::narration;
 
 fn label(content: &str) -> Mob {
     text(content, 24.0, WHITE).expect("the house font")
@@ -43,36 +40,6 @@ impl aula_stage::FrameSink for Keys {
     fn frame(&mut self, _: &[Mob], _: Option<f64>) {}
     fn ambient_motion(&mut self, keys: &[aula_stage::ambient_motion::Key]) {
         *self.0.borrow_mut() = keys.to_vec();
-    }
-}
-
-/// A heading cue (2 s) and one paragraph cue of two says at 24 kHz, 10 s in all: the first
-/// word is frame 130 and the first word of the second say is frame 355.
-fn narration() -> aula_stage::Narration {
-    use aula_stage::narration::{Cue, Word};
-    let text = "A line ends there. It then restarts.";
-    let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_stage::words(text)
-        .into_iter()
-        .zip(starts)
-        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
-        .collect();
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
-        sentences: vec![],
-        text: text.into(),
-        spoken: None,
-        start_frame,
-        speech_start_frame,
-        end_frame,
-        words,
-    };
-    aula_stage::Narration {
-        sample_rate: 24000.0,
-        end_frame: 240000,
-        cues: vec![
-            cue("A heading.", 0, 2000, 42000, vec![]),
-            cue(text, 48000, 52000, 232000, words),
-        ],
     }
 }
 

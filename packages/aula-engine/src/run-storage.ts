@@ -10,7 +10,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 
-import { closeValue } from "./lazy.ts";
+import { closeValues } from "./lazy.ts";
 
 /** The values of one run, by key. Close it with `await using`. */
 export type RunStorage = AsyncDisposable & {
@@ -51,17 +51,7 @@ export function memoryStorage(): RunStorage {
     const kept = [...(values?.values() ?? [])];
     values = null;
     const made = await Promise.all(kept.map(settled));
-    const errors: unknown[] = [];
-    for (const value of made.toReversed()) {
-      try {
-        await closeValue(value);
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    const [first] = errors;
-    if (errors.length === 1) throw first;
-    if (errors.length > 1) throw new AggregateError(errors, "Many values of the run failed to close");
+    await closeValues(made, "Many values of the run failed to close");
   }
   return {
     // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key

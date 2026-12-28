@@ -1,6 +1,6 @@
 import type { Locator, Page, Route } from "@playwright/test";
 
-import { openPlaylist, playlistItems, views, waitForPage } from "../test.ts";
+import { openPlaylist, playlistItems, rootOf, views, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
@@ -15,12 +15,6 @@ const SPEAK_MS = 50;
 test.beforeEach(async ({ page }) => {
   await fakeVoice(page, quietVoice, SPEAK_MS);
 });
-
-/** The path of the site root on its host. */
-const rootOf = (baseURL: string | undefined | null): string => {
-  if (baseURL == null) throw new Error("the project has no baseURL");
-  return new URL(baseURL).pathname;
-};
 
 /** The number of frames that the render worker painted (`aulaPaintTimes`, render-task.ts). */
 async function paints(page: Page): Promise<number> {

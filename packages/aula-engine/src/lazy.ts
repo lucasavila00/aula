@@ -27,13 +27,29 @@ type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false
 const usedAfterClose = (): Error => new Error("Lazy value used after its scope closed");
 
 /** Closes `value` with its `[Symbol.asyncDispose]`, or its `[Symbol.dispose]`. A value with none stays as it is. */
-export async function closeValue(value: unknown): Promise<void> {
+async function closeValue(value: unknown): Promise<void> {
   if ((typeof value !== "object" && typeof value !== "function") || value == null) return;
   const closable: Partial<AsyncDisposable & Disposable> = value;
   const asyncDispose = closable[Symbol.asyncDispose];
   const dispose = closable[Symbol.dispose];
   if (typeof asyncDispose === "function") await asyncDispose.call(value);
   else if (typeof dispose === "function") dispose.call(value);
+}
+
+/** Closes each of `values`, last first, also after one fails. Then throws the error, or an `AggregateError` with the
+ * message `many` when there are more. */
+export async function closeValues(values: readonly unknown[], many: string): Promise<void> {
+  const errors: unknown[] = [];
+  for (const value of values.toReversed()) {
+    try {
+      await closeValue(value);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  const [first] = errors;
+  if (errors.length === 1) throw first;
+  if (errors.length > 1) throw new AggregateError(errors, many);
 }
 
 /** `make` of `key`, as a promise also when it throws. */
@@ -102,17 +118,7 @@ function scope(): LazyScope {
     making = [];
     for (const map of caches) map.clear();
     caches = [];
-    const errors: unknown[] = [];
-    for (const value of values.toReversed()) {
-      try {
-        await closeValue(value);
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    const [first] = errors;
-    if (errors.length === 1) throw first;
-    if (errors.length > 1) throw new AggregateError(errors, "Many lazy values failed to close");
+    await closeValues(values, "Many lazy values failed to close");
   }
 
   return {

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Listing, SiteListVideo } from "aula-engine";
 import { playlistListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, showSync, type TestPage } from "../fixtures/page.ts";
+import { LOADED, openPage, showIntro, showSync, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
 import { AULA_URL } from "../../src/markup.ts";
 import type { Moment } from "../../src/player.ts";
@@ -15,13 +15,6 @@ afterEach(() => {
   open?.root.unmount();
   open = null;
 });
-
-/** The loaded video of intro (#1283): its timeline titles (the title card first) and the text
- * of each paragraph of each chapter, by chapter index. */
-const LOADED: LoadedText = {
-  titles: ["Intro", "A dot appears", "Two dots"],
-  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
-};
 
 /** The text of intro as Markdown, as the build makes it. */
 const MARKDOWN = "# Intro\n\n## 1. A dot appears\n\nA dot appears.\n\nIt moves.\n\n## 2. Two dots\n\nTwo dots.\n";
@@ -38,15 +31,7 @@ const ROOT_VIDEO: Listing = { ...playlistListing("Intro", [VIDEOS[0] ?? video("i
  * timeline and its paragraphs, as the build gives them). */
 async function article(): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
-  showSync(() => {
-    page.page.videos(COURSE);
-    page.page.pick("intro");
-    page.page.chapters(
-      LOADED.titles.map((title, at) => ({ title, start: at })),
-      LOADED.titles.length,
-    );
-    page.page.article(LOADED.paragraphs, MARKDOWN);
-  });
+  showIntro(page.page, COURSE, LOADED, MARKDOWN);
   return page;
 }
 
@@ -180,15 +165,7 @@ test("the side column order (#1393): the link up to the playlist, the title, the
 test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page", async () => {
   open = await openPage("", { intro: LOADED }, undefined, [], "en");
   const { router } = open;
-  showSync(() => {
-    open?.page.videos(ROOT_VIDEO);
-    open?.page.pick("intro");
-    open?.page.chapters(
-      LOADED.titles.map((title, at) => ({ title, start: at })),
-      LOADED.titles.length,
-    );
-    open?.page.article(LOADED.paragraphs, MARKDOWN);
-  });
+  showIntro(open.page, ROOT_VIDEO, LOADED, MARKDOWN);
   // A click on the Article segment; it resolves when React shows the new place.
   const segment = document.querySelector<HTMLElement>('.views a[href="/site/intro/article/"]');
   if (!segment) throw new Error("the page has no Article segment");

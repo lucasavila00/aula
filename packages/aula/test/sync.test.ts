@@ -26,23 +26,11 @@ import {
   videoText,
 } from "aula-engine";
 import { KIND, LAYER } from "./scene.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, theme } from "./test-inputs.ts";
 import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
-
-const theme: m.ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    noticeColor: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    noticeSize: 16,
-  },
-};
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
 function narrate(cues: readonly Cue[]) {

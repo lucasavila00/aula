@@ -5,23 +5,11 @@ import { expect, test } from "vitest";
 import { m, renderChapter, videoRun } from "../src/index.ts";
 import { traceScene } from "../src/chapter-run.ts";
 import { estimateNarration } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
-
-const theme: m.ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    noticeColor: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    noticeSize: 16,
-  },
-};
 
 /** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, and
  * returns the lines that it logs. */

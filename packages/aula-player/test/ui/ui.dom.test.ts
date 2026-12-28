@@ -8,51 +8,25 @@ import { pageShell, REACT } from "../fixtures/page.ts";
 import type { Offered } from "../../src/page-start.ts";
 import { markup } from "../../src/markup.ts";
 import { PlayerControls } from "../../src/pages/settings.tsx";
-import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
+import { readSettings, SETTINGS, type SettingStore } from "../../src/settings.ts";
 import { commit } from "../../src/pages/mount.tsx";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
-import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
+import { browserEdge, type FullscreenDocument } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, shownVoice, setting, TURN_MS, type UiEvent } from "../../src/ui/state.ts";
-import { MIX, spokenBy, started, voices } from "../fixtures/voices.ts";
+import { fakeOutside, MAEVE, memory, THEME } from "../fixtures/settings.ts";
+import { MIX, started, voices } from "../fixtures/voices.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
 const ENGLISH = uiStrings("en");
 const TURN_TEXT = ENGLISH.toast.turnDevice;
 
-/** A store in memory, as `localStorage`. */
-const memory = (): SettingStore & { entries: Map<string, string> } => {
-  const entries = new Map<string, string>();
-  return {
-    entries,
-    getItem: (key) => {
-      const value = entries.get(key);
-      return value == null ? null : value;
-    },
-    setItem: (key, value) => {
-      entries.set(key, value);
-    },
-    removeItem: (key) => {
-      entries.delete(key);
-    },
-  };
-};
-
-/** The fields of the theme of a video with the default captions. */
-const THEME: VideoTheme = {
-  captions: { on: true, size: "medium", colors: "white-on-dark" },
-};
-
-/** The voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "acme/maeve", voices: voices(spokenBy("en")) };
-
 /** What the app and the page give the UI, as plain fakes on the store `settings`. They record what
  * the UI asks: the calls of the voice, the output levels and the calls of the full screen API. They
  * keep the timers, for the test to end. */
 const fakeEdge = (settings: SettingStore) => {
-  const calls: string[] = [];
   const timers: { ms: number; run: () => void }[] = [];
   const levels: number[] = [];
   const screen: string[] = [];
@@ -64,22 +38,7 @@ const fakeEdge = (settings: SettingStore) => {
   const window: { current: LockWindow } = {
     current: { innerWidth: 360, innerHeight: 740, screen: { orientation: { type: "portrait-primary" } } },
   };
-  const outside: Outside = {
-    settings,
-    expect: (voice) => {
-      calls.push(`expect ${voice}`);
-    },
-    useVoice: (voice) => {
-      calls.push(`use ${voice}`);
-    },
-    useSpeed: (speed) => {
-      calls.push(`speed ${String(speed)}`);
-    },
-    useMix: (mix) => {
-      calls.push(`mix ${JSON.stringify(mix)}`);
-    },
-  };
-  return { outside, calls, timers, levels, screen, clock, player, window };
+  return { ...fakeOutside(settings), timers, levels, screen, clock, player, window };
 };
 type Fake = ReturnType<typeof fakeEdge>;
 

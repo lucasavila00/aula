@@ -7,6 +7,11 @@ import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 /** A failure (`Left`) or a value (`Right`): fp-ts's layout, narrowed by `_tag`. */
 export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A };
 
+/** True for a diagnostic of the engine. */
+export function isDiagnostic(value: unknown): value is Diagnostic {
+  return typeof value === "object" && value != null && "message" in value && "severity" in value;
+}
+
 /** The error of an operation that could not run: its diagnostics. */
 export class Problems extends Error {
   readonly diagnostics: Diagnostic[];
