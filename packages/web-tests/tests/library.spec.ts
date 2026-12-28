@@ -9,8 +9,8 @@ import { isSiteWeights } from "../hosts.ts";
 import { fixtureSiteList, pageDataIn } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
-// AulaLibrary, see sites.ts): the page of a playlist at `<site>/<playlist>/`, and the way
+// The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (see
+// sites.ts): the page of a playlist at `<site>/<playlist>/`, and the way
 // up from a video. A page of the list hides the player and builds
 // no video. landing.spec.ts checks the landing page, and routes.spec.ts the page of a
 // root playlist. Only a page that plays a video downloads the voice. A fake voice speaks silence

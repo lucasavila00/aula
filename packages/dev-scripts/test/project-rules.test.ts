@@ -2,8 +2,9 @@
 // from the theme of a kit.
 import { expect, test } from "vitest";
 
+import { aulaJson } from "../../aula-cli/test/aula-json.ts";
 import { said } from "../../aula-cli/test/program/run.ts";
-import { aulaJson, videoModule, writtenProject } from "../../aula-cli/test/program/written.ts";
+import { ONE, videoModule, writtenProject } from "../../aula-cli/test/program/written.ts";
 
 /** The theme of the method with the settings `rules`. */
 const methodTheme = (rules: string): string => `import { m } from "@beff/aula";
@@ -19,13 +20,8 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using files = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson({ one: "./one/index.ts", two: "./second/index.ts" }, {}),
       "theme.ts": methodTheme("{}"),
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import one from "./one/index.ts";
-import two from "./second/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
-`,
       "one/index.ts": noChapters("one", 'import { a } from "../helpers.ts";\nexport const b = a;'),
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),
       "shared/words.ts": 'import { b } from "../one/index.ts";\nexport const c = b;\n',
@@ -42,7 +38,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       "one/OldDrafts/maçã-verde.test.ts": "",
       "one/OldDrafts/WhatInterestIs.ts": "",
       // Another project.
-      "Other/aula.json": aulaJson({}),
+      "Other/aula.json": aulaJson(ONE, {}),
       "Other/Bad Name.ts": "",
     });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
@@ -50,11 +46,11 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
         1:1 warning[file-names]: the file name WhatInterestIs.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to what-interest-is.ts
       second/index.ts
-        4:16 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
-             fix: move the video module to two/index.ts
+        1:1 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
+            fix: move the video module to two/index.ts
       one/index.ts
         1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
         1:19 warning[project-import]: video one: the module one/index.ts imports helpers.ts, outside one/ and shared/
              fix: import only files of one/, shared/ and packages
       shared/words.ts
@@ -69,7 +65,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
     expect(said(await files.run(["check", "--video", "one"]))).toMatchInlineSnapshot(`
       "one/index.ts
         1:19 warning[project-layout]: the module helpers.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
         1:19 warning[project-import]: video one: the module one/index.ts imports helpers.ts, outside one/ and shared/
              fix: import only files of one/, shared/ and packages
       project: 1 video, 0 errors, 2 warnings, 0 open moves, 0 notes
@@ -120,7 +116,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using files = await writtenProject({
-      "aula.json": aulaJson({ theme: "./shared/a-kit/theme.ts" }),
+      "aula.json": aulaJson(ONE, { theme: "./shared/a-kit/theme.ts" }),
       "index.ts": noChapters("one", ""),
       "chartOne.svg": "",
       "old_chart.svg": "",

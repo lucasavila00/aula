@@ -5,13 +5,13 @@ import { SPANISH_PORT } from "../sites.ts";
 // The page of a video in Spanish, on the site of the Spanish fixture. A fake voice gives each speech at once,
 // so the model never runs.
 
-const SITE = `http://127.0.0.1:${SPANISH_PORT}/`;
+const PAGE = `http://127.0.0.1:${SPANISH_PORT}/language-es/`;
 
 // Spanish has the longest names of the views. The page uses the font of the system, and DejaVu Sans, a
 // common one on Linux, is wider than most.
 test("the views in Spanish fit on one line of the panel, with a wide font of the system too", async ({ page }) => {
   await fakeVoice(page, quietVoice, 0);
-  await page.goto(SITE);
+  await page.goto(PAGE);
   const views = page.getByRole("tablist", { name: "Vistas" });
   await expect(views.getByRole("tab")).toHaveText(["Video", "Artículo", "Diapositivas", "Markdown"]);
   for (const font of [null, "DejaVu Sans"]) {

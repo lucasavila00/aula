@@ -397,7 +397,7 @@
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
       "location": {
         "file": "bad-title/index.ts",
-        "line": 8,
+        "line": 7,
         "col": 10
       },
       "stack": [],
@@ -411,7 +411,7 @@
       "message": "pronounce: the reading of \"GB\" has no spoken words",
       "location": {
         "file": "bad-title/index.ts",
-        "line": 8,
+        "line": 7,
         "col": 10
       },
       "stack": [],

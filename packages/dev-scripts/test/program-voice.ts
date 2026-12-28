@@ -7,16 +7,17 @@ import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
 
+import { aulaJson } from "../../aula-cli/test/aula-json.ts";
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 
 const newCache = await cachesWith("en", "pt-BR", "es");
 
 /** The files of a project of one chapter in `language`, which says `texts`. */
 const project = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
-  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language }),
+  "aula.json": aulaJson({ video: "./index.ts" }, { language }),
   "theme.ts": "export default {};",
   "index.ts": `import { AulaVideo, say } from "@beff/aula";
-export default AulaVideo({ id: "video", music: false, title: say\`One\`, storyboard: "",
+export default AulaVideo({ music: false, title: say\`One\`, storyboard: "",
   thumbnail: () => import("./thumbnail.ts"), chapters: [() => import("./chapter.ts")] });`,
   "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail(() => m.Square());`,
@@ -61,7 +62,7 @@ export async function predictedWords(language: NarrationLanguage, texts: readonl
   const words = texts.map((text) => text.split(" "));
   await writeFiles(temp.at("project"), project(language, words.flat()));
   const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env: NO_PROGRAMS };
-  const { code, stdout, stderr } = await aula(["timeline", "--json"], options);
+  const { code, stdout, stderr } = await aula(["timeline", "--video", "video", "--json"], options);
   if (code !== 0) throw new Error(stderr);
   const { chapters }: { chapters: { items: { kind: string; seconds: number }[] }[] } = JSON.parse(stdout);
   const says = chapters.flatMap(({ items }) => items.filter(({ kind }) => kind === "say"));

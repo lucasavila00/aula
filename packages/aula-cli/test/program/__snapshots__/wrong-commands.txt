@@ -1,50 +1,51 @@
 $ aula check --project none
 error[no-aula-json]: no aula.json in none
-fix: create none/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaPlaylist(...).
+fix: create none/aula.json: {"language": "en", "theme": "./theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "module": "./first-video/index.ts"}]}]}
 exit 1
 
-$ aula check --project no-entry
-no-entry/aula.json
-  1 error[bad-entry]: no-entry/aula.json declares entry "./index.ts", but no-entry/index.ts does not exist
-    fix: create the entry module, or fix the entry field of aula.json
+$ aula check --project no-module
+no-module/aula.json
+  1:26 error[bad-module]: theme: no-module/theme.ts does not exist
+       fix: create the module, or correct the path
+  1:127 error[bad-module]: playlists[0].videos[0].module: no-module/index.ts does not exist
 exit 1
 
 $ aula check --project extra
 extra/aula.json
-  1 error[bad-aula-json]: unknown field `extra`
-    fix: write {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "language" is one of "en", "pt-BR", "es". The optional fields are "warningsAreErrors": true and "cloud": "https://videos.example.com"
+  1:184 error[bad-aula-json]: extra: unknown field `extra`, expected one of `language`, `theme`, `title`, `description`, `playlists`, `warningsAreErrors`, `cloud`
+        fix: write {"language": "en", "theme": "./theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "module": "./first-video/index.ts"}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" of a video
 exit 1
 
-$ aula check --project not-entry
-not-entry/index.ts
-  1 error[not-entry]: the default export of not-entry/index.ts is not an AulaVideo, an AulaPlaylist or an AulaLibrary, as not-entry/aula.json declares it as entry
-    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`
+$ aula check --project not-video
+not-video/index.ts
+  1 error[bad-module]: the default export of not-video/index.ts, the module of the video one, is not an AulaVideo
+    fix: write `export default AulaVideo({ title, music, thumbnail, chapters })`
 exit 1
 
-$ aula check --project no-default-entry
-no-default-entry/index.ts
-  1 error[not-entry]: no-default-entry/index.ts has no default export: no-default-entry/aula.json declares it as the entry
-    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`
+$ aula check --project no-default
+no-default/index.ts
+  1 error[bad-module]: the default export of no-default/index.ts, the module of the video one, is not an AulaVideo
+    fix: write `export default AulaVideo({ title, music, thumbnail, chapters })`
 exit 1
 
 $ aula check --project no-default-theme
 no-default-theme/theme.ts
-  1 error[bad-entry]: no-default-theme/theme.ts has no default export: no-default-theme/aula.json declares it as the theme
+  1 error[bad-module]: the theme no-default-theme/theme.ts has no default export
     fix: write `export default { ... }` with the fields of the theme, or `export default {}`
 exit 1
 
 $ aula check --project not-theme
 not-theme/theme.ts
-  1 error[bad-entry]: not-theme/aula.json declares theme "./theme.ts": the theme must be an object of groups
+  1 error[bad-module]: not-theme/theme.ts: the theme must be an object of groups
 exit 1
 
 $ aula check 1 --project <findings>
-error[wrong-argument]: aula check needs one video for its chapters: <findings>/index.ts is a playlist; give --video <id>
+error[wrong-argument]: aula check needs one video of <findings>/aula.json: give --video <id>
 fix: the ids of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
 $ aula check --video nobody --project <findings>
-error[wrong-argument]: aula check: <findings>/index.ts has no video nobody
+error[wrong-argument]: aula check: <findings>/aula.json has no video nobody
 fix: the ids of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
@@ -60,6 +61,7 @@ $ aula export out/a.mp4 --video first-video-draft --project <fixtures>
   15:5 error[show-open-move]: show: the move "three more unit squares grow beside it, into a square of side two" has no animation yet
   17:5 error[show-open-move]: show: the move "the area under the square changes from one to four" has no animation yet
 first-video-draft: 3 errors, 0 warnings, 3 open moves, 0 notes
+fixtures: 1 video, 3 errors, 0 warnings, 3 open moves, 0 notes
 next: fix the first error of each file, then run aula check --video first-video-draft
 export first-video-draft: stopped at check: fix the errors above
 exit 1

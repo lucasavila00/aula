@@ -99,7 +99,7 @@ const GLOBALS: &str = "AggregateError Array ArrayBuffer BigInt BigInt64Array Big
 #[test]
 fn an_isolate_has_only_the_functions_of_the_project() {
     let main = "export const serve = async (declared, host) => {
-            const names = (await host.project.load()).default;
+            const names = (await host.project.load()).default['index.ts'].default;
             const all = () => [Object.getOwnPropertyNames(host), Object.getOwnPropertyNames(host.project), names()]
                 .map((names) => names.sort().join(' '));
             const list = () => left(JSON.stringify(all()));

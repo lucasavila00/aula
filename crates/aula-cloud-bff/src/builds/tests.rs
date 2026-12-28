@@ -340,9 +340,9 @@ impl Install {
 
     /// Writes the link id `to` in the video of the project, in place of the link id `from`.
     fn links(&mut self, from: &str, to: &str) {
-        let video = self.fakes.files.get_mut("index.ts").unwrap();
-        assert!(video.contains(from), "{video}");
-        *video = video.replace(from, to);
+        let json = self.fakes.files.get_mut("aula.json").unwrap();
+        assert!(json.contains(from), "{json}");
+        *json = json.replace(from, to);
     }
 
     /// Commits the files of the project, pushes them and starts their build: the commit.
@@ -1707,8 +1707,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let (_, errors) = install.tool("errors", json!({ "run": again })).await;
     let error = &errors["structuredContent"]["errors"]["items"][0];
     let fix = error["fix"].as_str().unwrap();
-    let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
-    let of_copy = of_copy.strip_suffix("\",").unwrap().to_owned();
+    let of_copy = fix.strip_prefix("write in the video one of aula.json: \"linkId\": \"").unwrap();
+    let of_copy = of_copy.strip_suffix('"').unwrap().to_owned();
     assert_eq!((&error["video"], of_copy.len()), (&json!("one"), 22));
     let page = install.props(&format!("/acme/projects/copy/runs/{again}")).await;
     assert_eq!(page["run"]["errors"][0]["video"], "one");
@@ -1724,8 +1724,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     assert_eq!(install.props(&format!("/acme/v/{of_copy}")).await["address"], "copy");
 
     // The video has another id: the link stays.
-    let video = install.fakes.files.get_mut("index.ts").unwrap();
-    *video = video.replace("id: \"one\"", "id: \"two\"");
+    let json = install.fakes.files.get_mut("aula.json").unwrap();
+    *json = json.replace(r#""id":"one""#, r#""id":"two""#);
     let main = install.main().await;
     let second = drafts(&install, "finance", "second", Some(&main)).await;
     assert_eq!(install.props("/acme/projects/finance/drafts/second").await["newLinks"], json!([]));

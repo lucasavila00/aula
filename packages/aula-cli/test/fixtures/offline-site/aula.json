@@ -6,9 +6,7 @@
     {
       "id": "offline",
       "title": "Offline",
-      "videos": [
-        { "id": "offline-site", "module": "./index.ts" }
-      ]
+      "videos": [{ "id": "offline-site", "module": "./index.ts" }]
     }
   ]
 }

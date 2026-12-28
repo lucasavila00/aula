@@ -132,14 +132,20 @@ export default AulaChapter({
 });
 "#;
 
+/// The `aula.json` of a project with the videos `videos`.
+pub fn aula_json(cloud: Option<&str>, videos: serde_json::Value) -> String {
+    let playlists = json!([{ "id": "all", "title": "All", "videos": videos }]);
+    json!({ "theme": "./theme.ts", "language": "en", "title": "All", "playlists": playlists, "cloud": cloud })
+        .to_string()
+}
+
 /// A project of one video.
 pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
     let theme = r#"export default { narration: { narrator: "acme/zoey", prebuiltVoices: ["acme/zoey"] } };"#;
     [
         (
             "aula.json",
-            json!({ "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": cloud })
-                .to_string(),
+            aula_json(cloud, json!([{ "id": "one", "linkId": "b25lLW9uZS1vbmUtb25lLQ", "module": "./index.ts" }])),
         ),
         ("theme.ts", if cloud.is_some() { theme } else { "export default {};" }.to_owned()),
         (
@@ -162,8 +168,6 @@ pub fn video(head: &str) -> String {
 import {{ AulaVideo, say }} from \"@beff/aula\";
 export default AulaVideo({{
   thumbnail: () => import(\"./thumbnail.ts\"),
-  id: \"one\",
-  linkId: \"b25lLW9uZS1vbmUtb25lLQ\",
   music: false,
   title: say`The first video`,
   chapters: [() => import(\"./chapter.ts\")],

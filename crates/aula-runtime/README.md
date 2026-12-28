@@ -103,7 +103,7 @@ The other isolates of a run do not check: the run gives them the work on a lazy 
 
 A run opens one project, the folder with an `aula.json`, and all its isolates have it. `serve` gets what the `aula.json`
 declares. `load` imports the entry: a module that the native code writes, with
-the entry module and the theme module of `aula.json`.
+the modules of the videos of the command and of their themes.
 
 `tree:///<path>` is a module of the project, by its path from the root of its files. When an import asks for it, the
 native code finds its file, reads it from the files of the run, removes the types with [oxc](https://oxc.rs), and gives V8 the

@@ -16,12 +16,14 @@ import { test } from "../test.ts";
 // saved. The browser draws nothing, speaks nothing and mixes nothing. The video has music. Its title and its lexicon have readings in words,
 // which the build of the site read.
 
-/** Each file that the page downloads until the end of the video, but the saved files. A name has no hash, and the page
- * itself has the empty name. */
+/** The path of the page of the video. */
+const PAGE = "offline-site/";
+
+/** Each file that the page downloads until the end of the video, but the saved files. A name has no hash. */
 const DOWNLOADED: readonly string[] = [
   ...PREBUILT_PLAYER,
   ...FULL_PLAYER,
-  "",
+  PAGE,
   "aula-npm/assets/dialogs.js",
   "site.json",
 ];
@@ -66,7 +68,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
     });
     return true;
   });
-  await page.goto(server.url);
+  await page.goto(`${server.url}${PAGE}`);
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
   const length = () => seek.getAttribute("max").then(Number);
@@ -139,7 +141,7 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
             moved.push(`${String(entry.startTime)}: ${node.outerHTML.slice(0, 200)}`);
     }).observe({ type: "layout-shift", buffered: true });
   });
-  await page.goto(server.url, { waitUntil: "commit" });
+  await page.goto(`${server.url}${PAGE}`, { waitUntil: "commit" });
   const skeleton = page.locator("#splash");
   const picture = skeleton.locator(".splash-picture");
   await expect(picture).toBeVisible();
@@ -194,7 +196,7 @@ test("a script of a prebuilt page that does not load: the page says it, with a b
     response.end();
     return true;
   });
-  await page.goto(server.url);
+  await page.goto(`${server.url}${PAGE}`);
   await expect(page.getByRole("alert")).toHaveText("The app did not load.", { useInnerText: true });
   await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
   await expect(page.locator("#splash .splash-picture")).toBeHidden();
@@ -221,13 +223,13 @@ test("the first picture waits for no file of React, and the files before it keep
     asked.push(name);
     return false;
   });
-  await page.goto(server.url);
+  await page.goto(`${server.url}${PAGE}`);
   await expect(page.locator("#splash")).toHaveAttribute("data-state", "done", { timeout: 60_000 });
   await expect(page.locator("main .stage > canvas.frame")).toBeVisible();
   await expect.poll(() => held.length).toBe(later.length);
   const sizes = Object.fromEntries(
     [...new Set(asked)].map((name) => {
-      const file = join(PREBUILT_SITE, name === "" ? "index.html" : name);
+      const file = join(PREBUILT_SITE, name === PAGE ? `${name}index.html` : name);
       const [plain = ""] = withNoHash([name]);
       return [plain, gzipSync(readFileSync(file)).length] as const;
     }),

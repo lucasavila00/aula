@@ -39,6 +39,8 @@ impl Project {
     /// `load()`, `failed(loading)` and `shown(error)`: the message of the error of the run. The code reaches only the root,
     /// through `Seen` with `read`.
     fn check(&self, serve: &str, read: impl Fn(&Path) + Send + Sync + 'static) -> String {
+        let index = Path::new(self.folder).join("index.ts");
+        let index = index.strip_prefix(".").unwrap_or(&index).display();
         let mut modules = steps::modules(&format!(
             r#"
             provided["@beff/aula"] = {{ m: "the m of aula" }};
@@ -48,7 +50,7 @@ impl Project {
             }};
             const failed = (loading) => loading.then(() => "it loads", shown);
             export const serve = (declared, host) => {{
-                const load = async () => (await host.project.load()).default;
+                const load = async () => (await host.project.load()).default["{index}"].default;
                 {serve}
             }};"#
         ));
@@ -75,7 +77,7 @@ impl Project {
         self.check(&format!("return steps([], null, {{ list: async () => {list} }});"), |_| ())
     }
 
-    /// The error of the load of the entry: its place, its code and its message.
+    /// The error of the load of the video: its place, its code and its message.
     fn error(&self) -> String {
         self.run("return await failed(load())")
     }
@@ -250,7 +252,7 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
     }
 }
 
-/// A project whose entry is `index`, with the package `kit`: its `package.json` and its files.
+/// A project whose video has the module `index`, with the package `kit`: its `package.json` and its files.
 fn with_kit(index: &str, manifest: &str, files: &[(&str, &str)]) -> Project {
     let kit = |path: &str| format!("node_modules/kit/{path}");
     let files: Vec<_> = files.iter().map(|(path, text)| (kit(path), *text)).collect();

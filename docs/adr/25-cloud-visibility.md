@@ -32,7 +32,7 @@ A person with no sign-in gets only the home page, what a public project opens, a
 | **Public, listed** | Anyone. The home page and the pages of the project list the published videos. |
 
 - Only an [admin](65-two-access-levels.md) changes it, in the web app. No MCP tool does.
-- A published video has the same link for each visibility and each person: `<app>/<org>/v/<link id>` ([ADR 66](66-the-link-of-a-video-is-in-its-code.md)).
+- A published video has the same link for each visibility and each person: `<app>/<org>/v/<link id>` ([ADR 66](66-the-link-of-a-video-is-in-aula-json.md)).
 - In an organization, a link id opens one video of the published version, and nothing else. In an unlisted project, its page names no project and no other video.
 - A search engine can find only the pages of a listed project, and the home page when it lists one.
 - A change works at the next request.

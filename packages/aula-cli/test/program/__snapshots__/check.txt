@@ -80,8 +80,8 @@ bad-font/index.ts
        fix: give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]
 bad-font: 1 error, 0 warnings, 0 open moves, 0 notes
 bad-title/index.ts
-  8:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
-  8:10 error[pronounce-empty]: pronounce: the reading of "GB" has no spoken words
+  7:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
+  7:10 error[pronounce-empty]: pronounce: the reading of "GB" has no spoken words
 bad-title: 2 errors, 0 warnings, 0 open moves, 0 notes
 bad-lexicon/index.ts
   3:16 error[lexicon-key]: lexicon: the key "two words" is not one word

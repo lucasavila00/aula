@@ -4,7 +4,7 @@
   "title": "Um vídeo em português",
   "playlists": [
     {
-      "id": "language-pt-br",
+      "id": "portuguese",
       "title": "Português do Brasil",
       "videos": [{ "id": "language-pt-br", "linkId": "BBgLZ59fyTmykR6d60QZzQ", "module": "./language-pt-br/index.ts" }]
     }

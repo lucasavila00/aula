@@ -12,6 +12,7 @@ import { onTestFinished } from "vitest";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 
 import { copiedFixture } from "../copied-fixture.ts";
+import { aulaJson, LINK_ID } from "../aula-json.ts";
 import { AULA } from "../program.ts";
 
 export const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -45,16 +46,21 @@ export async function temporaryIn(parent: string) {
   };
 }
 
+/** The id of the one video of `projectIn`, and of that of `short`. */
+export const GOOD = "two-columns";
+export const SHORT = "one-frame-streak";
+
+/** The `aula.json` of the project of `projectIn` whose video is `id`, with `fields`. */
+export const fixtureJson = (id: string, fields: Readonly<Record<string, unknown>>): string =>
+  aulaJson({ [id]: { module: "./index.ts", linkId: LINK_ID } }, fields);
+
 /** Makes a project of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
  * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
  * early. */
 export async function projectIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
-  const fixture = kind === "short" ? "one-frame-streak" : "two-columns";
+  const fixture = kind === "short" ? SHORT : GOOD;
   await copiedFixture(fixture, folder, path.join(folder, "shared/example-kit"));
-  await fs.writeFile(
-    path.join(folder, "aula.json"),
-    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
-  );
+  await fs.writeFile(path.join(folder, "aula.json"), fixtureJson(fixture, {}));
   await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
   if (kind === "good" || kind === "short") return folder;
   const chapter = path.join(folder, "a-bank-in-two-columns.ts");

@@ -3,7 +3,7 @@
 // - `dist/index.d.ts` exports each name that `src/index.ts` exports, and documents each name (of the index and of
 //   `m`) that `src/index.ts` documents. The build adds the other types of the modules.
 // - No comment of a declaration of @beff/aula has an issue number or names a private package.
-// - `tsc` makes the declarations of fixtures/kit-logo (a `AulaPlaylist` index, a kit that imports
+// - `tsc` makes the declarations of fixtures/kit-logo (a video, a kit that imports
 //   `type FontFile`) and of example-kit, with `@beff/aula` and `@beff/aula-method` from the
 //   tarballs, not the sources (the theme of the fixtures is from `@beff/aula-method`). A declaration
 //   names the types of @beff/aula, so this fails when a kit uses a type that is not an export (#3535).

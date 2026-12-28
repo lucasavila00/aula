@@ -4,8 +4,9 @@ import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
+import { aulaJson } from "../aula-json.ts";
 import { aula, NO_PROGRAMS, said } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, videoModule, writtenProject } from "./written.ts";
+import { inFolders, ONE, CHAPTER, NO_THEME, videoModule, writtenProject } from "./written.ts";
 
 const chapter = (head: string, object: string): string => `${head}
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
@@ -34,13 +35,8 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
-      "theme.ts": NO_THEME,
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import one from "./one/index.ts";
-export { default as two } from "../two/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [one] });
-`,
+      "aula.json": aulaJson(inFolders(["one"]), {}),
+      "theme.ts": 'export { two } from "../two/index.ts";\nexport default {};\n',
       "one/index.ts": VIDEO.replace("./chapter.ts", "../../../three/chapter.ts"),
       "one/thumbnail.ts": `import photo from "../../pictures/photo.svg";
 import { AulaThumbnail, m } from "@beff/aula";
@@ -56,8 +52,8 @@ export default AulaThumbnail(() => m.Image(photo));
     });
     const checked = said(await written.run(["check"]));
     expect(checked).toMatchInlineSnapshot(`
-      "index.ts
-        3:32 error[import-outside]: "../two/index.ts" goes out of the folder of aula.json
+      "theme.ts
+        1:21 error[import-outside]: "../two/index.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
       exit 1
       "
@@ -76,6 +72,8 @@ export default AulaThumbnail(() => m.Image(photo));
     // An import for the types only: the bundler does not see it. TypeScript does not get the file: with its type,
     // `size` has an error.
     await written.write({
+      "aula.json": aulaJson(ONE, {}),
+      "theme.ts": NO_THEME,
       "index.ts": `import type { Size } from "../sizes.ts";
 export const size: Size = 1;
 export const other: import("../../gone.ts").Other = 1;
@@ -112,19 +110,19 @@ export const used = photo;
       "
     `);
 
-    await written.write({ "index.ts": VIDEO, "aula.json": aulaJson({ entry: "../two/index.ts" }) });
+    await written.write({ "index.ts": VIDEO, "aula.json": aulaJson({ one: "../two/index.ts" }, {}) });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
-        1 error[bad-entry]: aula.json declares entry "../two/index.ts", which is not in the folder of aula.json
-          fix: move the entry module into the folder of aula.json
+        1:127 error[bad-module]: playlists[0].videos[0].module: "../two/index.ts" is not in the folder of aula.json
+              fix: move the module into the folder of aula.json
       exit 1
       "
     `);
-    await written.write({ "aula.json": aulaJson({ theme: "../theme.ts" }), "../theme.ts": NO_THEME });
+    await written.write({ "aula.json": aulaJson(ONE, { theme: "../theme.ts" }), "../theme.ts": NO_THEME });
     expect(said(await written.run(["build", written.out]))).toMatchInlineSnapshot(`
       "aula.json
-        1 error[bad-entry]: aula.json declares theme "../theme.ts", which is not in the folder of aula.json
-          fix: move the theme module into the folder of aula.json
+        1:26 error[bad-module]: theme: "../theme.ts" is not in the folder of aula.json
+             fix: move the module into the folder of aula.json
       exit 1
       "
     `);
@@ -136,13 +134,9 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson(inFolders(["one", "two"]), {}),
       "theme.ts": 'export { method as default } from "@beff/aula-method";\n',
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import one from "some-videos/one";
-import two from "./two/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
-`,
+      "one/index.ts": 'export { default } from "some-videos/one";\n',
       "two/index.ts": videoModule("two", { head: "", fields: "", chapters: '() => import("./chapter.ts")' }),
       "two/chapter.ts": chapter('import { size } from "../shared/size.ts";', "m.Square({ sideLength: size })"),
       "shared/names.ts": "",
@@ -179,16 +173,11 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenProject({
-      "aula.json": aulaJson({}),
+      "aula.json": aulaJson({ one: "./one/index.ts", two: "./second/index.ts" }, {}),
       "theme.ts": `import { fileNames, projectImport, projectLayout } from "@beff/aula-method";
 export default {
   rules: { "file-names": fileNames, "project-import": projectImport, "project-layout": projectLayout },
 };
-`,
-      "index.ts": `import { AulaPlaylist } from "@beff/aula";
-import one from "./one/index.ts";
-import two from "./second/index.ts";
-export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 `,
       "one/index.ts": VIDEO,
       "one/chapter.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLength: size })").replace(
@@ -220,13 +209,13 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       second/index.ts
         1:22 warning[project-import]: video two: the module second/index.ts imports one/sizeOfOne.ts, outside second/ and shared/
              fix: import only files of second/, shared/ and packages
-        4:16 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
-             fix: move the video module to two/index.ts
+        1:1 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
+            fix: move the video module to two/index.ts
       shared/size.ts
         1:22 warning[project-import]: the shared module shared/size.ts imports loose.ts, which is not in shared/ or a package
              fix: import only files of shared/ and packages from shared/
         1:22 warning[project-layout]: the module loose.ts is not in a video folder or shared/
-             fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+             fix: move it into shared/ or the folder of a video, or make it a theme of aula.json
       second/more/chapter.ts
         2:16 warning[project-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
              fix: move the chapter module into second/
@@ -252,7 +241,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
     // With `--video`, the rules read each module that the video loads, also that of another video.
     await written.write({
       "second/index.ts": videoModule("two", {
-        head: 'import one from "../one/index.ts";\nexport const other = one.id;',
+        head: 'import one from "../one/index.ts";\nexport const other = one.music;',
         fields: "",
         chapters: '() => import("./more/chapter.ts")',
       }),
@@ -264,8 +253,8 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       second/index.ts
         1:17 warning[project-import]: video two: the module second/index.ts imports one/index.ts, outside second/ and shared/
              fix: import only files of second/, shared/ and packages
-        4:16 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
-             fix: move the video module to two/index.ts
+        1:1 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
+            fix: move the video module to two/index.ts
       second/more/chapter.ts
         2:16 warning[project-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
              fix: move the chapter module into second/

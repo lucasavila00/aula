@@ -77,7 +77,6 @@ const videoWith = (theme: unknown): unknown =>
   Reflect.apply(AulaVideo, undefined, [
     {
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "v",
       title: say`V`,
       music: false,
       chapters: [],

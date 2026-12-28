@@ -4,8 +4,8 @@ import * as fs from "node:fs/promises";
 import { expect, test } from "vitest";
 
 import { speechWav } from "../fixtures/speech-wav.ts";
-import { buildCloud, type Cloud, LINKED, onlyVideo, startCloud } from "./cloud.ts";
-import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
+import { buildCloud, type Cloud, onlyVideo, startCloud } from "./cloud.ts";
+import { NO_THEME, ONE_CHAPTER, oneVideo, writtenProject } from "./written.ts";
 
 const AULA = 'import { AulaChapter, embed, paragraph, say } from "@beff/aula";\n';
 
@@ -30,9 +30,8 @@ async function fingerprint(cloud: Cloud, project: { cwd: string; out: string }):
 
 test("two clips change places: the fingerprint changes", { tags: ["program"], timeout: 30_000 }, async () => {
   await using made = await writtenProject({
-    "aula.json": aulaJson({}),
+    ...oneVideo(ONE_CHAPTER, {}),
     "theme.ts": NO_THEME,
-    "index.ts": videoModule("one", { ...ONE_CHAPTER, fields: LINKED }),
     "chapter.ts": `${AULA}import first from "./a.wav";
 import second from "./b.wav";
 export default ${chapterWith("first", "second")};

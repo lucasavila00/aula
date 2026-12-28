@@ -106,7 +106,7 @@ Three rules of the method read the project, and not one video:
 - `project-layout` checks the place of each module. Refer to [Project layout](cli.md#project-layout).
 - `project-import` checks what each module imports.
 
-`aula check` runs them one time for the project. With `--video <id>`, they check only the files that the entry, the theme and that video load. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
+`aula check` runs them one time for the project. With `--video <id>`, they check only the files that the themes and that video load. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
 
 A kit sets the rules in its theme. Each project that uses this theme gets them:
 
@@ -173,11 +173,10 @@ export const noJpeg: Rule<NoOptions> = {
 
 | Field of `ProjectFacts` | Meaning |
 | --- | --- |
-| `singleVideo` | True when the entry is one video, and not a playlist or a library. |
-| `entry`, `theme` | The path of the entry module and of the theme module. |
+| `themes` | The path of each theme module: that of the project, then those of its playlists. |
 | `files` | Each file, a `ProjectFile`: `{ path, place }`. With `--video <id>`, only the files of `modules`. |
-| `modules` | Each module that the entry, the theme or a video loads, a `ProjectModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
-| `videos` | Each video, a `ProjectVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
+| `modules` | Each module that a theme or a video loads, a `ProjectModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
+| `videos` | Each video, a `ProjectVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`: the place of `module` is its first line, and that of a chapter is its `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
 | `imports` | Each `import` statement between two modules of the project, a `ProjectImport`: `{ from, to, place }`. An `import()` is not here. |
 
 Each path starts at the folder of `aula.json`. A module of a package, or out of this folder, is in none of these fields.
@@ -194,23 +193,18 @@ The theme of a video is these parts, in order. For each field, the nearest part 
 
 1. `m.theme`.
 2. The theme module of the project's `aula.json`.
-3. The `theme` of the library.
-4. The `theme` of the playlist.
-5. The `theme` of the video.
+3. The theme module of the playlist, when it has one in `aula.json`.
+4. The `theme` of the video.
 
 Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
 
-- The theme module lays `method`, the kit and the values of the project over each other with `m.mergeTheme`. A playlist and a video give a plain part, and aula lays it over.
+- The theme module lays `method`, the kit and the values of the project over each other with `m.mergeTheme`. A theme module of a playlist and the `theme` of a video give only what they change, and aula lays it over.
 - An unknown field or a wrong value is an error at the call.
 - Give one meaning to each colour in all videos. Write the meanings in the doc comment of the palette.
 
 ### The theme of the project and the two contracts
 
-The project theme is the default export of the theme module that `aula.json` names:
-
-```json
-{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }
-```
+The project theme is the default export of the module that `theme` of `aula.json` names:
 
 ```ts
 // theme.ts
@@ -221,7 +215,7 @@ import { theme } from "./shared/my-kit/index.ts";
 export default m.mergeTheme(method, theme, { music: { track: "major-125" } });
 ```
 
-- `theme` is the relative path of a module, and its default export is the theme part. A module that is not there, or that has no default export, is `bad-entry`.
+- The default export is the theme part. A module that is not there, or that has no default export, is `bad-module`.
 - `m.theme` has the look, and is fixed: a release does not change its style. `export default {}` uses only the core.
 - `method` has the rules, and can change them in a release.
 
