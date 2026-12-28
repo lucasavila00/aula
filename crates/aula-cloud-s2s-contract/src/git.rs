@@ -1,5 +1,7 @@
 //! What git has: the values of the answers.
 
+use std::fmt::Display;
+
 use aula_cloud_contract::{CodeEntryKind, CommitId, Squashed};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -92,4 +94,13 @@ pub fn text_of(bytes: &[u8]) -> Option<String> {
     let controls = start.iter().filter(|byte| matches!(byte, 1..=6 | 15..=31)).count();
     let binary = start.contains(&0) || controls * 10 > start.len() * 3;
     (!binary).then(|| String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// Why nobody can publish a draft whose history does not have the newest version of the project, `version`. The page of the
+/// draft and the refusal of a publish say it.
+#[must_use]
+pub fn not_in_draft(version: impl Display) -> String {
+    format!(
+        "version {version} is not in this draft: ask your agent to update the draft, then review its changes again"
+    )
 }

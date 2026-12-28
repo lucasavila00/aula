@@ -103,7 +103,7 @@ The message has no `git fetch` and no `git rebase` when the new commits have a m
 
 ## A publish
 
-A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. If `main` moved, merge it into the draft, push and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
+A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. A draft that does not have the newest version is refused, and its page says so before: merge `main` into the draft, push and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
 
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 

@@ -33,6 +33,7 @@ import {
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextParagraph, openWriting, VideoPage } from "../happy-path/video-page.tsx";
 import { done, PageStory, storyCapabilities } from "./inertia.tsx";
+import { chooseInMenu } from "./more-menu.ts";
 import { paintPlayer } from "./paint-player.ts";
 
 const meta = {
@@ -105,10 +106,7 @@ export const OldRevisionWaiting = withVideo(videoOfOldRevision(null));
 export const OldRevisionFailed = withVideo(videoOfOldRevision("failed"));
 /** The dialog that closes an issue with an answer. */
 export const CloseIssueOpen = withVideo(video, {
-  play: async ({ canvasElement }) => {
-    const [button] = within(canvasElement).getAllByRole("button", { name: "Close" });
-    if (button != null) await userEvent.click(button);
-  },
+  play: ({ canvasElement }) => chooseInMenu(canvasElement, /^More about the issue of /, "Close"),
 });
 /** The dialog **New issue** with a paragraph of many lines. */
 export const NewIssueLongParagraph = withVideo(video, {

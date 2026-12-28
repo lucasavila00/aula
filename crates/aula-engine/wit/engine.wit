@@ -1293,7 +1293,7 @@ interface engine {
     /// takes no description of an animation and keeps each step of each shape (only the tests that
     /// compare the frames against it use it).
     render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, oracle: bool) -> result<chapter-handle, diagnostic>;
-    /// A Manim construct on frames of colour `background`: no narration, no card. `play` and
+    /// A Manim construct on frames of colour `background`: the only chapter of a video, with an empty narration and no card. `play` and
     /// `wait` run from t = 0 at 60 frames a second.
     scene: static func(background: color) -> result<chapter-handle, diagnostic>;
     /// The construct of `scene`, for the leaves of each frame (`trace`): it records no scene.
@@ -1355,19 +1355,15 @@ interface engine {
     /// The zoomed display (Manim `ZoomedScene.zoomed_display`), with its border as its first
     /// child. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
     zoomed-display: func() -> result<mobject-handle, diagnostic>;
-    /// Pads to the chapter end and runs the final checks.
-    finish: func() -> result<_, diagnostic>;
+    /// Ends the chapter: pads to its end, runs the final checks and measures the scene. It takes the
+    /// chapter out of this handle, which is then empty.
+    finish: func() -> result<finished-chapter, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)
     /// and frees the content of each object that the run made (the objects made since the last
-    /// `close`). The host calls it when it has read what it needs, also after an error. A later
-    /// use of an object of the run is an error of the host.
+    /// `close`). The host calls it when it has read what it needs and dropped the
+    /// `finished-chapter`, also after an error. A later use of an object of the run is an error of
+    /// the host.
     close: func();
-    /// What the chapter writes.
-    text: func() -> chapter-text;
-    /// Text problems that did not stop the chapter.
-    problems: func() -> list<diagnostic>;
-    /// The engine errors that did not stop the chapter, after `finish` (`slide-empty`).
-    report: func() -> list<diagnostic>;
     /// The facts of the stage now (order pass, after a `play` or a `fade-all`). `near` and
     /// `text-pairs` query them until the next call.
     stage: func() -> stage-facts;
@@ -1378,14 +1374,25 @@ interface engine {
     /// Each pair of texts (i, j), i < j, of the last `stage` with two lines nearer than `gap`,
     /// one time, in order.
     text-pairs: func(gap: f64) -> list<tuple<u32, u32>>;
-    /// Each move on the narrator's clock, in order (render pass, after `finish`).
+    /// The chapter number (0 is the title card) and the number of chapters with the title card.
+    position: func() -> tuple<u32, u32>;
+  }
+
+  /// A chapter that ended (`chapter-handle.finish`): only it has the results of the run.
+  resource finished-chapter {
+    /// What the chapter writes.
+    text: func() -> chapter-text;
+    /// The problems that did not stop the chapter: those of its text, `slide-empty`, and `limit-scene` when
+    /// its scene is over the limit.
+    problems: func() -> list<diagnostic>;
+    /// Each move on the narrator's clock, in order (render pass).
     timed-moves: func() -> list<timed-move>;
-    /// Each paragraph on the narrator's clock, in order (render pass, after `finish`).
+    /// Each paragraph on the narrator's clock, in order (render pass).
     timed-paragraphs: func() -> list<timed-paragraph>;
-    /// The timeline of the chapter (render pass, after `finish`).
+    /// The timeline of the chapter (render pass).
     timeline: func() -> drawn-timeline;
-    /// The pace of the chapter on the narrator's clock (render pass, after `finish`): none for
-    /// the title card and for a narration that the narrator did not count (an estimate).
+    /// The pace of the chapter on the narrator's clock (render pass): none for the title card and
+    /// for a narration that the narrator did not count (an estimate).
     pace: func() -> option<pace>;
     /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
     /// sampler reads in place, in the web app and in the renderer, and the files of its pictures.
@@ -1393,18 +1400,16 @@ interface engine {
     /// The size of the scene of the render pass after gzip, by the lines of the chapter.
     scene-weight: func() -> scene-weight;
     /// The leaves of each frame (JSON text): one list per frame, in family order, of
-    /// points, fill, stroke and whether the path is closed. Empty unless this chapter
+    /// points, fill, stroke and whether the path is closed. Empty unless the chapter
     /// came from `traced`.
     trace: func() -> string;
-    /// The chapter number (0 is the title card) and the number of chapters with the title card.
-    position: func() -> tuple<u32, u32>;
   }
 
   /// The bytes of a scene, and the files of its pictures: the scene has only their names.
   record scene-file { bytes: list<u8>, pictures: list<scene-picture> }
-  /// The size of a scene: its `bytes` after gzip, what each line of the chapter puts in it (the
-  /// largest first), and the error `limit-scene` when it is over the limit.
-  record scene-weight { bytes: u32, lines: list<line-weight>, over: option<diagnostic> }
+  /// The size of a scene: its `bytes` after gzip, and what each line of the chapter puts in it (the
+  /// largest first).
+  record scene-weight { bytes: u32, lines: list<line-weight> }
   /// What the objects that one line of the chapter shows put in the scene: the line of the call
   /// that first showed them (`place`), their `bytes` after gzip, what takes the most of these
   /// bytes (`cause`) and the `fix` of it.

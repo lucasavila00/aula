@@ -47,6 +47,8 @@ import {
   branchChangesWholeAndRemoved,
   branchNoChange,
   branchNewLink,
+  branchOutOfDate,
+  branchOutOfDateBuilding,
   branchPublishRefused,
   designCodeMode,
   designMain,
@@ -54,6 +56,7 @@ import {
 } from "./fixtures.ts";
 import { draft, draftInReview, draftNoComment, draftTenIssues, published } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
+import { chooseInMenu, openMenu, WIDE } from "./more-menu.ts";
 import { realDraftPassed, realDraftPublished } from "./real.ts";
 
 const meta = {
@@ -112,6 +115,9 @@ export const InfoOpen: Story = {
 export const Closed: Story = { args: branchClosed };
 export const Empty: Story = { args: branchEmptyWriter, play: showVideos };
 export const LongNames: Story = { args: branchLongNames, play: showVideos };
+/** Another draft was published: this one does not have the newest version. */
+export const OutOfDate: Story = { args: branchOutOfDate };
+export const OutOfDateBuilding: Story = { args: branchOutOfDateBuilding };
 /** Publish changes the link of a video. */
 export const NewLink: Story = { args: branchNewLink };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
@@ -134,13 +140,14 @@ const showClosed: NonNullable<Story["play"]> = async (context) => {
   await showComments(context);
   await context.userEvent.click(context.canvas.getByRole("button", { name: /^Show \d+ closed$/ }));
 };
-/** Shows the tab Comments, with `show`, and presses the first button `name` there. */
-const pressInComments =
-  (show: NonNullable<Story["play"]>, name: string): NonNullable<Story["play"]> =>
+/** The "…" button of a comment. */
+const OF_COMMENT = /^More about the comment of /;
+/** Shows the tab Comments, with `show`, and presses `item` in the first menu of a comment there. */
+const chooseInComments =
+  (show: NonNullable<Story["play"]>, item: string): NonNullable<Story["play"]> =>
   async (context) => {
     await show(context);
-    const [button] = context.canvas.getAllByRole("button", { name });
-    if (button != null) await context.userEvent.click(button);
+    await chooseInMenu(context.canvasElement, OF_COMMENT, item);
   };
 /** Two open comments on the draft, which stop the publish. */
 export const Comments: Story = { args: draftInReview, play: showComments };
@@ -160,12 +167,36 @@ export const NoIssue: Story = { args: draftNoComment, play: showTab(/^Issues/) }
 export const CommentsOfPublished: Story = { args: published, play: showComments };
 export const CommentsOfPublishedWithClosed: Story = { args: published, play: showClosed };
 export const NoComment: Story = { args: draftNoComment, play: showComments };
+/** The menu of an open comment. */
+export const CommentMenuOpen: Story = {
+  args: draftInReview,
+  play: async (context) => {
+    await showComments(context);
+    await openMenu(context.canvasElement, OF_COMMENT);
+  },
+};
+export const CommentMenuOpenWide: Story = { ...CommentMenuOpen, globals: WIDE };
+/** The menu of a closed comment. Each comment on this draft is closed. */
+export const ClosedCommentMenuOpen: Story = {
+  args: draft,
+  play: async (context) => {
+    await showClosed(context);
+    await openMenu(context.canvasElement, OF_COMMENT);
+  },
+};
+export const ClosedCommentMenuOpenWide: Story = { ...ClosedCommentMenuOpen, globals: WIDE };
 /** The prompt about a comment on the draft. */
-export const AskAgentOpen: Story = { args: draftInReview, play: pressInComments(showComments, "Ask agent") };
-export const NewCommentOpen: Story = { args: draftNoComment, play: pressInComments(showComments, "New comment") };
-export const AnswerOpen: Story = { args: draftInReview, play: pressInComments(showComments, "Answer") };
-export const CloseCommentOpen: Story = { args: draftInReview, play: pressInComments(showComments, "Close") };
-export const OpenAgainOpen: Story = { args: draftInReview, play: pressInComments(showClosed, "Open again") };
+export const AskAgentOpen: Story = { args: draftInReview, play: chooseInComments(showComments, "Ask agent") };
+export const NewCommentOpen: Story = {
+  args: draftNoComment,
+  play: async (context) => {
+    await showComments(context);
+    await context.userEvent.click(context.canvas.getByRole("button", { name: "New comment" }));
+  },
+};
+export const AnswerOpen: Story = { args: draftInReview, play: chooseInComments(showComments, "Answer") };
+export const CloseCommentOpen: Story = { args: draftInReview, play: chooseInComments(showComments, "Close") };
+export const OpenAgainOpen: Story = { args: draft, play: chooseInComments(showClosed, "Open again") };
 /** Two open comments stop the publish. */
 export const PublishStopped: Story = { args: draftInReview };
 export const NoChange: Story = { args: branchNoChange };

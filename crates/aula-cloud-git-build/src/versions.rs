@@ -35,7 +35,8 @@ impl GitBuild {
             return Ok(Err("the project has no such draft".to_owned()));
         };
         let open = open_threads(&mut *change, &project, &draft).await?;
-        if let Some(why) = not_publishable(&row, ShownBuild::of(&builds), open) {
+        // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
+        if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), open) {
             return Ok(Err(why));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;

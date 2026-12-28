@@ -157,6 +157,10 @@ const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `L
 /** The button of the page of a draft: it names the revision. */
 const PUBLISH = /^Publish revision \d+$/;
 
+/** The "…" buttons of the issues and of the comments. */
+const MORE_ABOUT_ISSUE = /^More about the issue of /;
+const MORE_ABOUT_COMMENT = /^More about the comment of /;
+
 /** Publishes a draft as the button **Publish** of its page does, with the session cookie `session`.
  * Gives why the page refused it, or null. */
 async function publishAs(
@@ -2750,7 +2754,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(text).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(written).toHaveCount(0);
-    await issues.getByRole("button", { name: "Close", exact: true }).click();
+    await issues.getByRole("button", { name: MORE_ABOUT_ISSUE }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     const dialog = page.getByRole("dialog", { name: "Close this issue" });
     const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
     const close = dialog.getByRole("button", { name: "Close issue" });
@@ -2766,7 +2771,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).toContainText("The next chapter says it.");
     await expect(issues.getByRole("button", { name: /^Go to / })).toHaveCount(1);
-    await expect(issues.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+    await expect(issues.getByRole("button", { name: MORE_ABOUT_ISSUE })).toHaveCount(0);
     await issues.getByRole("button", { name: "Hide closed", exact: true }).click();
     await expect(issues).not.toContainText("Say what equity is.");
     // The video does not load again.
@@ -2779,7 +2784,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
        FROM issues, k WHERE text = 'Say what equity is.'`);
     await page.reload();
     // They are on one paragraph, so the list has it one time.
-    const rows = issues.getByRole("button", { name: "Close", exact: true });
+    const rows = issues.getByRole("button", { name: MORE_ABOUT_ISSUE });
     const go = issues.getByRole("button", { name: /^Go to / });
     await expect(go).toHaveCount(1);
     await expect(rows).toHaveCount(20);
@@ -3320,7 +3325,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The text next to Publish opens the tab.
     await page.getByRole("tab", { name: "Changes", exact: true }).click();
     await page.getByRole("button", { name: "1 open comment", exact: true }).click();
-    await comments.getByRole("button", { name: "Close", exact: true }).click();
+    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     const dialog = page.getByRole("dialog", { name: "Close this comment" });
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
     await dialog.getByRole("button", { name: "Close comment" }).click();
@@ -3331,7 +3337,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments.getByText("Is the title right?")).toHaveCount(0);
     await closed.click();
     await expect(comments).toContainText("Yes, Bob asked for it.");
-    await expect(comments.getByRole("button", { name: "Open again" })).toBeVisible();
+    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Open again"]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem")).toHaveCount(0);
     await expect(publish).toBeEnabled();
     // The comment button on the video of the draft writes on the draft too. The page stays on the video, and shows
     // the comment below it.
@@ -3362,7 +3371,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(publish).toBeDisabled();
     await page.getByRole("button", { name: "1 open comment", exact: true }).click();
     await expect(comments).toContainText("Say what a loan is.");
-    await comments.getByRole("button", { name: "Close", exact: true }).click();
+    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");
     await dialog.getByRole("button", { name: "Close comment" }).click();
     await expect(dialog).toHaveCount(0);
@@ -3393,15 +3403,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByLabel("Title of the version")).toHaveCount(0);
       // The reviewed base is version 1. Version 2 has since shipped.
-      const moved =
-        "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
-      await page.getByRole("button", { name: PUBLISH }).click();
-      await expect(page.getByText(moved, { exact: false })).toBeVisible();
-      expect(main()).toBe(previous);
+      const moved = "version 2 is not in this draft: ask your agent to update the draft, then review its changes again";
+      await expect(page.getByText(moved)).toBeVisible();
+      await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
       // Giving the new main as the base cannot bypass the check of the reviewed pair.
       expect(
         await publishAs(session, { address: "finance", branch: "bob/columns", commit: original, base: previous }),
       ).toContain(moved);
+      expect(main()).toBe(previous);
       // The first squash and the draft have separate roots. Keep Bob's title on conflict.
       gitOk(work, "switch", "bob/columns");
       gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
@@ -3555,8 +3564,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       commit: commits["carol/columns"] ?? "",
       base: gitOk(work, "rev-parse", `${merge}~2`),
     });
-    expect(refused).toContain(
-      "another draft was published after this one started: ask your agent to update this draft, then review its changes again",
+    expect(refused).toMatch(
+      /version \d+ is not in this draft: ask your agent to update the draft, then review its changes again/,
     );
     expect(main()).toBe(merge);
   });

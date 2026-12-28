@@ -2,8 +2,7 @@
 // sentence it changes or removes. The page of the draft has them in a tab. The page of a video of the draft has them
 // below the comments on the draft, with all the open issues on that video.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Empty, LayerCard } from "@cloudflare/kumo";
-import { CheckIcon } from "@phosphor-icons/react";
+import { Badge, Button, DropdownMenu, Empty, LayerCard } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -11,10 +10,11 @@ import { Watch } from "./changes.tsx";
 import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
 import type { BranchProps, DraftIssue, VideoProps } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
-import { BELOW, ITEM, MessageAction, MessageText } from "./message.tsx";
+import { BELOW, ITEM, MessageText } from "./message.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { plural } from "./page-texts.ts";
-import { AskAgent } from "./prompt-dialog.tsx";
-import { issuePrompt } from "./prompts.ts";
+import { usePromptDialog } from "./prompt-dialog.tsx";
+import { issuePrompt, type PromptText } from "./prompts.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** What the publish of a draft does to the issues on the published video, in one line below the title of the draft.
@@ -108,15 +108,18 @@ function DraftIssueRow({
   archived,
   issue,
   video,
+  onAsk,
   onClose,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly draft: DraftOf;
   readonly archived: boolean;
   readonly issue: DraftIssue;
   readonly video?: BelowVideo | null | undefined;
-  /** Closes the issue. Null: the list has no such button. */
+  /** Opens the dialog of a prompt. */
+  readonly onAsk: (prompt: PromptText) => void;
+  /** Closes the issue. Null: the menu has no such item. */
   readonly onClose?: (() => void) | null | undefined;
 }) {
   const { says } = issue;
@@ -144,17 +147,20 @@ function DraftIssueRow({
             }
           />
         }
-        actions={
-          archived || done ? null : (
-            <>
+        menu={
+          archived || done || !(asks || onClose != null) ? null : (
+            <MoreMenu name={`the issue of ${issue.person}`}>
               {asks && (
-                <AskAgent
-                  capabilities={capabilities}
-                  prompt={issuePrompt({ org, address, branch }, issue, says?.kind === "same" ? "in the video" : "gone")}
-                />
+                <DropdownMenu.Item
+                  onClick={() =>
+                    onAsk(issuePrompt({ org, address, branch }, issue, says?.kind === "same" ? "in the video" : "gone"))
+                  }
+                >
+                  Ask agent
+                </DropdownMenu.Item>
               )}
-              {onClose != null && <MessageAction icon={CheckIcon} name="Close" onClick={onClose} />}
-            </>
+              {onClose != null && <DropdownMenu.Item onClick={onClose}>Close</DropdownMenu.Item>}
+            </MoreMenu>
           )
         }
       />
@@ -175,6 +181,7 @@ export function DraftIssues({
   /** The project is archived: nobody closes an issue. */
   readonly archived: boolean;
 }) {
+  const { ask, dialog } = usePromptDialog(capabilities);
   return (
     <section aria-label="Issues" className="max-w-[880px]">
       {draft.issues.length === 0 ? (
@@ -194,10 +201,12 @@ export function DraftIssues({
               capabilities={capabilities}
               codeMode={codeMode}
               archived={archived}
+              onAsk={ask}
             />
           ))}
         </LayerCard>
       )}
+      {dialog}
     </section>
   );
 }
@@ -221,6 +230,7 @@ export function DraftVideoIssues({
 }) {
   const list = useClosedList(capabilities, draft.org, video.link, closed);
   const { close, dialog } = useClosing(capabilities, draft, list.hide);
+  const prompt = usePromptDialog(capabilities);
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
       <ListHead name="Issues" count={draft.issues.length} closed={list.button}>
@@ -239,6 +249,7 @@ export function DraftVideoIssues({
               archived={archived}
               issue={issue}
               video={video}
+              onAsk={prompt.ask}
               onClose={() => {
                 video.way.forget();
                 close(issue);
@@ -260,6 +271,7 @@ export function DraftVideoIssues({
         </LayerCard>
       )}
       {list.controls}
+      {prompt.dialog}
       {dialog}
     </section>
   );

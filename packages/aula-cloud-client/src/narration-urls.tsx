@@ -1,12 +1,13 @@
 // The list of the narration URLs. It has no URL: the server keeps only a hash of each secret.
 import type { Capabilities } from "@beff/diy";
-import { Empty, LayerCard, Table } from "@cloudflare/kumo";
+import { DropdownMenu, Empty, LayerCard, Table } from "@cloudflare/kumo";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import type { NarrationUrl } from "./generated/contract.ts";
+import { MoreMenu } from "./more-menu.tsx";
 import { dayTime, shortTime } from "./page-texts.ts";
-import { AskAgent } from "./prompt-dialog.tsx";
+import { usePromptDialog } from "./prompt-dialog.tsx";
 import { expirePrompt } from "./prompts.ts";
 
 function Time({ time }: { readonly time: string }) {
@@ -42,6 +43,7 @@ export function NarrationUrlsList({
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly urls: readonly NarrationUrl[];
 }) {
+  const { ask, dialog } = usePromptDialog(capabilities);
   if (urls.length === 0) {
     return <Empty title="No narration URL yet" description="Your agent makes one when you ask for it." />;
   }
@@ -56,7 +58,7 @@ export function NarrationUrlsList({
             <Table.Head className="upto640:hidden">Characters</Table.Head>
             <Table.Head className="upto640:hidden">Last use</Table.Head>
             <Table.Head>
-              <span className="sr-only">Ask agent</span>
+              <span className="sr-only">Actions</span>
             </Table.Head>
           </Table.Row>
         </Table.Header>
@@ -89,12 +91,17 @@ export function NarrationUrlsList({
                 <LastUse time={url.usedAt} />
               </Table.Cell>
               <Table.Cell>
-                {url.works && <AskAgent capabilities={capabilities} prompt={expirePrompt(url)} />}
+                {url.works && (
+                  <MoreMenu name={`the narration URL ${url.name}`}>
+                    <DropdownMenu.Item onClick={() => ask(expirePrompt(url))}>Expire</DropdownMenu.Item>
+                  </MoreMenu>
+                )}
               </Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
       </Table>
+      {dialog}
     </LayerCard>
   );
 }

@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts) and AulaChapter.
 
-import { currentEngine, currentRun, engine, register, runTex, SeededRandom } from "./run-engine.ts";
+import { currentEngine, currentRun, engine, register, runTex, runShuffled } from "./run-engine.ts";
 import {
   AulaError,
   fault,
@@ -28,6 +28,7 @@ import {
   type Rate,
   type RateName,
   type ChapterHandle,
+  type FinishedChapter,
   type CameraEffect,
   type CameraEffectChange,
   type DrawnTimeline,
@@ -71,7 +72,6 @@ import {
   MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
   LARGE_BUFF as ENGINE_LARGE_BUFF,
   type SceneFile,
-  type SceneWeight,
 } from "aula-engine";
 import type { TransformOptions } from "./animations.ts";
 import type { Theme } from "./theme.ts";
@@ -258,6 +258,8 @@ interface RunState {
   run: number;
   /** The engine chapters of the run. */
   chapters: ChapterHandle[];
+  /** The chapters of the run that ended. */
+  ended: FinishedChapter[];
   /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of
    * a live wrapper is not used by another node. The map holds a wrapper that `alwaysRedraw` made to the end of its
    * step (`redraw`), and only a weak reference of another one. */
@@ -272,7 +274,7 @@ function state(): RunState {
   const client = currentEngine();
   let found = states.get(client);
   if (found == null) {
-    found = { run: 0, chapters: [], wrappers: new Map() };
+    found = { run: 0, chapters: [], ended: [], wrappers: new Map() };
     states.set(client, found);
   }
   return found;
@@ -294,6 +296,14 @@ function ofRun(handle: ChapterHandle): ChapterHandle {
   return handle;
 }
 
+/** Ends the chapter `handle`: only its result has a scene, a timeline and problems. Each run of a chapter, of a
+ * card, of a thumbnail and of a construct ends here. */
+function finished(handle: ChapterHandle): FinishedChapter {
+  const done = handle.finish();
+  state().ended.push(done);
+  return done;
+}
+
 /** Ends the run: the engine drops its chapters and frees the content of each object that the
  * run made. A later use of one of these objects is an error. */
 function closeRun(): void {
@@ -302,13 +312,15 @@ function closeRun(): void {
   // The engine gives an id of a freed node to a node of a later run: keep only this run's wrappers.
   current.wrappers.clear();
   const chapters = current.chapters.splice(0);
+  const ended = current.ended.splice(0);
   // A stopped engine has no objects to free.
-  if (currentEngine().stop.error == null) for (const handle of chapters) handle.close();
+  if (currentEngine().stop.error != null) return;
+  for (const done of ended) done[Symbol.dispose]();
+  for (const handle of chapters) handle.close();
 }
 
-/** The run of one pass of a chapter: disposing it ends the run (`closeRun`). `renderChapter`,
- * `readChapter`, `checkChapter` and `drawScene` hold it with `using`, so the run ends when they end, also after
- * an error: the garbage collector of the host does not free the engine memory in time. */
+/** The run of one pass of a chapter: disposing it ends the run (`closeRun`). The start of each run
+ * (chapter-run.ts) holds it with `using`, so the run ends when the pass ends, also after an error: the garbage collector of the host does not free the engine memory in time. */
 export function openRun(): Disposable {
   return { [Symbol.dispose]: closeRun };
 }
@@ -365,16 +377,6 @@ const updatersOf = new WeakMap<object, UpdaterEntry[]>();
 function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
   for (const c of listOf(m, "children")) raw(m).remove(raw(c));
   for (const c of list) raw(m).add(raw(c));
-}
-
-/** The seed of `random`. */
-const SEED = 0x6d2b79f5;
-/** The numbers of `shuffle`. Each chapter run starts them again from `SEED` (`freshSeed`). */
-let random = new SeededRandom(SEED);
-/** Starts `random` again from `SEED`: a run of a chapter or of the title card calls it before
- * it runs user code, so `shuffle` gives the same order in each run. */
-function freshSeed(): void {
-  random = new SeededRandom(SEED);
 }
 
 /** The curves of control points, four for each curve. */
@@ -1366,7 +1368,7 @@ export class Mobject {
     const list = this.submobjects;
     setSubmobjects(
       this,
-      Array.from(random.shuffled(list.length), (i) => list[i] ?? this),
+      Array.from(runShuffled(list.length), (i) => list[i] ?? this),
     );
     return this;
   }
@@ -4631,7 +4633,7 @@ export class Scene {
 }
 
 /** The place of `call` in the chapter file: its first frame in that file. */
-function placeIn(call: Error, slot: ChapterSlot): Location {
+export function placeIn(call: Error, slot: ChapterSlot): Location {
   const frame = slot.frames(call).find((f) => f.file === slot.source);
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
@@ -4699,7 +4701,7 @@ ownModule(new Error("engine.ts"));
 let placing: ChapterSlot | undefined | null;
 
 /** `slot` is what runs until the scope ends (`using`); then the one before it is again, also after an error. */
-function placed(slot: ChapterSlot): Disposable {
+export function placed(slot: ChapterSlot): Disposable {
   const before = placing;
   placing = slot;
   return {
@@ -4709,12 +4711,8 @@ function placed(slot: ChapterSlot): Disposable {
   };
 }
 
-/** The items of a chapter timeline: a new call of its `timeline`, with the seed of `shuffle` at its start. */
-function timelineOf(chapter: AulaChapter, slot: ChapterSlot): TimelineItemData[] {
-  freshSeed();
-  using _chapterSlot = placed(slot);
-  return chapter.timeline().map((r) => r[ITEM]);
-}
+/** The items of a chapter timeline: a new call of its `timeline`. */
+const timelineOf = (chapter: AulaChapter): TimelineItemData[] => chapter.timeline().map((r) => r[ITEM]);
 
 /** The notes in the engine's form: each key with its values, in the record's order. */
 function noteList(notes: Notes): { key: string; values: string[] }[] {
@@ -4731,7 +4729,6 @@ function write(
   card?: (() => void) | null | undefined,
   paragraphEnd?: ((index: number) => void) | null | undefined,
 ): Diagnostic[] {
-  using _chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
   // A chapter of plain JavaScript can leave out `ambientMotion`, or give another value: the engine
   // says so, with the list of the ambient motions.
@@ -4786,23 +4783,20 @@ function paragraphFacts(
 }
 
 /** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
- * place `at`. Gives the scene: its warnings are the card's findings. The notice `notice` is on
- * the stage before the card, in the notice band, in screen space. `renderChapter` gives the notice
- * of the run (`run-notice`); `checkChapter` gives the notice of the video. */
+ * place `at`. Gives the scene: its warnings are the card's findings. The notice of the video is on
+ * the stage before the card, in the notice band, in screen space. */
 function playCard(
   handle: ChapterHandle,
   slot: ChapterSlot,
   at: Location,
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
-  noticeValue: string | null | undefined,
   rules?: OrderRules | null | undefined,
 ): Scene {
   const scene = Scene.of(handle, slot, at, rules);
   const [start, end] = handle.headingCue();
   using _move = inMove();
-  using _chapterSlot = placed(slot);
   const { picture } = heading.theme;
-  const text = noticeValue;
+  const text = noticeText(picture.notice);
   const notice =
     text == null
       ? []
@@ -4824,8 +4818,8 @@ function textOf(
 ): { text: ChapterText; problems: Diagnostic[] } {
   const handle = ofRun(engine().ChapterHandle.textPass(slot.number, slot.count + 1));
   const files = write(handle, chapter, items, slot);
-  handle.finish();
-  return { text: handle.text(), problems: [...files, ...handle.problems()] };
+  const done = finished(handle);
+  return { text: done.text(), problems: [...files, ...done.problems()] };
 }
 
 /** Reads a chapter: calls `timeline` and no move. It gives the text and the text problems; the
@@ -4835,7 +4829,7 @@ export function readTimeline(
   chapter: AulaChapter,
   slot: ChapterSlot,
 ): { text: ChapterText; diagnostics: Diagnostic[] } {
-  const items = timelineOf(chapter, slot);
+  const items = timelineOf(chapter);
   const { text, problems } = textOf(chapter, items, slot);
   return { text, diagnostics: problems };
 }
@@ -4853,7 +4847,7 @@ export function checkTimeline(
   exists: (path: string) => boolean,
   read: ChapterText | undefined | null,
 ): { diagnostics: Diagnostic[] } {
-  const items = timelineOf(chapter, slot);
+  const items = timelineOf(chapter);
   const text = read ?? textOf(chapter, items, slot).text;
   const handle = ofRun(engine().ChapterHandle.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.rules, handle, text.place, slot.language);
@@ -4868,37 +4862,18 @@ export function checkTimeline(
     slot,
     scene,
     () => {
-      cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading, noticeText(theme.picture.notice), rules);
+      cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading, rules);
     },
     (index) => {
       const p = paragraphFacts(items, text, index);
       if (p != null) rules.paragraph(p, facts);
     },
   );
-  handle.finish();
+  const done = finished(handle);
   rules.chapter(facts);
   return {
-    diagnostics: [
-      ...files,
-      ...handle.problems(),
-      ...handle.report(),
-      ...(cardScene?.warnings ?? []),
-      ...scene.warnings,
-      ...rules.findings,
-    ],
+    diagnostics: [...files, ...done.problems(), ...(cardScene?.warnings ?? []), ...scene.warnings, ...rules.findings],
   };
-}
-
-/** Runs the moves of a chapter in list order, with no clock, no narration and no rule: the host sees the files that
- * they ask for. A chapter error is thrown. */
-export function walkTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot): void {
-  const items = timelineOf(chapter, slot);
-  const handle = ofRun(engine().ChapterHandle.orderPass(slot.number, slot.count + 1, theme.picture.background));
-  const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
-  write(handle, chapter, items, slot, Scene.of(handle, slot), () => {
-    playCard(handle, slot, placeIn(chapter.call, slot), heading, noticeText(theme.picture.notice));
-  });
-  handle.finish();
 }
 
 /** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
@@ -4909,32 +4884,18 @@ export function checkTitleCard(
   slot: ChapterSlot,
   at: Location,
 ): { diagnostics: Diagnostic[] } {
-  freshSeed();
   const handle = ofRun(engine().ChapterHandle.orderPass(0, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.rules, handle, at, slot.language);
-  const scene = playCard(
-    handle,
-    slot,
-    at,
-    { title, chapter: 0, count: slot.count, theme },
-    noticeText(theme.picture.notice),
-    rules,
-  );
-  handle.finish();
-  return { diagnostics: [...handle.report(), ...scene.warnings, ...rules.findings] };
+  const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
+  return { diagnostics: [...finished(handle).problems(), ...scene.warnings, ...rules.findings] };
 }
 
 /** How a chapter is drawn against a narration. */
 export interface Drawing {
   /** The narration. */
   narration: Narration;
-  /** The notice of the run in the notice band (`run-notice` of the voice that speaks, with the
-   * notice of the video): null or undefined for none. */
-  notice: string | null | undefined;
   /** Draw no frames: only the clock, the waits and the narration on the clock of the picture. */
   lint: boolean;
-  /** Measure the scene: the limit `limit-scene`, and the facts of its size for the rules. */
-  weigh: boolean;
   /** Give the scene. */
   scene: boolean;
   /** The number of chapters with the title card. */
@@ -4961,37 +4922,29 @@ export interface ChapterRun {
   pace: Pace | undefined | null;
 }
 
-/** The findings of the rules of the theme on the narrator's clock, for a chapter with the facts `chapter`. */
-function timedRules(
-  handle: ChapterHandle,
-  theme: Pick<Theme, "rules">,
-  pace: Pace | null | undefined,
-  language: NarrationLanguage,
-  chapter: ChapterFacts | null | undefined,
-  scene: SceneWeight | null | undefined,
-): Diagnostic[] {
-  const facts = chapter == null ? undefined : { ...chapter, pace, timed: handle.timedParagraphs(), scene };
-  return timedFindings(theme.rules, handle.timedMoves(), facts, language);
-}
-
-function finished(
+/** The results of the drawing `handle`, which ends here. */
+function drawnRun(
   handle: ChapterHandle,
   theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
-  drawing: Pick<Drawing, "weigh" | "scene">,
-  /** The facts of the chapter for the rules: none for the title card. */
-  facts: () => ChapterFacts | null | undefined,
+  drawing: Pick<Drawing, "lint" | "scene">,
+  /** The facts of the chapter for the rules, from its text: none for the title card. */
+  facts: (text: ChapterText) => ChapterFacts | null | undefined,
 ): ChapterRun {
-  handle.finish();
-  const pace = handle.pace();
-  const weight = drawing.weigh ? handle.sceneWeight() : undefined;
-  const over = weight?.over;
-  const timed = Object.keys(theme.rules).length === 0 ? [] : timedRules(handle, theme, pace, language, facts(), weight);
+  const done = finished(handle);
+  const pace = done.pace();
+  let timed: Diagnostic[] = [];
+  if (Object.keys(theme.rules).length > 0) {
+    const chapter = facts(done.text());
+    const scene = drawing.lint ? undefined : done.sceneWeight();
+    const clock = chapter == null ? undefined : { ...chapter, pace, timed: done.timedParagraphs(), scene };
+    timed = timedFindings(theme.rules, done.timedMoves(), clock, language);
+  }
   return {
-    diagnostics: [...files, ...handle.problems(), ...handle.report(), ...(over == null ? [] : [over]), ...timed],
-    scene: drawing.scene ? handle.sceneFile() : undefined,
-    timeline: handle.timeline(),
+    diagnostics: [...files, ...done.problems(), ...timed],
+    scene: drawing.scene ? done.sceneFile() : undefined,
+    timeline: done.timeline(),
     pace,
   };
 }
@@ -5002,7 +4955,7 @@ function finished(
  * narration waits. A chapter error is thrown (a AulaError, a WIT `result` error or the JS
  * error). */
 export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
-  const items = timelineOf(chapter, slot);
+  const items = timelineOf(chapter);
   const handle = ofRun(
     engine().ChapterHandle.render(
       drawing.narration,
@@ -5016,15 +4969,14 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
   const scene = Scene.of(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const files = write(handle, chapter, items, slot, scene, () => {
-    playCard(handle, slot, placeIn(chapter.call, slot), heading, drawing.notice);
+    playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
-  return finished(handle, theme, files, slot.language, drawing, () => chapterFacts(handle.text(), slot, () => true));
+  return drawnRun(handle, theme, files, slot.language, drawing, (text) => chapterFacts(text, slot, () => true));
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
  * slot of the project file, and `at` the place of the video in `aula.json`. */
 export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
-  freshSeed();
   const handle = ofRun(
     engine().ChapterHandle.render(
       drawing.narration,
@@ -5035,8 +4987,8 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       drawing.oracle,
     ),
   );
-  playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, drawing.notice);
-  return finished(handle, theme, [], slot.language, drawing, () => undefined);
+  playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
+  return drawnRun(handle, theme, [], slot.language, drawing, () => undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */
@@ -5063,42 +5015,35 @@ export interface SceneRun {
   frames: number;
 }
 
-/** Runs `draw` as a Manim construct on the new chapter that `open` gives, and gives what `read` reads of it before the
- * run ends. */
-function sceneOf<T>(
+/** Runs `draw` as a Manim construct on the chapter `opened`, and ends it. `at` is the place of each call of `draw`: with none, a call
+ * has its own line. */
+function construct(
   draw: (s: Scene) => void,
   slot: ChapterSlot,
-  open: () => ChapterHandle,
-  read: (handle: ChapterHandle) => T,
-): T {
-  using _run = openRun();
-  const handle = ofRun(open());
-  using _chapterSlot = placed(slot);
-  draw(Scene.of(handle, slot));
-  handle.finish();
-  return read(handle);
+  opened: ChapterHandle,
+  at: Location | null | undefined,
+): FinishedChapter {
+  const handle = ofRun(opened);
+  draw(Scene.of(handle, slot, at));
+  return finished(handle);
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
  * second, on frames of the colour `background`. There is no narration and no heading. `slot` is
- * the slot of the run (chapter-run.ts makes it): its host finds the files of `m.Image`. */
-export const drawScene = (draw: (s: Scene) => void, background: Color, slot: ChapterSlot): SceneRun =>
-  sceneOf(
-    draw,
-    slot,
-    () => engine().ChapterHandle.scene(background),
-    (handle) => ({ scene: handle.sceneFile(), frames: handle.timeline().frames }),
-  );
+ * the slot of the run (chapter-run.ts makes it), and `at` the place of its problems: with none, each is at its own line. */
+export function drawScene(
+  draw: (s: Scene) => void,
+  background: Color,
+  slot: ChapterSlot,
+  at: Location | null | undefined,
+): SceneRun & { diagnostics: Diagnostic[] } {
+  const done = construct(draw, slot, engine().ChapterHandle.scene(background), at);
+  return { scene: done.sceneFile(), frames: done.timeline().frames, diagnostics: done.problems() };
+}
 
 /** The leaves of each frame of the scene that `drawScene` draws. They are much larger than the scene. */
 export function sceneLeaves(draw: (s: Scene) => void, background: Color, slot: ChapterSlot): Leaf[][] {
-  const json = sceneOf(
-    draw,
-    slot,
-    () => engine().ChapterHandle.traced(background),
-    (handle) => handle.trace(),
-  );
-  const trace = parseJson(json);
+  const trace = parseJson(construct(draw, slot, engine().ChapterHandle.traced(background), undefined).trace());
   if (trace._tag === "Left") throw trace.left;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
   return trace.right as Leaf[][];
