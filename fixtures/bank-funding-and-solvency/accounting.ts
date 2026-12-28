@@ -1,6 +1,6 @@
 /** The rule of the bank project for `aula check`: the accounting rule of GUIDE.md. A project adds
  * a rule of its own domain in this way: a `Rule` in the `rules` of its theme, beside the rules of
- * the method (index.ts), and its id and options in `RuleOptions` for the types. */
+ * the method (theme.ts), and its id and options in `RuleOptions` for the types. */
 import type { NoOptions, Rule } from "@beff/aula";
 
 declare module "@beff/aula" {

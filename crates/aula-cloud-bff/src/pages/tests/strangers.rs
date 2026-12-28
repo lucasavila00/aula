@@ -968,7 +968,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let (component, props) = install.page_of("none", project).await;
     assert_eq!(component, "ListedProject");
     let playlists = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
-    let head = json!({ "title": "finance", "description": "On money." });
+    let head = json!({ "title": "finance", "description": "On finance." });
     let data =
         json!({ "org": "acme", "address": "finance", "name": "finance", "playlists": playlists });
     assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));

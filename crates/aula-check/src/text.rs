@@ -311,17 +311,12 @@ fn pace_text(pace: Option<&Pace>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// `aula timeline`: the storyboard header with the findings and notes of the video, then each
+/// `aula timeline`: the title with the findings and notes of the video, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
 /// when the video has more than one timed chapter, the length of the video, and the count line. With no timing or with
 /// only one paragraph, there is no pace.
 pub fn timeline_text(v: &CheckedVideo) -> String {
-    let body = v.storyboard.trim();
-    let mut out = if body.is_empty() {
-        format!("# {}\n", v.title)
-    } else {
-        format!("# {}\n\n{body}\n", v.title)
-    };
+    let mut out = format!("# {}\n", v.title);
     let mut seen_fixes = HashSet::new();
     let head = under(&v.findings, &v.notes, None, &mut seen_fixes);
     if !head.is_empty() {
