@@ -459,7 +459,7 @@ The server removes the speech, the times, the checks, the drawings, the final so
 
 aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-two-access-levels.md#a-narration-url), and keeps its sound in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again.
 
-In code mode, the page of a commit says how many new sentences the speech server spoke for its build. The page **Narration URLs** says it for each URL.
+The page of a commit says how many new sentences the speech server spoke for its build. The page **Narration URLs** says it for each URL.
 
 The videos that have a build that passed play: their files are in the bucket.
 
