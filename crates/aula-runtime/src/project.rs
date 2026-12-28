@@ -144,7 +144,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, project, "load", load);
     method(scope, project, "name", name);
     method(scope, project, "place", place);
-    method(scope, project, "moduleOf", module_of);
     method(scope, project, "exists", exists);
     method(scope, project, "mediaSize", media_size);
     method(scope, project, "readMedia", read_media);
@@ -187,14 +186,6 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         (path, line, col)
     });
     answer(scope, given, &place);
-}
-
-/// `project.moduleOf(exports)`: the file of the module with these exports, when an `import()` loaded it, or null.
-fn module_of(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    match modules::module_of(scope, args.get(0)) {
-        Some(path) => given.set(string(scope, &path).into()),
-        None => given.set_null(),
-    }
 }
 
 /// `project.exists(path)`: whether the project has the file `path`, from the folder of its `aula.json`.

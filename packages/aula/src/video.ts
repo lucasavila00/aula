@@ -390,8 +390,6 @@ export interface ResolvedVideo extends Omit<LazyVideo, "_tag" | "chapters"> {
   /** The chapters, in order: the default exports of their chapter modules. A chapter that is not
    * loaded keeps its place: its run throws (`unloaded`). */
   readonly chapters: readonly AulaChapter[];
-  /** What the function of each chapter gave: the exports of its module. Null for a chapter that is not loaded. */
-  readonly modules: readonly unknown[];
   /** The chapters (from 1) that are not loaded: not asked for, or their module did not load. */
   readonly unloaded: ReadonlySet<number>;
 }
@@ -416,14 +414,11 @@ function unloadedChapter(video: LazyVideo, index: number, thrown: unknown): Aula
 
 /** The chapter at `index` (from 1) of `video`: its thunk, called. A module that does not load, or
  * whose default export is not an `AulaChapter`, gives a chapter whose run throws that error. */
-async function loadChapter(
-  video: LazyVideo,
-  index: number,
-): Promise<{ readonly chapter: AulaChapter; readonly module: unknown } | { readonly thrown: unknown }> {
+async function loadChapter(video: LazyVideo, index: number): Promise<AulaChapter | { readonly thrown: unknown }> {
   const loaded = await importUserModule(() => video.chapters[index - 1]?.() ?? fault(`no chapter ${String(index)}`));
   if (loaded._tag === "Left") return { thrown: loaded.left };
   const chapter = propertyOf(loaded.right, "default");
-  if (isAulaChapter(chapter)) return { chapter, module: loaded.right };
+  if (isAulaChapter(chapter)) return chapter;
   return {
     thrown: new AulaError(
       {
@@ -454,7 +449,7 @@ export async function resolveChapters(
     ),
   );
   const unloaded = new Set(chapters.flatMap((chapter, i) => ("thrown" in chapter ? [i + 1] : [])));
-  const loaded = chapters.flatMap((chapter) => ("thrown" in chapter ? [] : [chapter.chapter]));
+  const loaded = chapters.flatMap((chapter) => ("thrown" in chapter ? [] : [chapter]));
   checkUnique(
     "AulaVideo",
     "chapters",
@@ -465,9 +460,8 @@ export async function resolveChapters(
     ...video,
     _tag: "ResolvedVideo",
     chapters: chapters.map((chapter, i) =>
-      "thrown" in chapter ? unloadedChapter(video, i + 1, chapter.thrown) : chapter.chapter,
+      "thrown" in chapter ? unloadedChapter(video, i + 1, chapter.thrown) : chapter,
     ),
-    modules: chapters.map((chapter) => ("thrown" in chapter ? null : chapter.module)),
     unloaded,
   };
 }

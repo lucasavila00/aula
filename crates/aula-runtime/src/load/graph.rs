@@ -164,7 +164,7 @@ pub struct FullGraph {
 
 /// The modules that the files of a step of a chapter come from.
 pub struct Modules<'a> {
-    /// That of the chapter: that of the video when the video itself makes the chapter.
+    /// That of the chapter.
     pub chapter: &'a str,
     /// That of the video.
     pub video: &'a str,

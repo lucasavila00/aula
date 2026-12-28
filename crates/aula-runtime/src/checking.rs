@@ -18,13 +18,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use aula_check::modules::{
-    PlacedChapter, PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
+    PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
 };
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
-    ListedProject, ListedVideo, LoadStep, LoadedChapter, LoadedVideo, ProjectStep, RuleFindings,
-    RulesStep, RulesVideo, ThumbnailDrawn, ThumbnailStep,
+    ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep,
+    RulesVideo, ThumbnailDrawn, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, VideoRun, run_targets, run_videos};
 use aula_check::text::timeline_text;
@@ -435,12 +435,7 @@ impl Checking {
     fn placed(&self, selected: &Selected, loaded: &[Loaded]) -> Vec<PlacedVideo> {
         let chapters = |id: &String| {
             let at = selected.ids.iter().position(|one| one == id)?;
-            let loaded = loaded.get(at)?.as_ref().ok()?;
-            let chapter = |LoadedChapter { place, module }: &LoadedChapter| PlacedChapter {
-                module: module.as_ref().unwrap_or(&place.file).clone(),
-                place: place.clone(),
-            };
-            Some(loaded.chapters.iter().map(chapter).collect())
+            Some(loaded.get(at)?.as_ref().ok()?.chapters.clone())
         };
         let placed = |video: &ListedVideo| PlacedVideo {
             id: video.id.clone(),
@@ -460,7 +455,7 @@ impl Checking {
     ) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let Project { cwd, declared, loader } = &*self.project;
         let chapters: HashSet<_> =
-            placed.iter().flat_map(|video| video.chapters.iter().map(|one| &one.module)).collect();
+            placed.iter().flat_map(|video| video.chapters.iter().map(|at| &at.file)).collect();
         let parts = loader.parts().into_iter().filter(|part| !chapters.contains(part));
         let with_entry = loader.graph.walk(parts.chain([ENTRY.to_owned()]), |_, one| one.loads());
         let modules = static_chapters(&loader.graph.statements(&with_entry), placed);
@@ -546,11 +541,10 @@ impl Checking {
         thumbnail: Option<&String>,
         said: &aula_check::types::SnapshotVideo,
     ) -> Result<Vec<Vec<ClipHash>>, Failed> {
-        let chapters = loaded.chapters.iter().map(|chapter| chapter.module.as_ref());
-        let parts = chapters.clone().flatten().chain(thumbnail).cloned().collect();
+        let chapters = loaded.chapters.iter().map(|place| &place.file);
+        let parts = chapters.clone().chain(thumbnail).cloned().collect();
         let videos = project.videos.iter().map(|video| video.module.clone()).collect();
-        let of = |(module, chapter): (Option<&String>, &SnapshotChapter)| {
-            let module = module.unwrap_or(&listed.module);
+        let of = |(module, chapter): (&String, &SnapshotChapter)| {
             let modules = Modules {
                 chapter: module,
                 video: &listed.module,

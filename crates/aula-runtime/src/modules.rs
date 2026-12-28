@@ -3,7 +3,6 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::num::NonZero;
 use std::path::Path;
 
 use aula_diagnostic::Diagnostic;
@@ -29,8 +28,6 @@ pub struct Modules {
     entry: String,
     /// The URL of each loaded module, by the id of its script.
     urls: HashMap<i32, String>,
-    /// The URLs of the modules that an `import()` gave, by the hash of their exports. Two can have one hash.
-    lazy: HashMap<NonZero<i32>, HashSet<String>>,
 }
 
 impl Modules {
@@ -40,7 +37,6 @@ impl Modules {
             loaded: HashMap::new(),
             entry: url_of(entry),
             urls: HashMap::new(),
-            lazy: HashMap::new(),
         }
     }
 
@@ -436,22 +432,6 @@ fn load_now(
     }
 }
 
-/// The path in the tree of the module with the exports `exports`, when an `import()` gave them.
-pub fn module_of(
-    scope: &mut v8::PinScope<'_, '_>,
-    exports: v8::Local<'_, v8::Value>,
-) -> Option<String> {
-    let hash = exports.to_object(scope)?.get_identity_hash();
-    let Modules { lazy, loaded, .. } = &State::of(scope).modules;
-    let found =
-        lazy.get(&hash)?.iter().filter_map(|url| Some((url.clone(), loaded.get(url)?.clone())));
-    let mut found = found.collect::<Vec<_>>().into_iter();
-    let (url, _) = found.find(|(_, module)| {
-        v8::Local::new(scope, module).get_module_namespace().strict_equals(exports)
-    })?;
-    Some(url.strip_prefix(TREE)?.to_owned())
-}
-
 /// A promise of the exports of the entry of the open project.
 pub fn load_entry<'s>(scope: &mut v8::PinScope<'s, '_>) -> Option<v8::Local<'s, v8::Promise>> {
     let url = string(scope, &format!("{TREE}{ENTRY}"));
@@ -477,8 +457,6 @@ fn run_now(
 ) {
     let url = args.data().to_rust_string_lossy(scope);
     let Some((module, end)) = evaluate(scope, &url) else { return };
-    let hash = module.get_module_namespace().cast::<v8::Object>().get_identity_hash();
-    State::of(scope).modules.lazy.entry(hash).or_default().insert(url);
     let give = v8::Function::builder(
         |_: &mut v8::PinScope<'_, '_>,
          args: v8::FunctionCallbackArguments<'_>,
