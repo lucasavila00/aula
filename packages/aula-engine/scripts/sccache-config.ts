@@ -25,6 +25,10 @@ export function writeSccacheConfig(root: string, env: NodeJS.ProcessEnv): void {
   }
   const dir = resolve(root);
   const id = createHash("sha256").update(dir).digest("hex").slice(0, 12);
+  const name = `aula-sccache-${id}.sock`;
+  // The path of a socket has at most 104 bytes on macOS and 108 on Linux. In a script of pnpm, the temporary folder is
+  // in the package, so a checkout with a long path uses `/tmp`. sccache makes one more socket in `TMPDIR` when its server starts.
+  const long = Buffer.byteLength(join(tmpdir(), name)) > 100;
   const lines = [
     "# Written by packages/aula-engine/scripts/sccache-config.ts. Do not edit: `pnpm install` replaces it.",
     "[build]",
@@ -33,7 +37,8 @@ export function writeSccacheConfig(root: string, env: NodeJS.ProcessEnv): void {
     "[env]",
     `SCCACHE_DIR = ${JSON.stringify(join(homedir(), ".cache", "aula", "sccache"))}`,
     `SCCACHE_BASEDIRS = ${JSON.stringify(dir)}`,
-    `SCCACHE_SERVER_UDS = ${JSON.stringify(join(tmpdir(), `aula-sccache-${id}.sock`))}`,
+    `SCCACHE_SERVER_UDS = ${JSON.stringify(join(long ? "/tmp" : tmpdir(), name))}`,
+    ...(long ? ['TMPDIR = { value = "/tmp", force = true }'] : []),
     "",
   ];
   writeFileSync(file, lines.join("\n"));

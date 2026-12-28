@@ -5,6 +5,8 @@
     "node": ">=24.4"
   },
   "scripts": {
+    "pnpm:devPreinstall": "pnpm --config.engine-strict=true check:node",
+    "check:node": "node --version",
     "prepare": "sh .githooks/install",
     "aula": "aula",
     "build:bare": "pnpm --filter @beff/aula-cli build:bare",

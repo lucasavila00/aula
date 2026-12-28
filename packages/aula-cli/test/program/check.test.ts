@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aulaJson, inFolders, LINK_ID, ONE, videoIn } from "../aula-json.ts";
-import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
+import { aula, cachesWith, NO_PROGRAMS, ownDaemon, ROOT, said, temporary } from "./run.ts";
 import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
@@ -398,6 +398,7 @@ test(
       "theme.ts": NO_THEME,
       "chapter.ts": `console.log("the chapter runs");\nwhile (true) {}\n${CHAPTER}export const text: string = 1;\n`,
     });
+    await using daemon = await ownDaemon();
     const AULA_CACHE = await newCache(typed.at("cache"));
     const TMPDIR = typed.at("temporary");
     await fs.mkdir(TMPDIR);
@@ -414,7 +415,7 @@ test(
         cwd: typed.cwd,
         out: typed.out,
         input: "",
-        env: { ...NO_PROGRAMS, AULA_CACHE, TMPDIR },
+        env: { ...NO_PROGRAMS, ...daemon.env, AULA_CACHE, TMPDIR },
       });
       expect({ code: ran.code, stdout: ran.stdout, files: files.size }).toEqual({ code: 1, stdout: "", files: 0 });
       expect(ran.stderr).toMatch(

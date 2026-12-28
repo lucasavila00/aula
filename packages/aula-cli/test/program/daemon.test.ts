@@ -8,7 +8,18 @@ import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
 import { AULA } from "../program.ts";
-import { aula, NO_PROGRAMS, type Ran, ROUNDING, projectIn, said, startAula, temporary, temporaryIn } from "./run.ts";
+import {
+  AS_ROOT,
+  aula,
+  NO_PROGRAMS,
+  type Ran,
+  ROUNDING,
+  projectIn,
+  said,
+  startAula,
+  temporary,
+  temporaryIn,
+} from "./run.ts";
 
 /** The parent of the folders with a socket: the path of a socket is short, and the temporary folder of macOS is long. */
 const SHORT = "/tmp";
@@ -279,7 +290,7 @@ test("a wrong --isolation is an error", LIMITS, async () => {
   );
 });
 
-test("a command that cannot use the daemon says how to run", LIMITS, async () => {
+test.skipIf(AS_ROOT)("a command that cannot use the daemon says how to run", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.project("project");
   await fs.chmod(daemon.at("run"), 0o500);
