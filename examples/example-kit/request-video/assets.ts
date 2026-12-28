@@ -1,5 +1,5 @@
-// The objects that come back in From Request to Video. The `storyboard` of each video's index.ts gives the meaning of
-// each one, and asset-examples.ts draws all of them in one picture. Nothing here is added to a scene: a move does it.
+// The objects that come back in From Request to Video. asset-examples.ts gives the meaning of each one, and
+// draws all of them in one picture. Nothing here is added to a scene: a move does it.
 import { type Asset, m } from "@beff/aula";
 
 import clipboardSvg from "./pictures/clipboard.svg";

@@ -1,6 +1,6 @@
 // The objects that From Chapter Module to Video adds to those of From Request to Video. Inside the Rust Engine has them
-// too. The `storyboard` of each video's index.ts gives the meaning of each one, and asset-examples.ts of From Chapter
-// Module to Video draws all of them in one picture. Nothing here is added to a scene: a move does it.
+// too. asset-examples.ts of From Chapter Module to Video gives the meaning of each one, and draws all of them in one
+// picture. Nothing here is added to a scene: a move does it.
 import { m } from "@beff/aula";
 import {
   code,
