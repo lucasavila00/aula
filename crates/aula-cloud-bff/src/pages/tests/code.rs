@@ -106,13 +106,14 @@ async fn the_code_of_a_project() {
         assert_eq!(bytes(&path).await.status(), StatusCode::NOT_FOUND, "{path}");
     }
 
-    // The changes of a commit. The page of the commit and that of the draft have the same ones with code mode on.
+    // The changes of a commit. The page of the commit always has them, and that of a draft or of a version with code mode on.
     let pages = [format!("drafts/{DRAFT}"), format!("commit/{second}"), "history/1".to_owned()];
-    for page in &pages {
+    for page in [&pages[0], &pages[2]] {
         assert_eq!(code(page).await["codeChanges"], json!(null), "{page}");
     }
-    install.sql("UPDATE people SET code_mode = TRUE").await;
     let changes = code(&pages[1]).await["codeChanges"].take();
+    install.sql("UPDATE people SET code_mode = TRUE").await;
+    assert_eq!(code(&pages[1]).await["codeChanges"], changes);
     assert_eq!(code(&pages[0]).await["codeChanges"], changes);
     let files = changes["files"].as_array().unwrap();
     let changed: Vec<_> =
