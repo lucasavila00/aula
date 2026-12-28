@@ -3384,15 +3384,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByLabel("Title of the version")).toHaveCount(0);
       // The reviewed base is version 1. Version 2 has since shipped.
-      const moved =
-        "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
-      await page.getByRole("button", { name: PUBLISH }).click();
-      await expect(page.getByText(moved, { exact: false })).toBeVisible();
-      expect(main()).toBe(previous);
+      const moved = "version 2 is not in this draft: ask your agent to update the draft, then review its changes again";
+      await expect(page.getByText(moved)).toBeVisible();
+      await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
       // Giving the new main as the base cannot bypass the check of the reviewed pair.
       expect(
         await publishAs(session, { address: "finance", branch: "bob/columns", commit: original, base: previous }),
       ).toContain(moved);
+      expect(main()).toBe(previous);
       // The first squash and the draft have separate roots. Keep Bob's title on conflict.
       gitOk(work, "switch", "bob/columns");
       gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
@@ -3546,8 +3545,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       commit: commits["carol/columns"] ?? "",
       base: gitOk(work, "rev-parse", `${merge}~2`),
     });
-    expect(refused).toContain(
-      "another draft was published after this one started: ask your agent to update this draft, then review its changes again",
+    expect(refused).toMatch(
+      /version \d+ is not in this draft: ask your agent to update the draft, then review its changes again/,
     );
     expect(main()).toBe(merge);
   });

@@ -9,10 +9,11 @@ use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{ARCHIVE, Refs, Repository};
 use crate::repositories::{Error, Repositories};
 use aula_cloud_contract::Squashed;
-use aula_cloud_s2s_contract::{CommitId, RepositoryId, Version};
+use aula_cloud_s2s_contract::{CommitId, RepositoryId, Version, not_in_draft};
 
 const NO_DRAFT: &str = "the project has no such draft";
-const MAIN_MOVED: &str = "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
+const BASE_MOVED: &str =
+    "the changes of the draft are from another version now: review them again, then publish it";
 const CLOSED: &str = "the draft is closed: it opens again when your agent changes it";
 const DRAFT_MOVED: &str = "your agent changed the draft: review its new changes, then publish it";
 
@@ -61,10 +62,6 @@ impl Repositories {
         if refs.closed(draft, commit).is_some() {
             return refused(CLOSED);
         }
-        let main = refs.main();
-        if main != base {
-            return refused(MAIN_MOVED);
-        }
         let versions = repository.versions(&refs)?;
         // The source of a version and its commit of main have the same tree: a draft can start from
         // each of the two.
@@ -72,7 +69,11 @@ impl Repositories {
             && !git.is_ancestor(&newest.commit, commit)?
             && !git.is_ancestor(&newest.source, commit)?
         {
-            return refused(MAIN_MOVED);
+            return refused(&not_in_draft(newest.number));
+        }
+        let main = refs.main();
+        if main != base {
+            return refused(BASE_MOVED);
         }
         let squashed = repository.squashed(commit, &versions)?;
         // A version has one or more commits: the reader refuses a message with none.

@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{DoneBy, DraftState, RunState};
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_s2s_contract::{CommitId, not_in_draft};
 use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
@@ -350,11 +350,18 @@ async fn builds_of(
     Ok(builds)
 }
 
-/// Why a draft cannot be published, or `None` when it can: it is open, its build passed, and it has no open thread.
-/// `shown` is the build of its head, and `open_threads` the number of its open threads. Git refuses more: a draft or a
-/// `main` that moved after the review.
+/// The number of the newest version of the project, when a draft does not have it. `newest` is that version, and `base` the
+/// commit of `main` of the newest version in the history of the draft.
+pub fn missing_version(newest: Option<&VersionRow>, base: Option<&str>) -> Option<i64> {
+    newest.filter(|newest| base != Some(newest.commit.as_str())).map(|newest| newest.number)
+}
+
+/// Why a draft cannot be published, or `None` when it can: it is open, it has the newest version, its build passed, and it
+/// has no open thread. `missing` is the version that it does not have, `shown` the build of its head, and `open_threads` the
+/// number of its open threads. Git refuses more: a draft or a `main` that moved after the review.
 pub fn not_publishable(
     draft: &DraftRow,
+    missing: Option<i64>,
     shown: ShownBuild<'_>,
     open_threads: usize,
 ) -> Option<String> {
@@ -363,6 +370,9 @@ pub fn not_publishable(
     }
     if draft.closed.is_some() {
         return Some("the draft is closed: it opens again when your agent changes it".to_owned());
+    }
+    if let Some(version) = missing {
+        return Some(not_in_draft(version));
     }
     let why = match shown {
         ShownBuild::Passed(_) if open_threads == 0 => return None,

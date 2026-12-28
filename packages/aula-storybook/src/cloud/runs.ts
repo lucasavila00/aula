@@ -1075,6 +1075,7 @@ const draftPage = (at: Place): BranchProps => {
     issues: [],
     threads: [],
     takesComment: true,
+    missingVersion: null,
     notPublishable: notPublishable(check),
     newLinks: [],
     refused: null,
@@ -1267,6 +1268,7 @@ export const draftClosedPlain: BranchProps = {
   state: "closed",
   closed: { person: DIEGO, time: "2026-12-22T09:30:00Z" },
   takesComment: false,
+  missingVersion: null,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
 };
 /** Seven revisions with code mode off: ready, failed, stopped and refused ones. */

@@ -700,6 +700,7 @@ export const branchEmptyWriter: BranchProps = {
   threads: [],
   takesComment: true,
   issues: [],
+  missingVersion: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -723,6 +724,7 @@ const branchTypicalWriter: BranchProps = {
   threads: [],
   takesComment: true,
   issues: [],
+  missingVersion: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -752,14 +754,18 @@ export const branchLongNames: BranchProps = {
   threads: [],
   takesComment: true,
   issues: [],
+  missingVersion: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
 };
+const NOT_IN_DRAFT =
+  "version 4 is not in this draft: ask your agent to update the draft, then review its changes again";
 export const branchPublishRefused: BranchProps = {
   ...branchTypicalWriter,
-  refused:
-    "Publish refused: another draft was published after this one started: ask your agent to update this draft, then review its changes again",
+  missingVersion: 4,
+  notPublishable: NOT_IN_DRAFT,
+  refused: `Publish refused: ${NOT_IN_DRAFT}`,
 };
 
 /** The link that plays each paragraph of these changes. */
@@ -949,6 +955,19 @@ const noChanges: Changes = {
 };
 
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+/** Another draft was published: this one does not have the newest version. */
+export const branchOutOfDate: BranchProps = {
+  ...branchChanges,
+  ...page(inDrafts("demo-videos"), { codeMode: false }),
+  missingVersion: 4,
+  notPublishable: NOT_IN_DRAFT,
+};
+/** The same, while the build of its newest revision runs. */
+export const branchOutOfDateBuilding: BranchProps = {
+  ...branchOutOfDate,
+  newest: { ...branchOutOfDate.newest, check: { state: "running", detail: null } },
+  changes: null,
+};
 /** Publish changes the link of a video. */
 export const branchNewLink: BranchProps = {
   ...branchChanges,
@@ -1657,6 +1676,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   threads: [],
   takesComment: true,
   issues: [],
+  missingVersion: null,
   notPublishable: null,
   newLinks: [],
   refused: null,

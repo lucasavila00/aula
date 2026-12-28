@@ -937,20 +937,22 @@ fn publish_refusals() {
     refused("--all", &first, None, none);
     let moved = "your agent changed the draft: review its new changes, then publish it";
     refused("two", &first, None, moved);
-    let main_moved = "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
-    refused("one", &first, Some(&first), main_moved);
+    let base_moved =
+        "the changes of the draft are from another version now: review them again, then publish it";
+    refused("one", &first, Some(&first), base_moved);
     assert_eq!(site.state(), before);
 
     let one = site.publish("one", &first, None).unwrap().commit.to_string();
     let before = site.state();
     refused("main", &one, Some(&one), none);
-    refused("two", &other, None, main_moved);
+    let not_in_draft = "version 1 is not in this draft: ask your agent to update the draft, then review its changes again";
+    refused("two", &other, None, base_moved);
     refused("one", &first, Some(&one), "the draft is published as version 1");
     // A draft with no version in its history, although the page showed the newest main.
     ana.git(&["switch", "-q", "--orphan", "alone"]);
     let alone = ana.commit("alone.txt", "alone");
     ana.git(&["push", "-q", "origin", "alone"]);
-    refused("alone", &alone, Some(&one), main_moved);
+    refused("alone", &alone, Some(&one), not_in_draft);
     assert_eq!(site.at(MAIN), Some(one));
     assert_ne!(site.state(), before);
 
@@ -1030,7 +1032,7 @@ fn publish_after_a_merge_by_hand() {
     let right = ana.draft("right", &["base"]);
     let two = site.publish("left", &left, Some(&one)).unwrap().commit.to_string();
     let moved = site.publish("right", &right, Some(&two));
-    assert!(moved.unwrap_err().starts_with("another draft was published "));
+    assert!(moved.unwrap_err().starts_with("version 2 is not in this draft: "));
     ana.git(&["fetch", "-q", "origin"]);
     ana.git(&["merge", "-q", "-m", "merge main", "--allow-unrelated-histories", "origin/main"]);
     let merge = ana.git(&["rev-parse", "HEAD"]);
@@ -1060,8 +1062,10 @@ fn two_publishes_at_the_same_time() {
             || site.publish(&drafts[0], &commits[0], Some(&main)),
             || site.publish(&drafts[1], &commits[1], Some(&main)),
         );
-        let moved =
-            Err("another draft was published after this one started: ask your agent to update this draft, then review its changes again".to_owned());
+        let moved = Err(format!(
+            "version {} is not in this draft: ask your agent to update the draft, then review its changes again",
+            round + 2
+        ));
         let winner = usize::from(results[0] == moved);
         assert_eq!(results[1 - winner], moved, "{results:?}");
         let published = results[winner].clone().unwrap();

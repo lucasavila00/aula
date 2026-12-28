@@ -73,6 +73,8 @@ const {
   branchChanges,
   branchChangesCodeMode,
   branchesCodeModeOff,
+  branchOutOfDate,
+  branchOutOfDateBuilding,
   codeAtCommit,
   codeFileWriter,
   codeTreeWriter,
@@ -94,6 +96,8 @@ const {
   branchChanges: BranchProps;
   branchChangesCodeMode: BranchProps;
   branchesCodeModeOff: BranchesProps;
+  branchOutOfDate: BranchProps;
+  branchOutOfDateBuilding: BranchProps;
   codeAtCommit: CodeProps;
   codeFileWriter: CodeProps;
   codeTreeWriter: CodeProps;
@@ -371,6 +375,34 @@ test("the old and the new text of a paragraph are side by side, and one below th
   expect([nextPhone, ...rest].map((one) => one?.left)).toEqual([oldPhone?.left, oldPhone?.left, oldPhone?.left]);
   await expect(before.getByText("−")).toBeVisible();
   await expect(now.getByText("+")).toBeVisible();
+});
+
+test("a draft that does not have the newest version cannot be published, until its agent updates it", async ({
+  page,
+}) => {
+  const path = "/acme/projects/demo-videos/drafts/a";
+  let draft: BranchProps = branchOutOfDateBuilding;
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => draft } },
+    () => true,
+  );
+  await page.goto(new URL(path, server.url).href);
+  const publish = page.getByRole("button", { name: /^Publish revision/ });
+  const why = page.getByText("version 4 is not in this draft: ask your agent to update the draft");
+  await expect(why).toBeVisible();
+  await expect(publish).toBeDisabled();
+  // The build passed, and then the agent pushed a merge of main.
+  for (const [next, count] of [
+    [branchOutOfDate, 1],
+    [branchChanges, 0],
+  ] as const) {
+    draft = next;
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+    await expect(why).toHaveCount(count);
+    await expect(publish).toBeEnabled({ enabled: count === 0 });
+  }
 });
 
 /** The page `draft`, with the state `check` of its newest revision. */

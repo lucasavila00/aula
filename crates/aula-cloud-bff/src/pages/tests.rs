@@ -47,6 +47,7 @@ mod downloads;
 mod faults;
 mod git;
 mod narration_urls;
+mod newest_version;
 mod orgs;
 mod parents;
 mod rollout;
