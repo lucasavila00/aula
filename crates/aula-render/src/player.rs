@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use aula_scene::sample::op;
-use aula_scene::{Sampler, Scene, SceneView};
+use aula_scene::{Behind, Sampler, Scene, SceneView};
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
 use vello_cpu::kurbo::{
@@ -24,6 +24,7 @@ use vello_cpu::peniko::Fill;
 use vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
 
 use crate::effects::{Area, Effects, What};
+use crate::embed::{self, ClipPicture};
 use crate::picture::Pictures;
 
 /// How far a chord may leave its curve, in pixels: Cairo's default tolerance, which Manim's
@@ -238,9 +239,10 @@ impl Player {
             pictures,
             (paths, effects),
             resources,
-            frame,
+            (frame, Behind::World),
             Affine::IDENTITY,
             (context, pixmap),
+            false,
             |_| {},
         )
     }
@@ -248,13 +250,16 @@ impl Player {
     /// Renders frame `frame` at `width`×`height` pixels and returns its RGBA pixels: the
     /// picture is scaled to `height`, from the top left corner. A wider picture is cut at the
     /// right edge (854×480 at 720 pixels is 1281 pixels wide). `over` (commands and their
-    /// outlines, each FILL with path id 0, such as a caption of the engine) is drawn over it.
+    /// outlines, each FILL with path id 0, such as a caption of the engine) is drawn over it. The
+    /// pixels have straight alpha, which ffmpeg takes: with [`Behind::Clip`] they are transparent
+    /// where the clip shows.
     pub fn rgba(
         &mut self,
         frame: u32,
         width: u16,
         height: u16,
         over: Option<(&[u32], &[u32])>,
+        behind: Behind,
     ) -> &[u8] {
         if self.sized.as_ref().is_none_or(|(_, p)| p.width() != width || p.height() != height) {
             self.sized = Some((RenderContext::new(width, height), Pixmap::new(width, height)));
@@ -267,15 +272,20 @@ impl Player {
             pictures,
             (paths, effects),
             resources,
-            frame,
+            (frame, behind),
             Affine::scale(scale),
             (context, pixmap),
+            false,
             |context| {
                 if let Some((c, geometry)) = over {
                     fill_over(context, c, geometry, Affine::scale(scale));
                 }
             },
-        )
+        );
+        if behind == Behind::Clip {
+            straight_alpha(pixmap.data_as_u8_slice_mut());
+        }
+        pixmap.data_as_u8_slice()
     }
 
     /// Renders frame `frame` as a PNG file.
@@ -286,7 +296,7 @@ impl Player {
 
     /// Renders frame `frame` at `width`×`height` pixels as a PNG file: the pixels of [`Player::rgba`].
     pub fn sized_png(&mut self, frame: u32, width: u16, height: u16) -> Vec<u8> {
-        self.rgba(frame, width, height, None);
+        self.rgba(frame, width, height, None, Behind::World);
         let Some((_, pixmap)) = &self.sized else { unreachable!("made above") };
         crate::encode::png(pixmap.clone())
     }
@@ -295,25 +305,52 @@ impl Player {
     /// `guides`) the safe area ([`aula_stage::ambient_motion::SAFE_AREA`]) drawn over it as a thin
     /// dashed line, with its bottom edge at the top of the notice band, always reserved, and the
     /// top of the caption band as a second amber dashed line. Without `guides` it is the frame as
-    /// the player and the export show it.
-    pub fn still(&mut self, frame: u32, guides: bool) -> Pixmap {
+    /// the player and the export show it. With `clip`, its picture or its card shows in place of the
+    /// world, below screen space.
+    ///
+    /// # Errors
+    ///
+    /// The picture of `clip` does not decode.
+    pub fn still(
+        &mut self,
+        frame: u32,
+        guides: bool,
+        clip: Option<&ClipPicture<'_>>,
+    ) -> Result<Pixmap, String> {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, effects, resources, context, pixmap, .. } = self;
+        if let Some(clip) = clip {
+            embed::draw(clip, sampler.scene().background(), (context, pixmap), resources)?;
+        }
+        let behind = if clip.is_some() { Behind::Clip } else { Behind::World };
         draw(
             sampler,
             pictures,
             (paths, effects),
             resources,
-            frame,
+            (frame, behind),
             Affine::IDENTITY,
             (context, pixmap),
+            clip.is_some(),
             |c| {
                 if guides {
                     guide(c, w, h);
                 }
             },
         );
-        self.pixmap.clone()
+        Ok(self.pixmap.clone())
+    }
+}
+
+/// Divides the colours of `pixels` by their alpha.
+fn straight_alpha(pixels: &mut [u8]) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        if alpha != 0 && alpha != 255 {
+            for color in &mut pixel[..3] {
+                *color = ((u32::from(*color) * 255 + alpha / 2) / alpha).min(255) as u8;
+            }
+        }
     }
 }
 
@@ -421,21 +458,22 @@ pub(crate) fn put(
     context.set_fill_rule(Fill::NonZero);
 }
 
-/// Draws frame `frame` of the scene of `sampler` with `transform` into `target`, then `over` on
-/// top; its RGBA pixels.
+/// Draws frame `frame` of the scene of `sampler` with `transform` into `pixmap`, then `over` on
+/// top; its RGBA pixels. It goes over the pixels that are there when `drawn`: those of a clip.
 fn draw<'a>(
     sampler: &mut Sampler,
     pictures: &mut Pictures,
     (paths, effects): (&mut Paths, &mut Effects),
     resources: &mut Resources,
-    frame: u32,
+    (frame, behind): (u32, Behind),
     transform: Affine,
     (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
+    mut drawn: bool,
     over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
     pictures.prepare(&sampler.scene(), scale(transform));
     let seconds = f64::from(frame) / aula_stage::chapter::FPS;
-    sampler.frame(seconds, seconds);
+    sampler.frame(seconds, seconds, behind);
     let scene: SceneView = sampler.scene();
     let commands = sampler.last();
     let (c, geometry) = (commands.commands, commands.geometry);
@@ -452,8 +490,6 @@ fn draw<'a>(
     let now = paths.frame;
     context.reset();
     context.set_fill_rule(Fill::NonZero);
-    // Whether an effect has put the picture on the pixels.
-    let mut drawn = false;
     let mut i = 0;
     let mut clipped = false;
     while i < c.len() {
@@ -515,6 +551,8 @@ fn draw<'a>(
                 context.fill_rect(&kurbo::Rect::new(0.0, 0.0, w, h));
                 i += 4;
             }
+            // `put` makes the pixels transparent, or leaves those of the clip.
+            op::EMPTY => i += op::EMPTY_WORDS as usize,
             op::FILL | op::STROKE => {
                 let (id, at) = (c[i + 1], c[i + 2]);
                 let m = affine(i + 3);
@@ -600,7 +638,7 @@ mod tests {
     use aula_stage::chapter::FPS;
     use vello_cpu::kurbo::{BezPath, PathEl};
 
-    use super::{Player, chords};
+    use super::{Behind, Player, chords};
 
     fn load(recording: &Recording) -> Player {
         Player::of(&recording.scene([0.0, 0.0, 0.0])).unwrap()
@@ -650,8 +688,8 @@ mod tests {
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
-        let still = player.still(10, true);
-        let clean = player.still(10, false);
+        let still = player.still(10, true, None).unwrap();
+        let clean = player.still(10, false, None).unwrap();
         assert_eq!(clean.data_as_u8_slice(), frame.data_as_u8_slice());
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
@@ -790,7 +828,7 @@ mod tests {
     #[test]
     fn a_video_frame_is_the_frame_scaled_to_its_height() {
         let mut player = ambient_motion_scene(&[]);
-        let rgba = player.rgba(10, 1280, 720, None).to_vec();
+        let rgba = player.rgba(10, 1280, 720, None, Behind::World).to_vec();
         assert_eq!(rgba.len(), 1280 * 720 * 4);
         let at = |x: usize, y: usize| &rgba[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 3];
         assert_eq!(at(1279, 719), &[0, 0, 0], "the background fills the frame");
@@ -812,7 +850,7 @@ mod tests {
         }
         let mut commands = vec![super::op::FILL, 0, 0];
         commands.extend(bits(&[1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5]));
-        let rgba = player.rgba(10, 1280, 720, Some((&commands, &geometry))).to_vec();
+        let rgba = player.rgba(10, 1280, 720, Some((&commands, &geometry)), Behind::World).to_vec();
         let at = |x: usize, y: usize| &rgba[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 3];
         // At 1.5 pixels for each pixel of the scene: grey (white at half over black) inside.
         assert!((127..=128).contains(&at(30, 615)[0]), "{:?}", at(30, 615));

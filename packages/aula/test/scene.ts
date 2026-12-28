@@ -146,15 +146,15 @@ export async function sceneOf(
   const lights: LightAt[] = [];
   for (let k = 0; k < Math.round(stored.info.seconds * FPS); k++) {
     // The next frame writes over the memory of this one, so each list is made before the next frame.
-    const seen = places(stored.frame(k / FPS, k / FPS));
-    const right = places(recorded.frame(k / FPS, k / FPS));
+    const seen = places(stored.frame(k / FPS, k / FPS, "world"));
+    const right = places(recorded.frame(k / FPS, k / FPS, "world"));
     if (seen.length !== right.length) throw new Error(`frame ${String(k)} has other shapes`);
     seen.forEach((v, i) => (error = Math.max(error, Math.abs(v - (right[i] ?? 0)))));
-    const between = k === 0 ? [] : places(stored.frame((k - 0.5) / FPS, (k - 0.5) / FPS));
+    const between = k === 0 ? [] : places(stored.frame((k - 0.5) / FPS, (k - 0.5) / FPS, "world"));
     if (between.length === seen.length && between.length === last.length)
       between.forEach((v, i) => (halfway = Math.max(halfway, Math.abs(v - (seen[i] ?? 0) / 2 - (last[i] ?? 0) / 2))));
     last = seen;
-    lights.push(lightAt(stored.frame(k / FPS, k / FPS)));
+    lights.push(lightAt(stored.frame(k / FPS, k / FPS, "world")));
   }
   const segments = readScene(engine, file).layers.flatMap((l) => l.segments);
   const kinds = Object.entries(KIND).flatMap(([name, kind]) => (segments.some((s) => s.kind === kind) ? [name] : []));

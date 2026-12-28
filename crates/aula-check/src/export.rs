@@ -118,7 +118,7 @@ pub struct ExportChapter {
     pub frames: Vec<u32>,
     /// The captions to draw over the frames.
     pub captions: Vec<ExportCaption>,
-    /// The clips to show over the frames, in order.
+    /// The clips to show in place of the world, in order.
     pub clips: Vec<ShownClip>,
     /// The colour around a clip (`#RRGGBB`).
     pub background: String,
@@ -146,7 +146,7 @@ fn subtitle_language(language: NarrationLanguage) -> String {
     aula_site::catalog::info(language).subtitle.to_string()
 }
 
-/// The ffmpeg arguments of the video of `chapter`: the raw RGBA frames on its stdin with its clips over them, encoded to
+/// The ffmpeg arguments of the video of `chapter`: the raw RGBA frames on its stdin with its clips in them, encoded to
 /// `out` as H.264 with `yuv420p` at CRF 20, the `superfast` preset tuned for animation, with one thread because the chapters
 /// encode in parallel. The clips are in `folder`. `clip_memory` of `aula-runtime` has its memory: these arguments decide it.
 ///
@@ -184,8 +184,11 @@ pub fn chapter_args(
     args
 }
 
-/// The ffmpeg arguments that lay the clips of `chapter` over its frames (input 0). A clip shows from its first frame to the
-/// one before its end, and its last picture stays when it is shorter.
+/// The ffmpeg arguments that lay the clips of `chapter` below the screen space of its frames (input 0). A clip shows from its
+/// first frame to the one before its end, and its last picture stays when it is shorter.
+///
+/// The frames of a clip are transparent, with straight alpha. A clip has the size of the whole frame, with its picture above the
+/// notice band, so it covers the frame below it. Then the same frame goes over the clip.
 fn overlay_args(chapter: &ExportChapter, format: VideoFormat, folder: &str) -> Vec<String> {
     let VideoFormat { width, height, fps } = format;
     let box_height = height - (NOTICE_BAND_SHARE * f64::from(height)).round() as u32;
@@ -193,13 +196,14 @@ fn overlay_args(chapter: &ExportChapter, format: VideoFormat, folder: &str) -> V
     // frames, and changes their colours and the stream header.
     let fit = format!(
         "fps={fps},scale={width}:{box_height}:force_original_aspect_ratio=decrease:out_range=tv,\
-         pad={width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={},setsar=1,\
+         pad={width}:{height}:(ow-iw)/2:({box_height}-ih)/2:color={},setsar=1,\
          setparams=range=unknown:color_primaries=unknown:color_trc=unknown:colorspace=unknown",
         chapter.background
     );
     let mut args = Vec::new();
-    let mut graph = Vec::new();
-    let mut video = "0:v".to_owned();
+    let mut graph = vec!["[0:v]split[video][screen]".to_owned()];
+    let mut video = "video".to_owned();
+    let mut shows = Vec::new();
     for (i, ShownClip { file, still, from, to }) in chapter.clips.iter().enumerate() {
         let length = format!("{:.6}", f64::from(to - from) / f64::from(fps));
         let file = format!("{folder}/{file}");
@@ -214,14 +218,14 @@ fn overlay_args(chapter: &ExportChapter, format: VideoFormat, folder: &str) -> V
         }
         graph.push(format!("[{}:v]{fit},setpts=PTS-STARTPTS+{from}/{fps}/TB[o{i}]", i + 1));
         let last = to.saturating_sub(1);
-        graph.push(format!(
-            "[{video}][o{i}]overlay=eof_action=repeat:enable='between(n,{from},{last})'[v{i}]"
-        ));
+        let show = format!("between(n,{from},{last})");
+        graph.push(format!("[{video}][o{i}]overlay=eof_action=repeat:enable='{show}'[v{i}]"));
         video = format!("v{i}");
+        shows.push(show);
     }
-    let map = format!("[{video}]");
+    graph.push(format!("[{video}][screen]overlay=enable='{}'[out]", shows.join("+")));
     let filters =
-        ["-filter_complex_threads", "1", "-filter_complex", &graph.join(";"), "-map", &map];
+        ["-filter_complex_threads", "1", "-filter_complex", &graph.join(";"), "-map", "[out]"];
     args.extend(filters.map(str::to_owned));
     args
 }

@@ -150,6 +150,7 @@ mod tests {
     use aula_stage::chapter::FPS;
     use vello_cpu::Pixmap;
 
+    use crate::Behind;
     use crate::player::Player;
 
     /// A 2×2 PNG: red, green / blue, half-transparent white.
@@ -524,7 +525,7 @@ mod tests {
         assert_eq!(player.pictures().made(), 1);
         // At the export's resolution (1.5 times the scene): one more texture, one time.
         for k in 0..100 {
-            player.rgba(k, 300, 300, None);
+            player.rgba(k, 300, 300, None, Behind::World);
         }
         assert_eq!(player.pictures().made(), 2);
     }
@@ -540,7 +541,7 @@ mod tests {
                 .unwrap();
         let mut most: f64 = 0.0;
         for k in 0..100 {
-            let c = sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS).commands;
+            let c = sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS, Behind::World).commands;
             if let Some(i) =
                 c.iter().position(|&w| w == aula_scene::sample::op::PICTURE).filter(|&i| i > 0)
             {

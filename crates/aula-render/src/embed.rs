@@ -1,7 +1,8 @@
-//! The review still of an `embed`: the picture of a sound fitted 16:9 on the background, or a
+//! What a review still shows of a clip (`embed`), below screen space: the picture of a sound, or a
 //! card with the note, the path and the length of a video. The clip itself is not decoded.
 
 use aula_texture::Source;
+use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, Resources};
 
@@ -26,32 +27,45 @@ fn draw_fitted(ctx: &mut RenderContext, picture: &[u8], (w, h): (u32, u32)) -> R
     Ok(())
 }
 
-/// The still: `held` (the picture that stays), with `picture` (a PNG or JPEG file) fitted over
-/// it on its background, or with `lines` as a card (the first line big), or `held` as it is when
-/// there is neither. The notice band, always reserved at the bottom edge, stays as `held` has
-/// it, and the picture fits above it: the notice shows under a clip too.
+/// What a still shows of a clip.
+#[derive(Clone, Copy, Debug)]
+pub enum ClipPicture<'a> {
+    /// A PNG or JPEG file.
+    Picture(&'a [u8]),
+    /// The lines of a card, the first one big.
+    Card(&'a [&'a str]),
+}
+
+/// Draws `clip` on `pixmap` in place of the world: the colour `background` on the whole frame, and
+/// the picture fitted above the notice band, which is always reserved.
 ///
 /// # Errors
 ///
-/// `picture` does not decode.
-pub fn still(held: &Pixmap, picture: Option<&[u8]>, lines: &[&str]) -> Result<Pixmap, String> {
-    if picture.is_none() && lines.is_empty() {
-        return Ok(held.clone());
+/// The picture does not decode.
+pub(crate) fn draw(
+    clip: &ClipPicture<'_>,
+    background: [f32; 3],
+    (ctx, pixmap): (&mut RenderContext, &mut Pixmap),
+    resources: &mut Resources,
+) -> Result<(), String> {
+    let (w, h) = (pixmap.width(), pixmap.height());
+    let [r, g, b] = background;
+    ctx.reset();
+    ctx.set_paint(AlphaColor::<Srgb>::new([r, g, b, 1.0]));
+    ctx.fill_rect(&Rect::new(0.0, 0.0, w.into(), h.into()));
+    match clip {
+        ClipPicture::Picture(file) => {
+            let band = aula_mobject::NOTICE_BAND / aula_mobject::FRAME_HEIGHT * f64::from(h);
+            draw_fitted(ctx, file, (w.into(), u32::from(h) - band.round() as u32))?;
+        }
+        ClipPicture::Card(lines) => draw_card(ctx, lines),
     }
-    let (w, h) = (held.width(), held.height());
-    let background =
-        [held.data_as_u8_slice()[0], held.data_as_u8_slice()[1], held.data_as_u8_slice()[2]];
-    let band =
-        (aula_mobject::NOTICE_BAND / aula_mobject::FRAME_HEIGHT * f64::from(h)).round() as usize;
-    let above = h as usize - band;
-    let mut out = Pixmap::new(w, h);
-    out.data_as_u8_slice_mut()
-        .chunks_mut(4)
-        .for_each(|p| p.copy_from_slice(&[background[0], background[1], background[2], 255]));
-    let mut ctx = RenderContext::new(w, h);
-    if let Some(bytes) = picture {
-        draw_fitted(&mut ctx, bytes, (w.into(), above as u32))?;
-    }
+    put(ctx, pixmap, resources, false);
+    Ok(())
+}
+
+/// Draws the lines of a card.
+fn draw_card(ctx: &mut RenderContext, lines: &[&str]) {
     let sizes = [30.0, 18.0];
     let mut y = 0.35;
     for (i, line) in lines.iter().enumerate() {
@@ -69,82 +83,7 @@ pub fn still(held: &Pixmap, picture: Option<&[u8]>, lines: &[&str]) -> Result<Pi
         )
         .expect("a review picture: the house font, named")
         .shift([0.0, y]);
-        crate::sheet::fill(&mut ctx, &mob, (0.0, 0.0));
+        crate::sheet::fill(ctx, &mob, (0.0, 0.0));
         y -= 0.7;
-    }
-    put(&mut ctx, &mut out, &mut Resources::new(), true);
-    let from = above * w as usize * 4;
-    out.data_as_u8_slice_mut()[from..].copy_from_slice(&held.data_as_u8_slice()[from..]);
-    Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn solid(w: u16, h: u16, rgb: [u8; 3]) -> Pixmap {
-        let mut pixmap = Pixmap::new(w, h);
-        pixmap
-            .data_as_u8_slice_mut()
-            .chunks_mut(4)
-            .for_each(|p| p.copy_from_slice(&[rgb[0], rgb[1], rgb[2], 255]));
-        pixmap
-    }
-
-    fn pixel(pixmap: &Pixmap, x: usize, y: usize) -> [u8; 3] {
-        let at = (y * pixmap.width() as usize + x) * 4;
-        let d = pixmap.data_as_u8_slice();
-        [d[at], d[at + 1], d[at + 2]]
-    }
-
-    #[test]
-    fn a_picture_is_fitted_16_9_on_the_background_of_the_held_picture() {
-        let held = solid(160, 90, [10, 20, 30]);
-        // A square picture: it fills the height, and the sides stay background.
-        let picture = crate::encode::png(solid(10, 10, [200, 0, 0]));
-        let out = still(&held, Some(&picture), &[]).unwrap();
-        assert_eq!(pixel(&out, 80, 45), [200, 0, 0]);
-        assert_eq!(pixel(&out, 5, 45), [10, 20, 30]);
-        assert_eq!(pixel(&out, 155, 45), [10, 20, 30]);
-    }
-
-    #[test]
-    fn the_notice_band_of_the_held_picture_stays_under_a_picture() {
-        // The bottom 5 rows of 100 are the band (0.4 of 8 units), with the notice in them.
-        let mut held = solid(160, 100, [10, 20, 30]);
-        let band = 95 * 160 * 4;
-        held.data_as_u8_slice_mut()[band..]
-            .chunks_mut(4)
-            .for_each(|p| p.copy_from_slice(&[9, 9, 9, 255]));
-        let picture = crate::encode::png(solid(16, 9, [200, 0, 0]));
-        let out = still(&held, Some(&picture), &[]).unwrap();
-        assert_eq!(pixel(&out, 80, 47), [200, 0, 0]);
-        // The picture keeps its shape above the band: 160 by 90 in the 95 rows.
-        assert_eq!(pixel(&out, 80, 91), [200, 0, 0]);
-        assert_eq!(pixel(&out, 80, 94), [10, 20, 30]);
-        assert_eq!(pixel(&out, 80, 95), [9, 9, 9]);
-        assert_eq!(pixel(&out, 80, 99), [9, 9, 9]);
-    }
-
-    #[test]
-    fn with_no_picture_and_no_lines_the_held_picture_stays() {
-        let held = solid(32, 18, [1, 2, 3]);
-        let out = still(&held, None, &[]).unwrap();
-        assert_eq!(pixel(&out, 16, 9), [1, 2, 3]);
-    }
-
-    #[test]
-    fn a_card_draws_its_lines_on_the_background() {
-        let held = solid(854, 480, [10, 20, 30]);
-        let out = still(&held, None, &["a test pattern", "clips/demo.mp4 · 1.6 s"]).unwrap();
-        assert_eq!(pixel(&out, 2, 2), [10, 20, 30]);
-        let lit = out.data_as_u8_slice().chunks(4).filter(|p| p[..3] != [10, 20, 30]).count();
-        assert!(lit > 500, "the text has pixels: {lit}");
-    }
-
-    #[test]
-    fn a_file_that_is_no_picture_is_an_error() {
-        let held = solid(16, 9, [0, 0, 0]);
-        assert!(still(&held, Some(b"not a picture"), &[]).is_err());
     }
 }

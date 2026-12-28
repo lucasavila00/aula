@@ -119,7 +119,13 @@ pub(crate) struct Screen<'a> {
     shown: Shown<'a>,
 }
 
-impl Screen<'_> {
+impl<'a> Screen<'a> {
+    /// Screen space of `shown` on a transparent frame: a clip shows in place of the world.
+    pub(crate) fn over_clip(out: Out<'a>, shown: Shown<'a>) -> Screen<'a> {
+        out.commands.push(op::EMPTY);
+        Screen { out, shown }
+    }
+
     /// The objects in screen space.
     pub(crate) fn objects(mut self) {
         let Shown { scene, t, .. } = self.shown;

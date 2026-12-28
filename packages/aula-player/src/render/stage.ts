@@ -5,7 +5,7 @@
 // An effect of the camera needs the pixels around each pixel, so it runs on the stage, when all the strips are there: an
 // effect draws only rectangles and copies of small canvases. What comes after it is in strips again: the zoomed
 // display, the fade at the end of the chapter and the things in screen space.
-import type { FrameCommands } from "aula-engine";
+import { type FrameCommands, OP } from "aula-engine";
 
 import { clearBars, type Fit, paint, type PaintedScene, partsOf, type Scratch, type Tools } from "./paint.ts";
 
@@ -89,8 +89,15 @@ export function stagePainter(
     fit: Fit,
   ): void => {
     const parts = partsOf(frame);
-    if (parts == null) drawStrips(stage, frame, scene, fit, false);
-    else {
+    if (parts == null) {
+      // A clip is below the canvas: the strips go over a transparent stage.
+      const empty = frame.words[frame.commands] === OP.EMPTY;
+      if (empty) {
+        stage.setTransform(1, 0, 0, 1, 0, 0);
+        stage.clearRect(0, 0, fit.width, fit.height);
+      }
+      drawStrips(stage, frame, scene, fit, false);
+    } else {
       drawStrips(stage, parts.world, scene, fit, false);
       paint(stage, parts.effects, scene, fit, tools);
       if (parts.after.length > 0) drawStrips(stage, parts.after, scene, fit, true);

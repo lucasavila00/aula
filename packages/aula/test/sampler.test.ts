@@ -74,12 +74,12 @@ test("an error in the scope of a sampler frees the sampler", async () => {
   const sample = (): void => {
     using sampler = module.load(run.scene);
     kept = sampler;
-    expect(sampler.frame(0, 0).length).toBeGreaterThan(0);
+    expect(sampler.frame(0, 0, "world").length).toBeGreaterThan(0);
     throw new Error("the paint stopped");
   };
   expect(sample).toThrow("the paint stopped");
   // The module has no sampler for the handle now: a use of it stops the module (a Rust panic).
-  expect(() => kept?.frame(0, 0)).toThrow("unreachable");
+  expect(() => kept?.frame(0, 0, "world")).toThrow("unreachable");
 });
 
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
@@ -97,7 +97,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   using words = module.load(text.scene);
   const { info } = pic;
   const last = info.seconds - 1 / FPS;
-  const settled = fills(pic.frame(last, last));
+  const settled = fills(pic.frame(last, last, "world"));
   const slide = fills(pic.slide(last, last, words, 0));
   const white = slide.filter((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 1 && fill.rgb[2] === 1);
   // The picture alone, then the picture in the top part, a solid band, and the white text in it.
@@ -142,5 +142,5 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   const black = slide.filter((fill) => fill.rgb[0] === 0 && fill.rgb[1] === 0 && fill.rgb[2] === 0);
   expect(black.length).toBeLessThanOrEqual(info.background.every((v) => v === 0) ? 1 : 0);
   // Without a text scene, a slide is the frame itself.
-  expect(pic.slide(last, last, null, 0).length).toBe(pic.frame(last, last).length);
+  expect(pic.slide(last, last, null, 0).length).toBe(pic.frame(last, last, "world").length);
 });

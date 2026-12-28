@@ -72,7 +72,7 @@ async function inkBounds(lines: readonly string[], size: number) {
   const scene = slideTextScene([lines], m.theme, size, 0.1);
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(scene);
-  return fillBounds(sampler.frame(0, 0)).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
+  return fillBounds(sampler.frame(0, 0, "world")).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
 
 test("the text scene of a slide has the words and no shadow", async () => {
@@ -86,7 +86,7 @@ test("the text scene of a slide has the words and no shadow", async () => {
   const scene = slideTextScene([lines], m.theme, layout.size, 0.1);
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(scene);
-  const fills = fillBounds(sampler.frame(0, 0));
+  const fills = fillBounds(sampler.frame(0, 0, "world"));
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);
 });
 

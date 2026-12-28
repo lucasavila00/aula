@@ -103,13 +103,13 @@ pub struct Tile {
     pub embed: Option<TileEmbed>,
 }
 
-/// What a tile shows of a clip: its picture file, or a card with lines of text.
-#[derive(Clone, Debug)]
-pub struct TileEmbed {
-    /// The picture, as written.
-    pub picture: Option<String>,
-    /// The lines of the card.
-    pub lines: Vec<String>,
+/// What a tile shows of a clip, in place of the world.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TileEmbed {
+    /// A picture file, as written.
+    Picture(String),
+    /// A card with these lines.
+    Card(Vec<String>),
 }
 
 /// The size of a picture on a sheet of `motion/`, in pixels: a full sheet is 1920×1080. Claude makes
@@ -182,19 +182,16 @@ fn sheets(
         .collect()
 }
 
-/// What the still of an `embed` item draws: a sound shows its image (or the picture that
-/// stays); a video shows a card with its note, its file and its length.
+/// What the still of an `embed` item shows of its clip: a sound shows its image, and nothing when it
+/// has none; a video shows a card with its note, its file and its length.
 fn tile_embed(still: &PreviewStill) -> Option<TileEmbed> {
     let clip = still.embed.as_ref()?;
     Some(match clip.kind {
-        EmbedKind::Sound => TileEmbed { picture: clip.image.clone(), lines: vec![] },
-        EmbedKind::Video => TileEmbed {
-            picture: None,
-            lines: vec![
-                still.note.strip_prefix("embed: ").unwrap_or(&still.note).to_string(),
-                format!("{} · {}", clip.path, clip.length),
-            ],
-        },
+        EmbedKind::Sound => TileEmbed::Picture(clip.image.clone()?),
+        EmbedKind::Video => TileEmbed::Card(vec![
+            still.note.strip_prefix("embed: ").unwrap_or(&still.note).to_string(),
+            format!("{} · {}", clip.path, clip.length),
+        ]),
     })
 }
 
@@ -264,8 +261,8 @@ mod tests {
         let sheets = preview_sheets(&t, Some(2));
         assert_eq!(sheets[0].tiles.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["E0009"]);
         assert_eq!(
-            sheets[0].tiles[0].embed.as_ref().map(|e| e.lines.clone()),
-            Some(vec!["the demo plays".to_string(), "clips/demo.mp4 · 2.0 s".to_string()])
+            sheets[0].tiles[0].embed,
+            Some(TileEmbed::Card(vec!["the demo plays".into(), "clips/demo.mp4 · 2.0 s".into()]))
         );
         let motion: Vec<_> = sheets[1].tiles.iter().map(|t| (t.name.as_str(), t.frame)).collect();
         assert_eq!(motion, [("t002.0s", 120), ("t002.5s", 150), ("t003.0s", 180)]);

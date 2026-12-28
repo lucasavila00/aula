@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use aula_bench::alloc::{self, Allocations, measure};
 use aula_bench::workload;
+use aula_render::Behind;
 
 #[global_allocator]
 static ALLOCATOR: alloc::Counting = alloc::Counting;
@@ -75,19 +76,19 @@ fn main() {
         timed(runs, || recording.scene([0.0, 0.0, 0.0]).to_bytes());
     let frames = recording.frames() as u32;
     let mut sampler = aula_scene::Sampler::new(scene.clone()).expect("a scene");
-    sampler.frame(0.0, 0.0);
+    sampler.frame(0.0, 0.0, Behind::World);
     let (sample_time, sample_used, ()) = timed(runs, || {
         for k in 1..frames {
-            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS);
+            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS, Behind::World);
         }
     });
     // The draw of every 10th frame at the size of a video.
     let mut player = aula_render::Player::of(&recording.scene([0.0, 0.0, 0.0])).expect("a scene");
-    player.rgba(0, 1280, 720, None);
+    player.rgba(0, 1280, 720, None, Behind::World);
     let drawn: Vec<u32> = (1..frames).step_by(10).collect();
     let (draw_time, draw_used, ()) = timed(runs.min(3), || {
         for &k in &drawn {
-            player.rgba(k, 1280, 720, None);
+            player.rgba(k, 1280, 720, None, Behind::World);
         }
     });
     println!("chapter of {paragraphs} paragraphs, {frames} frames, median of {runs} runs\n");

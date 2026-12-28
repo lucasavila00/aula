@@ -12,13 +12,20 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
+import { type Behind, type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Writing } from "aula-engine/contract";
 import { clockOf } from "aula-ui/clock";
 import { readyEnd, type Span } from "./ready.ts";
-import type { LoadedChapter, PlayedCaption, PlayedClip, TimelineChapter, VideoState } from "./saved/state.ts";
+import {
+  hasPicture,
+  type LoadedChapter,
+  type PlayedCaption,
+  type PlayedClip,
+  type TimelineChapter,
+  type VideoState,
+} from "./saved/state.ts";
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
@@ -83,6 +90,8 @@ const errorText = (error: unknown): string => {
 interface ShownClip {
   element: HTMLElement;
   media: HTMLMediaElement;
+  /** It has a picture, not only sound. */
+  picture: boolean;
   path: string;
   failed: boolean;
 }
@@ -267,8 +276,12 @@ export class Page implements View {
   private shown: number | null | undefined = null;
   private seconds = -1;
   private ambientSeconds = -1;
+  private behind: Behind = "world";
 
-  /** The clip of the `embed` item that shows now. */
+  /** The clip whose picture is below the canvas. It stays there after its end, until the next clip or until no chapter
+   * shows: the next picture of the canvas covers it. */
+  private below: ShownClip | null | undefined = null;
+  /** The clip of the `embed` item that plays now. */
   private clip: ShownClip | null | undefined = null;
   /** The clips of each loaded chapter, in order. */
   private clips = new Map<number, ShownClip[]>();
@@ -597,7 +610,8 @@ export class Page implements View {
     this.removeClips(index);
     const made = clips.map((clip) => this.makeClip(index, clip, background));
     this.clips.set(index, made);
-    this.stage.append(...made.map(({ element }) => element));
+    // Below the canvas: the picture over a clip is transparent, but for its screen space.
+    this.canvas.before(...made.map(({ element }) => element));
   }
 
   thumbnail(scene: number): void {
@@ -629,7 +643,7 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null | undefined, seconds: number, ambientSeconds: number): void {
+  show(index: number | null | undefined, seconds: number, ambientSeconds: number, behind: Behind): void {
     if (this.box.hidden) return;
     const shown = index != null && this.loaded.has(index) ? index : null;
     // The paint worker paints the scene at exactly this second, with the ambient motion at its second
@@ -638,18 +652,21 @@ export class Page implements View {
     const view = shown == null ? 0 : ambientSeconds;
     if (shown !== this.shown) {
       this.canvas.hidden = shown == null;
-      if (shown == null) delete this.canvas.dataset["index"];
-      else this.canvas.dataset["index"] = sceneName(shown);
+      if (shown == null) {
+        this.putBelow(null);
+        delete this.canvas.dataset["index"];
+      } else this.canvas.dataset["index"] = sceneName(shown);
       this.shown = shown;
       this.seconds = -1;
     }
     // A picture that the worker did not take is asked again at the next animation frame.
     if (
-      (at !== this.seconds || view !== this.ambientSeconds) &&
-      this.renderer?.show({ kind: "show", index: shown, seconds: at, ambientSeconds: view }) !== false
+      (at !== this.seconds || view !== this.ambientSeconds || behind !== this.behind) &&
+      this.renderer?.show({ kind: "show", index: shown, seconds: at, ambientSeconds: view, behind }) !== false
     ) {
       this.seconds = at;
       this.ambientSeconds = view;
+      this.behind = behind;
     }
     if (shown != null) this.onSettled();
   }
@@ -677,13 +694,13 @@ export class Page implements View {
   /** Makes the element of `clip` of chapter `index`, hidden: the browser loads its file now. */
   private makeClip(index: number, clip: PlayedClip, background: string): ShownClip {
     const element = this.document.createElement("div");
-    element.className = "embed absolute inset-0 z-[1]";
+    element.className = "embed absolute inset-0";
     element.hidden = true;
     const media = this.document.createElement(clip.kind === "video" ? "video" : "audio");
     media.preload = "auto";
     media.volume = this.level;
     if (media instanceof HTMLVideoElement) media.playsInline = true;
-    const state: ShownClip = { element, media, path: clip.path, failed: false };
+    const state: ShownClip = { element, media, picture: hasPicture(clip), path: clip.path, failed: false };
     const gone = (): boolean => this.clips.get(index)?.includes(state) !== true;
     // A clip the browser cannot load or decode fails here (a missing file never gets a `src`, so
     // it fails in the `clipUrl` handler below instead). Code 1 (`MEDIA_ERR_ABORTED`) is the fetch
@@ -720,11 +737,10 @@ export class Page implements View {
     }
     if (pictures.length > 0) {
       // The box of the picture in the stage (in full screen the stage is wider or higher than
-      // the picture), less the reserved notice band at its bottom edge: the notice shows under
-      // the clip.
+      // the picture), in the background colour. The clip is above the reserved notice band at its bottom edge.
       const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
       const box = this.document.createElement("div");
-      box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND / FRAME_HEIGHT)});background:${background}`;
+      box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture});padding-bottom:calc(${picture} * ${String(NOTICE_BAND / FRAME_HEIGHT)});background:${background}`;
       box.append(...pictures);
       element.classList.add("[container-type:size]");
       element.append(box);
@@ -746,19 +762,25 @@ export class Page implements View {
   private removeClips(index: number): void {
     for (const clip of this.clips.get(index) ?? []) {
       clip.element.remove();
+      if (this.below === clip) this.below = null;
       if (this.clip === clip) this.clip = null;
     }
     this.clips.delete(index);
   }
 
+  /** Puts the picture of `clip` below the canvas, in place of the one that is there; null for none. */
+  private putBelow(clip: ShownClip | null | undefined): void {
+    if (this.below === clip) return;
+    if (this.below != null) this.below.element.hidden = true;
+    if (clip != null) clip.element.hidden = false;
+    this.below = clip;
+  }
+
   embed(clip: Clip | null | undefined): void {
     const state = clip == null ? null : this.clips.get(clip.chapter)?.[clip.place];
     if (this.clip !== state) {
-      if (this.clip != null) {
-        this.clip.media.pause();
-        this.clip.element.hidden = true;
-      }
-      if (state != null) state.element.hidden = false;
+      this.clip?.media.pause();
+      if (state?.picture === true) this.putBelow(state);
       this.clip = state;
     }
     if (clip == null || state == null) return;

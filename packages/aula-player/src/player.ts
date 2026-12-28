@@ -22,7 +22,7 @@
 // The sound comes in pieces (`VideoState.pieces`), with the music and at the speed of the player: the player does no mixing.
 // It sends them to one audio worklet (worklet.ts, through feed.ts).
 //
-// A clip of an `embed` item plays over the picture of its chapter, while the position is in the
+// A clip of an `embed` item plays in place of the world of its chapter, below screen space, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player
 // gives the page the clip and its offset on each animation frame, and the page plays the clip
 // to that offset. The page gets the clips of a chapter with its scene, so it downloads them before they show. The
@@ -96,7 +96,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { Paragraph } from "aula-engine/contract";
-import { captionAt } from "aula-engine";
+import { type Behind, captionAt } from "aula-engine";
 
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -117,15 +117,16 @@ import {
 import { readyEnd, readyParts, type Span } from "./ready.ts";
 import { type ShapedCaptions, THUMBNAIL } from "./render/protocol.ts";
 import { getVideosMemoized, type VideosIo } from "./saved/page-videos.ts";
-import type {
-  HeardPiece,
-  LoadedChapter,
-  Place,
-  PlayedCaption,
-  PlayedClip,
-  PlayedVideo,
-  TimelineChapter,
-  VideoState,
+import {
+  hasPicture,
+  type HeardPiece,
+  type LoadedChapter,
+  type Place,
+  type PlayedCaption,
+  type PlayedClip,
+  type PlayedVideo,
+  type TimelineChapter,
+  type VideoState,
 } from "./saved/state.ts";
 import { chapterAt, makingAt, placeAt, paragraphAt, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
@@ -157,9 +158,9 @@ export interface View {
   remove(index: number): void;
   /** Shows chapter `index` at second `seconds` of the chapter with the ambient motion at its second
    * `ambientSeconds`, or no picture (null). At speed `k` the ambient motion second is `seconds / k` (#1247): the
-   * ambient motion keeps its 1× pace. */
-  show(index: number | null | undefined, seconds: number, ambientSeconds: number): void;
-  /** Shows a clip of `add` over the picture, or no clip (null). The player calls it at
+   * ambient motion keeps its 1× pace. With `behind` "clip" the picture is only screen space, over the clip of `embed`. */
+  show(index: number | null | undefined, seconds: number, ambientSeconds: number, behind: Behind): void;
+  /** Shows a clip of `add` below the picture, or no clip (null). The player calls it at
    * each animation frame: the page follows the clip to `offset`. */
   embed(clip: Clip | null | undefined): void;
   /** Removes every picture, chapter and error. */
@@ -525,14 +526,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
    * speed: the same after a seek or a pause. Returns the caption there (`captionAt`). */
   const draw = (current: Video, now: number, running: boolean, clipRate: number): CaptionPlace | null | undefined => {
     if (showsThumbnail(state)) {
-      view.show(THUMBNAIL, 0, 0);
+      view.show(THUMBNAIL, 0, 0, "world");
       view.embed(null);
       return null;
     }
     const index = chapterAt(current.chapters, now);
     const chapter = current.loaded[index];
     if (!chapter) {
-      view.show(null, 0, 0);
+      view.show(null, 0, 0, "world");
       view.embed(null);
       return null;
     }
@@ -551,7 +552,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
           }
         : null,
     );
-    view.show(index, seconds, seconds / clipRate);
+    view.show(index, seconds, seconds / clipRate, embed != null && hasPicture(embed) ? "clip" : "world");
     const at = captionAt(timed?.captions ?? [], now);
     return at && { chapter: index, ...at };
   };

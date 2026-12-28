@@ -33,6 +33,6 @@ mod weigh;
 pub use binary::SceneView;
 pub use looping::looped;
 pub use record::{Recorder, Recording};
-pub use sample::{Frame, Sampler, overlay};
+pub use sample::{Behind, Frame, Sampler, overlay};
 pub use scene::Scene;
 pub use weigh::{LineWeight, SCENE_BYTES, Weight, gunzip, gzip};

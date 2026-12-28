@@ -351,6 +351,7 @@ pub fn constants() -> serde_json::Value {
             "light": op::LIGHT,
             "clip": op::CLIP,
             "unclip": op::UNCLIP,
+            "empty": op::EMPTY,
         },
         "opWords": {
             "clear": op::CLEAR_WORDS,
@@ -362,6 +363,7 @@ pub fn constants() -> serde_json::Value {
             "light": op::LIGHT_WORDS,
             "clip": op::CLIP_WORDS,
             "unclip": op::UNCLIP_WORDS,
+            "empty": op::EMPTY_WORDS,
         },
         "kinds": {
             "hold": kind::HOLD,

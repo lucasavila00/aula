@@ -146,7 +146,7 @@ test.each([
       const play = (): void => {
         for (let k = 0; k < FRAMES; k++) {
           const seconds = (info.seconds * k) / FRAMES;
-          paintStage(context, sampler.frame(seconds, seconds), scene, fit);
+          paintStage(context, sampler.frame(seconds, seconds, "world"), scene, fit);
         }
       };
       // V8 compiles the painter in the first plays, and then the painter makes fewer objects.

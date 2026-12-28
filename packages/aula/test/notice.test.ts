@@ -183,7 +183,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a parag
       expect(notices.length > 0).toBe(present);
       using sampler = module.load(scene);
       const last = sampler.info.seconds - 1 / FPS;
-      expect(noticeFills(sampler.frame(last, last)) > 0).toBe(present);
+      expect(noticeFills(sampler.frame(last, last, "world")) > 0).toBe(present);
     }
     // Chapter 1 as slides: a paragraph slide (with its text) and a frame
     // of the move to it, halfway through the chapter — the notice is scaled with the picture

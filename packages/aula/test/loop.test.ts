@@ -139,7 +139,7 @@ async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: H
   using sampler = (await getSamplerMemoized(engine)).load(file);
   const { info } = sampler;
   const frames = Array.from({ length: Math.round(info.seconds * FPS) }, (_, k) =>
-    shapesOf(sampler.frame(k / FPS, k / FPS), info),
+    shapesOf(sampler.frame(k / FPS, k / FPS, "world"), info),
   );
   const kinds = readScene(engine, file).layers.flatMap((l) => l.segments.map((s) => s.kind));
   return { frames, kinds, timeline };

@@ -57,6 +57,9 @@ export interface PlayedClip extends Omit<ClipTimes, "start" | "end"> {
   end: Time;
 }
 
+/** Whether `clip` shows a picture: a video, or a sound with its own picture. */
+export const hasPicture = (clip: PlayedClip): boolean => clip.kind === "video" || clip.image != null;
+
 /** The fields of a theme that give the video's value of a setting of the player (#1158), and the text of the notice of
  * the video, null for none: the page shows it, and a clip stops above its band. */
 interface PlayerTheme {

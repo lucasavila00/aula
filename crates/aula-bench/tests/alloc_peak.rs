@@ -5,6 +5,7 @@
 //! here (call them from `main`), never in the parallel unit-test suite.
 
 use aula_bench::alloc::{Counting, measure};
+use aula_render::Behind;
 use aula_stage::chapter::FPS;
 
 #[global_allocator]
@@ -24,10 +25,10 @@ fn the_sampler_does_not_allocate_after_the_first_frame() {
     let recording = aula_bench::workload::recorded(2, 1.0);
     let mut sampler = aula_scene::Sampler::new(recording.scene([0.0; 3]).to_bytes()).unwrap();
     let frames = recording.frames() as u32;
-    sampler.frame(0.0, 0.0);
+    sampler.frame(0.0, 0.0, Behind::World);
     let ((), used) = measure(|| {
         for k in 1..frames {
-            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS);
+            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS, Behind::World);
         }
     });
     assert_eq!(used.count, 0, "{frames} frames allocated {} times", used.count);
@@ -59,18 +60,18 @@ fn the_draw_does_not_allocate_after_the_first_frame() {
         recording.frame(&shapes);
     }
     let mut player = aula_render::Player::of(&recording.scene([0.0; 3])).unwrap();
-    player.rgba(0, 1280, 720, None);
+    player.rgba(0, 1280, 720, None, Behind::World);
     let ((), used) = measure(|| {
         for k in 1..30 {
-            player.rgba(k, 1280, 720, None);
+            player.rgba(k, 1280, 720, None, Behind::World);
         }
-        player.rgba(29, 1280, 720, None);
+        player.rgba(29, 1280, 720, None, Behind::World);
     });
     let mut empty =
         aula_render::Player::of(&aula_scene::Recording::default().scene([0.0; 3])).unwrap();
-    empty.rgba(0, 1280, 720, None);
+    empty.rgba(0, 1280, 720, None, Behind::World);
     let ((), render) = measure(|| {
-        empty.rgba(0, 1280, 720, None);
+        empty.rgba(0, 1280, 720, None, Behind::World);
     });
     println!(
         "vello_cpu's own allocations for each render: {} ({} bytes)",

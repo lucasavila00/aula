@@ -607,14 +607,15 @@ describe("the player", () => {
       const tips: number[] = [];
       const client = renderClient((message) => {
         if (message.kind !== "show") throw new Error("only pictures");
-        paint(canvas.context, sampler.frame(message.seconds, message.ambientSeconds), loaded, fit, tools);
+        paint(canvas.context, sampler.frame(message.seconds, message.ambientSeconds, "world"), loaded, fit, tools);
         tips.push(canvas.tip());
         return Promise.resolve(null);
       }, unused);
       const { at, audio: sound } = blockAudio();
       const { player, publish, audio } = setup({
         heard: (time) => sound.heard(time),
-        show: (seconds, ambientSeconds) => client.show({ kind: "show", index: 0, seconds, ambientSeconds }),
+        show: (seconds, ambientSeconds) =>
+          client.show({ kind: "show", index: 0, seconds, ambientSeconds, behind: "world" }),
       });
       player.choose("a", true);
       publish([4], [done(4)]);

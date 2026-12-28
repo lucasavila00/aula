@@ -26,6 +26,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
   "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
+  "clip.spec.ts": ["chromium", "firefox", "webkit"],
   "no-dispose.spec.ts": ["webkit"],
 };
 
@@ -92,6 +93,7 @@ export const GROUPS: readonly Group[] = [
     packages: PLAYER,
     testMatch: [
       "site.spec.ts",
+      "clip.spec.ts",
       "playback.spec.ts",
       "golden.spec.ts",
       "picture-textures.spec.ts",
