@@ -250,8 +250,11 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         version.map(|number| format!("version {number}")).into_iter().collect();
     states.extend(branch.iter().map(|branch| format!("draft {branch}")));
     if let Some(CardDraft { revision, newest, ready, .. }) = &draft {
-        let mark = if revision == newest { "" } else { "not " };
-        states.push(format!("revision {revision} of {newest}, {mark}the newest"));
+        states.push(if revision == newest {
+            format!("revision {revision}, the newest")
+        } else {
+            format!("revision {revision} of {newest}, not the newest")
+        });
         states.extend(ready.map(|ready| format!("revision {ready} is ready")));
     }
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };

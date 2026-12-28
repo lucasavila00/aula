@@ -1396,7 +1396,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((&cards[0]["page"], &cards[1]["page"]), (&cards[0]["link"], &cards[1]["link"]));
     let text = shown["content"][0]["text"].as_str().unwrap();
     assert!(
-        text.contains(" (finance · version 1, draft draft, revision 1 · base none): "),
+        text.contains(" (finance · version 1, draft draft, revision 1, the newest · base none): "),
         "{text}"
     );
     assert!(text.contains(" (finance, published): "), "{text}");
