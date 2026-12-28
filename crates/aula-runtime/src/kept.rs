@@ -11,12 +11,12 @@ use crate::voice::Models;
 use crate::wasm::Compiled;
 
 /// What a process keeps from one run to the next: the compiled WebAssembly modules, and the weights of the voices and of
-/// the G2Ps. They are files of aula. It also keeps the `tsc` of each project open.
+/// the G2Ps. They are files of aula. It also keeps the `tsc` of the 10 projects used last open.
 /// Nothing in it is a value that the code of a run made. The runs that go on at the same time share the cores and the memory with it.
 pub struct Kept {
     pub(crate) compiled: Compiled,
     pub(crate) models: Models,
-    /// The `tsc` of each project.
+    /// The `tsc` of the 10 projects used last.
     pub(crate) open: Open,
     /// Which work of the runs starts next.
     pub(crate) queue: Arc<Queue>,
@@ -41,7 +41,7 @@ impl Kept {
         self.models.trim();
     }
 
-    /// Ends the `tsc` of each project with no run for `unused`.
+    /// Ends the `tsc` of each project with no run for `unused`, and of those that are not of the 10 used last.
     pub fn end_unused(&self, unused: Duration) {
         self.open.end_unused(unused);
     }

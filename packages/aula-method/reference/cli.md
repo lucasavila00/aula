@@ -148,7 +148,7 @@ The commands that run the code of a video get the voice files from this aula-clo
 
 ### The background process
 
-The first command starts the background process. It ends 10 minutes after the last command, so the next command starts faster. All projects with the same version of aula share it. It also keeps the type checker of each project open. Each command runs the code of the video new: nothing that the code made stays.
+The first command starts the background process. It ends 10 minutes after the last command, so the next command starts faster. All projects with the same version of aula share it. It also keeps the type checker of the 10 projects used last open: each one until 10 minutes after the last command of its project. Each command runs the code of the video new: nothing that the code made stays.
 
 | Command | What it does | Exit code |
 | --- | --- | --- |

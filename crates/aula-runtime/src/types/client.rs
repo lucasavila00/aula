@@ -19,9 +19,14 @@ use crate::lock;
 /// What `tsc` asks the client for. It writes and removes no file.
 const CALLBACKS: &str = "--callbacks=writeFile:error,removeFile:error,readFile,fileExists,directoryExists,getAccessibleEntries,realpath,stat";
 
+/// The most processes of `tsc` that stay open. More are open only while the runs use them.
+const MOST_UNUSED: usize = 10;
+
 /// The `tsc` of each project and the time of its last use, by the folder of the project. It stays open for the next runs.
 #[derive(Default)]
-pub struct Open(Mutex<HashMap<PathBuf, (Arc<Tsc>, Instant)>>);
+pub struct Open(Mutex<ByFolder>);
+
+type ByFolder = HashMap<PathBuf, (Arc<Tsc>, Instant)>;
 
 impl Open {
     /// The `tsc` of the project `folder`: the open one, or a new one of the program `tsc`.
@@ -32,6 +37,7 @@ impl Open {
             None => Arc::new(Tsc::start(tsc, folder)?),
         };
         open.insert(folder.to_owned(), (Arc::clone(&one), Instant::now()));
+        trim(&mut open);
         Ok(one)
     }
 
@@ -50,10 +56,21 @@ impl Open {
         open.retain(|_, (one, _)| !Arc::ptr_eq(one, tsc));
     }
 
-    /// Ends each `tsc` that no run used for `unused`.
+    /// Ends each `tsc` that no run used for `unused`, and those over [`MOST_UNUSED`].
     pub fn end_unused(&self, unused: Duration) {
         let mut open = lock(&self.0);
         open.retain(|_, (one, used)| Arc::strong_count(one) > 1 || used.elapsed() < unused);
+        trim(&mut open);
+    }
+}
+
+/// Ends the `tsc` whose last use is the oldest, until [`MOST_UNUSED`] are open. One that a run uses stays.
+fn trim(open: &mut ByFolder) {
+    while open.len() > MOST_UNUSED {
+        let unused = open.iter().filter(|(_, (one, _))| Arc::strong_count(one) == 1);
+        let Some((folder, _)) = unused.min_by_key(|(_, (_, used))| *used) else { return };
+        let folder = folder.clone();
+        open.remove(&folder);
     }
 }
 
@@ -190,5 +207,91 @@ impl Client {
         let mut body = vec![0; length];
         self.output.read_exact(&mut body)?;
         Ok(serde_json::from_slice(&body)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Weak;
+
+    use super::*;
+
+    /// A program that stays open and does not answer.
+    const STAYS_OPEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh");
+
+    const LONG: Duration = Duration::from_secs(600);
+
+    /// The start of a run of project `number`.
+    fn start(open: &Open, number: usize) -> Arc<Tsc> {
+        // The process starts in the folder of the test: this one is only an argument.
+        open.of(Path::new(&number.to_string()), Path::new(STAYS_OPEN)).expect("the program starts")
+    }
+
+    /// The end of a run that used `tsc`.
+    fn end(open: &Open, tsc: Arc<Tsc>) {
+        open.used(&tsc);
+        drop(tsc);
+    }
+
+    /// The projects with an open process.
+    fn projects(open: &Open) -> Vec<usize> {
+        let mut found: Vec<usize> = lock(&open.0)
+            .keys()
+            .map(|folder| folder.to_str().and_then(|name| name.parse().ok()).expect("a number"))
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn the_projects_used_last_keep_their_process() {
+        let open = Open::default();
+        let mut processes: Vec<Weak<Tsc>> = vec![];
+        for number in 1..=11 {
+            let tsc = start(&open, number);
+            processes.push(Arc::downgrade(&tsc));
+            end(&open, tsc);
+        }
+        assert_eq!(projects(&open), Vec::from_iter(2..=11));
+        // The drop of a `Tsc` ends its process.
+        assert!(processes[0].upgrade().is_none(), "nothing has the first process");
+
+        end(&open, start(&open, 2));
+        end(&open, start(&open, 12));
+        assert_eq!(projects(&open), [2, 4, 5, 6, 7, 8, 9, 10, 11, 12], "project 2 was used again");
+    }
+
+    #[test]
+    fn the_last_use_is_the_end_of_the_longest_run() {
+        let open = Open::default();
+        let long = start(&open, 1);
+        for number in 2..=10 {
+            end(&open, start(&open, number));
+        }
+        end(&open, long);
+        end(&open, start(&open, 11));
+        assert_eq!(projects(&open), [1, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    }
+
+    #[test]
+    fn a_process_that_a_run_uses_stays_open() {
+        let open = Open::default();
+        let runs: Vec<_> = (1..=11).map(|number| start(&open, number)).collect();
+        open.end_unused(Duration::ZERO);
+        assert_eq!(projects(&open), Vec::from_iter(1..=11));
+        for tsc in runs {
+            end(&open, tsc);
+        }
+        open.end_unused(LONG);
+        assert_eq!(projects(&open), Vec::from_iter(2..=11));
+    }
+
+    #[test]
+    fn a_process_that_failed_does_not_come_back() {
+        let open = Open::default();
+        let failed = start(&open, 1);
+        open.end(&failed);
+        end(&open, failed);
+        assert_eq!(projects(&open), [0; 0]);
     }
 }
