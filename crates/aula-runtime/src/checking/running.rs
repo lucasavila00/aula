@@ -134,7 +134,7 @@ impl Checking {
             self.project.video(&video.id).map(|of| (of.chapters.len() + 1) * voices)
         });
         let chapters = chapters.sum::<Result<_, _>>()?;
-        let progress = Progress { videos: videos.len(), chapters, ..Progress::default() };
+        let progress = Progress { videos: selected.ids.len(), chapters, ..Progress::default() };
         let texts = ChapterTexts::default();
         let (to, written) = videos.iter().map(|_| oneshot::channel()).unzip();
 

@@ -15,6 +15,7 @@ mod speaking;
 pub use self::mixing::{ChapterToMix, FinalSound, mix_memory};
 pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -90,13 +91,20 @@ pub struct Checking {
 /// The videos of the command, in their order.
 struct Selected {
     ids: Vec<String>,
+    /// Those whose themes load.
     videos: Vec<ListedVideo>,
+    /// The errors of the themes of the others, by the id of the video.
+    failed: HashMap<String, Vec<Diagnostic>>,
 }
 
 impl Selected {
     /// The video of a command that needs one.
     fn one(&self) -> Result<&ListedVideo, Failed> {
-        self.videos.first().ok_or_else(|| Failed::Isolate("no video".to_owned()))
+        let failed = || match self.failed.values().next() {
+            Some(problems) => Failed::Problems(problems.clone()),
+            None => Failed::Isolate("no video".to_owned()),
+        };
+        self.videos.first().ok_or_else(failed)
     }
 }
 
@@ -267,17 +275,27 @@ impl Checking {
 
     /// The videos of the command.
     async fn select(&self) -> Result<Selected, Failed> {
-        let (videos, ..) = self.step::<Vec<ListedVideo>>(&ProjectStep::List).await?;
-        Ok(Selected { ids: videos.iter().map(|video| video.id.clone()).collect(), videos })
+        let (listed, ..) =
+            self.step::<Vec<Either<Vec<Diagnostic>, ListedVideo>>>(&ProjectStep::List).await?;
+        let ids: Vec<_> = self.project.run.videos.iter().map(|video| video.id.clone()).collect();
+        let (mut videos, mut failed) = (Vec::new(), HashMap::new());
+        for (id, listed) in ids.iter().zip(listed) {
+            match listed.result() {
+                Ok(video) => videos.push(video),
+                Err(problems) => drop(failed.insert(id.clone(), problems)),
+            }
+        }
+        Ok(Selected { ids, videos, failed })
     }
 
-    /// Loads the videos of `selected`, with only `chapters` when it has some, and checks their voices.
+    /// Loads the videos of `selected` whose themes load, with only `chapters` when it has some, and checks their voices.
     async fn load(
         &self,
         selected: &Selected,
         chapters: Option<Vec<u32>>,
     ) -> Result<Vec<Loaded>, Failed> {
-        let step = ProjectStep::Load(LoadStep { videos: selected.ids.clone(), chapters });
+        let videos = selected.videos.iter().map(|video| video.id.clone()).collect();
+        let step = ProjectStep::Load(LoadStep { videos, chapters });
         let (videos, ..) = self.step::<Vec<Either<Vec<Diagnostic>, LoadedVideo>>>(&step).await?;
         let language = self.project.declared.json.language;
         let checked = |(listed, loaded): (&ListedVideo, Either<_, LoadedVideo>)| {
@@ -406,9 +424,8 @@ impl Checking {
         whole: bool,
     ) -> Result<Vec<Diagnostic>, Failed> {
         let Project { cwd, declared, graph, start, .. } = &*self.project;
-        let ids = &selected.ids;
         let facts = if whole {
-            let files = if ids.len() == declared.videos.len() {
+            let files = if selected.ids.len() == declared.videos.len() {
                 self.files()?
             } else {
                 let loaded = graph.reach(start, Reach::Runs).into_iter();
@@ -419,7 +436,8 @@ impl Checking {
         } else {
             None
         };
-        let videos = ids.iter().cloned().zip(beds).map(|(id, bed)| RulesVideo { id, bed });
+        let videos = selected.videos.iter().zip(beds);
+        let videos = videos.map(|(video, bed)| RulesVideo { id: video.id.clone(), bed });
         let step = RulesStep { videos: videos.collect(), facts: facts.as_ref() };
         let (RuleFindings { mut playlist, project: mut of_project }, ..) =
             self.step(&ProjectStep::Rules(step)).await?;
@@ -458,6 +476,8 @@ impl Checking {
         let one = selected.ids.first().map(|id| self.project.video(id)).transpose()?;
         let plan = run_targets(one.map_or(0, RunVideo::count), given);
         let loaded = match plan {
+            // The errors of its themes are the only ones of the video.
+            _ if selected.videos.is_empty() => vec![],
             Err(problem) => vec![Err(vec![problem])],
             Ok(plan) => match self.load(&selected, plan.chapters).await {
                 Err(failed) if !whole => vec![Err(problems(failed))],
@@ -527,7 +547,8 @@ impl Checking {
             });
             (made.await.map_err(problems), steps.printed())
         };
-        let own = if whole { &*selected.ids } else { &[] };
+        let own: Vec<_> =
+            selected.videos.iter().filter(|_| whole).map(|one| one.id.clone()).collect();
         if whole {
             self.told("drawing the thumbnails".to_owned(), false);
         }
@@ -535,8 +556,15 @@ impl Checking {
         let coming = coming.into_iter().map(|one| Some(ComingThumbnail(one.shared())));
         let coming = coming.chain(std::iter::repeat_with(|| None));
         let to = to.into_iter().map(Some).chain(std::iter::repeat_with(|| None));
-        let of_videos = selected.ids.iter().zip(loaded).zip(coming).zip(to);
-        let running = (1..).zip(of_videos).map(|(at, (((id, loaded), thumbnail), to))| {
+        let mut of_videos = loaded.into_iter().zip(coming).zip(to);
+        let of_ids = selected.ids.iter().map(|id| match selected.failed.get(id) {
+            Some(problems) => (id, Err(problems.clone()), None, None),
+            None => {
+                let ((loaded, thumbnail), to) = of_videos.next().expect("each listed video loads");
+                (id, loaded, thumbnail, to)
+            }
+        });
+        let running = (1..).zip(of_ids).map(|(at, (id, loaded, thumbnail, to))| {
             self.told(format!("checking {at}/{count} {id}"), false);
             one(at, id, loaded, thumbnail, to)
         });
@@ -556,7 +584,7 @@ impl Checking {
             Ok(())
         };
         // The checks and the speech of the videos do not wait for the thumbnails.
-        let (stopped, ()) = both(self.thumbnails(own, drawn), checks).await?;
+        let (stopped, ()) = both(self.thumbnails(&own, drawn), checks).await?;
         drop(running);
         let mut findings = Vec::new();
         let mut videos = Vec::new();

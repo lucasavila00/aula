@@ -128,6 +128,7 @@ pub(crate) fn check_report(
     let (mut errors, mut warnings) = count(playlist);
     let (mut open_moves, mut notes_count) = (0u32, 0u32);
     let mut first_non_clean: Option<&str> = None;
+    let mut first_wrong: Option<&str> = None;
     for v in videos {
         let count = notes(v).len() as u32;
         if v.errors == 0 && v.warnings == 0 && v.open_moves == 0 && count == 0 {
@@ -138,6 +139,9 @@ pub(crate) fn check_report(
         open_moves += v.open_moves;
         notes_count += count;
         first_non_clean.get_or_insert(&v.name);
+        if v.errors > 0 {
+            first_wrong.get_or_insert(&v.name);
+        }
         lines.extend(report::lines(&video_entries(v), Some(&v.name), &mut seen_fixes));
         lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
     }
@@ -146,7 +150,10 @@ pub(crate) fn check_report(
     let counts = counts(errors, warnings, open_moves, notes_count);
     lines.push(format!("{label}: {}, {counts}", plural(videos.len(), "video", "videos")));
     if !site && (first_non_clean.is_some() || !playlist.is_empty()) {
-        let id = first_non_clean.or(videos.first().map(|v| v.name.as_str())).unwrap_or(label);
+        let id = first_wrong
+            .or(first_non_clean)
+            .or(videos.first().map(|v| v.name.as_str()))
+            .unwrap_or(label);
         lines.push(if errors > 0 {
             format!("next: fix the first error of each file, then run aula check --video {id}")
         } else {
