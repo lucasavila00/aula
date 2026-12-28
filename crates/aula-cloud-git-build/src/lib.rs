@@ -31,8 +31,8 @@
 //! cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 //! starts the runs that wait: it reads the rows each second. `tasks.rs` gives the work to the code of the kind. `making.rs`
 //! makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
-//! download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
-//! `speechServerUrl` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
+//! download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
+//! `speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
 //!
 //! # Change a query
 //!
@@ -93,7 +93,7 @@ pub struct GitBuild {
     pub settings: Settings,
     /// The port where it listens: a build asks it for the speech.
     port: u16,
-    /// The voices and the sentences of the speech server.
+    /// The voices and the sentences of the speech servers.
     speech: Speech,
     /// The database and the bucket.
     store: Store,
@@ -153,7 +153,8 @@ impl GitBuild {
         };
         let sounds = settings.builds_folder.join("sounds");
         let at_once = settings.limits.speech_requests_at_once;
-        let speech = Speech::open(settings.speech_server_url.clone(), at_once, sounds)?;
+        let speech =
+            Speech::open(settings.speech_servers.clone().unwrap_or_default(), at_once, sounds)?;
         Ok(Arc::new(Self {
             settings,
             port,

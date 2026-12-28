@@ -260,7 +260,7 @@ export async function installImages(
       render: { maxGigabytes: 5, unusedDays: 30 },
       sound: { maxGigabytes: 1, unusedDays: 30 },
     },
-    speechServerUrl: fakes?.speech,
+    speechServers: fakes == null ? undefined : { phonon: fakes.speech },
     limits: ofGitBuild,
     npmRegistryUrl: `${fakes?.npm.url ?? "https://registry.npmjs.org"}/`,
   };

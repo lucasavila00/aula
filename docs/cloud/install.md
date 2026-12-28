@@ -27,7 +27,7 @@ To install all of it on one VM for some friends, with one Compose file, refer to
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [all that the builds make, and the files of the web app](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| [A speech server](#the-speech-server) | Optional. It speaks more voices than `aula/george`, the voice of aula. |
+| [A speech server](#the-speech-server), or more than one | Optional. It speaks more voices than `aula/george`, the voice of aula. |
 
 The servers must reach these addresses:
 
@@ -38,7 +38,7 @@ The servers must reach these addresses:
 | The git + build server | The frontend server | Git, and the pages that read it. |
 | The issuer | The frontend server | The sign-in. |
 | The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
-| The speech server | The git + build server | The list of its voices, and the audio of the videos. |
+| Each speech server | The git + build server | The list of its voices, and the audio of the videos. |
 | npm: the setting `npmRegistryUrl` | The git + build server | The packages of a project, and the program of each version of aula. |
 | aula's CDN: the setting `cdnUrl` | The frontend server | The voice files and the music. |
 
@@ -124,7 +124,7 @@ An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or 
 
 An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work. Do not change `seedOrg.address` or `autoJoinOrg` after a rename: the server finds the organization by the old address. Another `seedOrg.address` makes another organization.
 
-The language, the limits, the speech server and the queue of the builds are of the whole install.
+The language, the limits, the speech servers and the queue of the builds are of the whole install.
 
 ## The OIDC issuer
 
@@ -187,7 +187,7 @@ Each server has its own file, with only the settings that it uses. It reads the 
 | The frontend server | `aula-cloud-bff.jsonc` |
 | The git + build server | `aula-cloud-git-build.jsonc` |
 
-Each setting is necessary, but not `seedOrg`, `autoJoinOrg` and `speechServerUrl`. A server does not start when a setting is missing or wrong, or when its file has a setting of the other server. The error names the setting.
+Each setting is necessary, but not `seedOrg`, `autoJoinOrg` and `speechServers`. A server does not start when a setting is missing or wrong, or when its file has a setting of the other server. The error names the setting.
 
 The two files have some settings in common. Give them the same values, and start the two servers again after a change. When a value is different, the log of the git + build server names the setting and the two values. The servers continue to work, because the values can be different for a short time during a deploy. But with two different databases, [what needs git does not work](#install-it).
 
@@ -202,7 +202,7 @@ The two files have some settings in common. Give them the same values, and start
 | `limits.buildsPerPersonPerHour` | The two | The runs of builds that one person starts in one hour. A retry counts too. A run of an MP4 file does not. |
 | `limits.buildsAtOnce` | The git + build server | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
 | `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
-| `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of [the speech server](#the-speech-server) at the same time. The next one waits. |
+| `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of all [the speech servers](#the-speech-server) at the same time. The next one waits. |
 | `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
 | `limits.maxFileMegabytes` | The git + build server | The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
@@ -224,7 +224,7 @@ The two files have some settings in common. Give them the same values, and start
 | `cache.render` | The git + build server | The same for the videos of the chapters of the MP4 files. |
 | `cache.sound` | The git + build server | The same for the sounds of the MP4 files. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
-| `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
+| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "phonon": "http://phonon-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voice of aula. |
 
 Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
@@ -412,19 +412,31 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 
 - When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
 - Set `limits.speechRequestsAtOnce` to the number of requests that the server, or the provider that you pay, permits at the same time.
-- Set `speechServerUrl` to its URL: `http://phonon-native-en:8080`. The container of the git + build server must reach this URL: `localhost` is the container itself.
+- Add it to `speechServers`: `"speechServers": { "phonon": "http://phonon-native-en:8080" }`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - A speech server has no authentication. Keep it in a private network.
 
 An agent sees the voices with the MCP tool `voices`. To add a voice, change only the speech server.
 
-When the speech server is stopped, this is what works:
+### Change the provider of the voices
 
-| Part | With the speech server stopped |
+An install can use two or more speech servers at the same time. aula-cloud gives one list with all their voices, and asks for each sentence the server of its voice. So you can move the videos to other voices one at a time:
+
+1. Add the new server to `speechServers`, and start the git + build server again. Keep the old one.
+2. Change the voice of each video, and publish it.
+3. Remove the old server from `speechServers`, and start the git + build server again. The published videos continue to play. A new build of a video that still has an old voice fails with the error `voice-not-on-server`.
+
+Two servers cannot have a voice with the same `id`: aula-cloud then gives an error with the names of the two.
+
+### When a speech server is stopped
+
+aula-cloud needs the list of each server of `speechServers`. When one of them is stopped, this is what works:
+
+| Part | With one speech server stopped |
 | --- | --- |
 | The sign-in, the web app, MCP and git | They work. Only the tool `voices` gives an error. |
 | A video that has a build that passed | It plays, with its audio. |
 | A build with only the voice of aula, `aula/george` | It passes. |
-| A build with another voice | It stops at the step `build`. Start the speech server, then retry the build. |
+| A build with another voice | It stops at the step `build`. It is the same for a voice of a server that works. The error names the server that is stopped. Start it, or remove it from `speechServers`, then retry the build. |
 
 ## The volumes and the backup
 

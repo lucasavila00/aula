@@ -1,4 +1,4 @@
-//! The turns at the speech server: `speechRequestsAtOnce` of the settings, for all the builds and the narration URLs.
+//! The turns at the speech servers, for all of them together: `speechRequestsAtOnce` of the settings, for all the builds and the narration URLs.
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;
@@ -29,7 +29,7 @@ impl Locks {
     }
 }
 
-/// The places at the speech server. They go to the requests in the order in which these came, but only one request of each
+/// The places at the speech servers. They go to the requests in the order in which these came, but only one request of each
 /// asker is in that line. So a build with many sentences does not keep the others waiting.
 pub struct Turns {
     places: Arc<Semaphore>,

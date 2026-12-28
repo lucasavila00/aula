@@ -118,7 +118,7 @@ To remove a person, set **Enabled** to off on their page in **Users**. They lose
 | To do this | Do this |
 | --- | --- |
 | Use one organization for all, as a team does | Add `seedOrg` and `autoJoinOrg` to `aula-cloud-bff.jsonc`: refer to [the settings](install.md#the-settings). |
-| Have more voices than `aula/george` | Add [a speech server](install.md#the-speech-server), and its `speechServerUrl` to `aula-cloud-git-build.jsonc`. |
+| Have more voices than `aula/george` | Add [a speech server](install.md#the-speech-server), and its name and URL to `speechServers` in `aula-cloud-git-build.jsonc`. |
 | Use another mail account | Change it in Keycloak: **Realm settings**, then **Email**. Keycloak reads the mail account of `.env` only at its first start. |
 | Change `KEYCLOAK_ADMIN_PASSWORD` | Change the password in Keycloak, in the menu of the `admin`. It also comes from `.env` only at the first start. |
 
