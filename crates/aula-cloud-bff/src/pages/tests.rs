@@ -12,7 +12,6 @@ use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
-use aula_cloud_store::settings::{Access, Limits};
 use aula_cloud_store::stored::{REPORTS, SITES, SiteFile};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
 use aula_git_server::Publish;
@@ -30,11 +29,13 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use crate::builds::tests::support::{SOON, until};
-use crate::builds::tests::{access, ended, git_settings, limits, listens, origin, run_of};
+use crate::builds::tests::{
+    ended, git_limits, git_settings, limits, listens, origin, run_of, secrets,
+};
 use crate::orgs::tests::seed;
 use crate::server::{Server, router};
-use crate::settings::Settings;
-use crate::stores::bucket::TestBucket;
+use crate::settings::{Limits, Settings};
+use crate::stores::bucket::{TestBucket, place};
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
 
@@ -74,7 +75,7 @@ const OF_AULA: &str = "1.10.0";
 /// A file of the web app.
 const OF_APP: &str = "app-01234567.js";
 
-fn settings(access: Access, git_build_url: Url) -> Settings {
+fn settings(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Settings {
     Settings {
         app_url: origin("http://app.test"),
         oidc_issuer_url: "http://issuer.test".to_owned(),
@@ -85,7 +86,9 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         can_create_orgs: false,
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
-        access,
+        database_url,
+        s3: place(&bucket.0),
+        secrets: secrets(),
         git_build_url,
         limits: Limits { mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN, ..limits(1) },
         cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
@@ -119,8 +122,15 @@ impl Install {
         // Nothing asks it for a build that needs the network.
         let fakes = Url::parse("http://fakes.test").unwrap();
         let database = databases.url("054");
-        let mut of_git =
-            git_settings(folder.path(), &fakes, limits(1), "054", 80, database.clone(), &bucket.0);
+        let mut of_git = git_settings(
+            folder.path(),
+            &fakes,
+            git_limits(1),
+            "054",
+            80,
+            database.clone(),
+            &bucket.0,
+        );
         of_git.app_url = origin("http://app.test");
         let git_build = GitBuild::open(of_git, 0).await.unwrap();
         let calls = Arc::<Mutex<Vec<String>>>::default();
@@ -131,7 +141,7 @@ impl Install {
         });
         let app = aula_cloud_git_build::router(&git_build).unwrap().layer(writes);
         let (url, git_listens) = listens(app).await;
-        let mut settings = settings(access(database, &bucket.0), url);
+        let mut settings = settings(database, &bucket, url);
         change(&mut settings);
         let server = Server::open(settings, web_app(folder.path(), OF_AULA)).await.unwrap();
         let install = Self {
@@ -241,7 +251,7 @@ impl Install {
     async fn clone_of(&self, address: &str) {
         self.git(&["init", "-q", "-b", "work"]);
         let bare = format!("{}.git", self.id(address).await.key());
-        let bare = self.git_build.settings.repositories.join(bare);
+        let bare = self.git_build.settings.repositories().join(bare);
         self.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     }
 
@@ -2098,7 +2108,7 @@ async fn the_addresses_of_a_project() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_address_has_one_project() {
     let install = Install::new().await;
-    let folders = || fs::read_dir(&install.git_build.settings.repositories).unwrap();
+    let folders = || fs::read_dir(install.git_build.settings.repositories()).unwrap();
     let made = tokio::join!(
         install.create("finance"),
         install.create("finance"),

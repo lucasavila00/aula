@@ -35,11 +35,11 @@ cp .env.example .env
 
 Keep the folder in a private git repository of your own. Git ignores `.env`, which has the secrets.
 
-You change only two files, `aula-cloud.jsonc` and `.env`.
+You change only three files: `aula-cloud-bff.jsonc`, `aula-cloud-git-build.jsonc` and `.env`.
 
 ### 3. The settings
 
-In `aula-cloud.jsonc`, write your host name in `appUrl` and in `oidcIssuerUrl`. The other values are good for this VM.
+Write your host name in `appUrl` of `aula-cloud-bff.jsonc` and of `aula-cloud-git-build.jsonc`, and in `oidcIssuerUrl` of `aula-cloud-bff.jsonc`. The other values are good for this VM.
 
 ### 4. The secrets
 
@@ -117,12 +117,12 @@ To remove a person, set **Enabled** to off on their page in **Users**. They lose
 
 | To do this | Do this |
 | --- | --- |
-| Use one organization for all, as a team does | Add `seedOrg` and `autoJoinOrg` to `aula-cloud.jsonc`: refer to [the settings](install.md#the-settings). |
+| Use one organization for all, as a team does | Add `seedOrg` and `autoJoinOrg` to `aula-cloud-bff.jsonc`: refer to [the settings](install.md#the-settings). |
 | Have more voices than `aula/george` | Add [a speech server](install.md#the-speech-server) and its `speechServerUrl`. |
 | Use another mail account | Change it in Keycloak: **Realm settings**, then **Email**. Keycloak reads the mail account of `.env` only at its first start. |
 | Change `KEYCLOAK_ADMIN_PASSWORD` | Change the password in Keycloak, in the menu of the `admin`. It also comes from `.env` only at the first start. |
 
-After a change of `aula-cloud.jsonc`, run `docker compose restart aula-cloud-bff aula-cloud-git-build`.
+After a change of `aula-cloud-bff.jsonc`, run `docker compose restart aula-cloud-bff`. After a change of `aula-cloud-git-build.jsonc`, run `docker compose restart aula-cloud-git-build`.
 
 ## The memory
 
@@ -151,7 +151,7 @@ The app stops for some seconds. The last line says the date of the backup, for e
 | `days/<date>.tar.gz` | The databases of aula-cloud and of Keycloak, and the git repositories, all of the same moment |
 | `files/` | The files of the videos. A file never changes, so each one goes to the bucket one time. |
 
-The MP4 files that people download are not in the backup. The script deletes those that are older than `downloadDays` of `aula-cloud.jsonc`.
+The MP4 files that people download are not in the backup. The script deletes those that are older than `downloadDays` of `aula-cloud-git-build.jsonc`.
 
 When a step fails, the servers of the app start again, and the script ends with an error. To see what the backup of each night said:
 
@@ -184,14 +184,14 @@ The people keep their passwords, and each link of a video works. `restore.sh` do
 
 1. [Make a backup](#make-a-backup-now).
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](install.md#start-with-no-data).
-3. Get the files of the new version. This replaces all of them but your two:
+3. Get the files of the new version. This replaces all of them but your three:
 
    ```bash
    curl -L https://github.com/lucasavila00/aula/archive/refs/tags/v<version>.tar.gz |
-     tar -xz --strip-components=3 --wildcards --exclude=aula-cloud.jsonc '*/deploy/one-vm/*'
+     tar -xz --strip-components=3 --wildcards --exclude='aula-cloud-*.jsonc' '*/deploy/one-vm/*'
    ```
 
-4. Compare your `aula-cloud.jsonc` and your `.env` with those of the release. A new version can have a new setting, and does not start without it.
+4. Compare your two settings files and your `.env` with those of the release. A new version can have a new setting, and does not start without it.
 5. Start it, and delete the old images:
 
    ```bash

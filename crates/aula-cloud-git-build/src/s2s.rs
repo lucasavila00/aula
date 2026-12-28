@@ -1,12 +1,13 @@
 //! The answers to the frontend server: the calls of `crates/aula-cloud-s2s-contract`, and git.
 
+use std::collections::BTreeMap;
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
     CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
-    SquashedBy, Tree, VersionCommits,
+    SETTINGS, SquashedBy, Tree, VersionCommits,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
@@ -126,11 +127,14 @@ pub fn failed(path: &str, why: &str) -> Response {
         .into_response()
 }
 
-/// Lets in only the frontend server with the same calls.
+/// Lets in only the frontend server with the same calls. It writes in the log which settings are different there.
 async fn check(State(server): Server, request: Request, next: Next) -> Response {
     match refusal(&server, request.headers()) {
         Some(refusal) => refusal.into_response(),
-        None => next.run(request).await,
+        None => {
+            compare_settings(&server, request.headers());
+            next.run(request).await
+        }
     }
 }
 
@@ -151,6 +155,25 @@ fn refusal(server: &GitBuild, headers: &HeaderMap) -> Option<(StatusCode, String
         return Some((StatusCode::CONFLICT, server.contract.clone()));
     }
     None
+}
+
+/// Writes a line in the log for each setting that has another value in the frontend server: one time, not for each request.
+fn compare_settings(server: &GitBuild, headers: &HeaderMap) {
+    let theirs = headers.get(SETTINGS).map(|value| serde_json::from_slice(value.as_bytes()));
+    let Some(Ok(theirs)) = theirs else { return };
+    let theirs: BTreeMap<String, String> = theirs;
+    for (name, ours) in server.settings.shared() {
+        let Some(theirs) = theirs.get(&name).filter(|theirs| **theirs != ours) else { continue };
+        let line = format!(
+            "the setting {name} is {theirs:?} in aula-cloud-bff.jsonc and {ours:?} in aula-cloud-git-build.jsonc: give \
+             the two files the same value"
+        );
+        let mut different = server.different.lock().unwrap_or_else(PoisonError::into_inner);
+        if !different.contains(&line) {
+            eprintln!("aula-cloud warning: {line}");
+            different.insert(line);
+        }
+    }
 }
 
 /// Says if the database answers: for a probe.

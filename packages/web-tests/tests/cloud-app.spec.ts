@@ -541,7 +541,7 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
     bar: codeFileWriter.bar,
     head: { title: "Runs · aula-cloud", description: null },
     org: "acme",
-    queue: { places: 1, inUse: 1, runs: [RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run })) },
+    queue: { running: 1, runs: [RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run })) },
     runs: { items: [], previousCursor: null, nextCursor: null },
   };
   await using server = await appServer(

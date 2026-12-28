@@ -17,6 +17,7 @@ the plain values of git that the pages show.
 
 Each request has `Authorization: Bearer <token>`, with the token of the table `s2s` of Postgres, and `contract()`
 in `CONTRACT`: a hash of the calls and of their types. The git + build server answers another token with 401, and
-another contract with 409 and its own one. It answers an error of its own with 500, and its log has the error.
+another contract with 409 and its own one. `SETTINGS` has the values of the settings that are in the files of the two
+servers: the git + build server writes in its log which ones are different, and refuses nothing. It answers an error of its own with 500, and its log has the error.
 
 <!-- cargo-rdme end -->

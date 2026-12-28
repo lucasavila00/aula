@@ -441,7 +441,7 @@ test(
       "error[not-enough-memory]: a 4K export needs 8 GB of memory, and aula can use 4 GB here. It would be very slow, or fail
         The limit is limits.maxMemoryGigabytes (4 when no file sets it), or the memory of the computer or container when that is less.
       fix: on your computer, set "limits": { "maxMemoryGigabytes": 8 } in ~/.config/aula/config.jsonc
-           in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud.jsonc
+           in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud-git-build.jsonc
            or use --resolution 1440
            or pass --ignore-memory to export anyway
       "

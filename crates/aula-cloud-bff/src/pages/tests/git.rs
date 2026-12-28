@@ -147,13 +147,24 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     assert_ne!(asks(&git.token, &git.contract).await.0, 409);
     assert_eq!(http.get(git.url.join("/health").unwrap()).send().await.unwrap().status(), 200);
 
-    let access = access(install.server.settings.access.database_url.clone(), &install._bucket.0);
+    // Another value of a setting of the two files: the log of the git + build server has it one time, and the calls pass.
+    let database = install.server.settings.database_url.clone();
+    let mut settings = settings(database, &install._bucket, git.url.clone());
+    settings.limits.builds_per_person_per_hour = 9.try_into().unwrap();
     let next = web_app(install.folder.path(), "1.11.0");
-    let mut next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
+    let mut next = Server::open(settings, next).await.unwrap();
     // The server of another version, with the same calls.
     let repository = install.id("finance").await.repository().clone();
     let main = || Log { repository: repository.clone(), at: "main".to_owned() };
-    assert!(next.git.call(main()).await.is_ok());
+    let different = || install.git_build.different.lock().unwrap().clone();
+    assert!(git.call(main()).await.is_ok());
+    assert_eq!(different(), [].into());
+    for _ in 0..2 {
+        assert!(next.git.call(main()).await.is_ok());
+    }
+    let says = "the setting limits.buildsPerPersonPerHour is \"9\" in aula-cloud-bff.jsonc and \"1\" in \
+                aula-cloud-git-build.jsonc: give the two files the same value";
+    assert_eq!(different(), [says.to_owned()].into());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
     // The log of the two servers has this error.

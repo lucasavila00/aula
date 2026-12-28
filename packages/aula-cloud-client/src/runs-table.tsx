@@ -11,7 +11,7 @@ import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
 import { BranchRef, RunLink, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
-import { actorOf, duration, plural } from "./page-texts.ts";
+import { actorOf, duration } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RunMenu } from "./run-actions.tsx";
 
@@ -308,7 +308,7 @@ export function RunsList({
             Queue
           </Text>
           <Text variant="secondary" as="span">
-            {queue.inUse} of {plural(queue.places, "place", "places")} in use
+            {queue.running} running
           </Text>
         </div>
         <RunsTable scope={scope} codeMode={codeMode} menus>

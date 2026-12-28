@@ -946,10 +946,8 @@ data! {
     }
     /// The runs that are not ended.
     pub struct RunQueue {
-        /// How many runs can run at the same time.
-        pub places: u32,
-        /// How many places are in use, by the runs of all the projects.
-        pub in_use: usize,
+        /// How many runs of all the projects run at the moment.
+        pub running: usize,
         /// Those that run, then those that wait, in the order in which they start.
         pub runs: Vec<QueuedRun>,
     }

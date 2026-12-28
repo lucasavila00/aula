@@ -1,6 +1,7 @@
 //! The organizations: each one has its projects and its people (`docs/adr/77-organizations-own-the-projects.md`).
 
 use aula_cloud_contract::is_reserved;
+use serde::Deserialize;
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
@@ -20,7 +21,8 @@ impl OrgId {
 }
 
 /// An address of an organization: the first part of its paths. It has the characters of an address of a project.
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, sqlx::Type)]
+#[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct OrgAddress(String);
 
@@ -37,6 +39,14 @@ impl OrgAddress {
     /// The address as text.
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for OrgAddress {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        Self::parse(&text)
     }
 }
 

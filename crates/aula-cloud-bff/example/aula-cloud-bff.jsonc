@@ -1,0 +1,44 @@
+// The settings of the frontend server of aula-cloud, at /etc/aula-cloud/aula-cloud-bff.jsonc of its container.
+{
+  // aula-cloud-git-build.jsonc has these settings too: give the two files the same values.
+  // The URL of the app: its host name reaches the frontend server.
+  "appUrl": "https://videos.example.com",
+  // The language of the projects that the app builds. aula-cloud supports only English for now.
+  "videoLanguage": "en",
+  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The servers make a
+  // database that is not there, when the user can make one. They find each other's rows and token there.
+  "databaseUrl": "postgres://aula@postgres/aula-cloud-054",
+  // The S3 bucket of the files that the viewers load. It must be there. Its access key is in the environment variables
+  // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Make a backup of it.
+  "s3": {
+    "endpointUrl": "https://s3.eu-central-1.amazonaws.com",
+    "region": "eu-central-1",
+    "bucketName": "aula-cloud",
+  },
+
+  // Only this file has these settings.
+  "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
+  // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
+  "oidcClientId": "aula-cloud",
+  // Optional: an organization that the server makes at its start. The address is the first part of each of its URLs:
+  // https://videos.example.com/acme. The person with adminEmail is always an admin of it. An admin can rename it in the web app:
+  // do not change it here.
+  "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "ana@example.com" },
+  // Optional: the address of the organization that each person joins when they sign in.
+  "autoJoinOrg": "acme",
+  // Whether people can make organizations.
+  "canCreateOrgs": false,
+  // The git + build server. Only the frontend server reaches it.
+  "gitBuildUrl": "http://aula-cloud-git-build:8080",
+  // aula's CDN: the voice files and the music.
+  "cdnUrl": "https://aula.lucasavila.com",
+
+  "limits": {
+    // The builds that one person starts in one hour, retries too. The two files have this limit.
+    "buildsPerPersonPerHour": 30,
+    // The write tokens of git that the tool remote gives one person in one hour.
+    "gitTokensPerPersonPerHour": 30,
+    // The MCP tool calls of one person in one hour.
+    "mcpToolCallsPerPersonPerHour": 600,
+  },
+}

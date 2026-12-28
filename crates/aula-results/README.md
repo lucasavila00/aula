@@ -18,7 +18,7 @@ Each folder has a limit (`CacheLimits`):
 
 | Where | The limits |
 | --- | --- |
-| aula-cloud | `cache` of the settings file of the install, with each folder |
+| aula-cloud | `cache` of the settings file of the git + build server, with each folder |
 | A computer | `cache` of `~/.config/aula/config.jsonc` (`Config` of `crates/aula-daemon`), and `BUILT_IN` for the other folders |
 
 <!-- cargo-rdme end -->

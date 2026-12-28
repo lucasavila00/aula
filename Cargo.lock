@@ -392,7 +392,6 @@ dependencies = [
  "aula-cloud-s2s-contract",
  "aula-contract",
  "aula-diagnostic",
- "aula-results",
  "aula-site",
  "aws-sdk-s3",
  "base64 0.23.1",

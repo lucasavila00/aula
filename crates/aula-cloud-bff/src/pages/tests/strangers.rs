@@ -1087,7 +1087,7 @@ impl Finance {
         );
         let project = install.server.store.owner(&org, address).await.unwrap();
         let id = project.and_then(Owner::open).unwrap().id.clone();
-        let repositories = &install.git_build.settings.repositories;
+        let repositories = install.git_build.settings.repositories();
         let bare = |key: &str| repositories.join(format!("{key}.git"));
         let to = bare(id.key());
         git(&bare(self.project.as_str()), &["push", "-q", to.to_str().unwrap(), "main:main"]);
