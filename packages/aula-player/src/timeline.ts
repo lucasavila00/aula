@@ -4,12 +4,6 @@ import type { Paragraph } from "aula-engine/contract";
 import { readyEnd, type Span } from "./ready.ts";
 import type { Place, TimelineChapter } from "./saved/state.ts";
 
-/** `m:ss` of `seconds`. */
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
-}
-
 /** The chapter playing at video second `t`. */
 export function chapterAt(chapters: readonly TimelineChapter[], t: number): number {
   return Math.max(

@@ -139,10 +139,12 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     fix: ask for a new URL, then run the command again
     exit 1
 
+    project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
+    project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: HTTP 404
     fix: ask for a new URL, then run the command again
     exit 1
@@ -151,6 +153,7 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     fix: give the whole URL of the speech server, with http:// or https://
     exit 1
 
+    project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
     error[speech-server]: the speech server gave no list of its voices: error sending request for url (<server>/…/voices): client error (Connect): tcp connect error: Connection refused (os error 111)
     fix: correct the speech server, or ask the person who runs it, then run the command again
     exit 1

@@ -6,9 +6,9 @@ import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LayerCard, Link, Text } from "@cloudflare/kumo";
 import { useState, type ReactNode } from "react";
 import { InertiaLink } from "aula-inertia/react";
+import { clockOf } from "aula-ui/clock";
 
 import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
 import { plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";

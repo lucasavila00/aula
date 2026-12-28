@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain, report};
@@ -17,6 +17,7 @@ use crate::limits::{Own, StepClock, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
+use crate::progress::{ProgressLine, Reader};
 use crate::project::Project;
 use crate::types::questions::{Questions, ask_loading};
 use crate::types::verdict::Wrong;
@@ -56,10 +57,7 @@ pub struct State {
     pub kept: Arc<Kept>,
     pub outside: Outside,
     pub hosted: Hosted,
-    /// When a server got the last line of `show`: none when no server reads the progress.
-    server: Option<Instant>,
-    /// Whether the terminal has a line of `show`.
-    showing: bool,
+    pub progress: ProgressLine,
     /// The version of aula.
     pub version: Arc<str>,
     /// The last line of the run, for the messages.
@@ -120,42 +118,19 @@ impl State {
         written.map_err(|error| Failure::of_file(&error, "write the output"))
     }
 
-    /// Writes a line of the progress of aula to the terminal. It does not wait for the types: it has nothing from the code of
-    /// the project.
-    pub fn progress(&mut self, text: &str) -> Result<(), Failure> {
-        self.write(text, true)
+    /// Shows `line` as the progress of the command, as `ProgressLine::show`. It does not wait for the types: it has nothing
+    /// that the code of the project wrote.
+    pub fn show(&mut self, line: &str, working: bool) -> Result<(), Failure> {
+        let shown = self.progress.show(line, working);
+        shown.map_or(Ok(()), |Printed { message, text }| self.write(&text, message))
     }
 
-    /// A server reads the progress of the command, also with no terminal.
-    pub fn for_server(&mut self) {
-        self.server = Some(Instant::now());
-    }
-
-    /// Shows `line` as the progress of a command of the native code. For a server, it is a line of the output. On a terminal,
-    /// it is in place of the line before it, and `None` removes the line. It does not wait for the types, as `progress`.
-    pub fn show(&mut self, line: Option<&str>) -> Result<(), Failure> {
-        if let Some(last) = &mut self.server {
-            let Some(line) = line else { return Ok(()) };
-            *last = Instant::now();
-            return self.write(&format!("{line}\n"), false);
-        }
-        let terminal = self.host.env().terminal;
-        if !terminal || (line.is_none() && !self.showing) {
-            return Ok(());
-        }
-        self.showing = line.is_some();
-        self.progress(&format!("\r\x1b[2K{}", line.unwrap_or_default()))
-    }
-
-    /// Shows `line`, which says only that the command goes on, to a server that got no line for some seconds.
-    pub fn working(&mut self, line: &str) -> Result<(), Failure> {
-        let quiet = self.server.is_some_and(|last| last.elapsed() >= QUIET);
-        if quiet { self.show(Some(line)) } else { Ok(()) }
+    /// Removes the line of the progress from the terminal.
+    pub fn clear(&mut self) -> Result<(), Failure> {
+        let cleared = self.progress.clear();
+        cleared.map_or(Ok(()), |Printed { message, text }| self.write(&text, message))
     }
 }
-
-/// The time with no line for a server before `State::working` shows one.
-const QUIET: Duration = Duration::from_secs(5);
 
 /// A JavaScript string. A text over the limit of V8 (512 MB) is empty.
 pub fn string<'s>(scope: &v8::PinScope<'s, '_>, text: &str) -> v8::Local<'s, v8::String> {
@@ -222,8 +197,7 @@ pub fn in_isolate<T>(
             kept,
             outside: Outside::new(address),
             hosted: Hosted::new(&*host),
-            server: None,
-            showing: false,
+            progress: ProgressLine::new(Reader::Nobody),
             version,
             notice: None,
             host,

@@ -24,7 +24,7 @@ import type {
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
-import { clockOf } from "../../aula-cloud-client/src/clock.ts";
+import { clockOf } from "../../aula-ui/src/clock.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";

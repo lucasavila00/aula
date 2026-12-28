@@ -286,9 +286,9 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let Env { cwd, temp, .. } = environment()?;
-    let say: fn(&str) = |line| {
+    let to_stdout: fn(&str) = |text| {
         // A closed output does not stop the work.
-        let _ = print(io::stdout().lock(), &format!("{line}\n"));
+        let _ = print(io::stdout().lock(), text);
     };
     let ffmpeg = || process::Command::new("ffmpeg");
     thread::spawn(move || {
@@ -299,7 +299,8 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
     });
     let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(aula_machine::cores()?, aula_machine::memory_within(max_memory)));
-    let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
+    let with = ExportCloud { files, cwd, temp, kept, ffmpeg, print: to_stdout };
+    let made = export_cloud(command, &with);
     match made {
         Ok(()) => Ok(0),
         Err(problems) => {

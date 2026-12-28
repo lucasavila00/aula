@@ -24,6 +24,7 @@
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 pub mod aula_json;
+mod drawn_frames;
 mod max_memory;
 pub mod settings_file;
 
@@ -37,6 +38,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
+pub use drawn_frames::DrawnFrames;
 pub use max_memory::MaxMemoryGigabytes;
 
 /// The number of the contract of a build: it is in [`BuildJson`]. A host accepts only its own number.
