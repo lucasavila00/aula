@@ -2006,7 +2006,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const groups = warnings.getByRole("button");
     await expect(groups).toHaveText(["test-pace two-columns1", "test-pace two-columns-short1"]);
     await groups.first().click();
-    await expect(rows.last()).toHaveText("two-columns › chapter 1part 1 is slowFix: say it in fewer words");
+    await expect(rows.last()).toHaveText(
+      "two-columns › chapter 1two-columns/a-bank-in-two-columns.ts:6part 1 is slowFix: say it in fewer words",
+    );
     // The commit page of the failed draft has the state of its build, with the link of its newest run.
     await page.goto(`${ORG}/projects/finance/commit/${brokenCommit}`);
     const failedState = page.getByRole("link", { name: "Failed", exact: true }).first();
@@ -2116,10 +2118,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tab", { name: "Runs", exact: true })).toBeVisible();
 
-    // The project page now has the tabs Runs and Code too. The links of the top bar
+    // The pages of the project now have the tabs Runs and Code too. The links of the top bar
     // are Inertia visits.
     await up.click();
-    await page.waitForURL(`${ORG}/projects/finance`);
+    await page.waitForURL(`${ORG}/projects/finance/drafts`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
     await expect(tabs.getByRole("tab")).toHaveText([
       "Videos",

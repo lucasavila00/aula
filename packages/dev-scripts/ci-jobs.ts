@@ -22,6 +22,10 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
 
 const WEB_TESTS = "packages/web-tests";
 
+/** The data of the stories. The browser tests of the web app (`cloud-app`) show the same data. */
+const isStoryData = (file: string): boolean =>
+  file.startsWith("packages/aula-storybook/src/") && !/\.stories\.tsx$/u.test(file);
+
 /** One job of the web matrix of CI: its browsers, separated by spaces, and the Playwright options of its projects. */
 type WebJob = { browsers: string; shard: number; shards: number; select: string };
 
@@ -104,6 +108,7 @@ export function ciJobs(
     const folder = folderOf(file, folders);
     if (isEverything(file, folder)) return ALL_JOBS;
     if (folder != null) changed.add(folder);
+    if (isStoryData(file)) groups.add("cloud-app");
     if (folder === WEB_TESTS) for (const g of groupsOfFile(file.slice(WEB_TESTS.length + 1))) groups.add(g);
   }
   const users = new Map<string, string[]>();

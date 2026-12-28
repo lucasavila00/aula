@@ -108,9 +108,15 @@ const {
   videoOfPublishedDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
-const { plain, plainDraft, plainVersion }: typeof import("../../aula-storybook/src/cloud/plain.ts") = await import(
-  new URL("../../aula-storybook/src/cloud/plain.ts", import.meta.url).href
-);
+const {
+  plain,
+  plainDraft,
+  plainVersion,
+}: {
+  plain: <P extends Pick<BranchProps, "bar">>(props: P) => P;
+  plainDraft: (props: BranchProps) => BranchProps;
+  plainVersion: (props: VersionProps) => VersionProps;
+} = await import(new URL("../../aula-storybook/src/cloud/plain.ts", import.meta.url).href);
 const happyPath = (file: string) =>
   import(new URL(`../../aula-storybook/src/happy-path/${file}.ts`, import.meta.url).href);
 const { projectIssues, projectIssuesClosed }: Record<"projectIssues" | "projectIssuesClosed", IssuesProps> =
