@@ -177,7 +177,13 @@ test(
     `);
     const errors = [];
     for (const voice of ["aula/dora-es", "george"]) errors.push((await made.export("--narrator", voice)).stderr);
-    expect(errors.join("")).toMatchInlineSnapshot();
+    expect(errors.join("")).toMatchInlineSnapshot(`
+      "error[voice-language]: --narrator: "aula/dora-es" cannot speak a en video
+      fix: give a voice of en, for example aula/george
+      error[voice-unknown]: --narrator: "george" is not a voice of aula
+      fix: give one of the voices aula/george, aula/dora-pt, aula/dora-es, or the id <family>/<speaker> of a voice of your aula-cloud install
+      "
+    `);
     const done = await made.export("--narrator", "aula/george");
     expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
     expect(done.stdout).toContain(`<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`);

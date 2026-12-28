@@ -85,3 +85,14 @@ pub async fn there(
     // The bucket deletes the file, and its clock is not the clock of the database.
     Ok(there.fetch_one(database).await? && bucket.has(&file(id)).await?)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_voice_of_aula_has_its_name_of_the_catalog() {
+        assert_eq!(voice_name("aula/dora-pt"), "Dora");
+        assert_eq!(voice_name("phonon/zoey"), "Zoey");
+    }
+}
