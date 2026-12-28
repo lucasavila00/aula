@@ -113,8 +113,8 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     );
     assert!(state().await.starts_with(&says), "{}", state().await);
     let waits = install.link(id).await;
-    let call = format!("Call run with {run} for its state.");
-    let says = format!("download {id} is not ready: run {run} waits. {call}");
+    let call = format!("For the state, call run with {run}.");
+    let says = format!("download {id} is not ready: run {run} is queued. {call}");
     assert_eq!((&waits["isError"], text(&waits)), (&json!(true), &*says));
     let files = install.files("").await;
     // The commit is that of the build: the head of the draft that was published.
@@ -143,7 +143,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let says =
         format!("run {run} of download {id} ({of}) in acme/finance: running at mp4, 40%, 0 s. ");
     assert!(state().await.starts_with(&says), "{}", state().await);
-    let says = format!("download {id} is not ready: run {run} works, 40%. {call}");
+    let says = format!("download {id} is not ready: run {run} is running, 40%. {call}");
     assert_eq!(text(&install.link(id).await), says);
     let runs = json!({ "kind": "runs", "percent": 40 });
     assert_eq!(install.files("").await[0]["state"], runs);
@@ -189,7 +189,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     // An equal request then starts a new run of the same download.
     let again = install.asks().await;
     assert!(again.id == id && again.run > run, "{again:?}");
-    let says = format!("download {id} is not ready: run {} waits. ", again.run);
+    let says = format!("download {id} is not ready: run {} is queued. ", again.run);
     assert!(text(&install.link(id).await).starts_with(&says));
     // A file that the bucket does not have.
     let other = install.asks_for(json!({ "fps": 30 })).await;

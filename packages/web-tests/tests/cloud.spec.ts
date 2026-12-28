@@ -799,7 +799,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
       const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
       expect(told.map((line) => line.trimEnd())).toEqual([
-        expect.stringMatching(/^remote: build \d+, run (\d+)\. For its state, call run with \1\.$/),
+        expect.stringMatching(/^remote: build \d+, run (\d+)\. For the state, call run with \1\.$/),
         "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${ORG}/projects/finance/drafts/maria/two-columns`,
       ]);

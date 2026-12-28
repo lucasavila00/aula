@@ -528,7 +528,7 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     // Retry of the build and of the file answers at once, with the new run.
     let said = install.agent("retry", input).await;
     let next = number(&said, "call run with ");
-    let says = format!("{task}, run {next}. For its state, call run with {next}.");
+    let says = format!("{task}, run {next}. For the state, call run with {next}.");
     assert!(next != first.key() && said == says, "{said}");
     install.runs(&slow, 2).await;
     let said = install.agent("stop", json!({ "run": next })).await;
@@ -548,7 +548,7 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     assert!(said.contains(AGAIN), "{said}");
     let next = number(&said, "\nRun ");
     let said = install.agent("download", json!({ "id": download })).await;
-    let waits = format!("download {download} is not ready: run {next} waits. ");
+    let waits = format!("download {download} is not ready: run {next} is queued. ");
     assert!(next > new && said.starts_with(&waits), "{said}");
     let activity = install.activity().await;
     let kinds =

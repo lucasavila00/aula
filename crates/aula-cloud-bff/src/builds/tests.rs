@@ -1975,7 +1975,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let told = install.pushed("ana", &commit).await.unwrap();
     let id = install.build(&commit, 1).await;
     let line = format!(
-        "{}, run {id}. For its state, call run with {id}.",
+        "{}, run {id}. For the state, call run with {id}.",
         install.run(id).await.task.name()
     );
     assert_eq!(told[0], line);
