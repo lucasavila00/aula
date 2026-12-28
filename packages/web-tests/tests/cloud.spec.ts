@@ -1065,7 +1065,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toMatch(/\) at check\n/);
+    expect(broken).toMatch(/\) at build\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain("/videos/");
     expect(broken).toContain(`\n    draft page: ${ORG}/projects/finance/drafts/broken`);
@@ -1132,7 +1132,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The command refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
-    expect(portuguese).toMatch(/\) at check\n/);
+    expect(portuguese).toMatch(/\) at build\n/);
     const noVersion = await listed("finance", "no-version");
     const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
@@ -2351,7 +2351,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^check failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps.getByRole("button", { name: /^build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
     await steps.getByRole("button", { name: /^npm ci passed/ }).click();
