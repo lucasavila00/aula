@@ -41,18 +41,18 @@ export default AulaChapter({
 /** A frame of `CLIPS` (`layersOf`) with the green picture. */
 const GREEN = "200 010 000";
 
-/** A short chapter that plays a video. */
+/** A short chapter that plays a video: an export draws and encodes each of its frames. */
 const SHORT_CLIP = `import { AulaChapter, embed, m, paragraph, say, show } from "@beff/aula";
 import demo from "./clips/clips/demo.mp4";
 
 export default AulaChapter({
   id: "clip",
-  heading: say\`A clip\`,
+  heading: say\`Clip\`,
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [
     paragraph(),
-    say\`A square.\`,
+    say\`Go.\`,
     show\`a square\`\`25%\`((s) => s.play(m.FadeIn(m.Square()))),
     embed\`a test pattern with a tone\`(demo),
   ],
@@ -267,6 +267,11 @@ test(
     await fs.cp(path.join(ROOT, "fixtures/embed-clip"), made.at("project/clips"), { recursive: true });
     await fs.writeFile(made.at("project/a-cup-shrinks.ts"), SHORT_CLIP);
     const clip = made.at("project/clips/clips/demo.mp4");
+    // A title of one word, and a clip of 0.4 s.
+    const json = made.at("project/aula.json");
+    await fs.writeFile(json, (await fs.readFile(json, "utf8")).replace("One Frame Streak", "Clip"));
+    outputOf("ffmpeg", ["-v", "error", "-i", clip, "-t", "0.4", made.at("short.mp4")]);
+    await fs.copyFile(made.at("short.mp4"), clip);
     outputOf("ffmpeg", ["-v", "error", "-i", clip, "-vf", "negate", "-c:a", "copy", made.at("other.mp4")]);
     // An ffmpeg that writes down its arguments, with the next one on the PATH.
     const script = `#!/bin/sh\necho "$*" >> "${made.at("calls")}"\nPATH="\${PATH#*:}" exec ffmpeg "$@"\n`;
