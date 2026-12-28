@@ -33,7 +33,7 @@ pub enum Named {
 
 impl Tree {
     pub fn new(files: Arc<dyn Files>, input: Input) -> Self {
-        let packages = Packages::new(Arc::clone(&files), &input.root);
+        let packages = Packages::new(Arc::clone(&files), &input.root, &input.folder);
         Self { files, input, packages }
     }
 
