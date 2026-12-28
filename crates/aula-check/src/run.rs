@@ -1,9 +1,9 @@
 //! The end of a check of videos, and the JSON of the commands.
 
-use aula_diagnostic::{Diagnostic, Severity};
+use aula_diagnostic::Diagnostic;
 use serde::Serialize;
 
-use crate::model::{as_error, findings, notes};
+use crate::model::{as_error, count, findings, notes};
 use crate::text::check_report;
 use crate::types::{CheckEnd, CheckRun, CheckedVideo, VideoOutcome, WordNote};
 
@@ -31,12 +31,10 @@ struct InVideo<'a, T> {
 
 /// The synthetic model of a video that a failure stopped: it has no chapters.
 fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
-    let errors = findings.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
-    let warnings = findings.len() as u32 - errors;
+    let (errors, warnings) = count(&findings);
     CheckedVideo {
         name: name.to_string(),
         title: String::new(),
-        voice: String::new(),
         errors,
         warnings,
         open_moves: 0,
@@ -58,12 +56,11 @@ pub fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
 #[must_use]
 pub fn end(run: CheckRun) -> CheckEnd {
     let CheckRun { label, videos, playlist, json, warnings_are_errors, site } = run;
-    let is_error = |d: &Diagnostic| matches!(d.severity, Severity::Error);
     let strict = |findings: Vec<Diagnostic>| -> Vec<Diagnostic> {
         if warnings_are_errors { findings.into_iter().map(as_error).collect() } else { findings }
     };
     let playlist = strict(playlist);
-    let mut ok = !playlist.iter().any(is_error);
+    let mut ok = !playlist.iter().any(Diagnostic::is_error);
     let mut checked = Vec::new();
     for video in videos {
         checked.push(match video {
@@ -92,7 +89,7 @@ fn check_json(name: &str, videos: &[CheckedVideo], project: Vec<Diagnostic>) -> 
     });
     let findings: Vec<_> =
         of_videos.chain(project.into_iter().map(|of| InVideo { video: None, of })).collect();
-    let errors = findings.iter().filter(|one| matches!(one.of.severity, Severity::Error)).count();
+    let errors = findings.iter().filter(|one| one.of.is_error()).count();
     let notes = videos
         .iter()
         .flat_map(|v| notes(v).into_iter().map(|of| InVideo { video: Some(v.name.as_str()), of }));

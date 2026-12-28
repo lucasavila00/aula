@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use aula_check::steps::{SceneDrawn, SceneTimeline, SlideTextsStep};
 use aula_check::types::SnapshotMusic;
@@ -40,15 +40,15 @@ use super::mixing::{ChapterToMix, FinalSound, Music, no_music};
 use super::running::Progress;
 use super::speaking::{SpeechCache, key};
 use super::{Checking, Written};
-use crate::Files;
 use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::{Scene, make_folder, write};
-use crate::host::{Failure, remove};
+use crate::host::{Failure, read, remove};
 use crate::isolates::Answer;
 use crate::load::{FileId, Graph, Hash};
 use crate::nodes::{Place, run};
 use crate::run::Printed;
 use crate::speech_server::SpeechServer;
+use crate::{Files, lock};
 
 /// The seconds of a scene of the texts of the slides that show one paragraph.
 const TEXT_SECONDS: f64 = 0.1;
@@ -72,16 +72,13 @@ pub struct StoredVoice {
 
 impl StoredVoice {
     /// The file of the speech of `sentence`.
-    fn file(&self, sentence: &SpokenSentence) -> Result<Vec<u8>, Diagnostic> {
+    fn file(&self, sentence: &SpokenSentence) -> Result<Vec<u8>, Failure> {
         let path = self.cache.file(&key(&self.voice, self.language, sentence));
-        self.cache.files.read(&path).map_err(|error| {
-            let failure = Failure::of_file(&error, &format!("read {}", path.display()));
-            Diagnostic::error(failure.message).code("thrown")
-        })
+        read(&*self.cache.files, &path.to_string_lossy())
     }
 
     /// The time of each of `cues`, those of chapter `chapter`, and the hash of all that [`Self::speech`] gives for them.
-    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<(Vec<CueTime>, Hash), Diagnostic> {
+    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<(Vec<CueTime>, Hash), Failed> {
         let mut hash = Sha256::new();
         let mut all = Vec::with_capacity(cues.len());
         for cue in cues {
@@ -93,7 +90,7 @@ impl StoredVoice {
                 hash.update(Sha256::digest(&file));
                 let SpeechClock { samples, words } = SpeechClock::read(&mut &*file)
                     .map_err(|error| Diagnostic::error(error.to_string()))?;
-                Ok::<_, Diagnostic>(SentenceTime::Spoken { samples, words, spoken: 0 })
+                Ok::<_, Failed>(SentenceTime::Spoken { samples, words, spoken: 0 })
             });
             let time = time(times.collect::<Result<_, _>>()?, cue.sentence_pause);
             let time = time.ok_or_else(|| cue.no_spoken(chapter as u32))?;
@@ -103,8 +100,8 @@ impl StoredVoice {
     }
 
     /// The speech of each of `cues`.
-    pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<CueSpeech>, Diagnostic> {
-        let sentence = |one: &SpokenSentence| stored::read(&self.file(one)?);
+    pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<CueSpeech>, Failed> {
+        let sentence = |one: &SpokenSentence| Ok::<_, Failed>(stored::read(&self.file(one)?)?);
         let cue = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
             let sentences = sentences.iter().map(sentence).collect::<Result<_, _>>()?;
@@ -139,10 +136,6 @@ struct Own {
     folder: Arc<Folder>,
     /// The size of each file in bytes, by its name.
     files: Mutex<BTreeMap<String, u64>>,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Folder {

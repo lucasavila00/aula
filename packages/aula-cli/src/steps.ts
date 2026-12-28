@@ -47,7 +47,7 @@ import {
 
 import { projectHost } from "./bare/bag.ts";
 import type { ProjectCapability } from "./bare/host.ts";
-import { type ChapterMade, chapterStep, sceneBytes } from "./chapter-work.ts";
+import { type ChapterMade, chapterStep, drawnThumbnail } from "./chapter-work.ts";
 
 /** What a step gives in an isolate, or its errors. */
 interface StepAnswer {
@@ -160,9 +160,8 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     const each = video(id);
     const loadedOne = await loadedThumbnail(capabilities, each, host);
     const scene = loadedOne._tag === "Left" ? loadedOne : thumbnailScene(each, loadedOne.right, host);
-    if (scene._tag === "Left") return { value: { _tag: "Right", right: { diagnostics: scene.left, pictures: [] } } };
-    const { pictures, bytes } = sceneBytes(scene.right);
-    return { value: { _tag: "Right", right: { diagnostics: [], pictures } }, bytes };
+    const { value, bytes } = drawnThumbnail(scene);
+    return { value: { _tag: "Right", right: value }, bytes };
   };
 
   const rules = async ({ videos: checked, facts }: RulesStep): Promise<RuleFindings> => {

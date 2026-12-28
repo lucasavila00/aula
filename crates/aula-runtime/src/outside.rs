@@ -6,7 +6,7 @@ use std::future::{Future, pending};
 use std::panic::resume_unwind;
 use std::pin::pin;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use cached_dag::joined;
 use futures_util::future::{BoxFuture, Either, FutureExt, select};
@@ -20,7 +20,7 @@ use crate::limits::LOOK;
 use crate::network::{Client, certificates, proxies};
 use crate::platform;
 use crate::run::{State, settle, string, text_of};
-use crate::{Files, Host};
+use crate::{Files, Host, lock};
 
 /// A promise that is not settled.
 type Promise = v8::Global<v8::PromiseResolver>;
@@ -45,13 +45,13 @@ impl Default for Going {
 impl Going {
     /// Does `work`, and the run ends only after it. `None`: the run ended before.
     pub fn hold<T>(&self, work: impl FnOnce() -> T) -> Option<T> {
-        let going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let going = lock(&self.0);
         going.then(work)
     }
 
     /// The run ends: `hold` does nothing from now on.
     pub fn end(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        *lock(&self.0) = false;
     }
 }
 

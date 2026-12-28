@@ -3,11 +3,12 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use url::Url;
 
 use crate::host::{Args, Return, Scope, read, settled, text};
+use crate::lock;
 use crate::run::State;
 use crate::web::throw_type;
 
@@ -17,7 +18,7 @@ pub struct Compiled(Mutex<HashMap<PathBuf, v8::CompiledWasmModule>>);
 
 impl Compiled {
     fn all(&self) -> MutexGuard<'_, HashMap<PathBuf, v8::CompiledWasmModule>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.0)
     }
 }
 

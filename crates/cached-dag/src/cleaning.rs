@@ -130,7 +130,7 @@ impl CleanFiles for Disk {
 }
 
 /// `None`: nothing is there. Another program can clean the same folder, or a command ended its work on a file.
-fn present<T>(done: io::Result<T>) -> io::Result<Option<T>> {
+pub(crate) fn present<T>(done: io::Result<T>) -> io::Result<Option<T>> {
     match done {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         done => done.map(Some),

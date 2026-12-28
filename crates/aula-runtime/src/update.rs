@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Files;
-use crate::host::{Scope, look, write_whole};
+use crate::host::{Scope, is_there, write_whole};
 use crate::network::Request;
 use crate::outside;
 use crate::run::State;
@@ -31,10 +31,6 @@ struct Kept {
     /// When npm gave it, in milliseconds since 1970.
     checked: f64,
     latest: String,
-}
-
-fn is_there(files: &dyn Files, path: &Path) -> bool {
-    matches!(look(files, path, true), Ok(Some(_)))
 }
 
 /// The first `node_modules/@beff` folder from `project` upwards.

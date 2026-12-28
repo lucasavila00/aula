@@ -421,7 +421,7 @@ use std::io;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::process;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 pub use alone::host_call;
@@ -478,6 +478,11 @@ impl From<String> for Module {
     fn from(text: String) -> Self {
         Self { text: text.into(), code: None }
     }
+}
+
+/// The value of `mutex`, also after a panic of a thread that had it.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Compiles a module with the source `text`, for `Module::code`. The code is the bytecode of V8. V8 takes it only for the

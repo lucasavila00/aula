@@ -127,6 +127,11 @@ pub fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(
     }
 }
 
+/// Whether something is at `path`.
+pub fn is_there(files: &dyn Files, path: &Path) -> bool {
+    matches!(look(files, path, true), Ok(Some(_)))
+}
+
 /// The argument `i`, a text.
 pub fn text(scope: &v8::PinScope<'_, '_>, args: &Args<'_>, i: i32) -> Option<String> {
     let text = args.get(i);
@@ -172,13 +177,18 @@ pub fn files_of(
     Ok(found)
 }
 
+/// 16 random hex digits, for a name that no other file has.
+pub fn random_name() -> Result<String, Failure> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
+    Ok(format!("{:016x}", u64::from_ne_bytes(random)))
+}
+
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
 pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     let folder = path.parent().unwrap_or(Path::new("/"));
-    let mut random = [0; 8];
-    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let made = folder.join(format!(".{name}.{:016x}", u64::from_ne_bytes(random)));
+    let made = folder.join(format!(".{name}.{}", random_name()?));
     let written = files.make_folder(folder).and_then(|()| files.write(&made, bytes));
     let written = written.and_then(|()| files.rename(&made, path));
     written.map_err(|error| Failure::of_file(&error, &format!("write {}", path.display())))

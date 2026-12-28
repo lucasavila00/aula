@@ -3,14 +3,13 @@
 use std::collections::HashMap;
 
 use aula_contract::NarrationLanguage;
-use aula_diagnostic::{Diagnostic, Severity};
+use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{ChaptersToCheck, CheckedChapters, DrawKeeps};
 use aula_script::narration::Kind;
-use aula_site::catalog::default_voice;
 
 use crate::model::{video_check, video_findings};
 use crate::steps::LoadedVideo;
-use crate::targets::{RunPlan, paragraph_cue};
+use crate::targets::{RunPlan, paragraph_cue, unique};
 use crate::types::{
     ChapterBytes, ChapterDrawn, ChapterFindings, CheckOptions, CheckTarget, CheckedChapter,
     CheckedVideo, SnapshotBytes, SnapshotChapter, SnapshotVideo,
@@ -43,17 +42,6 @@ pub struct VideoToCheck {
     pub open_moves_are_errors: bool,
 }
 
-/// The first value of each number of `all`.
-fn unique(all: impl Iterator<Item = u32>) -> Vec<u32> {
-    let mut out = Vec::new();
-    for one in all {
-        if !out.contains(&one) {
-            out.push(one);
-        }
-    }
-    out
-}
-
 impl VideoToCheck {
     /// The chapters to draw. The length of a video needs all of them, with the title card.
     fn draws(&self) -> Vec<u32> {
@@ -74,7 +62,7 @@ impl VideoToCheck {
             chapters: self.plan.chapters.clone().unwrap_or_else(|| all.collect()),
             draws: self.draws(),
             keeps: self.keeps,
-            failed: own.into_iter().any(|one| matches!(one.severity, Severity::Error)),
+            failed: own.into_iter().any(Diagnostic::is_error),
         }
     }
 
@@ -142,7 +130,6 @@ impl VideoToCheck {
             CheckOptions {
                 name: id,
                 title: loaded.title,
-                voice: default_voice(language).to_owned(),
                 findings,
                 title_card,
                 title_timeline,

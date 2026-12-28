@@ -572,7 +572,7 @@ fn in_site(path: &str) -> bool {
 /// text of its `site-<hash>.json`): the path of each, from the folder. The
 /// shell removes them before it writes the new site. An error when `bundle` is not the site list
 /// of a site of this version, or names a file out of the folder.
-pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
+pub(crate) fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
     #[derive(Deserialize)]
     struct Earlier {
         files: Vec<String>,

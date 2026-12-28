@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_check::export::{
     ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
@@ -23,12 +23,12 @@ use crate::chapters::Failed;
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::export_cloud::Folder;
 use crate::ffmpeg::{Ran, Stop, cannot_run};
-use crate::host::{Failure, read, remove};
+use crate::host::{Failure, random_name, read, remove};
 use crate::kept::Kept;
 use crate::kept_answer::Build;
 use crate::nodes::{Context, MORE, Place, Runner, run, too_large};
 use crate::progress::Say;
-use crate::{Files, StartFfmpeg};
+use crate::{Files, StartFfmpeg, lock};
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
@@ -47,9 +47,7 @@ pub struct WorkFolder<'a> {
 impl<'a> WorkFolder<'a> {
     /// A new folder in `temp`, the folder of the temporary files.
     pub fn new(files: &'a dyn Files, temp: &str) -> Result<Self, Failure> {
-        let mut random = [0; 8];
-        getrandom::fill(&mut random).map_err(|error| Failure::from(error.to_string()))?;
-        let path = Path::new(temp).join(format!("aula-{:016x}", u64::from_ne_bytes(random)));
+        let path = Path::new(temp).join(format!("aula-{}", random_name()?));
         make_folder(files, &path)?;
         Ok(Self { files, path })
     }
@@ -130,13 +128,12 @@ impl Progress {
     }
 
     fn starts(&self, frames: impl Iterator<Item = usize>) {
-        *self.frames.lock().unwrap_or_else(PoisonError::into_inner) =
-            frames.map(|count| (0, count)).collect();
+        *lock(&self.frames) = frames.map(|count| (0, count)).collect();
     }
 
     /// The first `drawn` frames of the chapter `at` are drawn: with no number, all of them.
     fn drew(&self, at: usize, drawn: Option<usize>) {
-        let mut frames = self.frames.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut frames = lock(&self.frames);
         let one = &mut frames[at];
         let drawn = drawn.unwrap_or(one.1);
         if one.0 == drawn {

@@ -42,12 +42,11 @@ pub fn video_findings(own: Vec<Diagnostic>, script: &Script) -> Vec<Diagnostic> 
 /// rules of the text, the errors of the timed run, the cues with no spoken words, then the
 /// warnings of the timed run.
 pub(crate) fn joined(f: &ChapterFindings) -> Vec<Diagnostic> {
-    let is_error = |d: &&Diagnostic| matches!(d.severity, Severity::Error);
     let mut out = f.order.clone().unwrap_or_else(|| f.read.clone());
     out.extend(f.rules.iter().cloned());
-    out.extend(f.timing.iter().filter(is_error).cloned());
+    out.extend(f.timing.iter().filter(|d| d.is_error()).cloned());
     out.extend(f.unspoken.iter().cloned());
-    out.extend(f.timing.iter().filter(|d| !is_error(d)).cloned());
+    out.extend(f.timing.iter().filter(|d| !d.is_error()).cloned());
     out
 }
 
@@ -81,8 +80,8 @@ fn open_count<'a>(texts: impl Iterator<Item = &'a ChapterText>) -> u32 {
 }
 
 /// The errors and the warnings of `list`.
-fn count(list: &[Diagnostic]) -> (u32, u32) {
-    let errors = list.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
+pub(crate) fn count(list: &[Diagnostic]) -> (u32, u32) {
+    let errors = list.iter().filter(|d| d.is_error()).count() as u32;
     (errors, list.len() as u32 - errors)
 }
 
@@ -273,7 +272,6 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
     let mut video = CheckedVideo {
         name: o.name.clone(),
         title: o.title.clone(),
-        voice: o.voice.clone(),
         errors: 0,
         warnings: 0,
         open_moves: open_count(chapters.iter().filter_map(|c| c.text.as_ref())),

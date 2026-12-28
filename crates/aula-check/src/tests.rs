@@ -111,7 +111,6 @@ fn model() -> CheckedVideo {
     CheckedVideo {
         name: "v".into(),
         title: "Squares".into(),
-        voice: "aula/george".into(),
         errors: 1,
         warnings: 1,
         open_moves: 0,
@@ -276,7 +275,6 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
     CheckOptions {
         name: "demo".into(),
         title: "Demo".into(),
-        voice: String::new(),
         findings: vec![finding(Severity::Warning, "font", "font", None)],
         title_card: passes(&[], None, &[]),
         title_timeline: Some(title_timeline()),
