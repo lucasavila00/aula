@@ -10,6 +10,8 @@ use aula_diagnostic::{Diagnostic, Location};
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 
+use crate::project::PartProblem;
+
 /// The random bytes of a link id.
 pub type Random = [u8; 16];
 
@@ -29,7 +31,7 @@ pub fn problems(
     json: &AulaJson,
     place: impl Fn(&str) -> Location,
     mut random: impl FnMut() -> Random,
-) -> Vec<Diagnostic> {
+) -> Vec<PartProblem> {
     // The first video with each link id, and its path in the file.
     let mut seen: HashMap<&str, (&str, String)> = HashMap::new();
     let mut problems = Vec::new();
@@ -59,7 +61,8 @@ pub fn problems(
                 .related("the first video", place(first_at)),
             },
         };
-        problems.push(problem.at(place(&at)).hint(fix(id, random())));
+        let problem = problem.at(place(&at)).hint(fix(id, random()));
+        problems.push(PartProblem { part: at, problem });
     }
     problems
 }

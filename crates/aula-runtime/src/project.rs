@@ -1,6 +1,7 @@
 //! The project of a run: the folder with its `aula.json`, the graph of its files, and the check of its types. The code
 //! has it as `host.project`, and `aula draw` opens it from here. All the isolates of a run have one project.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -96,10 +97,20 @@ impl Project {
                     .map_err(|problem| vec![problem])?
             }
         };
-        let run = declared.run(&ids);
-        let start = starts(&run, command).into_iter().map(str::to_owned).chain(of_code);
+        let used = Used::of(&declared, &ids, command);
+        let problems: Vec<_> = declared
+            .problems
+            .iter()
+            .filter(|one| used.parts.contains(&one.part))
+            .map(|one| one.problem.clone())
+            .collect();
+        if !problems.is_empty() {
+            return Err(problems);
+        }
+        let start = used.modules.into_iter().chain(of_code);
         let start = start.map(|path| graph.listed(&path)).collect::<Result<_, _>>();
         let start = start.map_err(|problem| vec![problem])?;
+        let run = declared.run(&ids);
         let keeps_checks = match command.name {
             CommandName::Build | CommandName::BuildCloud | CommandName::Export => true,
             CommandName::Check => command.positional.is_empty() && command.video.is_none(),
@@ -149,29 +160,69 @@ impl Project {
     }
 }
 
-/// The paths of the modules of `run` that `command` uses. A chapter that is not there is an error of the command.
-fn starts<'a>(run: &'a RunProject, command: &Command) -> Vec<&'a str> {
-    let given = &*command.positional;
-    let mut all = vec![&*run.theme];
-    for video in &run.videos {
-        let RunVideo { theme, playlist_theme, thumbnail, chapters, .. } = video;
-        all.extend(playlist_theme.iter().chain(theme).map(String::as_str));
-        let plan = match command.name {
-            CommandName::Check => {
-                run_targets(video.count(), given).map(|plan| (plan, given.is_empty()))
-            }
-            CommandName::Timeline => run_targets(video.count(), given).map(|plan| (plan, false)),
-            CommandName::Preview => {
-                preview_targets(video.count(), given.get(1..).unwrap_or_default())
-            }
-            _ => run_targets(video.count(), &[]).map(|plan| (plan, true)),
-        };
-        let Ok((plan, with_thumbnail)) = plan else { continue };
-        let targets = plan.targets.iter().filter_map(|one| one.chapter.checked_sub(1));
-        all.extend(targets.map(|at| &*chapters[at as usize]));
-        all.extend(with_thumbnail.then_some(&**thumbnail));
+/// What a command uses of the modules and the link ids that `aula.json` names. Only a problem of these parts stops it, and it
+/// starts from these modules.
+#[derive(Default)]
+struct Used {
+    /// The path of each part in the file, as `PartProblem` has it.
+    parts: HashSet<String>,
+    /// The path of each module.
+    modules: Vec<String>,
+}
+
+impl Used {
+    fn module(&mut self, part: String, path: &str) {
+        self.parts.insert(part);
+        self.modules.push(path.to_owned());
     }
-    all
+
+    /// What `command` uses with the videos `ids`. A chapter that is not there is an error of the command.
+    fn of(declared: &DeclaredProject, ids: &[String], command: &Command) -> Self {
+        let given = &*command.positional;
+        let link = match command.name {
+            CommandName::Check => given.is_empty(),
+            CommandName::Export | CommandName::Build | CommandName::BuildCloud => true,
+            _ => false,
+        };
+        let mut used = Self::default();
+        used.module("theme".to_owned(), &declared.theme);
+        for ((_, _, at), video) in declared.json.videos().zip(&declared.videos) {
+            let RunVideo { id, theme, playlist_theme, thumbnail, chapters, .. } = video;
+            if !ids.contains(id) {
+                continue;
+            }
+            if link {
+                used.parts.insert(format!("{at}/linkId"));
+            }
+            if let Some(theme) = playlist_theme {
+                let playlist = at.split("/videos/").next().unwrap_or_default();
+                used.module(format!("{playlist}/theme"), theme);
+            }
+            if let Some(theme) = theme {
+                used.module(format!("{at}/theme"), theme);
+            }
+            let plan = match command.name {
+                CommandName::Check => {
+                    run_targets(video.count(), given).map(|plan| (plan, given.is_empty()))
+                }
+                CommandName::Timeline => {
+                    run_targets(video.count(), given).map(|plan| (plan, false))
+                }
+                CommandName::Preview => {
+                    preview_targets(video.count(), given.get(1..).unwrap_or_default())
+                }
+                _ => run_targets(video.count(), &[]).map(|plan| (plan, true)),
+            };
+            let Ok((plan, with_thumbnail)) = plan else { continue };
+            for chapter in plan.targets.iter().filter_map(|one| one.chapter.checked_sub(1)) {
+                used.module(format!("{at}/chapters/{chapter}"), &chapters[chapter as usize]);
+            }
+            if with_thumbnail {
+                used.module(format!("{at}/thumbnail"), thumbnail);
+            }
+        }
+        used
+    }
 }
 
 /// What the opening of a project gives: the project, or why the command cannot use it.

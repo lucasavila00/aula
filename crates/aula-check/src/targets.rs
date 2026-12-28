@@ -161,6 +161,10 @@ fn chapter_index(count: u32, name: &str) -> Result<u32, Diagnostic> {
         && name.bytes().all(|b| b.is_ascii_digit());
     match name.parse::<u32>() {
         Ok(at) if number && at <= count => Ok(at),
+        _ if count == 0 => Err(wrong_argument(format!(
+            "no chapter '{name}': the video has no chapters, only the title card (0)"
+        ))
+        .hint("write the module of a chapter, and add its path to \"chapters\" of the video in aula.json")),
         _ => Err(wrong_argument(format!(
             "no chapter '{name}': give the number of the chapter, from 1 to {count} (0 is the title card)"
         ))
