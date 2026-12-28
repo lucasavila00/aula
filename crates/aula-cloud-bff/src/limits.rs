@@ -1,6 +1,6 @@
 //! The hourly limits of the MCP calls of a person: `mcpToolCallsPerPersonPerHour`, and
 //! `gitTokensPerPersonPerHour` for the tokens of the tool `remote`. The table `starts` has a row for each one of the last
-//! hour. `builds.rs` has the limit of the builds.
+//! hour. `aula_cloud_store::runs` has the limit of the builds.
 
 use aula_cloud_store::people::PersonId;
 use chrono::{TimeDelta, Utc};

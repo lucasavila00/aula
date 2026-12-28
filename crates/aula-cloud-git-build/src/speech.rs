@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal, answered};
-use aula_cloud_store::jobs::JobId;
+use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
 use aula_contract::{ServerVoice, SpeechRequest};
 use aula_diagnostic::causes;
@@ -65,12 +65,12 @@ pub struct Speech {
     /// Who can ask the speech server now.
     turns: Turns,
     /// The builds that run, by their secret.
-    builds: Mutex<HashMap<String, JobId>>,
+    builds: Mutex<HashMap<String, RunId>>,
 }
 
 /// Who asks for a sentence. A new one adds to the numbers of its row.
 enum Asker {
-    Build(JobId),
+    Build(RunId),
     NarrationUrl(i64),
 }
 
@@ -78,7 +78,7 @@ impl Asker {
     /// Its name in the line of `Turns`.
     fn name(&self) -> String {
         match self {
-            Self::Build(id) => format!("job {id}"),
+            Self::Build(id) => format!("run {id}"),
             Self::NarrationUrl(id) => format!("narration URL {id}"),
         }
     }
@@ -155,7 +155,7 @@ impl Speech {
     }
 
     /// A secret for the build `id`, or `None` when the install has no speech server.
-    pub fn of_build(&self, id: JobId) -> Result<Option<BuildSecret<'_>>, Failure> {
+    pub fn of_build(&self, id: RunId) -> Result<Option<BuildSecret<'_>>, Failure> {
         if self.server.is_none() {
             return Ok(None);
         }
@@ -303,7 +303,7 @@ async fn count(server: &GitBuild, asker: &Asker, text: &str) -> Result<(), Failu
     let count = match asker {
         Asker::Build(id) => sqlx::query!(
             "UPDATE builds SET new_sentences = new_sentences + 1, new_characters = new_characters + $1
-             WHERE job = $2",
+             WHERE task = (SELECT task FROM runs WHERE id = $2)",
             characters,
             id.key(),
         ),

@@ -137,8 +137,9 @@ impl Server {
         };
         let was_published = sqlx::query_scalar!(
             r#"SELECT EXISTS (
-                 SELECT 1 FROM builds JOIN jobs ON jobs.id = job JOIN versions USING (project, "commit")
-                 WHERE site = $1 AND project = $2
+                 SELECT 1 FROM builds JOIN tasks ON tasks.id = task
+                   JOIN versions ON versions.project = tasks.project AND versions.source = builds."commit"
+                 WHERE site = $1 AND tasks.project = $2
                ) AS "was!""#,
             site,
             project.id.key(),

@@ -75,7 +75,7 @@ const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 /** The check of a commit whose first build has the state `state`. */
 const checkOf = (state: Check["state"]): Check => ({
-  job: 1240,
+  run: 1240,
   commit: DEMO_FEATURE,
   n: 1,
   state,
@@ -502,7 +502,7 @@ const buildRow = (
   step?: string | null | undefined,
   error?: string | null | undefined,
 ): BuildRow => ({
-  job: 1239 + n,
+  run: 1239 + n,
   org: "acme",
   address,
   projectName: projectName(address),
@@ -1145,8 +1145,9 @@ export const historyCodeMode: HistoryProps = {
 };
 
 const COMMIT = "959836a3fe54b636a255e4d9c999c1251616a73c";
-const file = (job: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
-  job,
+const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
+  id,
+  run: 1240 + id,
   video: "bond-prices",
   title: "Bond prices",
   commit: COMMIT,
@@ -1203,7 +1204,7 @@ export const downloadsOfOneVideo: DownloadsProps = downloadsOf([readyFile], {
   query: { video: "bond-prices" },
   title: "Bond prices",
 });
-export const downloadsOneFile: DownloadsProps = downloadsOf([readyFile], { query: { file: 4 } });
+export const downloadsOneFile: DownloadsProps = downloadsOf([readyFile], { query: { download: 4 } });
 export const downloadsLongNames: DownloadsProps = downloadsOf(
   [
     file(

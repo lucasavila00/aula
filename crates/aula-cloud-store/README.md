@@ -16,9 +16,10 @@ crate with the macros `builds`, `drafts` and `versions`.
 | `bucket` | The files that never change: all that a build makes, and the files of the web app |
 | `orgs` | The ids and the addresses of the organizations |
 | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
-| `jobs` | The jobs: ask, stop, retry, move to top, and the hourly limit of a person |
-| `log`, `stored` | The log of a job, its result file, and the other files of a build in the bucket |
-| `exports` | The options of an MP4 file of a video, and its place in the bucket |
+| `tasks` | The builds and the downloads: ask and retry |
+| `runs` | The runs: start, stop, move to top, and the hourly limit of a person |
+| `log`, `stored` | The log of a run, its report, and the other files of a build in the bucket |
+| `downloads` | The options of an MP4 file of a video, and its place in the bucket |
 | `activity` | The row of an action of a person or an agent |
 | `players` | The keys of the player of each aula version |
 

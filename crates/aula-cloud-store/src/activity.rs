@@ -6,10 +6,11 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::Failure;
-use crate::jobs::{Job, JobId};
 use crate::orgs::OrgId;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
+use crate::runs::{Run, RunId};
+use crate::tasks::{Task, TaskId};
 
 /// Who does an action: a person on a page, or the agent of the person.
 #[derive(Clone, Copy)]
@@ -118,19 +119,19 @@ pub enum Action {
     DraftPublished(Draft),
     /// A draft that nobody publishes.
     DraftClosed(Draft),
-    /// A job whose work a new job does again.
-    JobRetried(OnJob),
-    /// A job that a person stopped.
-    JobStopped(OnJob),
-    /// A job that is now the first of the queue.
-    JobMovedToTop(OnJob),
+    /// A build or a download that got a new run.
+    TaskRetried(OnTask),
+    /// A run that a person stopped.
+    RunStopped(OnRun),
+    /// A run that is now the first of the queue.
+    RunMovedToTop(OnRun),
     /// A person wants the MP4 file of a video.
-    ExportRequested(OnExport),
+    DownloadRequested(OnTask),
     /// A person downloads the MP4 file.
-    ExportDownloaded {
-        /// The file.
+    FileDownloaded {
+        /// The download.
         #[serde(flatten)]
-        on: OnExport,
+        on: OnTask,
         /// The bytes of the file.
         size: i64,
     },
@@ -190,38 +191,28 @@ pub struct OnVideo {
     pub issue: String,
 }
 
-/// The MP4 file of an action. Its fields are fields of the variant, with the same rule.
+/// The build or the download of an action. Its fields are fields of the variant, with the same rule.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct OnExport {
+pub struct OnTask {
     /// The id of the project.
     pub project: String,
     /// The name of the project.
     pub project_name: String,
-    /// The id of the video.
-    pub video: String,
-    /// The title of the video.
-    pub video_title: String,
-    /// The version, `v12`, or the name of the draft.
-    pub version: String,
-    /// The options, for a person.
-    pub options: String,
-    /// The job that makes the file, or made it.
-    pub job: JobId,
+    /// The number of the build or the download.
+    pub task: TaskId,
+    /// `download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps)`.
+    pub title: String,
 }
 
-/// The job of an action. Its fields are fields of the variant, with the same rule.
+/// The run of an action. Its fields are fields of the variant, with the same rule.
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OnJob {
-    /// The id of the project.
-    pub project: String,
-    /// The name of the project.
-    pub project_name: String,
-    /// The number of the job.
-    pub job: JobId,
-    /// What the job makes.
-    pub title: String,
+pub struct OnRun {
+    /// The number of the run.
+    pub run: RunId,
+    /// What it makes.
+    #[serde(flatten)]
+    pub of: OnTask,
 }
 
 /// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
@@ -265,17 +256,24 @@ impl Draft {
     }
 }
 
-impl OnJob {
-    /// The job `job`, with the name that its project has now.
-    pub(crate) async fn of(database: impl PgExecutor<'_>, job: &Job) -> Result<Self> {
-        let project = job.project.key();
+impl OnTask {
+    /// The task `task`, with the name that its project has now.
+    pub async fn of(database: impl PgExecutor<'_>, task: &Task) -> Result<Self> {
+        let project = task.project.key();
         let name = sqlx::query_scalar!("SELECT name FROM projects WHERE id = $1", project);
         Ok(Self {
             project: project.to_owned(),
             project_name: name.fetch_one(database).await?,
-            job: job.id,
-            title: job.title.clone(),
+            task: task.id,
+            title: task.to_string(),
         })
+    }
+}
+
+impl OnRun {
+    /// The run `run`, with the name that its project has now.
+    pub(crate) async fn of(database: impl PgExecutor<'_>, run: &Run) -> Result<Self> {
+        Ok(Self { run: run.id, of: OnTask::of(database, &run.task).await? })
     }
 }
 

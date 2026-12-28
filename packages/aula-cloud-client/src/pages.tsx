@@ -1501,7 +1501,7 @@ export function Commit({
   base,
   codeChanges,
   info,
-  retryJob,
+  retryRun,
 }: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
@@ -1601,7 +1601,7 @@ export function Commit({
         <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />
       )}
       {bar.codeMode && (
-        <CommitBuilds capabilities={capabilities} org={org} builds={commit.builds} retryJob={retryJob} />
+        <CommitBuilds capabilities={capabilities} org={org} builds={commit.builds} retryRun={retryRun} />
       )}
       <VideoChanges
         capabilities={capabilities}
@@ -2113,7 +2113,7 @@ function BuiltVideos({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent**, and Retry when the newest build of the commit did not pass, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
+ * warnings, its videos, **Ask agent**, and Retry when the newest build of the commit did not pass, or Move to top and Stop while it is not ended. Code mode adds the commit, the branch,
  * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
  * ends. */
 export function Build({
@@ -2129,7 +2129,7 @@ export function Build({
   info,
   newSentences,
   newCharacters,
-  retryJob,
+  retryRun,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const { codeMode } = bar;
   const { state, org, address, commit } = build;
@@ -2167,20 +2167,21 @@ export function Build({
               <BuildButtons
                 capabilities={capabilities}
                 build={build}
-                archived={bar.archived}
                 back={cloudApp.href({
                   to: "/{org}/projects/{address}/builds/{commit}/{n}",
                   params: { org, address, commit, n: build.n },
                 })}
               />
             ) : (
-              retryJob != null && <RetryButton capabilities={capabilities} org={org} job={retryJob} size="sm" />
+              retryRun != null && <RetryButton capabilities={capabilities} org={org} run={retryRun} size="sm" />
             )}
             {(codeMode || info != null) && (
               <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>
                 {codeMode && (
                   <>
-                    <DropdownMenu.Item onClick={() => copy(String(build.job))}>Copy the job number</DropdownMenu.Item>
+                    <DropdownMenu.Item onClick={() => copy(String(build.run))}>
+                      Copy the number of the run
+                    </DropdownMenu.Item>
                     <DropdownMenu.Item onClick={() => copy(commit)}>Copy the commit hash</DropdownMenu.Item>
                   </>
                 )}
@@ -2274,10 +2275,10 @@ export function Build({
         <OlderBuild capabilities={capabilities} build={build} attempts={attempts.length} newest={newest} />
       )}
       {codeMode ? (
-        <BuildReport key={build.job} capabilities={capabilities} build={build} errors={errors} warnings={warnings} />
+        <BuildReport key={build.run} capabilities={capabilities} build={build} errors={errors} warnings={warnings} />
       ) : (
         <Annotations
-          key={build.job}
+          key={build.run}
           capabilities={capabilities}
           build={build}
           codeMode={false}

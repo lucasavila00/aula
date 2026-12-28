@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 date=$(date -u +%Y-%m-%d-%H%M)
-export_days=$(grep -oP '^\s*"exportDays":\s*\K\d+' aula-cloud.jsonc)
+download_days=$(grep -oP '^\s*"downloadDays":\s*\K\d+' aula-cloud.jsonc)
 servers="aula-cloud-git-build aula-cloud-bff"
 
 # Also when a step fails.
@@ -29,6 +29,6 @@ trap - EXIT
 # An object never changes, so rclone sends only those that the backup does not have.
 docker compose run --rm -T rclone "
   rclone copyto /backup/backup.tar.gz backup:\$BACKUP_S3_BUCKET/days/$date.tar.gz
-  rclone copy --ignore-existing --exclude '/exports/**' files:aula-cloud backup:\$BACKUP_S3_BUCKET/files
-  rclone delete --min-age ${export_days}d --use-server-modtime files:aula-cloud --include '/exports/**'"
+  rclone copy --ignore-existing --exclude '/downloads/**' files:aula-cloud backup:\$BACKUP_S3_BUCKET/files
+  rclone delete --min-age ${download_days}d --use-server-modtime files:aula-cloud --include '/downloads/**'"
 echo "The backup $date is complete."

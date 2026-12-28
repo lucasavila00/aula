@@ -155,13 +155,13 @@ export const threadPrompt = (
 
 /** The prompt about a build that failed. */
 export const buildPrompt = (
-  { org, address, branch, job, step }: Pick<BuildRow, "org" | "address" | "branch" | "job" | "step">,
+  { org, address, branch, run, step }: Pick<BuildRow, "org" | "address" | "branch" | "run" | "step">,
   errors: readonly Finding[],
 ): PromptText => ({
   title: "Ask your agent about this build",
   description: "Your agent corrects the errors in the draft. Copy this and give it to your agent.",
   text: [
-    `In the aula-cloud project with the address ${org}/${address}, the build of ${branch === "main" ? "the published version" : `the draft ${branch}`} failed${step == null ? "" : ` at ${step}`} (job ${String(job)}).`,
+    `In the aula-cloud project with the address ${org}/${address}, the build of ${branch === "main" ? "the published version" : `the draft ${branch}`} failed${step == null ? "" : ` at ${step}`} (run ${String(run)}).`,
     `Correct these errors in ${branch === "main" ? "a new draft" : "the draft"} and push it. Then show me the draft.`,
     ...errors.map((error) => {
       const file = findingFile(error);

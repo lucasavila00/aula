@@ -5,8 +5,8 @@
 
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseDraft, CloseIssue, CreateProject,
-    JobAction, JobAgain, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft,
-    RenameProject, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowBuilds,
+    NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject, RunAction,
+    RunAgain, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowBuilds,
     ShowClosedIssues, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects, ShowWarnings,
     StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
@@ -28,9 +28,9 @@ use super::view::{View, drafts_href, home, missing, path_of};
 use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
 use crate::issues::{ClosedPage, NewIssue, WrittenText};
-use crate::jobs::ReadJob;
 use crate::levels::Allowed;
 use crate::records::clean_name;
+use crate::runs::ReadRun;
 use crate::threads::{NO_MESSAGE, Write};
 
 fn bad(message: &str) -> Reply {
@@ -431,71 +431,58 @@ pub async fn set_level(
     Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &(), &page))
 }
 
-/// The job with the number `number`, when the person can read its project.
-async fn job_of(view: &View, number: i64) -> Result<ReadJob, Reply> {
-    view.server.job(number, &[view.member.in_web_app()]).await?.map_err(missing)
+/// The run with the number `number`, when the person can read its project.
+async fn run_of(view: &View, number: i64) -> Result<ReadRun, Reply> {
+    view.server.run(number, &[view.member.in_web_app()]).await?.map_err(missing)
 }
 
-/// Stops a job, also of an archived project: it has a place in the queue.
-pub async fn stop(app: WebApp, view: View, _: Request, body: JobAction) -> Result<Reply, Reply> {
+/// Stops a run, also of an archived project: it has a place in the queue.
+pub async fn stop(app: WebApp, view: View, _: Request, body: RunAction) -> Result<Reply, Reply> {
     let back = page_of(&app, &body.back)?;
-    let ReadJob { job, .. } = job_of(&view, body.job).await?;
-    app.server.store.stop(&job, Actor::web(&view.member.person.id)).await.map_err(Failure::from)?;
+    let ReadRun { run, .. } = run_of(&view, body.run).await?;
+    app.server.store.stop(&run, Actor::web(&view.member.person.id)).await.map_err(Failure::from)?;
     Ok(redirect(back))
 }
 
-/// Puts a job that waits at the top of the queue, also of an archived project.
+/// Puts a run that waits at the top of the queue, also of an archived project.
 pub async fn move_to_top(
     app: WebApp,
     view: View,
     _: Request,
-    body: JobAction,
+    body: RunAction,
 ) -> Result<Reply, Reply> {
     let back = page_of(&app, &body.back)?;
-    let ReadJob { job, .. } = job_of(&view, body.job).await?;
+    let ReadRun { run, .. } = run_of(&view, body.run).await?;
     app.server
         .store
-        .move_to_top(&job, Actor::web(&view.member.person.id))
+        .move_to_top(&run, Actor::web(&view.member.person.id))
         .await
         .map_err(Failure::from)?;
     Ok(redirect(back))
 }
 
-/// Does the work of a job again.
-pub async fn retry(app: WebApp, view: View, _: Request, body: JobAgain) -> Result<Reply, Reply> {
-    again(&app, &view, body, false).await
-}
-
-/// Stops a job, and does its work again.
-pub async fn restart(app: WebApp, view: View, _: Request, body: JobAgain) -> Result<Reply, Reply> {
-    again(&app, &view, body, true).await
-}
-
-/// Retry, or Restart when `stops`. It shows the page `back`, or the page of the new job. The job runs now: each page loads
-/// again until it ends.
-async fn again(app: &WebApp, view: &View, body: JobAgain, stops: bool) -> Result<Reply, Reply> {
+/// Starts a new run of the build or the download of a run. It shows the page `back`, or the page of the new run. The run runs
+/// now: each page loads again until it ends.
+pub async fn retry(app: WebApp, view: View, _: Request, body: RunAgain) -> Result<Reply, Reply> {
     let server = &app.server;
-    let back = body.back.map(|back| page_of(app, &back)).transpose()?;
-    let found = job_of(view, body.job).await?;
+    let back = body.back.map(|back| page_of(&app, &back)).transpose()?;
+    let found = run_of(&view, body.run).await?;
     let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
     let by = Actor::web(&view.member.person.id);
     let most = server.settings.limits.builds_per_person_per_hour;
-    let next = if stops {
-        server.store.restart(&project, &found.job, by, most).await.map_err(Failure::from)?
-    } else {
-        server.store.retry(&project, &found.job, by, most).await.map_err(Failure::from)?
-    };
+    let next =
+        server.store.retry(&project, &found.run.task, by, most).await.map_err(Failure::from)?;
     let next = next.map_err(|why| failure(StatusCode::CONFLICT, why))?;
     Ok(redirect(match back {
         Some(back) => back,
         None => {
-            let job = server
+            let run = server
                 .store
-                .job(next)
+                .run(next)
                 .await
                 .map_err(Failure::from)?
                 .ok_or_else(|| missing("not found"))?;
-            server.job_href(&project, &job).await?
+            server.run_href(&project, &run).await?
         }
     }))
 }

@@ -122,7 +122,7 @@ const ended = (
 };
 const SERVER_STOPPED = ended(
   "stopped",
-  "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.",
+  "the run stopped before it ended: the server stopped, or it lost the run. Retry the run.",
   passedSentence.lines,
   9000,
 );
@@ -516,12 +516,12 @@ const ago = (time: string): string => {
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
 const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
-/** The number of the job of the build `n` of a commit. */
-const jobOf = (hash: string, n: number): number => Number.parseInt(hash.slice(0, 3), 16) * 10 + n;
-/** The job that a page offers to retry: that of the newest build of its commit, when it ended and did not pass. */
-const retryJobOf = ({ hash, runs }: StoryCommit): number | null | undefined => {
+/** The number of the run of the build `n` of a commit. */
+const runOf = (hash: string, n: number): number => Number.parseInt(hash.slice(0, 3), 16) * 10 + n;
+/** The run that a page offers to retry: that of the newest build of its commit, when it ended and did not pass. */
+const retryRunOf = ({ hash, runs }: StoryCommit): number | null | undefined => {
   const state = runs.at(-1)?.state;
-  return state === "failed" || state === "stopped" || state === "refused" ? jobOf(hash, runs.length) : null;
+  return state === "failed" || state === "stopped" || state === "refused" ? runOf(hash, runs.length) : null;
 };
 /** The log of a build: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
@@ -562,7 +562,7 @@ const millisecondsOf = (run: Run): number | null | undefined => {
 };
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
-  job: jobOf(commit.hash, n),
+  run: runOf(commit.hash, n),
   org: "acme",
   address: ADDRESS,
   projectName: PROJECT_NAME,
@@ -649,7 +649,7 @@ const activeOf = (rows: readonly ListedBuild[]): readonly QueuedBuild[] =>
   rows
     .filter(isActive)
     .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0) || (a.createdAt < b.createdAt ? -1 : 1))
-    .map((build) => ({ kind: "shown", build, archived: false }));
+    .map((build) => ({ kind: "shown", build }));
 const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.filter((row) => !isActive(row));
 
 /** The first page of a list, with `size` builds on a page. */
@@ -783,7 +783,7 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const { state, recorded } = run;
   const place = state === "queued" ? 1 : null;
   return {
-    job: jobOf(hash, at + 1),
+    run: runOf(hash, at + 1),
     commit: hash,
     n: at + 1,
     state,
@@ -871,7 +871,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
     info: isPassed ? INFO : null,
     newSentences: 0,
     newCharacters: 0,
-    retryJob: retryJobOf(commit),
+    retryRun: retryRunOf(commit),
   };
 };
 /** The page of the newest build of a commit. */
@@ -910,7 +910,7 @@ const commitPage = (at: Place): CommitProps => {
     codeChanges: codeOf(at, "parent"),
     base: baseOf(draft),
     info: isPassed ? INFO : null,
-    retryJob: retryJobOf(commit),
+    retryRun: retryRunOf(commit),
   };
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
@@ -1081,7 +1081,7 @@ export const buildStoppedByPerson: BuildProps = {
   build: {
     ...buildStopped.build,
     error: `stopped by ${BEN}`,
-    errors: [{ message: "a person stopped the job" }],
+    errors: [{ message: "a person stopped the run" }],
     stoppedBy: BEN,
   },
 };
@@ -1148,7 +1148,7 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
     state == null
       ? null
       : {
-          job: jobOf(happyPath.version.version.commit, 1),
+          run: runOf(happyPath.version.version.commit, 1),
           commit: happyPath.version.version.commit,
           n: 1,
           state,
@@ -1167,7 +1167,7 @@ export const versionRunning = versionWith("running");
 /** The server lost the build. */
 export const versionStopped = versionWith(
   "stopped",
-  "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.",
+  "the run stopped before it ended: the server stopped, or it lost the run. Retry the run.",
 );
 export const versionNotBuilt = versionWith(null);
 
@@ -1200,7 +1200,7 @@ export const allBuildsLongQueue: BuildsProps = {
         const waits = { state: "queued", place: turn, milliseconds, n: 1, version: null, warningCount: 0 } as const;
         const createdAt = later("2026-12-22T16:59:40.000Z", turn * 1500);
         const build = { ...row, ...waits, step: "In the queue", error: null, createdAt };
-        return { kind: "shown", build, archived: false };
+        return { kind: "shown", build };
       }),
   ]),
 };

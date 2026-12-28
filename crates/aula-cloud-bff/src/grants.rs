@@ -14,9 +14,9 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
-use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
+use aula_cloud_store::tasks::TaskId;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -37,14 +37,14 @@ pub const DOWNLOAD: TimeDelta = TimeDelta::minutes(15);
 enum Claims {
     /// A site, for the card of a chat.
     Card { site: String, sign_in: i64 },
-    /// The MP4 file of the job `file`, until the second `ends`.
-    Download { file: JobId, ends: i64 },
+    /// The MP4 file of the download `id`, until the second `ends`.
+    Download { id: TaskId, ends: i64 },
 }
 
 /// What a download token opens.
-pub enum Download {
-    /// The MP4 file of this job.
-    File(JobId),
+pub enum Opens {
+    /// The MP4 file of this download.
+    File(TaskId),
     /// Nothing any more.
     Ended,
     /// This server did not sign it.
@@ -89,25 +89,25 @@ pub async fn card(
     }
 }
 
-/// The URL of the MP4 file of the job `file` of `project` for the chat of a person, with no sign-in. It works until `ends`.
+/// The URL of the MP4 file of the download `id` of `project` for the chat of a person, with no sign-in. It works until `ends`.
 pub fn download_url(
     server: &Server,
     project: &Project,
-    file: JobId,
+    id: TaskId,
     ends: DateTime<Utc>,
 ) -> Result<String, Failure> {
-    let claims = Claims::Download { file, ends: ends.timestamp() };
+    let claims = Claims::Download { id, ends: ends.timestamp() };
     let link = DOWNLOAD_LINK
         .href(&DownloadLinkPath { org: project.org.to_string(), token: sign(server, &claims)? });
     Ok(format!("{}{link}", server.settings.app_url.url))
 }
 
 /// What the download token `token` opens now.
-pub fn download(server: &Server, token: &str) -> Result<Download, Failure> {
+pub fn download(server: &Server, token: &str) -> Result<Opens, Failure> {
     Ok(match signed(server, token)? {
-        Some(Claims::Download { ends, .. }) if ends <= Utc::now().timestamp() => Download::Ended,
-        Some(Claims::Download { file, .. }) => Download::File(file),
-        _ => Download::Unknown,
+        Some(Claims::Download { ends, .. }) if ends <= Utc::now().timestamp() => Opens::Ended,
+        Some(Claims::Download { id, .. }) => Opens::File(id),
+        _ => Opens::Unknown,
     })
 }
 

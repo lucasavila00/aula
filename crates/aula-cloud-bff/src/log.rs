@@ -1,15 +1,17 @@
-//! The log of a build, as its page reads it. `aula_cloud_store::log` writes it.
+//! The log of a run, as the pages and the tools read it. `aula_cloud_store::log` writes it.
 
 use aula_cloud_contract::{LogLevel, LogLine};
 use aula_cloud_store::Failure;
-use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::log::read;
+use aula_cloud_store::runs::RunId;
+
+use chrono::{DateTime, SecondsFormat, Utc};
 
 use crate::server::Server;
 
 impl Server {
-    /// The lines of the log of the build `id` after the line `after`, and the number of the last one.
-    pub async fn log(&self, id: JobId, after: i64) -> Result<(Vec<LogLine>, i64), Failure> {
+    /// The lines of the log of the run `id` after the line `after`, and the number of the last one.
+    pub async fn log(&self, id: RunId, after: i64) -> Result<(Vec<LogLine>, i64), Failure> {
         let lines = read(&self.store, id, after).await?;
         let last = lines.last().map_or(after, |line| line.n);
         let lines = lines.into_iter().map(|line| {
@@ -19,6 +21,16 @@ impl Server {
             LogLine { at, step: line.step, text: line.text, level }
         });
         Ok((lines.collect(), last))
+    }
+}
+
+/// A line with its time: `2026-12-18T14:05:00.000Z checking 1/3 intro`.
+pub fn plain(LogLine { at, step, text, .. }: &LogLine) -> String {
+    let at = DateTime::<Utc>::from_timestamp_millis(*at).unwrap_or_default();
+    let at = at.to_rfc3339_opts(SecondsFormat::Millis, true);
+    match text {
+        Some(text) => format!("{at} {text}"),
+        None => format!("{at} ## {step}"),
     }
 }
 

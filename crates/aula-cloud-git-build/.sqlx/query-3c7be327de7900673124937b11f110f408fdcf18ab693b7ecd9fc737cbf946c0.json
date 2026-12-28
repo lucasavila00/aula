@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT site AS \"site!\" FROM builds JOIN tasks ON tasks.id = task\n             JOIN versions ON versions.project = tasks.project AND versions.source = builds.\"commit\"\n           WHERE tasks.project = $1 AND number = $2 AND site IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "site!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "site"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "3c7be327de7900673124937b11f110f408fdcf18ab693b7ecd9fc737cbf946c0"
+}

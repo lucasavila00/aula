@@ -2,9 +2,9 @@
 //! it, the commits of a branch, and the page of a commit.
 
 use aula_cloud_contract::{
-    BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, BuildState, Check,
-    CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
-    DiffFromKind, DraftState, ListedBuild, ProjectPath, Squashed, TopBarDraft, TopBarLevel,
+    BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Check, CommitBuild,
+    CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
+    DraftState, ListedBuild, ProjectPath, RunState, Squashed, TopBarDraft, TopBarLevel,
     VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
@@ -13,7 +13,7 @@ use aula_cloud_s2s_contract::{
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
-    Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
+    DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
 };
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
@@ -27,7 +27,7 @@ use super::view::{
     View, drafts_href, info, iso_time, missing, page_head, path_of, project_href, relative_time,
 };
 use crate::answer::Failure;
-use crate::builds::{errors, retries};
+use crate::builds::errors;
 use crate::issues::{DraftSaid, takes};
 use crate::paging::page;
 use crate::server::Server;
@@ -66,13 +66,6 @@ pub fn level_of(project: &Project, branch: &str, name: &str) -> TopBarLevel {
         "main" => TopBarLevel { title: "History".to_owned(), href: history_href(project) },
         _ => TopBarLevel { title: name.to_owned(), href: draft_href(project, branch) },
     }
-}
-
-/// The job that the page of a commit offers to retry: that of its newest build, when the build ended and did not pass. An
-/// archived project takes no build.
-pub fn retry_job(project: &Project, builds: &[Build]) -> Option<i64> {
-    let newest = newest(builds).filter(|newest| retries(newest) && project.archived.is_none());
-    newest.map(|newest| newest.id.key())
 }
 
 /// Each draft, the one with the newest push first.
@@ -184,7 +177,7 @@ pub async fn draft_page(
         view.squashed_commits(&project, &versions, &squashed).await?;
     let errors = match ShownBuild::of(&builds) {
         ShownBuild::Ended(build) => {
-            errors(server.result(build.result.as_deref()).await?.as_ref()).to_vec()
+            errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()
         }
         ShownBuild::Passed(_) | ShownBuild::Active(_) | ShownBuild::None => Vec::new(),
     };
@@ -408,9 +401,9 @@ pub async fn commit(
     let row = row_of(&commit, &versions, Server::check(&builds));
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
-        let ended = build.state != BuildState::Passed && !build.is_active();
+        let ended = build.state != RunState::Passed && !build.state.is_active();
         let errors = if ended {
-            errors(server.result(build.result.as_deref()).await?.as_ref()).to_vec()
+            errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()
         } else {
             Vec::new()
         };
@@ -432,7 +425,7 @@ pub async fn commit(
         base,
         code_changes,
         info: passed.as_ref().map(|passed| info(&passed.site)),
-        retry_job: retry_job(&project, &builds),
+        retry_run: server.retry_run(&project, &builds).await?,
         org: project.org.to_string(),
         address: project.address.to_string(),
     })

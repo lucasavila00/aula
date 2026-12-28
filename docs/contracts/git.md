@@ -69,14 +69,14 @@ A push that started continues to its end, also when the token expires.
 After a push that passes, the server sends lines in side band 2, and git shows them. The wording can change.
 
 ```text
-remote: Job 1240 builds the commit. Call list until it shows links or errors.
+remote: build 122, run 456. For its state, call run with 456.
 remote: Draft page, for the person to review when the build passed:
 remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 ```
 
 | Line | For | When it is absent |
 | --- | --- | --- |
-| The job that builds the commit, with the number that the MCP tools `retry`, `stop`, `errors` and `warnings` take | The agent | The push started no build. |
+| The build of the commit, and its run with the number that the MCP tools `run`, `stop`, `retry`, `errors` and `warnings` take | The agent | The push started no run. |
 | The draft page | The person | The work that follows the push failed (the log of the server has the error), or a person archived the project at the same time. Then the line of the build is absent too. |
 
 A refused push has none of these lines. A client that does not ask for the side band gets none.
