@@ -142,9 +142,19 @@ pub async fn shown_build(
     let builds = view.server.store.builds_of(&project.id, at.as_str()).await?;
     let build = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => build,
-        ShownBuild::Active(_) => return Err(missing("the build of this commit has not ended")),
-        ShownBuild::Ended(_) => return Err(missing("the build of this commit did not pass")),
-        ShownBuild::None => return Err(missing("this commit has no build")),
+        ShownBuild::Active(_) => {
+            return Err(missing(
+                "the video is being prepared: open this link again in a few minutes",
+            ));
+        }
+        ShownBuild::Ended(_) => {
+            return Err(missing(
+                "the video could not be prepared: the page of its draft says what to do",
+            ));
+        }
+        ShownBuild::None => {
+            return Err(missing("the video is not ready: ask your agent to look at its draft"));
+        }
     };
     let passed = view.server.passed(Some(build)).await?;
     Ok(passed.ok_or_else(|| Failure::from("a build that passed has no site"))?)

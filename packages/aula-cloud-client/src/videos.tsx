@@ -119,7 +119,7 @@ export function VideoList({
   if (current == null) {
     return (
       <section aria-label="Videos">
-        <Text variant="secondary">The videos show when a build passes.</Text>
+        <Text variant="secondary">The videos show when they are ready.</Text>
       </section>
     );
   }

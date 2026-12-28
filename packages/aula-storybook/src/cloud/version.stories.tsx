@@ -6,7 +6,16 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { versionNotBuilt, versionPassed, versionRunning, versionStopped } from "./runs.ts";
+import {
+  versionNotBuilt,
+  versionPassed,
+  versionFailed,
+  versionFailedPlain,
+  versionRunning,
+  versionRunningPlain,
+  versionStoppedPlain,
+  versionStopped,
+} from "./runs.ts";
 import { designVersion, versionNoChange, versionTypicalWriter, versionWholeAndRemoved } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
@@ -45,5 +54,10 @@ export const Running: Story = { args: versionRunning };
 /** The server lost the files of the build. */
 export const Stopped: Story = { args: versionStopped };
 export const NotBuilt: Story = { args: versionNotBuilt };
+export const Failed: Story = { args: versionFailed };
+// With code mode off.
+export const PlainRunning: Story = { args: versionRunningPlain };
+export const PlainStopped: Story = { args: versionStoppedPlain };
+export const PlainFailed: Story = { args: versionFailedPlain };
 export const Design: Story = { args: designVersion };
 export const DesignCodeMode: Story = { args: { ...designVersion, bar: { ...designVersion.bar, codeMode: true } } };

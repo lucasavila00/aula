@@ -41,6 +41,7 @@ import type {
   ActivityRow,
   AuthorizeProps,
   BranchProps,
+  BranchRow,
   BranchesProps,
   CodeChanges,
   CodeProps,
@@ -56,10 +57,8 @@ import type {
   PersonRow,
   PlaylistProps,
   ProjectHead,
-  TabVideos,
   Base,
   RunProps,
-  RunRow,
   RunsProps,
   CommitRow,
   ProjectRunsProps,
@@ -98,6 +97,7 @@ import { FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
 import type {
   AppearanceCapability,
   CalendarCapability,
+  ClipboardCapability,
   CloudInertiaCapability,
   CloudShellCapability,
   HttpCapability,
@@ -118,7 +118,7 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { BranchRef, CommitRef, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
+import { BranchRef, CommitRef, ReadyLabel, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
@@ -131,7 +131,7 @@ import { WHOLE_ROW } from "./part.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { NarrationUrlsList } from "./narration-urls.tsx";
-import { NEW_NARRATION_URL, runPrompt } from "./prompts.ts";
+import { NEW_NARRATION_URL, notReadyPrompt, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -179,9 +179,6 @@ function OpenVideo({
     </LinkButton>
   );
 }
-
-/** Whether a build ended and did not pass. */
-const isBroken = (run: Pick<RunRow, "state">): boolean => !isActive(run) && run.state !== "passed";
 
 /** What the profile menu of the bar does. A page of no organization of the person has no settings. After a change of a
  * setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
@@ -280,11 +277,12 @@ function PageTabs<Id extends string>({
 
 type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "runs";
 
-/** The tabs of the home pages: Projects, Activity and People, Narration URLs for who makes them, then Runs. */
+/** The tabs of the home pages: Projects, Activity and People, Narration URLs for who makes them, then Runs with
+ * code mode on. The tab of this page stays when a person turns code mode off on it. */
 function HomeTabs({
   capabilities,
   org,
-  bar: { narrationUrls },
+  bar: { narrationUrls, codeMode },
   current,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -303,7 +301,8 @@ function HomeTabs({
       link: { to: "/{org}/narration-urls", params: { org } },
       label: "Narration URLs",
     });
-  tabs.push({ id: "runs", link: { to: "/{org}/runs", params: { org } }, label: "Runs" });
+  if (codeMode || current === "runs")
+    tabs.push({ id: "runs", link: { to: "/{org}/runs", params: { org } }, label: "Runs" });
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
@@ -337,7 +336,7 @@ function Shell({
 }
 
 /** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, Issues, History, Downloads,
- * Runs, then Code with code mode on, then Settings), then the content of the tab. */
+ * then Runs and Code with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
@@ -370,9 +369,9 @@ function ProjectShell({
     },
     { id: "history", link: { to: "/{org}/projects/{address}/history", params }, label: "History" },
     { id: "downloads", link: { to: "/{org}/projects/{address}/downloads", params }, label: "Downloads" },
-    { id: "runs", link: { to: "/{org}/projects/{address}/runs", params }, label: "Runs" },
   ];
   const codeTabs: TabItem<ProjectTab>[] = [
+    { id: "runs", link: { to: "/{org}/projects/{address}/runs", params }, label: "Runs" },
     { id: "code", link: { to: "/{org}/projects/{address}/tree", params }, label: "Code" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
@@ -661,6 +660,27 @@ export function Project({
   );
 }
 
+/** The state of an open draft whose videos are not ready, in the list of the drafts. In code mode, it opens the run. */
+function DraftBuild({
+  capabilities,
+  codeMode,
+  org,
+  address,
+  check,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
+  readonly org: string;
+  readonly address: string;
+  readonly check: BranchRow["check"];
+}) {
+  return codeMode ? (
+    <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />
+  ) : (
+    <ReadyLabel state={check?.state ?? "none"} />
+  );
+}
+
 /** The Drafts tab: every draft of the project, newest first, with the person of its newest commit. A row opens the
  * draft page. Code mode adds the branch of each draft. */
 export function Branches({
@@ -676,7 +696,7 @@ export function Branches({
       {branches.length === 0 ? (
         <Empty
           title="No draft yet"
-          {...(bar.archived ? {} : { description: "An agent pushes its work to a draft." })}
+          {...(bar.archived ? {} : { description: "Your agent makes its changes in a draft." })}
         />
       ) : (
         <LayerCard>
@@ -714,12 +734,12 @@ export function Branches({
                           </InertiaLink>
                           <DraftBadge state={draft.state} />
                           {draft.state === "open" && draft.check?.state !== "passed" && (
-                            <RunStateLabel
+                            <DraftBuild
                               capabilities={capabilities}
+                              codeMode={bar.codeMode}
                               org={org}
                               address={address}
-                              run={draft.check}
-                              link={bar.codeMode}
+                              check={draft.check}
                             />
                           )}
                         </span>
@@ -786,8 +806,8 @@ export function Issues({
 /** The color of the title and of the icon of a `StateBanner`. */
 const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
 
-/** The banner of the state of a build, on the page of a draft, of a version, of a commit and of a build. `building`: the
- * build waits or runs, and the icon is a spinner. On a phone, the action is below the text. */
+/** The banner of a state, on the page of a draft, of a version, of a commit and of a run. `building`: the server prepares
+ * the videos, and the icon is a spinner. On a phone, the action is below the text. */
 function StateBanner({
   tone,
   building,
@@ -853,17 +873,62 @@ function NewerCommit({
   );
 }
 
-/** The banner of a draft or of a version whose commit has no build. */
-function NoBuildBanner({
-  title,
+/** What a person reads when the videos of a draft or of a version are not ready. */
+const NOT_READY = {
+  none: { tone: "alert", title: "are not ready", why: null },
+  queued: { tone: "default", title: "wait for their turn", why: null },
+  running: { tone: "default", title: "are being prepared", why: null },
+  failed: { tone: "error", title: "could not be prepared", why: null },
+  stopped: { tone: "alert", title: "are not ready", why: "Their preparation stopped." },
+  refused: { tone: "alert", title: "are not ready", why: "Too many changes came in one hour: retry later." },
+} as const;
+
+/** The banner of a draft or of a version whose videos are not ready: what the state is, and the one thing that a person
+ * can do. It is the same with code mode on. */
+function NotReadyBanner({
+  capabilities,
+  org,
+  address,
+  of,
+  check,
+  retry,
+  archived,
   children,
 }: {
-  readonly title: string;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly org: string;
+  readonly address: string;
+  readonly of: Parameters<typeof notReadyPrompt>[1];
+  readonly check: BranchProps["check"];
+  readonly retry: BranchProps["retry"];
+  /** Nobody changes an archived project. */
+  readonly archived: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
+  const state = check?.state ?? "none";
+  if (state === "passed") return null;
+  const { tone, title, why } = NOT_READY[state];
+  const params = { org, address };
+  const back =
+    of.kind === "draft"
+      ? cloudApp.href({
+          to: "/{org}/projects/{address}/drafts/{...branch}",
+          params: { ...params, branch: of.branch },
+        })
+      : cloudApp.href({ to: "/{org}/projects/{address}/history/{version}", params: { ...params, version: of.number } });
+  const action =
+    archived || state === "queued" || state === "running" ? null : state === "failed" || state === "none" ? (
+      <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of, state)} place="state" />
+    ) : retry == null ? null : (
+      <RetryButton capabilities={capabilities} org={org} run={retry} back={back} />
+    );
   return (
-    <StateBanner tone="default">
-      <span className={`font-medium ${TONE_COLOR.default}`}>{title}</span>.{children}
+    <StateBanner tone={tone} building={state === "queued" || state === "running"} action={action}>
+      <span className={`font-medium ${TONE_COLOR[tone]}`}>
+        The videos of this {of.kind} {title}
+      </span>
+      .{why != null && ` ${why}`}
+      {children}
     </StateBanner>
   );
 }
@@ -888,7 +953,7 @@ const gitFacts = (
 ) => [
   {
     id: "state",
-    fact: <RunStateLabel capabilities={capabilities} org={org} address={address} run={check} link />,
+    fact: <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />,
   },
   { id: "commit", fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} /> },
   { id: "branch", fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} /> },
@@ -946,14 +1011,7 @@ function CommitsView({
       {commits.length === 0 ? (
         <Empty title="No new commit" description="Each commit of this draft is in a version." />
       ) : (
-        <CommitsTable
-          capabilities={capabilities}
-          label="Commits"
-          org={org}
-          address={address}
-          commits={commits}
-          codeMode={true}
-        />
+        <CommitsTable capabilities={capabilities} label="Commits" org={org} address={address} commits={commits} />
       )}
       <p className="m-0">
         <Link
@@ -1060,71 +1118,9 @@ function GitView({
   );
 }
 
-/** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
- * link to its page, and, on the Videos tab, the build whose videos the list shows. */
-function HeadBanner({
-  capabilities,
-  org,
-  address,
-  check,
-  current,
-  videos,
-  codeMode,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  org: string;
-  address: string;
-  check: BranchProps["check"];
-  current: TabVideos | null | undefined;
-  videos: boolean;
-  codeMode: boolean;
-}) {
-  const passed = check?.state === "passed";
-  const warnings = passed ? check.warningCount : 0;
-  if (passed && warnings === 0) return null;
-  const failed = check != null && isBroken(check);
-  const building = check != null && isActive(check);
-  const title =
-    warnings > 0
-      ? `The newest build passed with ${plural(warnings, "warning", "warnings")}`
-      : building
-        ? check.state === "queued"
-          ? "The newest push waits for its turn"
-          : "Building the newest push"
-        : `The newest build ${check?.state === "refused" ? "was refused" : (check?.state ?? "")}`;
-  const tone = failed ? "error" : passed ? "alert" : "default";
-  const below =
-    videos && !passed && current != null ? (
-      <>
-        {" Below: the videos of the build of "}
-        {dayTime(current.time)}
-        {codeMode && (
-          <>
-            {" ("}
-            <CommitRef capabilities={capabilities} org={org} address={address} commit={current.commit} />)
-          </>
-        )}
-        .
-      </>
-    ) : null;
-  if (check == null) return <NoBuildBanner title="The newest push has no build">{below}</NoBuildBanner>;
-  return (
-    <StateBanner tone={tone} building={building}>
-      <InertiaLink
-        capabilities={capabilities}
-        to="/{org}/projects/{address}/runs/{run}"
-        params={{ org, address, run: check.run }}
-        className={`font-medium underline underline-offset-2 ${TONE_COLOR[tone]}`}
-      >
-        {title}
-      </InertiaLink>
-      .{below}
-    </StateBanner>
-  );
-}
-
 /** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. When nobody
- * can publish the draft, **Publish** is disabled, and the reason is below the title. A draft of an archived project has only Info. */
+ * can publish the draft, **Publish** is disabled: the reason is below the title, or in the banner of the videos that are not
+ * ready. A draft of an archived project has only Info. */
 function DraftActions({
   capabilities,
   draft: { bar, org, address, branch, commit, name, state, notPublishable, base, info },
@@ -1193,7 +1189,7 @@ function DraftActions({
 }
 
 /** The page of a draft, in the order of a review: its name with its actions, why
- * an action was refused, its errors in code mode, its tabs (Changes from its base, the first one,
+ * an action was refused, its tabs (Changes from its base, the first one,
  * the Videos of its newest passed build, its Comments, and the Issues that it closes), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
@@ -1211,6 +1207,7 @@ export function Branch({
   closed,
   version,
   check,
+  retry,
   errors,
   runs,
   commits,
@@ -1305,7 +1302,7 @@ export function Branch({
             />
             {state !== "published" && !bar.archived && (
               <>
-                {notPublishable != null && (
+                {notPublishable != null && (state === "closed" || check?.state === "passed") && (
                   <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
                 )}
                 <DraftIssuesLine issues={issues} onIssues={() => show("issues")} />
@@ -1324,25 +1321,35 @@ export function Branch({
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
         {((check != null && isActive(check)) || runs.some(isActive)) && <ReloadWhileBuilding />}
-        {bar.codeMode && check != null && errors.length > 0 && (
-          <DraftErrors
-            capabilities={capabilities}
-            archived={bar.archived}
-            run={{ ...check, org, address }}
-            errors={errors}
-          />
-        )}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
-          <HeadBanner
+          <NotReadyBanner
             capabilities={capabilities}
             org={org}
             address={address}
+            of={{ kind: "draft", branch }}
             check={check}
-            current={current}
-            videos={view === "videos"}
-            codeMode={bar.codeMode}
-          />
+            retry={retry}
+            archived={bar.archived}
+          >
+            {view === "videos" && current != null && (
+              <>
+                {" Below: the videos as they were on "}
+                {dayTime(current.time)}
+                {bar.codeMode && (
+                  <>
+                    {" ("}
+                    <CommitRef capabilities={capabilities} org={org} address={address} commit={current.commit} />)
+                  </>
+                )}
+                .
+              </>
+            )}
+          </NotReadyBanner>
+          {/* The server gives the errors only in code mode. */}
+          {check?.detail != null && errors.length > 0 && (
+            <DraftErrors capabilities={capabilities} run={{ ...check.detail, commit, org, address }} errors={errors} />
+          )}
           {newLinks.length > 0 && (
             <StateBanner tone="alert">
               {newLinks.length === 1
@@ -1408,9 +1415,8 @@ export function Code({
   );
 }
 
-/** The commits of a draft, newest first, each with the person who pushed it and its time. Code mode
- * also shows the branch, the hash and the state of the build. The person of a commit of main
- * is who published it. */
+/** The commits of a draft, newest first, each with the person who pushed it, its time, its hash and the state of its build.
+ * The person of a commit of main is who published it. A page of code mode: it is the same with code mode off. */
 export function Commits({
   capabilities,
   bar,
@@ -1436,7 +1442,7 @@ export function Commits({
             </>
           )}
         </Text>
-        {bar.codeMode && !published && (
+        {!published && (
           <FactsLine
             facts={[
               {
@@ -1462,7 +1468,6 @@ export function Commits({
           org={org}
           address={address}
           commits={commits.items}
-          codeMode={bar.codeMode}
         />
       )}
       <PageControls
@@ -1480,8 +1485,9 @@ export function Commits({
   );
 }
 
-/** One commit: what it is in one head, with the state of its newest build, and the changes of its videos. Code mode adds
- * its parent, its branch, its files, its builds, and the code diff against its parent. */
+/** One commit: what it is in one head, with the state of its newest build, its parent, its branch and its files, then its
+ * build, the changes of its videos, and the code diff against its parent. A page of code mode: it is the same with code mode
+ * off. */
 export function Commit({
   capabilities,
   bar,
@@ -1497,9 +1503,8 @@ export function Commit({
   codeChanges,
   info,
 }: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
-  // in Info.
-  const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
+  // The body of a commit of main is the trailers of its version. Its line `Aula:` is in Info.
+  const body = branch !== "main" ? commit.body : commit.body.replace(/^Aula: .*\n?/m, "");
   const { hash, parent, build } = commit;
   const newestRun = build?.runs[0];
   const files = cloudApp.href(codeLink({ org, address }, { ref: hash }));
@@ -1510,17 +1515,15 @@ export function Commit({
         actions={
           <>
             {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
-            {bar.codeMode && (
-              <LinkButton
-                variant="secondary"
-                size="sm"
-                icon={<FolderOpenIcon size={14} aria-hidden="true" />}
-                href={files}
-                onClick={(event) => follow(capabilities, event, files)}
-              >
-                Browse files
-              </LinkButton>
-            )}
+            <LinkButton
+              variant="secondary"
+              size="sm"
+              icon={<FolderOpenIcon size={14} aria-hidden="true" />}
+              href={files}
+              onClick={(event) => follow(capabilities, event, files)}
+            >
+              Browse files
+            </LinkButton>
             {info != null && <InfoMenu name={commit.subject} info={info} app={bar.about.version} />}
           </>
         }
@@ -1536,36 +1539,31 @@ export function Commit({
               id: "state",
               fact: <RunStateLabel capabilities={capabilities} org={org} address={address} run={newestRun} link />,
             },
-            ...(bar.codeMode
-              ? [
+            {
+              id: "commit",
+              fact: (
+                <span className="whitespace-nowrap">
+                  Commit{" "}
+                  <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} link={false} />
+                </span>
+              ),
+            },
+            ...(parent == null
+              ? []
+              : [
                   {
-                    id: "commit",
+                    id: "parent",
                     fact: (
                       <span className="whitespace-nowrap">
-                        Commit{" "}
-                        <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} link={false} />
+                        Parent <CommitRef capabilities={capabilities} org={org} address={address} commit={parent} />
                       </span>
                     ),
                   },
-                  ...(parent == null
-                    ? []
-                    : [
-                        {
-                          id: "parent",
-                          fact: (
-                            <span className="whitespace-nowrap">
-                              Parent{" "}
-                              <CommitRef capabilities={capabilities} org={org} address={address} commit={parent} />
-                            </span>
-                          ),
-                        },
-                      ]),
-                  {
-                    id: "branch",
-                    fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} />,
-                  },
-                ]
-              : []),
+                ]),
+            {
+              id: "branch",
+              fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} />,
+            },
             ...(branch === "main"
               ? []
               : [
@@ -1582,16 +1580,22 @@ export function Commit({
         />
       </ItemHead>
       {build?.runs.some(isActive) && <ReloadWhileBuilding />}
-      {bar.codeMode && newest != null && (
-        <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />
-      )}
-      {bar.codeMode && build != null && newestRun != null && (
+      {newest != null && <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />}
+      {build != null && newestRun != null && (
         <section aria-label={`Build ${String(build.id)}`} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <Text variant="heading" as="h2">
               Build {build.id}
             </Text>
-            {build.retryable && <RetryButton capabilities={capabilities} run={newestRun} />}
+            {build.retryable && (
+              <RetryButton
+                capabilities={capabilities}
+                org={org}
+                run={newestRun.run}
+                name={`build ${String(build.id)}`}
+                back={null}
+              />
+            )}
           </div>
           {build.newSentences > 0 && (
             <FactsLine
@@ -1606,14 +1610,7 @@ export function Commit({
           <BranchRuns capabilities={capabilities} scope="build" runs={build.runs} />
         </section>
       )}
-      <VideoChanges
-        capabilities={capabilities}
-        org={org}
-        address={address}
-        changes={changes}
-        codeMode={bar.codeMode}
-        base={base}
-      />
+      <VideoChanges capabilities={capabilities} org={org} address={address} changes={changes} codeMode base={base} />
       {codeChanges != null && (
         <section aria-label="Changes of the code" className="flex flex-col gap-2">
           <Text variant="heading" as="h2">
@@ -1870,7 +1867,8 @@ export function NarrationUrls({
   );
 }
 
-/** The page of the runs of all the projects: the queue, then those that ended, newest first. */
+/** The page of the runs of all the projects: the queue, then those that ended, newest first. A page of code mode: it is the
+ * same with code mode off. */
 export function Runs({
   capabilities,
   bar,
@@ -1883,14 +1881,7 @@ export function Runs({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Runs" />
       <HomeTabs capabilities={capabilities} org={org} bar={bar} current="runs" />
-      <RunsList
-        capabilities={capabilities}
-        org={org}
-        address={null}
-        codeMode={bar.codeMode}
-        queue={queue}
-        runs={runs}
-      />
+      <RunsList capabilities={capabilities} org={org} address={null} queue={queue} runs={runs} />
     </Shell>
   );
 }
@@ -1906,14 +1897,7 @@ export function ProjectRuns({
 }: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
-      <RunsList
-        capabilities={capabilities}
-        org={project.org}
-        address={project.address}
-        codeMode={bar.codeMode}
-        queue={queue}
-        runs={runs}
-      />
+      <RunsList capabilities={capabilities} org={project.org} address={project.address} queue={queue} runs={runs} />
     </ProjectShell>
   );
 }
@@ -1988,7 +1972,15 @@ export function Run({
                 })}
               />
             )}
-            {retryable && <RetryButton capabilities={capabilities} run={run} />}
+            {retryable && (
+              <RetryButton
+                capabilities={capabilities}
+                org={org}
+                run={run.run}
+                name={`${run.kind} ${String(run.id)}`}
+                back={null}
+              />
+            )}
           </>
         }
       >
@@ -2022,18 +2014,14 @@ export function Run({
                 ]
               : []),
             { id: "person", fact: actorOf(run) },
-            ...(bar.codeMode
-              ? [
-                  {
-                    id: "commit",
-                    fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />,
-                  },
-                  {
-                    id: "branch",
-                    fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />,
-                  },
-                ]
-              : []),
+            {
+              id: "commit",
+              fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />,
+            },
+            {
+              id: "branch",
+              fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />,
+            },
             { id: "start", fact: <LocalTime capabilities={capabilities} time={run.createdAt} /> },
             ...(run.milliseconds != null ? [{ id: "duration", fact: <RunTime run={run} /> }] : []),
           ]}
@@ -2047,7 +2035,6 @@ export function Run({
         capabilities={capabilities}
         run={run}
         commit={commit}
-        codeMode={bar.codeMode}
         errors={errors}
         warnings={warnings}
       />
@@ -2343,6 +2330,7 @@ export function Downloads({
         org={project.org}
         address={project.address}
         archived={bar.archived}
+        codeMode={bar.codeMode}
         {...files}
       />
     </ProjectShell>
@@ -2377,6 +2365,7 @@ export function Version({
   version,
   draftName,
   check,
+  retry,
   commits,
   commitCount,
   runs,
@@ -2438,12 +2427,15 @@ export function Version({
             tabs={viewTabs(bar.codeMode, commitCount, [])}
             onTab={setView}
           />
-          {check != null && isActive(check) && (
-            <StateBanner tone="default" building>
-              <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
-            </StateBanner>
-          )}
-          {check == null && <NoBuildBanner title="This version has no build" />}
+          <NotReadyBanner
+            capabilities={capabilities}
+            org={org}
+            address={address}
+            of={{ kind: "version", number: version.number }}
+            check={check}
+            retry={retry}
+            archived={bar.archived}
+          />
           <GitView
             capabilities={capabilities}
             view={view}

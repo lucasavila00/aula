@@ -5,15 +5,26 @@ import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { RunRow } from "./generated/contract.ts";
 
-/** Retry of the build or of the download of `run`. It opens the page of the new run, and `run` does not change. */
+/** Retry of the build or of the download of `run`. It shows `back` again, or the page of the new run. `run` does not change. */
 export function RetryButton({
   capabilities,
-  run: { org, run, kind, id },
+  org,
+  run,
+  name,
+  label,
+  back,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly run: Pick<RunRow, "org" | "run" | "kind" | "id">;
+  readonly org: string;
+  /** The number of the run. */
+  readonly run: number;
+  /** What it makes again, in the button: `build 118`. Null: the page shows it. */
+  readonly name?: string | null | undefined;
+  /** The name of the button for a screen reader, when a page has more than one. */
+  readonly label?: string | null | undefined;
+  /** The page that has the button. Null: the person goes to the page of the new run. */
+  readonly back: string | null | undefined;
 }) {
   const retry = useAction(capabilities, "/{org}/actions/run/retry", { org });
   return (
@@ -21,10 +32,11 @@ export function RetryButton({
       variant="secondary"
       size="sm"
       icon={<ArrowClockwiseIcon size={14} aria-hidden="true" />}
-      onClick={() => void retry.submit({ run })}
+      onClick={() => void retry.submit({ run, back })}
       loading={retry.pending}
+      {...(label == null ? {} : { "aria-label": label })}
     >
-      Retry {kind} {id}
+      {name == null ? "Retry" : `Retry ${name}`}
     </Button>
   );
 }

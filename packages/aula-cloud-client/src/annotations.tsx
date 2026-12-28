@@ -1,19 +1,17 @@
 // The errors and the warnings of a run, in the form of the annotations of GitHub Actions: each one has its place, what is
-// wrong and how to correct it. Code mode adds its file and its line in the log.
+// wrong, how to correct it, its file and its line in the log.
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, Link } from "@cloudflare/kumo";
 import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 import { type ReactNode, useState } from "react";
 
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { RunRow, Finding, ShownWarnings } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
-import { AskAgent } from "./prompt-dialog.tsx";
-import { runPrompt } from "./prompts.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -54,7 +52,6 @@ function Annotation({
   capabilities,
   icon,
   run,
-  codeMode,
   finding,
   place,
   line,
@@ -63,7 +60,6 @@ function Annotation({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly icon: ReactNode;
   readonly run: Of;
-  readonly codeMode: boolean;
   readonly finding: Finding;
   readonly place: string | null | undefined;
   /** The number of its line in the log. */
@@ -71,7 +67,7 @@ function Annotation({
   readonly onLine?: ((line: number) => void) | null | undefined;
 }) {
   const { message, fix } = finding;
-  const file = codeMode && finding.file != null;
+  const file = finding.file != null;
   return (
     <li className={`flex gap-2.5 px-4 py-3 ${ROW}`}>
       <span className="mt-0.5 flex-none">{icon}</span>
@@ -104,12 +100,10 @@ function Annotation({
 function Warnings({
   capabilities,
   run,
-  codeMode,
   warnings: { groups, group, page },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
-  readonly codeMode: boolean;
   readonly warnings: ShownWarnings;
 }) {
   /** Whether the group `group` is open. The other groups are closed. */
@@ -131,7 +125,6 @@ function Warnings({
           capabilities={capabilities}
           icon={WARNING}
           run={run}
-          codeMode={codeMode}
           finding={finding}
           // The group has its name above.
           place={findingPlace(finding)}
@@ -188,11 +181,10 @@ function Warnings({
 function ErrorRows({
   capabilities,
   run,
-  codeMode,
   errors,
   lines,
   onLine,
-}: Pick<Parameters<typeof Annotations>[0], "run" | "codeMode" | "errors" | "lines" | "onLine"> & {
+}: Pick<Parameters<typeof Annotations>[0], "run" | "errors" | "lines" | "onLine"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
   return (
@@ -204,9 +196,8 @@ function ErrorRows({
           capabilities={capabilities}
           icon={ERROR}
           run={run}
-          codeMode={codeMode}
           finding={finding}
-          place={findingPlace(finding) ?? (codeMode && finding.file != null ? null : run.step)}
+          place={findingPlace(finding) ?? (finding.file != null ? null : run.step)}
           line={lines?.[at]}
           onLine={onLine}
         />
@@ -218,26 +209,21 @@ function ErrorRows({
 /** The most errors of a build on the page of its draft. */
 const MOST_ERRORS = 3;
 
-/** The part with the first errors of the newest build of a draft, in code mode. The page of the run has all of them. */
+/** The part with the first errors of the newest build of a draft, in code mode. The page of the run has all of them. The
+ * banner above it has **Ask agent**. */
 export function DraftErrors({
   capabilities,
   run,
-  archived,
   errors,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
-  /** Nobody changes an archived project: it has no **Ask agent**. */
-  readonly archived: boolean;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
   readonly errors: readonly Finding[];
 }) {
   const { org, address } = run;
   return (
-    <RowsPart
-      title="Errors"
-      action={archived ? null : <AskAgent capabilities={capabilities} prompt={runPrompt(run, errors)} place="card" />}
-    >
-      <ErrorRows capabilities={capabilities} run={run} codeMode={true} errors={errors.slice(0, MOST_ERRORS)} />
+    <RowsPart title="Errors">
+      <ErrorRows capabilities={capabilities} run={run} errors={errors.slice(0, MOST_ERRORS)} />
       {errors.length > MOST_ERRORS && (
         <p className="m-0 border-t border-kumo-hairline px-4 py-3">
           <Link
@@ -262,7 +248,6 @@ export function DraftErrors({
 export function Annotations({
   capabilities,
   run,
-  codeMode,
   errors,
   warnings,
   lines,
@@ -270,7 +255,6 @@ export function Annotations({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
-  readonly codeMode: boolean;
   readonly errors: readonly Finding[];
   readonly warnings: ShownWarnings;
   /** For each error, the number of its line in the log. Null: the log does not have it. */
@@ -285,20 +269,13 @@ export function Annotations({
     ...(count === 0 ? [] : [plural(count, "warning", "warnings")]),
   ];
   return (
-    <RowsPart title={codeMode ? "Annotations" : "Errors and warnings"} count={counts.join(" and ")}>
+    <RowsPart title="Annotations" count={counts.join(" and ")}>
       {errors.length > 0 && (
-        <ErrorRows
-          capabilities={capabilities}
-          run={run}
-          codeMode={codeMode}
-          errors={errors}
-          lines={lines}
-          onLine={onLine}
-        />
+        <ErrorRows capabilities={capabilities} run={run} errors={errors} lines={lines} onLine={onLine} />
       )}
       {count > 0 && (
         <div className={ROW}>
-          <Warnings capabilities={capabilities} run={run} codeMode={codeMode} warnings={warnings} />
+          <Warnings capabilities={capabilities} run={run} warnings={warnings} />
         </div>
       )}
     </RowsPart>

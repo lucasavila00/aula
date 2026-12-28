@@ -53,9 +53,9 @@ export function PromptDialog({
 }
 
 /** The look of **Ask agent** at each place with text. */
-const PLACES = { page: "primary", card: "ghost" } as const;
+const PLACES = { page: "primary", state: "secondary" } as const;
 
-/** The action **Ask agent** of an issue, of a thread or of a build, with the dialog of its prompt. */
+/** The action **Ask agent** of an issue, of a thread, of a draft or of a download, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,
@@ -63,7 +63,7 @@ export function AskAgent({
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly prompt: PromptText;
-  /** The main action of a page, or an action in the head of a card. Null: an icon, on a message. */
+  /** The main action of a page, or what a person can do in a state. Null: an icon, on a message. */
   readonly place?: keyof typeof PLACES | null | undefined;
 }) {
   const [open, setOpen] = useState(false);

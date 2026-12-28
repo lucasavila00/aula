@@ -24,6 +24,12 @@ import {
   draftRefused,
   draftRetried,
   draftRunningPlain,
+  draftFirstFailedPlain,
+  draftStoppedPlain,
+  draftRefusedPlain,
+  draftQueuedPlain,
+  draftNotBuiltPlain,
+  draftWarningsPlain,
   draftStopped,
   draftTooLong,
 } from "./runs.ts";
@@ -163,7 +169,7 @@ export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
 export const DesignExpanded: Story = { args: designSeveral, play: openVideo(1) };
 export const DesignCodeMode: Story = { args: designCodeMode, play: openVideo(0) };
-// The states of the build of the head commit (runs.ts): in code mode, then the two that a person meets without it.
+// The states of the build of the head commit (runs.ts): in code mode, then with code mode off.
 export const ManyWarnings: Story = { args: draftManyWarnings };
 export const FailedInCheck: Story = { args: draftFailedInCheck };
 /** The build before the one that failed has videos. */
@@ -185,4 +191,20 @@ export const RetriedRuns: Story = { args: draftRetried, play: showTab(/^Runs$/) 
 export const NoRuns: Story = { args: draftNotBuilt, play: showTab(/^Runs$/) };
 export const LongNamesRuns: Story = { args: branchLongNames, play: showTab(/^Runs$/) };
 export const PlainFailed: Story = { args: draftFailedPlain };
+/** No video was ready before: the page has nothing to watch. */
+export const PlainFirstFailed: Story = { args: draftFirstFailedPlain, play: showVideos };
+export const PlainFailedVideos: Story = { args: draftFailedPlain, play: showVideos };
+/** The prompt about the videos that could not be prepared. */
+export const PlainAskAgentOpen: Story = {
+  args: draftFailedPlain,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
+  },
+};
+export const PlainStopped: Story = { args: draftStoppedPlain };
+export const PlainRefused: Story = { args: draftRefusedPlain };
+export const PlainQueued: Story = { args: draftQueuedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };
+export const PlainNotBuilt: Story = { args: draftNotBuiltPlain };
+/** The warnings are only in code mode. */
+export const PlainWarnings: Story = { args: draftWarningsPlain };

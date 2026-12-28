@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead, ProjectHead,
-    ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos, TopBarAbout,
-    TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead,
+    ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
+    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -217,6 +217,24 @@ impl View {
         format!("{}{}", self.server.settings.app_url.url, MCP.href(&()))
     }
 
+    /// The check of a commit with the builds `builds`, for a page of the regular mode: code mode adds the detail.
+    pub fn check(&self, builds: &[Build]) -> Option<Check> {
+        let check = Server::check(builds)?;
+        let detail = check.detail.filter(|_| self.member.person.code_mode);
+        Some(Check { detail, ..check })
+    }
+
+    /// The run that Retry takes on the page of a draft or of a version with the builds `builds`. `None`: Retry has no use.
+    pub async fn retry_of(
+        &self,
+        project: &Project,
+        builds: &[Build],
+    ) -> Result<Option<i64>, Failure> {
+        let ShownBuild::Ended(build) = ShownBuild::of(builds) else { return Ok(None) };
+        let retryable = self.server.retryable(project, build.run).await?;
+        Ok(retryable.then(|| build.run.key()))
+    }
+
     /// The head of a tab of a project.
     pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
         let published = self.server.published(&project.id).await?;
@@ -256,14 +274,9 @@ impl Server {
             ShownBuild::Passed(build) | ShownBuild::Active(build) => (build, None),
             ShownBuild::Ended(build) => (build, build.step.clone()),
         };
-        Some(Check {
-            run: shown.run.key(),
-            commit: shown.commit.clone(),
-            state: shown.state,
-            place: shown.place,
-            warning_count: shown.warnings,
-            step,
-        })
+        let run = shown.run.key();
+        let detail = CheckDetail { run, place: shown.place, warning_count: shown.warnings, step };
+        Some(Check { state: shown.state, detail: Some(detail) })
     }
 
     /// The link of the page of a draft.

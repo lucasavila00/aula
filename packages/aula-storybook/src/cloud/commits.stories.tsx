@@ -4,13 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Commits } from "../../../aula-cloud-client/src/pages.tsx";
 
-import {
-  commitsCodeModeOff,
-  commitsEmptyWriter,
-  commitsFrom,
-  commitsLongNames,
-  commitsTypicalWriter,
-} from "./fixtures.ts";
+import { commitsEmptyWriter, commitsFrom, commitsLongNames, commitsTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -28,5 +22,4 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = { args: commitsEmptyWriter };
 export const Typical: Story = { args: commitsTypicalWriter };
 export const LongNames: Story = { args: commitsLongNames };
-export const CodeModeOff: Story = { args: commitsCodeModeOff };
 export const Pages: Story = { args: commitsFrom(0) };

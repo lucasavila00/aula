@@ -195,7 +195,7 @@ function Archive({
   return (
     <Part title="Archive">
       <Text variant="secondary" id={about}>
-        The videos of the project stop playing, and nobody can push to it.
+        The videos of the project stop playing, and nobody can change it.
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <div>

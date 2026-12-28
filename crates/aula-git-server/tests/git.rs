@@ -935,9 +935,9 @@ fn publish_refusals() {
     let none = "the project has no such draft";
     refused("three", &first, None, none);
     refused("--all", &first, None, none);
-    let moved = "the draft moved: review its new changes, then publish it";
+    let moved = "your agent changed the draft: review its new changes, then publish it";
     refused("two", &first, None, moved);
-    let main_moved = "main moved: merge main into the draft, then review the new diff";
+    let main_moved = "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
     refused("one", &first, Some(&first), main_moved);
     assert_eq!(site.state(), before);
 
@@ -965,7 +965,8 @@ fn publish_of_a_draft_with_no_change() {
     let source = ana.draft("one", &[]);
     let one = site.publish("one", &source, None).unwrap().commit.to_string();
     let server = Checkout(site.bare());
-    let why = "the draft has no change since version 1: push a commit to it, then publish it";
+    let why =
+        "the draft has no change since version 1: ask your agent to change it, then publish it";
     for (draft, commit) in [("at-the-source", &source), ("at-main", &one)] {
         // A push of this commit is refused, so the test makes the branch on the server.
         server.git(&["branch", draft, commit]);
@@ -1029,7 +1030,7 @@ fn publish_after_a_merge_by_hand() {
     let right = ana.draft("right", &["base"]);
     let two = site.publish("left", &left, Some(&one)).unwrap().commit.to_string();
     let moved = site.publish("right", &right, Some(&two));
-    assert!(moved.unwrap_err().starts_with("main moved: "));
+    assert!(moved.unwrap_err().starts_with("another draft was published "));
     ana.git(&["fetch", "-q", "origin"]);
     ana.git(&["merge", "-q", "-m", "merge main", "--allow-unrelated-histories", "origin/main"]);
     let merge = ana.git(&["rev-parse", "HEAD"]);
@@ -1060,7 +1061,7 @@ fn two_publishes_at_the_same_time() {
             || site.publish(&drafts[1], &commits[1], Some(&main)),
         );
         let moved =
-            Err("main moved: merge main into the draft, then review the new diff".to_owned());
+            Err("another draft was published after this one started: ask your agent to update this draft, then review its changes again".to_owned());
         let winner = usize::from(results[0] == moved);
         assert_eq!(results[1 - winner], moved, "{results:?}");
         let published = results[winner].clone().unwrap();
@@ -1089,7 +1090,7 @@ fn two_publishes_at_the_same_time() {
             assert_eq!(site.at(archive), Some(reviewed.clone()));
             main = site.at(MAIN).unwrap();
         } else {
-            let moved = "the draft moved: review its new changes, then publish it";
+            let moved = "your agent changed the draft: review its new changes, then publish it";
             assert_eq!(results[0], Err(moved.to_owned()));
             assert!(site.archives(&draft, "published").is_empty());
             assert_eq!(results[1], Ok(()));
@@ -1109,7 +1110,7 @@ fn close_archives_a_draft() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let first = ana.draft("ana/rates", &[]);
-    let moved = "the draft moved: load its page again".to_owned();
+    let moved = "your agent changed the draft: load its page again".to_owned();
     assert_eq!(site.close("ana/rates", &"1".repeat(40)), Err(moved));
     let none = "the project has no such draft".to_owned();
     assert_eq!(site.close("rates", &first), Err(none));
@@ -1127,7 +1128,7 @@ fn close_archives_a_draft() {
     assert_eq!(site.at(archive), Some(first.clone()));
     assert_eq!(site.at("refs/heads/ana/rates"), Some(first.clone()));
     let refused = site.publish("ana/rates", &first, None).unwrap_err();
-    assert_eq!(refused, "the draft is closed: a push opens the draft again");
+    assert_eq!(refused, "the draft is closed: it opens again when your agent changes it");
     // A later push opens the draft again, and it can be published.
     let next = ana.commit("next.txt", "next");
     ana.git(&["push", "-q", "origin", "ana/rates"]);

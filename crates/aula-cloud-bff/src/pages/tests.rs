@@ -610,7 +610,16 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Branch");
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["author"]), (&base, &json!(ANA)));
-    assert_eq!(json!([props["commits"], props["commitCount"], props["runs"]]), json!([[], 1, []]));
+    // With code mode off, the page has nothing of code mode.
+    let code = json!([props["commits"], props["commitCount"], props["runs"], props["errors"]]);
+    assert_eq!(code, json!([[], 0, [], []]));
+    assert_eq!(props["check"], json!({ "state": "passed", "detail": null }));
+    let no_hash = json!({ "before": null, "after": null });
+    let hashes = |video: &Value| {
+        let head = json!({ "before": video["head"]["before"], "after": video["head"]["after"] });
+        [head, video["chapters"][0]["fingerprint"].clone()]
+    };
+    assert_eq!(hashes(&props["changes"]["videos"][0]), [no_hash.clone(), no_hash.clone()]);
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
@@ -637,6 +646,7 @@ async fn a_project_with_a_version_and_a_draft() {
     }
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
+    assert_eq!(hashes(&props["video"]), [no_hash.clone(), no_hash.clone()]);
     let project =
         json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": null });
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
@@ -649,7 +659,11 @@ async fn a_project_with_a_version_and_a_draft() {
     let version = props["version"].as_object().unwrap();
     assert_eq!((&version["publishedBy"], &version["draft"]), (&json!(ANA), &json!("ana/bonds")));
     assert!(!version.contains_key("base") && !version.contains_key("squashed"));
-    assert_eq!((&props["base"], &props["commitCount"]), (&json!({ "kind": "first" }), &json!(1)));
+    assert_eq!(props["base"], json!({ "kind": "first" }));
+    let code = json!([props["commits"], props["commitCount"], props["runs"], props["codeChanges"]]);
+    assert_eq!(code, json!([[], 0, [], null]));
+    assert_eq!(props["check"], json!({ "state": "passed", "detail": null }));
+    assert_eq!(hashes(&props["changes"]["videos"][0]), [no_hash.clone(), no_hash]);
     assert_eq!((&props["draftName"], &props["info"]), (&json!("Two bonds"), &info));
     let (_, props) = install.page("/acme/projects/finance/history/1/changes/bonds").await;
     let first_version = json!({ "kind": "first" });
@@ -665,6 +679,10 @@ async fn a_project_with_a_version_and_a_draft() {
     let retryable = &props["commit"]["build"]["retryable"];
     assert_eq!((&props["name"], retryable), (&json!("More bonds"), &json!(false)));
     assert_eq!(props["info"], info);
+    // A page of code mode is the same with code mode off.
+    assert!(props["commit"]["check"]["detail"]["run"].is_i64());
+    assert!(props["changes"]["videos"][0]["head"]["after"].is_string());
+    assert!(props["codeChanges"]["files"].is_array());
     let of_draft = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(of_draft, (&json!(first), &json!(null)));
     assert_eq!(props["commit"]["video"], link);
@@ -828,6 +846,8 @@ async fn a_project_with_a_version_and_a_draft() {
     let props = install.page("/acme/projects/finance/drafts/ana/more-bonds").await.1;
     assert_eq!(shown(&props), json!([[third, second], runs]));
     assert_eq!(props["commitCount"], 2);
+    assert!(props["check"]["detail"]["run"].is_i64());
+    assert!(props["changes"]["videos"][0]["head"]["after"].is_string());
     let props = install.page("/acme/projects/finance/drafts/ana/bonds").await.1;
     assert_eq!(shown(&props), json!([[first], [of_first]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;
@@ -1504,14 +1524,14 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     install.passed("ana/old", &old, day, json!([chapter("one", "Hello.")])).await;
     let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
-    let why = "the draft is closed: nobody writes on it. A push opens the draft again";
+    let why = "the draft is closed: nobody writes on it. A change opens the draft again";
     assert_eq!(not_written(&start("ana/old", "Late").await), why);
-    let why = "the draft is closed: a push opens the draft again";
+    let why = "the draft is closed: it opens again when your agent changes it";
     assert_eq!(reason("ana/old").await, why);
     let answer = publish("ana/old", &old, Some(&main)).await;
     assert_eq!(refused(&answer), format!("Publish refused: {why}"));
     let new = install.commit("ana/old", "new").await;
-    let why = "the draft has no build: publish the draft when its build passes";
+    let why = "the videos of the draft are not ready: ask your agent to look at the draft, then publish it";
     assert_eq!(reason("ana/old").await, why);
     install.passed("ana/old", &new, day, json!([chapter("one", "Hello.")])).await;
     assert_eq!(reason("ana/old").await, json!(null));
@@ -1960,7 +1980,10 @@ async fn the_actions_of_a_project() {
     let second = install.commit("ana/bonds", "second").await;
     let (status, page) = install.act("draft/close", draft(json!({ "commit": first }))).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(link)));
-    assert_eq!(page["props"]["refused"], "Close refused: the draft moved: load its page again");
+    assert_eq!(
+        page["props"]["refused"],
+        "Close refused: your agent changed the draft: load its page again"
+    );
     let short = draft(json!({ "commit": &second[..7] }));
     assert_eq!(install.act("draft/close", short).await.0, StatusCode::BAD_REQUEST);
     let answer = install.act("draft/close", draft(json!({ "commit": second }))).await;
@@ -2192,11 +2215,22 @@ async fn the_activity_of_all_projects() {
         // Only a push is of the agent here.
         for item in items {
             let text = item["text"].as_str().unwrap();
-            let pushed = text.starts_with("pushed to") || text.starts_with("created the draft");
+            let pushed =
+                text.starts_with("changed the draft") || text.starts_with("created the draft");
             assert_eq!(item["platform"], if pushed { "mcp" } else { "web" }, "{text}");
         }
         items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
     };
+    // A retry of a build is only in code mode.
+    let (_, props) = install.page("/acme/activity").await;
+    assert_eq!(
+        texts(&props)[2..4],
+        [
+            "published the draft Fix the intro in Finance course",
+            "renamed the draft Intro to Fix the intro in Finance course",
+        ]
+    );
+    install.sql("UPDATE people SET code_mode = TRUE").await;
     let (_, props) = install.page("/acme/activity").await;
     let first = [
         "archived the project Other",
@@ -2204,7 +2238,7 @@ async fn the_activity_of_all_projects() {
         "published the draft Fix the intro in Finance course",
         &format!("retried {title} in Finance course"),
         "renamed the draft Intro to Fix the intro in Finance course",
-        "pushed to the draft Intro in Finance course",
+        "changed the draft Intro in Finance course",
         "created the draft Intro in Finance course",
         "changed the address of the project Finance course from finance to course",
         "renamed the project Finance to Finance course",

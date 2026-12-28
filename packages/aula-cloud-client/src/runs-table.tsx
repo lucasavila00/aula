@@ -74,14 +74,11 @@ function RunItem({
   capabilities,
   run,
   scope,
-  codeMode,
   menu,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
   readonly run: RunRow;
   readonly scope: Scope;
-  /** Whether the row has the branch. */
-  readonly codeMode: boolean;
   /** The menu of a run of the queue. Null: the table has no such column. */
   readonly menu?: ReactNode | null | undefined;
 }) {
@@ -110,7 +107,7 @@ function RunItem({
       {run.projectName}
     </Link>
   );
-  const branch = codeMode && hasBranch(scope) && (
+  const branch = hasBranch(scope) && (
     <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />
   );
   return (
@@ -167,13 +164,7 @@ function RunItem({
 }
 
 /** A run of the queue whose project the person cannot see. */
-function HiddenItem({
-  run,
-  codeMode,
-}: {
-  readonly run: Extract<QueuedRun, { readonly kind: "hidden" }>;
-  readonly codeMode: boolean;
-}) {
+function HiddenItem({ run }: { readonly run: Extract<QueuedRun, { readonly kind: "hidden" }> }) {
   const text = stateText(run.state, run);
   return (
     <Table.Row className="align-top text-kumo-subtle">
@@ -193,7 +184,7 @@ function HiddenItem({
         </div>
       </Table.Cell>
       <Table.Cell className="upto640:hidden" />
-      {codeMode && <Table.Cell className="upto640:hidden" />}
+      <Table.Cell className="upto640:hidden" />
       <Table.Cell className="upto640:hidden">
         <RunTime run={run} />
       </Table.Cell>
@@ -205,16 +196,14 @@ function HiddenItem({
 /** The one table of runs. `menus`: the last column has the menus of the queue. */
 function RunsTable({
   scope,
-  codeMode,
   menus,
   children,
 }: {
   readonly scope: Scope;
-  readonly codeMode: boolean;
   readonly menus?: boolean | null | undefined;
   readonly children: ReactNode;
 }) {
-  const branch = codeMode && hasBranch(scope);
+  const branch = hasBranch(scope);
   return (
     <LayerCard>
       <Table layout="fixed">
@@ -258,9 +247,9 @@ export function BranchRuns({
 }) {
   if (runs.length === 0) return <Empty title="No run yet" description="A run starts when an agent pushes a commit." />;
   return (
-    <RunsTable scope={scope} codeMode>
+    <RunsTable scope={scope}>
       {runs.map((run) => (
-        <RunItem key={run.run} capabilities={capabilities} run={run} scope={scope} codeMode />
+        <RunItem key={run.run} capabilities={capabilities} run={run} scope={scope} />
       ))}
     </RunsTable>
   );
@@ -271,27 +260,16 @@ export function RunsList({
   capabilities,
   org,
   address,
-  codeMode,
   queue,
   runs,
 }: Pick<RunsProps, "org" | "queue" | "runs"> & {
   readonly capabilities: Capabilities<TableCapability>;
   /** The project of the list. Null: all the projects, and each row has its project. */
   readonly address: string | null | undefined;
-  readonly codeMode: boolean;
 }) {
   const scope = address == null ? "all" : "project";
   const hasQueue = queue.runs.length > 0;
-  const ended = (
-    <EndedRuns
-      capabilities={capabilities}
-      org={org}
-      address={address}
-      codeMode={codeMode}
-      menus={hasQueue}
-      runs={runs}
-    />
-  );
+  const ended = <EndedRuns capabilities={capabilities} org={org} address={address} menus={hasQueue} runs={runs} />;
   if (!hasQueue) return ended;
   const page =
     address == null
@@ -311,7 +289,7 @@ export function RunsList({
             {queue.running} running
           </Text>
         </div>
-        <RunsTable scope={scope} codeMode={codeMode} menus>
+        <RunsTable scope={scope} menus>
           {queue.runs.map((queued, at) =>
             queued.kind === "shown" ? (
               <RunItem
@@ -319,11 +297,10 @@ export function RunsList({
                 capabilities={capabilities}
                 run={queued.run}
                 scope={scope}
-                codeMode={codeMode}
                 menu={<RunMenu capabilities={capabilities} run={queued.run} back={page} />}
               />
             ) : (
-              <HiddenItem key={at} run={queued} codeMode={codeMode} />
+              <HiddenItem key={at} run={queued} />
             ),
           )}
         </RunsTable>
@@ -343,14 +320,12 @@ function EndedRuns({
   capabilities,
   org,
   address,
-  codeMode,
   menus,
   runs,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
   readonly org: string;
   readonly address: string | null | undefined;
-  readonly codeMode: boolean;
   /** Whether the table has the empty column of the menus, so that its columns are those of the queue. */
   readonly menus: boolean;
   readonly runs: RunsProps["runs"];
@@ -366,16 +341,9 @@ function EndedRuns({
   }
   return (
     <>
-      <RunsTable scope={scope} codeMode={codeMode} menus={menus}>
+      <RunsTable scope={scope} menus={menus}>
         {runs.items.map((run) => (
-          <RunItem
-            key={run.run}
-            capabilities={capabilities}
-            run={run}
-            scope={scope}
-            codeMode={codeMode}
-            menu={menus ? "" : null}
-          />
+          <RunItem key={run.run} capabilities={capabilities} run={run} scope={scope} menu={menus ? "" : null} />
         ))}
       </RunsTable>
       <PageAfterControls

@@ -12,9 +12,9 @@ use aula_cloud_contract::Squashed;
 use aula_cloud_s2s_contract::{CommitId, RepositoryId, Version};
 
 const NO_DRAFT: &str = "the project has no such draft";
-const MAIN_MOVED: &str = "main moved: merge main into the draft, then review the new diff";
-const CLOSED: &str = "the draft is closed: a push opens the draft again";
-const DRAFT_MOVED: &str = "the draft moved: review its new changes, then publish it";
+const MAIN_MOVED: &str = "another draft was published after this one started: ask your agent to update this draft, then review its changes again";
+const CLOSED: &str = "the draft is closed: it opens again when your agent changes it";
+const DRAFT_MOVED: &str = "your agent changed the draft: review its new changes, then publish it";
 
 /// A publish that a person asks for.
 pub struct Publish<'a> {
@@ -78,7 +78,7 @@ impl Repositories {
         // A version has one or more commits: the reader refuses a message with none.
         if squashed.is_empty() {
             return Err(Error::Refused(format!(
-                "the draft has no change since version {}: push a commit to it, then publish it",
+                "the draft has no change since version {}: ask your agent to change it, then publish it",
                 versions.len()
             )));
         }
@@ -117,7 +117,7 @@ impl Repositories {
         draft: &str,
         commit: &CommitId,
     ) -> Result<i64, Error> {
-        const MOVED: &str = "the draft moved: load its page again";
+        const MOVED: &str = "your agent changed the draft: load its page again";
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
         let repository = self.existing(repository)?;

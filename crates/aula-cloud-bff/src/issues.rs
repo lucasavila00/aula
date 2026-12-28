@@ -138,9 +138,9 @@ pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
         Some(DraftState::Published) => {
             Takes::Nothing("the draft is published: nobody writes on it")
         }
-        Some(DraftState::Closed) => {
-            Takes::Nothing("the draft is closed: nobody writes on it. A push opens the draft again")
-        }
+        Some(DraftState::Closed) => Takes::Nothing(
+            "the draft is closed: nobody writes on it. A change opens the draft again",
+        ),
     }
 }
 

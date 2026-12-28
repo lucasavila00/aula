@@ -304,12 +304,8 @@ test("a reload in the background that fails changes nothing on the page, and the
 }) => {
   const path = "/acme/projects/demo-videos/drafts/building";
   let check: BranchProps["check"] = {
-    run: 455,
-    commit: branchChanges.commit,
     state: "running",
-    place: null,
-    warningCount: 0,
-    step: null,
+    detail: { run: 455, place: null, warningCount: 0, step: null },
   };
   let [polls, commit] = [0, branchChanges.commit];
   await using server = await appServer(

@@ -1,5 +1,5 @@
 // The Run page of the aula-cloud web app, with the runs of runs.ts: one story for each state of the run of a build, then of
-// the run of a download, then without code mode ("Plain").
+// the run of a download.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { within } from "storybook/test";
 
@@ -12,14 +12,12 @@ import {
   runFailedInCheck,
   runFailedInNarration,
   runFailedInPackages,
-  runFailedPlain,
   runInCheck,
   runInNarration,
   runLongLog,
   runLongNames,
   runManyWarnings,
   runOfFileFailed,
-  runOfFileFailedPlain,
   runOfFilePassed,
   runOfFileQueued,
   runOfFileRunning,
@@ -100,5 +98,3 @@ export const DownloadFailed: Story = { args: runOfFileFailed };
 export const DownloadStopped: Story = { args: runOfFileStopped };
 export const DownloadRunning: Story = { args: runOfFileRunning };
 export const DownloadQueued: Story = { args: runOfFileQueued };
-export const PlainFailed: Story = { args: runFailedPlain };
-export const PlainDownloadFailed: Story = { args: runOfFileFailedPlain };

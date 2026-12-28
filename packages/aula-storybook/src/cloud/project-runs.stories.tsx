@@ -21,5 +21,5 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = { args: projectRunsEmpty };
 export const AllStates: Story = { args: projectRuns };
 export const LongNames: Story = { args: projectRunsLongNames };
-/** Without code mode. */
+/** With code mode off, by its URL: the page is the same, and its tab stays. */
 export const Plain: Story = { args: projectRunsPlain };

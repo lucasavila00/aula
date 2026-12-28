@@ -9,9 +9,7 @@ export type FileTreeIndex = ReadonlyMap<
 
 /** Build once per revision. A trailing slash represents an empty directory. */
 export function indexFileTree(paths: readonly string[]) {
-  const folders = new Map<string, { name: string; type: "tree" | "blob" }[]>([
-    ["", []],
-  ]);
+  const folders = new Map<string, { name: string; type: "tree" | "blob" }[]>([["", []]]);
   for (const path of new Set(paths)) {
     const parts = path.split("/");
     const name = parts.pop();
@@ -48,11 +46,7 @@ export function sortDirectories(source: FileTreeIndex) {
       entries
         .filter((e) => e.type !== "gitlink")
         .map(({ name, type }) => ({ name, directory: type === "tree" }))
-        .sort(
-          (a, b) =>
-            Number(b.directory) - Number(a.directory) ||
-            collator.compare(a.name, b.name),
-        ),
+        .sort((a, b) => Number(b.directory) - Number(a.directory) || collator.compare(a.name, b.name)),
     );
   }
   return index;
