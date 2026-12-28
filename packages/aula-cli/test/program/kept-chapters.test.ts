@@ -215,7 +215,12 @@ test(
       ["the font", change("font")],
       ["the theme of a video", () => void (anyVideo().theme += 1)],
       ["a sentence", () => void (anyChapter().sentence = "All of the shapes fade in now.")],
-      ["the music", () => void project.videos.forEach((video) => (video.music = false))],
+      [
+        "the music",
+        () => {
+          for (const video of project.videos) video.music = false;
+        },
+      ],
       ["a title", () => void (anyVideo().title = "Another title")],
       ["a new video", () => void project.videos.splice(random(3), 0, newVideo("d"))],
       ["a new chapter", () => void anyVideo().chapters.push(newChapter("last"))],
