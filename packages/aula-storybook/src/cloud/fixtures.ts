@@ -1177,15 +1177,15 @@ const readyFile = file(
 export const downloadsEmpty: DownloadsProps = downloadsOf([], {});
 export const downloadsAllStates: DownloadsProps = downloadsOf(
   [
-    file(131, { kind: "run", state: "queued", place: 2, percent: null, error: null }, {}),
+    file(131, { kind: "run", state: "queued", place: 2, percent: null }, {}),
     file(
       130,
-      { kind: "run", state: "queued", place: 1, percent: null, error: null },
+      { kind: "run", state: "queued", place: 1, percent: null },
       { ...small, version: "Say the price of an old bond" },
     ),
     file(
       129,
-      { kind: "run", state: "running", place: null, percent: 40, error: null },
+      { kind: "run", state: "running", place: null, percent: 40 },
       { person: "ben@acme.test", time: "9 min ago" },
     ),
     readyFile,
@@ -1196,15 +1196,10 @@ export const downloadsAllStates: DownloadsProps = downloadsOf(
         state: "failed",
         place: null,
         percent: null,
-        error: "ffmpeg cannot read the clip demo.mp4 as an MP4, WebM, WAV or MP3 file",
       },
       { time: "yesterday" },
     ),
-    file(
-      121,
-      { kind: "run", state: "stopped", place: null, percent: null, error: "stopped by ana@acme.test" },
-      { time: "yesterday" },
-    ),
+    file(121, { kind: "run", state: "stopped", place: null, percent: null }, { time: "yesterday" }),
     file(109, { kind: "expired" }, { version: "v11", time: "9 days ago" }),
   ],
   {},
@@ -1226,11 +1221,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
       },
       { ...small, title: LONG_PLAYLIST, version: LONG_BRANCH, person: LONG_AUTHOR },
     ),
-    file(
-      2,
-      { kind: "run", state: "queued", place: 12, percent: null, error: null },
-      { title: LONG_PLAYLIST, person: LONG_AUTHOR },
-    ),
+    file(2, { kind: "run", state: "queued", place: 12, percent: null }, { title: LONG_PLAYLIST, person: LONG_AUTHOR }),
   ],
   {},
 );
@@ -1698,7 +1689,7 @@ export const designVersion: VersionProps = {
   check: passed,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
-  runs: [{ ...liquidityRun, branch: "main" }],
+  runs: [liquidityRun],
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },

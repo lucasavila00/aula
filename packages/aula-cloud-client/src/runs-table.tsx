@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { cloudApp } from "./app.ts";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
-import { BranchRef, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
+import { BranchRef, RunLink, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration, plural } from "./page-texts.ts";
@@ -82,7 +82,7 @@ function RunItem({
   readonly scope: Scope;
   /** Whether the row has the branch. */
   readonly codeMode: boolean;
-  /** The menu of a run of the queue. */
+  /** The menu of a run of the queue. Null: the table has no such column. */
   readonly menu?: ReactNode | null | undefined;
 }) {
   const { org, address, warningCount } = run;
@@ -123,14 +123,9 @@ function RunItem({
       <Table.Cell>
         <div className="flex flex-col items-start gap-1 wrap-anywhere text-kumo-subtle">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <InertiaLink
-              capabilities={capabilities}
-              {...link}
-              className="font-medium text-kumo-strong hover:underline"
-              onClick={(event) => event.stopPropagation()}
-            >
-              Run {run.run}
-            </InertiaLink>
+            <span className="font-medium">
+              <RunLink capabilities={capabilities} run={run} />
+            </span>
             {warningCount > 0 && <WarningBadge count={warningCount} />}
           </span>
           {scope !== "build" && <RunTask capabilities={capabilities} run={run} />}
@@ -207,7 +202,7 @@ function HiddenItem({
   );
 }
 
-/** The one table of runs. `menus`: each row ends with a menu. */
+/** The one table of runs. `menus`: the last column has the menus of the queue. */
 function RunsTable({
   scope,
   codeMode,
@@ -286,8 +281,18 @@ export function RunsList({
   readonly codeMode: boolean;
 }) {
   const scope = address == null ? "all" : "project";
-  const ended = <EndedRuns capabilities={capabilities} org={org} address={address} codeMode={codeMode} runs={runs} />;
-  if (queue.runs.length === 0) return ended;
+  const hasQueue = queue.runs.length > 0;
+  const ended = (
+    <EndedRuns
+      capabilities={capabilities}
+      org={org}
+      address={address}
+      codeMode={codeMode}
+      menus={hasQueue}
+      runs={runs}
+    />
+  );
+  if (!hasQueue) return ended;
   const page =
     address == null
       ? cloudApp.href({ to: "/{org}/runs", params: { org } })
@@ -339,12 +344,15 @@ function EndedRuns({
   org,
   address,
   codeMode,
+  menus,
   runs,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
   readonly org: string;
   readonly address: string | null | undefined;
   readonly codeMode: boolean;
+  /** Whether the table has the empty column of the menus, so that its columns are those of the queue. */
+  readonly menus: boolean;
   readonly runs: RunsProps["runs"];
 }) {
   const scope = address == null ? "all" : "project";
@@ -358,9 +366,16 @@ function EndedRuns({
   }
   return (
     <>
-      <RunsTable scope={scope} codeMode={codeMode}>
+      <RunsTable scope={scope} codeMode={codeMode} menus={menus}>
         {runs.items.map((run) => (
-          <RunItem key={run.run} capabilities={capabilities} run={run} scope={scope} codeMode={codeMode} />
+          <RunItem
+            key={run.run}
+            capabilities={capabilities}
+            run={run}
+            scope={scope}
+            codeMode={codeMode}
+            menu={menus ? "" : null}
+          />
         ))}
       </RunsTable>
       <PageAfterControls

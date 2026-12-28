@@ -142,6 +142,31 @@ export function RunStateLabel({
   );
 }
 
+/** `Run 456`, with the link to its page. */
+export function RunLink({
+  capabilities,
+  run: { org, address, run },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly run: Pick<RunRow, "org" | "address" | "run">;
+}) {
+  return (
+    <Link
+      variant="plain"
+      render={
+        <InertiaLink
+          capabilities={capabilities}
+          to="/{org}/projects/{address}/runs/{run}"
+          params={{ org, address, run }}
+          onClick={(event) => event.stopPropagation()}
+        />
+      }
+    >
+      Run {run}
+    </Link>
+  );
+}
+
 /** A commit: its icon and its short hash. */
 export function CommitRef({
   capabilities,

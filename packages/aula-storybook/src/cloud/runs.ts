@@ -125,15 +125,15 @@ const SERVER_STOPPED = ended(
   passedSentence.lines,
   9000,
 );
-/** A scene that never ends: the server gives a run of the program 15 minutes. */
+/** A scene that never ends: the server gives a run of the program 60 minutes. */
 const TOO_LONG = ended(
   "failed",
-  "error: the run took more than its 15 minutes",
+  "error: the run took more than its 60 minutes",
   passed.lines.slice(
     0,
     passed.lines.findIndex(({ text }) => text?.startsWith("checked 8/") === true),
   ),
-  912_000,
+  3_612_000,
 );
 const QUEUE = { ms: 0, step: "queue" };
 
@@ -487,7 +487,8 @@ const DRAFTS: readonly StoryDraft[] = [
 
 /** A download, with its runs: the oldest first. */
 interface StoryDownload {
-  readonly id: number;
+  /** Its name here. The pages have its number from `TASK_NUMBERS`. */
+  readonly id: string;
   readonly title: string;
   readonly branch: string;
   readonly commit: string;
@@ -524,7 +525,7 @@ const PASSED_FILE: Recorded = {
 };
 const DOWNLOADS: readonly StoryDownload[] = [
   {
-    id: 31,
+    id: "mortgage",
     title: "Mortgage",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
@@ -536,7 +537,7 @@ const DOWNLOADS: readonly StoryDownload[] = [
     ],
   },
   {
-    id: 32,
+    id: "card",
     title: "Card payment",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
@@ -545,7 +546,7 @@ const DOWNLOADS: readonly StoryDownload[] = [
     runs: [fail("2026-12-22T15:31:00Z", ended("failed", BAD_CLIP, CARD_FILE, 31_000))],
   },
   {
-    id: 33,
+    id: "bond draft",
     title: "Bond prices",
     branch: "diego-old-bond-1221",
     commit: "72c43f729e98e06db06f436b58caf2da6c841261",
@@ -560,7 +561,7 @@ const DOWNLOADS: readonly StoryDownload[] = [
     ],
   },
   {
-    id: 34,
+    id: "bond",
     title: "Bond prices",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
@@ -570,7 +571,7 @@ const DOWNLOADS: readonly StoryDownload[] = [
     runs: [{ state: "running", at: "2026-12-22T16:59:18Z", recorded: PASSED_FILE }],
   },
   {
-    id: 35,
+    id: "bank",
     title: "Central bank",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
@@ -611,7 +612,7 @@ const later = (time: string, ms: number): string => new window.Date(window.Date.
 const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
 /** The name of the run `n` of a commit or of a download, for its number. */
 const nameOf = (of: string, n: number): string => `${of}/${String(n)}`;
-/** The numbers of the runs and of the builds: each new one has the next number. */
+/** The numbers of the runs, and those of the builds and the downloads: each new one has the next number. */
 const numbersOf = (all: readonly { readonly name: string; readonly at: string }[], first: number) =>
   new Map(all.toSorted((a, b) => (a.at < b.at ? -1 : 1)).map(({ name }, at) => [name, first + at]));
 // The commits of another project.
@@ -619,25 +620,27 @@ const FIRST_WEEK = "5d2b7f0e9c41a836d07e5b2f94c1a8e36f70d2b9";
 const SAFE_ACCOUNT = "b81e40c7d36f925a0e4c7b19f58d2a63c90e7f14";
 const RUN_NUMBERS = numbersOf(
   [
-    ...DRAFTS.flatMap(({ commits, version }) => [
-      ...commits.flatMap(({ hash, runs }) => runs.map(({ at }, n) => ({ name: nameOf(hash, n + 1), at }))),
-      ...(version == null ? [] : [{ name: nameOf(version.commit, 1), at: version.at }]),
-    ]),
+    ...DRAFTS.flatMap(({ commits }) =>
+      commits.flatMap(({ hash, runs }) => runs.map(({ at }, n) => ({ name: nameOf(hash, n + 1), at }))),
+    ),
     { name: nameOf(FIRST_WEEK, 1), at: "2026-12-18T12:10:00Z" },
     { name: nameOf(SAFE_ACCOUNT, 1), at: "2026-12-20T16:33:00Z" },
-    ...DOWNLOADS.flatMap(({ id, runs }) => runs.map(({ at }, n) => ({ name: nameOf(String(id), n + 1), at }))),
+    ...DOWNLOADS.flatMap(({ id, runs }) => runs.map(({ at }, n) => ({ name: nameOf(id, n + 1), at }))),
   ],
   431,
 );
-const BUILD_NUMBERS = numbersOf(
-  DRAFTS.flatMap(({ commits, version }) => [
-    ...commits.map(({ hash, time }) => ({ name: hash, at: time })),
-    ...(version == null ? [] : [{ name: version.commit, at: version.at }]),
-  ]),
-  98,
+const TASK_NUMBERS = numbersOf(
+  [
+    ...DRAFTS.flatMap(({ commits }) => commits.map(({ hash, time }) => ({ name: hash, at: time }))),
+    { name: FIRST_WEEK, at: "2026-12-18T12:10:00Z" },
+    { name: SAFE_ACCOUNT, at: "2026-12-20T16:33:00Z" },
+    ...DOWNLOADS.map(({ id, runs }) => ({ name: id, at: runs[0]?.at ?? "" })),
+  ],
+  96,
 );
 const runOf = (of: string, n: number): number => RUN_NUMBERS.get(nameOf(of, n)) ?? 0;
-const buildOf = (hash: string): number => BUILD_NUMBERS.get(hash) ?? 0;
+/** The number of the build of a commit, or of a download. */
+const taskOf = (name: string): number => TASK_NUMBERS.get(name) ?? 0;
 /** Whether a page offers Retry: its newest run ended and gave nothing. */
 const isRetryable = (runs: readonly Run[]): boolean => {
   const state = runs.at(-1)?.state;
@@ -687,7 +690,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Run
   address: ADDRESS,
   projectName: PROJECT_NAME,
   kind: "build",
-  id: buildOf(commit.hash),
+  id: taskOf(commit.hash),
   detail: commit.subject,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/commit/{commit}",
@@ -718,40 +721,28 @@ const fileRow = (download: StoryDownload, run: Run, n: number): RunRow => ({
     run,
     n,
   ),
-  run: runOf(String(download.id), n),
+  run: runOf(download.id, n),
   kind: "download",
-  id: download.id,
+  id: taskOf(download.id),
   detail: `${download.title}, ${download.options}`,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/downloads",
     params: { org: "acme", address: ADDRESS },
-    search: { download: download.id },
+    search: { download: taskOf(download.id) },
   }),
   place: download.place,
   percent: download.percent,
   error: run.state === "stopped" ? `stopped by ${BEN}` : rowError(run.recorded?.errors[0]),
 });
 
-/** The build of a version is a copy of that of the head of its draft: the publish started it, and it did not run. */
-const versionRows = (draft: StoryDraft): readonly RunRow[] => {
-  const { version, commits } = draft;
-  const head = commits.at(-1);
-  const run = head?.runs.at(-1);
-  if (head == null || run == null || version == null) return [];
-  const { at, commit } = version;
-  const row = rowOf(draft, { ...head, hash: commit, subject: draft.name }, { ...run, at }, 1);
-  const of = { branch: "main", platform: "web", milliseconds: null, endedAt: at } as const;
-  return [{ ...row, ...of }];
-};
-
 const byTime = (rows: readonly RunRow[]): readonly RunRow[] =>
   rows.toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 const ROWS = byTime([
-  ...DRAFTS.flatMap((draft) => [...draft.commits.flatMap((commit) => rowsOf(draft, commit)), ...versionRows(draft)]),
+  ...DRAFTS.flatMap((draft) => draft.commits.flatMap((commit) => rowsOf(draft, commit))),
   ...DOWNLOADS.flatMap((download) => download.runs.map((run, at) => fileRow(download, run, at + 1))),
 ]);
-/** The run of the build `id` of another project, for the page of all the runs. */
-const otherRow = (id: number, branch: string, hash: string, at: string, subject: string): RunRow => ({
+/** A run of another project, for the page of all the runs. */
+const otherRow = (branch: string, hash: string, at: string, subject: string): RunRow => ({
   ...rowOf(
     { branch, name: branch, author: CLARA, commits: [] },
     { hash, subject, time: at, runs: [] },
@@ -761,15 +752,14 @@ const otherRow = (id: number, branch: string, hash: string, at: string, subject:
   org: "acme",
   address: "team-onboarding",
   projectName: "Team onboarding",
-  id,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/commit/{commit}",
     params: { org: "acme", address: "team-onboarding", commit: hash },
   }),
 });
 const OTHER_ROWS = [
-  otherRow(88, "clara-first-week-1218", FIRST_WEEK, "2026-12-18T12:10:00Z", "Tell what the first week is"),
-  otherRow(96, "clara-safe-account-1220", SAFE_ACCOUNT, "2026-12-20T16:33:00Z", "Show how to make an account safe"),
+  otherRow("clara-first-week-1218", FIRST_WEEK, "2026-12-18T12:10:00Z", "Tell what the first week is"),
+  otherRow("clara-safe-account-1220", SAFE_ACCOUNT, "2026-12-20T16:33:00Z", "Show how to make an account safe"),
 ];
 /** The queue with `runs`, on `places` places. */
 const queueOf = (places: number, runs: readonly QueuedRun[]): RunsProps["queue"] => ({
@@ -984,10 +974,10 @@ const attemptPage = ({ draft, commit }: Place, n: number): RunProps => {
 /** The page of the newest run of the build of a commit. */
 const runPage = (at: Place): RunProps => attemptPage(at, at.commit.runs.length);
 /** The page of the newest run of a download. */
-const filePage = (id: number): RunProps => {
+const filePage = (id: string): RunProps => {
   const download = DOWNLOADS.find((one) => one.id === id);
   const run = download?.runs.at(-1);
-  if (download == null || run == null) throw new Error(`no download ${String(id)}`);
+  if (download == null || run == null) throw new Error(`no download ${id}`);
   return runPageOf(fileRow(download, run, download.runs.length), download.commit, download.runs, run);
 };
 /** The page of a commit. */
@@ -1012,7 +1002,7 @@ const commitPage = (at: Place): CommitProps => {
       time: commit.time,
       check,
       video: isPassed ? videosAt(commit.hash)[0]?.link : null,
-      build: commit.runs.length === 0 ? null : buildOf(commit.hash),
+      build: commit.runs.length === 0 ? null : taskOf(commit.hash),
       runs: rowsOf(draft, commit),
       parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
@@ -1205,12 +1195,12 @@ export const runInCheck = runPage(inCheck);
 export const runInNarration = runPage(inNarration);
 /** The first run of a build that has two newer ones. */
 export const runOlder = attemptPage(retried, 1);
-export const runOfFilePassed = filePage(31);
-export const runOfFileFailed = filePage(32);
-const fileStopped = filePage(33);
+export const runOfFilePassed = filePage("mortgage");
+export const runOfFileFailed = filePage("card");
+const fileStopped = filePage("bond draft");
 export const runOfFileStopped: RunProps = { ...fileStopped, run: { ...fileStopped.run, stoppedBy: BEN } };
-export const runOfFileRunning = filePage(34);
-export const runOfFileQueued = filePage(35);
+export const runOfFileRunning = filePage("bond");
+export const runOfFileQueued = filePage("bank");
 export const runFailedPlain = plain(runPage(failedInTypes));
 export const runOfFileFailedPlain = plain(runOfFileFailed);
 

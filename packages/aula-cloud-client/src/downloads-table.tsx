@@ -6,7 +6,7 @@ import { InertiaLink } from "aula-inertia/react";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
-import { RunStateLabel, StateIcon } from "./git-parts.tsx";
+import { RunLink, RunStateLabel, StateIcon } from "./git-parts.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
@@ -34,7 +34,11 @@ function DownloadStateCell({
   return (
     <div className="flex flex-col items-start gap-1.5">
       {state.kind === "run" ? (
-        <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link />
+        <span className="flex flex-wrap items-center gap-x-1.5">
+          <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link={false} />
+          <span aria-hidden="true">·</span>
+          <RunLink capabilities={capabilities} run={{ org, address, run }} />
+        </span>
       ) : (
         <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
           <StateIcon state={state.kind === "ready" ? "passed" : "none"} size={16} />
@@ -56,9 +60,6 @@ function DownloadStateCell({
             until {day(capabilities.calendar.local(state.until))}
           </time>
         </span>
-      )}
-      {state.kind === "run" && state.error != null && (
-        <span className="wrap-anywhere text-kumo-subtle">{state.error}</span>
       )}
       {/* Nobody exports a video of an archived project. */}
       {!isWaiting(row) && state.kind !== "ready" && !archived && (
