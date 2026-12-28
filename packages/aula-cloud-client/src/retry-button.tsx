@@ -1,40 +1,30 @@
-// The button that starts a new run of a build or a download.
+// The button that starts a new run of a build or of a download.
 import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { RunRow } from "./generated/contract.ts";
 
-/** The button Retry at the run `run`, which a page shows only when it has a `retryRun`. It shows the page `back`, or the page
- * of the new run, while the new run runs. */
+/** Retry of the build or of the download of `run`. It opens the page of the new run, and `run` does not change. */
 export function RetryButton({
   capabilities,
-  org,
-  run,
-  back,
-  size,
-  quiet,
+  run: { org, run, kind, id },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly org: string;
-  readonly run: number;
-  readonly back?: string | null | undefined;
-  readonly size?: "sm" | null | undefined;
-  /** In the head of a card: an icon with the name, and no box. */
-  readonly quiet?: boolean | null | undefined;
+  readonly run: Pick<RunRow, "org" | "run" | "kind" | "id">;
 }) {
   const retry = useAction(capabilities, "/{org}/actions/run/retry", { org });
   return (
     <Button
-      {...(quiet === true
-        ? { variant: "ghost", icon: <ArrowClockwiseIcon size={14} aria-hidden="true" /> }
-        : { variant: "secondary" })}
-      {...(size == null ? {} : { size })}
-      onClick={() => void retry.submit({ run, back })}
+      variant="secondary"
+      size="sm"
+      icon={<ArrowClockwiseIcon size={14} aria-hidden="true" />}
+      onClick={() => void retry.submit({ run })}
       loading={retry.pending}
     >
-      Retry
+      Retry {kind} {id}
     </Button>
   );
 }

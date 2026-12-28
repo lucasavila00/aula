@@ -16,7 +16,7 @@
 //! area, and no code animates the path of a leaf.
 
 use crate::P;
-use crate::anim::{Anim, Animation, Stage, animate, group};
+use crate::anim::{Anim, Animation, RUN_TIME, Stage, animate, group};
 use crate::mobject::{Kind, Mob, Style};
 use crate::outline::chords;
 use crate::outline::{following, united};
@@ -35,12 +35,25 @@ pub enum CameraEffect {
 impl CameraEffect {
     /// Each effect.
     const ALL: [CameraEffect; 2] = [CameraEffect::Light, CameraEffect::Focus];
+
+    /// Its values at the start of a chapter. The shapes of a picture with half of the blur can still be
+    /// recognized.
+    fn start(self) -> Values {
+        let strength = match self {
+            CameraEffect::Light => 1.0,
+            CameraEffect::Focus => 0.5,
+        };
+        Values { soft_edge: SOFT_EDGE, strength }
+    }
 }
 
 /// The width of the soft edge at the start of a chapter, in units.
 const SOFT_EDGE: f64 = 0.17;
 /// The distance from the parts to their outline in [`auto`], in units.
 const BUFF: f64 = 0.1;
+/// The run time of a change of the focus when none is set, in seconds: a faster blur draws the eye to
+/// itself, and not to the sharp part.
+const FOCUS_RUN_TIME: f64 = 1.5;
 /// An effect that is weaker than this is off.
 const OFF: f64 = 1e-6;
 
@@ -61,9 +74,6 @@ struct Values {
     soft_edge: f64,
     strength: f64,
 }
-
-/// At the start of a chapter.
-const START: Values = Values { soft_edge: SOFT_EDGE, strength: 1.0 };
 
 impl Values {
     fn with(self, change: &Change) -> Values {
@@ -140,8 +150,12 @@ pub struct CameraEffects {
 
 impl CameraEffects {
     fn new() -> CameraEffects {
-        let state = || State { values: START, casts: vec![] };
-        CameraEffects { light: state(), focus: state(), leaves: Mob::group([]) }
+        let state = |effect: CameraEffect| State { values: effect.start(), casts: vec![] };
+        CameraEffects {
+            light: state(CameraEffect::Light),
+            focus: state(CameraEffect::Focus),
+            leaves: Mob::group([]),
+        }
     }
 
     fn state(&mut self, effect: CameraEffect) -> &mut State {
@@ -303,7 +317,7 @@ impl ChangeEffect {
     fn values(&self, before: Values) -> Values {
         match &self.goal {
             Goal::Values(change) => before.with(change),
-            Goal::Start => START,
+            Goal::Start => self.effect.start(),
         }
     }
 }
@@ -364,6 +378,12 @@ impl Animation for ChangeEffect {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn default_run_time(&self) -> f64 {
+        match self.effect {
+            CameraEffect::Light => RUN_TIME,
+            CameraEffect::Focus => FOCUS_RUN_TIME,
+        }
+    }
     fn depth(&self) -> usize {
         // The group of the leaves, and their animations.
         3

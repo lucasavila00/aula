@@ -3,10 +3,12 @@
 //! [`Effects::soft_mask`] and [`Effects::light`]. The player does the same steps with Canvas 2D
 //! (`packages/aula-player/src/render/effects.ts`): a change here is a change there.
 //!
-//! It is the blur of a game: a small copy of the picture gets smaller and larger again. A blur has no
-//! detail, so all the work is on pictures of about 480×270 pixels, at each size of the video. The
-//! large picture is read one time (8 pixels for each pixel of the small copy), and written one time
-//! for all the effects together. The buffers stay for the next picture.
+//! It is the blur of a game: a small copy of the picture gets smaller and larger again. A strong blur
+//! has no detail, so its copy has about 480×270 pixels, at each size of the video. The pixels of that
+//! copy show in a weak blur, for example at the start of a transition: its copy has about 960×540
+//! pixels. A mask is always soft, and it has the small size. The large picture is read one time (8 pixels
+//! for each pixel of the small copy), and written one time for all the effects together. The buffers
+//! stay for the next picture.
 
 use fearless_simd::{Level, Simd, dispatch};
 use fearless_simd_macros::simd;
@@ -14,8 +16,8 @@ use vello_cpu::kurbo::{Affine, BezPath};
 use vello_cpu::peniko::Fill;
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
-/// The rows of a small copy, about: the width and the height are a multiple of 16, so a half has no
-/// part of a pixel.
+/// The rows of a mask and of the small copy for a strong blur, about: the width and the height are a
+/// multiple of 16, so a half has no part of a pixel. The copy for a weak blur is two times as large.
 const ROWS: f64 = 270.0;
 /// The variance of a small copy that is large again, in pixels of the small copy.
 const OWN: f64 = 0.3;
@@ -87,7 +89,7 @@ pub(crate) struct Effects {
     columns: Vec<[usize; 2]>,
     back: Vec<usize>,
     rows: [Vec<[u8; 4]>; 3],
-    /// Two rows of the mask at two times its size, for a light with no blur.
+    /// Two rows of the mask at two times its size, for a weak blur and for a light with no blur.
     masks: [Vec<[u8; 1]>; 2],
 }
 
@@ -317,6 +319,8 @@ fn widen_<S: Simd>(
         for (pair, pixel) in to.as_chunks_mut::<2>().0.iter_mut().zip(from) {
             *pair = [*pixel; 2];
         }
+    } else if to.len() == from.len() {
+        to.copy_from_slice(from);
     } else {
         for (to, x) in to.iter_mut().zip(columns) {
             *to = from[*x];
@@ -340,10 +344,14 @@ fn lay_row_<S: Simd>(_: S, to: &mut [u8], over: &[u8], keep: &[u8]) {
 
 impl Effects {
     /// Starts the effects of a picture of `width` × `height` pixels, in which the frame of the video has
-    /// `rows` rows: there is nothing over it.
-    pub(crate) fn start(&mut self, width: usize, height: usize, rows: f64) {
+    /// `rows` rows: there is nothing over it. `blur` is the size of the [`Effects::blur`] that comes, 0 for none.
+    pub(crate) fn start(&mut self, width: usize, height: usize, rows: f64, blur: f64) {
         let small = |size: usize| 16 * (size as f64 * ROWS / rows / 16.0).ceil() as usize;
-        let (w, h) = (small(width), small(height));
+        self.mask.size(small(width), small(height));
+        // The large copy takes each blur that its two passes can make.
+        let weak = blur > 0.0 && (blur * 2.0 * ROWS / rows).powi(2) <= OWN + HALF + PASSES;
+        let times = if weak { 2 } else { 1 };
+        let (w, h) = (times * self.mask.width, times * self.mask.height);
         if (self.width, self.height, self.over.width, self.over.height) != (width, height, w, h) {
             (self.width, self.height) = (width, height);
             let at = |x: usize, by: f64| {
@@ -428,10 +436,9 @@ impl Effects {
 
     /// Makes the mask with the sum of `areas`, each with its soft edge.
     pub(crate) fn soft_mask(&mut self, areas: &[Area], resources: &mut Resources) {
-        let (w, h) = (self.over.width, self.over.height);
+        let (w, h) = (self.mask.width, self.mask.height);
         let scale =
             Affine::scale_non_uniform(w as f64 / self.width as f64, h as f64 / self.height as f64);
-        self.mask.size(w, h);
         self.mask.pixels.fill([0]);
         if self.levels.is_empty() {
             self.levels.push(Small::default());
@@ -473,9 +480,16 @@ impl Effects {
             What::Color([r, g, b]) => vec![[*r, *g, *b, 255]; self.over.width],
             What::Blur => Vec::new(),
         };
-        let masks = self.mask.pixels.chunks_exact(self.over.width);
-        let rows = self.over.pixels.chunks_exact_mut(self.over.width).zip(masks);
-        for (y, (over, mask)) in rows.enumerate() {
+        let large = self.over.width > self.mask.width;
+        let [_, row] = &mut self.masks;
+        row.resize(2 * self.mask.width, [0]);
+        for (y, over) in self.over.pixels.chunks_exact_mut(self.over.width).enumerate() {
+            let mask = if large {
+                doubled(level, &self.mask, y as isize, row);
+                &row[..]
+            } else {
+                self.mask.row(y as isize)
+            };
             let what = if color.is_empty() { self.copy.row(y as isize) } else { &color };
             mix_row(level, over, what, mask, strength);
         }

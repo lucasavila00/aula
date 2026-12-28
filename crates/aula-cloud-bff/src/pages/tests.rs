@@ -593,7 +593,7 @@ async fn a_project_with_a_version_and_a_draft() {
     {
         let row = branches.iter().find(|row| row["branch"] == branch).unwrap();
         assert_eq!((&row["name"], &row["state"]), (&json!(name), &json!(state)));
-        assert_eq!((&row["check"]["state"], &row["check"]["n"]), (&json!("passed"), &json!(1)));
+        assert_eq!(row["check"]["state"], "passed");
     }
     let (_, props) = install.page("/acme/projects/finance/drafts/ana/bonds").await;
     assert_eq!((&props["state"], &props["version"]), (&json!("published"), &json!(1)));
@@ -601,10 +601,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Branch");
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["author"]), (&base, &json!(ANA)));
-    assert_eq!(
-        json!([props["commits"], props["commitCount"], props["builds"]]),
-        json!([[], 1, []])
-    );
+    assert_eq!(json!([props["commits"], props["commitCount"], props["runs"]]), json!([[], 1, []]));
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
@@ -651,35 +648,26 @@ async fn a_project_with_a_version_and_a_draft() {
     let (component, props) = install.page("/acme/projects/finance/history/7").await;
     assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
 
-    // The commits and the builds.
+    // The commits and the runs.
     let (_, props) = install.page("/acme/projects/finance/commits/ana/more-bonds").await;
     let commits = &props["commits"];
     assert_eq!((&commits["items"][1]["hash"], &commits["total"]), (&json!(first), &json!(2)));
     let (_, props) = install.page(&format!("/acme/projects/finance/commit/{second}")).await;
-    assert_eq!((&props["name"], &props["retryRun"]), (&json!("More bonds"), &json!(null)));
+    let retryable = &props["commit"]["build"]["retryable"];
+    assert_eq!((&props["name"], retryable), (&json!("More bonds"), &json!(false)));
     assert_eq!(props["info"], info);
     let of_draft = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(of_draft, (&json!(first), &json!(null)));
     assert_eq!(props["commit"]["video"], link);
-    let (_, props) = install.page("/acme/builds").await;
-    assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
-    let published = json!(["ana/bonds", 1]);
-    let row = &props["builds"]["items"][1];
-    assert_eq!(json!([row["branch"], row["version"]]), published);
-    let (_, props) = install.page("/acme/projects/finance/builds").await;
-    let row = &props["builds"]["items"][1];
-    assert_eq!(json!([row["branch"], row["version"]]), published);
-    let (_, props) = install.page(&format!("/acme/projects/finance/builds/{second}/1")).await;
-    assert_eq!(props["info"], info);
-    let log = format!("/acme/projects/finance/builds/{second}/1/log");
-    let links = json!([log, format!("{log}.txt")]);
-    assert_eq!(json!([props["build"]["log"], props["build"]["rawLog"]]), links);
-    let built = &props["build"]["videos"][0];
-    assert_eq!(
-        json!([built["title"], built["chapters"], built["seconds"]]),
-        json!(["Bonds", 2, 11.5])
-    );
-    assert_eq!(props["newest"], json!(null));
+    for path in ["/acme/runs", "/acme/projects/finance/runs"] {
+        let (_, props) = install.page(path).await;
+        assert_eq!(props["runs"]["items"].as_array().unwrap().len(), 2);
+        assert_eq!(props["runs"]["items"][1]["branch"], "ana/bonds");
+    }
+    let run = format!("/acme/projects/finance/runs/{}", install.run("finance", &second).await);
+    let (_, props) = install.page(&run).await;
+    let links = json!([format!("{run}/log"), format!("{run}/log.txt")]);
+    assert_eq!(json!([props["run"]["log"], props["run"]["rawLog"]]), links);
 
     // The video links.
     let (_, props) = install.page(&video_link).await;
@@ -776,7 +764,7 @@ async fn a_project_with_a_version_and_a_draft() {
         "/login?next=%2Facme%2Fprojects%2Ffinance%3Fa%3Db"
     );
 
-    // The way up of a commit and of a build. Only code mode has the tab Builds. `third` has no build here.
+    // The way up of a commit and of a run. `third` has no build here.
     let third = install.commit("ana/more-bonds", "third").await;
     let level = |title: &str, href: &str| {
         let level = json!({ "title": title, "href": href });
@@ -785,43 +773,38 @@ async fn a_project_with_a_version_and_a_draft() {
     let of_draft = level("More bonds", "/acme/projects/finance/drafts/ana/more-bonds");
     let of_published = level("Two bonds", "/acme/projects/finance/drafts/ana/bonds");
     let history = level("History", "/acme/projects/finance/history");
-    let builds = level("Builds", "/acme/projects/finance/builds");
+    let runs = level("Runs", "/acme/projects/finance/runs");
     let commit = |id: &str| format!("/acme/projects/finance/commit/{id}");
-    let build = |id: &str| format!("/acme/projects/finance/builds/{id}/1");
+    let run = async |id: &str| {
+        format!("/acme/projects/finance/runs/{}", install.run("finance", id).await)
+    };
+    let (of_second, of_main) = (run(&second).await, run(main).await);
     for code_mode in [false, true] {
         if code_mode {
             install.sql("UPDATE people SET code_mode = TRUE").await;
         }
-        let below = |regular| if code_mode { &builds } else { regular };
         for (path, up) in [
             ("/acme/projects/finance/commits/ana/more-bonds".to_owned(), &of_draft),
             (commit(&second), &of_draft),
             (commit(&third), &of_draft),
             (commit(&first), &of_published),
             (commit(main), &history),
-            (build(&second), below(&of_draft)),
-            (build(main), below(&history)),
+            (of_second.clone(), &runs),
+            (of_main.clone(), &runs),
         ] {
             assert_eq!(&install.page(&path).await.1["bar"]["up"], up, "{path}");
         }
     }
 
-    // The page of a build in code mode has the review of its open draft, and the newest build of the draft.
-    let props = install.page(&build(&second)).await.1;
-    assert_eq!(props["bar"]["draft"]["href"], "/acme/projects/finance/drafts/ana/more-bonds");
-    assert_eq!(props["newest"], json!(null));
     install.passed("ana/more-bonds", &third, "2026-12-04T10:00:00.000Z", json!([])).await;
-    let props = install.page(&build(&second)).await.1;
-    let newest = json!({ "commit": third, "n": 1, "state": "passed", "subject": "third" });
-    assert_eq!(props["newest"], newest);
-    // The commits and the builds of a draft and of a version.
+    // The commits and the runs of a draft and of a version.
     let shown = |props: &Value| {
         let of = |rows: &str, field: &str| -> Vec<_> {
             props[rows].as_array().unwrap().iter().map(|row| row[field].clone()).collect()
         };
-        json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
+        json!([of("commits", "hash"), of("runs", "run")])
     };
-    // A second run of the build of `second`, which failed: it is newer than the build of `third`.
+    // A second run of the build of `second`, which failed: it is newer than the run of `third`.
     install
         .sql(
             r#"INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
@@ -830,13 +813,16 @@ async fn a_project_with_a_version_and_a_draft() {
                WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
         )
         .await;
+    let again = run_of(&install.server, &install.id("finance").await, &second, 2).await.key();
+    let of_first = install.run("finance", &first).await;
+    let runs = [again, install.run("finance", &third).await, install.run("finance", &second).await];
     let props = install.page("/acme/projects/finance/drafts/ana/more-bonds").await.1;
-    assert_eq!(shown(&props), json!([[third, second], [second, third, second], [2, 1, 1]]));
+    assert_eq!(shown(&props), json!([[third, second], runs]));
     assert_eq!(props["commitCount"], 2);
     let props = install.page("/acme/projects/finance/drafts/ana/bonds").await.1;
-    assert_eq!(shown(&props), json!([[first], [first], [1]]));
+    assert_eq!(shown(&props), json!([[first], [of_first]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;
-    assert_eq!(shown(&props), json!([[first], [main], [1]]));
+    assert_eq!(shown(&props), json!([[first], [of_first]]));
 
     // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
@@ -1867,7 +1853,7 @@ async fn the_number_of_open_drafts() {
     let (_, home) = install.page("/acme").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
     assert_eq!(home["connector"], "http://app.test/mcp");
-    for tab in ["", "/drafts", "/history", "/settings", "/tree", "/builds"] {
+    for tab in ["", "/drafts", "/history", "/settings", "/tree", "/runs"] {
         let (_, props) = install.page(&format!("/acme/projects/finance{tab}")).await;
         assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
     }
@@ -1910,8 +1896,8 @@ async fn the_actions_of_a_project() {
     for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none/none"] {
         let rename =
             json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
-        let retry = json!({ "run": 1, "back": back });
-        for (action, body) in [("project/rename", rename), ("run/retry", retry)] {
+        let stop = json!({ "run": 1, "back": back });
+        for (action, body) in [("project/rename", rename), ("run/stop", stop)] {
             let (status, page) = install.act(action, body).await;
             let refused = (status, &page["props"]["message"]);
             assert_eq!(refused, (StatusCode::BAD_REQUEST, &message), "{action} {back}");
@@ -2043,9 +2029,10 @@ async fn the_addresses_of_a_project() {
         let to = answer.headers().get(header::LOCATION).map(|to| to.to_str().unwrap().to_owned());
         (answer.status(), to)
     };
+    let run = install.run("money-course", &draft).await;
     let mut paths: Vec<_> = ["", "/drafts", "/history", "/history/1", "/tree", "/tree/main/videos"]
         .into_iter()
-        .chain(["/blob/main/videos/index.ts", "/builds", "/drafts/ana/bonds"])
+        .chain(["/blob/main/videos/index.ts", "/runs", "/drafts/ana/bonds"])
         .chain([
             "/settings",
             "/changes/bonds/ana/bonds",
@@ -2056,7 +2043,7 @@ async fn the_addresses_of_a_project() {
         .collect();
     paths.extend([
         ("/acme/projects/", format!("/commit/{draft}")),
-        ("/acme/projects/", format!("/builds/{draft}/1")),
+        ("/acme/projects/", format!("/runs/{run}")),
         ("/acme/projects/", "/playlists/money".to_owned()),
         ("/acme/projects/", format!("/commit/{draft}/playlists/money")),
         ("/acme/projects/", format!("/commit/{draft}/videos/bonds?at=one.1")),
@@ -2072,7 +2059,7 @@ async fn the_addresses_of_a_project() {
     }
     // The link of a published video does not have the address.
     let video = install.video("money-course", "bonds").await;
-    for path in ["/acme", "/acme/builds", &video] {
+    for path in ["/acme", "/acme/runs", &video] {
         let body = String::from_utf8(install.get(path).await.1).unwrap();
         assert!(body.contains("money-course") && !body.contains(finance.as_str()), "{path}");
     }
@@ -2170,15 +2157,16 @@ async fn the_activity_of_all_projects() {
         run = ended(&install.server, build).await.run.key();
         title = install.server.store.run(build).await.unwrap().unwrap().task.to_string();
         // The run that the retry starts.
-        page = format!("/acme/projects/course/builds/{commit}/2");
+        page = commit;
     }
     for _ in 0..2 {
         let to = json!({ "address": "course", "branch": "intro", "name": "Fix the intro" });
         assert_eq!(install.act("draft/rename", to).await.0, SEE);
     }
-    let back = "/acme/projects/course/drafts/intro?a=b";
-    let again = json!({ "run": run, "back": back });
-    assert_eq!(install.act("run/retry", again).await, (SEE, json!(back)));
+    let again = install.act("run/retry", json!({ "run": run })).await;
+    let next = run_of(&install.server, &project, &page, 2).await;
+    assert_eq!(again, (SEE, json!(format!("/acme/projects/course/runs/{next}"))));
+    let page = format!("/acme/projects/course/commit/{page}");
     let ready = install.commit("intro", "fourth").await;
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
@@ -2256,9 +2244,9 @@ async fn the_activity_of_all_projects() {
     }
 }
 
-/// A person reads 120 builds in three pages, and comes back. A new build does not move the rows of the next pages.
+/// A person reads 120 runs in three pages, and comes back. A new run does not move the rows of the next pages.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_builds_are_in_pages() {
+async fn the_runs_are_in_pages() {
     let install = Install::new().await;
     install.finance().await;
     let first = install.commit("ana/bonds", "first").await;
@@ -2285,21 +2273,21 @@ async fn the_builds_are_in_pages() {
     add(2, 120).await;
     let subjects = |page: &Value| -> Vec<String> {
         let items = page["items"].as_array().unwrap();
-        items.iter().map(|item| item["subject"].as_str().unwrap().to_owned()).collect()
+        items.iter().map(|item| item["detail"].as_str().unwrap().to_owned()).collect()
     };
     let rows = |from: i64, to: i64| -> Vec<String> {
         (to..=from).rev().map(|n| if n == 1 { "first".to_owned() } else { n.to_string() }).collect()
     };
     for address in [None, Some("finance")] {
         let path =
-            address.map_or("/acme/builds".to_owned(), |at| format!("/acme/projects/{at}/builds"));
+            address.map_or("/acme/runs".to_owned(), |at| format!("/acme/projects/{at}/runs"));
         let show = async |cursor: &Value| {
             let body = json!({ "address": address, "cursor": cursor });
-            let (status, mut page) = install.act("builds/show", body).await;
+            let (status, mut page) = install.act("runs/show", body).await;
             assert_eq!(status, StatusCode::OK);
-            page["props"]["builds"].take()
+            page["props"]["runs"].take()
         };
-        let newest = install.page(&path).await.1["builds"].take();
+        let newest = install.page(&path).await.1["runs"].take();
         assert_eq!((subjects(&newest), &newest["previousCursor"]), (rows(120, 71), &json!(null)));
         add(121, 125).await;
         let second = show(&newest["nextCursor"]).await;
@@ -2543,19 +2531,20 @@ async fn each_page_has_a_title() {
     let chapters = json!([chapter("one", "a")]);
     install.passed("ana/bonds", &commit, "2026-12-01T10:00:00.000Z", chapters).await;
 
+    let run = install.run("finance", &commit).await;
     let titles = [
         ("/acme", "aula-cloud"),
         ("/acme/activity", "Activity · aula-cloud"),
         ("/acme/people", "People · aula-cloud"),
         ("/acme/narration-urls", "Narration URLs · aula-cloud"),
-        ("/acme/builds", "Builds · aula-cloud"),
+        ("/acme/runs", "Runs · aula-cloud"),
         ("/acme/projects/finance", "Finance course · aula-cloud"),
         ("/acme/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),
         ("/acme/projects/finance/history", "History · Finance course · aula-cloud"),
         ("/acme/projects/finance/downloads", "Downloads · Finance course · aula-cloud"),
         ("/acme/projects/finance/settings", "Settings · Finance course · aula-cloud"),
         ("/acme/projects/finance/tree", "Code · Finance course · aula-cloud"),
-        ("/acme/projects/finance/builds", "Builds · Finance course · aula-cloud"),
+        ("/acme/projects/finance/runs", "Runs · Finance course · aula-cloud"),
         ("/acme/projects/finance/drafts/ana/bonds", "Two bonds · Finance course · aula-cloud"),
         (
             "/acme/projects/finance/commits/ana/bonds",
@@ -2566,8 +2555,8 @@ async fn each_page_has_a_title() {
             "Explain two bonds · Finance course · aula-cloud",
         ),
         (
-            &format!("/acme/projects/finance/builds/{commit}/1"),
-            "Build of Two bonds · Finance course · aula-cloud",
+            &format!("/acme/projects/finance/runs/{run}"),
+            &format!("Run {run} · Finance course · aula-cloud"),
         ),
         (
             &format!("/acme/projects/finance/commit/{commit}/videos/bonds"),
@@ -2583,10 +2572,9 @@ async fn each_page_has_a_title() {
     let (_, props) = install.page("/acme/projects/finance/history/7").await;
     assert_eq!(props["head"]["title"], "Error 404 · aula-cloud");
 
-    // A build knows the subject of its commit, and all the builds of the commit.
-    let (_, props) = install.page(&format!("/acme/projects/finance/builds/{commit}/1")).await;
-    assert_eq!(props["subject"], "Explain two bonds");
-    assert_eq!(props["attempts"].as_array().unwrap().len(), 1);
+    // A run knows the subject of the commit of its build.
+    let (_, props) = install.page(&format!("/acme/projects/finance/runs/{run}")).await;
+    assert_eq!(props["run"]["detail"], "Explain two bonds");
     let (_, props) = install.page(&format!("/acme/projects/finance/commit/{commit}")).await;
     let texts = (&props["commit"]["subject"], &props["commit"]["body"]);
     assert_eq!(texts, (&json!("Explain two bonds"), &json!("With a table.")));

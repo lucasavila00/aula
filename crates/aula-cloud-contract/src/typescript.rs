@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
-use crate::{BuildLog, NameErrors, Shown, TextErrors, Watched, write_components};
+use crate::{NameErrors, RunLog, Shown, TextErrors, Watched, write_components};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
@@ -19,7 +19,7 @@ pub fn typescript() -> String {
     // The view of the cards trusts the answer of `show`.
     file.types.add::<Shown>();
     let watched = file.parser::<Watched>();
-    let build_log = file.parser::<BuildLog>();
+    let run_log = file.parser::<RunLog>();
     let name_errors = file.parser::<NameErrors>();
     let text_errors = file.parser::<TextErrors>();
     let checked: String =
@@ -30,7 +30,7 @@ pub fn typescript() -> String {
          /** The parser of the answer of the tool `watch`. */\n\
          export const watchedParser = {watched};\n\n\
          /** The parser of the lines of the log of a build. */\n\
-         export const buildLogParser = {build_log};\n\n\
+         export const runLogParser = {run_log};\n\n\
          /** The parser of the errors of a form with a name and an address. */\n\
          export const nameErrorsParser = {name_errors};\n\n\
          /** The parser of the errors of a form with one text. */\n\

@@ -4,11 +4,10 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead,
-    ProjectHead, ProjectPath, RunState, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead, ProjectHead,
+    ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos, TopBarAbout,
+    TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
-use aula_cloud_store::activity::platform;
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
@@ -223,53 +222,6 @@ impl View {
         let published = self.server.published(&project.id).await?;
         Ok(head_of(&self.server, project, published.as_ref()).await?)
     }
-
-    /// The rows of the builds of a project.
-    pub fn rows_of(project: &Project, builds: &[Build]) -> Vec<BuildRow> {
-        builds.iter().map(|build| Self::row_of(project, build)).collect()
-    }
-
-    /// The row of a build of a project in a list.
-    pub fn row_of(project: &Project, build: &Build) -> BuildRow {
-        let Project { org, address, name, .. } = project;
-        BuildRow {
-            run: build.run.key(),
-            org: org.to_string(),
-            address: address.to_string(),
-            project_name: name.clone(),
-            branch: build.branch.clone(),
-            commit: build.commit.clone(),
-            n: build.n,
-            state: build.state,
-            place: build.place,
-            step: step_of(build),
-            error: build.why(),
-            warning_count: build.warnings,
-            person: build.person.clone(),
-            platform: platform(&build.platform),
-            milliseconds: milliseconds_of(build),
-            created_at: iso(build.created_at),
-            ended_at: build.ended_at.map(iso),
-            time: relative_time(build.created_at),
-            version: build.version,
-        }
-    }
-}
-
-/// How long a build ran, or runs or waits until now.
-pub fn milliseconds_of(build: &Build) -> Option<i64> {
-    let waits = build.place.is_some().then_some(build.created_at);
-    let start = build.started_at.or(waits)?;
-    let end = build.ended_at.unwrap_or_else(Utc::now);
-    Some((end - start).num_milliseconds())
-}
-
-/// What a build that is not ended does.
-fn step_of(build: &Build) -> Option<String> {
-    match build.state {
-        RunState::Queued => Some("In the queue".to_owned()),
-        _ => build.step.clone(),
-    }
 }
 
 /// A build that passed, with its site file. A request finds it one time and passes it on.
@@ -307,7 +259,6 @@ impl Server {
         Some(Check {
             run: shown.run.key(),
             commit: shown.commit.clone(),
-            n: shown.n,
             state: shown.state,
             place: shown.place,
             warning_count: shown.warnings,
@@ -371,7 +322,6 @@ impl Server {
         });
         TabVideos {
             commit: build.commit.clone(),
-            n: build.n,
             time: iso(build.ended_at.unwrap_or(build.created_at)),
             videos: videos.collect(),
         }

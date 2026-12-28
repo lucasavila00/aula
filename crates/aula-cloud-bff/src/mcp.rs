@@ -1010,7 +1010,7 @@ impl Tools {
             let percent = download.percent.map(|percent| format!(", {percent}%"));
             return Ok(Err(format!(
                 "download {id} is not ready: run {run} {}{}. Call run with {run} for its state.",
-                if download.state == RunState::Queued { "waits" } else { "works" },
+                if download.state == RunState::Queued { "is queued" } else { "is running" },
                 percent.unwrap_or_default(),
             )));
         }

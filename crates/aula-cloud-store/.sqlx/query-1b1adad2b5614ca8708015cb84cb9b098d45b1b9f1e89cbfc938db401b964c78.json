@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT tasks.id AS \"task: aula_cloud_store::tasks::TaskId\", runs.id AS \"run: aula_cloud_store::runs::RunId\",\n                 project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions\n                   WHERE versions.project = tasks.project AND versions.source = builds.\"commit\") AS version,\n                 (SELECT COUNT(*) FROM runs AS before WHERE before.task = tasks.id AND before.id <= runs.id) AS \"n!\",\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,\n                 CASE state WHEN 'passed' THEN site END AS site, report, error, warnings, new_sentences, new_characters,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))\n                 AND runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id)\n                 AND ($2::BIGINT IS NULL OR runs.id < $2)\n               ORDER BY runs.id DESC LIMIT $3",
+  "query": "SELECT tasks.id AS \"task: aula_cloud_store::tasks::TaskId\", runs.id AS \"run: aula_cloud_store::runs::RunId\",\n                 project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions\n                   WHERE versions.project = tasks.project AND versions.source = builds.\"commit\") AS version,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,\n                 CASE state WHEN 'passed' THEN site END AS site, report, error, warnings, new_sentences, new_characters,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id WHERE runs.id = $1",
   "describe": {
     "columns": [
       {
@@ -77,12 +77,6 @@
       },
       {
         "ordinal": 7,
-        "name": "n!",
-        "type_info": "Int8",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 8,
         "name": "state: aula_cloud_store::records::StateColumn",
         "type_info": "Text",
         "origin": {
@@ -93,13 +87,13 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "place",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "step",
         "type_info": "Text",
         "origin": {
@@ -110,13 +104,13 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 10,
         "name": "site",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 12,
+        "ordinal": 11,
         "name": "report",
         "type_info": "Text",
         "origin": {
@@ -127,7 +121,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 12,
         "name": "error",
         "type_info": "Text",
         "origin": {
@@ -138,7 +132,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 13,
         "name": "warnings",
         "type_info": "Int8",
         "origin": {
@@ -149,7 +143,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 14,
         "name": "new_sentences",
         "type_info": "Int8",
         "origin": {
@@ -160,7 +154,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 15,
         "name": "new_characters",
         "type_info": "Int8",
         "origin": {
@@ -171,13 +165,13 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 16,
         "name": "person!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 18,
+        "ordinal": 17,
         "name": "platform",
         "type_info": "Text",
         "origin": {
@@ -188,7 +182,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 18,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -199,7 +193,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 19,
         "name": "started_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -210,7 +204,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 20,
         "name": "ended_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -221,7 +215,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 21,
         "name": "stopped_by",
         "type_info": "Text",
         "origin": "Expression"
@@ -229,10 +223,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Int8",
-        "Int8",
-        "Text"
+        "Int8"
       ]
     },
     "nullable": [
@@ -242,7 +233,6 @@
       false,
       false,
       false,
-      null,
       null,
       false,
       null,
@@ -261,5 +251,5 @@
       null
     ]
   },
-  "hash": "ebc2f8cc01e724ba7005ac7fd7c272d4574f529418dc5b27ec033ddf54b90e30"
+  "hash": "1b1adad2b5614ca8708015cb84cb9b098d45b1b9f1e89cbfc938db401b964c78"
 }

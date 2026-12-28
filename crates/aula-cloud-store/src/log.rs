@@ -2,7 +2,7 @@
 //!
 //! The server writes the new lines of a run that runs each second (`show` of the queue), and the last ones with its
 //! end: a row of `run_log` for each line. After the end, the queue moves the log to the bucket: the object `logs/<hash>`.
-//! The page of a build reads the lines, while the build runs and after its end.
+//! The page of a run reads the lines, while the run runs and after its end.
 //!
 //! The code of a video can print anything. So a line loses its terminal colours and its control characters, and the log
 //! has a limit. A line over the limit is dropped, and the run goes on.
@@ -17,8 +17,6 @@ use sqlx::{PgConnection, PgExecutor};
 use crate::runs::RunId;
 use crate::{Failure, Store};
 
-/// Each step of a build that passes, in order.
-pub const ORDER: [&str; 6] = [QUEUE, "git checkout", "npm ci", "aula program", "build", "store"];
 /// The step before a run has a place to run.
 pub const QUEUE: &str = "queue";
 

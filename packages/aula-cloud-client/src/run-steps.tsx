@@ -1,24 +1,24 @@
-// The steps of a build with their log, in code mode, in the form of GitHub Actions: each step has its state, its name
+// The steps of a run with their log, in the form of GitHub Actions: each step has its state, its name
 // and its time, and opens to its numbered lines. The step that runs is open and the window follows its new lines. The
 // step that failed is open at its error.
 import { Button, Collapsible, LinkButton, Loader } from "@cloudflare/kumo";
-import { ArrowDownIcon, CaretRightIcon, CircleDashedIcon, MinusCircleIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore } from "react";
 
-import type { LogStep, NumberedLine } from "./build-log.ts";
+import type { LogStep, NumberedLine } from "./run-log.ts";
 import { type EndFollower, endFollower } from "./follow-end.ts";
-import type { BuildDetail } from "./generated/contract.ts";
+import type { RunDetail } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
-import { duration, isActive } from "./page-texts.ts";
+import { duration } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 
 /** How many lines of a step the page shows at first, and how many each click adds. */
 const LINES = 1000;
 
-type StepState = "passed" | "running" | "failed" | "stopped" | "waiting" | "skipped";
+type StepState = "passed" | "running" | "failed" | "stopped";
 
-/** The state of the last step that started, by the state of its build. Each step before it passed. */
-const LAST: Readonly<Record<BuildDetail["state"], StepState>> = {
+/** The state of the last step that started, by the state of its run. Each step before it passed. */
+const LAST: Readonly<Record<RunDetail["state"], StepState>> = {
   queued: "running",
   running: "running",
   passed: "passed",
@@ -27,14 +27,12 @@ const LAST: Readonly<Record<BuildDetail["state"], StepState>> = {
   refused: "stopped",
 };
 
-/** The icon of a step. The states of a build have the icon of the build. */
+/** The icon of a step. It is that of a run. */
 const MARK: Readonly<Record<StepState, React.ReactNode>> = {
   passed: <StateIcon state="passed" size={16} />,
   running: <StateIcon state="running" size={16} />,
   failed: <StateIcon state="failed" size={16} />,
   stopped: <StateIcon state="stopped" size={16} />,
-  waiting: <CircleDashedIcon size={16} className="flex-none text-kumo-subtle" />,
-  skipped: <MinusCircleIcon size={16} className="flex-none text-kumo-subtle" />,
 };
 
 /** The look of a line: a problem, the command of the step, or an output. */
@@ -86,7 +84,7 @@ function Lines({
               className={`flex ${isTarget ? "bg-kumo-info-tint shadow-[inset_2px_0_0_var(--color-kumo-brand)]" : toneOf(line)}`}
             >
               <span
-                title={`${duration(line.after)} after the start of the build`}
+                title={`${duration(line.after)} after the start of the run`}
                 className="w-[52px] flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-[40px] upto640:pr-2"
               >
                 {line.number}
@@ -97,7 +95,7 @@ function Lines({
         })}
       </ol>
       {running && (
-        // The state of the build is the only status for a screen reader.
+        // The state of the run is the only status for a screen reader.
         <div aria-hidden="true" className="py-1 pl-[52px] upto640:pl-[40px]">
           <Loader size={12} className="text-kumo-subtle" />
         </div>
@@ -137,12 +135,10 @@ function Step({
             className={`flex-none text-kumo-subtle transition-transform ${open ? "rotate-90" : ""} ${empty ? "invisible" : ""}`}
           />
           {MARK[state]}
-          <span
-            className={`min-w-0 flex-1 font-mono text-[13px] wrap-anywhere ${step.ms == null ? "text-kumo-subtle" : "text-kumo-strong"}`}
-          >
+          <span className="min-w-0 flex-1 font-mono text-[13px] wrap-anywhere text-kumo-strong">
             {step.name} <span className="sr-only">{state}</span>
           </span>
-          {step.ms != null && <span className="flex-none text-kumo-subtle tabular-nums">{duration(step.ms)}</span>}
+          <span className="flex-none text-kumo-subtle tabular-nums">{duration(step.ms)}</span>
         </Collapsible.Trigger>
         <Collapsible.Panel>
           <div {...(running ? { ref: end.text } : {})}>
@@ -154,15 +150,15 @@ function Step({
   );
 }
 
-/** The card **Steps** of `build`. */
-export function BuildSteps({
-  build,
+/** The card **Steps** of `run`. */
+export function RunSteps({
+  run,
   steps,
   chosen,
   onChoose,
   target,
 }: {
-  readonly build: BuildDetail;
+  readonly run: RunDetail;
   readonly steps: readonly LogStep[];
   /** Whether each step is open that the person opened or closed, by its name. */
   readonly chosen: Readonly<Record<string, boolean>>;
@@ -171,24 +167,19 @@ export function BuildSteps({
 }) {
   const [end] = useState(endFollower);
   const lost = useSyncExternalStore(end.subscribe, end.lost);
-  const last = steps.findLastIndex(({ ms }) => ms != null);
-  const stateAt = (at: number): StepState => {
-    if (at < last) return "passed";
-    if (at === last) return LAST[build.state];
-    return isActive(build) ? "waiting" : "skipped";
-  };
+  const stateAt = (at: number): StepState => (at < steps.length - 1 ? "passed" : LAST[run.state]);
   return (
     <RowsPart
       title="Steps"
       action={
-        <LinkButton variant="ghost" size="sm" href={build.rawLog} target="_blank">
+        <LinkButton variant="ghost" size="sm" href={run.rawLog} target="_blank">
           Raw log
         </LinkButton>
       }
     >
       <ol className="m-0 list-none p-0">
         {steps.map((step, at) => (
-          // A build has each step one time.
+          // A run has each step one time.
           <Step
             key={step.name}
             step={step}

@@ -1,7 +1,7 @@
-// The state of a build, a commit and a branch, as each page of aula-cloud shows them. The toolbar gives the dark mode.
+// The state of a run, a commit and a branch, as each page of aula-cloud shows them. The toolbar gives the dark mode.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { BranchRef, BuildStateLabel, CommitRef } from "../../../aula-cloud-client/src/git-parts.tsx";
+import { BranchRef, RunStateLabel, CommitRef } from "../../../aula-cloud-client/src/git-parts.tsx";
 
 import { storyCapabilities } from "./inertia.tsx";
 
@@ -25,18 +25,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Each state: with its word, and only its icon. The last ones are a build with warnings, and a commit with no build. */
+/** Each state: with its word, and only its icon. The last ones are a run with warnings, and a commit with no build. */
 export const States: Story = {
   render: () => (
     <ul className="m-0 flex list-none flex-col gap-3 p-0">
       {[
-        ...STATES.map((state) => ({ commit: COMMIT, n: 1, state, warningCount: 0 })),
-        { commit: COMMIT, n: 1, state: "passed" as const, warningCount: 378 },
+        ...STATES.map((state) => ({ run: 456, state, warningCount: 0 })),
+        { run: 456, state: "passed" as const, warningCount: 378 },
+        { run: 456, state: "queued" as const, place: 2 },
+        { run: 456, state: "running" as const, percent: 40 },
         null,
-      ].map((build, at) => (
+      ].map((run, at) => (
         <li key={at} className="flex items-center gap-6">
-          <BuildStateLabel {...PART} build={build} link word="label" />
-          <BuildStateLabel {...PART} build={build} link />
+          <RunStateLabel {...PART} run={run} link word="label" />
+          <RunStateLabel {...PART} run={run} link />
         </li>
       ))}
     </ul>

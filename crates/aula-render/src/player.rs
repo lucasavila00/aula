@@ -463,7 +463,13 @@ fn draw<'a>(
                 drawn = true;
                 let (width, height) = (usize::from(pixmap.width()), usize::from(pixmap.height()));
                 let pixels = pixmap.data_as_u8_slice_mut().as_chunks_mut::<4>().0;
-                effects.start(width, height, f64::from(scene.height()) * scale(transform));
+                let mut first = i;
+                while c[first] == op::AREA {
+                    first += op::AREA_WORDS as usize;
+                }
+                let blur =
+                    if c[first] == op::FOCUS { f(first + 1) * scale(transform) } else { 0.0 };
+                effects.start(width, height, f64::from(scene.height()) * scale(transform), blur);
                 // The focus is before the light. A light with no focus goes directly on the picture.
                 let mut blurred = false;
                 while c.get(i) == Some(&op::AREA) {

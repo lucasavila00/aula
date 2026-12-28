@@ -20,7 +20,6 @@ import type {
   Level,
   TabVideos,
   TopBarData,
-  BuildRow,
   PlaylistProps,
   PageHead,
   ProjectHead,
@@ -28,6 +27,7 @@ import type {
   ProjectSettingsProps,
   PublishedVideo,
   Version,
+  RunRow,
   VersionProps,
   VersionRow,
   VideoProps,
@@ -75,9 +75,8 @@ const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 /** The check of a commit whose first build has the state `state`. */
 const checkOf = (state: Check["state"]): Check => ({
-  run: 1240,
+  run: 456,
   commit: DEMO_FEATURE,
-  n: 1,
   state,
   place: state === "queued" ? 1 : null,
   warningCount: 0,
@@ -492,35 +491,27 @@ export const branchesLongNames: BranchesProps = {
   ],
 };
 
-const buildRow = (
-  address: string,
-  branch: string,
-  commit: string,
-  n: number,
-  state: BuildRow["state"],
-  time: string,
-  step?: string | null | undefined,
-  error?: string | null | undefined,
-): BuildRow => ({
-  run: 1239 + n,
+const runRow = (address: string, branch: string, commit: string, subject: string): RunRow => ({
   org: "acme",
+  run: 456,
   address,
   projectName: projectName(address),
+  kind: "build",
+  id: 122,
+  detail: subject,
+  href: `/acme/projects/${address}/commit/${commit}`,
   branch,
-  commit,
-  n,
-  state,
-  place: state === "queued" ? 1 : null,
-  step,
-  error,
+  state: "passed",
+  place: null,
+  percent: null,
+  step: null,
+  error: null,
   warningCount: 0,
   person: "ana@acme.test",
   platform: "mcp",
-  milliseconds: state === "queued" ? null : 110_000,
+  milliseconds: 110_000,
   createdAt: "2026-12-18T14:05:00Z",
-  endedAt: state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
-  time,
-  version: null,
+  endedAt: "2026-12-18T14:07:00Z",
 });
 
 // The Branch page.
@@ -531,7 +522,6 @@ const draftCurrent = (
   videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
 ): TabVideos => ({
   commit,
-  n: 1,
   time: "2026-12-18T14:07:00Z",
   videos: videos.map(({ id, title, chapters }) => ({
     id,
@@ -585,12 +575,7 @@ const draftHead = (address: string, branch: string, commit: string) => ({
   time: "2026-12-18T14:05:00Z",
   closed: null,
   version: null,
-  builds: [
-    {
-      ...buildRow(address, branch, commit, 1, "passed", "2 min ago"),
-      subject: "Add the docs page and its screenshots",
-    },
-  ],
+  runs: [runRow(address, branch, commit, "Add the docs page and its screenshots")],
   commits: [
     commitRow(commit, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
     commitRow(
@@ -1147,7 +1132,7 @@ export const historyCodeMode: HistoryProps = {
 const COMMIT = "959836a3fe54b636a255e4d9c999c1251616a73c";
 const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
   id,
-  run: 1240 + id,
+  run: 420 + id,
   video: "bond-prices",
   title: "Bond prices",
   commit: COMMIT,
@@ -1179,24 +1164,42 @@ const downloadsOf = (items: readonly DownloadRow[], other: Partial<DownloadsProp
   ...other,
 });
 const readyFile = file(
-  4,
-  { kind: "ready", size: "84 MB", until: "2027-01-03T10:00:00.000Z", href: "/acme/projects/demo-videos/downloads/4" },
+  124,
+  {
+    kind: "ready",
+    size: "84 MB",
+    until: "2027-01-03T10:00:00.000Z",
+    href: "/acme/projects/demo-videos/downloads/124/file",
+  },
   { askedAt: "2026-12-22T14:00:00.000Z", time: "3 h ago" },
 );
 export const downloadsEmpty: DownloadsProps = downloadsOf([], {});
 export const downloadsAllStates: DownloadsProps = downloadsOf(
   [
-    file(1, { kind: "waits", place: 2 }, {}),
-    file(2, { kind: "waits", place: 1 }, { ...small, version: "Say the price of an old bond" }),
-    file(3, { kind: "runs", percent: 40 }, { person: "ben@acme.test", time: "9 min ago" }),
+    file(131, { kind: "run", state: "queued", place: 2, percent: null }, {}),
+    file(
+      130,
+      { kind: "run", state: "queued", place: 1, percent: null },
+      { ...small, version: "Say the price of an old bond" },
+    ),
+    file(
+      129,
+      { kind: "run", state: "running", place: null, percent: 40 },
+      { person: "ben@acme.test", time: "9 min ago" },
+    ),
     readyFile,
     file(
-      5,
-      { kind: "failed", error: "ffmpeg cannot read the clip demo.mp4 as an MP4, WebM, WAV or MP3 file" },
+      122,
+      {
+        kind: "run",
+        state: "failed",
+        place: null,
+        percent: null,
+      },
       { time: "yesterday" },
     ),
-    file(6, { kind: "failed", error: "stopped by ana@acme.test" }, { time: "yesterday" }),
-    file(7, { kind: "expired" }, { version: "v11", time: "9 days ago" }),
+    file(121, { kind: "run", state: "stopped", place: null, percent: null }, { time: "yesterday" }),
+    file(109, { kind: "expired" }, { version: "v11", time: "9 days ago" }),
   ],
   {},
 );
@@ -1204,7 +1207,7 @@ export const downloadsOfOneVideo: DownloadsProps = downloadsOf([readyFile], {
   query: { video: "bond-prices" },
   title: "Bond prices",
 });
-export const downloadsOneFile: DownloadsProps = downloadsOf([readyFile], { query: { download: 4 } });
+export const downloadsOne: DownloadsProps = downloadsOf([readyFile], { query: { download: 124 } });
 export const downloadsLongNames: DownloadsProps = downloadsOf(
   [
     file(
@@ -1217,7 +1220,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
       },
       { ...small, title: LONG_PLAYLIST, version: LONG_BRANCH, person: LONG_AUTHOR },
     ),
-    file(2, { kind: "waits", place: 12 }, { title: LONG_PLAYLIST, person: LONG_AUTHOR }),
+    file(2, { kind: "run", state: "queued", place: 12, percent: null }, { title: LONG_PLAYLIST, person: LONG_AUTHOR }),
   ],
   {},
 );
@@ -1233,13 +1236,7 @@ export const versionTypicalWriter: VersionProps = {
   check: passed,
   commits: typicalCommits.slice(0, 2),
   commitCount: 2,
-  builds: [
-    {
-      ...buildRow("demo-videos", "main", DEMO_MAIN, 1, "passed", "2 min ago"),
-      version: 4,
-      subject: "Add the doubling example",
-    },
-  ],
+  runs: [runRow("demo-videos", "main", DEMO_MAIN, "Add the doubling example")],
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
@@ -1614,7 +1611,6 @@ const LIQUIDITY_VIDEOS = [
 ] as const;
 const liquidityVideos = (commit: string, count: number, time: string): TabVideos => ({
   commit,
-  n: 1,
   time,
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,
@@ -1639,10 +1635,7 @@ const liquidityCommits = [
 const liquidityRows = liquidityCommits.map(({ commit, subject }) =>
   commitRow(commit, subject, "ana@acme.com", "2026-12-21T14:02:00Z", commit === LIQUIDITY_HEAD ? passed : null),
 );
-const liquidityBuild = {
-  ...buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago"),
-  subject: LIQUIDITY,
-};
+const liquidityRun = runRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, LIQUIDITY);
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   codeChanges: DEMO_CHANGES,
   info: INFO,
@@ -1659,7 +1652,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   version: null,
   check: passed,
   errors: [],
-  builds: [liquidityBuild],
+  runs: [liquidityRun],
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
@@ -1694,7 +1687,7 @@ export const designVersion: VersionProps = {
   check: passed,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
-  builds: [{ ...liquidityBuild, branch: "main", commit: DEMO_MAIN, version: 3 }],
+  runs: [liquidityRun],
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },

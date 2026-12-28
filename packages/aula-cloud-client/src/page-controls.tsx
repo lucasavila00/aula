@@ -1,7 +1,7 @@
 // The controls of a long list, which the server gives in pages (ADR 52).
 import { Pagination } from "@cloudflare/kumo";
 
-import type { ProjectBuildsProps, ShownWarnings } from "./generated/contract.ts";
+import type { RunsProps, ShownWarnings } from "./generated/contract.ts";
 
 /** The controls of a list in pages: which items it shows, and the buttons to the other pages. A list of one
  * page has none. */
@@ -37,7 +37,7 @@ export function PageAfterControls({
   page: { previousCursor, nextCursor },
   onCursor,
 }: {
-  readonly page: Pick<ProjectBuildsProps["builds"], "previousCursor" | "nextCursor">;
+  readonly page: Pick<RunsProps["runs"], "previousCursor" | "nextCursor">;
   readonly onCursor: (cursor: string | null | undefined) => void;
 }) {
   if (previousCursor == null && nextCursor == null) return null;

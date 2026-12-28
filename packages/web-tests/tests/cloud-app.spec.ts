@@ -12,11 +12,12 @@ import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine/page-tokens";
 import type {
   ActivityProps,
   BranchProps,
-  BuildLog,
-  BuildProps,
   Card,
   CodeProps,
   CommitsProps,
+  RunLog,
+  RunProps,
+  RunsProps,
   VersionProps,
   VideoProps,
   VideoParagraph,
@@ -130,7 +131,7 @@ interface Shown {
   url?: string | null | undefined;
 }
 
-/** The server of the web app, with `props` as the page of each path. `log` answers for the log of a build. */
+/** The server of the web app, with `props` as the page of each path. `log` answers for the log of a run. */
 async function appServer(
   app: App,
   pages: Record<string, Shown>,
@@ -303,9 +304,8 @@ test("a reload in the background that fails changes nothing on the page, and the
 }) => {
   const path = "/acme/projects/demo-videos/drafts/building";
   let check: BranchProps["check"] = {
-    run: 1239,
+    run: 455,
     commit: branchChanges.commit,
-    n: 1,
     state: "running",
     place: null,
     warningCount: 0,
@@ -480,59 +480,124 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
   }
 });
 
-/** A line of the log of a build. Null: the step starts. */
+const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
+/** The page of a run that makes a build. */
+const RUNNING: RunProps = {
+  bar: codeFileWriter.bar,
+  head: { title: "Run 456 · Demo videos · aula-cloud", description: null },
+  run: {
+    org: "acme",
+    run: 456,
+    address: "demo-videos",
+    projectName: "Demo videos",
+    kind: "build",
+    id: 122,
+    detail: "Add the docs page",
+    href: "/acme/projects/demo-videos/commit/3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3",
+    branch: "feature/add-docs",
+    state: "running",
+    place: null,
+    percent: null,
+    step: "check",
+    error: null,
+    createdAt: "2026-12-22T16:59:00.000Z",
+    endedAt: null,
+    warningCount: 0,
+    person: "ana@acme.test",
+    platform: "mcp",
+    milliseconds: 60_000,
+    errors: [],
+    stoppedBy: null,
+    log: `${RUN_PAGE}/log`,
+    rawLog: `${RUN_PAGE}/log.txt`,
+  },
+  commit: "3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3",
+  warnings: {
+    groups: [],
+    group: 0,
+    page: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
+  },
+  retryable: false,
+};
+const FILE_PAGE = "/acme/projects/demo-videos/runs/457";
+/** A run of a download, which waits behind one other. */
+const FILE_RUN: RunProps["run"] = {
+  ...RUNNING.run,
+  run: 457,
+  kind: "download",
+  id: 123,
+  detail: "Bond prices, v3, George, 1080p, 60 fps",
+  href: "/acme/projects/demo-videos/downloads?download=123",
+  state: "queued",
+  place: 2,
+  step: null,
+  log: `${FILE_PAGE}/log`,
+  rawLog: `${FILE_PAGE}/log.txt`,
+};
+
+test("the tab Runs has the runs of builds and of downloads", async ({ page }) => {
+  const path = "/acme/runs";
+  const runs: RunsProps = {
+    bar: codeFileWriter.bar,
+    head: { title: "Runs · aula-cloud", description: null },
+    org: "acme",
+    queue: { places: 1, inUse: 1, runs: [RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run })) },
+    runs: { items: [], previousCursor: null, nextCursor: null },
+  };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Runs", props: () => runs } },
+    () => true,
+  );
+  await page.goto(new URL(path, server.url).href);
+  const rows = page.getByRole("region", { name: "Queue" }).getByRole("row");
+  await expect(rows.filter({ hasText: "Build 122 · Add the docs page" })).toContainText("Run 456");
+  await expect(rows.filter({ hasText: "Download 123 · Bond prices" })).toContainText("Queued, 2nd");
+});
+
+test("a person stops a run on its page, and Retry opens the new run", async ({ page }) => {
+  const newPath = "/acme/projects/demo-videos/runs/458";
+  const [stop, retry] = ["/acme/actions/run/stop", "/acme/actions/run/retry"];
+  const waits: RunProps = { ...RUNNING, run: FILE_RUN };
+  const stopped: RunProps = {
+    ...waits,
+    run: { ...FILE_RUN, state: "stopped", place: null, stoppedBy: "ana@acme.test" },
+    retryable: true,
+  };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [FILE_PAGE]: { component: "Run", props: () => waits },
+      [stop]: { component: "Run", props: () => stopped, url: FILE_PAGE },
+      [retry]: { component: "Run", props: () => ({ ...waits, run: { ...FILE_RUN, run: 458 } }), url: newPath },
+    },
+    () => true,
+    (_, response) => {
+      const log: RunLog = { lines: [], next: 0, until: 0 };
+      response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(log));
+    },
+  );
+  await page.goto(new URL(FILE_PAGE, server.url).href);
+  const bodyOf = async (action: string, name: string): Promise<unknown> => {
+    const asked = page.waitForRequest((request) => request.url().endsWith(action));
+    await page.getByRole("button", { name }).click();
+    return (await asked).postDataJSON();
+  };
+  expect(await bodyOf(stop, "Stop")).toEqual({ run: 457, back: FILE_PAGE });
+  await expect(page.getByText("ana@acme.test stopped this run")).toBeVisible();
+  expect(await bodyOf(retry, "Retry download 123")).toEqual({ run: 457 });
+  await expect(page.getByRole("heading", { level: 1, name: "Run 458" })).toBeVisible();
+  await expect(page).toHaveURL(new URL(newPath, server.url).href);
+});
+
+/** A line of the log of a run. Null: the step starts. */
 const line = (at: number, text: string | null | undefined) => ({ at, step: "check", text, level: null });
 
-test("the log of a build: a request that fails changes nothing, and an error of the ended build opens its line", async ({
+test("the log of a run: a request that fails changes nothing, and an error of the ended run opens its line", async ({
   page,
 }) => {
-  const commit = "3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3";
-  const path = `/acme/projects/demo-videos/builds/${commit}/1`;
-  const building: BuildProps = {
-    bar: codeFileWriter.bar,
-    head: { title: "Build of Add the docs page · Demo videos · aula-cloud", description: null },
-    build: {
-      run: 1240,
-      org: "acme",
-      address: "demo-videos",
-      projectName: "Demo videos",
-      branch: "feature/add-docs",
-      commit,
-      n: 1,
-      state: "running",
-      place: null,
-      step: "check",
-      error: null,
-      createdAt: "2026-12-22T16:59:00.000Z",
-      endedAt: null,
-      time: "1 min ago",
-      warningCount: 0,
-      version: null,
-      person: "ana@acme.test",
-      platform: "mcp",
-      milliseconds: 60_000,
-      errors: [],
-      stoppedBy: null,
-      videos: [],
-      log: `${path}/log`,
-      rawLog: `${path}/log.txt`,
-    },
-    warnings: {
-      groups: [],
-      group: 0,
-      page: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
-    },
-    newest: null,
-    info: null,
-    newSentences: 0,
-    newCharacters: 0,
-    name: "Add the docs page",
-    subject: "Add the docs page",
-    attempts: [],
-    retryRun: null,
-  };
-  /** The parts of the log, by the place where they start. The build ends when the page has the second one. */
-  const parts: Record<string, BuildLog["lines"]> = {
+  /** The parts of the log, by the place where they start. The run ends when the page has the second one. */
+  const parts: Record<string, RunLog["lines"]> = {
     0: [line(0, null), line(0, "one")],
     1: [{ ...line(1000, "two"), level: "warning" }],
     2: [{ ...line(2000, "three"), level: "error" }],
@@ -542,12 +607,10 @@ test("the log of a build: a request that fails changes nothing, and an error of 
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [path]: {
-        component: "Build",
+      [RUN_PAGE]: {
+        component: "Run",
         props: () =>
-          ended
-            ? { ...building, build: { ...building.build, state: "failed", errors: [{ message: "three" }] } }
-            : building,
+          ended ? { ...RUNNING, run: { ...RUNNING.run, state: "failed", errors: [{ message: "three" }] } } : RUNNING,
       },
     },
     () => true,
@@ -564,8 +627,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       }
       ended ||= after === "1";
       const lines = parts[after] ?? [];
-      const log: BuildLog = {
-        steps: ["check"],
+      const log: RunLog = {
         lines,
         next: Number(after) + (lines.length > 0 ? 1 : 0),
         until: 2000,
@@ -573,7 +635,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(log));
     },
   );
-  await page.goto(new URL(path, server.url).href);
+  await page.goto(new URL(RUN_PAGE, server.url).href);
   const steps = page.getByRole("region", { name: "Steps" });
   const shows = (text: string) => expect(steps.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
   await shows("one");

@@ -88,7 +88,7 @@ impl Examples<'_> {
         }
         let of_org = || OrgPath { org: self.org.to_owned() };
         let (org, address) = (self.org.to_owned(), self.address.to_owned());
-        let commit = self.finance.main.clone();
+        let (commit, run) = (self.finance.main.clone(), self.finance.run);
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
         let (link_id, site) = (self.link_id.to_owned(), self.finance.site.clone());
@@ -122,9 +122,9 @@ impl Examples<'_> {
             Name::BLOB => {
                 page!(BLOB, CodePath { org, address, path: "main/videos/index.ts".to_owned() })
             }
-            Name::PROJECT_BUILDS => page!(PROJECT_BUILDS, ProjectPath { org, address }),
-            Name::BUILD => page!(BUILD, BuildPath { org, address, commit, n: 1 }),
-            Name::BUILDS => page!(BUILDS, of_org()),
+            Name::PROJECT_RUNS => page!(PROJECT_RUNS, ProjectPath { org, address }),
+            Name::RUN => page!(RUN, RunPath { org, address, run }),
+            Name::RUNS => page!(RUNS, of_org()),
             Name::ACTIVITY => page!(ACTIVITY, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
             Name::NARRATION_URLS => page!(NARRATION_URLS, of_org()),
@@ -148,7 +148,7 @@ impl Examples<'_> {
             Name::WRITE_MESSAGE => action!(WRITE_MESSAGE),
             Name::SHOW_CLOSED_ISSUES => action!(SHOW_CLOSED_ISSUES),
             Name::SHOW_COMMITS => action!(SHOW_COMMITS),
-            Name::SHOW_BUILDS => action!(SHOW_BUILDS),
+            Name::SHOW_RUNS => action!(SHOW_RUNS),
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
             Name::SHOW_ACTIVITY => action!(SHOW_ACTIVITY),
             Name::SHOW_PEOPLE => action!(SHOW_PEOPLE),
@@ -176,10 +176,8 @@ impl Examples<'_> {
                 endpoint!(DOWNLOAD, DownloadPath { org, address, download: self.download })
             }
             Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { org, token }),
-            Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { org, address, commit, n: 1 }),
-            Name::RAW_BUILD_LOG => {
-                endpoint!(RAW_BUILD_LOG, BuildPath { org, address, commit, n: 1 })
-            }
+            Name::RUN_LOG => endpoint!(RUN_LOG, RunPath { org, address, run }),
+            Name::RAW_RUN_LOG => endpoint!(RAW_RUN_LOG, RunPath { org, address, run }),
             Name::LOGIN => endpoint!(LOGIN, ()),
             Name::CALLBACK => endpoint!(CALLBACK, ()),
             Name::AUTHORIZE => endpoint!(AUTHORIZE, ()),

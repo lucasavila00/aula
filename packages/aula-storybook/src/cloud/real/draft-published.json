@@ -37,14 +37,13 @@
   "state": "published",
   "version": 1,
   "check": {
-    "run": 1240,
+    "run": 456,
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-    "n": 1,
     "state": "passed",
     "warningCount": 0,
     "errors": []
   },
-  "builds": [],
+  "runs": [],
   "commits": [],
   "commitCount": 8,
   "name": "A first video: what aula-cloud is for",
@@ -61,7 +60,6 @@
   ],
   "current": {
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-    "n": 1,
     "time": "2026-12-20T02:27:58.013Z",
     "videos": [
       {

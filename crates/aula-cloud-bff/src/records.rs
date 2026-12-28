@@ -1,9 +1,7 @@
 //! What only the pages and the tools read of the builds, the drafts and the published versions, and the name of a draft.
 //! `aula_cloud_store::records` has the rows.
 
-use aula_cloud_contract::PageAfter;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, DraftRow, VersionRow, latest};
@@ -11,11 +9,7 @@ use aula_cloud_store::{builds, drafts};
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::paging::{Asked, asked, page_after};
 use crate::server::Server;
-
-/// The most builds of a page of their list.
-const BUILDS_OF_PAGE: usize = 50;
 
 impl Server {
     /// The newest build of a draft that passed, of any of its commits.
@@ -30,71 +24,11 @@ impl Server {
         .await
     }
 
-    /// The builds that are not ended, of all the organizations: those that run, then those that wait, in their order.
-    pub async fn queue(&self) -> Result<Vec<Build>> {
-        builds!(
-            r#"WHERE state IN ('queued', 'running')
-               ORDER BY place NULLS FIRST, started_at, runs.id"#
-        )
-        .fetch_all(&self.store.database)
-        .await
-    }
-
     /// The number of the runs that run, of each kind: each one has a place of `buildsAtOnce`.
     pub async fn running_runs(&self) -> Result<usize, Failure> {
         let running =
             sqlx::query_scalar!(r#"SELECT COUNT(*) AS "count!" FROM runs WHERE state = 'running'"#);
         Ok(usize::try_from(running.fetch_one(&self.store.database).await?)?)
-    }
-
-    /// The page at `cursor` of the builds, each with its newest run, or why there is none. The build with the newest run
-    /// is first. It is of one project, or of all the projects of `org` that are not archived. The list of all the
-    /// projects has only builds that ended: the others are in the queue.
-    pub async fn builds(
-        &self,
-        org: &OrgId,
-        project: Option<&ProjectId>,
-        cursor: Option<&str>,
-    ) -> Result<std::result::Result<PageAfter<Build>, String>, Failure> {
-        let project = project.map(ProjectId::key);
-        let after = match asked::<i64>(cursor) {
-            Ok(Asked::First) => None,
-            Ok(Asked::After(build)) => Some(build),
-            // The build that is right before that page. `None`: it is the first page.
-            Ok(Asked::Before(build)) => {
-                sqlx::query_scalar!(
-                    r#"SELECT runs.id FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id WHERE (project = $1
-                         OR ($1 IS NULL AND state NOT IN ('queued', 'running')
-                           AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
-                         AND runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id)
-                         AND runs.id > $2
-                       ORDER BY runs.id LIMIT 1 OFFSET $3"#,
-                    project,
-                    build,
-                    i64::try_from(BUILDS_OF_PAGE)?,
-                    org.key(),
-                )
-                .fetch_optional(&self.store.database)
-                .await?
-            }
-            Err(why) => return Ok(Err(why)),
-        };
-        let items = builds!(
-            r#"WHERE (project = $1
-                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')
-                   AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
-                 AND runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id)
-                 AND ($2::BIGINT IS NULL OR runs.id < $2)
-               ORDER BY runs.id DESC LIMIT $3"#,
-            project,
-            after,
-            i64::try_from(BUILDS_OF_PAGE + 1)?,
-            org.key(),
-        )
-        .fetch_all(&self.store.database)
-        .await?;
-        let key = |build: &Build| build.run.key();
-        Ok(Ok(page_after(items, BUILDS_OF_PAGE, after.as_ref(), key)))
     }
 
     /// The drafts of a project, the one with the newest push first.

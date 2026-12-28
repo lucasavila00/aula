@@ -4193,8 +4193,9 @@ interface CameraLightSettings extends CameraAreaSettings {
 /** The values of `s.camera.focus`. A value that you do not name stays as it is, also for the next
  * `s.camera.autoFocus`, until `m.Restore(s.camera.focus)`. */
 interface CameraFocusSettings extends CameraAreaSettings {
-  /** How blurred the rest of the picture gets, from 0 (sharp) to 1. The start value is 1: the shapes
-   * stay, and small text cannot be read. For half of that: `s.camera.focus.set({ blur: 0.5 })`. */
+  /** How blurred the rest of the picture gets, from 0 (sharp) to 1. The start value is 0.5: the shapes
+   * can still be recognized, and small text is hard to read. For the strongest blur:
+   * `s.camera.focus.set({ blur: 1 })`. */
   blur?: number | null | undefined;
 }
 
@@ -4218,11 +4219,11 @@ export interface CameraLight {
  *
  * The part of the picture in its area stays sharp, and the rest is blurred. `s.camera.autoFocus(parts)`
  * is the short way. It has the same area and the same rules as the light ({@link CameraLight}), and the
- * two can be on together. */
+ * two can be on together. A change of the focus takes 1.5 seconds when the play has no `runTime`. */
 export interface CameraFocus {
   /** Changes the focus now: `s.camera.focus.set({ area: m.Outline(pump, { buff: 0.1 }) })`. */
   set(settings: CameraFocusSettings): this;
-  /** Changes the focus in a play: `s.play(s.camera.focus.animate.set({ blur: 0.5 }))`. */
+  /** Changes the focus in a play: `s.play(s.camera.focus.animate.set({ blur: 1 }))`. */
   readonly animate: CameraEffectAnimate<CameraFocusSettings>;
 }
 
@@ -4369,7 +4370,8 @@ export class Camera {
   }
 
   /** Keeps `parts` (one, or a list) sharp: the rest of the picture is blurred. The area is that of
-   * `autoLight`. `s.play(s.camera.autoFocus(valve))` */
+   * `autoLight`. It takes 1.5 seconds when the play has no `runTime`.
+   * `s.play(s.camera.autoFocus(valve))` */
   autoFocus(parts: Mobjects): Animation {
     return effectAnimation(engine().autoCameraEffect("focus", mobjects([parts])));
   }
