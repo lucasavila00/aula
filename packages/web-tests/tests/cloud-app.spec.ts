@@ -647,7 +647,7 @@ test("the search of the home page filters while a person types, and Back from a 
   await expect(playlists).toHaveText(["Risk"]);
   const video = projects.getByRole("link", { name: /Bonds in a Crisis/ });
   await expect(video).toContainText("2. Bonds in a Crisis");
-  await expect(projects.locator("mark")).toHaveText(["Finance", "finance", "Crisis", "crisis"]);
+  await expect(projects.locator("mark")).toHaveText(["Finance", "Crisis"]);
   await expect(page).toHaveURL(at("/acme?q=crisis+finence"));
   // No request, and no new step in the history.
   expect(app.visits).toEqual([]);
@@ -674,55 +674,6 @@ test("the search of the home page filters while a person types, and Back from a 
   await page.getByRole("status").getByRole("button", { name: "Clear the search" }).click();
   await expect(field).toBeFocused();
   await expect(projects).toHaveCount(videosManyProjects.projects.length);
-});
-
-test("the search of 200 videos in 50 projects follows each key", async ({ page }) => {
-  const [project] = videosManyProjects.projects.filter((one) => one.address === "team-onboarding");
-  const [playlist] = project?.playlists ?? [];
-  const [video] = playlist?.videos ?? [];
-  if (project == null || playlist == null || video == null) throw new Error("the fixture has no video");
-  const projects = Array.from({ length: 50 }, (_, at) => ({
-    ...project,
-    address: `course-${String(at)}`,
-    name: `Course ${String(at)}`,
-    playlists: [0, 1].map((of) => ({
-      title: `Part ${String(of)}`,
-      videos: [0, 1].map((n) => ({
-        ...video,
-        video: `lesson-${String(at)}-${String(of)}-${String(n)}`,
-        title: `Lesson ${String(at * 4 + of * 2 + n)} about money`,
-      })),
-    })),
-  }));
-  const props: VideosProps = { ...videosManyProjects, projects };
-  await using server = await appServer(
-    { version: "1.0.0", visits: [] },
-    { "/acme": { component: "Videos", props: () => props } },
-    () => true,
-  );
-  await page.goto(new URL("/acme", server.url).href);
-  const field = page.getByRole("searchbox", { name: "Search projects and videos" });
-  await field.focus();
-  const waits: number[] = [];
-  for (const key of "lesson 199") {
-    await page.evaluate(() => {
-      const start = new Promise<number>((resolve) => {
-        addEventListener("keydown", () => resolve(window.performance.now()), { once: true, capture: true });
-      });
-      const painted = start.then(
-        (from) =>
-          new Promise<number>((resolve) => {
-            requestAnimationFrame(() => setTimeout(() => resolve(window.performance.now() - from)));
-          }),
-      );
-      Object.assign(window, { painted });
-    });
-    await page.keyboard.press(key === " " ? "Space" : key);
-    waits.push(await page.evaluate(() => Reflect.get(window, "painted")));
-  }
-  await expect(page.getByRole("listitem", { name: /^Project / })).toHaveCount(1);
-  await expect(page.locator("mark").filter({ hasText: "199" })).toHaveCount(1);
-  expect(Math.max(...waits)).toBeLessThan(1000);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";

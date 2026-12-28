@@ -145,7 +145,9 @@ const searching = (text: string): NonNullable<Story["render"]> =>
   };
 /** A playlist with all its videos, and two videos of other playlists. */
 export const SearchVideos: Story = { args: videosManyProjects, render: searching("bond") };
-/** A project, as without a search, with a playlist past the first two. */
+/** A project, as without a search. */
 export const SearchProject: Story = { args: videosManyProjects, render: searching("finance") };
+/** Words that only the id of a video has: the id shows. */
+export const SearchId: Story = { args: videosManyProjects, render: searching("reserves") };
 export const SearchTwoWords: Story = { args: videosManyProjects, render: searching("Solvncy course") };
 export const SearchNone: Story = { args: videosManyProjects, render: searching("insurance") };

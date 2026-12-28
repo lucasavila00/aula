@@ -45,12 +45,15 @@ const PROJECTS = [
   project("safety", "Security"),
 ];
 
-/** The projects, the playlists and the videos that show, as text. */
+/** The projects, the playlists and the videos that show, as text. `@` is an address or an id that shows. */
 const shown = ({ projects }: SearchResult): readonly string[] =>
   projects.map(
     (one) =>
-      `${one.project.name}: ${one.playlists
-        .map((of) => `${of.playlist.title} (${of.videos.map((video) => video.title).join(", ")})`)
+      `${one.project.name}${one.byAddress ? ` @${one.project.address}` : ""}: ${one.playlists
+        .map(
+          (of) =>
+            `${of.playlist.title} (${of.videos.map(({ title, video }) => title + (one.byId.has(video) ? ` @${video}` : "")).join(", ")})`,
+        )
         .join(" / ")}${one.more ? " / more" : ""}`,
   );
 /** The texts with a highlight, with the highlighted parts in brackets. */
@@ -77,7 +80,7 @@ const ROWS: readonly (readonly [what: string, text: string, shown: readonly stri
   [
     "the id of a video",
     "bank-funding",
-    ["Finance course: Banks (How a bank gets its money)"],
+    ["Finance course: Banks (How a bank gets its money @bank-funding)"],
     ["[Bank]s", "How a [bank] gets its money", "[bank]-[funding]"],
   ],
   [
@@ -98,15 +101,10 @@ const ROWS: readonly (readonly [what: string, text: string, shown: readonly stri
     "words in the texts of a playlist and of its project",
     "FINANCE banks",
     ["Finance course: Banks (How a bank gets its money, Solvency)"],
-    ["[Finance] course", "[Banks]", "How a [bank] gets its money", "[bank]-funding"],
+    ["[Finance] course", "[Banks]"],
   ],
   ["a word that is nowhere, with one that is", "bonds zebra", [], ["[Bonds]", "[bonds]"]],
-  [
-    "a part of a word, in a project with no video, and the same with one other letter",
-    "secur",
-    ["Treinamento da equipe: Introdução (Segurança da informação)", "Security: "],
-    ["[Segur]ança da informação", "[segur]anca", "[Secur]ity"],
-  ],
+  ["a part of a word, in a project with no video", "secur", ["Security: "], ["[Secur]ity"]],
   [
     "Portuguese, with no accents",
     "introducao",
@@ -124,6 +122,12 @@ const ROWS: readonly (readonly [what: string, text: string, shown: readonly stri
     "ninos energia",
     ["Formación: Año nuevo (Los niños y la energía)"],
     ["Los [niños] y la [energía]", "[ninos]"],
+  ],
+  [
+    "the address of a project, which its name does not have",
+    "money",
+    [FINANCE.replace(":", " @money:")],
+    ["[money]", "What is [money]?", "what-is-[money]", "How a bank gets its [money]"],
   ],
   ["another letter", "solvancy", ["Finance course: Banks (Solvency)"], ["[Solvency]", "[solvency]"]],
   ["another first letter", "zolvency", ["Finance course: Banks (Solvency)"], ["[Solvency]", "[solvency]"]],
@@ -146,7 +150,14 @@ test("a project that matches also shows a match that is past its first two playl
     [{ ...money!, playlists: [...money!.playlists, playlist("More", ["finance-quiz", "Quiz"], ["end", "The end"])] }],
     "finance",
   );
-  expect(shown(result)).toEqual([FINANCE.replace(" / more", " / More (Quiz) / more")]);
+  expect(shown(result)).toEqual([FINANCE.replace(" / more", " / More (Quiz @finance-quiz) / more")]);
+});
+
+test("another word with one other letter shows only when no text has the word as typed", () => {
+  const projects = [project("a", "Money"), project("b", "Honey")];
+  expect(shown(searchProjects(projects, "money"))).toEqual(["Money: "]);
+  expect(shown(searchProjects(projects, "honey"))).toEqual(["Honey: "]);
+  expect(shown(searchProjects(projects, "boney"))).toEqual(["Money: ", "Honey: "]);
 });
 
 test("an accent that is a character of its own is one letter in the highlight", () => {

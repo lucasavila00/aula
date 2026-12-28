@@ -530,7 +530,7 @@ export function ListedHome({
           <li key={project.address} aria-label={`Project ${project.name}`}>
             <ProjectBox
               capabilities={capabilities}
-              codeMode={false}
+              showAddress={false}
               project={project}
               more={project.playlists.length > FIRST_PLAYLISTS}
             >

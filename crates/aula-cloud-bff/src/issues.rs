@@ -14,6 +14,7 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
+use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::{DraftRow, draft};
@@ -354,6 +355,21 @@ impl Server {
             project.key(),
         );
         Ok(usize::try_from(count.fetch_one(&self.store.database).await?).unwrap_or_default())
+    }
+
+    /// The number of the open issues of each project of an organization. A project with no open issue is not in it.
+    pub async fn open_issue_counts(&self, org: &OrgId) -> Result<HashMap<String, usize>> {
+        let counts = sqlx::query!(
+            r#"SELECT project, COUNT(*) AS "count!" FROM issues JOIN projects ON projects.id = project
+               WHERE org = $1 AND closed_at IS NULL AND issues.archived_at IS NULL
+               GROUP BY project"#,
+            org.key(),
+        );
+        let counts = counts.fetch_all(&self.store.database).await?;
+        Ok(counts
+            .into_iter()
+            .map(|row| (row.project, usize::try_from(row.count).unwrap_or_default()))
+            .collect())
     }
 
     /// The number of the closed issues of a project, or only of its video `video`. An issue that its agent took back is

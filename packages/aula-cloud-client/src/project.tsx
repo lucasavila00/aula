@@ -152,6 +152,7 @@ export function PlaylistRows({
   archived,
   shown,
   found,
+  byId,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts" | "openIssues"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -160,6 +161,8 @@ export function PlaylistRows({
   readonly shown?: readonly ShownPlaylist[] | null | undefined;
   /** What the search found in the texts. */
   readonly found?: FoundParts | null | undefined;
+  /** The videos that show their id. */
+  readonly byId?: ReadonlySet<string> | null | undefined;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
@@ -184,7 +187,7 @@ export function PlaylistRows({
       renderTitle={(title) => <Marked text={title} found={found} />}
       renderNote={(video) => (
         <>
-          {found?.has(video.id) && (
+          {byId?.has(video.id) && (
             <CodeId>
               <Marked text={video.id} found={found} />
             </CodeId>
@@ -221,7 +224,7 @@ export function PlaylistRows({
  * playlists, and the button of the page of the project when it has more of them. */
 export function ProjectBox({
   capabilities,
-  codeMode,
+  showAddress,
   project: { org, address, name, playlists, archived },
   found,
   more,
@@ -229,7 +232,7 @@ export function ProjectBox({
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly codeMode: boolean;
+  readonly showAddress: boolean;
   /** The project, with all its playlists. */
   readonly project: Pick<ProjectRow, "org" | "address" | "name"> & {
     readonly archived?: ProjectRow["archived"] | null | undefined;
@@ -267,11 +270,11 @@ export function ProjectBox({
           <ProjectLines
             text={empty ? NOTHING_PUBLISHED : null}
             address={
-              (codeMode || found?.has(address)) && (
+              showAddress ? (
                 <>
                   {org}/<Marked text={address} found={found} />
                 </>
-              )
+              ) : null
             }
             archived={archived}
           />
@@ -295,7 +298,7 @@ export function ProjectBox({
 export function ProjectPanel({
   capabilities,
   codeMode,
-  shown: { project, playlists, more },
+  shown: { project, playlists, more, byAddress, byId },
   found,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -308,7 +311,7 @@ export function ProjectPanel({
   return (
     <ProjectBox
       capabilities={capabilities}
-      codeMode={codeMode}
+      showAddress={codeMode || byAddress}
       project={project}
       found={found}
       more={more}
@@ -337,6 +340,7 @@ export function ProjectPanel({
         {...rest}
         shown={playlists}
         found={found}
+        byId={byId}
         headingLevel={3}
       />
     </ProjectBox>

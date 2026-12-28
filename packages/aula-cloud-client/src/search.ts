@@ -28,6 +28,10 @@ export interface ShownProject {
   readonly playlists: readonly ShownPlaylist[];
   /** The project shows as without a search, and it has more playlists than those that show. */
   readonly more: boolean;
+  /** Its address has a word of the search that its name does not have. */
+  readonly byAddress: boolean;
+  /** The ids of its videos that have a word of the search that the title does not have. */
+  readonly byId: ReadonlySet<string>;
 }
 
 export interface SearchResult {
@@ -57,19 +61,19 @@ const composed = (text: string): string => text.normalize("NFC");
 /** The text with no accents and no capital letters. */
 const plain = (text: string): string => UFuzzy.latinize(composed(text)).toLowerCase();
 
-/** The places of `word` in each of `texts`, by the text: the word as it is, or with one wrong letter. */
+/** The places of `word` in each of `texts`, by the text: the word as it is. When no text has it, the word with one
+ * wrong letter. */
 function placesOf(word: string, texts: readonly string[]): ReadonlyMap<string, readonly [number, number]> {
   const places = new Map<string, readonly [number, number]>();
-  const others: string[] = [];
-  for (const text of texts) {
-    const at = plain(text).indexOf(word);
-    if (at === -1) others.push(text);
-    else places.set(text, [at, at + word.length]);
+  const haystack = texts.map(plain);
+  for (const [n, text] of texts.entries()) {
+    const at = haystack[n]?.indexOf(word) ?? -1;
+    if (at !== -1) places.set(text, [at, at + word.length]);
   }
-  const haystack = others.map(plain);
+  if (places.size > 0) return places;
   const { idx, ranges } = fuzzy.info(fuzzy.filter(haystack, word) ?? [], haystack, word);
   for (const [n, index] of idx.entries()) {
-    const text = others[index];
+    const text = texts[index];
     const [from, to] = ranges[n] ?? [];
     if (text != null && from != null && to != null) places.set(text, [from, to]);
   }
@@ -107,6 +111,10 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
   const matches = (own: readonly number[], ...around: readonly number[]): boolean =>
     own.length > 0 && new Set([...own, ...around]).size === words.length;
 
+  /** True when `own` has a word that `title` does not have. */
+  const tellsMore = (own: string, title: string): boolean =>
+    places.some((ofWord) => ofWord.has(own) && !ofWord.has(title));
+
   const shown = projects.flatMap((project): readonly ShownProject[] => {
     const ofProject = wordsIn(project.name, project.address);
     const whole = ofProject.length === words.length;
@@ -120,7 +128,16 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
       return videos.length === 0 ? [] : [{ playlist, videos }];
     });
     if (!whole && playlists.length === 0) return [];
-    return [{ project, playlists, more: whole && playlists.length < project.playlists.length }];
+    const byId = playlists.flatMap(({ videos }) => videos.filter((one) => tellsMore(one.video, one.title)));
+    return [
+      {
+        project,
+        playlists,
+        more: whole && playlists.length < project.playlists.length,
+        byAddress: tellsMore(project.address, project.name),
+        byId: new Set(byId.map((one) => one.video)),
+      },
+    ];
   });
 
   const found = new Map<string, readonly TextPart[]>();
