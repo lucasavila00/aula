@@ -8,7 +8,8 @@ The files that count are those that the command starts from, with all that they 
 
 | The command starts from | When |
 | --- | --- |
-| The themes of the project, the playlist and the video | Always |
+| The theme of the project | Always |
+| The themes of the playlist and of the video | The command uses the video |
 | A chapter | The command uses it |
 | A thumbnail | The command uses the whole video, or only the thumbnail |
 

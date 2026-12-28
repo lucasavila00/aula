@@ -77,6 +77,22 @@ A playlist:
 - A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal ids, or one chapter two times in a video, are `id-duplicate`.
 - A path with no file, or a module with the wrong default export, is `bad-module`.
 
+### What a command needs
+
+A command stops only for an error in a part that it uses. So you can check a chapter while another chapter or another video is not written yet.
+
+| Part | The commands that use it |
+| --- | --- |
+| `aula.json`: its fields and its ids | Each command that runs the code of a project |
+| The theme of the project | The same commands, `draw` too |
+| The theme of the playlist and of the video | Each command on the video |
+| A chapter | A command on this chapter, or on the whole video |
+| The thumbnail | `check`, `preview`, `export` and `build` of the whole video, and `preview <out> thumbnail` |
+| `linkId` | `check` and `export` of the whole video, and `build` |
+
+- A file that one of these modules imports has the same rule.
+- `check` and `build` with no `--video` use all the parts of all the videos. A video whose theme or chapter does not load does not hide the findings of the other videos.
+
 ### The link of a video
 
 `linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`.
