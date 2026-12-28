@@ -1,5 +1,13 @@
 # @beff/aula-cli
 
+## 0.56.1
+
+### Patch Changes
+
+- 1e52230: `aula export` counts 36 MB more for each clip in a chapter: the most that ffmpeg 7 can use, and not the most of a usual run. Before, the chapters with clips that started together could use more than the memory limit.
+- 9924acb: aula-cloud: each page has one parent, and the arrow of the top bar always goes there. The arrow of a video of a draft goes to the draft, that of a video of a version to the version, and that of a published video to the project. A playlist has no page: it is a group of videos on the page of the project. Each page of a video has **Next**, the next video of the playlist in the same revision or version. The link of a video of a draft has the draft and the number of the revision, and the link of a video of a version has the number of the version: the old links with a commit open nothing.
+- cb1aae8: aula-cloud: an update from 0.55.1 keeps the data. The first server that starts changes the tables of the database. Make a backup first: to go back to 0.55.1, put it back.
+
 ## 0.56.0
 
 ### Minor Changes
