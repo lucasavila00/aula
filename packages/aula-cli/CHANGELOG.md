@@ -1,5 +1,23 @@
 # @beff/aula-cli
 
+## 0.55.0
+
+### Patch Changes
+
+- 8751eb8: The fade at the end of a chapter hides only the picture of the chapter. The notice and the logos (`s.addFixedInFrameMobjects`) stay on the screen. Before, they faded too, and they came back in one frame at the start of the next chapter.
+- a5518e0: When an aula-cloud install does not have the files of the version of aula that a project uses, the error `voice-download` says that, and gives two ways to go on: update the install first, or use `--cloud` with the address of aula's own host. Before, it said to check the network.
+- 7caf36f: `aula/george` has less noise in his voiced sounds: a temporary equalizer lowers 4,850 to 9,200 Hz by 6 dB there. The words have the same lengths and the same pitch. In a `say` such as "A Y dot example", the "A" is the letter, and not "uh". A `say` that is only "A B testing" is "uh B testing" now.
+- 91f1106: Each server of aula-cloud reads its own settings file: the frontend server reads `aula-cloud-bff.jsonc`, and the git + build server reads `aula-cloud-git-build.jsonc`. No server reads `aula-cloud.jsonc`. The error of an MP4 export that needs more memory names `aula-cloud-git-build.jsonc` as the file of `limits.maxMemoryGigabytes`.
+- 2e40a3e: The narration of a video is at most 1 hour, by the estimate of its text: the characters at the rate of the language, the pauses, and 1 second or more for each sentence. More is the error `narration-too-long`. aula finds it before it asks a voice for the video.
+- 4cc0752: `aula timeline --json` has no `voice` any more: it was the default voice of the language, also for a video with a different narrator. `aula player` and `aula build-cloud` have the same error for an output folder that they cannot use.
+- f150852: The sampler and the painter of the player have one copy of each step that they had two times. The picture is the same.
+- 10c2c7d: The memory for the drawing commands of a frame has room for the fade at the end of a chapter from the start. Before, it could grow one time in the fade.
+- 6255ef9: At its start, each server of aula-cloud waits for Postgres and the bucket, for 5 minutes at most. The log says what it waits for and why.
+
+  **Before:** a server stopped at the first try that failed.
+
+  **Now:** it tries again each 2 seconds. When the database does not exist and its user cannot make it, the log says which database to make and which user must own it. A wrong password or a wrong access key still stops the server at once.
+
 ## 0.54.0
 
 ### Minor Changes
