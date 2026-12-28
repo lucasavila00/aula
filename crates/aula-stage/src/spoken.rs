@@ -3,9 +3,9 @@
 //! of each sentence, says which sentence to speak next, and gives the speech and the music of a part of the video. For
 //! the same speech, the result is the mix of `aula export` ([`crate::mix`]).
 //!
-//! A part is there when the sentences in it are spoken: also after a seek, and also with music. The level of the music
-//! under a cue comes from the loudness of the whole cue, and the build measured it. So the player needs no sentence for
-//! the music.
+//! A part is there when the sentences in it are spoken: also after a seek, and also with music. The music under
+//! a voice comes from the levels of each cue of the chapter, and the build measured them. So the player needs no sentence
+//! for the music, and the music of a chapter is known when the chapter starts.
 //!
 //! At another speed only the speech is faster. The music is that of the timeline at the speed
 //! ([`crate::music::Chapter::at_speed`]).
@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
+use crate::loudness::Levels;
 use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, lights, spans};
 use crate::resample::Resampler;
 use crate::timeline::{Piece, sound_start};
@@ -24,8 +25,8 @@ pub struct Cue {
     pub pieces: Vec<Piece>,
     /// The samples of silence between two sentences.
     pub gap: usize,
-    /// The loudness of its speech ([`crate::loudness`]).
-    pub loudness: f64,
+    /// The levels of its speech ([`crate::loudness`]).
+    pub levels: Levels,
     /// The samples of the speech of each sentence.
     pub sentences: Vec<usize>,
 }
@@ -242,7 +243,8 @@ impl Spoken {
         let chapter = &self.chapters[index];
         let voices = chapter.cues.iter().map(|cue| Voice {
             at: cue.pieces.first().map_or(0, |piece| piece.at) as u32,
-            loudness: cue.loudness,
+            samples: cue.pieces.iter().map(|piece| piece.samples).sum::<i64>() as u32,
+            levels: cue.levels,
         });
         Chapter {
             sample_rate: RATE,
@@ -264,7 +266,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::loudness::loudness;
+    use crate::loudness::levels;
     use crate::mix::{ChapterMix, Part, Sound, join};
     use crate::music::{Ducks, Mix, TRACKS};
     use crate::saved::SavedVideo;
@@ -280,11 +282,17 @@ mod tests {
         std::iter::repeat_with(next).take(samples).collect()
     }
 
-    /// The speech of a sentence: it starts and ends in silence.
+    /// The speech of a sentence: it starts and ends in silence. The voice of each second chapter is dark, so the music there
+    /// has other gains.
     fn speech(one: Sentence, samples: usize) -> Vec<f32> {
         let level = 0.1 + 0.2 * (one.cue + one.index) as f32;
         let place = (one.chapter * 100 + one.cue * 10 + one.index) as u32;
-        let mut out: Vec<f32> = noise(place, samples).iter().map(|own| own * level).collect();
+        let width = if one.chapter.is_multiple_of(2) { 1 } else { 100 };
+        let noise = noise(place, samples + width - 1);
+        let mut out: Vec<f32> = noise
+            .windows(width)
+            .map(|own| own.iter().sum::<f32>() / width as f32 * level)
+            .collect();
         out[..600].fill(0.0);
         out[samples - 600..].fill(0.0);
         out
@@ -296,7 +304,7 @@ mod tests {
         let cue = |pieces: &[(i64, i64, i64)], sentences: &[usize]| Cue {
             pieces: pieces.iter().map(|&(from, at, samples)| Piece { from, at, samples }).collect(),
             gap: 2_400,
-            loudness: 0.0,
+            levels: Levels { loudness: 0.0, mids: 0.0, highs: 0.0 },
             sentences: sentences.to_vec(),
         };
         let chapter = |(index, samples): (usize, usize)| {
@@ -317,7 +325,7 @@ mod tests {
                 let speeches = cue.sentences.iter().enumerate().map(|(place, &samples)| {
                     speech(Sentence { chapter: index, cue: number, index: place }, samples)
                 });
-                cue.loudness = loudness(&speeches.collect::<Vec<_>>().join(&*vec![0.0; cue.gap]));
+                cue.levels = levels(&speeches.collect::<Vec<_>>().join(&*vec![0.0; cue.gap]));
             }
             own
         };
@@ -325,7 +333,9 @@ mod tests {
     }
 
     fn bed(mix: Mix) -> Bed {
-        let stem = |index| noise(index, 90_001).iter().map(|own| (own * 9_000.0) as i16).collect();
+        let stem = |index| -> std::sync::Arc<[i16]> {
+            noise(index, 90_001).iter().map(|own| (own * 9_000.0) as i16).collect()
+        };
         Bed::of(TRACKS[0].id, (0..4).map(stem).collect(), mix, &Ducks::DEFAULT).unwrap()
     }
 

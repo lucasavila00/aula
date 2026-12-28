@@ -16,4 +16,4 @@ These rules are for [a dynamic and a prebuilt sound](64-a-player-is-dynamic-or-p
 
 ## A dynamic sound
 
-The unit is one sentence. The build saved its length and its loudness. So a sentence can play, with its music, before the next one is there.
+The unit is one sentence. The build saved its length, and the levels of each paragraph that the music needs. So a sentence can play, with its music, before the next one is there.

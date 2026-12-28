@@ -3,10 +3,15 @@
 //! mean of the blocks over the first gate. The music bed measures the narration and itself with it
 //! ([`crate::music`]).
 //!
+//! The music also follows the sound of the voice in two bands, the mids and the highs ([`bands`]). [`levels`] measures all
+//! that the music needs of a speech.
+//!
 //! It gives the same bits on every machine: only additions, multiplications, divisions, literal
-//! coefficients, and its own polynomial for the logarithm.
+//! coefficients, the filters of `aula-kernels`, and its own polynomial for the logarithm.
 
-use aula_kernels::{Biquad, Filter, decibels};
+use std::f64::consts::FRAC_1_SQRT_2;
+
+use aula_kernels::{Biquad, Filter, Shape, decibels};
 
 use crate::music::RATE;
 
@@ -28,6 +33,67 @@ const STEPS: usize = 4;
 const OFFSET: f64 = -0.691;
 /// The absolute gate, in LUFS.
 const GATE: f64 = -70.0;
+
+/// The samples of a piece of a speech, for its typical level: 20 ms.
+const PIECE: usize = (RATE / 50.0) as usize;
+/// A piece of a speech with less than this part of its mean power is a pause: 20 dB under it.
+const PAUSE: f64 = 0.01;
+/// The lowest level of a band under the loudness, in decibels.
+const LOWEST: f64 = -60.0;
+
+/// What the music needs of a speech.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Levels {
+    /// Its loudness, in LUFS: -70 for less.
+    pub loudness: f64,
+    /// The typical level of its mids over its loudness, in decibels: -60 for less.
+    pub mids: f64,
+    /// The typical level of its highs over its loudness, in decibels: -60 for less.
+    pub highs: f64,
+}
+
+/// The filters of the two bands in which the music can come too near to a voice: the mids, from 500 to 2,000 Hz, and the
+/// highs, over 4,800 Hz. A band is a sound that goes two times through its filters.
+pub(crate) fn bands() -> [Vec<Biquad>; 2] {
+    let filter = |shape, hz| Biquad::new(shape, hz, RATE);
+    let (above, below) =
+        (Shape::HighPass { q: FRAC_1_SQRT_2 }, Shape::LowPass { q: FRAC_1_SQRT_2 });
+    [vec![filter(above, 500.0), filter(below, 2_000.0)], vec![filter(above, 4_800.0)]]
+}
+
+/// The [`Levels`] of mono `samples` at [`RATE`].
+///
+/// The typical level of a band is the median of its pieces of 20 ms, without the pauses. The mean is no measure of how near
+/// the music is: the few loud "s" sounds of a voice are nearly all of the power of its highs.
+pub fn levels(samples: &[f32]) -> Levels {
+    let loudness = loudness(samples).max(GATE);
+    let power = |piece: &mut dyn Iterator<Item = f64>| piece.map(|x| x * x).sum::<f64>();
+    let pieces = samples.as_chunks::<PIECE>().0;
+    let all: Vec<f64> =
+        pieces.iter().map(|piece| power(&mut piece.iter().map(|&x| x.into()))).collect();
+    let pause = PAUSE * all.iter().sum::<f64>() / all.len().max(1) as f64;
+    let [mids, highs] = bands().map(|filters| {
+        let mut run: Vec<_> = filters.iter().chain(&filters).copied().map(Filter::new).collect();
+        let mut next = |&x: &f32| run.iter_mut().fold(f64::from(x), |x, filter| filter.next(x));
+        // Each piece goes through the filters, also a pause.
+        let own: Vec<f64> =
+            pieces.iter().map(|piece| power(&mut piece.iter().map(&mut next))).collect();
+        let mut spoken: Vec<f64> =
+            own.into_iter().zip(&all).filter(|one| *one.1 > pause).map(|one| one.0).collect();
+        if spoken.is_empty() {
+            return LOWEST;
+        }
+        let middle = spoken.len() / 2;
+        let typical = *spoken.select_nth_unstable_by(middle, f64::total_cmp).1 / PIECE as f64;
+        (mean_decibels(typical) - loudness).max(LOWEST)
+    });
+    Levels { loudness, mids, highs }
+}
+
+/// The decibels of the mean power `power`: a very low level for silence.
+pub(crate) fn mean_decibels(power: f64) -> f64 {
+    power_decibels(power.max(1e-14))
+}
 
 /// The integrated loudness of mono `samples` at [`RATE`], in LUFS. Minus infinity when no block of
 /// 400 ms is over −70 LUFS.

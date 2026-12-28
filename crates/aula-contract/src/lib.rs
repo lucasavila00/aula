@@ -307,6 +307,12 @@ pub struct SpokenCue {
     pub gap: u32,
     /// The loudness of its speech, in LUFS: the level of the music under it comes from it. -70 for less.
     pub loudness: f64,
+    /// The typical level of the mids of its speech over its loudness, in decibels: the mids of the music come from it. -60 for
+    /// less.
+    pub mids: f64,
+    /// The typical level of the highs of its speech over its loudness, in decibels: the highs of the music come from it. -60 for
+    /// less.
+    pub highs: f64,
     /// Its sentences.
     pub sentences: Vec<SpeechSentence>,
 }

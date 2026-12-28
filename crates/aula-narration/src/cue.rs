@@ -3,6 +3,7 @@
 use aula_contract::SpeechSentence;
 use aula_script::narration::Spoken;
 use aula_script::pace::{self, SentenceClock};
+use aula_stage::loudness::{Levels, levels};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -33,6 +34,9 @@ impl From<CueTime> for Spoken {
     }
 }
 
+/// What a [`MeasuredCue`] has of the level of its speech: a part of the name of its file, so a file has all of them.
+pub const MEASURES: [&str; 3] = ["loudness", "mids", "highs"];
+
 /// The speech of a cue with no samples, measured in its audio.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct MeasuredCue {
@@ -46,6 +50,10 @@ pub struct MeasuredCue {
     pub gap: u32,
     /// Its loudness in LUFS: -70 for less.
     pub loudness: f64,
+    /// The typical level of its mids over its loudness, in decibels: -60 for less.
+    pub mids: f64,
+    /// The typical level of its highs over its loudness, in decibels: -60 for less.
+    pub highs: f64,
     /// What the voice of the browser needs to speak each sentence.
     pub speech: Vec<SpeechSentence>,
 }
@@ -94,13 +102,15 @@ pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
     }
     let clock = pace::pace_cue(&clocks, pause, RATE);
     let samples = pace::join_sentences(&sounds, pause, RATE);
+    let Levels { loudness, mids, highs } = levels(&samples);
     MeasuredCue {
         samples: clock.samples as u32,
         words: places(clock.words),
         sentences: places(clock.sentences),
         gap: pace::sentence_gap(pause, RATE) as u32,
-        // JSON has no infinity: silence is the level of the gate.
-        loudness: aula_stage::loudness::loudness(&samples).max(-70.0),
+        loudness,
+        mids,
+        highs,
         speech,
     }
 }

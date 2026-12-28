@@ -120,7 +120,7 @@ mod tests {
         let values: Vec<i16> = (0..97).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
         Bed::new(
             vec![Stem {
-                samples: values,
+                samples: values.into(),
                 gain_db: 0.0,
                 duck_db: -10.0,
                 duck_reference_db: -10.0,

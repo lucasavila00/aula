@@ -1,9 +1,12 @@
 //! The saved video of the staged JSON of its times (`VideoTimes` of the contract), as `aula_stage::saved` takes it.
 
+use std::sync::Arc;
+
 use aula_contract::{
     ChapterSound, ChapterTimes, ClipTimes, SavedFile, SpokenCue, VideoMusic, VideoTimes,
 };
 use aula_stage::loader::Kind;
+use aula_stage::loudness::Levels;
 use aula_stage::music::{Bed, Ducks, Mix, RATE, track};
 use aula_stage::saved::{Chapter, File, SavedVideo};
 use aula_stage::spoken::{Cue, Script, Sentence};
@@ -19,7 +22,7 @@ pub struct Video {
     cues: Vec<Vec<SpokenCue>>,
     music: Option<VideoMusic>,
     /// The samples of each stem that came.
-    stems: Vec<Option<Vec<i16>>>,
+    stems: Vec<Option<Arc<[i16]>>>,
 }
 
 /// The scenes and the pictures of `chapters`, each file one time, with the chapters that show it, and their names.
@@ -52,7 +55,7 @@ fn cue(cue: &SpokenCue) -> Cue {
     Cue {
         pieces: cue.pieces.iter().map(piece).collect(),
         gap: cue.gap as usize,
-        loudness: cue.loudness,
+        levels: Levels { loudness: cue.loudness, mids: cue.mids, highs: cue.highs },
         sentences: cue.sentences.iter().map(|one| one.samples as usize).collect(),
     }
 }
@@ -109,7 +112,8 @@ impl Video {
         let music = self.music.as_ref().ok_or("the video has no music")?;
         let stem = music.stems.get(index).ok_or("the music has no such stem")?;
         let samples = track(&music.track).map(|track| track.loop_samples);
-        self.stems[index] = Some(aula_media::stem_samples(wav, &stem.name, RATE as u32, samples)?);
+        self.stems[index] =
+            Some(aula_media::stem_samples(wav, &stem.name, RATE as u32, samples)?.into());
         Ok(())
     }
 

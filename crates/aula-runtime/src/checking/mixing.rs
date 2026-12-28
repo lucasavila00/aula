@@ -52,7 +52,7 @@ impl Music {
             let stem = |(file, path): &(PinnedFile, PathBuf)| {
                 let wav = read(&*self.files, &path.to_string_lossy());
                 let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
-                stems::samples(&wav, &file.name).map_err(music_error)
+                stems::samples(&wav, &file.name).map(Arc::from).map_err(music_error)
             };
             let stems = self.stems.iter().map(stem).collect::<Result<_, _>>()?;
             Bed::of(&self.track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(music_error)

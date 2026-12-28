@@ -15,13 +15,14 @@ use aula_site::catalog::voice_files;
 use aula_site::stems;
 use aula_stage::Clock;
 use aula_stage::chapter::FPS;
+use aula_stage::loudness::levels;
 use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{Bed, Chapter, Ducks, Mix};
+use aula_stage::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Voice};
 use aula_stage::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_voice_tts::{Engine, Options};
 use serde_json::{Value, json};
 
-use super::{EN, Model, PT, cached, parts, place, say};
+use super::{EN, ES, Model, PT, cached, parts, place, say};
 
 /// The samples of a second.
 const RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
@@ -168,7 +169,7 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
 fn bed(track: &str) -> Bed {
     let files = stems::pick(track, SEED).unwrap().files;
     let samples = files.iter().map(|file| stems::samples(&cached(file), &file.name).unwrap());
-    Bed::of(track, samples.collect(), Mix::DEFAULT, &Ducks::DEFAULT).unwrap()
+    Bed::of(track, samples.map(Into::into).collect(), Mix::DEFAULT, &Ducks::DEFAULT).unwrap()
 }
 
 /// What the music of a chapter measures.
@@ -270,6 +271,96 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
             }
         }
     }
+}
+
+/// `samples` in the mids (500 to 2,000 Hz) or in the highs (over 4,800 Hz): Butterworth filters of the 4th order.
+fn band(samples: &[f32], highs: bool) -> Vec<f64> {
+    let pass = |samples: &[f64], hz: f64, high: bool, q: f64| {
+        let k = (PI * hz / RATE).tan();
+        let a0 = 1.0 + k / q + k * k;
+        let b = if high { [1.0, -2.0, 1.0] } else { [k * k, 2.0 * k * k, k * k] };
+        let a = [2.0 * (k * k - 1.0), 1.0 - k / q + k * k].map(|a| a / a0);
+        filtered(samples, b.map(|b| b / a0), a)
+    };
+    let edges: &[(f64, bool)] =
+        if highs { &[(4_800.0, true)] } else { &[(500.0, true), (2_000.0, false)] };
+    let mut out = samples.iter().map(|&x| x.into()).collect::<Vec<f64>>();
+    for &(hz, high) in edges {
+        for q in [0.541_196_1, 1.306_563] {
+            out = pass(&out, hz, high, q);
+        }
+    }
+    out
+}
+
+/// The decibels of the mean power of `samples`.
+fn power(samples: &[f64]) -> f64 {
+    10.0 * (samples.iter().map(|x| x * x).sum::<f64>() / samples.len() as f64).log10()
+}
+
+/// How far the typical level of the voice `speech` is over the mean level of `music` in a band, in decibels. The typical
+/// level is the median of the pieces of 20 ms that are not pauses.
+fn over(speech: &[f32], music: &[f32], highs: bool) -> f64 {
+    let own: Vec<f64> = speech.iter().map(|&x| x.into()).collect();
+    let own_band = band(speech, highs);
+    let pause = power(&own) - 20.0;
+    let pieces = own.as_chunks::<480>().0.iter().zip(own_band.as_chunks::<480>().0);
+    let mut spoken: Vec<f64> =
+        pieces.filter(|(own, _)| power(*own) > pause).map(|(_, band)| power(band)).collect();
+    spoken.sort_by(f64::total_cmp);
+    spoken[spoken.len() / 2] - power(&band(music, highs))
+}
+
+/// `samples` with the sound over 4,000 Hz about 6 dB lower: the half of the sound, and the half of it without its highs.
+fn darker(samples: &[f32]) -> Vec<f32> {
+    let k = (PI * 3_000.0 / RATE).tan();
+    let own: Vec<f64> = samples.iter().map(|&x| x.into()).collect();
+    let low = filtered(&own, [k / (1.0 + k), k / (1.0 + k), 0.0], [(k - 1.0) / (k + 1.0), 0.0]);
+    own.iter().zip(low).map(|(x, low)| ((x + low) / 2.0) as f32).collect()
+}
+
+/// The music under a voice of each language, and under the same voice with lower highs. The music is a loop of 30 s or more
+/// under one long speech, so its measure does not come from the notes under a few words.
+#[test]
+fn no_band_of_the_music_is_near_the_voice() {
+    let beds = stems::TRACKS.map(|track| (track.id, bed(track.id)));
+    let texts: [(NarrationLanguage, &[&str]); 3] = [
+        (EN, &["The scene that leaves the box has shapes and movements, but no picture yet."]),
+        (PT, &["Uma imagem começa a se mover quando as suas palavras começam."]),
+        (ES, &["Una imagen empieza a moverse cuando empiezan sus palabras."]),
+    ];
+    let mut deepest = 0.0f64;
+    for (language, text) in texts {
+        let mut model = Model::of(language);
+        let cues = cues(&mut model, "2", &[text]);
+        let speech = spoken(&mut model, language, &cues[1..]).swap_remove(0).samples;
+        let dark = darker(&speech);
+        for (track, bed) in &beds {
+            let music = |speech: &[f32]| {
+                let length = 40 * RATE as u32;
+                let (samples, levels) = (speech.len() as u32, levels(speech));
+                let span = Span { start: 0, end: length, kind: SpanKind::Speech };
+                let voices = vec![Voice { at: 0, samples, levels }];
+                let (spans, lights) = (vec![span], vec![]);
+                let (index, count, sample_rate) = (4, 8, RATE);
+                let chapter = Chapter { sample_rate, length, index, count, spans, lights, voices };
+                // The first 2 seconds are the crossfade.
+                bed.chapter(&chapter).unwrap()[2 * RATE as usize..].to_vec()
+            };
+            let (under, under_dark) = (music(&speech), music(&dark));
+            let distances = [
+                over(&speech, &under, false),
+                over(&speech, &under, true),
+                over(&dark, &under_dark, false),
+                over(&dark, &under_dark, true),
+            ];
+            println!("{language:?} {track}: {distances:.1?}");
+            assert!(distances.iter().all(|&one| one > BAND_UNDER_VOICE - 1.5), "{distances:?}");
+            let change = power(&band(&under_dark, true)) - power(&band(&under, true));
+            deepest = deepest.min(change - loudness(&dark) + loudness(&speech));
+        }
+    }
+    assert!(deepest < -2.0, "the highs of the music go down with those of the voice: {deepest}");
 }
 
 /// aula/dora-pt has the highest peaks of the voices of aula. The peak of the mix is that of the voice, so one track is
