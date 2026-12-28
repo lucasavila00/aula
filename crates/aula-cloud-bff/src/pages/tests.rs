@@ -13,7 +13,7 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::settings::{Access, Limits};
-use aula_cloud_store::stored::{RESULTS, SITES, SiteFile};
+use aula_cloud_store::stored::{REPORTS, SITES, SiteFile};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
@@ -143,8 +143,13 @@ impl Install {
             _databases: databases,
             _bucket: bucket,
         };
-        // The number of a run is a number that no other text has.
-        install.sql("ALTER TABLE runs ALTER COLUMN id RESTART WITH 700000001").await;
+        // The number of a run or of a task is a number that no other text has.
+        install
+            .sql(
+                "ALTER TABLE runs ALTER COLUMN id RESTART WITH 700000001;
+                  ALTER TABLE tasks ALTER COLUMN id RESTART WITH 800000001",
+            )
+            .await;
         install.sign_in("ana").await;
         install
     }
@@ -216,8 +221,8 @@ impl Install {
 
     /// The path of the page of the published video `video` of the project at `address`.
     pub async fn video(&self, address: &str, video: &str) -> String {
-        let sites = r#"SELECT site FROM builds JOIN runs ON id = run JOIN versions USING (project, "commit")
-                         JOIN project_addresses USING (project) WHERE address = $1 ORDER BY number DESC"#;
+        let sites = r#"SELECT site FROM builds JOIN tasks ON tasks.id = task JOIN versions ON versions.project = tasks.project AND source = builds."commit"
+                         JOIN project_addresses ON project_addresses.project = tasks.project WHERE address = $1 ORDER BY number DESC"#;
         let sites: Vec<String> = sqlx::query_scalar(sites)
             .bind(address)
             .fetch_all(&self.server.store.database)
@@ -292,20 +297,22 @@ impl Install {
         self.server.store.bucket.keep(folder, serde_json::to_vec(file).unwrap()).await.unwrap()
     }
 
-    /// The hash of the site of the newest build of `commit`.
+    /// The hash of the site of the build of `commit`.
     pub async fn site_of(&self, commit: &str) -> String {
-        let site = r#"SELECT site FROM builds WHERE "commit" = $1 ORDER BY n DESC LIMIT 1"#;
+        let site = r#"SELECT site FROM builds
+                       WHERE "commit" = COALESCE((SELECT source FROM versions WHERE "commit" = $1), $1)"#;
         let site = sqlx::query_scalar(site).bind(commit);
         site.fetch_one(&self.server.store.database).await.unwrap()
     }
 
-    /// Changes the site of the newest build of `commit` with `edit`, and gives the hash of the new site.
+    /// Changes the site of the build of `commit` with `edit`, and gives the hash of the new site.
     pub async fn edits_site(&self, commit: &str, edit: impl FnOnce(&mut SiteFile)) -> String {
         let old = self.site_of(commit).await;
         let mut site = self.server.site(&old).await.unwrap().unwrap();
         edit(&mut site);
         let new = self.keeps(SITES, &site).await;
-        let row = r#"UPDATE builds SET site = $1 WHERE site = $2 AND "commit" = $3"#;
+        let row = r#"UPDATE builds SET site = $1
+                      WHERE site = $2 AND "commit" = COALESCE((SELECT source FROM versions WHERE "commit" = $3), $3)"#;
         let row = sqlx::query(row).bind(&new).bind(old).bind(commit);
         row.execute(&self.server.store.database).await.unwrap();
         new
@@ -368,18 +375,32 @@ impl Install {
         });
         let site: SiteFile = serde_json::from_value(site).unwrap();
         let of_build = self.keeps(SITES, &site).await;
+        let database = &self.server.store.database;
+        // A commit of `main` has the build of the draft: this gives that build other videos.
+        let of_draft = r#"SELECT draft, source FROM versions WHERE project = $1 AND "commit" = $2"#;
+        let of_draft: Option<(String, String)> = sqlx::query_as(of_draft)
+            .bind(project.key())
+            .bind(commit)
+            .fetch_optional(database)
+            .await
+            .unwrap();
+        let (branch, commit) =
+            of_draft.as_ref().map_or((branch, commit), |(draft, source)| (&**draft, &**source));
+        let old = "DELETE FROM tasks WHERE key = $1 || '@' || $2";
+        sqlx::query(old).bind(project.key()).bind(commit).execute(database).await.unwrap();
         sqlx::query(
-            r#"WITH run AS (
-                 INSERT INTO runs (kind, project, makes, asked_by, platform, state, result, created_at, ended_at)
-                 VALUES ('build', $1, $1 || '@' || $3, 'ana', 'mcp', 'passed', $4, $5::TIMESTAMPTZ, $5::TIMESTAMPTZ)
-                 RETURNING id
+            r#"WITH task AS (
+                 INSERT INTO tasks (project, kind, key) VALUES ($1, 'build', $1 || '@' || $3) RETURNING id
+               ), build AS (
+                 INSERT INTO builds (task, branch, "commit", subject, site) SELECT id, $2, $3, $6, $7 FROM task
                )
-               INSERT INTO builds (run, branch, "commit", subject, n, site) SELECT id, $2, $3, $6, 1, $7 FROM run"#,
+               INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
+               SELECT id, 'ana', 'mcp', 'passed', $4, $5::TIMESTAMPTZ, $5::TIMESTAMPTZ FROM task"#,
         )
         .bind(project.key())
         .bind(branch)
         .bind(commit)
-        .bind(self.keeps(RESULTS, &result).await)
+        .bind(self.keeps(REPORTS, &result).await)
         .bind(at)
         .bind(subject)
         .bind(of_build)
@@ -641,8 +662,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(of_draft, (&json!(first), &json!(null)));
     assert_eq!(props["commit"]["video"], link);
     let (_, props) = install.page("/acme/builds").await;
-    assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 3);
-    let published = json!(["main", 1]);
+    assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
+    let published = json!(["ana/bonds", 1]);
     let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page("/acme/projects/finance/builds").await;
@@ -755,9 +776,7 @@ async fn a_project_with_a_version_and_a_draft() {
         "/login?next=%2Facme%2Fprojects%2Ffinance%3Fa%3Db"
     );
 
-    // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
-    // of its push has no build, as `first` and `third` here.
-    install.sql("DELETE FROM runs USING builds WHERE run = id AND branch = 'ana/bonds'").await;
+    // The way up of a commit and of a build. Only code mode has the tab Builds. `third` has no build here.
     let third = install.commit("ana/more-bonds", "third").await;
     let level = |title: &str, href: &str| {
         let level = json!({ "title": title, "href": href });
@@ -802,27 +821,20 @@ async fn a_project_with_a_version_and_a_draft() {
         };
         json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
     };
-    // A second build of `second`, which failed: it is newer than the build of `third`.
+    // A second run of the build of `second`, which failed: it is newer than the build of `third`.
     install
         .sql(
-            r#"WITH old AS (
-                 SELECT * FROM builds JOIN runs ON id = run
-                 WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'
-               ), new AS (
-                 INSERT INTO runs (kind, project, makes, asked_by, platform, state, result, retry_of, created_at, ended_at)
-                 SELECT kind, project, makes, 'ana', 'web', 'failed', result, id,
-                   '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z' FROM old
-                 RETURNING id
-               )
-               INSERT INTO builds (run, branch, "commit", subject, n)
-               SELECT new.id, branch, "commit", subject, 2 FROM old, new"#,
+            r#"INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
+               SELECT task, 'ana', 'web', 'failed', report, '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
+               FROM builds JOIN runs USING (task)
+               WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
         )
         .await;
     let props = install.page("/acme/projects/finance/drafts/ana/more-bonds").await.1;
     assert_eq!(shown(&props), json!([[third, second], [second, third, second], [2, 1, 1]]));
     assert_eq!(props["commitCount"], 2);
     let props = install.page("/acme/projects/finance/drafts/ana/bonds").await.1;
-    assert_eq!(shown(&props), json!([[first], [], []]));
+    assert_eq!(shown(&props), json!([[first], [first], [1]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;
     assert_eq!(shown(&props), json!([[first], [main], [1]]));
 
@@ -1123,15 +1135,10 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(of_video().await, both[1..]);
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
-    // A server that stops after git moved main: the next start gives main its version and its build, and closes
+    // A server that stops after git moved main: the next start gives main its version, and closes
     // the issue.
     install.sql("UPDATE issues SET closed_at = NULL, closed_in = NULL").await;
-    install
-        .sql(
-            r#"DELETE FROM versions WHERE number = (SELECT max(number) FROM versions);
-               DELETE FROM runs USING builds WHERE run = id AND branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
-        )
-        .await;
+    install.sql("DELETE FROM versions WHERE number = (SELECT max(number) FROM versions)").await;
     install.git_build.follow_git(None).await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM issues WHERE closed_in = $1")
@@ -1681,7 +1688,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     };
     // `list` says which video each link is of.
     let listed = install.tool("list", json!({})).await["content"][0]["text"].to_string();
-    assert!(listed.contains(&format!(": bonds: {link} (run ")), "{listed}");
+    assert!(listed.contains(&format!(": bonds: {link} (build ")), "{listed}");
     let of_draft = format!("http://app.test/acme/projects/finance/commit/{first}/videos/bonds");
 
     // What names no paragraph. The title card is 2.5 s, a chapter is 4.5 s, and a paragraph starts after 0.5 s.
@@ -2160,9 +2167,10 @@ async fn the_activity_of_all_projects() {
         let commit = install.push("intro", text);
         install.git_build.follow_git(None).await.unwrap();
         let build = run_of(&install.server, &project, &commit, 1).await;
-        run = ended(&install.server, build).await.id.key();
-        title = format!("Build of {}", &commit[..7]);
-        page = format!("/acme/projects/course/builds/{commit}/1");
+        run = ended(&install.server, build).await.run.key();
+        title = install.server.store.run(build).await.unwrap().unwrap().task.to_string();
+        // The run that the retry starts.
+        page = format!("/acme/projects/course/builds/{commit}/2");
     }
     for _ in 0..2 {
         let to = json!({ "address": "course", "branch": "intro", "name": "Fix the intro" });
@@ -2197,7 +2205,7 @@ async fn the_activity_of_all_projects() {
         "archived the project Other",
         "closed the draft fifth in Finance course",
         "published the draft Fix the intro in Finance course",
-        &format!("retried run {run} in Finance course ({title})"),
+        &format!("retried {title} in Finance course"),
         "renamed the draft Intro to Fix the intro in Finance course",
         "pushed to the draft Intro in Finance course",
         "created the draft Intro in Finance course",
@@ -2259,16 +2267,18 @@ async fn the_builds_are_in_pages() {
     // Two builds have each time.
     let add = async |from: i64, to: i64| {
         let rows = r#"WITH copy AS (
-               SELECT 'copy-' || i AS copy, i, runs.*, builds.*
-               FROM builds JOIN runs ON id = run, generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3
+               SELECT 'copy-' || i AS copy, i, project, branch, site, runs.*
+               FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id,
+                 generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3
              ), new AS (
-               INSERT INTO runs (kind, project, makes, asked_by, platform, state, result, created_at, ended_at)
-               SELECT kind, project, copy, asked_by, platform, state, result, created_at + (i / 2) * interval '1 minute', ended_at
-               FROM copy ORDER BY i
-               RETURNING id, makes
+               INSERT INTO tasks (project, kind, key) SELECT project, 'build', copy FROM copy RETURNING id, key
+             ), build AS (
+               INSERT INTO builds (task, branch, "commit", subject, site)
+               SELECT new.id, branch, copy, i::TEXT, site FROM copy JOIN new ON key = copy
              )
-             INSERT INTO builds (run, branch, "commit", subject, n, site)
-             SELECT new.id, branch, copy, i::TEXT, 1, site FROM copy JOIN new ON new.makes = copy"#;
+             INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
+             SELECT new.id, asked_by, platform, state, report, created_at + (i / 2) * interval '1 minute', ended_at
+             FROM copy JOIN new ON key = copy ORDER BY i"#;
         let rows = sqlx::query(rows).bind(from).bind(to).bind(&first);
         rows.execute(&install.server.store.database).await.unwrap();
     };
@@ -2303,7 +2313,7 @@ async fn the_builds_are_in_pages() {
         let back = show(&back["previousCursor"]).await;
         assert_eq!((subjects(&back), &back["previousCursor"]), (rows(125, 76), &json!(null)));
         install
-            .sql("DELETE FROM runs USING builds WHERE run = id AND subject IN ('121', '122', '123', '124', '125')")
+            .sql("DELETE FROM tasks USING builds WHERE task = id AND subject IN ('121', '122', '123', '124', '125')")
             .await;
     }
 }

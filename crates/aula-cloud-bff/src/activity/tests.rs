@@ -55,24 +55,24 @@ fn a_stored_action_never_changes() {
             "closed the draft Fix the intro in Finance course",
         ),
         (
-            r#"{"kind":"buildRetried","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
-            "retried a build of the draft Fix the intro in Finance course",
+            r#"{"kind":"taskRetried","project":"p","projectName":"Finance course","task":122,"title":"build 122 (commit 3f2a9c1)"}"#,
+            "retried build 122 (commit 3f2a9c1) in Finance course",
         ),
         (
-            r#"{"kind":"buildRetried","project":"p","projectName":"Finance course","branch":"main","draftName":"main"}"#,
-            "retried a build of Finance course",
+            r#"{"kind":"runStopped","run":456,"project":"p","projectName":"Finance course","task":122,"title":"build 122 (commit 3f2a9c1)"}"#,
+            "stopped run 456 of build 122 (commit 3f2a9c1) in Finance course",
         ),
         (
-            r#"{"kind":"buildStopped","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
-            "stopped a build of the draft Fix the intro in Finance course",
+            r#"{"kind":"runMovedToTop","run":456,"project":"p","projectName":"Finance course","task":122,"title":"build 122 (commit 3f2a9c1)"}"#,
+            "moved run 456 of build 122 (commit 3f2a9c1) in Finance course to the top of the queue",
         ),
         (
-            r#"{"kind":"buildStopped","project":"p","projectName":"Finance course","branch":"main","draftName":"main"}"#,
-            "stopped a build of Finance course",
+            r#"{"kind":"downloadRequested","project":"p","projectName":"Finance course","task":123,"title":"download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps)"}"#,
+            "asked for download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps) in Finance course",
         ),
         (
-            r#"{"kind":"buildMovedToTop","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
-            "moved a build of the draft Fix the intro in Finance course to the top of the queue",
+            r#"{"kind":"fileDownloaded","project":"p","projectName":"Finance course","task":123,"title":"download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps)","size":84000000}"#,
+            "downloaded the file of download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps) in Finance course: 84 MB",
         ),
         (
             r#"{"kind":"issueCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c"}"#,

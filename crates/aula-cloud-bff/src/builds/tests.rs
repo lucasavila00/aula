@@ -243,36 +243,38 @@ impl Install {
         // No page shows a project with no address.
         self.sql("INSERT INTO projects (id, org, name) SELECT '00000000-0000-0000-0000-000000000000', id, 'occupied' FROM orgs").await;
         self.sql(
-            r#"WITH run AS (
-                 INSERT INTO runs (kind, project, makes, asked_by, platform, state, created_at)
-                 VALUES ('build', '00000000-0000-0000-0000-000000000000', 'occupied', 'ana', 'web', 'running', '2026-01-01T00:00:00.000Z')
-                 RETURNING id
+            r#"WITH task AS (
+                 INSERT INTO tasks (project, kind, key)
+                 VALUES ('00000000-0000-0000-0000-000000000000', 'build', 'occupied') RETURNING id
+               ), build AS (
+                 INSERT INTO builds (task, branch, "commit", subject) SELECT id, 'draft', '0', '' FROM task
                )
-               INSERT INTO builds (run, branch, "commit", subject, n) SELECT id, 'draft', '0', '', 1 FROM run"#,
+               INSERT INTO runs (task, asked_by, platform, state, created_at)
+               SELECT id, 'ana', 'web', 'running', '2026-01-01T00:00:00.000Z' FROM task"#,
         )
         .await;
     }
 
     pub async fn free(&self) {
-        self.sql("DELETE FROM runs WHERE makes = 'occupied'").await;
+        self.sql("DELETE FROM tasks WHERE key = 'occupied'").await;
         self.sql("DELETE FROM projects WHERE name = 'occupied'").await;
     }
 
-    /// The result of an ended build.
-    pub async fn result(&self, id: RunId) -> Option<RunReport> {
+    /// The report of an ended run.
+    pub async fn report(&self, id: RunId) -> Option<RunReport> {
         let run = self.run(id).await;
-        self.server.result(run.result.as_deref()).await.unwrap()
+        self.server.report(run.report.as_deref()).await.unwrap()
     }
 
     /// Gives an ended build the errors or the warnings (`field`) `found`.
     async fn sets(&self, id: RunId, field: &str, found: &[Value]) {
-        let mut result = serde_json::to_value(self.result(id).await.unwrap()).unwrap();
-        result[field] = json!(found);
-        let warnings = i64::try_from(result["warnings"].as_array().unwrap().len()).unwrap();
-        let result: RunReport = serde_json::from_value(result).unwrap();
-        let result = result.keep(&self.server.store.bucket).await.unwrap();
-        sqlx::query("UPDATE runs SET result = $1, warnings = $2 WHERE id = $3")
-            .bind(result)
+        let mut report = serde_json::to_value(self.report(id).await.unwrap()).unwrap();
+        report[field] = json!(found);
+        let warnings = i64::try_from(report["warnings"].as_array().unwrap().len()).unwrap();
+        let report: RunReport = serde_json::from_value(report).unwrap();
+        let report = report.keep(&self.server.store.bucket).await.unwrap();
+        sqlx::query("UPDATE runs SET report = $1, warnings = $2 WHERE id = $3")
+            .bind(report)
             .bind(warnings)
             .bind(id)
             .execute(&self.server.store.database)
@@ -441,12 +443,12 @@ impl Install {
         self.server.store.run(id).await.unwrap().unwrap()
     }
 
-    /// Makes the build 1 of a commit, which passed, a stopped one: a person can retry it.
+    /// Makes the run 1 of the build of a commit, which passed, a stopped one: a person can retry it.
     async fn stopped(&self, commit: &str) {
         let id = self.build(commit, 1).await;
         for text in [
             "UPDATE runs SET state = 'stopped' WHERE id = $1",
-            "UPDATE builds SET site = NULL WHERE run = $1",
+            "UPDATE builds SET site = NULL WHERE task = (SELECT task FROM runs WHERE id = $1)",
         ] {
             let database = &self.server.store.database;
             sqlx::query(text).bind(id.key()).execute(database).await.unwrap();
@@ -462,9 +464,9 @@ impl Install {
     async fn retry_in(&self, project: &Unarchived<Project>, commit: &str) -> Result<RunId, String> {
         let store = &self.server.store;
         let newest = store.builds_of(&project.id, commit).await.unwrap().remove(0);
-        let run = self.run(newest.id).await;
+        let run = self.run(newest.run).await;
         let most = self.server.settings.limits.builds_per_person_per_hour;
-        store.retry(project, &run, Actor::web(&ana()), most).await.unwrap()
+        store.retry(project, &run.task, Actor::web(&ana()), most).await.unwrap()
     }
 
     /// The build `id` when it ended: its state and its error.
@@ -488,7 +490,7 @@ impl Install {
 pub async fn run_of(server: &Server, project: &ProjectId, commit: &str, n: i64) -> RunId {
     let of = async || {
         let builds = server.store.builds_of(project, commit).await.unwrap();
-        builds.into_iter().find(|build| build.n == n).map(|build| build.id)
+        builds.into_iter().find(|build| build.n == n).map(|build| build.run)
     };
     support::until(support::BUILT, "the build", async || of().await.is_some()).await;
     of().await.unwrap()
@@ -497,8 +499,10 @@ pub async fn run_of(server: &Server, project: &ProjectId, commit: &str, n: i64) 
 /// The build `id` when it ended.
 pub async fn ended(server: &Server, id: RunId) -> Build {
     let build = async || server.store.build(id).await.unwrap().unwrap();
-    support::until(support::BUILT, "the end of the build", async || !build().await.is_active())
-        .await;
+    support::until(support::BUILT, "the end of the build", async || {
+        !build().await.state.is_active()
+    })
+    .await;
     build().await
 }
 
@@ -548,8 +552,8 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let id = install.build(&commit, 1).await;
     let (state, error) = install.ended(id).await;
     assert_eq!(state, "Passed", "{error}");
-    let result = serde_json::to_value(install.result(id).await.unwrap()).unwrap();
-    let steps: Vec<_> = result["steps"]
+    let report = serde_json::to_value(install.report(id).await.unwrap()).unwrap();
+    let steps: Vec<_> = report["steps"]
         .as_array()
         .unwrap()
         .iter()
@@ -562,7 +566,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let speech = support::asked("Vello draws a square.");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(requests.contains(&speech), "{requests:?}");
-    assert_eq!((&result["errors"], &result["warnings"]), (&json!([]), &json!([])));
+    assert_eq!((&report["errors"], &report["warnings"]), (&json!([]), &json!([])));
     let build = install.server.store.build(id).await.unwrap().unwrap();
     let site = &*build.site.unwrap();
 
@@ -686,7 +690,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     assert_eq!(install.get(&wrong, &[]).await.0, StatusCode::FORBIDDEN);
 
     // A build that passed has no retry.
-    let why = format!("run {id} passed, and what it made is there");
+    let why = format!("{} has its site", install.run(id).await.task.name());
     assert_eq!(install.retry(&commit).await.unwrap_err(), why);
 
     let builds = install.props("/acme/projects/finance/builds").await["builds"].take();
@@ -835,9 +839,9 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     assert_eq!(install.ended(passed).await.0, "Passed");
     let last = support::asked(LAST);
     assert_eq!((asked(), count()), (vec![last.clone(), last], 6));
-    // The first build paid for two sentences, though it did not end.
-    let two = "A square.The first video.".len();
-    assert_eq!(install.new_speech().await, [(2, two), (0, 0), (1, LAST.len())]);
+    // The build paid for each sentence one time, also in the run that did not end.
+    let all = "A square.The first video.".len() + LAST.len();
+    assert_eq!(install.new_speech().await, [(3, all)]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -872,8 +876,8 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     assert_eq!(state, "Passed", "{error}");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
-    let result = install.result(id).await.unwrap();
-    assert!(result.errors.is_empty() && !result.steps.is_empty());
+    let report = install.report(id).await.unwrap();
+    assert!(report.errors.is_empty() && !report.steps.is_empty());
     let build = install.server.store.build(id).await.unwrap().unwrap();
     let build_site = build.site.unwrap();
     // The row has the hashes, and the bucket has the files.
@@ -948,12 +952,12 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(not_publishable(&install).await, why);
     let active = install.retry(&commit).await.unwrap_err();
     install.free().await;
-    assert_eq!(active, format!("run {id} is not ended: retry it when it ends"));
+    assert_eq!(active, format!("run {id} makes {} now", install.run(id).await.task.name()));
     assert_eq!(install.ended(id).await.0, "Failed");
     let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
     assert_eq!(not_publishable(&install).await, why);
-    let result = install.result(id).await.unwrap();
-    let error = aula_cloud_build::text(&result.errors);
+    let report = install.report(id).await.unwrap();
+    let error = aula_cloud_build::text(&report.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
 
@@ -962,7 +966,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
     install
         .sql(
-            "UPDATE runs SET state = 'running', ended_at = NULL, log = NULL, result = NULL;
+            "UPDATE runs SET state = 'running', ended_at = NULL, log = NULL, report = NULL;
              UPDATE builds SET site = NULL",
         )
         .await;
@@ -974,7 +978,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let why =
         "the build of the draft stopped: retry it, and publish the draft when its build passes";
     assert_eq!(not_publishable(&install).await, why);
-    let builds = "SELECT COUNT(*) FROM builds";
+    let builds = "SELECT COUNT(*) FROM runs";
     let builds: i64 =
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
     assert_eq!(builds, 1);
@@ -991,8 +995,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     );
     let why = format!("the build of the draft was refused: {error}");
     assert_eq!(not_publishable(&install).await, why);
-    let result = install.result(third).await.unwrap();
-    let said = result.errors[0].to_string();
+    let report = install.report(third).await.unwrap();
+    let said = report.errors[0].to_string();
     assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
 }
 
@@ -1072,7 +1076,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         let id = install.build(&commit, 1).await;
         // It is in the queue before the next push.
         support::until(support::SOON, "the build in the queue", async || {
-            install.server.store.build(id).await.unwrap().unwrap().is_active()
+            install.server.store.build(id).await.unwrap().unwrap().state.is_active()
         })
         .await;
         sleep(Duration::from_millis(100)).await;
@@ -1163,7 +1167,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
         }
     };
     let (next, count) = timeout(support::BUILT, shown).await.expect("the page shows the line");
-    assert!(install.server.store.build(id).await.unwrap().unwrap().is_active());
+    assert!(install.server.store.build(id).await.unwrap().unwrap().state.is_active());
 
     // Only who can open the page gets the log.
     let app = &install.server.settings.app_url.url;
@@ -1270,31 +1274,29 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     // Publish starts no build: the commit of main has the site of the draft.
     assert!(install.get(&format!("{app}{LINK}"), &[SESSION]).await.0 == StatusCode::NOT_FOUND);
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
-    // The person published, and their agent pushed. The build of a publish did not run.
+    // The publish has no run of its own.
     let builds = install.props("/acme/builds").await["builds"].take();
-    let row = |at: usize| {
-        let row = &builds["items"][at];
-        json!([row["branch"], row["person"], row["platform"], row["milliseconds"].is_null()])
-    };
-    assert_eq!(row(0), json!(["main", ANA, "web", true]));
-    assert_eq!(row(1), json!(["draft", ANA, "mcp", false]));
+    let rows = builds["items"].as_array().unwrap().iter();
+    let rows: Vec<_> =
+        rows.map(|row| json!([row["branch"], row["version"], row["platform"]])).collect();
+    assert_eq!(rows, [json!(["draft", 1, "mcp"])]);
     let project = install.project().await;
     let published = format!("{app}{LINK}");
     let main = install.main().await;
     let of =
         async |commit: &str| server.store.builds_of(&project.id, commit).await.unwrap().remove(0);
     let (copied, built) = (of(&main).await, of(&commit).await);
-    assert!(copied.id == install.build(&main, 1).await && copied.branch == "main");
+    assert!(copied.run == install.build(&main, 1).await && copied.branch == "main");
     assert_eq!(copied.site, built.site);
-    assert!(copied.result.is_some() && copied.result == built.result);
+    assert!(copied.report.is_some() && copied.report == built.report);
     let (_, page) = install.act("draft/publish", draft).await;
     let why = "Publish refused: the draft is published as version 1";
     assert_eq!(page["props"]["refused"], why);
     assert_eq!(takes(&link).await, json!(null));
     assert_eq!(takes(&published).await, json!("issue"));
 
-    // A crash after git moved main: the next start gives main its version and its build.
-    install.sql("DELETE FROM versions; DELETE FROM runs USING builds WHERE run = id AND branch = 'main'").await;
+    // A crash after git moved main: the next start gives main its version.
+    install.sql("DELETE FROM versions").await;
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
@@ -1310,9 +1312,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let message = |(status, page): (StatusCode, Value)| {
         (status, page["props"]["message"].as_str().unwrap().to_owned())
     };
-    let why = format!("run {next} does the work of run {id} again");
-    assert_eq!(message(refused), (StatusCode::CONFLICT, why));
-    let why = format!("run {next} is not ended: retry it when it ends");
+    let name = install.run(next).await.task.name();
+    let why = format!("run {next} makes {name} now");
+    assert_eq!(message(refused), (StatusCode::CONFLICT, why.clone()));
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
     let props = install.props(&path).await;
     assert_eq!(props["build"]["state"], "queued");
@@ -1321,7 +1323,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(install.ended(next).await.0, "Passed");
     let props = install.props(&path).await;
     assert_eq!((&props["build"]["state"], &props["retryRun"]), (&json!("passed"), &json!(null)));
-    let why = format!("run {next} passed, and what it made is there");
+    let why = format!("{name} has its site");
     assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
     let why = "there is no run 7000 in the projects that you can read";
     assert_eq!(message(retry(7000).await), (StatusCode::NOT_FOUND, why.to_owned()));
@@ -1398,7 +1400,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 /// The database refuses each new build, or takes them again.
 const BROKEN: &str =
     "CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
-     CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()";
+     CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken();
+     CREATE TRIGGER broken BEFORE INSERT ON versions FOR EACH ROW EXECUTE FUNCTION broken()";
 const REPAIRED: &str = "DROP FUNCTION broken CASCADE";
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1452,7 +1455,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let (one, two) =
         tokio::join!(install.pushed("bruno", &commit), install.pushed("bruno", &commit));
     let told = [one.unwrap(), two.unwrap()].concat();
-    let started = told.iter().filter(|line| line.contains(" builds the commit.")).count();
+    let started = told.iter().filter(|line| line.starts_with("build ")).count();
     assert_eq!((started, builds(&commit).await), (1, 1), "{told:?}");
     let waits = |check: &Value| {
         assert_eq!((&check["commit"], &check["n"]), (&json!(commit), &json!(1)));
@@ -1487,10 +1490,10 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     // The version is on no page until it has its row.
     let version = install.props("/acme/projects/finance/history/1").await;
     assert_eq!(version["message"], "finance has no version 1");
-    // Git refuses a second click, and the version gets its rows.
+    // Git refuses a second click, and the version gets its row, and no build.
     let (_, page) = install.act("draft/publish", publish).await;
     let why = "Publish refused: the draft is published as version 1";
-    assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 1));
+    assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 0));
     let of_publish = row("ana", "web", "draftPublished");
     let activity = [&activity[..], slice::from_ref(&of_publish)].concat();
     assert_eq!(install.activity().await, activity);
@@ -1510,7 +1513,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert!(server.published(&install.finance().await).await.unwrap().is_some());
     assert_eq!(install.props("/acme/projects/finance/history/1").await["check"]["state"], "passed");
 
-    // With no click, the start makes the two builds. The persons are those of git.
+    // With no click, the start makes the build and the version. The persons are those of git.
     // A project before it, with no repository, does not stop the start.
     let broken = address("broken");
     assert!(
@@ -1529,13 +1532,13 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories.join(bare)).unwrap();
     install
-        .sql("DELETE FROM versions; DELETE FROM runs; DELETE FROM drafts; DELETE FROM activity")
+        .sql("DELETE FROM versions; DELETE FROM tasks; DELETE FROM drafts; DELETE FROM activity")
         .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
     assert_eq!(install.ended(id).await.0, "Passed");
     install.git_build.follow_git(None).await.unwrap();
-    assert_eq!((builds(&commit).await, builds(&main).await), (1, 1));
+    assert_eq!((builds(&commit).await, builds(&main).await), (1, 0));
     let made = [row("ana", "mcp", "draftCreated"), row("ana", "web", "draftPublished")];
     assert_eq!(install.activity().await, made);
 }
@@ -1870,9 +1873,13 @@ async fn git_and_the_tools_take_an_old_address() {
     let id = install.build(&commit, 1).await;
     let (_, retried) = install.tool("retry", json!({ "run": id })).await;
     for (answer, part, refused) in [
-        (listed, format!("(run {id})"), false),
+        (listed, format!(", run {id})"), false),
         (shown, format!("{app}/acme/projects/money/commit/{commit}/videos/one"), false),
-        (retried, format!("retry refused: run {id} passed"), true),
+        (
+            retried,
+            format!("retry refused: {} has its site", install.run(id).await.task.name()),
+            true,
+        ),
     ] {
         let text = answer.to_string();
         assert_eq!(answer["isError"] == true, refused, "{text}");
@@ -1916,7 +1923,13 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
 
     // An error of another step has the step and its text.
     let listed = list().await;
-    assert!(listed.contains(&format!("the build failed (run {id}) at npm ci\n")), "{listed}");
+    assert!(
+        listed.contains(&format!(
+            "the build failed ({}, run {id}) at npm ci\n",
+            install.run(id).await.task.name()
+        )),
+        "{listed}"
+    );
     assert!(listed.contains(&format!("\n    {why}\n    draft page: ")), "{listed}");
     let first = errors(json!({ "run": id })).await;
     assert_eq!((&first["run"], &first["step"]), (&json!(id), &json!("npm ci")));
@@ -1961,7 +1974,10 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     // The output of git push gives the number that the tools take.
     let told = install.pushed("ana", &commit).await.unwrap();
     let id = install.build(&commit, 1).await;
-    let line = format!("Run {id} builds the commit. Call list until it shows links or errors.");
+    let line = format!(
+        "{}, run {id}. For its state, call run with {id}.",
+        install.run(id).await.task.name()
+    );
     assert_eq!(told[0], line);
     assert_eq!(install.ended(id).await.0, "Passed");
     // The result of a check with 61 warnings: one is of the project.

@@ -147,37 +147,6 @@ impl Run {
         why(self.stopped_by.as_deref(), self.error.as_deref())
     }
 
-    /// Ends the run, which `by` stops, when it waits or runs. The first end stays: with an ended run, it writes nothing and
-    /// gives `None`. The queue sees it, and ends the task of the run.
-    async fn stop(
-        &self,
-        change: &mut PgConnection,
-        bucket: &Bucket,
-        by: Actor<'_>,
-    ) -> Result<Option<RunReport>, Failure> {
-        let errors = vec![Finding::text("a person stopped the run")];
-        let error = errors[0].to_string();
-        let report = RunReport { errors, warnings: Vec::new(), steps: Vec::new() };
-        let kept = report.keep(bucket).await?;
-        let stopped = sqlx::query!(
-            "UPDATE runs SET state = 'stopped', stopped_by = $1, error = $2, report = $3, ended_at = now()
-             WHERE id = $4 AND state IN ('queued', 'running')",
-            by.person.key(),
-            error,
-            kept,
-            self.id.key(),
-        );
-        if stopped.execute(&mut *change).await?.rows_affected() == 0 {
-            return Ok(None);
-        }
-        let mut log = Log::open(&mut *change, self.id).await?;
-        log.errors(&error);
-        log::write(change, self.id, log.news().lines()).await?;
-        let on = OnRun::of(&mut *change, self).await?;
-        record(change, by, &Action::RunStopped(on)).await?;
-        Ok(Some(report))
-    }
-
     /// Starts the next run of its task at the top of the queue, after a stop of the server ended this one. `stalled` is how many
     /// runs of the task before it the server lost.
     pub async fn again_by_server(&self, change: &mut PgConnection, stalled: i64) -> Result<()> {
@@ -343,12 +312,30 @@ impl Store {
         Run::newest(&mut *self.database.acquire().await?, task).await
     }
 
-    /// Stops `run`, when it waits or runs. It gives whether it did: an ended run does not change.
+    /// Stops `run`, when it waits or runs. It gives whether it did: the first end stays, and an ended run does not change. The
+    /// queue sees the end, and ends the work of the run.
     pub async fn stop(&self, run: &Run, by: Actor<'_>) -> Result<bool, Failure> {
+        let errors = vec![Finding::text("a person stopped the run")];
+        let error = errors[0].to_string();
+        let report = RunReport { errors, warnings: Vec::new(), steps: Vec::new() };
+        let kept = report.keep(&self.bucket).await?;
         let mut change = self.database.begin().await?;
-        let Some(report) = run.stop(&mut change, &self.bucket, by).await? else {
+        let stopped = sqlx::query!(
+            "UPDATE runs SET state = 'stopped', stopped_by = $1, error = $2, report = $3, ended_at = now()
+             WHERE id = $4 AND state IN ('queued', 'running')",
+            by.person.key(),
+            error,
+            kept,
+            run.id.key(),
+        );
+        if stopped.execute(&mut *change).await?.rows_affected() == 0 {
             return Ok(false);
-        };
+        }
+        let mut log = Log::open(&mut *change, run.id).await?;
+        log.errors(&error);
+        log::write(&mut change, run.id, log.news().lines()).await?;
+        let on = OnRun::of(&mut *change, run).await?;
+        record(&mut change, by, &Action::RunStopped(on)).await?;
         change.commit().await?;
         run.tell_end(RunState::Stopped, &report.errors, &report.steps);
         Ok(true)

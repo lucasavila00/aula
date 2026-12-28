@@ -53,7 +53,7 @@ impl Install {
         assert_eq!(refused["isError"], true, "{tool}");
         let why = if input.to_string().contains("/acme/v/") {
             NO_VIDEO
-        } else if input["run"].is_i64() {
+        } else if input["run"].is_i64() || input["id"].is_i64() {
             NO_RUN
         } else {
             NO_PROJECT
@@ -64,16 +64,19 @@ impl Install {
         let link_id = video.strip_prefix("/acme/v/").unwrap();
         let mut none: Value =
             serde_json::from_str(&input.to_string().replace(link_id, NO_LINK_ID)).unwrap();
-        let run = input["run"].to_string();
-        if input["run"].is_i64() {
-            none["run"] = json!(7000);
+        let mut number = String::new();
+        for name in ["run", "id"] {
+            if input[name].is_i64() {
+                none[name] = json!(7000);
+                number = input[name].to_string();
+            }
         }
         let missing = self.tool_of("bruno", tool, no_address(&none)).await;
         assert_eq!(missing["isError"], true, "{tool}");
         let missing = text_of(&missing)
             .replace("missing", "finance")
             .replace(NO_LINK_ID, link_id)
-            .replace("7000", &run);
+            .replace("7000", &number);
         assert_eq!(text_of(&refused), missing, "{tool}");
     }
 
@@ -191,8 +194,8 @@ async fn the_queue_has_no_name_of_an_archived_project() {
     install.sign_in("bruno").await;
     install.archive().await;
     install
-        .sql("UPDATE runs SET state = 'queued', queued_at = created_at, ended_at = NULL, result = NULL FROM builds WHERE run = id AND branch = 'main';
-             UPDATE builds SET site = NULL WHERE branch = 'main'")
+        .sql("UPDATE runs SET state = 'queued', queued_at = created_at, ended_at = NULL, report = NULL WHERE id = (SELECT MIN(id) FROM runs);
+             UPDATE builds SET site = NULL WHERE task = (SELECT task FROM runs WHERE state = 'queued')")
         .await;
     let (_, mut props) = install.page_of("bruno", "/acme/builds").await;
     let row = props["queue"]["builds"][0].take();
@@ -286,7 +289,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("warnings", json!({ "run": build })),
         // The web app stops a run of an archived project too.
         ("stop", json!({ "run": build })),
-        ("stop", json!({ "run": film })),
+        ("run", json!({ "run": film.run })),
+        ("stop", json!({ "run": film.run })),
+        ("download", json!({ "id": film.id })),
     ];
     install.archive().await;
 
@@ -383,7 +388,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             with(json!({ "thread": thread, "text": "Done.", "does": null, "back": "/" })),
         ),
         ("run/retry", json!({ "run": build })),
-        ("run/restart", json!({ "run": build })),
     ];
     let others = [
         "project/create",
