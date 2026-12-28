@@ -582,24 +582,6 @@ impl Server {
         Ok(rows.into_iter().map(Issue::from).collect())
     }
 
-    /// The open issues that the open draft `branch` does not fix, and whose paragraph is in the published
-    /// version and not in `site`, of its newest commit. None when one of the two has no build that passed.
-    pub async fn removed_issues(
-        &self,
-        project: &Project,
-        branch: &str,
-        site: Option<&SiteFile>,
-    ) -> Result<Vec<Issue>, Failure> {
-        let Some(draft) = site else { return Ok(Vec::new()) };
-        let rows = self.other_rows(project, branch).await?;
-        if rows.is_empty() {
-            return Ok(Vec::new());
-        }
-        let Some(published) = self.published(&project.id).await? else { return Ok(Vec::new()) };
-        let rows = self.lost(rows, &published.site, draft).await?;
-        Ok(rows.into_iter().map(Issue::from).collect())
-    }
-
     /// Those of the issues `rows` whose paragraph is in `published` and not in `draft`.
     async fn lost(
         &self,

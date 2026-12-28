@@ -1483,9 +1483,12 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let of_commit = format!("/acme/projects/finance/commit/{commit}");
     not_built(&install.props(DRAFT).await);
     not_built(&install.props(&of_commit).await);
-    let (_, listed) = install.tool("list", json!({})).await;
-    let state = format!("@{commit}, pushed by bruno@acme.com: not built");
-    assert!(listed.to_string().contains(&state), "{listed}");
+    let (_, now) =
+        install.tool("draft", json!({ "address": "acme/finance", "branch": "draft" })).await;
+    let state = format!(
+        "@{commit}, pushed by bruno@acme.com\n  not built: the app starts its build by itself. Call draft again after 15 seconds\n"
+    );
+    assert!(now["content"][0]["text"].as_str().unwrap().contains(&state), "{now}");
     // The server starts the build by itself: the card and the page of the video wait, and Publish refuses.
     let of_video = "/acme/projects/finance/revisions/1/videos/one/draft";
     let link = format!("{}{of_video}", server.settings.app_url.url);
@@ -1757,9 +1760,10 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
         .unwrap();
     let again = install.retry_in(&copy, &commit).await.unwrap();
     assert_eq!(install.ended(again).await, refused);
-    let (_, listed) = install.tool("list", json!({})).await;
-    let listed = listed["content"][0]["text"].as_str().unwrap();
-    assert!(listed.contains(taken), "{listed}");
+    let (_, now) =
+        install.tool("draft", json!({ "address": "acme/copy", "branch": "first" })).await;
+    let now = now["content"][0]["text"].as_str().unwrap();
+    assert!(now.contains(taken), "{now}");
     let (_, errors) = install.tool("errors", json!({ "run": again })).await;
     let error = &errors["structuredContent"]["errors"]["items"][0];
     let fix = error["fix"].as_str().unwrap();
@@ -1931,13 +1935,14 @@ async fn git_and_the_tools_take_an_old_address() {
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
 
     // Each text of a tool has the main address, also for a link and a build with the old one.
-    let (_, listed) = install.tool("list", json!({})).await;
+    let (_, now) =
+        install.tool("draft", json!({ "address": "acme/finance", "branch": "draft" })).await;
     let link = format!("{app}/acme/projects/finance/revisions/1/videos/one/draft");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
     let id = install.build(&commit, 1).await;
     let (_, retried) = install.tool("retry", json!({ "run": id })).await;
     for (answer, part, refused) in [
-        (listed, format!(", run {id})"), false),
+        (now, format!(", run {id})"), false),
         (shown, format!("{app}/acme/projects/money/revisions/1/videos/one/draft"), false),
         (
             retried,
@@ -1981,25 +1986,23 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
     let why = "package-lock.json does not have b 2\0 of package.json: run `npm install` and commit package-lock.json";
     assert_eq!(install.ended(id).await, ("Failed".to_owned(), why.replace('\0', "")));
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
-    let list = async || text_of(&install.tool("list", json!({})).await.1);
+    let draft = async || {
+        let input = json!({ "address": "acme/finance", "branch": "draft" });
+        text_of(&install.tool("draft", input).await.1)
+    };
     let errors =
         async |input: Value| install.tool("errors", input).await.1["structuredContent"].clone();
 
     // An error of another step has the step and its text.
-    let listed = list().await;
-    assert!(
-        listed.contains(&format!(
-            "the build failed ({}, run {id}) at npm ci\n",
-            install.run(id).await.task.name()
-        )),
-        "{listed}"
-    );
-    assert!(listed.contains(&format!("\n    {why}\n    draft page: ")), "{listed}");
+    let now = draft().await;
+    let name = install.run(id).await.task.name();
+    assert!(now.contains(&format!("\n  failed ({name}, run {id}) at npm ci: ")), "{now}");
+    assert!(now.contains(&format!("\n    {why}\n  draft page: ")), "{now}");
     let first = errors(json!({ "run": id })).await;
     assert_eq!((&first["run"], &first["step"]), (&json!(id), &json!("npm ci")));
     assert_eq!(first["errors"]["items"], json!([{ "message": why }]));
 
-    // The result of a check with 61 errors: the list has the first ones, and the tool has them all.
+    // The result of a check with 61 errors: the tool draft has the first ones, and the tool errors has them all.
     let all: Vec<Value> = (1..=61)
         .map(|line| {
             json!({
@@ -2009,9 +2012,9 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
         })
         .collect();
     install.sets(id, "errors", &all).await;
-    let listed = list().await;
-    let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this run\n";
-    assert!(listed.contains(tenth), "{listed}");
+    let now = draft().await;
+    let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with run ";
+    assert!(now.contains(tenth), "{now}");
     let first = errors(json!({ "run": id })).await;
     assert_eq!(first["errors"]["items"], json!(all[..50]));
     let last = errors(json!({ "run": id, "cursor": first["errors"]["nextCursor"] })).await;
@@ -2059,9 +2062,12 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
         install.tool(name, arguments).await.1
     };
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
-    let list = text_of(&call("list", json!({})).await);
-    let count = "\n    passed with 61 warnings: call warnings with this run, correct those that are right, and push again\n    draft page: ";
-    assert!(list.contains(count) && !list.contains("it is small"), "{list}");
+    let now =
+        text_of(&call("draft", json!({ "address": "acme/finance", "branch": "draft" })).await);
+    let count = format!(
+        "\n  61 warnings: call warnings with run {id}, correct those that are right, and push again\n"
+    );
+    assert!(now.contains(&count) && !now.contains("it is small"), "{now}");
 
     let (_, tools) = install.mcp("tools/list", json!({})).await;
     let tool = tools["tools"].as_array().unwrap().iter().find(|tool| tool["name"] == "warnings");

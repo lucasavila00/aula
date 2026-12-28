@@ -174,7 +174,7 @@ pub async fn linked(
     });
     let Some(url) = url else {
         return Ok(Err(format!(
-            "{link} is not a link of this app: give a link of a video that list gave ({}/…)",
+            "{link} is not a link of this app: give a link of a video that draft or project gave ({}/…)",
             app.url
         )));
     };

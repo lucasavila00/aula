@@ -4,18 +4,22 @@ The work, in order. Each tool gives its own rules in its text:
 1. voices: the voices that a video can name in theme.narration.
 2. remote, with the address of the project and its organization, for example acme/finance: it gives the git URL and the clone command. The first call makes the project.
 3. git: work on a draft, which is a branch. Commit, and push it with git push origin <branch>. Each push is one revision of the draft (1, 2, 3 and so on), and the app builds it. The first line of the message of its newest commit is what a person reads about the revision. To take new commits of main, merge main into the draft: never rebase a pushed draft. When git refuses a command, its answer gives the fix: do it. When a git command fails with no fix, run it again after 30 seconds.
-4. list: call it again after about 15 seconds, until the commit shows links (the build passed) or errors (it failed). Its lines name the tool to call next: errors, warnings, retry, threads or fixes. Each try to make a build or an MP4 file is a run with a number: run gives its state and its log. When a run does not end, stop ends it, and retry makes a new run.
-5. Fix the errors, commit, push, and go to step 4.
-6. show, with the links: the person watches the videos in the chat.
-7. Give the person the link of the draft page: list and git push give it. Say which revision they see there: list gives its number. Only a person publishes, on that page. No tool publishes.
+4. draft, with the address and the branch: the build of the newest revision, then the videos that the draft changes with their links, or the errors. While it says that the build runs, call it again after 15 seconds. Its lines name the tool to call next.
+5. When there are errors, fix them, commit, push, and go to step 4.
+6. show, with the links that draft gave: the person watches the changed videos in the chat.
+7. Give the person the link of the draft page, and say which revision they see there: draft gives both. Only a person publishes, on that page. No tool publishes.
 
 The rules that no tool and no refusal gives:
 - The app builds only a project whose aula.json has "cloud": "{app}" and "language": "{language}". Each video then needs a linkId: aula check gives a new one to copy. Two projects of an organization cannot have the same linkId: in a copy of a project, the build fails, and its errors give a new one for each video.
 - Never give a write token to the person, and never write it into a commit or a file.
-- Give the person only the links that list, git push or download gave.
+- Give the person only the links that project, draft, git push or download gave.
 - Write an issue (write_issue) or start a thread (start_thread) only when the person asks. An issue asks for a change of a published video: never write praise as an issue.
 - Only an admin can make, list or expire a narration URL (make_narration_url, narration_urls, expire_narration_url). When the person is not an admin, no other way exists: tell them to ask an admin.
-- Do not say that the video is ready while list shows an open thread on the draft.
+- Do not say that the video is ready while the draft has an open thread.
+
+To find a project, call list. For its published videos and its open drafts, call project.
+
+Each try to make a build or an MP4 file is a run with a number: run gives its state and its log. When a run does not end, stop ends it, and retry makes a new run.
 
 The voices. The install makes the audio of each voice of theme.narration.prebuiltVoices before a person watches, and the initial narrator (theme.narration.narrator) must be one of them. A video with no theme.narration starts with aula/george. To change the voices, edit theme.narration and push.
 

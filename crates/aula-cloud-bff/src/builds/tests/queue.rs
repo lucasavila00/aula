@@ -406,9 +406,13 @@ async fn a_person_stops_and_retries_a_build() {
     assert_eq!((stopped.place, stopped.stopped_by.as_deref()), (None, Some("ana@acme.com")));
     assert!(install.log(stopped.run).await.ends_with("a person stopped the run"));
     // The agent hears who stopped it.
-    let (_, list) = install.tool("list", json!({})).await;
-    let says = "the build was stopped by ana@acme.com: do not retry it unless the person asks";
-    assert!(list["content"][0]["text"].as_str().unwrap().contains(says), "{list}");
+    let (_, now) =
+        install.tool("draft", json!({ "address": "acme/finance", "branch": "draft" })).await;
+    let says = format!(
+        "\n  stopped by ana@acme.com: do not call retry with run {} unless the person asks\n",
+        stopped.run
+    );
+    assert!(now["content"][0]["text"].as_str().unwrap().contains(&says), "{now}");
 
     // It fails at once.
     install.fakes.files.insert("video-theme.ts".to_owned(), theme);

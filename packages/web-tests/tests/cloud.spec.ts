@@ -67,7 +67,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // `git` pushes a project of two videos of the fixtures (npm ci gets the packed aula and CLI
 // from the fake npm registry) to branches with the clone command of `remote`, whose token is in an Authorization
 // header and not in the URL. Each push is built: the test plays a link of a video of a draft
-// of `list`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
+// of the tool `draft`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
 // (../mcp-host.ts), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
@@ -648,7 +648,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const instructions = String(Reflect.get(started, "instructions"));
     // Some clients show only the start of the instructions.
     const start = instructions.slice(0, 2000);
-    for (const name of ["voices", "remote", "list", "show"]) expect(start).toContain(`. ${name}`);
+    for (const name of ["voices", "remote", "draft", "show"]) expect(start).toContain(`. ${name}`);
     for (const phrase of [
       "Only a person publishes",
       "Never give a write token",
@@ -686,24 +686,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(text).toContain(from);
     await writeFile(join(work, path), text.replace(from, to));
   };
-  /** The line of `list` of a branch of a project: its commit, then its links, its errors or
-   * `building`. */
-  const listed = async (project: string, name: string): Promise<string> => {
-    const { text } = await tool(bearer, "list", {});
-    const all = text.split("\n");
-    const start = all.findIndex((line) => line.includes(` (acme/${project}): `) && !line.startsWith(" "));
-    if (start === -1) return "";
-    // The lines of the project: up to the next line that is not indented (the next project).
-    const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
-    const lines = all.slice(start + 1, next === -1 ? all.length : start + 1 + next);
-    const at = lines.findIndex((line) =>
-      name === "main" ? line.startsWith("  main @") : line.includes(` (${name}) revision `),
-    );
-    if (at === -1) return "";
-    const rest = lines.slice(at + 1);
-    const end = rest.findIndex((line) => !line.startsWith("    "));
-    return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
-  };
+  /** What the tool `draft` says of a draft: its commit, its build, then its links or its errors. */
+  const draftOf = async (project: string, name: string): Promise<string> =>
+    (await tool(bearer, "draft", { address: `acme/${project}`, branch: name })).text;
+  const BUILDING = "\n  building: ";
   /** The second project, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
@@ -727,7 +713,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   /** The path of the page of the run `n` of the build of a commit of `finance`. */
   const runPageOf = async (commit: string, n: number): Promise<string> =>
     `/acme/projects/finance/runs/${String(await runOf(financeId, commit, n))}`;
-  /** What `list` says after the links of a commit: the numbers of its build and of the run `n`. */
+  /** What the tool `draft` says of the build of a commit: its number, and that of its run `n`. */
   const numbersOf = async (project: string, commit: string, n: number): Promise<string> => {
     const [task] = await local.rows(`SELECT id FROM tasks WHERE key = '${project}@${commit}'`);
     return `(build ${String(task?.["id"])}, run ${String(await runOf(project, commit, n))})`;
@@ -777,7 +763,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "remote makes a project; a branch push goes through, also one over 1 MiB, and list shows it at once",
+    "remote makes a project; a branch push goes through, also one over 1 MiB, and the tool draft shows it at once",
     async () => {
       expect((await tool(bearer, "list", {})).text).toContain("no project yet");
       expect((await tool(bearer, "remote", { address: "../finance" })).refused).toBe(true);
@@ -806,10 +792,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${ORG}/projects/finance/drafts/maria/two-columns`,
       ]);
-      // The server puts the build in the queue when git accepts the push: list shows the draft before its
+      // The server puts the build in the queue when git accepts the push: the tool draft shows it before its
       // build ends.
-      expect(await listed("finance", "maria/two-columns")).toMatch(
-        /^ {2}two columns \(maria\/two-columns\) revision 1 @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s \(build \d+, run \d+\)\n {4}draft page: \S+$/,
+      expect(await draftOf("finance", "maria/two-columns")).toMatch(
+        /^two columns \(maria\/two-columns\) in acme\/finance: revision 1 @[0-9a-f]{40}, pushed by alice@example\.com\n {2}building: [a-zA-Z: ]+, \d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds\n {2}draft page: \S+$/,
       );
     },
   );
@@ -880,8 +866,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect
         .poll(
           async () => {
-            const line = await listed("finance", "maria/two-columns");
-            return line.includes(": building") ? "" : line;
+            const now = await draftOf("finance", "maria/two-columns");
+            return now.includes(BUILDING) ? "" : now;
           },
           { timeout: 300_000, intervals: [2000] },
         )
@@ -1019,150 +1005,157 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         },
       });
   });
-  await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
-    const names = [
-      ...Object.keys(commits).map((name) => ["finance", name] as const),
-      ["onboarding", "first-week"] as const,
-    ];
-    const building: string[] = [];
-    await expect
-      .poll(
-        async () => {
-          const lines = await Promise.all(names.map(([project, name]) => listed(project, name)));
-          const now = lines.filter((line) => line.includes(": building"));
-          building.push(...now);
-          return now;
-        },
-        {
-          timeout: 300_000,
-          intervals: [2000],
-        },
-      )
-      .toEqual([]);
-    // A build that is not ended gives its step ("in the queue" before it has a place, "starting" before
-    // its first step) and the seconds since the push.
-    for (const line of building)
-      expect(line.split("\n")[0]).toMatch(
-        /: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(build \d+, run \d+\))?$/,
-      );
-    // After the build, the time of each step, from the push to the store of the site.
-    const times = new RegExp(
-      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
-    );
-    const changes = /^ {4}changes \d+ videos? · base none$/;
-    for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
-      const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
-      const draftName = name === "maria/two-columns" ? "two columns" : name;
-      expect(line).toBe(
-        `  ${draftName} (${name}) revision 1 @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} ${await numbersOf(financeId, commits[name] ?? "", 1)}`,
-      );
-      expect(changesLine).toMatch(changes);
-      expect(steps).toMatch(times);
-      expect(draftPage).toBe(`    draft page: ${ORG}/projects/finance/drafts/${name}`);
-    }
-    const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
-    expect(firstWeekLine).toBe(
-      `  your first week (first-week) revision 1 @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week ${await numbersOf(onboardingId, firstWeek, 1)}`,
-    );
-    expect(firstWeekChanges).toMatch(changes);
-    expect(firstWeekSteps).toMatch(times);
-    const broken = await listed("finance", "broken");
-    expect(broken).toContain("the build failed");
-    expect(broken).toMatch(/\) at build\n/);
-    expect(broken).toContain("a broken chapter");
-    expect(broken).not.toContain("/videos/");
-    expect(broken).toContain(`\n    draft page: ${ORG}/projects/finance/drafts/broken`);
-    expect(broken).toContain(`
-    21 warnings: call warnings with this run, and correct those that are right in the same push as the errors
-    draft page: `);
-    // A build that passed with warnings has its links, and then the number of the warnings.
-    const warned = await listed("finance", "warned");
-    expect(warned).toContain(preview("warned", "two-columns-short"));
-    expect(warned).toContain(`)
-    passed with 2 warnings: call warnings with this run, correct those that are right, and push again
-    draft page: `);
-    const run = await runOf(financeId, commits["warned"] ?? "", 1);
-    const slow = {
-      chapterNumber: 1,
-      message: "part 1 is slow",
-      fix: "say it in fewer words",
-      rule: "test-pace",
-      file: expect.stringMatching(/\.ts$/),
-      line: expect.any(Number),
-    };
-    expect(JSON.parse((await tool(bearer, "warnings", { run })).text)).toEqual({
-      run,
-      summary: [
-        { video: "two-columns", rule: "test-pace", count: 1 },
-        { video: "two-columns-short", rule: "test-pace", count: 1 },
-      ],
-      warnings: {
-        items: [
-          { video: "two-columns", ...slow },
-          { video: "two-columns-short", ...slow },
+  await step(
+    "each push is built: the tool draft gives its step while it runs, then its links or its errors",
+    async () => {
+      const names = [
+        ...Object.keys(commits).map((name) => ["finance", name] as const),
+        ["onboarding", "first-week"] as const,
+      ];
+      const building: string[] = [];
+      await expect
+        .poll(
+          async () => {
+            const lines = await Promise.all(names.map(([project, name]) => draftOf(project, name)));
+            const now = lines.filter((line) => line.includes(BUILDING));
+            building.push(...now);
+            return now;
+          },
+          {
+            timeout: 300_000,
+            intervals: [2000],
+          },
+        )
+        .toEqual([]);
+      // A build that is not ended gives its step ("in the queue" before it has a place, "starting" before
+      // its first step) and the seconds since the push.
+      for (const line of building)
+        expect(line.split("\n")[1]).toMatch(
+          /^ {2}building: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds$/,
+        );
+      // After the build, the time of each step, from the push to the store of the site.
+      const times =
+        "queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)";
+      const passed = (numbers: string) =>
+        expect.stringMatching(new RegExp(`^ {2}passed ${numbers.replace(/[()]/g, "\\$&")}: ${times}$`));
+      for (const [name, draftName, heading] of [
+        ["maria/two-columns", "two columns", "Two Columns"],
+        ["bob/columns", "bob/columns", "Two Columns by Bob"],
+        ["carol/columns", "carol/columns", "Two Columns by Carol"],
+      ] as const) {
+        const commit = commits[name] ?? "";
+        expect((await draftOf("finance", name)).split("\n")).toEqual([
+          `${draftName} (${name}) in acme/finance: revision 1 @${commit}, pushed by alice@example.com`,
+          passed(await numbersOf(financeId, commit, 1)),
+          "  changes 2 videos. There is no version to compare with",
+          `    new two-columns "${heading}": ${preview(name, "two-columns")}`,
+          `    new two-columns-short "Two Columns Short": ${preview(name, "two-columns-short")}`,
+          `  draft page: ${ORG}/projects/finance/drafts/${name}`,
+        ]);
+      }
+      const week = await draftOf("onboarding", "first-week");
+      expect(week.split("\n").slice(0, 2)).toEqual([
+        `your first week (first-week) in acme/onboarding: revision 1 @${firstWeek}, pushed by alice@example.com`,
+        passed(await numbersOf(onboardingId, firstWeek, 1)),
+      ]);
+      expect(week).toContain(`: ${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week\n`);
+      const broken = await draftOf("finance", "broken");
+      expect(broken).toMatch(/\n {2}failed \(build \d+, run \d+\) at build[:\n]/);
+      expect(broken).toContain("a broken chapter");
+      expect(broken).not.toContain("/videos/");
+      const brokenRun = String(await runOf(financeId, commits["broken"] ?? "", 1));
+      expect(broken).toContain(`
+  21 warnings: call warnings with run ${brokenRun}, correct those that are right in the same push as the errors
+  draft page: ${ORG}/projects/finance/drafts/broken`);
+      // A build that passed with warnings has the number of the warnings, and then its links.
+      const warned = await draftOf("finance", "warned");
+      expect(warned).toContain(preview("warned", "two-columns-short"));
+      const run = await runOf(financeId, commits["warned"] ?? "", 1);
+      expect(warned).toContain(`)
+  2 warnings: call warnings with run ${String(run)}, correct those that are right, and push again
+  changes 2 videos`);
+      const slow = {
+        chapterNumber: 1,
+        message: "part 1 is slow",
+        fix: "say it in fewer words",
+        rule: "test-pace",
+        file: expect.stringMatching(/\.ts$/),
+        line: expect.any(Number),
+      };
+      expect(JSON.parse((await tool(bearer, "warnings", { run })).text)).toEqual({
+        run,
+        summary: [
+          { video: "two-columns", rule: "test-pace", count: 1 },
+          { video: "two-columns-short", rule: "test-pace", count: 1 },
         ],
-        total: 2,
-        start: 0,
-        size: 50,
-        previousCursor: null,
-        nextCursor: null,
-      },
-    });
-    expect(
-      (
-        await fetch(preview("broken", "two-columns"), {
-          redirect: "manual",
-          headers: { Cookie: `aula-session=${session}` },
-        })
-      ).status,
-    ).toBe(404);
-    expect(await listed("finance", "other-language")).toMatch(
-      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en, for example aula\/george/,
-    );
-    const noCloud = await listed("finance", "no-cloud");
-    expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
-    expect(noCloud).toMatch(/\) at git checkout\n/);
-    const mute = await listed("finance", "mute");
-    expect(mute).toMatch(/\) at build\n/);
-    expect(mute).toMatch(
-      /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
-    );
-    expect(mute).not.toContain("/videos/");
-    // A build of the same cues again asks the speech server for none.
-    const spoken = cloud.speechCalls;
-    expect(spoken.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
-    expect([...new Set(spoken.map((call) => call.voice))]).toEqual([VOICE.id]);
-    // The command refuses another language before the check.
-    const portuguese = await listed("finance", "portuguese");
-    expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
-    expect(portuguese).toMatch(/\) at build\n/);
-    const noVersion = await listed("finance", "no-version");
-    const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
-    expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
-    expect(noVersion).not.toContain("/videos/");
-    const badProgram = await listed("finance", "bad-program");
-    expect(badProgram).toContain(
-      `aula ${BAD_PROGRAM} has no program: ${program}/-/aula-cli-linux-x64-${BAD_PROGRAM}.tgz does not have the integrity of @beff/aula-cli-linux-x64@${BAD_PROGRAM}`,
-    );
-    expect(badProgram).not.toContain("/videos/");
-    expect(local.hasObject("player/99.0.0.json")).toBe(false);
-    const badVersion = await listed("finance", "bad-version");
-    expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
-    expect(badVersion).toMatch(/\) at npm ci\n/);
-    expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
-    // Each file of the player is that of the program.
-    const player = join(temp.path, "player");
-    expect(spawnSync(AULA, ["player", player], { encoding: "utf8" })).toMatchObject({ status: 0, stderr: "" });
-    const { files }: { files: string[] } = JSON.parse(await readFile(join(player, "player.json"), "utf8"));
-    for (const path of files) {
-      const answer = await fetch(`${APP}/aula-npm/${VERSION}/${path}`);
-      expect(answer.status, path).toBe(200);
-      const same = Buffer.from(await answer.arrayBuffer()).equals(await readFile(join(player, path)));
-      expect(same, path).toBe(true);
-    }
-    // The other builds got no hosted file of the first build from aula's host.
-    for (const path of firstHosted) expect(asked(path), path).toBe(1);
-  });
+        warnings: {
+          items: [
+            { video: "two-columns", ...slow },
+            { video: "two-columns-short", ...slow },
+          ],
+          total: 2,
+          start: 0,
+          size: 50,
+          previousCursor: null,
+          nextCursor: null,
+        },
+      });
+      expect(
+        (
+          await fetch(preview("broken", "two-columns"), {
+            redirect: "manual",
+            headers: { Cookie: `aula-session=${session}` },
+          })
+        ).status,
+      ).toBe(404);
+      expect(await draftOf("finance", "other-language")).toMatch(
+        /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en, for example aula\/george/,
+      );
+      const noCloud = await draftOf("finance", "no-cloud");
+      expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
+      expect(noCloud).toMatch(/\) at git checkout[:\n]/);
+      const mute = await draftOf("finance", "mute");
+      expect(mute).toMatch(/\) at build[:\n]/);
+      expect(mute).toMatch(
+        /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
+      );
+      expect(mute).not.toContain("/videos/");
+      // A build of the same cues again asks the speech server for none.
+      const spoken = cloud.speechCalls;
+      expect(spoken.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
+      expect([...new Set(spoken.map((call) => call.voice))]).toEqual([VOICE.id]);
+      // The command refuses another language before the check.
+      const portuguese = await draftOf("finance", "portuguese");
+      expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
+      expect(portuguese).toMatch(/\) at build[:\n]/);
+      const noVersion = await draftOf("finance", "no-version");
+      const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
+      expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
+      expect(noVersion).not.toContain("/videos/");
+      const badProgram = await draftOf("finance", "bad-program");
+      expect(badProgram).toContain(
+        `aula ${BAD_PROGRAM} has no program: ${program}/-/aula-cli-linux-x64-${BAD_PROGRAM}.tgz does not have the integrity of @beff/aula-cli-linux-x64@${BAD_PROGRAM}`,
+      );
+      expect(badProgram).not.toContain("/videos/");
+      expect(local.hasObject("player/99.0.0.json")).toBe(false);
+      const badVersion = await draftOf("finance", "bad-version");
+      expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
+      expect(badVersion).toMatch(/\) at npm ci[:\n]/);
+      expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
+      // Each file of the player is that of the program.
+      const player = join(temp.path, "player");
+      expect(spawnSync(AULA, ["player", player], { encoding: "utf8" })).toMatchObject({ status: 0, stderr: "" });
+      const { files }: { files: string[] } = JSON.parse(await readFile(join(player, "player.json"), "utf8"));
+      for (const path of files) {
+        const answer = await fetch(`${APP}/aula-npm/${VERSION}/${path}`);
+        expect(answer.status, path).toBe(200);
+        const same = Buffer.from(await answer.arrayBuffer()).equals(await readFile(join(player, path)));
+        expect(same, path).toBe(true);
+      }
+      // The other builds got no hosted file of the first build from aula's host.
+      for (const path of firstHosted) expect(asked(path), path).toBe(1);
+    },
+  );
 
   await step("the list of the runs has the passed and failed states, and a failed run names its step", async () => {
     const html = await writerHtml(session, "/acme/runs");
@@ -1215,7 +1208,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a project with no aula fails, and no script of npm runs", async () => {
     // The tests of crates/aula-cloud-build check what the code of a video reaches.
-    const noCli = await listed("finance", "no-cli");
+    const noCli = await draftOf("finance", "no-cli");
     expect(noCli).toContain("the project has no @beff/aula-cli: add it to package.json");
     expect(noCli).not.toContain(NPM_SCRIPT);
   });
@@ -2180,7 +2173,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).toBeVisible();
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
       expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
-      expect(await listed("finance", "maria/two-columns")).toBe("");
+      expect(await draftOf("finance", "maria/two-columns")).toContain("\n  published as version 1\n");
       // A push of a new commit changes nothing, and git shows the commands that make a new draft. The
       // commit changes one cue: the build of the new draft calls the model for that cue only.
       gitOk(work, "switch", "maria/two-columns");
@@ -2205,7 +2198,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
       expect(await local.rows(runIds)).toEqual(runsBefore);
-      expect(await listed("finance", "maria/two-columns")).toBe("");
+      expect(await draftOf("finance", "maria/two-columns")).toContain("\n  published as version 1\n");
       gitShellOk(work, `set -e\n${commands}`);
       const newer = gitOk(work, "rev-parse", "HEAD");
       // The commit of a version is no draft.
@@ -2231,17 +2224,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect
         .poll(
           async () => {
-            const line = (await listed("finance", "maria/two-columns-2")).split("\n")[0] ?? "";
-            return line.includes(": building") ? "" : line;
+            const now = await draftOf("finance", "maria/two-columns-2");
+            return now.includes(BUILDING) ? "" : now;
           },
           { timeout: 180_000, intervals: [2000] },
         )
-        .toContain(`@${newer}, pushed by alice@example.com: `);
+        .toContain(`@${newer}, pushed by alice@example.com\n  passed `);
       const made = cloud.speechCalls.slice(calls);
       expect(made.length).toBeGreaterThan(0);
       expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
       const previous = main();
-      expect(await listed("finance", "maria/two-columns-2")).toContain(`base ${previous}`);
+      expect(await draftOf("finance", "maria/two-columns-2")).toContain(" from version 1");
       const newerDraft = { address: "finance", branch: "maria/two-columns-2", commit: newer };
       expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
       const secondVersion = mainVersion(work);
@@ -2453,11 +2446,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(cloud.speechCalls.length).toBe(callsBefore);
       const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
       expect(/\/s\/([0-9a-f]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
-      const listLine = await listed("finance", "carol/columns");
-      expect(listLine).toContain(
-        `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
-      );
-      expect(listLine).toContain(`run ${String(first)} stopped: ${stoppedError}`);
+      const now = await draftOf("finance", "carol/columns");
+      expect(now).toContain(`@${carol}, pushed by alice@example.com\n  passed `);
+      expect(now).toContain(`: ${preview("carol/columns", "two-columns")}\n`);
       // The commit page lists both runs, newest first. A commit whose newest run passed has no Retry.
       await page.goto(`${ORG}/projects/finance/commit/${carol}`);
       const build = page.getByRole("region", { name: /^Build \d+$/ });
@@ -3401,7 +3392,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await nameField.press("Enter");
       await expect(renameDialog).toBeHidden();
       await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
-      expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
+      expect((await draftOf("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
       await page.goto(`${ORG}/projects/finance/drafts`);
       const renamedRow = page.getByRole("row").filter({ hasText: "bob/columns" });
       await expect(renamedRow).toContainText("Bob's title");
@@ -3434,8 +3425,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         timeout: 30_000,
       });
       await expect
-        .poll(async () => await listed("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
-        .toContain(`base ${previous}`);
+        .poll(async () => await draftOf("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
+        .toContain(" from version 2");
       const next = watching.page.getByRole("link", { name: "Watch revision 2", exact: true });
       await expect(next).toHaveAttribute(
         "href",
@@ -3497,12 +3488,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `Squashed: ${bob} Merge main`,
       ]);
       expect(await title(published("two-columns"), session)).toBe("Two Columns by Bob");
-      // A publish makes no build: the numbers and the times are those of the build of the draft.
-      const [ofMain, ofSteps] = (await listed("finance", "main")).split("\n");
-      expect(ofSteps).toMatch(/^ {4}queue \d+ s · .* \(total \d+ s\)$/);
-      expect(ofMain).toBe(
-        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} ${await numbersOf(financeId, bob, (await runsOf(financeId, bob)).length)}`,
-      );
+      // A publish makes no build: the videos are those of the build of the draft.
+      const { text: ofProject } = await tool(bearer, "project", { address: "acme/finance" });
+      expect(ofProject).toContain(`
+  main @${third.commit}
+  2 published videos:
+    two-columns "Two Columns by Bob": ${published("two-columns")}
+    two-columns-short "Two Columns Short": ${published("two-columns-short")}
+`);
       await page.goto(ORG);
       await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
         "href",
@@ -3576,13 +3569,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(main()).toBe(merge);
   });
 
-  await step("Close ends a draft: list does not show it", async () => {
-    expect(await listed("finance", "mute")).toContain("(mute) revision 1 @");
+  await step("Close ends a draft: a push opens it again", async () => {
+    expect(await draftOf("finance", "mute")).toContain("(mute) in acme/finance: revision 1 @");
     await page.goto(`${ORG}/projects/finance/drafts/mute`);
     await page.getByRole("button", { name: "More about mute" }).click();
     await page.getByRole("menuitem", { name: "Close" }).click();
     await page.waitForURL(`${ORG}/projects/finance/drafts`);
-    await expect.poll(() => listed("finance", "mute")).toBe("");
+    await expect.poll(() => draftOf("finance", "mute")).toContain("\n  closed by alice@example.com at ");
   });
 
   await step("a person changes the address of a project, and the old links and clones work", async () => {
@@ -3622,7 +3615,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     gitOk(onboarding, "commit", "-am", "old address");
     gitOk(onboarding, "push", "origin", "old-address");
     await expect
-      .poll(() => listed("first-steps", "old-address"), { timeout: 60_000, intervals: [500] })
+      .poll(() => draftOf("first-steps", "old-address"), { timeout: 60_000, intervals: [500] })
       .toContain("the project is in pt-BR");
 
     // No other project gets the old address. Its project makes it the main one again.
@@ -4036,10 +4029,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       gitOk(work, "push", "origin", "limits/refused");
       const refusedCommit = gitOk(work, "rev-parse", "HEAD");
       commits["limits/refused"] = refusedCommit;
-      await expect
-        .poll(async () => (await listed("finance", "limits/refused")).split("\n")[0] ?? "", { timeout: 60_000 })
-        .toContain(": the build was refused");
-      const refused = await listed("finance", "limits/refused");
+      await expect.poll(() => draftOf("finance", "limits/refused"), { timeout: 60_000 }).toContain("\n  refused (");
+      const refused = await draftOf("finance", "limits/refused");
       expect(refused).toContain(reached);
       expect(refused).toMatch(/The build did not start\. Retry it after \d\d:\d\d UTC\./);
       expect(refused).not.toContain("/videos/");
@@ -4088,13 +4079,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect
         .poll(
           async () => {
-            const line = (await listed("finance", "limits/refused")).split("\n")[0] ?? "";
-            return line.includes(": building") ? "" : line;
+            const now = await draftOf("finance", "limits/refused");
+            return now.includes(BUILDING) ? "" : now;
           },
           { timeout: 90_000, intervals: [2000] },
         )
-        .toContain(`@${afterHour}, pushed by alice@example.com: the build failed`);
-      expect(await listed("finance", "limits/refused")).toContain("the project is in pt-BR");
+        .toContain(`@${afterHour}, pushed by alice@example.com\n  failed (`);
+      expect(await draftOf("finance", "limits/refused")).toContain("the project is in pt-BR");
 
       // A write token of remote over gitTokensPerPersonPerHour gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.

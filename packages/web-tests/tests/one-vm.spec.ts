@@ -330,12 +330,12 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     // Not `gitOk`: the proxy is in this process.
     await run("git", "-C", project, "push", "--quiet", `${APP}/${ORG}/git/first.git`, "bia-first");
     const commit = gitOk(project, "rev-parse", "HEAD");
-    let list = "";
+    let draft = "";
     await expect(async () => {
-      list = (await tool(access, "list", {}, APP)).text;
-      expect(list).toMatch(/first-video: https:|failed/);
+      draft = (await tool(access, "draft", { address: `${ORG}/first`, branch: "bia-first" }, APP)).text;
+      expect(draft).toMatch(/\n {2}(passed|failed) /);
     }).toPass({ timeout: 120_000, intervals: [2000] });
-    expect(list).toContain("first-video: https:");
+    expect(draft).toMatch(/\n {4}new first-video "[^"]*": https:/);
     await act(person, `/${ORG}/actions/draft/publish`, { address: "first", branch: "bia-first", commit, base: null });
     await act(person, `/${ORG}/actions/project/visibility`, {
       address: "first",

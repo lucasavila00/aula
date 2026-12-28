@@ -53,6 +53,7 @@ mod parents;
 mod rollout;
 mod routes;
 mod strangers;
+mod tools;
 
 use strangers::PICTURE;
 
@@ -1043,13 +1044,15 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &shown[0]));
     let answer = text(&list(&[&ana]).await);
     let warning = format!(
-        "\n    warning: this draft removes a sentence that has an open issue\n      {} {ANA}: \"Too fast.\"\n      the sentence was: \"{FAST}\"",
+        "\n  warning: this draft removes a sentence that has an open issue\n    {} {ANA}: \"Too fast.\"\n    the sentence was: \"{FAST}\"",
         bruno.as_str().unwrap()
     );
-    let fixes = format!("    fixes {} {ANA}: \"The interest is on 110.\"", ana.as_str().unwrap());
-    assert_eq!(answer, format!("The draft ana/fix fixes 1 issue.\n{fixes}{warning}"));
-    let all = text(&install.tool("list", json!({})).await);
-    assert!(all.contains(&format!("{fixes}{warning}\n    draft page: ")), "{all}");
+    let fixes = format!("\n  fixes {} {ANA}: \"The interest is on 110.\"", ana.as_str().unwrap());
+    assert_eq!(answer, format!("The draft ana/fix fixes 1 issue.{fixes}{warning}"));
+    let now = text(
+        &install.tool("draft", json!({ "address": "acme/finance", "branch": "ana/fix" })).await,
+    );
+    assert!(now.contains(&format!("{fixes}{warning}\n  draft page: ")), "{now}");
     // A wrong id does not change the list.
     let wrong = list(&[&bruno, &json!("3f2a91c4")]).await;
     assert_eq!(wrong["isError"], true);
@@ -1381,13 +1384,18 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let read = install.tool("threads", draft.clone()).await;
     let read = &read["structuredContent"]["threads"];
     assert_eq!((&read["total"], &read["items"]), (&json!(2), &threads().await));
-    let line = |threads: &str| {
-        format!(
-            "\n    {threads} the publish: call threads with the address and this branch\n    draft page: "
-        )
+    // The page and the tool give the same reason.
+    let stops = async |open: &str| {
+        let (_, page) = install.page(&draft_page("ana/homework")).await;
+        let why = format!("the draft has {open}: close each one, then publish");
+        assert_eq!(page["notPublishable"], why);
+        let now = text(&install.tool("draft", draft.clone()).await);
+        let why = format!(
+            "\n  cannot be published: the draft has {open}: call threads with this address and branch\n  draft page: "
+        );
+        assert!(now.contains(&why), "{now}");
     };
-    let all = text(&install.tool("list", json!({})).await);
-    assert!(all.contains(&line("2 open threads stop")), "{all}");
+    stops("2 open comments").await;
     let none =
         install.tool("threads", json!({ "address": "acme/finance", "branch": "main" })).await;
     assert_eq!(text(&none), "threads refused:\nthe project has no such draft");
@@ -1451,8 +1459,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let why =
         "answer refused: it is closed: a person opens it again on the page of the draft".to_owned();
     assert_eq!(answer(id, "Done", Some(&head)).await, (true, why));
-    let all = text(&install.tool("list", json!({})).await);
-    assert!(all.contains(&line("1 open thread stops")), "{all}");
+    stops("1 open comment").await;
     let closed = threads().await[0]["messages"].as_array().unwrap().last().unwrap().clone();
     assert_eq!(
         (&closed["person"], &closed["platform"], &closed["commit"], &closed["did"]),
@@ -1715,9 +1722,10 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         let answer = install.tool("write_issue", input).await;
         answer["content"][0]["text"].as_str().unwrap().to_owned()
     };
-    // `list` says which video each link is of.
-    let listed = install.tool("list", json!({})).await["content"][0]["text"].to_string();
-    assert!(listed.contains(&format!(": bonds: {link} (build ")), "{listed}");
+    // `project` says which video each link is of.
+    let given = install.tool("project", json!({ "address": "acme/finance" })).await;
+    let given = given["content"][0]["text"].as_str().unwrap();
+    assert!(given.contains(&format!("\n    bonds \"Bonds\": {link}\n")), "{given}");
     let of_draft =
         "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/first".to_owned();
 
@@ -2675,9 +2683,11 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
         text.contains("draft ana/bonds, revision 1 of 2, not the newest, revision 2 is ready"),
         "{text}"
     );
-    let list = install.tool("list", json!({})).await;
-    let text = list["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(&format!("(ana/bonds) revision 2 @{second}")), "{text}");
+    let now =
+        install.tool("draft", json!({ "address": "acme/finance", "branch": "ana/bonds" })).await;
+    let text = now["content"][0]["text"].as_str().unwrap();
+    let head = format!("(ana/bonds) in acme/finance: revision 2 @{second}, ");
+    assert!(text.contains(&head), "{text}");
     let threads = json!({ "address": "acme/finance", "branch": "ana/bonds" });
     let threads = install.tool("threads", threads).await;
     let message = &threads["structuredContent"]["threads"]["items"][0]["messages"][0];
@@ -2778,10 +2788,9 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     let list = install.tool("list", json!({})).await;
     let list = list["content"][0]["text"].as_str().unwrap();
     assert!(list.contains(&format!("version 1, \"Bonds\", published by {BRUNO}")), "{list}");
-    assert!(
-        list.contains(&format!("(bruno/loans) revision 1 @{second}, pushed by {BRUNO}: ")),
-        "{list}"
-    );
+    let given = install.tool("project", json!({ "address": "acme/finance" })).await;
+    let given = given["content"][0]["text"].as_str().unwrap();
+    assert!(given.contains(&format!("(bruno/loans) revision 1, pushed by {BRUNO}: ")), "{given}");
 
     // Ana closes the draft of Bruno. A close of an old page changes nothing.
     let close =
