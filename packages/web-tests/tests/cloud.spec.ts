@@ -2772,13 +2772,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await close.click();
     await expect(dialog).toHaveCount(0);
     await expect(issues).toContainText("No open issue");
-    // The button shows the closed issue with its answer.
-    await issues.getByRole("button", { name: "Show 1 closed", exact: true }).click();
+    // The choice Closed shows the closed issue with its answer.
+    await issues.getByRole("tab", { name: /^Closed\s*1$/ }).click();
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).toContainText("The next chapter says it.");
     await expect(issues.getByRole("button", { name: /^Go to / })).toHaveCount(1);
     await expect(issues.getByRole("button", { name: MORE_ABOUT_ISSUE })).toHaveCount(0);
-    await issues.getByRole("button", { name: "Hide closed", exact: true }).click();
+    await issues.getByRole("tab", { name: /^Open/ }).click();
     await expect(issues).not.toContainText("Say what equity is.");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
@@ -3337,9 +3337,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
     await dialog.getByRole("button", { name: "Close comment" }).click();
     await expect(dialog).toHaveCount(0);
-    // The list hides a closed comment. The button that shows it has the focus.
-    const closed = comments.getByRole("button", { name: "Show 1 closed", exact: true });
-    await expect(closed).toBeFocused();
+    // The comment moves to Closed. The choice has the focus, because the menu of the comment is gone.
+    const closed = comments.getByRole("tab", { name: /^Closed\s*1$/ });
+    await expect(comments.getByRole("tab", { name: /^Open/ })).toBeFocused();
     await expect(comments.getByText("Is the title right?")).toHaveCount(0);
     await closed.click();
     await expect(comments).toContainText("Yes, Bob asked for it.");

@@ -1554,7 +1554,7 @@ test("the menu of an issue, of a comment and of a narration URL has each action 
   });
   await open("/acme/closed", /^Comments/);
   await expect(comments).toHaveCount(0);
-  await page.getByRole("button", { name: /^Show \d+ closed$/ }).focus();
+  await page.getByRole("tab", { name: /^Closed/ }).focus();
   await page.keyboard.press("Enter");
   await eachItem(comments.first(), { "Open again": "Open this comment again" });
 
