@@ -2,8 +2,9 @@
 //! effects, of the zoomed display and of the fade at the end, and then [`Screen`] those of screen space.
 //!
 //! An effect changes what is drawn before it. It is a method of [`World`], and [`World::screen`] takes
-//! the world away, so no effect can come after an object in screen space. The buffers of the commands
-//! are private here: [`Sampler::frame`](crate::Sampler::frame) adds no command of its own.
+//! the world away, so no effect can come after an object in screen space.
+//! [`Sampler::frame`](crate::Sampler::frame) adds no command of its own. A slide adds its band and its
+//! text after the frame.
 
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::geometry::{Affine, IDENTITY, compose};
