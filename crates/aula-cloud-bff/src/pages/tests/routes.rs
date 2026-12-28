@@ -161,7 +161,6 @@ impl Examples<'_> {
             Name::SHOW_ISSUES => action!(SHOW_ISSUES),
             Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
-            Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
             Name::SIGN_OUT => action_of_app!(SIGN_OUT),
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file(OF_APP)),

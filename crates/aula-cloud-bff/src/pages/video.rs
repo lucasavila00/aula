@@ -56,7 +56,7 @@ pub async fn watch(
             Err(page_here(&request, &page, HeaderMap::new()))
         }
         Visitor::Person(view) => {
-            let asked = VideoAt::published(&view.server, &path, &view.member.in_web_app()).await?;
+            let asked = VideoAt::published(&view.server, &path, &view.member.reader()).await?;
             video_page(&view, &asked.map_err(no_video)?, &query, None).await
         }
     }
@@ -70,7 +70,7 @@ pub async fn of_revision(
     path: RevisionVideoPath,
     query: VideoQuery,
 ) -> Result<VideoProps, Reply> {
-    let asked = VideoAt::of_revision(&view.server, &path, &view.member.in_web_app()).await?;
+    let asked = VideoAt::of_revision(&view.server, &path, &view.member.reader()).await?;
     video_page(&view, &asked.map_err(no_video)?, &query, None).await
 }
 
@@ -82,7 +82,7 @@ pub async fn of_version(
     path: VersionVideoPath,
     query: VideoQuery,
 ) -> Result<VideoProps, Reply> {
-    let asked = VideoAt::of_version(&view.server, &path, &view.member.in_web_app()).await?;
+    let asked = VideoAt::of_version(&view.server, &path, &view.member.reader()).await?;
     video_page(&view, &asked.map_err(no_video)?, &query, None).await
 }
 
@@ -458,7 +458,7 @@ pub async fn bar_of_error(view: &View, path: &str) -> Result<Option<TopBarData>,
     let Some(address) = address.or(of_version.as_ref().map(|path| &path.address)) else {
         return Ok(None);
     };
-    let Some(project) = view.server.readable(address, &view.member.in_web_app()).await? else {
+    let Some(project) = view.server.readable(address, &view.member.reader()).await? else {
         return Ok(None);
     };
     let level = if let Some((_, branch)) = &of_draft {

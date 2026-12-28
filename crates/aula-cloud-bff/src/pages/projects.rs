@@ -35,7 +35,7 @@ pub async fn videos(
     };
     let mut projects = Vec::new();
     let open_issues = app.server.open_issue_counts(&view.member.org.id).await?;
-    for project in app.server.readable_projects(&view.member.in_web_app()).await? {
+    for project in app.server.readable_projects(&view.member.reader()).await? {
         let published = app.server.published(&project.id).await?;
         projects.push(ProjectRow {
             playlists: playlists_of(&app.server, &project, published.as_ref()).await?,

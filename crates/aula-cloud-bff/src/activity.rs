@@ -227,7 +227,7 @@ impl Server {
         .fetch_all(&self.store.database)
         .await?;
         let page = page_after(rows, ROWS_OF_PAGE, after.as_ref(), |row| row.first);
-        let projects = self.readable_projects(&member.in_web_app()).await?;
+        let projects = self.readable_projects(&member.reader()).await?;
         let mut items = Vec::new();
         for row in page.items {
             let Json(action) = row.action;
