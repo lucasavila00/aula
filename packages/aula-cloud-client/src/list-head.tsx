@@ -66,9 +66,6 @@ function Choice<Id extends string>({
     <Tabs
       variant="segmented"
       aria-label={name}
-      // The height and the edge of the search and of a button. Kumo's segmented control is 4 px less high.
-      className="h-9 ring-kumo-line *:data-[kumo-part=track]:h-9"
-      listClassName="top-0 h-9"
       value={value}
       onValueChange={(id) => {
         const next = options.find((option) => option.id === id);
