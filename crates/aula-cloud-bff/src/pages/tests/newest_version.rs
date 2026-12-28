@@ -17,7 +17,9 @@ impl Install {
     async fn refused(&self, branch: &str, commit: &str, base: Option<&str>) -> Value {
         let body =
             json!({ "address": "finance", "branch": branch, "commit": commit, "base": base });
-        self.act("draft/publish", body).await.1["props"]["refused"].take()
+        let (_, answer) = self.act("draft/publish", body).await;
+        // A publish that was done answers with the path of the next page.
+        answer.pointer("/props/refused").cloned().unwrap_or_default()
     }
 
     fn main(&self) -> String {
