@@ -40,7 +40,7 @@ async function speaking(items: string) {
   const out = temp.at("out");
   return {
     server,
-    run: (...args: string[]) => aula(args, { cwd, out, env }),
+    run: (...args: string[]) => aula(args, { cwd, out, input: "", env }),
     site: ["build", path.join(out, "site"), "--prebuilt", "--speech-server", server.url + SECRET],
     [Symbol.asyncDispose]: async () => {
       await server[Symbol.asyncDispose]();
