@@ -24,7 +24,7 @@ pub(crate) const VOICES: [Voice; 3] = [
         gender: Gender::Male,
         description: "aula's own voice.",
         files: &[hosted("186275964428c14ba92e30c392b81825a442394264ca141353d062d3be9b8bfa")],
-        version: "11",
+        version: "12",
     },
     Voice {
         id: "aula/dora-pt",

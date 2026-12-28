@@ -22,6 +22,9 @@ A frame has five layers. aula draws them in this order:
 | 4. Screen space | Nothing |
 | 5. The captions | Nothing |
 
+<<<<<<< HEAD
 **A clip with a picture takes the place of layers 1 to 3.** While the clip of an `embed` shows, the world does not show, also not in the notice band. Screen space and the captions stay over the clip. A clip with only a sound changes no layer.
 
+=======
+>>>>>>> origin/main
 An effect changes only what is drawn before it. In the code (`crates/aula-scene/src/layers.rs`), an effect is a method of the world, and the world is complete before screen space starts: no code can put an effect over an object in screen space.

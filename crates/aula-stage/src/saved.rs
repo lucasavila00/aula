@@ -390,8 +390,11 @@ impl SavedVideo {
             None => input,
         };
         let mut window = vec![0.0; (reads.1 - reads.0) as usize];
-        let at = (inside.start as isize - reads.0) as usize;
-        window[at..at + sound.len()].copy_from_slice(&sound);
+        // A short last piece can start after the end of the sound: it is then only silence.
+        if !sound.is_empty() {
+            let at = (inside.start as isize - reads.0) as usize;
+            window[at..at + sound.len()].copy_from_slice(&sound);
+        }
         let center = output.center(index);
         let (mut samples, end) = if output.stretch.identity() {
             (window, output.stretch.center((index + 1) * BLOCKS))
@@ -615,6 +618,42 @@ mod tests {
             assert_eq!(made.len(), whole.len(), "{rate} at {speed}");
             let differs = made.iter().zip(&whole).position(|(a, b)| a != b);
             assert_eq!(differs, None, "{rate} at {speed}");
+        }
+    }
+
+    #[test]
+    fn a_short_last_piece_is_the_end_of_the_sound() {
+        for rate in [24_000, 44_100, 48_000] {
+            for speed in [1.25, 1.5, 1.75, 2.0] {
+                let piece = Stretch::new(rate, speed).unwrap().span(BLOCKS);
+                // The samples of the video in one piece.
+                let own = piece as f64 * speed * RATE / f64::from(rate);
+                // How often the stretch places the first frame of the last piece after the end of the sound.
+                let mut after = 0;
+                for (last, period) in [1, 20, 50]
+                    .into_iter()
+                    .flat_map(|last| [151.0, 334.0, 341.0].map(|period| (last, period)))
+                {
+                    let samples = (2.0 * own).ceil() as u32 + last;
+                    let wave = |n: u32| (n as f32 * std::f32::consts::TAU / period).sin() * 0.4;
+                    let files = [encode(&(0..samples).map(wave).collect::<Vec<_>>()).unwrap()];
+                    let chapters = [Chapter { samples, tail: 0 }];
+                    let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
+                    sound.speed(speed).unwrap();
+                    sound.rate(rate).unwrap();
+                    let mut out = BTreeMap::new();
+                    load(&mut sound, &files, 9001, &mut out);
+                    let output = sound.output.as_ref().unwrap();
+                    assert_eq!(output.count(), 3);
+                    after += usize::from(output.reads(2).0 > output.resampled as isize);
+                    let made: Vec<f32> =
+                        out.into_values().flat_map(|piece| piece.samples).collect();
+                    let whole = whole(&files, &chapters, rate, speed);
+                    assert!(made == whole, "{rate} {speed} {last} {period}");
+                }
+                // Below 1.75×, a frame cannot start there.
+                assert_eq!(after > 0, speed >= 1.75, "{rate} at {speed}");
+            }
         }
     }
 

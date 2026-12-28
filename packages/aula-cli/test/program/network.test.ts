@@ -139,9 +139,9 @@ async function spokenBy(voice: string) {
     build: async (program: string) => {
       await fs.rm(out, { recursive: true, force: true });
       server.taken();
-      const { code, stderr, json } = await buildCloud(server, { ...made, cache, program });
+      const { code, stdout, stderr, json } = await buildCloud(server, { ...made, cache, program });
       const asked = server.taken().filter((request) => !request.includes("/aula-cdn/"));
-      return { code, stderr, result: json?.result, asked };
+      return { code, stdout, stderr, result: json?.result, asked };
     },
     [Symbol.asyncDispose]: () => made[Symbol.asyncDispose](),
   };
@@ -155,8 +155,8 @@ test(
   },
   async () => {
     await using made = await spokenBy("acme/nobody");
-    const { stderr, ...end } = await made.build(AULA);
-    expect(end).toEqual({ code: 0, result: "failed", asked: ["GET /voices  "] });
+    const { code, stderr, result, asked } = await made.build(AULA);
+    expect({ code, result, asked }).toEqual({ code: 0, result: "failed", asked: ["GET /voices  "] });
     expect(stderr).toContain("give one of these voices: aula/george, acme/maeve");
   },
 );
@@ -249,14 +249,17 @@ test(
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await wrongChapter();
-    const broken = await projectIn(path.join(made.cwd, "../undrawable"), "undrawable");
-    await fs.copyFile(path.join(broken, "photo.png"), path.join(made.cwd, "photo.png"));
-    await fs.copyFile(path.join(broken, "a-bank-in-two-columns.ts"), made.chapter);
-    // The check draws on the times that the voice of aula predicts. So the error comes after a request for speech, which waits
-    // for no drawing (docs/adr/79-speech-never-waits-for-the-checks.md).
+    const move = `m.UpdateFromAlphaFunc(sheet, (_, alpha) => {
+      if (alpha > 0 && alpha < 1) throw new Error("no such frame");
+    })`;
+    await fs.writeFile(made.chapter, made.right.replace('m.Indicate(sheet.block("equity"))', move));
+    // Only a drawing with the times of the sentences calls the function between its start and its end. These times need the
+    // voice of aula, which comes after the first request for speech. So the error is always later than that request, and the
+    // request waits for no drawing (docs/adr/79-speech-never-waits-for-the-checks.md).
     made.server.late = "/aula-voice/";
     const failed = await made.build(AULA);
     expect(failed).toMatchObject({ code: 0, result: "failed" });
+    expect(failed.stdout).toContain("no such frame");
     await made.asksOnce(failed);
   },
 );

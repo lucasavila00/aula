@@ -1,5 +1,16 @@
 # @beff/aula-cli
 
+## 0.55.1
+
+### Patch Changes
+
+- c9d8747: All speech of `aula/george` is made again with his new model of 0.55.0. Before, a sentence that was in the asset cache kept the speech of the old model, and a video could have the sound of the two.
+- cfe3d3c: An aula-cloud install can use two or more speech servers at the same time, so it can move from one speech server to another, one video at a time.
+
+  **Before:** the setting `speechServerUrl` had the URL of one speech server.
+
+  **Now:** the setting `speechServers` in `aula-cloud-git-build.jsonc` replaces it, with a name and a URL for each server: `"speechServers": { "phonon": "http://phonon-native-en:8080" }`. The tool `voices`, a build and a narration URL see one list with all the voices. An error of a speech server has its name.
+
 ## 0.55.0
 
 ### Patch Changes

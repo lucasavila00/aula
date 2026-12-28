@@ -17,8 +17,9 @@
   },
 
   // Only this file has these settings.
-  // Optional: a speech server, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
-  "speechServerUrl": "http://phonon-native-en:8080",
+  // Optional: the speech servers, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
+  // Each one has a name, which the errors use, and its URL. Two servers cannot have the same voice.
+  "speechServers": { "phonon": "http://phonon-native-en:8080" },
   // npm: the packages of the projects, and the program of each version of aula. The URL ends with a slash.
   "npmRegistryUrl": "https://registry.npmjs.org/",
   // The two volumes. `dataFolder` has the git repositories: back it up together with the database.
@@ -54,7 +55,7 @@
     // The most memory of one build, and of one export, in GiB. aula ends a run that uses more. The memory of the server must be
     // larger than `maxMemoryGigabytes` x `buildsAtOnce`: Postgres, the bucket and the two servers need the rest.
     "maxMemoryGigabytes": 2,
-    // The sentences that the whole install asks of the speech server at the same time. The next one waits. A provider that
+    // The sentences that the whole install asks of all the speech servers together at the same time. The next one waits. A provider that
     // you pay can permit fewer.
     "speechRequestsAtOnce": 16,
     // The days that people can download an MP4 file. The lifecycle rule of the bucket must have the same number.

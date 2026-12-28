@@ -1,15 +1,16 @@
-//! The speech server in front of the real one, which can cost money (`docs/contracts/speech-server.md`). Only this
-//! module of aula-cloud asks the real one. It keeps each sentence in the volume `builds`, so an install pays for a
+//! The speech server in front of the real ones, those of `speechServers`, which can cost money
+//! (`docs/contracts/speech-server.md`). Only this module of aula-cloud asks the real ones, and knows that there can be more
+//! than one. It gives one list of their voices, and asks for a sentence only the server of its voice. It keeps each sentence in the volume `builds`, so an install pays for a
 //! sentence one time: for a build, or for a narration URL.
 //!
 //! A build asks it at `/narrator/<secret>`, on the listener of the calls. Each program in the network of the server
 //! reaches that listener, and a build has no token. So each build gets a random secret, which works until its end.
 //!
-//! Only `speechRequestsAtOnce` new sentences ask the real one at the same time (`turns.rs`). Another one waits for `WAIT`
+//! Only `speechRequestsAtOnce` new sentences ask the real ones at the same time, all the servers together (`turns.rs`). Another one waits for `WAIT`
 //! at most, and then gets the answer `202`: ask again. So the wait for a turn does not use the time that the aula program,
-//! the frontend server and a proxy give to an answer, and each answer that comes late is of the real speech server.
+//! the frontend server and a proxy give to an answer, and each answer that comes late is of a real speech server.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write as _};
 use std::num::NonZeroU32;
@@ -20,7 +21,7 @@ use std::time::Duration;
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
-use aula_contract::{ServerVoice, SpeechRequest};
+use aula_contract::{ServerVoice, ServerVoices, SpeechRequest};
 use aula_diagnostic::causes;
 use aula_site::catalog::server_voices;
 use axum::body::Body;
@@ -29,6 +30,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::future::join_all;
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
@@ -46,8 +48,29 @@ use crate::turns::{Locks, Turns};
 const MOST: Duration = Duration::from_secs(4 * 60);
 /// The most time that a request waits for its turn.
 const WAIT: Duration = Duration::from_secs(30);
-/// The list of a speech server that is not there.
-const NO_VOICES: &[u8] = br#"{"voices":[]}"#;
+
+/// A speech server of the settings.
+#[derive(Clone)]
+struct RealServer {
+    /// Its name in the settings.
+    name: String,
+    /// Its URL is of the private network, and a person outside can read an error: no error has it.
+    url: Url,
+}
+
+/// A voice of the last list.
+#[derive(Clone)]
+struct Known {
+    server: RealServer,
+    version: String,
+}
+
+/// What a real speech server answers.
+struct Said {
+    status: StatusCode,
+    retry_after: Option<String>,
+    body: Vec<u8>,
+}
 
 /// An answer to a request of the contract.
 type Answer = Result<Vec<u8>, SpeechRefusal>;
@@ -55,15 +78,15 @@ type Answer = Result<Vec<u8>, SpeechRefusal>;
 /// What `GitBuild` keeps for the speech.
 pub struct Speech {
     http: Client,
-    /// `speechServerUrl` of the settings.
-    server: Option<Url>,
+    /// `speechServers` of the settings, in the order of their names.
+    servers: Vec<RealServer>,
     /// The folder of the sentences: `<hash>.wav`.
     sounds: PathBuf,
-    /// The last list of the voices. It gives the versions.
-    voices: Mutex<Option<Vec<ServerVoice>>>,
+    /// The voices of the last list, by their ids.
+    voices: Mutex<Option<HashMap<String, Known>>>,
     /// The sentences that a request makes now, by their hash.
     making: Locks,
-    /// Who can ask the speech server now.
+    /// Who can ask a speech server now.
     turns: Turns,
     /// The builds that run, by their secret.
     builds: Mutex<HashMap<String, RunId>>,
@@ -85,7 +108,7 @@ impl Asker {
     }
 }
 
-/// A new sentence that can ask the speech server now.
+/// A new sentence that can ask its speech server now.
 struct New {
     /// Its file.
     file: PathBuf,
@@ -139,14 +162,14 @@ const fn refusal(status: StatusCode, why: String) -> SpeechRefusal {
 
 impl Speech {
     pub fn open(
-        server: Option<Url>,
+        servers: BTreeMap<String, Url>,
         at_once: NonZeroU32,
         sounds: PathBuf,
     ) -> Result<Self, Failure> {
         fs::create_dir_all(&sounds)?;
         Ok(Self {
             http: aula_cloud_build::client().redirect(Policy::none()).timeout(MOST).build()?,
-            server,
+            servers: servers.into_iter().map(|(name, url)| RealServer { name, url }).collect(),
             sounds,
             voices: Mutex::default(),
             making: Locks::default(),
@@ -157,7 +180,7 @@ impl Speech {
 
     /// A secret for the build `id`, or `None` when the install has no speech server.
     pub fn of_build(&self, id: RunId) -> Result<Option<BuildSecret<'_>>, Failure> {
-        if self.server.is_none() {
+        if self.servers.is_empty() {
             return Ok(None);
         }
         let secret = random()?;
@@ -165,26 +188,65 @@ impl Speech {
         Ok(Some(BuildSecret { speech: self, secret }))
     }
 
-    /// The list of the speech server, as it gives it.
+    /// The voices of all the speech servers, in one list. One server with no correct list, or a voice of two servers, is an
+    /// error: a shorter list would say that a voice is not there.
     async fn list(&self) -> Answer {
-        let Some(server) = &self.server else { return Ok(NO_VOICES.to_vec()) };
-        let list = ask(self.http.get(url(server, "voices"))).await?;
-        // The one who asks reads the list too, and says what is wrong.
-        if let Ok(voices) = server_voices(&list) {
-            *locked(&self.voices) = Some(voices);
+        let wrong = |why: String| {
+            let why = format!(
+                "{why}. The person who runs the install must correct this, or remove a server from the setting speechServers"
+            );
+            refusal(StatusCode::BAD_GATEWAY, why)
+        };
+        let lists = join_all(self.servers.iter().map(|server| self.voices_of(server))).await;
+        let mut known = HashMap::<_, Known>::new();
+        let mut voices = Vec::new();
+        for (server, list) in self.servers.iter().zip(lists) {
+            for one in list.map_err(wrong)? {
+                let id = &one.voice.id;
+                let version = one.version.clone();
+                let before = known.insert(id.clone(), Known { server: server.clone(), version });
+                if let Some(Known { server: other, .. }) = before
+                    && other.name != server.name
+                {
+                    return Err(wrong(format!(
+                        "the speech servers \"{}\" and \"{}\" have the same voice, {id}",
+                        other.name, server.name
+                    )));
+                }
+                voices.push(one);
+            }
         }
+        let list = serde_json::to_vec(&ServerVoices { voices });
+        let list = list.map_err(|error| wrong(error.to_string()))?;
+        *locked(&self.voices) = Some(known);
         Ok(list)
     }
 
-    /// The version of `voice` in the last list.
-    async fn version(&self, voice: &str) -> Result<String, SpeechRefusal> {
+    /// The voices of `server`, or why there is no list.
+    async fn voices_of(&self, server: &RealServer) -> Result<Vec<ServerVoice>, String> {
+        let name = &server.name;
+        let Said { status, body, .. } = server.ask(self.http.get(server.url("voices"))).await?;
+        if status != StatusCode::OK {
+            let text = String::from_utf8_lossy(&body);
+            let text = text.trim();
+            let text = if text.is_empty() { String::new() } else { format!(": {text}") };
+            return Err(format!(
+                "the speech server \"{name}\" gives HTTP {}{text}",
+                status.as_u16()
+            ));
+        }
+        server_voices(&body)
+            .map_err(|why| format!("the speech server \"{name}\" gives a wrong list: {why}"))
+    }
+
+    /// The server and the version of `voice` in the last list.
+    async fn known(&self, voice: &str) -> Result<Known, SpeechRefusal> {
         // The first sentence after a start of the server.
         if locked(&self.voices).is_none() {
             self.list().await?;
         }
         let voices = locked(&self.voices);
-        let known = voices.iter().flatten().find(|one| one.voice.id == voice);
-        known.map(|one| one.version.clone()).ok_or_else(|| {
+        voices.as_ref().and_then(|voices| voices.get(voice)).cloned().ok_or_else(|| {
             let why = format!("the speech server of aula-cloud does not have the voice {voice}");
             refusal(StatusCode::NOT_FOUND, why)
         })
@@ -203,31 +265,28 @@ impl Speech {
     }
 }
 
-/// The URL of `path` of the speech server at `server`.
-fn url(server: &Url, path: &str) -> String {
-    format!("{}/{path}", server.as_str().trim_end_matches('/'))
-}
-
-/// The answer of the speech server to `request`. Each status that is not `200` is a refusal.
-async fn ask(request: RequestBuilder) -> Answer {
-    // Its URL is of the private network, and a person outside can read this text.
-    let lost = |error: reqwest::Error| {
-        let why = format!("the speech server gives no answer: {}", causes(&error.without_url()));
-        refusal(StatusCode::BAD_GATEWAY, why)
-    };
-    let answer = request.send().await.map_err(lost)?;
-    let status = answer.status();
-    let retry_after = answer.headers().get("retry-after");
-    let retry_after = retry_after.and_then(|after| Some(after.to_str().ok()?.to_owned()));
-    let body = answer.bytes().await.map_err(lost)?;
-    if status == StatusCode::OK {
-        return Ok(body.into());
+impl RealServer {
+    /// The URL of `path`.
+    fn url(&self, path: &str) -> String {
+        format!("{}/{path}", self.url.as_str().trim_end_matches('/'))
     }
-    let why = String::from_utf8_lossy(&body).into_owned();
-    Err(SpeechRefusal { status: status.as_u16(), retry_after, why })
+
+    /// Its answer to `request`, or why there is none.
+    async fn ask(&self, request: RequestBuilder) -> Result<Said, String> {
+        let lost = |error: reqwest::Error| {
+            let why = causes(&error.without_url());
+            format!("the speech server \"{}\" gives no answer: {why}", self.name)
+        };
+        let answer = request.send().await.map_err(lost)?;
+        let status = answer.status();
+        let retry_after = answer.headers().get("retry-after");
+        let retry_after = retry_after.and_then(|after| Some(after.to_str().ok()?.to_owned()));
+        let body = answer.bytes().await.map_err(lost)?.into();
+        Ok(Said { status, retry_after, body })
+    }
 }
 
-/// The sound of a sentence. Only a new one asks the speech server, one time: the aula program asks again. When the one who
+/// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again. When the one who
 /// asks goes away, a sentence that waits for its turn is not made, and one that has its turn is.
 async fn sentence(
     server: Arc<GitBuild>,
@@ -236,8 +295,8 @@ async fn sentence(
 ) -> Result<Answer, Failure> {
     let speech = &server.speech;
     let SpeechRequest { voice, text } = &request;
-    let version = match speech.version(voice).await {
-        Ok(version) => version,
+    let Known { server: real, version } = match speech.known(voice).await {
+        Ok(known) => known,
         Err(refusal) => return Ok(Err(refusal)),
     };
     let named = serde_json::to_vec(&Named { text, version: &version, voice })?;
@@ -251,7 +310,7 @@ async fn sentence(
     match found {
         Some(Ok(Found::Kept(sound))) => Ok(Ok(sound)),
         Some(Ok(Found::New(new))) => {
-            tokio::spawn(make(server.clone(), asker, request, new)).await?
+            tokio::spawn(make(server.clone(), real, asker, request, new)).await?
         }
         Some(Err(error)) => Err(error.into()),
         None => Ok(Err(SpeechRefusal {
@@ -262,25 +321,30 @@ async fn sentence(
     }
 }
 
-/// Asks the speech server for the sentence `new`, and keeps its sound.
+/// Asks the speech server `real` for the sentence `new`, and keeps its sound.
 async fn make(
     server: Arc<GitBuild>,
+    real: RealServer,
     asker: Asker,
     request: SpeechRequest,
     new: New,
 ) -> Result<Answer, Failure> {
     let speech = &server.speech;
-    let Some(url_of) = &speech.server else {
-        return Err("a voice of no speech server has a version".into());
-    };
     let body = serde_json::to_vec(&request)?;
-    let asked = speech.http.post(url(url_of, "speech")).body(body);
-    let sound = match ask(asked.header("content-type", "application/json")).await {
-        Ok(sound) => sound,
-        Err(refusal) => return Ok(Err(refusal)),
+    let asked = speech.http.post(real.url("speech")).body(body);
+    let name = &real.name;
+    let sound = match real.ask(asked.header("content-type", "application/json")).await {
+        Ok(Said { status: StatusCode::OK, body, .. }) => body,
+        Ok(Said { status, retry_after, body }) => {
+            let why = String::from_utf8_lossy(&body);
+            let why =
+                format!("{} (the speech server \"{name}\")", why.trim()).trim_start().to_owned();
+            return Ok(Err(SpeechRefusal { status: status.as_u16(), retry_after, why }));
+        }
+        Err(why) => return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why))),
     };
     if !(sound.starts_with(b"RIFF") && sound.get(8..12) == Some(b"WAVE")) {
-        let why = "the speech server gave a file that is not a WAV file".to_owned();
+        let why = format!("the speech server \"{name}\" gave a file that is not a WAV file");
         return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why)));
     }
     let file = new.file.clone();

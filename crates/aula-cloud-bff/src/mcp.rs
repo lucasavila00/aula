@@ -517,7 +517,7 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices that the install makes: that of aula, and those of its speech server.
+    /// The voices that the install makes: that of aula, and those of its speech servers.
     async fn voices(&self) -> Answer {
         #[derive(Serialize)]
         struct Offered<'a> {
@@ -528,24 +528,16 @@ impl Tools {
         }
         let language = self.server.settings.video_language;
         let list = match self.server.git.ask_speech(AskSpeech::Voices).await? {
-            Ok(list) => catalog::server_voices(&list)
-                .map_err(|why| format!("the list of the speech server is wrong: {why}")),
-            Err(SpeechRefusal { status, why, .. }) => Err(format!(
-                "the speech server gave no list of its voices: HTTP {status}: {}",
-                why.trim()
-            )),
-        };
-        let server = match list {
-            Ok(voices) => voices,
-            Err(why) => {
+            Ok(list) => list,
+            Err(SpeechRefusal { why, .. }) => {
                 return Ok(Err(format!(
-                    "{why}. The person who runs the install must correct the speech server. A video with no \
-                     theme.narration needs no speech server: its voice is {}",
+                    "aula-cloud has no list of the voices: {why}. A video with no theme.narration needs no speech server: \
+                     its voice is {}",
                     catalog::default_voice(language)
                 )));
             }
         };
-        let voices = catalog::cloud_voices(language, server);
+        let voices = catalog::cloud_voices(language, catalog::server_voices(&list)?);
         let offered = voices.iter().map(|ServerVoice { voice, .. }| Offered {
             id: &voice.id,
             name: &voice.name,

@@ -5,6 +5,7 @@
 #[path = "../../../aula-cloud-build/tests/support/mod.rs"]
 pub mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -68,6 +69,8 @@ pub struct Install {
     pub server: Arc<Server>,
     pub git_build: Arc<GitBuild>,
     pub fakes: support::Server,
+    /// The speech servers of the settings, by their names.
+    speech: BTreeMap<String, Url>,
     pub databases: Databases,
     pub bucket: TestBucket,
     http: reqwest::Client,
@@ -137,10 +140,15 @@ pub fn git_settings(
         builds_folder: folder.join("builds"),
         cache: aula_results::BUILT_IN,
         video_language: NarrationLanguage::En,
-        speech_server_url: Some(fakes.clone()),
+        speech_servers: at_fakes(fakes),
         limits,
         npm_registry_url: fakes.join("registry/").unwrap(),
     }
+}
+
+/// The one speech server of an install, which is at `fakes`.
+fn at_fakes(fakes: &Url) -> BTreeMap<String, Url> {
+    BTreeMap::from([("acme".to_owned(), fakes.clone())])
 }
 
 /// `git_build` listens at a free port: its URL.
@@ -162,8 +170,9 @@ impl Install {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
+        let speech = at_fakes(&fakes.install.app);
         let (server, git_build, listen) =
-            Self::serve(&fakes, &databases, &bucket, (limits, of_git), "052", 0).await;
+            Self::serve(&fakes, &databases, &bucket, (limits, of_git), &speech, "052", 0).await;
         assert!(
             server
                 .create_project(
@@ -187,6 +196,7 @@ impl Install {
             server,
             git_build,
             fakes,
+            speech,
             databases,
             bucket,
             http: client(),
@@ -204,6 +214,7 @@ impl Install {
         databases: &Databases,
         bucket: &TestBucket,
         (limits, limits_of_git): (Limits, git_build::Limits),
+        speech: &BTreeMap<String, Url>,
         names: &str,
         port: u16,
     ) -> (Arc<Server>, Arc<GitBuild>, [JoinHandle<std::io::Result<()>>; 2]) {
@@ -212,8 +223,9 @@ impl Install {
         let database = databases.url(names);
         let folder = fakes.at("");
         let app = &fakes.install.app;
-        let git =
+        let mut git =
             git_settings(&folder, app, limits_of_git, names, port, database.clone(), &bucket.0);
+        git.speech_servers = speech.clone();
         let git_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let of_git = git_listener.local_addr().unwrap();
         let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
@@ -336,6 +348,7 @@ impl Install {
             &self.databases,
             &self.bucket,
             (limits(10), git_limits(10)),
+            &self.speech,
             names,
             port,
         )
@@ -797,7 +810,7 @@ async fn a_build_says_who_corrects_an_error_of_a_voice() {
     let voices = shared.voices.lock().unwrap().take();
     let id = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(id).await;
-    let says = "the speech server gave no list of its voices: HTTP 503: closed for today";
+    let says = "the speech server \"acme\" gives HTTP 503: closed for today";
     assert!(state == "Stopped" && error.contains(says), "{state} {error}");
 
     // The author: the install does not have the voice. No sentence is spoken.

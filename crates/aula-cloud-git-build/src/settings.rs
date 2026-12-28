@@ -53,9 +53,10 @@ pub struct Settings {
     pub cache: CacheLimits,
     /// npm's registry. It ends with `/`.
     pub npm_registry_url: Url,
-    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/speech-server.md`). With none,
-    /// the install has only the voices of aula.
-    pub speech_server_url: Option<Url>,
+    /// The URL of each speech server, by its name: they speak the voices that are not of aula
+    /// (`docs/contracts/speech-server.md`). With none, the install has only the voices of aula.
+    #[serde(default)]
+    pub speech_servers: BTreeMap<String, Url>,
     /// The limits of the install.
     pub limits: Limits,
     /// The secrets of the database and the bucket.
@@ -73,7 +74,7 @@ pub struct Limits {
     pub builds_at_once: NonZeroU32,
     /// The most memory of one build, and of one export of an MP4 file.
     pub max_memory_gigabytes: MaxMemoryGigabytes,
-    /// The sentences that the whole install asks of the speech server at the same time. The next one waits.
+    /// The sentences that the whole install asks of all the speech servers together at the same time. The next one waits.
     pub speech_requests_at_once: NonZeroU32,
     /// The days that people can download an MP4 file.
     pub download_days: NonZeroU16,
@@ -212,6 +213,11 @@ mod tests {
             ("10,", "0,", "cache.speech.maxGigabytes is 0, but it must be larger than 0"),
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),
             ("90 }", "2 }", "cache.speech.unusedDays is 2, but it must be 3 or more"),
+            (
+                "http://phonon-native-en:8080",
+                "phonon",
+                "speechServers.phonon: relative URL without a base",
+            ),
             ("\"downloadDays\"", "// \"downloadDays\"", "limits: missing field `downloadDays`"),
             (
                 "AtOnce\": 16",
