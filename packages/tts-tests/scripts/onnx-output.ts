@@ -26,7 +26,8 @@ const PHONEMES = "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈ�
 /** The pieces of its words and marks in the vocabulary of the language model of the voice, one for each, with the start and
  * the end. */
 const PIECES = [
-  101, 2339, 2515, 1996, 2693, 3524, 1029, 2009, 4627, 2006, 1996, 2034, 2773, 1997, 2049, 2360, 1010, 1998, 2025, 2077, 1012, 102,
+  101, 2339, 2515, 1996, 2693, 3524, 1029, 2009, 4627, 2006, 1996, 2034, 2773, 1997, 2049, 2360, 1010, 1998, 2025, 2077,
+  1012, 102,
 ];
 
 /** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts):
@@ -60,7 +61,8 @@ const words = Array.from(PHONEMES, (symbol, at) => {
   if ((PHONEMES[at - 1] ?? " ") === " " || ",.?".includes(symbol)) word += 1;
   return word;
 });
-const row = (numbers: readonly number[]) => new ort.Tensor("int64", BigInt64Array.from(numbers, BigInt), [1, numbers.length]);
+const row = (numbers: readonly number[]) =>
+  new ort.Tensor("int64", BigInt64Array.from(numbers, BigInt), [1, numbers.length]);
 
 const url = `https://github.com/lucasavila00/aula-voice/releases/download/${RELEASE}/model.onnx`;
 const model = new Uint8Array(await (await fetch(url)).arrayBuffer());
