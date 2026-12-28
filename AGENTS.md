@@ -25,7 +25,7 @@ pnpm install
 
 ## Code
 
-- A project is a folder with an `aula.json`. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
+- A project is a folder with an `aula.json`. `aula.json` lists the videos, each with its title, its music and the paths of its chapters, its thumbnail and its theme: only these are code. `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages bind the engine (the logic is in Rust, [ADR 21](docs/adr/21-every-boundary-is-chosen.md)), userspace builds on the core, and tooling can import all. Imports go down only. `LAYERS` and `MAY_IMPORT` of `packages/dev-scripts/test/boundary.test.ts` give the layer of each package and check the imports. A new package needs a line in `LAYERS`. aula-cloud builds on aula: only the packages of aula-cloud and the tooling import a package of aula-cloud. Put new logic in the engine (Rust).
 - Write a type or a constant that Rust and TypeScript both use one time, in Rust. `pnpm install` writes the TypeScript ([`crates/aula-typescript`](crates/aula-typescript)).
 - Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli` are public; split code by role, not by what npm publishes.
@@ -91,7 +91,7 @@ pnpm test:web         # Playwright
 - `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one project per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the site that `aula build` writes for each project under `/<lang>/`.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. What `projects/` still needs checked stays the `aula check` step of CI.
-- A new real video is a new folder in `projects/<lang>/` and a new line in the `videos` of `projects/<lang>/index.ts`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new line in the `videos` of `fixtures/index.ts`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own projects.
+- A new real video is a new folder in `projects/<lang>/` and a new entry in the `videos` of `projects/<lang>/aula.json`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new entry in the `videos` of `fixtures/aula.json`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own projects.
 - Do not add a fixture to `projects/`. Work that is not complete stays on a branch. A fixture name with "draft" is a script with open moves.
 - `first-video` and `first-video-draft` use only `m`; the other fixtures use the kit (`examples/example-kit`). `two-columns` is the fixture of the CLI, renderer and player tests. `bank-funding-and-solvency` is the full model video.
 - Run `pnpm aula check` in the project (`projects/<lang>` or `fixtures`; one video with `--video <id>`).

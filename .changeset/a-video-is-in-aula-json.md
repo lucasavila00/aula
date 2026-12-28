@@ -26,3 +26,4 @@ theme.
 - `resolveVideo` takes one argument, `VideoInputs`. `isAulaVideo`, the type `Lazy` and the error `chapter-static-import` go
   away.
 - `videos` of the facts of a project hook have `theme`, `thumbnail` and `chapters` in place of `module`.
+- A chapter cannot come from a function of a kit: `aula.json` names a file, and the default export of the file is the chapter.

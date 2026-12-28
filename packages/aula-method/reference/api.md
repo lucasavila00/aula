@@ -97,32 +97,34 @@ s.play(ana.animate.shift([3, 0]));
 - `Code` highlights with bat: `formatterStyle` is `"dark"` or `"light"`. A `language` with no grammar is an error. It has no `codeFile`.
 - A character that no face has (CJK, emoji) is an error, not a box.
 
-## The video: `AulaVideo`
+## The video
+
+`aula.json` has the title, the music and the list of the chapters of a video ([A video](./cli.md#a-video)). The code of a video is its chapters ([Chapters](./chapters.md)), its thumbnail and its theme.
+
+Each chapter `id` is unique in the video. Two videos can list the same chapter module.
+
+### The thumbnail
 
 ```ts
-export default AulaVideo({
-  title: say`Inside the Rust Engine`,
-  music: { seed: "inside-the-rust-engine" },
-  theme: { picture: { bodyFont: "Inter" } },
-  thumbnail: () => import("./thumbnail.ts"),
-  chapters: [() => import("./a-tree-of-shared-nodes.ts"), () => import("./whole-frames.ts")],
-});
-```
-
-```ts
-// thumbnail.ts
+// first-video/thumbnail.ts
 import { AulaThumbnail, m } from "@beff/aula";
 
 export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 ```
 
-- The `id` of the video and the path of its module are in `aula.json` ([The project file](./cli.md#the-project-file)). The video module is `<id>/index.ts`, in the folder named by the `id` ([Project layout](./cli.md#project-layout)).
-- `music` is required: `{ seed }` or `false`.
-- `theme` is optional: only what this video changes. The look of the kit comes from the project ([Themes](./kits.md#themes)).
-- `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: each command then loads it, also a command for another chapter (`chapter-static-import`).
-- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
-- `title` and `heading` are a ``say`…` ``, not a string.
-- Each chapter `id` is unique in the video.
+- It is the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle.
+- The function gives one mobject (`m.VGroup` for more). aula puts it on `theme.picture.background` in the 16:9 frame and draws one frame.
+- It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it.
+- `aula check` runs it with the whole video, not with one chapter.
+
+### The theme of a video
+
+```ts
+// first-video/theme.ts
+export default { picture: { bodyFont: "Inter" } };
+```
+
+The module has only what this video changes. The look of the kit comes from the project ([Themes](./kits.md#themes)).
 
 ### Fonts
 
