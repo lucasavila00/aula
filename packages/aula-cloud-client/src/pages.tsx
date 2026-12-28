@@ -64,6 +64,7 @@ import type {
   ProjectSettingsProps,
   Squashed,
   TopBarData,
+  TopBarDraft,
   VersionProps,
   VideoDiffProps,
   VideoProps,
@@ -92,7 +93,7 @@ import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DownloadButton } from "./download-button.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
-import { FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
+import { DraftName, FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
 import type {
   AppearanceCapability,
   CalendarCapability,
@@ -134,7 +135,8 @@ import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
-import { PlaylistRows, ProjectBox, ProjectCountsLine, ProjectPanel } from "./project.tsx";
+import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
+import { ProjectSearch } from "./project-search.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadPage } from "./reload-page.tsx";
 import { Revisions, RevisionState, ShownRevisionLine } from "./revisions.tsx";
@@ -144,7 +146,9 @@ import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
+import { FIRST_PLAYLISTS } from "./search.ts";
 import { VideoList } from "./videos.tsx";
+import { WordCount } from "./word-count.tsx";
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
@@ -241,15 +245,7 @@ function PageTabs<Id extends string>({
         listClassName="h-9.5 px-0.5 pt-2"
         tabs={tabs.map(({ id, label: text, link, counter }) => ({
           value: id,
-          label:
-            counter == null ? (
-              text
-            ) : (
-              <span className="flex items-center gap-2">
-                {text}
-                <Badge variant="outline">{counter.count}</Badge>
-              </span>
-            ),
+          label: counter == null ? text : <WordCount word={text} count={counter.count} />,
           ...(link == null
             ? {}
             : {
@@ -435,8 +431,8 @@ function VideoFrame({
   );
 }
 
-/** The home page: its title with the buttons Connect your agent and New project, then a panel for each
- * project. With no project, it says what a project is, with New project below that sentence, and then
+/** The home page: its title with the buttons Connect your agent and New project, then the search and a
+ * panel for each project. With no project, it says what a project is, with New project below that sentence, and then
  * shows the steps to connect. */
 export function Videos({
   capabilities,
@@ -493,13 +489,7 @@ export function Videos({
             </div>
           </PageHeader>
           {tabs}
-          <ul className="flex flex-col gap-6 upto640:gap-4">
-            {projects.map((project) => (
-              <li key={project.address} aria-label={`Project ${project.name}`}>
-                <ProjectPanel capabilities={capabilities} codeMode={bar.codeMode} {...project} />
-              </li>
-            ))}
-          </ul>
+          <ProjectSearch capabilities={capabilities} codeMode={bar.codeMode} org={org} projects={projects} />
           <ConnectDialog
             capabilities={capabilities}
             connector={connector}
@@ -537,8 +527,17 @@ export function ListedHome({
       <ul className="flex flex-col gap-6 upto640:gap-4">
         {projects.items.map((project) => (
           <li key={project.address} aria-label={`Project ${project.name}`}>
-            <ProjectBox capabilities={capabilities} codeMode={false} project={project}>
-              <ListedRows capabilities={capabilities} project={project} headingLevel={3} />
+            <ProjectBox
+              capabilities={capabilities}
+              showAddress={false}
+              project={project}
+              more={project.playlists.length > FIRST_PLAYLISTS}
+            >
+              <ListedRows
+                capabilities={capabilities}
+                project={{ ...project, playlists: project.playlists.slice(0, FIRST_PLAYLISTS) }}
+                headingLevel={3}
+              />
             </ProjectBox>
           </li>
         ))}
@@ -2048,6 +2047,31 @@ function PlayerPage({
   );
 }
 
+/** The line below the bar of a video of a draft: the revision that shows. On a phone, it starts with the name of the draft,
+ * which has no space in the bar. */
+function DraftLine({
+  capabilities,
+  bar: { up, archived },
+  draft,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly bar: TopBarData;
+  readonly draft: TopBarDraft;
+}) {
+  return (
+    <div
+      className={`px-4 py-2 medium:px-aula-6 wide:px-aula-3 upto640:flex upto640:flex-wrap upto640:items-center upto640:gap-x-3 upto640:gap-y-1 ${FOCUS}`}
+    >
+      {up?.level != null && <DraftName capabilities={capabilities} level={up.level} />}
+      <ShownRevisionLine
+        capabilities={capabilities}
+        revision={draft.revision}
+        ended={draft.state !== "open" || archived}
+      />
+    </div>
+  );
+}
+
 /** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
  * video in a frame, then its issues and, on a draft, first its comments. Each video gets a new frame. The address
  * bar keeps the app's URL. */
@@ -2101,15 +2125,7 @@ export function Video({
             {!bar.archived && <DownloadButton capabilities={capabilities} names={names} />}
             {share != null && <ShareButton title={title} share={share} />}
           </TopBar>
-          {bar.draft != null && (
-            <div className="px-4 py-2 medium:px-aula-6 wide:px-aula-3">
-              <ShownRevisionLine
-                capabilities={capabilities}
-                revision={bar.draft.revision}
-                ended={bar.draft.state !== "open" || bar.archived}
-              />
-            </div>
-          )}
+          {bar.draft != null && <DraftLine capabilities={capabilities} bar={bar} draft={bar.draft} />}
         </>
       }
       frame={{

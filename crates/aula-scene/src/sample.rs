@@ -1964,8 +1964,10 @@ mod tests {
             } else {
                 Recording::default()
             }));
-            let mut chapter =
-                aula_stage::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
+            let mut chapter = aula_stage::Chapter::scene(
+                aula_mobject::color::BLACK,
+                Some(Box::new(Recorder(recording.clone()))),
+            );
             moves(&mut chapter);
             chapter.finish().unwrap();
             drop(chapter);

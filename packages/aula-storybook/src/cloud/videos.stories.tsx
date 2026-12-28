@@ -8,7 +8,13 @@ import type { NameErrors } from "../../../aula-cloud-client/src/generated/contra
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 
-import { videosCodeModeOff, videosEmptyWriter, videosOneWriter, videosTypicalWriter } from "./fixtures.ts";
+import {
+  videosCodeModeOff,
+  videosEmptyWriter,
+  videosManyProjects,
+  videosOneWriter,
+  videosTypicalWriter,
+} from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -120,3 +126,28 @@ export const DownloadOpen: Story = {
   },
 };
 export const CodeModeOff: Story = { args: videosCodeModeOff };
+/** A project of 5 playlists between small ones, with 0, 1 and more than 100 open drafts and open issues. */
+export const ManyProjects: Story = { args: videosManyProjects };
+export const ManyProjectsCodeMode: Story = {
+  args: { ...videosManyProjects, bar: videosTypicalWriter.bar },
+};
+/** The page with the text `text` in its search. */
+const searching = (text: string): NonNullable<Story["render"]> =>
+  function Searching(args) {
+    return (
+      <PageStory
+        component={Videos}
+        name="Videos"
+        props={args}
+        url={`/acme?${String(new URLSearchParams({ q: text }))}`}
+      />
+    );
+  };
+/** A playlist with all its videos, and two videos of other playlists. */
+export const SearchVideos: Story = { args: videosManyProjects, render: searching("bond") };
+/** A project, as without a search. */
+export const SearchProject: Story = { args: videosManyProjects, render: searching("finance") };
+/** Words that only the id of a video has: the id shows. */
+export const SearchId: Story = { args: videosManyProjects, render: searching("reserves") };
+export const SearchTwoWords: Story = { args: videosManyProjects, render: searching("Solvncy course") };
+export const SearchNone: Story = { args: videosManyProjects, render: searching("insurance") };

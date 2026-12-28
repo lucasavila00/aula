@@ -34,6 +34,9 @@ export interface Shown {
   /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
   once?: (() => { prop: string; key: string }) | null | undefined;
   url?: string | null | undefined;
+  /** The status of an answer that the server makes before it compares the version: the error page of a path that does
+   * not exist or of a refusal, and each answer of an action. */
+  status?: number | null | undefined;
 }
 
 /** The server of the web app, with `props` as the page of each path. `log` answers for the log of a run. */
@@ -92,7 +95,7 @@ export async function appServer(
         return;
       }
       app.visits.push(url.pathname + url.search);
-      if (visit !== app.version) {
+      if (shown.status == null && visit !== app.version) {
         response.writeHead(409, { "X-Inertia-Location": url.href });
         response.end();
         return;
@@ -103,7 +106,11 @@ export async function appServer(
         page.props = Object.fromEntries(
           Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
         );
-      response.writeHead(200, { "Content-Type": "application/json", "X-Inertia": "true", Vary: "X-Inertia" });
+      response.writeHead(shown.status ?? 200, {
+        "Content-Type": "application/json",
+        "X-Inertia": "true",
+        Vary: "X-Inertia",
+      });
       response.end(JSON.stringify(page));
     });
     return true;

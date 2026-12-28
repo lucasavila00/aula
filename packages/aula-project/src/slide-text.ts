@@ -17,15 +17,15 @@ export function slideTextScene(
   fontSize: number,
   seconds: number,
 ): SceneFile {
-  const run = renderScene((s) => {
+  const draw = (s: m.Scene): void => {
     for (const lines of paragraphs) {
       const body = m.Text(lines.join("\n"), { role: "body", fontSize, color: theme.picture.ink });
       s.add(body);
       s.wait(seconds);
       s.remove(body);
     }
-  }, {});
-  return run.scene;
+  };
+  return renderScene(draw, theme.picture.background, {}).scene;
 }
 
 /** The scene of the texts of each chapter of `video` that has a paragraph. `chapters` has the text of each paragraph of each

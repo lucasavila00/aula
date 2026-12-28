@@ -888,7 +888,7 @@ test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE"
   expect(r([arrow.popTips().submobjects.length, arrow.getStart(), arrow.getEnd()])).toEqual([1, [-2, 0], [2, 0]]);
   // A dashed arrow draws with Create: its last frame has the dashes and the tip.
   const drawn = m.DashedLine([-2, 0], [2, 0]).addTip();
-  const trace = traceScene((s) => s.play(m.Create(drawn), { runTime: 1 }), {});
+  const trace = traceScene((s) => s.play(m.Create(drawn), { runTime: 1 }), m.BLACK, {});
   expect(trace.at(-1)?.length).toBe(41);
 });
 

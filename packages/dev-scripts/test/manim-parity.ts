@@ -113,10 +113,14 @@ function sq(dx: number): m.Mobject {
 }
 
 function stillOf(mob: m.Mobject): Leaf[] {
-  const frames = traceScene((s) => {
-    s.add(mob);
-    s.wait(1 / FPS);
-  }, {});
+  const frames = traceScene(
+    (s) => {
+      s.add(mob);
+      s.wait(1 / FPS);
+    },
+    m.BLACK,
+    {},
+  );
   return frames[0] ?? [];
 }
 
@@ -228,7 +232,7 @@ function target(): m.Mobject {
 }
 
 function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
-  return traceScene(draw, {}).map((frame) => {
+  return traceScene(draw, m.BLACK, {}).map((frame) => {
     const leaf = frame[0];
     const p0 = leaf?.points[0];
     return leaf != null && p0 != null
@@ -767,10 +771,14 @@ export function aulaPixels(): Record<string, Bitmap> {
   for (const name of PIXEL_NAMES) {
     const make = makers[name];
     if (make == null) continue;
-    const run = renderScene((s) => {
-      s.add(make());
-      s.wait(1 / FPS);
-    }, {});
+    const run = renderScene(
+      (s) => {
+        s.add(make());
+        s.wait(1 / FPS);
+      },
+      m.BLACK,
+      {},
+    );
     out[name] = drawFrame(run.scene, 0, 854, 480);
   }
   return out;

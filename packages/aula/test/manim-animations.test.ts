@@ -476,7 +476,7 @@ test("Create and Uncreate half way keep Manim's curve of no length at the curve 
   // Manim's pointwise_become_partial keeps the curves from floor(a·n) to floor(b·n): a square
   // half drawn has three curves, the third one a point at the corner (-1, -1).
   for (const make of [m.Create, m.Uncreate]) {
-    const trace = traceScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 }), {});
+    const trace = traceScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 }), m.BLACK, {});
     const half = trace[29]?.[0]?.points ?? [];
     expect(half).toHaveLength(12);
     for (const p of half.slice(8)) expect(p).toEqual([-1, -1]);

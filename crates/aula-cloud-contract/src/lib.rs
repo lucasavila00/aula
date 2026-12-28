@@ -584,6 +584,14 @@ pub struct NarrationPath {
     pub secret: String,
 }
 
+/// The query of the home page of an organization.
+#[derive(Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct HomeQuery {
+    /// The text of the search. The browser filters the projects: the server gives all of them.
+    pub q: Option<String>,
+}
+
 /// The query of a video link.
 #[derive(Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
@@ -853,6 +861,8 @@ data! {
         pub archived: Option<DoneBy>,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
+        /// The number of its open issues.
+        pub open_issues: usize,
         /// Its published playlists, in the order of its site.
         pub playlists: Vec<Playlist>,
     }

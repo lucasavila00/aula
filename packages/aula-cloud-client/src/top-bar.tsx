@@ -6,7 +6,8 @@
 // also has the next video of its playlist, and for a draft its state and the way to publish it.
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
-// name of the nearest level is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
+// name of the nearest level is cut. On a phone, the name of a draft is not in the bar but in the line below it
+// (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
 // (automatic, light or dark), Code mode, for an admin Show archived projects, About
 // (about-dialog.tsx) and sign out.
 
@@ -131,10 +132,34 @@ function LevelUp({
       <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
         /
       </span>
-      <a href={href} onClick={(event) => follow(capabilities, event, href)} className={`${LEVEL} font-semibold`}>
+      <a
+        href={href}
+        onClick={(event) => follow(capabilities, event, href)}
+        className={`${LEVEL} font-semibold ${draft == null ? "" : "upto640:hidden"}`}
+      >
         {title}
       </a>
     </>
+  );
+}
+
+/** The name of a draft in the line below the bar, on a phone: there, the bar has no space for it (`LevelUp`). A long name
+ * takes more lines. */
+export function DraftName({
+  capabilities,
+  level: { title, href },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly level: TopBarLevel;
+}) {
+  return (
+    <a
+      href={href}
+      onClick={(event) => follow(capabilities, event, href)}
+      className="hidden min-w-0 rounded-md font-semibold wrap-anywhere text-kumo-default no-underline upto640:block"
+    >
+      {title}
+    </a>
   );
 }
 

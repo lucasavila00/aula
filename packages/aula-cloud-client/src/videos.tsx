@@ -7,7 +7,7 @@ import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { TabVideo, TabVideos } from "./generated/contract.ts";
 import { plural } from "./page-texts.ts";
@@ -15,7 +15,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
 
 /** An id of code mode: a video id or a chapter id. */
-export function CodeId({ children }: { readonly children: string }) {
+export function CodeId({ children }: { readonly children: ReactNode }) {
   return <code className="font-mono text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>;
 }
 

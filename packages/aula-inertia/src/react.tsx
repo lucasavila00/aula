@@ -34,6 +34,8 @@ type Target<D extends Decl> = (PageLink<D> & { readonly href?: null | undefined 
 export interface Inertia<D extends Decl> {
   href(link: PageLink<D>): string;
   visit(url: string, options?: VisitOptions | null | undefined): void;
+  /** Puts the link in the address bar: no request, no new step in the history, and the page keeps its state. */
+  replace(link: PageLink<D>): void;
   /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
@@ -47,7 +49,7 @@ export interface Inertia<D extends Decl> {
 export type InertiaCapability<D extends Decl> = Capability<"inertia", Inertia<D>>;
 
 /** The part of Inertia's router that the capability uses. */
-export type InertiaRouter = Pick<Router, "visit" | "post">;
+export type InertiaRouter = Pick<Router, "visit" | "post" | "replace">;
 
 /** The fields of a body, as the payload of Inertia's router. */
 function payloadOf(body: unknown): RequestPayload {
@@ -61,6 +63,9 @@ export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter): Ine
     href: (link) => href(app, link),
     visit: (url, options) => {
       router.visit(url, options ?? {});
+    },
+    replace: (link) => {
+      router.replace({ url: href(app, link), preserveState: true, preserveScroll: true });
     },
     post: (action, params, body, options) =>
       new Promise<void>((finished) => {

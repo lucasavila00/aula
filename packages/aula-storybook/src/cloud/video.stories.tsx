@@ -48,6 +48,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const OfOpenDraft: Story = { args: videoOfOpenDraft, play: paintPlayer };
+/** On a phone, the name of the draft is in the line below the bar. */
+export const OfOpenDraftPhone: Story = {
+  ...OfOpenDraft,
+  globals: { viewport: { value: "phone375", isRotated: false } },
+};
 export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: paintPlayer };
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
 export const OfVersion: Story = { args: videoOfVersion, play: paintPlayer };

@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use aula_mobject::Mob;
 use aula_mobject::geometry::js_number;
-use aula_mobject::rate::Rate;
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Options, Play, Trace};
 use serde_json::{Value, json};
@@ -24,38 +23,14 @@ use crate::{color, num, run, take_all};
 pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
-    trace: Rc<RefCell<Trace>>,
-}
-
-/// Writes the recording and the scene trace from the same frames.
-struct Sinks {
-    recording: Rc<RefCell<Recording>>,
-    trace: Rc<RefCell<Trace>>,
-}
-
-impl aula_stage::FrameSink for Sinks {
-    fn steps(&mut self, count: usize, curve: Option<Rate>) {
-        Recorder(self.recording.clone()).steps(count, curve);
-    }
-
-    fn played(&mut self) {
-        Recorder(self.recording.clone()).played();
-    }
-
-    fn frame(&mut self, mobjects: &[Mob], at: Option<f64>) {
-        Recorder(self.recording.clone()).frame(mobjects, at);
-        self.trace.borrow_mut().frame(mobjects, at);
-    }
-
-    fn over(&mut self) -> Option<aula_mobject::limits::Breach> {
-        Recorder(self.recording.clone()).over()
-    }
+    trace: Trace,
 }
 
 /// The trace as JSON: one list of leaves per frame.
 fn trace_json(trace: &Trace) -> String {
     let frames: Vec<Vec<Value>> = trace
-        .frames
+        .0
+        .borrow()
         .iter()
         .map(|leaves| {
             leaves
@@ -138,7 +113,7 @@ impl GuestChapterHandle for ChapterRes {
         ChapterHandle::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
-            trace: Rc::default(),
+            trace: Trace::default(),
         })
     }
 
@@ -154,7 +129,7 @@ impl GuestChapterHandle for ChapterRes {
                 color("theme", "background", &background)?,
             )),
             recording: Rc::default(),
-            trace: Rc::default(),
+            trace: Trace::default(),
         }))
     }
 
@@ -182,17 +157,31 @@ impl GuestChapterHandle for ChapterRes {
         Ok(ChapterHandle::new(ChapterRes {
             inner: RefCell::new(chapter),
             recording,
-            trace: Rc::default(),
+            trace: Trace::default(),
         }))
     }
 
-    fn scene() -> Result<ChapterHandle, Diagnostic> {
+    fn scene(
+        background: crate::bindings::aula::engine::types::Color,
+    ) -> Result<ChapterHandle, Diagnostic> {
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let trace = Rc::new(RefCell::new(Trace::default()));
-        let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
+        let sink = Box::new(Recorder(recording.clone()));
+        let background = color("theme", "background", &background)?;
         Ok(ChapterHandle::new(ChapterRes {
-            inner: RefCell::new(Chapter::scene(Some(sink))),
+            inner: RefCell::new(Chapter::scene(background, Some(sink))),
             recording,
+            trace: Trace::default(),
+        }))
+    }
+
+    fn traced(
+        background: crate::bindings::aula::engine::types::Color,
+    ) -> Result<ChapterHandle, Diagnostic> {
+        let trace = Trace::default();
+        let background = color("theme", "background", &background)?;
+        Ok(ChapterHandle::new(ChapterRes {
+            inner: RefCell::new(Chapter::scene(background, Some(Box::new(trace.clone())))),
+            recording: Rc::default(),
             trace,
         }))
     }
@@ -387,9 +376,7 @@ impl GuestChapterHandle for ChapterRes {
         if let Ok(mut recording) = self.recording.try_borrow_mut() {
             *recording = Recording::default();
         }
-        if let Ok(mut trace) = self.trace.try_borrow_mut() {
-            *trace = Trace::default();
-        }
+        self.trace.0.take();
         crate::close_run();
     }
 
@@ -496,7 +483,7 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn trace(&self) -> String {
-        trace_json(&self.trace.borrow())
+        trace_json(&self.trace)
     }
 
     fn position(&self) -> (u32, u32) {

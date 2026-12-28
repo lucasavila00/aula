@@ -24,6 +24,8 @@ export interface PlaylistVideo {
   readonly href: string;
   /** The URL of its still picture, when the host has one. */
   readonly still?: string | null | undefined;
+  /** Its number in its playlist, when the list has only some of its videos. */
+  readonly number?: number | null | undefined;
 }
 
 /** One playlist: its title, the link of its page when it has one, and its videos. */
@@ -33,6 +35,8 @@ export interface PlaylistRow {
   /** The link of the page of the playlist. With none, the title is only a heading. */
   readonly href?: string | null | undefined;
   readonly videos: readonly PlaylistVideo[];
+  /** The number of its videos, when `videos` has only some of them. */
+  readonly total?: number | null | undefined;
 }
 
 /** The strings of the playlists, in the language of its host. */
@@ -41,6 +45,8 @@ export interface PlaylistStrings {
   readonly previousVideos: (playlist: string) => string;
   readonly moreVideos: (playlist: string) => string;
   readonly videosCount: (count: number) => string;
+  /** The same for a list with only some of the videos. */
+  readonly someVideosCount?: ((count: number, total: number) => string) | null | undefined;
   readonly chaptersCount: (count: number) => string;
 }
 
@@ -56,6 +62,8 @@ export interface PlaylistsProps {
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
   /** Called on a plain click on a playlist title. */
   readonly onPlaylist?: ((playlist: PlaylistRow) => void) | null | undefined;
+  /** Draws the title of a playlist or of a video, for example with a highlight. */
+  readonly renderTitle?: ((title: string) => ReactNode) | null | undefined;
   /** What a card says under its count of chapters, for example a warning. */
   readonly renderNote?: ((video: PlaylistVideo) => ReactNode) | null | undefined;
   /** The menu of a playlist, or of its video `video`: a square button of 36 px. It is beside the title,
@@ -162,6 +170,7 @@ function Card({
   video,
   at,
   strings,
+  renderTitle,
   note,
   menu,
   onPlay,
@@ -169,11 +178,11 @@ function Card({
   readonly video: PlaylistVideo;
   readonly at: number;
   readonly strings: PlaylistStrings;
+  readonly renderTitle?: PlaylistsProps["renderTitle"] | null | undefined;
   readonly note?: ReactNode | null | undefined;
   readonly menu?: ReactNode | null | undefined;
   readonly onPlay?: PlaylistsProps["onPlay"] | null | undefined;
 }) {
-  const title = `${String(at + 1)}. ${video.title}`;
   return (
     <li className="relative flex w-60 flex-none snap-start">
       <PlayLink
@@ -190,7 +199,9 @@ function Card({
       >
         <Thumbnail video={video} className="rounded-lg" />
         <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
-          <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
+          <span className="title line-clamp-2 text-[14px] leading-title font-medium">
+            {video.number ?? at + 1}. {renderTitle == null ? video.title : renderTitle(video.title)}
+          </span>
           <span className="text-meta text-page-fg-2">{sizeOf(video, strings)}</span>
           {note}
         </span>
@@ -242,6 +253,7 @@ function Row({
   playlist,
   strings,
   headingLevel,
+  renderTitle,
   renderNote,
   renderMenu,
   onPlay,
@@ -250,6 +262,7 @@ function Row({
   readonly playlist: PlaylistRow;
   readonly strings: PlaylistStrings;
   readonly headingLevel: 2 | 3;
+  readonly renderTitle?: PlaylistsProps["renderTitle"] | null | undefined;
   readonly renderNote?: PlaylistsProps["renderNote"] | null | undefined;
   readonly renderMenu?: PlaylistsProps["renderMenu"] | null | undefined;
   readonly onPlay?: PlaylistsProps["onPlay"] | null | undefined;
@@ -305,6 +318,8 @@ function Row({
   const menu = renderMenu?.(playlist, null);
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const heading = `playlist-${playlist.id}`;
+  const title = renderTitle == null ? playlist.title : renderTitle(playlist.title);
+  const [count, total] = [playlist.videos.length, playlist.total ?? playlist.videos.length];
   const activatePlaylist =
     onPlaylist == null
       ? null
@@ -322,18 +337,20 @@ function Row({
         <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3">
           <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
             {playlist.href == null ? (
-              playlist.title
+              title
             ) : (
               <Anchor
                 href={playlist.href}
                 className="playlist-link text-inherit no-underline hover:underline"
                 onActivate={activatePlaylist}
               >
-                {playlist.title}
+                {title}
               </Anchor>
             )}
           </Heading>
-          <p className="m-0 text-kumo-subtle">{strings.videosCount(playlist.videos.length)}</p>
+          <p className="m-0 text-kumo-subtle">
+            {(count < total ? strings.someVideosCount?.(count, total) : null) ?? strings.videosCount(count)}
+          </p>
         </div>
         {/* The middle of the button is on the first line of the title. */}
         {menu != null && <div className="-my-1.5 flex-none">{menu}</div>}
@@ -349,6 +366,7 @@ function Row({
               video={video}
               at={at}
               strings={strings}
+              renderTitle={renderTitle}
               note={renderNote?.(video)}
               menu={renderMenu?.(playlist, video)}
               onPlay={onPlay}
@@ -369,6 +387,7 @@ export function Playlists({
   headingLevel,
   onPlay,
   onPlaylist,
+  renderTitle,
   renderNote,
   renderMenu,
 }: PlaylistsProps) {
@@ -378,6 +397,7 @@ export function Playlists({
       playlist={one}
       strings={strings}
       headingLevel={headingLevel === 3 ? 3 : 2}
+      renderTitle={renderTitle}
       renderNote={renderNote}
       renderMenu={renderMenu}
       onPlay={onPlay}

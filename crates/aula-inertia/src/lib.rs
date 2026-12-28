@@ -8,11 +8,15 @@
 //! | --- | --- |
 //! | The first load of a page | The HTML document, with the page as JSON in it |
 //! | A visit (`X-Inertia: true`) | The page as JSON. A partial reload gets only the props that it asks for. A prop that the client keeps (`Props::once`) is not in the answer. |
-//! | A visit from a tab of another version | 409 and `X-Inertia-Location`: the tab loads the URL again |
+//! | A visit to a page from a tab of another version | 409 and `X-Inertia-Location`: the tab loads the URL again, and the handler does not run |
 //! | An action | The check of the origin and of the body, then the reply of its handler |
 //! | A page or an action that fails | The error page for a visit, text for another request |
 //! | An endpoint: a path that is no page and no action | The HTTP answer of its handler |
 //! | A method that the path does not have | 405 |
+//!
+//! Each page has the version of the server, also an error page and the page of an action. The client must compare it with
+//! its own version, and load the URL of the page in full when they differ: an action of an old tab runs, and an error page
+//! comes before the 409.
 //!
 //! # A web app
 //!

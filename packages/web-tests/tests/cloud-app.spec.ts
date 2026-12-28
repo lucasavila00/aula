@@ -12,6 +12,7 @@ import type {
   CodeProps,
   CommitsProps,
   DownloadsProps,
+  ErrorProps,
   HistoryProps,
   IssuesProps,
   NarrationUrlsProps,
@@ -29,7 +30,7 @@ import type {
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { clockOf } from "../../aula-ui/src/clock.ts";
-import { type App, appServer, CLIENT, FILE_MISSING } from "../app-server.ts";
+import { type App, appServer, CLIENT, FILE_MISSING, type Shown } from "../app-server.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
@@ -69,11 +70,14 @@ const {
   codeTreeWriter,
   commitsFrom,
   downloadsPlain,
+  errorConflict,
+  errorNotFound,
   historyTypicalWriter,
   projectCodeModeOff,
   settingsPrivate,
   versionTypicalWriter,
   videosCodeModeOff,
+  videosManyProjects,
   videoOfClosedDraft,
   videoOfOpenDraft,
   videoOfPublishedDraft,
@@ -87,11 +91,14 @@ const {
   codeTreeWriter: CodeProps;
   commitsFrom: (start: number) => CommitsProps;
   downloadsPlain: DownloadsProps;
+  errorConflict: ErrorProps;
+  errorNotFound: ErrorProps;
   historyTypicalWriter: HistoryProps;
   settingsPrivate: ProjectSettingsProps;
   projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
   videosCodeModeOff: VideosProps;
+  videosManyProjects: VideosProps;
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoOfPublishedDraft: VideoProps;
@@ -464,6 +471,48 @@ test("the page of a video says that a newer revision of its draft came and is re
   await expect(status).toHaveText("Revision 2Newest");
 });
 
+test("the name of a draft is in the bar of its video, and on a phone in the line below the bar, in full", async ({
+  page,
+}) => {
+  const name = "Shorter chapters for new teams";
+  const { bar } = videoOfOpenDraft;
+  const { up } = bar;
+  if (up?.level == null) throw new Error("the bar has no draft");
+  const level = { ...up.level, title: name };
+  let revision: ShownRevision | null | undefined = bar.draft?.revision;
+  const props = () => ({
+    ...videoOfOpenDraft,
+    bar: { ...bar, up: { ...up, level }, draft: { ...bar.draft, revision } },
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [VIDEO_PAGE]: { component: "Video", props } },
+    () => true,
+  );
+  const inBar = page.locator(".aula-top-bar").getByRole("link", { name, exact: true });
+  const links = page.getByRole("link", { name, exact: true });
+  const arrow = page.getByRole("link", { name: `Up to ${name}`, exact: true });
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  await expect(inBar).toBeVisible();
+  await expect(links).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(inBar).toBeHidden();
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveAttribute("href", level.href);
+  await expect(arrow).toHaveAttribute("href", level.href);
+  for (const button of ["Download video", "Review"])
+    await expect(page.getByRole(button === "Review" ? "link" : "button", { name: button })).toBeVisible();
+  // The full name: no part is cut.
+  expect(await links.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+  await expect(page.getByText("Revision 2", { exact: true })).toBeVisible();
+  // The banner of an older revision takes the full width, below the name.
+  revision = { number: 1, newest: 2, state: "passed", ready: { number: 2, link: level.href } };
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "not the newest" })).toBeVisible();
+  expect((await page.getByRole("status").boundingBox())?.width).toBe(390 - 32);
+  await expect(links).toHaveCount(1);
+});
+
 test("with one way to connect an agent, the steps have no tab", async ({ page }) => {
   const props: VideosProps = { ...videosCodeModeOff, projects: [], agentSetups: ["claudeTeam"] };
   await using server = await appServer(
@@ -476,6 +525,96 @@ test("with one way to connect an agent, the steps have no tab", async ({ page })
   await expect(steps.getByRole("link", { name: /^Open your connectors/ })).toBeVisible();
   await expect(steps).toContainText("2. Ask your agent");
   await expect(page.getByRole("tab", { name: "Claude" })).toHaveCount(0);
+});
+
+test("the home page has two playlists of a project, and the numbers of its open drafts and open issues", async ({
+  page,
+}) => {
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+      "/acme/projects/finance": { component: "Project", props: () => projectCodeModeOff },
+      "/acme/projects/finance/drafts": { component: "Branches", props: () => branchesCodeModeOff },
+      "/acme/projects/finance/issues": { component: "Issues", props: () => plain(projectIssues) },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  await page.goto(at("/acme"));
+  const section = (name: string) => page.getByRole("listitem", { name: `Project ${name}`, exact: true });
+  const finance = section("Finance course");
+  await expect(finance.getByRole("heading", { level: 3 })).toHaveText(["Money and banks", "Bonds"]);
+  // A project with two playlists has no button, and no project has the number of its playlists and videos.
+  await expect(section("Security").getByRole("heading", { level: 3 })).toHaveText(["Accounts", "Mail"]);
+  await expect(page.getByRole("link", { name: /^Show all/ })).toHaveCount(1);
+  await expect(page.getByRole("main")).not.toContainText(/playlists? ·/);
+  await expect(section("Team onboarding").getByRole("link", { name: "0 open issues", exact: true })).toBeVisible();
+  for (const [name, path] of [
+    ["Show all 5 playlists", "/acme/projects/finance"],
+    ["1 open draft", "/acme/projects/finance/drafts"],
+    ["4 open issues", "/acme/projects/finance/issues"],
+  ] as const) {
+    await finance.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(at(path));
+    await page.goBack();
+  }
+});
+
+test("the search of the home page filters while a person types, and Back from a video shows the same search", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+      [VIDEO_PAGE]: { component: "Video", props: () => plain(videoTypical) },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  await page.goto(at("/acme"));
+  const projects = page.getByRole("listitem", { name: /^Project / });
+  const playlists = page.getByRole("heading", { level: 3 });
+  const steps = await page.evaluate(() => history.length);
+  // With the keyboard only.
+  const field = page.getByRole("searchbox", { name: "Search projects and videos" });
+  await page.getByRole("tab", { name: "Narration URLs" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("crisis finence");
+  await expect(projects).toHaveCount(1);
+  await expect(playlists).toHaveText(["Risk"]);
+  const video = projects.getByRole("link", { name: /Bonds in a Crisis/ });
+  await expect(video).toContainText("2. Bonds in a Crisis");
+  await expect(projects.locator("mark")).toHaveText(["Finance", "Crisis"]);
+  await expect(page).toHaveURL(at("/acme?q=crisis+finence"));
+  // No request, and no new step in the history.
+  expect(app.visits).toEqual([]);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+
+  await video.press("Enter");
+  await expect(page).toHaveURL(at(VIDEO_PAGE));
+  await page.goBack();
+  await expect(field).toHaveValue("crisis finence");
+  await expect(playlists).toHaveText(["Risk"]);
+  await page.reload();
+  await expect(field).toHaveValue("crisis finence");
+
+  // The button in the field clears, and so does the one of the page with no match.
+  await field.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(page).toHaveURL(at("/acme"));
+  await expect(projects).toHaveCount(videosManyProjects.projects.length);
+  await field.fill("insurance");
+  await expect(page.getByRole("status")).toContainText("No project or video matches “insurance”");
+  await expect(projects).toHaveCount(0);
+  await page.getByRole("status").getByRole("button", { name: "Clear the search" }).click();
+  await expect(field).toBeFocused();
+  await expect(projects).toHaveCount(videosManyProjects.projects.length);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
@@ -656,6 +795,73 @@ test("a person stops a run on its page, and Retry opens the new run", async ({ p
   await expect(page.getByRole("heading", { level: 1, name: "Run 458" })).toBeVisible();
   await expect(page).toHaveURL(new URL(newPath, server.url).href);
 });
+
+/** The answers that a server makes before it compares the version of the tab, on the page of a run. */
+const FIRST_ANSWERS: Record<string, { answer: (retry: string, home: string) => Record<string, Shown>; posts: number }> =
+  {
+    "the error page of a link": {
+      answer: (_, home) => ({ [home]: { component: "Error", props: () => errorNotFound, status: 404 } }),
+      posts: 0,
+    },
+    "the error page of an action": {
+      answer: (retry) => ({ [retry]: { component: "Error", props: () => errorConflict, url: FILE_PAGE, status: 409 } }),
+      posts: 1,
+    },
+    // The new version has other props for the page.
+    "the page of a form with an error": {
+      answer: (retry) => ({
+        [retry]: { component: "Run", props: () => ({ errors: { run: "no" } }), url: FILE_PAGE, status: 200 },
+      }),
+      posts: 1,
+    },
+    "the error page of a reload in the background": {
+      answer: () => ({ [FILE_PAGE]: { component: "Error", props: () => errorNotFound, status: 404 } }),
+      posts: 0,
+    },
+  };
+
+for (const [name, { answer, posts }] of Object.entries(FIRST_ANSWERS)) {
+  test(`after a deploy, an open tab loads in full when its first answer is ${name}`, async ({ page }) => {
+    const [retry, home] = ["/acme/actions/run/retry", "/acme"];
+    const app: App = { version: "1.0.0", visits: [] };
+    const changed = answer(retry, home);
+    const inBackground = changed[FILE_PAGE] != null;
+    const run: RunProps = { ...RUNNING, run: FILE_RUN };
+    const ended: RunProps = { ...run, run: { ...FILE_RUN, state: "stopped", place: null }, retryable: true };
+    const pages: Record<string, Shown> = {
+      [FILE_PAGE]: { component: "Run", props: () => (inBackground ? run : ended) },
+    };
+    await using server = await appServer(
+      app,
+      pages,
+      () => true,
+      (_, response) => {
+        const log: RunLog = { lines: [], next: 0, until: 0 };
+        response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(log));
+      },
+    );
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    let sent = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST") sent += 1;
+    });
+    const loads = countLoads(page, () => server.url);
+    await page.goto(new URL(FILE_PAGE, server.url).href);
+    await expect(page.getByRole("heading", { level: 1, name: "Run 457" })).toBeVisible();
+    app.version = "1.0.1";
+    Object.assign(pages, changed);
+    if (posts > 0) await page.getByRole("button", { name: "Retry download 123" }).click();
+    else if (!inBackground)
+      await page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true }).click();
+    await expect.poll(loads).toBe(2);
+    await expect.poll(() => page.locator('script[data-page="app"]').textContent()).toContain('"version":"1.0.1"');
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(posts > 0 ? "Stopped Run 457" : "Error 404");
+    await expect(page).toHaveURL(new URL(posts > 0 || inBackground ? FILE_PAGE : home, server.url).href);
+    // The tab has the new version now: nothing loads in full again.
+    expect([loads(), sent, errors]).toEqual([2, posts, []]);
+  });
+}
 
 /** A line of the log of a run. Null: the step starts. */
 const line = (at: number, text: string | null | undefined) => ({ at, step: "check", text, level: null });

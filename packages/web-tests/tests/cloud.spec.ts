@@ -2043,10 +2043,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const open = await page.getByRole("row").filter({ hasText: "Not published" }).count();
     await expect(page.getByRole("tab", { name: `Drafts, ${String(open)} open`, exact: true })).toBeVisible();
     await page.goto(ORG);
-    await expect(
-      section("finance").getByRole("link", { name: `${String(open)} open drafts`, exact: true }),
-    ).toBeVisible();
-    await page.goBack();
+    await section("finance")
+      .getByRole("link", { name: `${String(open)} open drafts`, exact: true })
+      .click();
+    await expect(page).toHaveURL(`${ORG}/projects/finance/drafts`);
     const bobRow = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(bobRow).toContainText("bob/columns");
     await expect(bobRow).toContainText("Not published");
@@ -2822,6 +2822,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run("UPDATE issues SET closed_at = NULL, closed_by = NULL, closed_text = NULL");
       await page.getByRole("tab", { name: "Open 0" }).click();
       await expect(page.getByRole("tab", { name: "Issues, 1 open" })).toBeVisible();
+      // The home page has the same number, and its link opens the tab.
+      await page.goto(ORG);
+      await section("finance").getByRole("link", { name: "1 open issue", exact: true }).click();
+      await expect(page).toHaveURL(`${ORG}/projects/finance/issues`);
       await issues.getByRole("link", { name: /^Two Columns/ }).click();
       await expect(page).toHaveURL(published("two-columns"));
       const player = page.frameLocator("iframe");

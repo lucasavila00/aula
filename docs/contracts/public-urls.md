@@ -63,6 +63,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `<app>/`                                                                  | The organizations of the person. When people [cannot make organizations](../cloud/install.md#the-organizations) and the person has one, it redirects to that one. |
 | `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
+| `<org>?q=<text>` | Home, with the projects, the playlists and the videos that match the text of its search. The browser finds them. With no sign-in, the text does nothing. |
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/issues`                                                                | The issues of the videos: the open ones, or the closed ones               |
