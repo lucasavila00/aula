@@ -246,7 +246,7 @@ function started<T>(project: FontProject, slot: ChapterSlot, host: Host, f: () =
   return withProjectFonts(project, host, () => {
     using _run = openRun();
     using _pass = openPass();
-    using _files = placed(slot);
+    using _chapterSlot = placed(slot);
     return f();
   });
 }

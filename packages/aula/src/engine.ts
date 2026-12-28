@@ -4923,7 +4923,7 @@ export interface ChapterRun {
 }
 
 /** The results of the drawing `handle`, which ends here. */
-function drawn(
+function drawnRun(
   handle: ChapterHandle,
   theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
@@ -4971,7 +4971,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
   const files = write(handle, chapter, items, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
-  return drawn(handle, theme, files, slot.language, drawing, (text) => chapterFacts(text, slot, () => true));
+  return drawnRun(handle, theme, files, slot.language, drawing, (text) => chapterFacts(text, slot, () => true));
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
@@ -4988,7 +4988,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return drawn(handle, theme, [], slot.language, drawing, () => undefined);
+  return drawnRun(handle, theme, [], slot.language, drawing, () => undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */
