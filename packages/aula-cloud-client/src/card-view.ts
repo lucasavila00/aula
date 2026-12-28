@@ -52,12 +52,15 @@ function whatOf(card: Card): string {
   if (card.kind === "main") return "Published";
   const { draft, version } = card;
   if (draft != null && draft.state !== "published") {
-    const { name, revision, ready } = draft;
-    const what = draft.state === "open" ? "Draft" : "Closed draft";
-    // A narrow card cuts the end of the text.
-    return ready == null
-      ? `${what}, revision ${String(revision)}: ${name}`
-      : `Not the newest: revision ${String(revision)}, and revision ${String(ready)} is ready. ${what}: ${name}`;
+    const { name, revision, newest, ready } = draft;
+    const number =
+      revision === newest
+        ? `Revision ${String(revision)}, the newest`
+        : `Revision ${String(revision)} of ${String(newest)}, not the newest`;
+    // A narrow card cuts the end of the text: the number is first.
+    const parts = [number, `${draft.state === "open" ? "Draft" : "Closed draft"}: ${name}`];
+    if (ready != null) parts.push(`Revision ${String(ready)} is ready`);
+    return parts.join(" · ");
   }
   if (version == null) return "Not published";
   const published = `Published as version ${String(version)}`;

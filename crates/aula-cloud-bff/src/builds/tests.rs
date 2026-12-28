@@ -1305,7 +1305,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let open = &open.data["cards"][0];
     assert_eq!(
         open["draft"],
-        json!({ "name": "One", "state": "open", "revision": 1, "ready": null })
+        json!({ "name": "One", "state": "open", "revision": 1, "newest": 1, "ready": null })
     );
     assert_eq!(open["page"], format!("{app}{DRAFT}"));
 
@@ -1390,7 +1390,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
-    let published = json!({ "name": "One", "state": "published", "revision": 1, "ready": null });
+    let published =
+        json!({ "name": "One", "state": "published", "revision": 1, "newest": 1, "ready": null });
     assert_eq!((&cards[0]["draft"], &cards[0]["version"]), (&published, &json!(1)));
     assert_eq!((&cards[0]["page"], &cards[1]["page"]), (&cards[0]["link"], &cards[1]["link"]));
     let text = shown["content"][0]["text"].as_str().unwrap();
@@ -1479,14 +1480,17 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let (_, listed) = install.tool("list", json!({})).await;
     let state = format!("@{commit}, pushed by bruno@acme.com: not built");
     assert!(listed.to_string().contains(&state), "{listed}");
-    // Nothing runs: the card has an error, the page of the video says why, and Publish refuses.
+    // The server starts the build by itself: the card and the page of the video wait, and Publish refuses.
     let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
     let (_, card) = install.tool("show", json!({ "links": [link] })).await;
     assert_eq!(card["structuredContent"]["cards"][0]["link"], link, "{card}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
-    assert_eq!(watched["structuredContent"], json!({ "state": "error" }));
+    assert_eq!(watched["structuredContent"], json!({ "state": "loading" }));
     let video = install.props(&format!("{of_commit}/videos/one")).await;
-    assert_eq!(video["message"], "the video is not ready: ask your agent to look at its draft");
+    assert_eq!(
+        video["message"],
+        "the video waits for its turn: open this link again in a few minutes"
+    );
     let publish =
         json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
     let (_, page) = install.act("draft/publish", publish.clone()).await;

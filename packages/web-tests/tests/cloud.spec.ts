@@ -1558,10 +1558,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
     const card = view.getByRole("article");
-    await expect(card.getByText("Draft, revision 1: two columns", { exact: true })).toBeVisible();
+    await expect(card.getByText("Revision 1, the newest · Draft: two columns", { exact: true })).toBeVisible();
     // The row can cut its text: the tooltip has all of it, with the project.
     await expect(
-      card.getByTitle("Two Columns · Draft, revision 1: two columns · finance", { exact: true }),
+      card.getByTitle("Two Columns · Revision 1, the newest · Draft: two columns · finance", { exact: true }),
     ).toBeVisible();
     await card.getByRole("link", { name: "Review and publish", exact: true }).click();
     const draftPage = `${ORG}/projects/finance/drafts/maria/two-columns`;

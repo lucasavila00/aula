@@ -1279,7 +1279,10 @@ export function Branch({
             retry={retry}
             ended={ended}
           >
-            {shown != null && ` The tab Videos shows revision ${String(shown)}.`}
+            {shown != null &&
+              (view === "videos"
+                ? ` You see revision ${String(shown)}.`
+                : ` The tab Videos shows revision ${String(shown)}.`)}
           </NotReadyBanner>
           {/* The server gives the errors only in code mode. */}
           {check?.detail != null && errors.length > 0 && (

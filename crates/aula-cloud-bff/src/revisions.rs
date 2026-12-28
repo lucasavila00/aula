@@ -1,8 +1,9 @@
 //! The revisions of a draft: which one a page shows, and if a newer one is ready.
 
 use aula_cloud_contract::{ReadyRevision, ShownRevision};
+use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{Build, Revision, current, newest};
+use aula_cloud_store::records::{Build, DraftRow, Revision, current, newest};
 use aula_cloud_store::stored::SiteFile;
 
 use crate::answer::Failure;
@@ -10,6 +11,20 @@ use crate::pages::drafts::draft_href;
 use crate::server::Server;
 
 impl Server {
+    /// The open draft whose newest revision is `commit`: when that commit has no build, the server starts it by itself in about a
+    /// minute. Nothing is built for an archived project.
+    pub async fn draft_to_build(
+        &self,
+        project: &Project,
+        commit: &CommitId,
+    ) -> sqlx::Result<Option<DraftRow>> {
+        if project.archived.is_some() {
+            return Ok(None);
+        }
+        let draft = self.store.draft_at(&project.id, commit).await?;
+        Ok(draft.filter(DraftRow::is_open))
+    }
+
     /// The revision with the commit `commit` of the draft `branch`. `None`: there is no such revision. `link` gives the link of
     /// what the page shows in the build of another revision, or `None` when that build does not have it.
     pub async fn shown_revision(

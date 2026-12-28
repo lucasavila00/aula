@@ -157,6 +157,11 @@ pub async fn shown_build(
                 "the video could not be prepared: the page of its draft says what to do",
             ));
         }
+        ShownBuild::None if view.server.draft_to_build(project, &at).await?.is_some() => {
+            return Err(missing(
+                "the video waits for its turn: open this link again in a few minutes",
+            ));
+        }
         ShownBuild::None => {
             return Err(missing("the video is not ready: ask your agent to look at its draft"));
         }

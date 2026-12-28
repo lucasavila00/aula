@@ -419,6 +419,21 @@ impl Store {
         draft(&self.database, project, branch).await
     }
 
+    /// The draft whose newest revision has the commit `commit`.
+    pub async fn draft_at(
+        &self,
+        project: &ProjectId,
+        commit: &CommitId,
+    ) -> Result<Option<DraftRow>> {
+        drafts!(
+            r#"WHERE drafts.project = $1 AND newest."commit" = $2"#,
+            project.key(),
+            commit.as_str(),
+        )
+        .fetch_optional(&self.database)
+        .await
+    }
+
     /// The revisions of a draft, newest first, each with the runs of its build, newest first.
     pub async fn revisions(
         &self,

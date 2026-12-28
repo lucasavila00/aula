@@ -9,6 +9,7 @@ import {
   cardDraft,
   cardLong,
   cardOldRevision,
+  cardOldRevisionPreparing,
   cardPublishedDraft,
   otherCard,
 } from "../happy-path/cards.ts";
@@ -30,6 +31,8 @@ export const Draft: Story = { args: { cards: [cardDraft] } };
 export const PublishedDraft: Story = { args: { cards: [cardPublishedDraft] } };
 /** A newer revision is ready. */
 export const OldRevision: Story = { args: { cards: [cardOldRevision] } };
+/** The newest revision is being prepared. */
+export const OldRevisionPreparing: Story = { args: { cards: [cardOldRevisionPreparing] } };
 export const ClosedDraft: Story = { args: { cards: [cardClosedDraft] } };
 export const LongTexts: Story = { args: { cards: [cardLong] } };
 

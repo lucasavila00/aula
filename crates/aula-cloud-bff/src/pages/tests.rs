@@ -2536,6 +2536,22 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     assert_eq!((numbers(&props), &props["shown"]), (rows, &json!(1)));
     let waits = json!({ "number": 1, "newest": 2, "state": null, "ready": null });
     assert_eq!(shown(&first).await, waits);
+    let card_of = async |commit: &str| {
+        let shown = install.tool("show", json!({ "links": [link(commit)] })).await;
+        let watched = install.tool("watch", json!({ "link": link(commit) })).await;
+        let draft = shown["structuredContent"]["cards"][0]["draft"].clone();
+        (draft, watched["structuredContent"]["state"].clone())
+    };
+    let old =
+        json!({ "name": "first", "state": "open", "revision": 1, "newest": 2, "ready": null });
+    assert_eq!(card_of(&first).await.0, old);
+    // The newest revision has no build yet: it waits.
+    let new =
+        json!({ "name": "first", "state": "open", "revision": 2, "newest": 2, "ready": null });
+    assert_eq!(card_of(&second).await, (new, json!("loading")));
+    let refusal = async |commit: &str| install.page(&video(commit)).await.1["message"].clone();
+    let turn = "the video waits for its turn: open this link again in a few minutes";
+    assert_eq!(refusal(&second).await, turn);
     let (_, list) = install.page("/acme/projects/finance/drafts").await;
     assert_eq!(list["branches"][0]["revision"], 2);
 
@@ -2552,9 +2568,13 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     // The card, and the texts of the tools.
     let card = install.tool("show", json!({ "links": [link(&first)] })).await;
     let of_card = &card["structuredContent"]["cards"][0]["draft"];
-    assert_eq!((&of_card["revision"], &of_card["ready"]), (&json!(1), &json!(2)));
+    let old = json!({ "name": "first", "state": "open", "revision": 1, "newest": 2, "ready": 2 });
+    assert_eq!(of_card, &old);
     let text = card["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains("draft ana/bonds, revision 1, revision 2 is ready"), "{text}");
+    assert!(
+        text.contains("draft ana/bonds, revision 1 of 2, not the newest, revision 2 is ready"),
+        "{text}"
+    );
     let list = install.tool("list", json!({})).await;
     let text = list["content"][0]["text"].as_str().unwrap();
     assert!(text.contains(&format!("(ana/bonds) revision 2 @{second}")), "{text}");
@@ -2574,15 +2594,30 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
     let (_, props) = install.page(DRAFT).await;
     assert_eq!((&props["state"], &props["newest"]["number"]), (&json!("closed"), &json!(3)));
-    install.commit("ana/bonds", "fourth").await;
+    let fourth = install.commit("ana/bonds", "fourth").await;
     let (_, props) = install.page(DRAFT).await;
     assert_eq!((&props["state"], &props["newest"]["number"]), (&json!("open"), &json!(4)));
+
+    // No build starts for the newest revision of a closed draft, or for an older revision.
+    let not_ready = "the video is not ready: ask your agent to look at its draft";
+    assert_eq!(refusal(&fourth).await, turn);
+    let close = json!({ "address": "finance", "branch": "ana/bonds", "commit": fourth });
+    assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(
+        (refusal(&fourth).await, card_of(&fourth).await.1),
+        (json!(not_ready), json!("error"))
+    );
+    install.commit("ana/bonds", "fifth").await;
+    assert_eq!(
+        (refusal(&fourth).await, card_of(&fourth).await.1),
+        (json!(not_ready), json!("error"))
+    );
 
     // Code mode adds the commit.
     let on = json!({ "codeMode": true, "back": "/" });
     install.act("code-mode", on).await;
     let (_, props) = install.page(DRAFT).await;
-    assert_eq!(props["older"][2]["commit"], first);
+    assert_eq!(props["older"][3]["commit"], first);
 }
 
 /// The author of a commit is a text that nobody checks: no page shows it.

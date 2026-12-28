@@ -1464,6 +1464,8 @@ data! {
         pub state: DraftState,
         /// The number of the revision of the video.
         pub revision: i64,
+        /// The number of the newest revision of the draft.
+        pub newest: i64,
         /// The number of the newest revision after it whose videos are ready, or null.
         pub ready: Option<i64>,
     }
