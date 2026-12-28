@@ -26,13 +26,13 @@ export default AulaChapter({
   ambientMotion: "off",
   timeline: () => [
     paragraph(),
-    say\`A square appears.\`,
+    say\`Look.\`,
     show\`a square\`\`25%\`((s) => {
       s.addFixedInFrameMobjects(m.Rectangle({ width: 2, height: 1 }).setFill(m.PURE_RED, { opacity: 1 }).shift([-5, 2]));
       s.play(m.FadeIn(m.Square({ sideLength: 1.5 })));
     }),
     embed\`a test pattern with a tone\`(demo),
-    say\`A tone plays.\`,
+    say\`Go.\`,
     embed\`a green picture while a tone plays\`(tone, { image: tonePng }),
   ],
 });
@@ -58,6 +58,14 @@ export default AulaChapter({
   ],
 });
 `;
+
+/** Writes the clips of the fixture in `folder`, each with only its first 0.4 s: the videos of the tests are short. */
+async function shortClips(folder: string): Promise<void> {
+  const fixture = path.join(ROOT, "fixtures/embed-clip");
+  await fs.cp(fixture, folder, { recursive: true });
+  for (const clip of ["clips/demo.mp4", "samples/tone.wav"])
+    outputOf("ffmpeg", ["-v", "error", "-y", "-i", path.join(fixture, clip), "-t", "0.4", path.join(folder, clip)]);
+}
 
 /** The samples of the sound of `file`, from -1 to 1. */
 function soundOf(file: string): Float32Array {
@@ -118,6 +126,9 @@ async function building() {
   const out = at("out");
   const env = { AULA_CACHE: await newCache(at("cache")) };
   const cwd = await projectIn(at("project"), "short");
+  // A title of one word: an export draws and encodes each frame of the title card.
+  const json = path.join(cwd, "aula.json");
+  await fs.writeFile(json, (await fs.readFile(json, "utf8")).replace("One Frame Streak", "Clip"));
   const exportWith = (variables: Readonly<Record<string, string>>, ...options: string[]) =>
     aula(["export", at("exported/a.mp4"), "--video", SHORT, ...options], {
       cwd,
@@ -168,7 +179,7 @@ test.each(["track", "picture"])(
   { tags: ["program"], timeout: 30_000 },
   async (captions) => {
     await using made = await building();
-    await fs.cp(path.join(ROOT, "fixtures/embed-clip"), made.at("project/clips"), { recursive: true });
+    await shortClips(made.at("project/clips"));
     await fs.writeFile(made.at("project/a-cup-shrinks.ts"), CLIPS);
     await made.save("--prebuilt");
     const options = ["--resolution", "720", "--fps", "30", "--captions", captions];
@@ -264,14 +275,9 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using made = await building();
-    await fs.cp(path.join(ROOT, "fixtures/embed-clip"), made.at("project/clips"), { recursive: true });
+    await shortClips(made.at("project/clips"));
     await fs.writeFile(made.at("project/a-cup-shrinks.ts"), SHORT_CLIP);
     const clip = made.at("project/clips/clips/demo.mp4");
-    // A title of one word, and a clip of 0.4 s.
-    const json = made.at("project/aula.json");
-    await fs.writeFile(json, (await fs.readFile(json, "utf8")).replace("One Frame Streak", "Clip"));
-    outputOf("ffmpeg", ["-v", "error", "-i", clip, "-t", "0.4", made.at("short.mp4")]);
-    await fs.copyFile(made.at("short.mp4"), clip);
     outputOf("ffmpeg", ["-v", "error", "-i", clip, "-vf", "negate", "-c:a", "copy", made.at("other.mp4")]);
     // An ffmpeg that writes down its arguments, with the next one on the PATH.
     const script = `#!/bin/sh\necho "$*" >> "${made.at("calls")}"\nPATH="\${PATH#*:}" exec ffmpeg "$@"\n`;

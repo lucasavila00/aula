@@ -215,16 +215,16 @@ test(
       ["the font", change("font")],
       ["the theme of a video", () => void (anyVideo().theme += 1)],
       ["a sentence", () => void (anyChapter().sentence = "All of the shapes fade in now.")],
-      [
-        "the music",
-        () => {
-          for (const video of project.videos) video.music = false;
-        },
-      ],
       ["a title", () => void (anyVideo().title = "Another title")],
       ["a new video", () => void project.videos.splice(random(3), 0, newVideo("d"))],
       ["a new chapter", () => void anyVideo().chapters.push(newChapter("last"))],
       ["the order of the videos", () => void (project.videos = project.videos.toReversed())],
+    ];
+    const noMusic: (typeof edits)[number] = [
+      "the music",
+      () => {
+        for (const video of project.videos) video.music = false;
+      },
     ];
 
     await using temp = await temporary();
@@ -243,9 +243,12 @@ test(
       });
     };
     const made = KEPT.map(() => new Set<string>());
-    // The second build comes after no edit. Each other one comes after some of the edits, in a random order.
+    // The second build comes after no edit. Each other one comes after some of the edits, in a random order. The music goes
+    // away in the last round: until then, each edit is in a project with music.
     const rounds: (typeof edits)[] = [[], []];
     while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
+    const last = rounds.at(-1) ?? [];
+    last.splice(random(last.length + 1), 0, noMusic);
     const done: string[] = [];
     let fresh: Ran | null | undefined;
     for (const round of rounds) {
