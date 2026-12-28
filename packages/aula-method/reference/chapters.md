@@ -67,6 +67,7 @@ embed`a bell rings over a picture of the bell`(bell, { image: bellPicture }),
 - The file is an [import](./api.md#files). The hover of `embed` gives the formats.
 - Put the `embed` below a `say` that ends a sentence. That `say` has no `show`. A `say` has a maximum of one `embed`.
 - The narration stops for the clip and 0.25 s. No move runs during a clip.
+- A clip with a picture takes the place of the world. The notice and each object in screen space, such as a logo, stay over it. A sound with no picture changes nothing on the screen.
 
 ## Ambient motion
 

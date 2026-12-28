@@ -13,11 +13,14 @@ export default AulaChapter({
   ambientMotion: "breathe",
   timeline: () => {
     const square = m.Square({ sideLength: 1.5 }).setFill(m.YELLOW, { opacity: 0.5 });
+    // A clip takes the place of the square, and goes below this logo.
+    const logo = m.Rectangle({ width: 1.6, height: 0.6 }).setFill(m.PURE_RED, { opacity: 1 }).shift([-5, 2.6]);
 
     return [
       paragraph(),
       say`Here is a yellow square.`,
       show`a yellow square fades in at the centre``25%`((s) => {
+        s.addFixedInFrameMobjects(logo);
         s.play(m.FadeIn(square));
       }),
 

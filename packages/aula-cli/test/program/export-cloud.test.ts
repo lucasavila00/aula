@@ -13,7 +13,7 @@ import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from
 
 const newCache = await cachesWith("en");
 
-/** A chapter that plays a video, and a sound with a picture. */
+/** A chapter that plays a video, and a sound with a picture, below a red logo. */
 const CLIPS = `import { AulaChapter, embed, m, paragraph, say, show } from "@beff/aula";
 import demo from "./clips/clips/demo.mp4";
 import tonePng from "./clips/samples/tone.png";
@@ -27,13 +27,19 @@ export default AulaChapter({
   timeline: () => [
     paragraph(),
     say\`A square appears.\`,
-    show\`a square\`\`25%\`((s) => s.play(m.FadeIn(m.Square({ sideLength: 1.5 })))),
+    show\`a square\`\`25%\`((s) => {
+      s.addFixedInFrameMobjects(m.Rectangle({ width: 2, height: 1 }).setFill(m.PURE_RED, { opacity: 1 }).shift([-5, 2]));
+      s.play(m.FadeIn(m.Square({ sideLength: 1.5 })));
+    }),
     embed\`a test pattern with a tone\`(demo),
     say\`A tone plays.\`,
     embed\`a green picture while a tone plays\`(tone, { image: tonePng }),
   ],
 });
 `;
+
+/** A frame of `CLIPS` (`layersOf`) with the green picture. */
+const GREEN = "200 010 000";
 
 /** A short chapter that plays a video. */
 const SHORT_CLIP = `import { AulaChapter, embed, m, paragraph, say, show } from "@beff/aula";
@@ -70,6 +76,27 @@ const distance = (one: Float32Array, other: Float32Array): number =>
 /** The SHA-256 of the frames of `file`, with the time of each one. */
 const framesOf = (file: string): string =>
   outputOf("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-f", "framehash", "-"]);
+
+/** The colours of the logo of `CLIPS`, of the middle of the picture and of the notice band in each frame of `file`: each
+ * channel is 0 (dark), 1 or 2 (bright). */
+function layersOf(file: string): string[] {
+  const args = ["-v", "error", "-i", file, "-vf", "scale=128:72:flags=neighbor,format=rgb24", "-f", "rawvideo", "-"];
+  const { stdout } = spawnSync("ffmpeg", args, { maxBuffer: 1 << 28 });
+  const size = 128 * 72 * 3;
+  const places = [
+    [19, 18],
+    [64, 36],
+    [64, 71],
+  ] as const;
+  return Array.from({ length: stdout.length / size }, (_, k) =>
+    places
+      .map(([x, y]) => {
+        const at = k * size + (y * 128 + x) * 3;
+        return [...stdout.subarray(at, at + 3)].map((channel) => Math.min(2, Math.floor(channel / 85))).join("");
+      })
+      .join(" "),
+  );
+}
 
 /** The captions of the subtitle track of `file`, with their times: none with no track. */
 const captionsOf = (file: string): string =>
@@ -152,6 +179,12 @@ test.each(["track", "picture"])(
     await fs.writeFile(made.at("saved.mp4"), done.files.get("a.mp4") ?? "");
     const [one, other] = [made.at("exported.mp4"), made.at("saved.mp4")];
     expect(framesOf(other)).toBe(framesOf(one));
+    // The green picture of the sound takes the place of the square, below the logo and above the notice band.
+    const layers = layersOf(one);
+    expect(layers).toContain(GREEN);
+    // From its first frame, the logo is in each one.
+    const first = layers.findIndex((colors) => colors.startsWith("200"));
+    expect(layers.slice(first).filter((colors) => !/^200 \d+ 000$/.test(colors))).toEqual([]);
     // The saved sound is Opus, which is not lossless.
     const [sound, saved] = [soundOf(one), soundOf(other)];
     expect(saved.length).toBe(sound.length);

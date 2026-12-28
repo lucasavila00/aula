@@ -8,6 +8,7 @@
 //! | Op | Words after the op |
 //! | --- | --- |
 //! | [`op::CLEAR`] | the colour of the frame: red, green, blue |
+//! | [`op::EMPTY`] | none: the frame starts transparent, because a clip shows behind it |
 //! | [`op::FILL`] | the path (see below), the transform `a b c d e f`, red, green, blue, opacity |
 //! | [`op::STROKE`] | the path, the transform, red, green, blue, opacity, the width, `cap + (join << 8)` |
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
@@ -25,7 +26,8 @@
 //! light mixes the colour over the picture: `strength × (1 − mask)` of it.
 //!
 //! The order is that of ADR 71: the world, the focus, the light, the zoomed display, the fade at the
-//! end of the chapter, then the things in screen space, which no effect changes.
+//! end of the chapter, then the things in screen space, which no effect changes. A frame over a
+//! clip has only the things in screen space ([`Behind`]).
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
 //! [`crate::binary`]). An id that is not 0 is outline `id - 1` of the scene: it is in the words

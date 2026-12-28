@@ -13,9 +13,10 @@ The exports, in the order of use:
   `load`, or the file of a picture for `texture`.
 - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
-- `frame(handle, seconds, ambient_seconds) -> words`: samples the picture at exactly `seconds` of the
+- `frame(handle, seconds, ambient_seconds, clip) -> words`: samples the picture at exactly `seconds` of the
   chapter, with the ambient motion at its second `ambient_seconds`. The caller chooses the time: a player gives the
-  time of each refresh of its screen. A time after the end is the end. Its commands are `words` `u32` at
+  time of each refresh of its screen. A time after the end is the end. With `clip` = 1 the picture of a clip
+  shows behind the frame: the frame starts transparent and has only screen space. Its commands are `words` `u32` at
   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
   `geometry_ptr(handle)`.
 - `slide(handle, text, text_seconds, seconds, ambient_seconds) -> words`: samples `handle` at `seconds`,

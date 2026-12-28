@@ -769,7 +769,7 @@ export class Page implements View {
   }
 
   /** Puts the picture of `clip` below the canvas, in place of the one that is there; null for none. */
-  private putBelow(clip: ShownClip | null): void {
+  private putBelow(clip: ShownClip | null | undefined): void {
     if (this.below === clip) return;
     if (this.below != null) this.below.element.hidden = true;
     if (clip != null) clip.element.hidden = false;
