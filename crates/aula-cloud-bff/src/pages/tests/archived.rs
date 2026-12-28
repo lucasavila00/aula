@@ -105,9 +105,9 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     let mut paths = finance.closed();
     // The other project is not archived, and these pages are of no project.
     paths.retain(|path| path.contains("finance"));
-    // The log of a build is no page.
-    let build = format!("/acme/projects/finance/builds/{}/1", finance.main);
-    paths.extend([format!("{build}/log"), format!("{build}/log.txt")]);
+    // The log of a run is no page.
+    let run = format!("/acme/projects/finance/runs/{}", finance.run);
+    paths.extend([format!("{run}/log"), format!("{run}/log.txt")]);
     let mut before = Vec::new();
     for path in &paths {
         before.push(install.sees("ana", path).await.status);
@@ -170,11 +170,11 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     let (_, props) = install.page(video).await;
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
     assert_eq!(props["takes"], json!(null));
-    let (_, props) = install.page("/acme/projects/finance/builds").await;
-    assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
+    let (_, props) = install.page("/acme/projects/finance/runs").await;
+    assert_eq!(props["runs"]["items"].as_array().unwrap().len(), 2);
     let (_, props) =
         install.page(&format!("/acme/projects/finance/commit/{}", finance.draft)).await;
-    assert_eq!(props["retryRun"], json!(null));
+    assert_eq!(props["commit"]["build"]["retryable"], json!(false));
     assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);
     let (_, activity) = install.page("/acme/activity").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
@@ -197,16 +197,16 @@ async fn the_queue_has_no_name_of_an_archived_project() {
         .sql("UPDATE runs SET state = 'queued', queued_at = created_at, ended_at = NULL, report = NULL WHERE id = (SELECT MIN(id) FROM runs);
              UPDATE builds SET site = NULL WHERE task = (SELECT task FROM runs WHERE state = 'queued')")
         .await;
-    let (_, mut props) = install.page_of("bruno", "/acme/builds").await;
-    let row = props["queue"]["builds"][0].take();
+    let (_, mut props) = install.page_of("bruno", "/acme/runs").await;
+    let row = props["queue"]["runs"][0].take();
     assert!(row["milliseconds"].is_i64(), "{row}");
     let hidden = json!({
         "kind": "hidden", "state": "queued", "place": 1, "milliseconds": row["milliseconds"],
     });
     assert_eq!(row, hidden);
     install.show_archived(true).await;
-    let (_, props) = install.page("/acme/builds").await;
-    assert_eq!(props["queue"]["builds"][0]["build"]["address"], "finance");
+    let (_, props) = install.page("/acme/runs").await;
+    assert_eq!(props["queue"]["runs"][0]["run"]["address"], "finance");
 }
 
 /// The keys of the files of a video stop with the right to read the project, not at their end.
@@ -394,12 +394,12 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "issues/closed",
         "issues/show",
         "commits/show",
-        "build/warnings",
+        "run/warnings",
         // The two work on a run of an archived project, which has a place in the queue.
         "run/stop",
         "run/move-to-top",
         "downloads/show",
-        "builds/show",
+        "runs/show",
         "activity/show",
         "people/show",
         "narration-urls/show",

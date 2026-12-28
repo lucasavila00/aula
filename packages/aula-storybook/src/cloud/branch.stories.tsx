@@ -1,7 +1,7 @@
 // The page of a draft in the aula-cloud web app. RealPublished is the page of a draft of the live
 // install (real.ts); DerivedPassed is the same draft before Publish (8 commits). The other stories (fixtures.ts, with code mode on) are the states that the
 // live install does not have: no video, long names, a refused Publish, and each case of the
-// changes section. The stories of builds.ts have the states of the build. The page opens on the Changes tab; most stories click the Videos tab. The Design
+// changes section. The stories of runs.ts have the states of the build. The page opens on the Changes tab; most stories click the Videos tab. The Design
 // stories are the frames of the design of #2410. The stories of the comments and of the issues have the draft of the happy
 // path: five comments on the draft, and two issues on the published video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -26,7 +26,7 @@ import {
   draftRunningPlain,
   draftStopped,
   draftTooLong,
-} from "./builds.ts";
+} from "./runs.ts";
 import {
   branchClosed,
   branchEmptyWriter,
@@ -163,7 +163,7 @@ export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
 export const DesignExpanded: Story = { args: designSeveral, play: openVideo(1) };
 export const DesignCodeMode: Story = { args: designCodeMode, play: openVideo(0) };
-// The states of the build of the head commit (builds.ts): in code mode, then the two that a person meets without it.
+// The states of the build of the head commit (runs.ts): in code mode, then the two that a person meets without it.
 export const ManyWarnings: Story = { args: draftManyWarnings };
 export const FailedInCheck: Story = { args: draftFailedInCheck };
 /** The build before the one that failed has videos. */
@@ -180,9 +180,9 @@ export const RunningInNarration: Story = { args: draftInNarration };
 export const Retried: Story = { args: draftRetried };
 export const NotBuilt: Story = { args: draftNotBuilt };
 export const RunningCommits: Story = { args: draftInNarration, play: showTab(/^Commits/) };
-export const RunningBuilds: Story = { args: draftInNarration, play: showTab(/^Builds$/) };
-export const RetriedBuilds: Story = { args: draftRetried, play: showTab(/^Builds$/) };
-export const NoBuilds: Story = { args: draftNotBuilt, play: showTab(/^Builds$/) };
-export const LongNamesBuilds: Story = { args: branchLongNames, play: showTab(/^Builds$/) };
+export const DraftRuns: Story = { args: draftInNarration, play: showTab(/^Runs$/) };
+export const RetriedRuns: Story = { args: draftRetried, play: showTab(/^Runs$/) };
+export const NoRuns: Story = { args: draftNotBuilt, play: showTab(/^Runs$/) };
+export const LongNamesRuns: Story = { args: branchLongNames, play: showTab(/^Runs$/) };
 export const PlainFailed: Story = { args: draftFailedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };

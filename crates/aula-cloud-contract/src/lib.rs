@@ -326,9 +326,9 @@ pub struct ShowCommits {
     pub cursor: Option<String>,
 }
 
-/// Shows another page of a list of builds. It changes nothing on the server.
+/// Shows another page of a list of runs. It changes nothing on the server.
 #[derive(Deserialize, TS)]
-pub struct ShowBuilds {
+pub struct ShowRuns {
     /// The project of the list. `null`: the list of all the projects.
     pub address: Option<String>,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
@@ -345,12 +345,12 @@ pub struct ShowDownloads {
     pub cursor: Option<String>,
 }
 
-/// Shows another page of the warnings of a build. It changes nothing on the server.
+/// Shows another page of the warnings of a run. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowWarnings {
     pub address: String,
-    pub commit: String,
-    pub n: i64,
+    /// The number of the run.
+    pub run: i64,
     /// The place of the group in `groups` of [`ShownWarnings`].
     pub group: usize,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
@@ -411,13 +411,11 @@ pub struct RunAction {
     pub back: String,
 }
 
-/// Starts a new run of the build or the download of a run.
+/// Starts a new run of the build or of the download of a run, and shows the page of the new run.
 #[derive(Deserialize, TS)]
-pub struct RunAgain {
-    /// The number of the run.
+pub struct Retry {
+    /// The number of the run. It does not change.
     pub run: i64,
-    /// The page to show while the new run runs. `null`: the page of the new run.
-    pub back: Option<String>,
 }
 
 /// Turns code mode on or off.
@@ -454,12 +452,12 @@ components! {
     "Branch": BranchProps => code_once,
     "Commits": CommitsProps,
     "Commit": CommitProps => code_once,
-    "Builds": BuildsProps,
-    "ProjectBuilds": ProjectBuildsProps,
+    "Runs": RunsProps,
+    "ProjectRuns": ProjectRunsProps,
     "Activity": ActivityProps,
     "People": PeopleProps,
     "NarrationUrls": NarrationUrlsProps,
-    "Build": BuildProps,
+    "Run": RunProps,
     "Issues": IssuesProps,
     "History": HistoryProps,
     "Downloads": DownloadsProps,
@@ -558,13 +556,13 @@ pub struct CodePath {
     pub path: String,
 }
 
-/// The path of the page of a build.
+/// The path of the page of a run.
 #[derive(Deserialize, Serialize, TS)]
-pub struct BuildPath {
+pub struct RunPath {
     pub org: String,
     pub address: String,
-    pub commit: String,
-    pub n: i64,
+    /// The number of the run.
+    pub run: i64,
 }
 
 /// A video of the build of a commit.
@@ -780,9 +778,8 @@ data! {
         /// The number of the run of the build.
         pub run: i64,
         pub commit: String,
-        pub n: i64,
         pub state: RunState,
-        /// As in `BuildRow`.
+        /// As in `RunRow`.
         pub place: Option<i64>,
         /// The number of the warnings of the build.
         pub warning_count: i64,
@@ -839,7 +836,7 @@ data! {
     /// `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
     pub enum RunState { Queued, Running, Passed, Failed, Refused, Stopped }
-    /// A line of the log of a build.
+    /// A line of the log of a run.
     pub struct LogLine {
         /// Its time, in milliseconds since 1970-01-01 UTC.
         pub at: i64,
@@ -856,14 +853,12 @@ data! {
         Error,
         Warning,
     }
-    /// The answer of `BUILD_LOG`, with `?after=<next>`: the lines after those that the page has.
-    pub struct BuildLog {
-        /// The name of each step of a build that passes, in order.
-        pub steps: Vec<String>,
+    /// The answer of `RUN_LOG`, with `?after=<next>`: the lines after those that the page has.
+    pub struct RunLog {
         pub lines: Vec<LogLine>,
         /// The number of the last line. The page sends it back as it got it.
         pub next: i64,
-        /// The time of the end of the build, or of this answer while it runs. In milliseconds, as `at`.
+        /// The time of the end of the run, or of this answer while it runs. In milliseconds, as `at`.
         pub until: i64,
     }
     /// An MP4 file that a person asked for, or their agent.
@@ -898,15 +893,11 @@ data! {
         pub time: String,
         pub state: DownloadState,
     }
-    /// The state of an MP4 file.
+    /// The state of a download: that of its newest run, or that of its file when the run passed.
     #[serde(tag = "kind", rename_all_fields = "camelCase")]
     pub enum DownloadState {
-        /// `place`: 1 for the next one that starts.
-        Waits { place: i64 },
-        /// `percent` of the work is done. Null: the work did not start to draw.
-        Runs { percent: Option<i64> },
-        /// `error` is why, in one line.
-        Failed { error: String },
+        /// The run did not pass. `place` and `percent` are those of `RunRow`.
+        Run { state: RunState, place: Option<i64>, percent: Option<i64> },
         /// `size` is for a person: `84 MB`. The file is at `href` until the time `until` (ISO 8601).
         Ready { size: String, until: String, href: String },
         /// The file is not there any more.
@@ -915,85 +906,80 @@ data! {
     /// Where the captions of an MP4 file are: in a track that the viewer turns on and off, in the picture, or not in the file.
     #[derive(Copy, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
     pub enum Captions { Track, Picture, Off }
-    /// A build row of the lists.
-    pub struct BuildRow {
+    /// What a run makes.
+    #[derive(Copy, PartialEq)]
+    pub enum TaskKind { Build, Download }
+    /// A run in a list.
+    pub struct RunRow {
         /// The address of the organization.
         pub org: String,
-        /// The number of its run.
+        /// The number of the run.
         pub run: i64,
         /// The main address of the project.
         pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
+        /// What it makes.
+        pub kind: TaskKind,
+        /// The number of its build or of its download.
+        pub id: i64,
+        /// What a person reads of it: the first line of the message of the commit, or
+        /// `Bond prices, v12, George, 1080p, 60 fps`.
+        pub detail: String,
+        /// The page of the commit of its build, or the tab Downloads with its download.
+        pub href: String,
+        /// The branch of its commit.
         pub branch: String,
-        pub commit: String,
-        pub n: i64,
         pub state: RunState,
-        /// The place in the queue of a build that waits: 1 for the next one that starts. Null: it does not wait.
+        /// The place in the queue of a run that waits: 1 for the next one that starts. Null: it does not wait.
         pub place: Option<i64>,
+        /// How much of the work is done, for a run that runs. Null: the run does not say it.
+        pub percent: Option<i64>,
+        /// The step that runs, or the last one.
         pub step: Option<String>,
+        /// Why it did not pass, in one line.
         pub error: Option<String>,
-        /// The number of the warnings of its check.
+        /// The number of its warnings.
         pub warning_count: i64,
-        /// The email of the person who pushed, retried or published.
+        /// The email of the person who asked for it.
         pub person: String,
         pub platform: Platform,
         /// How long it ran, or runs or waits until now, in milliseconds. Null: it ended and did not run.
         pub milliseconds: Option<i64>,
         pub created_at: String,
         pub ended_at: Option<String>,
-        pub time: String,
-        /// The number of the version of main that this build is, or null.
-        pub version: Option<i64>,
     }
-    /// A row of a list of builds: a commit with its newest build. The number of its builds is `n`.
-    pub struct ListedBuild {
-        #[serde(flatten)]
-        pub build: BuildRow,
-        /// The first line of the message of the commit.
-        pub subject: String,
-    }
-    /// The builds of all the projects that are not ended.
-    pub struct BuildQueue {
+    /// The runs that are not ended.
+    pub struct RunQueue {
         /// How many runs can run at the same time.
         pub places: u32,
-        /// How many places are in use: by the runs of the builds and of the downloads.
+        /// How many places are in use, by the runs of all the projects.
         pub in_use: usize,
         /// Those that run, then those that wait, in the order in which they start.
-        pub builds: Vec<QueuedBuild>,
+        pub runs: Vec<QueuedRun>,
     }
-    /// A build of the queue.
+    /// A run of the queue.
     #[serde(tag = "kind")]
-    pub enum QueuedBuild {
-        /// A build of a project that the person can read.
-        Shown { build: Box<ListedBuild> },
-        /// The person cannot see the project of the build.
+    pub enum QueuedRun {
+        Shown { run: Box<RunRow> },
+        /// The person cannot see the project of the run.
         Hidden { state: RunState, place: Option<i64>, milliseconds: Option<i64> },
     }
-    /// One build: its row and its result.
-    pub struct BuildDetail {
+    /// One run.
+    pub struct RunDetail {
         #[serde(flatten)]
-        pub build: BuildRow,
-        /// Why it has no videos: the errors of its check, or one error with the text of the step `step`. Empty while it
-        /// is not ended, and when it passed.
+        pub row: RunRow,
+        /// The errors that it found, or one error with the text of the step `step`. Empty while it is not ended, and when it
+        /// passed.
         pub errors: Vec<Finding>,
         /// The email of the person who stopped it. Null: no person did.
         pub stopped_by: Option<String>,
-        pub videos: Vec<Video>,
-        /// The link of its [`BuildLog`]: `BUILD_LOG`.
+        /// The link of its [`RunLog`]: `RUN_LOG`.
         pub log: String,
-        /// The link of the whole log as plain text: `RAW_BUILD_LOG`.
+        /// The link of the whole log as plain text: `RAW_RUN_LOG`.
         pub raw_log: String,
     }
-    /// The newest build of a draft, for the page of an older one.
-    pub struct NewestBuild {
-        pub commit: String,
-        pub n: i64,
-        pub state: RunState,
-        /// The first line of the message of the commit.
-        pub subject: String,
-    }
-    /// The warnings of a build on its page.
+    /// The warnings of a run on its page.
     pub struct ShownWarnings {
         /// The number of the warnings for each video and rule, most first. Empty when the build has only a few: then
         /// `page` has all of them.
@@ -1159,7 +1145,7 @@ data! {
         /// Null when the commit has no build.
         pub check: Option<Check>,
     }
-    /// One commit, the link of its first video when its build passed, and its builds, newest first.
+    /// One commit, the link of its first video when its build passed, and its build.
     pub struct CommitDetail {
         #[serde(flatten)]
         pub commit: CommitRow,
@@ -1167,14 +1153,21 @@ data! {
         pub parent: Option<String>,
         /// The link of its first video. Null: it has no build that passed.
         pub video: Option<String>,
-        pub builds: Vec<CommitBuild>,
+        /// Null when the commit has no build.
+        pub build: Option<CommitBuild>,
     }
-    /// A build on the page of its commit. Its row has the first error.
+    /// The build of a commit, on the page of the commit.
     pub struct CommitBuild {
-        #[serde(flatten)]
-        pub build: BuildRow,
-        /// The errors that [`BuildDetail`] has.
-        pub errors: Vec<Finding>,
+        /// The number of the build.
+        pub id: i64,
+        /// Its runs, newest first.
+        pub runs: Vec<RunRow>,
+        /// Whether a person can retry it.
+        pub retryable: bool,
+        /// How many sentences the speech server spoke for its runs. Another build, or a narration URL, paid for the others.
+        pub new_sentences: i64,
+        /// The number of the characters of these sentences.
+        pub new_characters: i64,
     }
     /// A commit of a draft: its id and the first line of its message.
     #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -1235,7 +1228,6 @@ data! {
     /// not pass.
     pub struct TabVideos {
         pub commit: String,
-        pub n: i64,
         pub time: String,
         pub videos: Vec<TabVideo>,
     }
@@ -1565,10 +1557,10 @@ data! {
         pub version: Option<i64>,
         /// Null when the commit has no build.
         pub check: Option<Check>,
-        /// The errors of the build of `check`, as `errors` of [`BuildDetail`].
+        /// The errors of the build of `check`, as `errors` of [`RunDetail`].
         pub errors: Vec<Finding>,
-        /// All the builds of `commits`, retries included, newest first.
-        pub builds: Vec<ListedBuild>,
+        /// The runs of the builds of `commits`, newest first.
+        pub runs: Vec<RunRow>,
         /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
         /// The number of all the commits that Publish squashes or squashed.
@@ -1632,9 +1624,6 @@ data! {
         pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
-        /// The newest run of the build of the commit, when Retry works for the build. Null: the
-        /// page shows no Retry.
-        pub retry_run: Option<i64>,
     }
     /// The History tab: the versions of main, newest first.
     pub struct HistoryProps {
@@ -1678,8 +1667,8 @@ data! {
         pub commits: Vec<CommitRow>,
         /// The number of all the commits that the version squashed.
         pub commit_count: usize,
-        /// All the builds of the commit of the version, retries included, newest first.
-        pub builds: Vec<ListedBuild>,
+        /// The runs of the build of the version, newest first.
+        pub runs: Vec<RunRow>,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
         /// Null until the build passes.
@@ -1753,22 +1742,25 @@ data! {
         Folder,
         Missing,
     }
-    /// The page of all the builds.
-    pub struct BuildsProps {
+    /// The page of the runs of all the projects.
+    pub struct RunsProps {
         pub bar: TopBarData,
         pub head: PageHead,
         /// The address of the organization.
         pub org: String,
-        pub queue: BuildQueue,
-        /// The builds that ended.
-        pub builds: PageAfter<ListedBuild>,
+        pub queue: RunQueue,
+        /// The runs that ended, newest first.
+        pub runs: PageAfter<RunRow>,
     }
-    /// The page of the builds of one project.
-    pub struct ProjectBuildsProps {
+    /// The page of the runs of one project.
+    pub struct ProjectRunsProps {
         pub bar: TopBarData,
         pub head: PageHead,
         pub project: ProjectHead,
-        pub builds: PageAfter<ListedBuild>,
+        /// Its runs are those of the project.
+        pub queue: RunQueue,
+        /// The runs that ended, newest first.
+        pub runs: PageAfter<RunRow>,
     }
     /// The page of the activity: the actions in all the projects, newest first. For an admin, those of the narration
     /// URLs too.
@@ -1850,30 +1842,17 @@ data! {
         /// The time of its last use: ISO 8601. Null: nobody used it.
         pub used_at: Option<String>,
     }
-    /// The page of one build.
-    pub struct BuildProps {
+    /// The page of one run.
+    pub struct RunProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub build: BuildDetail,
-        /// The warnings of the check: none until the build has a result.
+        pub run: RunDetail,
+        /// Its warnings: none until it ended.
         pub warnings: ShownWarnings,
-        /// The name of the draft of the build, or `main`.
-        pub name: String,
-        /// The first line of the message of the commit.
-        pub subject: String,
-        /// The builds of the commit, newest first. The build of the page is the attempt `build.n` of them.
-        pub attempts: Vec<BuildRow>,
-        /// Null when the build of the page is the newest one of the newest commit of its draft.
-        pub newest: Option<NewestBuild>,
-        /// Null when the build has no videos.
-        pub info: Option<Info>,
-        /// How many sentences the speech server spoke for the build. Another build, or a narration URL, paid for the others.
-        pub new_sentences: i64,
-        /// The number of the characters of these sentences.
-        pub new_characters: i64,
-        /// The newest run of the build of the commit, when Retry works for the build. Null: the
-        /// page shows no Retry.
-        pub retry_run: Option<i64>,
+        /// Its commit: that of its build, or of the video of its download.
+        pub commit: String,
+        /// Whether a person can retry its build or its download. Only the newest run says yes.
+        pub retryable: bool,
     }
     /// The page `/`: the organizations of the person.
     pub struct OrgsProps {

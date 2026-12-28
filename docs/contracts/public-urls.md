@@ -79,8 +79,8 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `<org>/activity`                                                               | The actions in all projects.                                              |
 | `<org>/people`                                                                 | Each person who signed in, and their level.                               |
 | `<org>/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |
-| `<org>/builds`, `P/builds`                                                     | Lists for all projects or one project.                                    |
-| `P/builds/<commit>/<n>`                                 | One build of a commit                                                     |
+| `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
+| `P/runs/<run>`                                          | One run of a build or of a download                                       |
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
 

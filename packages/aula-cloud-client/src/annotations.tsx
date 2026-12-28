@@ -1,4 +1,4 @@
-// The errors and the warnings of a build, in the form of the annotations of GitHub Actions: each one has its place, what is
+// The errors and the warnings of a run, in the form of the annotations of GitHub Actions: each one has its place, what is
 // wrong and how to correct it. Code mode adds its file and its line in the log.
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, Link } from "@cloudflare/kumo";
@@ -7,13 +7,13 @@ import { InertiaLink } from "aula-inertia/react";
 import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { BuildRow, Finding, ShownWarnings } from "./generated/contract.ts";
+import type { RunRow, Finding, ShownWarnings } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
-import { buildPrompt } from "./prompts.ts";
+import { runPrompt } from "./prompts.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -21,17 +21,17 @@ const ROW = "border-t border-kumo-hairline first:border-t-0";
 const ERROR = <StateIcon state="failed" size={16} />;
 const WARNING = <WarningIcon size={16} weight="fill" aria-hidden="true" className="flex-none text-kumo-warning" />;
 
-/** The build that has the annotations. */
-type Of = Pick<BuildRow, "org" | "address" | "commit" | "n" | "step">;
+/** The run that has the annotations. */
+type Of = Pick<RunRow, "org" | "address" | "run" | "step"> & { readonly commit: string };
 
-/** The file of an annotation. It opens in the tab Code, at the commit of the build. */
+/** The file of an annotation. It opens in the tab Code, at the commit of the run. */
 function FileLink({
   capabilities,
-  build: { org, address, commit },
+  run: { org, address, commit },
   finding,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly build: Of;
+  readonly run: Of;
   readonly finding: Finding;
 }) {
   const { file } = finding;
@@ -53,7 +53,7 @@ function FileLink({
 function Annotation({
   capabilities,
   icon,
-  build,
+  run,
   codeMode,
   finding,
   place,
@@ -62,7 +62,7 @@ function Annotation({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly icon: ReactNode;
-  readonly build: Of;
+  readonly run: Of;
   readonly codeMode: boolean;
   readonly finding: Finding;
   readonly place: string | null | undefined;
@@ -80,7 +80,7 @@ function Annotation({
           {(place != null || file) && (
             <p className="m-0 flex flex-wrap items-baseline gap-x-2">
               {place != null && <strong className="font-medium text-kumo-strong">{place}</strong>}
-              {file && <FileLink capabilities={capabilities} build={build} finding={finding} />}
+              {file && <FileLink capabilities={capabilities} run={run} finding={finding} />}
             </p>
           )}
           <div className="max-h-96 overflow-y-auto whitespace-pre-wrap">{message}</div>
@@ -103,23 +103,23 @@ function Annotation({
 /** The warnings. The server gives those of one group, and an open group asks for them. */
 function Warnings({
   capabilities,
-  build,
+  run,
   codeMode,
   warnings: { groups, group, page },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly build: Of;
+  readonly run: Of;
   readonly codeMode: boolean;
   readonly warnings: ShownWarnings;
 }) {
   /** Whether the group `group` is open. The other groups are closed. */
   const [open, setOpen] = useState(false);
-  const { org, address, commit, n } = build;
+  const { org, address } = run;
   const show = (next: number, cursor: string | null | undefined): void => {
     void capabilities.inertia.post(
-      "/{org}/actions/build/warnings",
+      "/{org}/actions/run/warnings",
       { org },
-      { address, commit, n, group: next, cursor },
+      { address, run: run.run, group: next, cursor },
       { only: ["warnings"], preserveScroll: true, preserveState: true, onSuccess: () => setOpen(true) },
     );
   };
@@ -130,7 +130,7 @@ function Warnings({
           key={page.start + at}
           capabilities={capabilities}
           icon={WARNING}
-          build={build}
+          run={run}
           codeMode={codeMode}
           finding={finding}
           // A group has its name above.
@@ -145,7 +145,7 @@ function Warnings({
       {groups.map(({ video, rule, count }, at) => {
         const isOpen = open && at === group;
         return (
-          // The warnings of a build do not change.
+          // The warnings of a run do not change.
           <li key={at} className={ROW}>
             <Collapsible.Root
               open={isOpen}
@@ -185,29 +185,29 @@ function Warnings({
   );
 }
 
-/** The rows of the errors of a build. */
+/** The rows of the errors of a run. */
 function ErrorRows({
   capabilities,
-  build,
+  run,
   codeMode,
   errors,
   lines,
   onLine,
-}: Pick<Parameters<typeof Annotations>[0], "build" | "codeMode" | "errors" | "lines" | "onLine"> & {
+}: Pick<Parameters<typeof Annotations>[0], "run" | "codeMode" | "errors" | "lines" | "onLine"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
   return (
     <ul className={ROWS}>
       {errors.map((finding, at) => (
         <Annotation
-          // The errors of a build do not change.
+          // The errors of a run do not change.
           key={at}
           capabilities={capabilities}
           icon={ERROR}
-          build={build}
+          run={run}
           codeMode={codeMode}
           finding={finding}
-          place={findingPlace(finding) ?? (codeMode && finding.file != null ? null : build.step)}
+          place={findingPlace(finding) ?? (codeMode && finding.file != null ? null : run.step)}
           line={lines?.[at]}
           onLine={onLine}
         />
@@ -219,28 +219,26 @@ function ErrorRows({
 /** The most errors of a build on the page of its draft. */
 const MOST_ERRORS = 3;
 
-/** The part with the first errors of the newest build of a draft, in code mode. The page of the build has all of them. */
+/** The part with the first errors of the newest build of a draft, in code mode. The page of the run has all of them. */
 export function DraftErrors({
   capabilities,
-  build,
+  run,
   archived,
   errors,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   /** Nobody changes an archived project: it has no **Ask agent**. */
   readonly archived: boolean;
-  readonly build: Of & Pick<BuildRow, "run" | "branch">;
+  readonly run: Of;
   readonly errors: readonly Finding[];
 }) {
-  const { org, address, commit, n } = build;
+  const { org, address } = run;
   return (
     <RowsPart
       title="Errors"
-      action={
-        archived ? null : <AskAgent capabilities={capabilities} prompt={buildPrompt(build, errors)} place="card" />
-      }
+      action={archived ? null : <AskAgent capabilities={capabilities} prompt={runPrompt(run, errors)} place="card" />}
     >
-      <ErrorRows capabilities={capabilities} build={build} codeMode={true} errors={errors.slice(0, MOST_ERRORS)} />
+      <ErrorRows capabilities={capabilities} run={run} codeMode={true} errors={errors.slice(0, MOST_ERRORS)} />
       {errors.length > MOST_ERRORS && (
         <p className="m-0 border-t border-kumo-hairline px-4 py-3">
           <Link
@@ -248,12 +246,12 @@ export function DraftErrors({
             render={
               <InertiaLink
                 capabilities={capabilities}
-                to="/{org}/projects/{address}/builds/{commit}/{n}"
-                params={{ org, address, commit, n }}
+                to="/{org}/projects/{address}/runs/{run}"
+                params={{ org, address, run: run.run }}
               />
             }
           >
-            All {String(errors.length)} errors in the build
+            All {String(errors.length)} errors in the run
           </Link>
         </p>
       )}
@@ -264,7 +262,7 @@ export function DraftErrors({
 /** The part with the errors, then the warnings. With none of them, it is not on the page. */
 export function Annotations({
   capabilities,
-  build,
+  run,
   codeMode,
   errors,
   warnings,
@@ -272,7 +270,7 @@ export function Annotations({
   onLine,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly build: Of;
+  readonly run: Of;
   readonly codeMode: boolean;
   readonly errors: readonly Finding[];
   readonly warnings: ShownWarnings;
@@ -293,7 +291,7 @@ export function Annotations({
       {errors.length > 0 && (
         <ErrorRows
           capabilities={capabilities}
-          build={build}
+          run={run}
           codeMode={codeMode}
           errors={errors}
           lines={lines}
@@ -302,7 +300,7 @@ export function Annotations({
       )}
       {count > 0 && (
         <div className={ROW}>
-          <Warnings capabilities={capabilities} build={build} codeMode={codeMode} warnings={warnings} />
+          <Warnings capabilities={capabilities} run={run} codeMode={codeMode} warnings={warnings} />
         </div>
       )}
     </RowsPart>

@@ -39,8 +39,6 @@ pub struct Build {
     pub subject: String,
     /// The number of the version that published the commit.
     pub version: Option<i64>,
-    /// 1 for the first run of the build, then one more for each other one.
-    pub n: i64,
     /// Its state.
     pub state: RunState,
     /// The place of a build that waits: 1 for the next one that starts. It counts the runs of all the projects.
@@ -82,12 +80,15 @@ impl Build {
 
 /// The newest build of a commit, whatever its state.
 pub fn newest(builds: &[Build]) -> Option<&Build> {
-    builds.iter().max_by_key(|build| build.n)
+    builds.iter().max_by_key(|build| build.run.key())
 }
 
 /// The newest build of a commit that passed.
 pub fn current(builds: &[Build]) -> Option<&Build> {
-    builds.iter().filter(|build| build.state == RunState::Passed).max_by_key(|build| build.n)
+    builds
+        .iter()
+        .filter(|build| build.state == RunState::Passed)
+        .max_by_key(|build| build.run.key())
 }
 
 /// What a commit shows of its builds.
@@ -265,7 +266,6 @@ macro_rules! builds {
                  project AS "project: aula_cloud_store::projects::ProjectId", branch, "commit", subject,
                  (SELECT number FROM versions
                    WHERE versions.project = tasks.project AND versions.source = builds."commit") AS version,
-                 (SELECT COUNT(*) FROM runs AS before WHERE before.task = tasks.id AND before.id <= runs.id) AS "n!",
                  state AS "state: aula_cloud_store::records::StateColumn",
                  (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,
                  CASE state WHEN 'passed' THEN site END AS site, report, error, warnings, new_sentences, new_characters,

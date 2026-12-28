@@ -114,7 +114,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert!(state().await.starts_with(&says), "{}", state().await);
     let waits = install.link(id).await;
     let call = format!("Call run with {run} for its state.");
-    let says = format!("download {id} is not ready: run {run} waits. {call}");
+    let says = format!("download {id} is not ready: run {run} is queued. {call}");
     assert_eq!((&waits["isError"], text(&waits)), (&json!(true), &*says));
     let files = install.files("").await;
     // The commit is that of the build: the head of the draft that was published.
@@ -129,7 +129,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
         "version": "v1", "narrator": "nova", "height": 1080, "fps": 60, "captions": "track",
         "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
         "askedAt": files[0]["askedAt"], "time": files[0]["time"],
-        "state": { "kind": "waits", "place": 1 },
+        "state": { "kind": "run", "state": "queued", "place": 1, "percent": null },
     });
     assert_eq!(files, [row]);
     assert_eq!(install.get(&format!("{DOWNLOADS}/{id}")).await.0, StatusCode::NOT_FOUND);
@@ -143,9 +143,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let says =
         format!("run {run} of download {id} ({of}) in acme/finance: running at mp4, 40%, 0 s. ");
     assert!(state().await.starts_with(&says), "{}", state().await);
-    let says = format!("download {id} is not ready: run {run} works, 40%. {call}");
+    let says = format!("download {id} is not ready: run {run} is running, 40%. {call}");
     assert_eq!(text(&install.link(id).await), says);
-    let runs = json!({ "kind": "runs", "percent": 40 });
+    let runs = json!({ "kind": "run", "state": "running", "place": null, "percent": 40 });
     assert_eq!(install.files("").await[0]["state"], runs);
 
     install.makes_file(id).await;
@@ -189,7 +189,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     // An equal request then starts a new run of the same download.
     let again = install.asks().await;
     assert!(again.id == id && again.run > run, "{again:?}");
-    let says = format!("download {id} is not ready: run {} waits. ", again.run);
+    let says = format!("download {id} is not ready: run {} is queued. ", again.run);
     assert!(text(&install.link(id).await).starts_with(&says));
     // A file that the bucket does not have.
     let other = install.asks_for(json!({ "fps": 30 })).await;
@@ -425,13 +425,14 @@ async fn the_page_moves_and_stops_the_run_of_a_download() {
     let states = async || -> Vec<Value> {
         install.files("").await.iter().map(|file| file["state"].clone()).collect()
     };
-    let waits = |place: i64| json!({ "kind": "waits", "place": place });
+    let waits =
+        |place: i64| json!({ "kind": "run", "state": "queued", "place": place, "percent": null });
     assert_eq!(states().await, [waits(2), waits(1)]);
     let moved = install.act("run/move-to-top", body(second.run)).await;
     assert_eq!(moved, (SEE, json!(DOWNLOADS)));
     assert_eq!(states().await, [waits(1), waits(2)]);
     assert_eq!(install.act("run/stop", body(second.run)).await, (SEE, json!(DOWNLOADS)));
-    let stopped = json!({ "kind": "failed", "error": format!("stopped by {ANA}") });
+    let stopped = json!({ "kind": "run", "state": "stopped", "place": null, "percent": null });
     assert_eq!(states().await, [stopped, waits(1)]);
     let Film { id, run } = second;
     let link = install.link(id).await;
@@ -465,5 +466,63 @@ async fn the_page_moves_and_stops_the_run_of_a_download() {
     queue.abort();
     let files = install.files(&format!("?download={}", first.id)).await;
     let error = "the work stopped: the bucket has no file gone.wav";
-    assert_eq!(files[0]["state"], json!({ "kind": "failed", "error": error }));
+    let stopped = json!({ "kind": "run", "state": "stopped", "place": null, "percent": null });
+    assert_eq!(files[0]["state"], stopped);
+    let page = format!("/acme/projects/finance/runs/{}", first.run);
+    assert_eq!(install.page(&page).await.1["run"]["error"], error);
+}
+
+/// The lists have a build and a download in one form, and the page of a run is the same for the two. Retry opens the new run.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    let file = install.asks().await;
+    let page = |run: i64| format!("/acme/projects/finance/runs/{run}");
+    let shown = |row: &Value| {
+        json!([row["run"], row["kind"], row["id"], row["detail"], row["href"], row["state"]])
+    };
+    let href = format!("{DOWNLOADS}?download={}", file.id);
+    let film = |run: i64, state: &str| {
+        json!([run, "download", file.id, "Bonds, v1, Nova, 1080p, 60 fps", href, state])
+    };
+    let source = "SELECT source FROM versions";
+    let source: String =
+        sqlx::query_scalar(source).fetch_one(&install.server.store.database).await.unwrap();
+    for list in ["/acme/runs", "/acme/projects/finance/runs"] {
+        let (_, props) = install.page(list).await;
+        assert_eq!(props["queue"]["runs"].as_array().unwrap().len(), 1, "{list}");
+        assert_eq!(shown(&props["queue"]["runs"][0]["run"]), film(file.run, "queued"), "{list}");
+        let row = &props["runs"]["items"][1];
+        let href = format!("/acme/projects/finance/commit/{source}");
+        assert_eq!((&row["kind"], &row["href"]), (&json!("build"), &json!(href)), "{list}");
+        assert_eq!(row["run"], finance.run, "{list}");
+    }
+
+    let (component, props) = install.page(&page(file.run)).await;
+    assert_eq!((component.as_str(), shown(&props["run"])), ("Run", film(file.run, "queued")));
+    assert_eq!((&props["commit"], &props["retryable"]), (&json!(source), &json!(false)));
+    let retry = json!({ "run": file.run });
+    assert_eq!(install.act("run/retry", retry.clone()).await.0, StatusCode::CONFLICT);
+    let stop = json!({ "run": file.run, "back": page(file.run) });
+    assert_eq!(install.act("run/stop", stop).await, (SEE, json!(page(file.run))));
+    let (_, props) = install.page(&page(file.run)).await;
+    assert_eq!((&props["run"]["stoppedBy"], &props["retryable"]), (&json!(ANA), &json!(true)));
+
+    let (status, link) = install.act("run/retry", retry).await;
+    let next = install.asks().await.run;
+    assert!(next > file.run);
+    assert_eq!((status, link), (SEE, json!(page(next))));
+    assert_eq!(shown(&install.page(&page(next)).await.1["run"]), film(next, "queued"));
+    // Only the newest run has Retry, and the end of a run never changes.
+    let (_, props) = install.page(&page(file.run)).await;
+    assert_eq!(
+        (shown(&props["run"]), &props["retryable"]),
+        (film(file.run, "stopped"), &json!(false))
+    );
+    // A run opens only in its project.
+    install.create("other").await;
+    let other = install.page(&format!("/acme/projects/other/runs/{next}")).await;
+    assert_eq!((other.0.as_str(), &other.1["status"]), ("Error", &json!(404)));
 }
