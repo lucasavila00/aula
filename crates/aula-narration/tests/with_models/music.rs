@@ -17,7 +17,7 @@ use aula_stage::Clock;
 use aula_stage::chapter::FPS;
 use aula_stage::loudness::levels;
 use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Voice};
+use aula_stage::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Take, Voice};
 use aula_stage::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_voice_tts::{Engine, Options};
 use serde_json::{Value, json};
@@ -169,7 +169,7 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
 fn bed(track: &str) -> Bed {
     let files = stems::pick(track, SEED).unwrap().files;
     let samples = files.iter().map(|file| stems::samples(&cached(file), &file.name).unwrap());
-    Bed::of(track, samples.map(Into::into).collect(), Mix::DEFAULT, &Ducks::DEFAULT).unwrap()
+    Bed::of(track, samples.map(Take::new).collect(), Mix::DEFAULT, &Ducks::DEFAULT).unwrap()
 }
 
 /// What the music of a chapter measures.

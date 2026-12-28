@@ -10,7 +10,7 @@ use aula_narration::cue::CueSpeech;
 use aula_narration::script::Cue;
 use aula_site::{hosted_file, stems};
 use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{Bed, Chapter, Ducks, Mix};
+use aula_stage::music::{Bed, Chapter, Ducks, Mix, Take};
 use aula_stage::timeline::{ChapterTimeline, sounds};
 use serde::Serialize;
 
@@ -52,7 +52,7 @@ impl Music {
             let stem = |(file, path): &(PinnedFile, PathBuf)| {
                 let wav = read(&*self.files, &path.to_string_lossy());
                 let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
-                stems::samples(&wav, &file.name).map(Arc::from).map_err(music_error)
+                stems::samples(&wav, &file.name).map(Take::new).map_err(music_error)
             };
             let stems = self.stems.iter().map(stem).collect::<Result<_, _>>()?;
             Bed::of(&self.track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(music_error)

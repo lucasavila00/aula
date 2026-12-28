@@ -7,7 +7,7 @@ use aula_contract::{
 };
 use aula_stage::loader::Kind;
 use aula_stage::loudness::Levels;
-use aula_stage::music::{Bed, Ducks, Mix, RATE, track};
+use aula_stage::music::{Bed, Ducks, Mix, RATE, Take, track};
 use aula_stage::saved::{Chapter, File, SavedVideo};
 use aula_stage::spoken::{Cue, Script, Sentence};
 use aula_stage::timeline::Piece;
@@ -21,8 +21,8 @@ pub struct Video {
     /// The cues that the browser speaks, of each chapter.
     cues: Vec<Vec<SpokenCue>>,
     music: Option<VideoMusic>,
-    /// The samples of each stem that came.
-    stems: Vec<Option<Arc<[i16]>>>,
+    /// The take of each stem that came. A new mix uses it again.
+    stems: Vec<Option<Arc<Take>>>,
 }
 
 /// The scenes and the pictures of `chapters`, each file one time, with the chapters that show it, and their names.
@@ -113,7 +113,7 @@ impl Video {
         let stem = music.stems.get(index).ok_or("the music has no such stem")?;
         let samples = track(&music.track).map(|track| track.loop_samples);
         self.stems[index] =
-            Some(aula_media::stem_samples(wav, &stem.name, RATE as u32, samples)?.into());
+            Some(Take::new(aula_media::stem_samples(wav, &stem.name, RATE as u32, samples)?));
         Ok(())
     }
 
@@ -177,7 +177,8 @@ mod tests {
             "chapters": [chapter(&json!([]), &json!([])), chapter(&json!([clip]), &light)],
         });
         let mut video = Video::open(&serde_json::to_vec(&times).unwrap()).unwrap();
-        let stem = |at: i16| (0..90_001).map(|n| ((n * 37) % 9_000) as i16 + at).collect();
+        let stem =
+            |at: i16| Take::new((0..90_001).map(|n| ((n * 37) % 9_000) as i16 + at).collect());
         let stems = (0..4).map(stem).collect();
         let bed = Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).unwrap();
         video.saved.bed(bed.clone());
