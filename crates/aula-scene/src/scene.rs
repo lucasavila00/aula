@@ -504,6 +504,8 @@ pub struct Scene {
     pub height: u32,
     /// The length.
     pub seconds: f64,
+    /// The seconds of the fade of world space at the end ([`crate::Sampler::frame`]); 0: no fade.
+    pub end_fade: f64,
     /// The colour behind everything: red, green, blue, 0 to 1.
     pub background: [f32; 3],
     /// The keys of the ambient motion; none: no ambient motion.
@@ -1052,6 +1054,7 @@ impl Recording {
             width: PIXEL_WIDTH,
             height: PIXEL_HEIGHT,
             seconds: self.end.max(1) as f64 / FPS,
+            end_fade: self.end_fade as f64 / FPS,
             background: background.map(|c| c as f32),
             ambient_motion: self.ambient_motion_keys(),
             camera_frame: self.camera_frame(),
@@ -1084,6 +1087,7 @@ impl Recording {
             width: PIXEL_WIDTH,
             height: PIXEL_HEIGHT,
             seconds: self.end.max(1) as f64 / FPS,
+            end_fade: self.end_fade as f64 / FPS,
             background: background.map(|c| c as f32),
         };
         let clocks = self.scene_clocks();

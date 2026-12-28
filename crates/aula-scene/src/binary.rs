@@ -5,7 +5,7 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 30 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the zoomed camera, then the offset of each section |
+//! | header | 32 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the zoomed camera, the seconds of the fade at the end (`f64`, two words, 0 for no fade), then the offset of each section |
 //! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LIGHT`], [`FOCUS`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
@@ -57,7 +57,7 @@ use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
-const HEADER_WORDS: usize = 30;
+const HEADER_WORDS: usize = 32;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 2 * 8 + 5 * 4;
 const AMBIENT_MOTION: usize = 8 * 8;
@@ -200,6 +200,7 @@ pub(crate) struct Head {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) seconds: f64,
+    pub(crate) end_fade: f64,
     pub(crate) background: [f32; 3],
 }
 
@@ -219,6 +220,7 @@ impl Scene {
             width: self.width,
             height: self.height,
             seconds: self.seconds,
+            end_fade: self.end_fade,
             background: self.background,
         };
         let (mut words, mut starts) = (Vec::new(), vec![0]);
@@ -498,6 +500,8 @@ pub(crate) fn bytes_of(
         camera[1],
         zoomed[0],
         zoomed[1],
+        head.end_fade.to_bits() as u32,
+        (head.end_fade.to_bits() >> 32) as u32,
     ];
     let mut out: Vec<u8> = Vec::with_capacity(at);
     for x in header.iter().chain(&offsets) {
@@ -663,15 +667,15 @@ fn header_of(bytes: &[u8]) -> [u32; HEADER_WORDS] {
 
 /// The places in the header of the offsets of the sections.
 mod at {
-    pub(super) const LAYERS: usize = 21;
-    pub(super) const AMBIENT_MOTION: usize = 22;
-    pub(super) const PICTURES: usize = 23;
-    pub(super) const WORDS: usize = 24;
-    pub(super) const SEGMENTS: usize = 25;
-    pub(super) const CLOCKS: usize = 26;
-    pub(super) const OUTLINES: usize = 27;
-    pub(super) const INDEX: usize = 28;
-    pub(super) const RATES: usize = 29;
+    pub(super) const LAYERS: usize = 23;
+    pub(super) const AMBIENT_MOTION: usize = 24;
+    pub(super) const PICTURES: usize = 25;
+    pub(super) const WORDS: usize = 26;
+    pub(super) const SEGMENTS: usize = 27;
+    pub(super) const CLOCKS: usize = 28;
+    pub(super) const OUTLINES: usize = 29;
+    pub(super) const INDEX: usize = 30;
+    pub(super) const RATES: usize = 31;
 }
 
 impl<'a> SceneView<'a> {
@@ -718,6 +722,11 @@ impl<'a> SceneView<'a> {
     /// The length in seconds.
     pub fn seconds(&self) -> f64 {
         f64_at(self.bytes, 3 * 4)
+    }
+
+    /// The seconds of the fade of world space at the end; 0: no fade.
+    pub fn end_fade(&self) -> f64 {
+        f64_at(self.bytes, 21 * 4)
     }
 
     /// The colour behind everything.

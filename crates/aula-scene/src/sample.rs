@@ -24,8 +24,8 @@
 //! as it is where the mask is 1. The size of the blur is the standard deviation of a Gaussian. The
 //! light mixes the colour over the picture: `strength × (1 − mask)` of it.
 //!
-//! The order is that of the camera: the world, the focus, the light, then the things in screen space,
-//! which no effect changes.
+//! The order is that of ADR 71: the world, the focus, the light, the zoomed display, the fade at the
+//! end of the chapter, then the things in screen space, which no effect changes.
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
 //! [`crate::binary`]). An id that is not 0 is outline `id - 1` of the scene: it is in the words
@@ -67,7 +67,7 @@ use aula_mobject::SCALE;
 use aula_mobject::declare::{Window, pixel};
 use aula_mobject::geometry::{Affine, IDENTITY, apply, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
-use aula_mobject::rate::{Named, table_at};
+use aula_mobject::rate::{Named, smooth, table_at};
 use aula_stage::chapter::FPS;
 
 use crate::binary::{
@@ -491,29 +491,9 @@ impl Sampler {
         self.append_sheet([0.0, h * (1.0 - SLIDE_BAND_SHARE)], [w, h]);
     }
 
-    /// Appends one fill of the rectangle from its top left corner to its bottom right one, in this
-    /// frame's geometry, in the background colour of its clear, at full opacity.
-    fn append_sheet(&mut self, [left, top]: [f64; 2], [right, bottom]: [f64; 2]) {
-        let at = self.geometry.len() as u32;
-        // One closed path of 13 points: four straight edges, by thirds.
-        let corners = [[left, top], [right, top], [right, bottom], [left, bottom]];
-        self.geometry.extend([1, 13, 1]);
-        self.geometry.extend([(corners[0][0] as f32).to_bits(), (corners[0][1] as f32).to_bits()]);
-        for edge in 0..4 {
-            let (a, b) = (corners[edge], corners[(edge + 1) % 4]);
-            for part in 1..=3 {
-                let t = f64::from(part) / 3.0;
-                self.geometry.extend([
-                    ((a[0] + t * (b[0] - a[0])) as f32).to_bits(),
-                    ((a[1] + t * (b[1] - a[1])) as f32).to_bits(),
-                ]);
-            }
-        }
-        let background: [u32; 3] = [self.commands[1], self.commands[2], self.commands[3]];
-        self.commands.extend([op::FILL, 0, at]);
-        push_transform(&mut self.commands, IDENTITY);
-        self.commands.extend(background);
-        self.commands.push(1.0f32.to_bits());
+    /// [`append_sheet`] at full opacity.
+    fn append_sheet(&mut self, from: [f64; 2], to: [f64; 2]) {
+        append_sheet(&mut self.commands, &mut self.geometry, from, to, 1.0);
     }
 
     /// Appends the commands of `text` (after its clear) to this frame's commands, under the
@@ -560,7 +540,8 @@ impl Sampler {
             now >= layer.start && now < layer.stop && layer.flags & LOOP == 0
         });
         let layers = || self.layers.iter().map(|&id| scene.layer(id as usize));
-        // The world, the effects of the camera on it, the zoomed display, then the things in screen space.
+        // The world, the effects of the camera on it, the zoomed display, the fade at the end, then the
+        // things in screen space: no effect changes them.
         let mut flags = 0;
         for layer in layers() {
             flags |= layer.flags;
@@ -592,6 +573,12 @@ impl Sampler {
                 out.commands.push(op::UNCLIP);
             }
         }
+        let fade = end_fade_at(&scene, t);
+        if fade > 0.0 {
+            // The sheet goes past the frame: a canvas can show a part of a pixel outside it.
+            let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));
+            append_sheet(out.commands, out.geometry, [-w, -h], [2.0 * w, 2.0 * h], fade);
+        }
         if flags & FIXED_IN_FRAME != 0 {
             for layer in layers().filter(|l| l.flags & (FIXED_IN_FRAME | AREA) == FIXED_IN_FRAME) {
                 commands_of(&scene, &layer, t, (IDENTITY, 1.0), &mut out);
@@ -604,6 +591,48 @@ impl Sampler {
     pub fn last(&self) -> Frame<'_> {
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
+}
+
+/// Appends one fill of the rectangle from its top left corner to its bottom right one, in the
+/// geometry of the frame, in the background colour of its clear.
+fn append_sheet(
+    commands: &mut Vec<u32>,
+    geometry: &mut Vec<u32>,
+    [left, top]: [f64; 2],
+    [right, bottom]: [f64; 2],
+    opacity: f64,
+) {
+    let at = geometry.len() as u32;
+    // One closed path of 13 points: four straight edges, by thirds.
+    let corners = [[left, top], [right, top], [right, bottom], [left, bottom]];
+    geometry.extend([1, 13, 1]);
+    geometry.extend([(corners[0][0] as f32).to_bits(), (corners[0][1] as f32).to_bits()]);
+    for edge in 0..4 {
+        let (a, b) = (corners[edge], corners[(edge + 1) % 4]);
+        for part in 1..=3 {
+            let t = f64::from(part) / 3.0;
+            geometry.extend([
+                ((a[0] + t * (b[0] - a[0])) as f32).to_bits(),
+                ((a[1] + t * (b[1] - a[1])) as f32).to_bits(),
+            ]);
+        }
+    }
+    let background: [u32; 3] = [commands[1], commands[2], commands[3]];
+    commands.extend([op::FILL, 0, at]);
+    push_transform(commands, IDENTITY);
+    commands.extend(background);
+    commands.push((opacity as f32).to_bits());
+}
+
+/// How much of world space the fade at the end of the scene hides at time `t`: 0 before it, 1 on
+/// the last frame. As in an animation, its first frame shows its first step.
+fn end_fade_at(scene: &SceneView, t: f64) -> f64 {
+    let fade = scene.end_fade();
+    let start = scene.seconds() - fade;
+    if fade == 0.0 || t + NEAR < start {
+        return 0.0;
+    }
+    smooth(((t - start + 1.0 / FPS) / fade).min(1.0))
 }
 
 /// The float error of a time, in seconds: a caller computes the time of a start or of a stop in
@@ -2495,6 +2524,7 @@ mod tests {
             ambient_motion: vec![],
             camera_frame: vec![],
             zoomed_frame: vec![],
+            end_fade: 0.0,
             layers: (0..layers).map(layer).collect(),
             outlines: vec![square],
             clocks: vec![],

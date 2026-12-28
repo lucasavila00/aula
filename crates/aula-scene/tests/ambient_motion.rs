@@ -1,6 +1,6 @@
 //! The ambient motions in the scene: `off` gives the scene of a chapter with no ambient motion, and each other one
-//! moves world space (not screen space) with the ambient motion keys. The last picture of a chapter fades
-//! out, but not that of the last chapter.
+//! moves world space (not screen space) with the ambient motion keys. The last chapter of a
+//! video has no fade at its end.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -115,22 +115,10 @@ fn a_member_that_an_object_in_screen_space_gets_late_does_not_move() {
 }
 
 #[test]
-fn the_last_picture_fades_under_a_sheet_below_the_logo_but_not_in_the_last_chapter() {
+fn the_fade_at_the_end_is_not_a_layer_and_the_last_chapter_has_none() {
     let last = chapter_scene("breathe");
     let fades = chapter_with("breathe", false, 3);
-    // The fade is in the time that the chapter has: it is not longer.
-    assert_eq!((last.seconds, fades.seconds), (10.0, 10.0));
-    // The sheet covers world space for the last 0.5 s. It is in screen space, below the logo: the
-    // logo then has a second layer, above the sheet.
-    let late: Vec<_> = fades.layers.iter().filter(|l| l.start == 9.5).collect();
-    let [sheet, logo] = late[..] else { panic!("the sheet and the logo, not {late:?}") };
-    for layer in [sheet, logo] {
-        assert_eq!((layer.stop, layer.fixed_in_frame), (10.0, true));
-    }
-    assert_eq!(fades.layers[fades.layers.len() - 2..], [sheet.clone(), logo.clone()]);
-    // World space does not change: the full picture is there before the fade.
-    let world = |scene: &Scene| -> Vec<_> {
-        scene.layers.iter().filter(|l| !l.fixed_in_frame).cloned().collect()
-    };
-    assert_eq!(world(&fades), world(&last));
+    assert_eq!((last.end_fade, fades.end_fade), (0.0, 0.5));
+    // The fade is in the time that the chapter has, and the objects and their order do not change.
+    assert_eq!(Scene { end_fade: 0.0, ..fades }, last);
 }

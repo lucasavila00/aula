@@ -68,7 +68,8 @@
 //! the move plus the Manim seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
-//! but the last one of the video are a fade to the background. A last move that ends in these
+//! but the last one of the video are a fade of world space to the background. The sink draws it
+//! ([`FrameSink::end_fade`]): it puts nothing on the stage. A last move that ends in these
 //! seconds makes the narration wait, so the full picture always shows before the fade
 //! ([`Chapter::full_frames`]).
 //!
@@ -84,13 +85,12 @@ use std::ops::Range;
 
 use aula_diagnostic::{Diagnostic, Location};
 
-use aula_mobject::anim::{fade_in, fade_out, shared_curve};
+use aula_mobject::anim::{fade_out, shared_curve};
 use aula_mobject::camera_effect::{CameraEffect, Change};
 use aula_mobject::limits::Breach;
 use aula_mobject::rate::Rate;
-use aula_mobject::shapes::rectangle;
 use aula_mobject::zoomed::Zoomed;
-use aula_mobject::{Anim, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
+use aula_mobject::{Anim, Color, Mob, Stage};
 
 use crate::ambient_motion::AmbientMotion;
 use crate::clock::Clock;
@@ -189,6 +189,9 @@ pub trait FrameSink {
     /// When the chapter ends: the keys of its ambient motion, which moves every leaf
     /// that is not in screen space ([`crate::ambient_motion::keys`]). No keys: no ambient motion.
     fn ambient_motion(&mut self, _keys: &[crate::ambient_motion::Key]) {}
+    /// When the chapter ends: its last `frames` frames are the fade of world space to the background.
+    /// Objects in screen space stay. The last chapter of the video has no fade.
+    fn end_fade(&mut self, _frames: i64) {}
     /// The chapter uses its camera frame ([`Chapter::camera_frame`]) from the next step on: the sink
     /// reads where it is on each step.
     fn camera_frame(&mut self, _frame: &Mob) {}
@@ -1729,11 +1732,6 @@ impl Chapter {
     /// An error for the small frame and for the zoomed display.
     pub fn add_fixed_in_frame(&mut self, mobs: &[Mob]) -> Result<(), Breach> {
         self.stage.check_fixed_in_frame(mobs)?;
-        self.fix_in_frame(mobs);
-        Ok(())
-    }
-
-    fn fix_in_frame(&mut self, mobs: &[Mob]) {
         for m in mobs {
             self.stage.add(m);
             if !self.fixed_in_frame.contains(m) {
@@ -1741,6 +1739,7 @@ impl Chapter {
             }
         }
         self.renew_leaves();
+        Ok(())
     }
 
     /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
@@ -1785,33 +1784,6 @@ impl Chapter {
         self.frame - self.fade_frames()
     }
 
-    /// Fades the picture to the background: a sheet of its colour comes in over world space. The
-    /// sheet is in screen space, below the other objects in screen space, which stay.
-    fn fade_picture(&mut self) {
-        if self.fade_frames() == 0 {
-            return;
-        }
-        let top = self
-            .stage
-            .mobjects()
-            .iter()
-            .flat_map(Mob::family)
-            .map(|m| m.z_index())
-            .fold(0.0, f64::max);
-        let sheet = rectangle(FRAME_WIDTH, FRAME_HEIGHT)
-            .set_fill(self.background, 1.0)
-            .set_stroke(self.background, 0.0, 0.0)
-            .set_z_index(top, true);
-        let on_stage = self.stage.mobjects().to_vec();
-        let above: Vec<Mob> =
-            self.fixed_in_frame.iter().filter(|m| on_stage.contains(m)).cloned().collect();
-        self.fix_in_frame(std::slice::from_ref(&sheet));
-        for m in above {
-            self.stage.add(&m.set_z_index(top, true));
-        }
-        self.play_now(vec![fade_in(&sheet)].run_time(LAST_FADE), None);
-    }
-
     /// Pads to the chapter end and runs the final checks. An error when the chapter
     /// overran its narration. Call it last in every chapter.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
@@ -1848,8 +1820,7 @@ impl Chapter {
                     let late = self.frame - full - self.delay;
                     self.narration_waits(self.narration.end_frame, late);
                 }
-                self.wait_frames(full + self.delay - self.frame);
-                self.fade_picture();
+                self.wait_frames(self.chapter_frames + self.delay - self.frame);
                 self.pace = self.measure_pace();
                 self.renew_leaves();
                 let keys =
@@ -1859,6 +1830,12 @@ impl Chapter {
                     && let Some(sink) = self.sink.as_mut()
                 {
                     sink.ambient_motion(&keys);
+                }
+                let fade = self.fade_frames();
+                if !self.lint
+                    && let Some(sink) = self.sink.as_mut()
+                {
+                    sink.end_fade(fade);
                 }
             }
         }

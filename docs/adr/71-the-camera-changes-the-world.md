@@ -16,5 +16,6 @@ aula draws in this order:
 
 1. The world, with its focus and its light.
 2. [The zoomed display](../../packages/aula-method/reference/chapters.md#the-zoomed-camera).
-3. The things in screen space.
-4. The captions.
+3. The fade at the end of the chapter: the colour of the background, over all of the above.
+4. The things in screen space. No effect changes them.
+5. The captions.

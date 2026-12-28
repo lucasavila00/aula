@@ -387,6 +387,8 @@ pub struct Recording {
     /// The keys of the ambient motion ([`aula_stage::ambient_motion`]): with keys, the file
     /// has an ambient motion layer, and it is the parent of each layer that is not in screen space.
     pub(crate) ambient_motion: Vec<Key>,
+    /// The frames of the fade of world space at the end of the chapter; 0: no fade.
+    pub(crate) end_fade: i64,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
     /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`], without the outline
@@ -1231,6 +1233,10 @@ impl FrameSink for Recorder {
 
     fn ambient_motion(&mut self, keys: &[Key]) {
         self.0.borrow_mut().ambient_motion = keys.to_vec();
+    }
+
+    fn end_fade(&mut self, frames: i64) {
+        self.0.borrow_mut().end_fade = frames;
     }
 
     fn over(&mut self) -> Option<Breach> {
