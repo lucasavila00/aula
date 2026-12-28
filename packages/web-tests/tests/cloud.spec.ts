@@ -1686,8 +1686,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(refOf(onboarding, "refs/heads/first-week")).toBe(firstWeek);
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
     // The publish makes no build: the version has the build of the head of its draft.
-    const site = `SELECT site FROM builds WHERE "commit" = '${firstWeek}'`;
-    expect(await local.rows(site)).toEqual([{ site: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
+    const siteOfBuild = `SELECT site FROM builds WHERE "commit" = '${firstWeek}'`;
+    expect(await local.rows(siteOfBuild)).toEqual([{ site: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
     expect(await runsOf(onboardingId, onboardingMain.commit)).toEqual([]);
 
     // The first version of finance.
