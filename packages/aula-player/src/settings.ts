@@ -262,11 +262,11 @@ export const MENU_ROWS = {
   captions: { panel: "main", setting: "captions" },
   narrator: { panel: "main", setting: "narrator" },
   speed: { panel: "main", setting: "speed" },
+  resolution: { panel: "main", setting: "resolution" },
   advanced: { panel: "main" },
   words: { panel: "advanced", setting: "captionWords" },
   colors: { panel: "advanced", setting: "captionColors" },
   mix: { panel: "advanced", setting: "mix" },
-  resolution: { panel: "advanced", setting: "resolution" },
   mode: { panel: "advanced", setting: "mode" },
 } as const satisfies Record<string, MenuRow>;
 

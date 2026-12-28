@@ -72,7 +72,7 @@ export const SPANISH_CATALOG: UiCatalog = {
         "Muestra u oculta los subtítulos en el video y define su tamaño. La tecla C también los muestra u oculta.",
       speed: "Qué tan rápido se reproduce el video. La voz mantiene el tono.",
       advanced:
-        "Ajustes que la mayoría de los espectadores no cambia: la apariencia de los subtítulos, la música, la resolución de la imagen y la página clara u oscura.",
+        "Ajustes que la mayoría de los espectadores no cambia: la apariencia de los subtítulos, la música y la página clara u oscura.",
       words:
         "Marca cada palabra en los subtítulos del video mientras el narrador la dice. La transcripción siempre la marca.",
       colors: "El color del texto de los subtítulos y de la caja detrás de él.",

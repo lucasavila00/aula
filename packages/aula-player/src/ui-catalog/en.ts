@@ -75,7 +75,7 @@ export const ENGLISH_CATALOG = {
       captions: "Show or hide the captions on the video, and set their size. The C key also shows or hides them.",
       speed: "How fast the video plays. The voice keeps its pitch.",
       advanced:
-        "Settings that most viewers do not change: the look of the captions, the music, the resolution of the picture and the light or dark page.",
+        "Settings that most viewers do not change: the look of the captions, the music and the light or dark page.",
       words: "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.",
       colors: "The colour of the caption text and the box behind it.",
       mix: 'How far the background music is under the voice, and how much it goes down ("ducks") while the narrator speaks or a title card shows. A change makes the sound again.',

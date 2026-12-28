@@ -202,10 +202,10 @@ const optionItems = (row: keyof typeof MENU_OPTIONS): ItemId[] =>
   MENU_OPTIONS[row].flatMap((group) => group.map((option) => option.id));
 
 /** The items of each panel, in the order of the menu. The main panel has the rows that a viewer
- * uses; the Advanced submenu has the others (#1245). Info is last. */
+ * uses; the Advanced submenu has the others (#1245), with Info last. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: [...rowsIn("main"), "info"],
-  advanced: ["back:advanced", ...rowsIn("advanced")],
+  main: rowsIn("main"),
+  advanced: ["back:advanced", ...rowsIn("advanced"), "info"],
   captions: ["back:captions", "reset:captions", ...optionItems("captions")],
   colors: ["back:colors", "reset:colors", ...optionItems("colors")],
   words: ["back:words", "reset:words", ...optionItems("words")],
@@ -631,11 +631,11 @@ const submenu = (state: UiState, row: Row): Step => show(state, row, () => FOCUS
 const PARENT: Record<Row, Panel> = {
   captions: "main",
   speed: "main",
+  resolution: "main",
   advanced: "main",
   words: "advanced",
   colors: "advanced",
   mix: "advanced",
-  resolution: "advanced",
   mode: "advanced",
 };
 

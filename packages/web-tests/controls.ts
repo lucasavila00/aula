@@ -22,7 +22,7 @@ export async function pickSetting(page: Page, rows: readonly (RegExp | string)[]
   await page.keyboard.press("Escape");
 }
 
-/** Checks the voice that speaks the video, as the Info dialog names it: opens Info from the settings menu,
+/** Checks the voice that speaks the video, as the Info dialog names it: opens Info from the Advanced submenu,
  * waits for the text, and closes it. `frame` is the iframe of the player, when it is in one. */
 export async function expectPlayingVoice(
   page: Page,
@@ -32,6 +32,7 @@ export async function expectPlayingVoice(
 ): Promise<void> {
   const player = frame ?? page;
   await press(player.locator("main .settings-button"), frame);
+  await player.locator("#settings-menu [data-item=advanced]").click();
   await player.locator("#settings-menu [data-item=info]").click();
   // Not the dialog of the voices: it stays in the page while it closes, after a pick.
   const dialog = player.locator(".dialogs [role=dialog]:has(.playing-voice)");
