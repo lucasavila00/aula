@@ -139,8 +139,12 @@ pub fn clip_memory(VideoFormat { width, height, .. }: VideoFormat, clips: usize)
     (32 << 20) + 204 * pixels + clips as u64 * (CLIP_MEMORY + 28 * pixels)
 }
 
-/// The memory of the decoder of a clip of 3840 × 2160 pixels. ffmpeg opens all the clips of a chapter at its start.
-const CLIP_MEMORY: u64 = 140 << 20;
+/// The memory of the decoder of a clip of 3840 × 2160 pixels: 20 MB, and 13 pictures of 12 MB. ffmpeg opens all the clips of a
+/// chapter at its start, and holds the pictures of each one until it has the first picture of all of them. The decoder needs 3
+/// packets for its first picture, and then 10 more are on their way: 8 in its queue, one before it and one in it. How many of
+/// them it decodes before the filters take a picture depends on the timing of the threads. No option of ffmpeg makes this
+/// queue shorter: from its version 7, it does not use `-thread_queue_size` for an input.
+const CLIP_MEMORY: u64 = 176 << 20;
 
 /// Draws the frames of `chapter`, each with its caption over it and transparent where a clip shows, at `width` × `height` pixels. `encoder` encodes them to the
 /// video: how it ended. `None` when it is not on the PATH. It calls `drew` after each frame, with the number of the frames.
