@@ -238,13 +238,13 @@ One row for each try to do a task. The rows are the queue of the git + build ser
 | `step` | `TEXT` | Yes | What the run does, for example `npm ci`, or did when it failed or stopped. |
 | `percent` | `BIGINT` | Yes | How much of its work a run of a download did, from 0 to 100. It is null before the first picture, and for a build. |
 | `error` | `TEXT` | Yes | The first line of the first error of a run that did not pass. |
-| `report` | `TEXT` | Yes | `<hash>` of [the report](#the-report-of-a-run) of an ended run. It is null while the run waits or runs. |
+| `report` | `TEXT` | Yes | `<hash>` of [the report](#the-report-of-a-run) of an ended run. It is null while the run is queued or running. |
 | `warnings` | `BIGINT` | No | The number of the warnings of the check of a build. `report` has their texts. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
 | `queued_at` | `TIMESTAMPTZ` | Yes | The time when the run went in the queue. It is null for a refused run. |
 | `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a run that it made, put the run at the top of the queue. When it is null, `queued_at` gives the place. |
 | `started_at` | `TIMESTAMPTZ` | Yes | The time when the run got a place. |
-| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the run ended. It is null while the run waits or runs. |
+| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the run ended. It is null while the run is queued or running. |
 | `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the run. When it is null, no person did. |
 | `stalled` | `BIGINT` | No | How many runs of the task, right before this one, were [lost](../adr/39-cloud-build-states.md#a-lost-run): 0 or 1. |
 | `by_server` | `BOOLEAN` | No | Whether the server made the run, after a lost run or a stop of the server. It does not count for the hourly limit. |
@@ -527,7 +527,7 @@ The log has what each step of a run said.
 
 | When | Where the log is |
 | --- | --- |
-| The run waits or runs | The rows of `run_log`. The server writes the new lines each second, because the page of a build shows them while it runs. The transaction that ends the run writes the last ones. |
+| The run is queued or running | The rows of `run_log`. The server writes the new lines each second, because the page of a build shows them while it runs. The transaction that ends the run writes the last ones. |
 | The run ended | The object `logs/<hash>`. `<hash>` is the SHA-256 of its bytes, and the column `log` of `runs` has it. |
 
 - **Only the queue of the git + build server moves a log.** Each second, it looks for the runs that ended and have rows. It writes the object. Then one transaction writes `log` and deletes the rows.

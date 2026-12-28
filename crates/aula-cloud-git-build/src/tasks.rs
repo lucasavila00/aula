@@ -9,12 +9,18 @@ use aula_cloud_store::Failure;
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::tasks::TaskKind;
 use aula_contract::Finding;
+use aula_diagnostic::causes;
 use sqlx::{PgConnection, PgPool};
 
 use crate::GitBuild;
 use crate::downloading::Downloading;
 use crate::making::Making;
 use crate::steps::Steps;
+
+/// Why the work stopped, when a part of the server gave `error`: a retry can pass.
+pub fn lost(error: Failure) -> BuildFailure {
+    BuildFailure::stopped(causes(&*error))
+}
 
 /// The work of a run that runs.
 pub enum Work {

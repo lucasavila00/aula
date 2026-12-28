@@ -69,7 +69,7 @@ A push that started continues to its end, also when the token expires.
 After a push that passes, the server sends lines in side band 2, and git shows them. The wording can change.
 
 ```text
-remote: build 122, run 456. For its state, call run with 456.
+remote: build 122, run 456. For the state, call run with 456.
 remote: Draft page, for the person to review when the build passed:
 remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 ```

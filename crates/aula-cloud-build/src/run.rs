@@ -42,8 +42,6 @@ pub async fn build(
     say: Say<'_>,
 ) -> Result<(PathBuf, Read), BuildFailure> {
     let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
-    let made = temp.clone();
-    work.blocking(move || Ok(fs::create_dir(made)?)).await?;
     let app = install.app.origin().ascii_serialization();
     let speech = speech.into_iter().flat_map(|url| ["--speech-server".into(), url.as_str().into()]);
     let args = [
@@ -55,8 +53,9 @@ pub async fn build(
         app.into(),
     ];
     let args = args.into_iter().chain(speech);
-    let run = Run { name: "aula build-cloud", program, folder: project, temp: &temp, install };
-    run.aula(&[work], args, say).await?;
+    let started =
+        Program { name: "aula build-cloud", program, folder: project, temp: &temp, install };
+    started.aula(&[work], args, say).await?;
     let file = out.join(BUILD_JSON);
     let read = work.blocking(move || Read::parse(&fs::read(file).map_err(Read::none)?)).await?;
     Ok((out, read))
@@ -72,9 +71,9 @@ pub async fn player(
 ) -> Result<PlayerList, BuildFailure> {
     let temp = work.path().join(TEMP);
     let out = folder.path().to_owned();
-    let run = Run { name: "aula player", program, folder: &temp, temp: &temp, install };
+    let started = Program { name: "aula player", program, folder: &temp, temp: &temp, install };
     let args = ["player".into(), out.clone().into_os_string()];
-    run.aula(&[work, folder], args, say).await?;
+    started.aula(&[work, folder], args, say).await?;
     folder
         .blocking(move || {
             let wrong =
@@ -95,8 +94,6 @@ pub async fn export(
     say: Say<'_>,
 ) -> Result<PathBuf, BuildFailure> {
     let (file, temp) = (work.path().join(FILM), work.path().join(TEMP));
-    let made = temp.clone();
-    work.blocking(move || Ok(fs::create_dir(made)?)).await?;
     let (height, fps) = (options.height.to_string(), options.fps.to_string());
     let args = ["export-cloud".into(), folder.into(), file.clone().into_os_string()];
     let options = [
@@ -106,13 +103,14 @@ pub async fn export(
         ["--captions", options.captions],
     ];
     let options = options.as_flattened().iter().map(OsString::from);
-    let run = Run { name: "aula export-cloud", program, folder: &temp, temp: &temp, install };
-    run.aula(&[work], args.into_iter().chain(options), say).await?;
+    let started =
+        Program { name: "aula export-cloud", program, folder: &temp, temp: &temp, install };
+    started.aula(&[work], args.into_iter().chain(options), say).await?;
     Ok(file)
 }
 
-/// A run of the program.
-struct Run<'a> {
+/// One start of the program.
+struct Program<'a> {
     /// The command, as a failure names it.
     name: &'static str,
     program: &'a Path,
@@ -122,7 +120,7 @@ struct Run<'a> {
     install: &'a Install,
 }
 
-impl Run<'_> {
+impl Program<'_> {
     /// Runs `aula <args>`, which works in `works`. `say` gets each line that it prints. The failure has the end of its stderr.
     async fn aula(
         &self,

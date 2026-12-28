@@ -96,7 +96,7 @@ impl GitBuild {
         };
         let mut lines = Vec::new();
         if let Some((build, run)) = started {
-            lines.push(format!("{}, run {run}. For its state, call run with {run}.", build.name()));
+            lines.push(format!("{}, run {run}. For the state, call run with {run}.", build.name()));
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
         let page = BranchPath {

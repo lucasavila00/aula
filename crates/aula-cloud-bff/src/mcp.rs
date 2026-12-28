@@ -848,7 +848,7 @@ impl Tools {
             let report = server.report(next.report.as_deref()).await?;
             return refused(format!("run {}: {}", next.id, errors_text(report.as_ref())));
         }
-        Ok(Ok(format!("{task}, run {next}. For its state, call run with {next}.", next = next.id)))
+        Ok(Ok(format!("{task}, run {next}. For the state, call run with {next}.", next = next.id)))
     }
 
     /// Stops a run, when it waits or runs.
@@ -1009,8 +1009,8 @@ impl Tools {
         if download.state.is_active() {
             let percent = download.percent.map(|percent| format!(", {percent}%"));
             return Ok(Err(format!(
-                "download {id} is not ready: run {run} {}{}. Call run with {run} for its state.",
-                if download.state == RunState::Queued { "is queued" } else { "is running" },
+                "download {id} is not ready: run {run} is {}{}. For the state, call run with {run}.",
+                state_name(download.state),
                 percent.unwrap_or_default(),
             )));
         }

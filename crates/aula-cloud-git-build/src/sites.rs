@@ -17,10 +17,10 @@ use aula_cloud_store::bucket::{Bucket, hash_of};
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::stored::{SITES, SiteFile};
 use aula_contract::{FILES, PLAYS, PlayFile, TEXTS, file_type};
-use aula_diagnostic::causes;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use crate::GitBuild;
+use crate::tasks::lost;
 
 /// How many files a build sends at the same time.
 const AT_ONCE: usize = 16;
@@ -37,7 +37,6 @@ pub async fn send(
     site: Site,
 ) -> Result<(String, SiteFile), BuildFailure> {
     let bucket = &server.store.bucket;
-    let lost = |error: Failure| BuildFailure::stopped(causes(&*error));
     let Site { aula, built, out, .. } = site;
     let keys = |folder: &str, names: Vec<&String>| {
         names.into_iter().map(|name| format!("{folder}/{name}")).collect::<Vec<_>>()

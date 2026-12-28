@@ -112,7 +112,7 @@ impl Base {
 }
 
 impl RunState {
-    /// Whether the run waits or works.
+    /// Whether the run is queued or running.
     pub const fn is_active(self) -> bool {
         matches!(self, Self::Queued | Self::Running)
     }

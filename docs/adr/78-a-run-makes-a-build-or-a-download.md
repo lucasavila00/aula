@@ -19,7 +19,7 @@ These words are the same in the tables, the types, the MCP tools, the pages, the
 2. **Nobody retries a run.** Retry makes a new run of the same task: the run has a new number, and the build or the download keeps its number. The page of a run and the tool `retry` take the number of a run only to find its task. Stop is for a run.
 3. **A task has at most one run that is not ended.** An equal request finds the same task.
 4. **A stop of the server is no end of the task.** The queue makes a new run of the same task, for a build and for a download.
-5. **The queue knows only tasks and runs.** The queue, retry, stop, the limits, the log and the restart are one code. Only the work of a task is different for each kind. The kinds are one enum.
+5. **The queue knows only tasks and runs.** The queue, retry, stop, the limits, the log and the new run after a stop of the server are one code. Only the work of a task is different for each kind. The kinds are one enum.
 
 **Example:** an agent asks for an MP4 file, and the first run fails.
 
@@ -32,6 +32,6 @@ These words are the same in the tables, the types, the MCP tools, the pages, the
 
 ## A new kind
 
-A test or a deploy is a new kind of task, with a table for its input and its result. It gets retry, stop, the log and the restart with no new code.
+A test or a deploy is a new kind of task, with a table for its input and its result. It gets retry, stop, the log and the new run after a stop of the server with no new code.
 
 [ADR 39](39-cloud-build-states.md) has the states of a run and the queue.

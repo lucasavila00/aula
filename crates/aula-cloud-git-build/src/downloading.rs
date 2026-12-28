@@ -11,7 +11,6 @@ use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::{SITES, SiteFile, file_key};
 use aula_cloud_store::tasks::{DownloadInput, TaskId};
 use aula_contract::{PLAYS, PlayFile, VIDEO_FILE};
-use aula_diagnostic::causes;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use sqlx::{PgConnection, PgPool};
 use tokio::fs::{self, File};
@@ -19,6 +18,7 @@ use tokio::io;
 
 use crate::GitBuild;
 use crate::steps::Steps;
+use crate::tasks::lost;
 
 /// How many files of the video come from the bucket at the same time.
 const AT_ONCE: usize = 16;
@@ -157,8 +157,4 @@ async fn json<T: serde::de::DeserializeOwned>(
 ) -> Result<T, BuildFailure> {
     let text = bucket.text(key).await.map_err(lost)?;
     serde_json::from_str(&text).map_err(BuildFailure::stopped)
-}
-
-fn lost(error: Failure) -> BuildFailure {
-    BuildFailure::stopped(causes(&*error))
 }
