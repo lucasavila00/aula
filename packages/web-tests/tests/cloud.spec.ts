@@ -2909,7 +2909,25 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: "Connect your agent" }).click();
     const connect = page.getByRole("dialog", { name: "Connect your agent" });
     await expect(connect.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
-    await expect(connect.getByText("List my projects in aula-cloud.", { exact: true })).toBeVisible();
+    const prompt = connect.getByText("List my projects in aula-cloud.", { exact: true });
+    await expect(prompt).toBeVisible();
+    // Each way to connect has a tab. The keyboard opens the second one, and the dialog opens again with the first one.
+    const ofClaude = connect.getByRole("tab", { name: "Claude", exact: true });
+    const ofTeam = connect.getByRole("tab", { name: "Claude Team", exact: true });
+    await expect(ofClaude).toHaveAttribute("aria-selected", "true");
+    await ofClaude.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect(ofTeam).toHaveAttribute("aria-selected", "true");
+    const connectors = connect.getByRole("link", { name: /^Open your connectors/ });
+    await expect(connectors).toHaveAttribute("href", "https://claude.ai/customize/connectors/yours");
+    await expect(connectors).toHaveAttribute("target", "_blank");
+    await expect(connect.getByText(`${APP}/mcp`)).toHaveCount(0);
+    await expect(prompt).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(connect).toBeHidden();
+    await page.getByRole("button", { name: "Connect your agent" }).click();
+    await expect(ofClaude).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Escape");
     await expect(connect).toBeHidden();
 

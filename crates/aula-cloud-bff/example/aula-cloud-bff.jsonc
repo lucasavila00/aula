@@ -28,6 +28,9 @@
   "autoJoinOrg": "acme",
   // Whether people can make organizations.
   "canCreateOrgs": false,
+  // The ways to connect an agent that the web app shows, in this order: "claude", "claudeTeam". Set "claudeTeam" after the
+  // owner of the team of Claude added the connector.
+  "agentSetups": ["claude"],
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
   // aula's CDN: the voice files and the music.

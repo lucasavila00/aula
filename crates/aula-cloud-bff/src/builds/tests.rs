@@ -14,6 +14,7 @@ use std::slice;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use aula_cloud_contract::AgentSetup;
 use aula_cloud_git_build::settings as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log};
@@ -240,6 +241,7 @@ impl Install {
             auto_join_org: Some(seed().address),
             seed_org: Some(Seed { admin_email: ANA.to_owned(), ..seed() }),
             can_create_orgs: false,
+            agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
             database_url: database,

@@ -569,6 +569,20 @@ test("the page of a video says that a newer revision of its draft came and is re
   await expect(status).toHaveText("Revision 2Newest");
 });
 
+test("with one way to connect an agent, the steps have no tab", async ({ page }) => {
+  const props: VideosProps = { ...videosCodeModeOff, projects: [], agentSetups: ["claudeTeam"] };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { "/acme": { component: "Videos", props: () => props } },
+    () => true,
+  );
+  await page.goto(new URL("/acme", server.url).href);
+  const steps = page.getByRole("main").getByRole("list").filter({ hasText: "1. Connect Claude" });
+  await expect(steps.getByRole("link", { name: /^Open your connectors/ })).toBeVisible();
+  await expect(steps).toContainText("2. Ask your agent");
+  await expect(page.getByRole("tab", { name: "Claude" })).toHaveCount(0);
+});
+
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
 test("with code mode off, no regular page has a word or a link of code mode", async ({ page }) => {
   const pages: Record<string, [component: string, props: object]> = {

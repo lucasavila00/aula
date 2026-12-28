@@ -110,6 +110,7 @@ configs:
         "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "alice@example.com" },
         "autoJoinOrg": "acme",
         "canCreateOrgs": false,
+        "agentSetups": ["claude"],
         "gitBuildUrl": "http://127.0.0.1:8080",
         "cdnUrl": "https://aula.lucasavila.com",
         "limits": {
