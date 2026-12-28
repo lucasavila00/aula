@@ -42,7 +42,7 @@ fn wrong_argument(message: impl Into<String>) -> Diagnostic {
 ///
 /// # Errors
 ///
-/// No video has the id `only`, or the command needs one video (`one`) and there are more.
+/// No video has the id `only`, or the command needs one video (`one`) and `only` is none.
 pub fn run_videos(
     command: &str,
     file: &str,
@@ -54,10 +54,7 @@ pub fn run_videos(
     let message = match only {
         Some(only) if videos.iter().any(|id| id == only) => return Ok(vec![only.to_owned()]),
         Some(only) => format!("aula {command}: {file} has no video {only}"),
-        None if one && videos.len() > 1 => format!(
-            "aula {command} needs one video, and {file} has {}: give --video <id>",
-            videos.len()
-        ),
+        None if one => format!("aula {command} needs one video of {file}: give --video <id>"),
         None => return Ok(videos),
     };
     Err(wrong_argument(message).hint(hint))

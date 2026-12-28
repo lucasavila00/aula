@@ -366,11 +366,10 @@ impl Checking {
     fn placed(&self, selected: &Selected, loaded: &[Loaded]) -> Vec<PlacedVideo> {
         let of = |video: &VideoModules| {
             let at = selected.ids.iter().position(|id| *id == video.id);
-            let place = at.and_then(|at| Some(selected.videos.get(at)?.place.clone()));
             let loaded = at.and_then(|at| loaded.get(at)?.as_ref().ok());
             PlacedVideo {
                 id: video.id.clone(),
-                place: place.unwrap_or_else(|| Location::new(&video.module, 1, 1)),
+                module: video.module.clone(),
                 chapters: loaded.map(|video| video.chapters.clone()).unwrap_or_default(),
             }
         };

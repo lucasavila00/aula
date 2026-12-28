@@ -101,7 +101,7 @@ pub fn command_help(name: CommandName) -> String {
 pub fn command_list() -> String {
     let mut lines = vec!["aula: storyboard-first narrated aula videos.".to_owned(), String::new()];
     lines.extend(wrap(
-        "Project commands read the entry module that aula.json names: one video or a playlist of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
+        "Project commands read the videos that aula.json lists, in its playlists. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
         WIDTH,
     ));
     lines.push(String::new());

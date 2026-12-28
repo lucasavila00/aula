@@ -11,13 +11,13 @@ use aula_site::paths::{relative, resolve};
 use serde::Serialize;
 use ts_rs::TS;
 
-/// A video of a project, with places from the root of the tree of the modules.
+/// A video of a project, with paths and places from the root of the tree of the modules.
 #[derive(Clone, Debug)]
 pub struct PlacedVideo {
     /// Its id.
     pub id: String,
-    /// The place of its `AulaVideo` call.
-    pub place: Location,
+    /// Its `module` in `aula.json`.
+    pub module: String,
     /// The place of the `AulaChapter` call of each chapter that loaded.
     pub chapters: Vec<Location>,
 }
@@ -71,7 +71,7 @@ pub struct ProjectImport {
     pub place: Location,
 }
 
-/// A video of the project: its id, its module at its `AulaVideo` call, and each chapter module at its `AulaChapter`
+/// A video of the project: its id, its `module` in `aula.json`, and each chapter module at its `AulaChapter`
 /// call. With `--video <id>`, each other video has no chapters here.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ProjectVideo {
@@ -96,7 +96,7 @@ pub struct ProjectFacts {
     /// of their paths. The place is the first `import` statement that imports it, or its first line. Not a module of a
     /// package. With `--video <id>`, not a module that only another video loads.
     pub modules: Vec<ProjectModule>,
-    /// Each video. Not a video of a package.
+    /// Each video.
     pub videos: Vec<ProjectVideo>,
     /// Each `import` statement between two of `modules`. An `import()` is not here.
     pub imports: Vec<ProjectImport>,
@@ -179,10 +179,9 @@ pub fn project_facts(
         modules,
         videos: videos
             .iter()
-            .filter(|video| !video.place.file.split('/').any(|part| part == "node_modules"))
             .map(|video| ProjectVideo {
                 id: video.id.clone(),
-                module: ProjectModule { path: path(&video.place.file), place: named(&video.place) },
+                module: ProjectModule { path: path(&video.module), place: start(name(&video.module)) },
                 chapters: video
                     .chapters
                     .iter()
@@ -215,7 +214,7 @@ fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Locati
     .at(place.clone())
     .hint(format!(
         "write chapters: [() => import(\"{}\")], and import the chapter nowhere else",
-        relative_to(&video.place.file, &place.file)
+        relative_to(&video.module, &place.file)
     ))
 }
 
