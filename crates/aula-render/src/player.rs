@@ -745,6 +745,7 @@ mod tests {
             ambient_motion: vec![],
             camera_frame: vec![],
             zoomed_frame: vec![],
+            end_fade: 0.0,
             pictures: vec![],
             outlines: vec![rect],
             clocks: vec![Clock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],

@@ -83,5 +83,12 @@
     "chapter": 1,
     "frame": 700,
     "shows": "four squares, 12 seconds into the ambient motion breathe"
+  },
+  {
+    "name": "end-fade",
+    "example": "talk",
+    "chapter": 1,
+    "frame": 624,
+    "shows": "the middle of the fade at the end of a chapter: the text fades, and the logo and the notice stay"
   }
 ]

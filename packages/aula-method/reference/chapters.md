@@ -228,7 +228,7 @@ show`the key, the lever and the hammer get their own colour back``20%`((s) => {
 
 ## The end of a chapter
 
-aula fades out the last picture of each chapter in the last 0.5 seconds of the silence after the last word. You write nothing for it, and there is no option. The last chapter of the video keeps its picture.
+aula fades out the last picture of each chapter in the last 0.5 seconds of the silence after the last word. The fade is only for world space: the notice and each object in screen space, such as a logo, stay. You write nothing for it, and there is no option. The last chapter of the video keeps its picture.
 
 The slides, the article and the stills of `aula preview` show the full picture before the fade. Only the last motion still of a chapter can be in the fade: this is correct.
 
