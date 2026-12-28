@@ -306,7 +306,7 @@ impl From<&aula_stage::Pace> for Pace {
     }
 }
 
-/// The outcome of one video of a check run.
+/// The outcome of a video of a check run, or of videos that one error stopped.
 #[derive(Clone, Debug)]
 pub enum VideoOutcome {
     /// Its check ended.
@@ -314,10 +314,10 @@ pub enum VideoOutcome {
         /// Its model.
         model: Box<CheckedVideo>,
     },
-    /// An error stopped its check.
+    /// An error stopped the check of one video or more: a theme that does not load is of all the videos that have it.
     Failed {
-        /// The id of the video.
-        name: String,
+        /// The ids of the videos. There is one or more.
+        names: Vec<String>,
         /// The error.
         findings: Vec<Diagnostic>,
     },

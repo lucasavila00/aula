@@ -45,17 +45,18 @@ export const theme: ThemePart = {
 };
 
 /** What a test gives of a video: its own theme, and its chapters. The others are those of `EN`. */
-export interface TestVideo extends Partial<Omit<VideoInputs, "chapters">> {
+export interface TestVideo extends Partial<Omit<VideoInputs, "chapters" | "themes">> {
+  readonly themes?: readonly ThemePart[] | null | undefined;
   readonly theme?: ThemePart | null | undefined;
   readonly chapters?: readonly AulaChapter[] | null | undefined;
 }
 
 /** `video`, with its chapters not loaded. */
-export const lazyVideo = ({ theme: own, chapters, ...video }: TestVideo): LazyVideo =>
+export const lazyVideo = ({ theme: own, themes, chapters, ...video }: TestVideo): LazyVideo =>
   resolveVideo({
     ...EN,
     ...video,
-    themes: [...(video.themes ?? []), ...(own == null ? [] : [own])],
+    themes: [...(themes ?? []), ...(own == null ? [] : [own])].map((part) => ({ file: "theme.ts", part })),
     chapters: (chapters ?? []).map(partOf),
   });
 

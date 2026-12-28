@@ -60,6 +60,12 @@ export const badPart = (part: VideoPart, name: string): AulaError =>
     { file: part.file, line: 1, col: 0 },
   );
 
+/** A part of the theme of a video, and the name of its module. */
+export interface ThemeFile {
+  readonly file: string;
+  readonly part: ThemePart;
+}
+
 /** What `aula.json` gives a video: `resolveVideo` derives the video of a run from it. */
 export interface VideoInputs {
   /** The id of the video: its URL (`/<id>/`), its name in `aula check` and its `--video` name. */
@@ -73,7 +79,7 @@ export interface VideoInputs {
    * has no music. */
   readonly seed?: string | null | undefined;
   /** The theme parts: that of the project, that of the playlist, then that of the video. The later one wins. */
-  readonly themes: readonly ThemePart[];
+  readonly themes: readonly ThemeFile[];
   readonly thumbnail: VideoPart;
   /** The chapters, in order. */
   readonly chapters: readonly VideoPart[];
@@ -199,12 +205,14 @@ function nearest(id: string, ids: readonly string[]): string {
   return best;
 }
 
-/** Throws when `theme` has an entry of `rules` that is still a setting: the id has no rule. */
-function checkRules(theme: Theme, place: Location): void {
+/** Throws when `theme` has an entry of `rules` that is still a setting: the id has no rule. The error is in the first of
+ * `files` that has the setting. */
+function checkRules(theme: Theme, files: readonly ThemeFile[]): void {
   const entries: readonly (readonly [string, unknown])[] = Object.entries(theme.rules);
   const ids = entries.filter(([, value]) => isRule(value)).map(([id]) => id);
   for (const [id, value] of entries) {
     if (isRule(value)) continue;
+    const from = files.find(({ part }) => Object.hasOwn(part.rules ?? {}, id));
     const near = nearest(id, ids);
     const guess = near === "" ? "" : `; did you mean ${JSON.stringify(near)}?`;
     throw new AulaError(
@@ -213,7 +221,7 @@ function checkRules(theme: Theme, place: Location): void {
         hint: "give a rule in the theme, or correct the id",
       }),
       null,
-      place,
+      from == null ? null : { file: from.file, line: 1, col: 0 },
     );
   }
 }
@@ -221,7 +229,7 @@ function checkRules(theme: Theme, place: Location): void {
 /** The video of `inputs`. */
 export function resolveVideo({ seed, themes, ...video }: VideoInputs): LazyVideo {
   const narrator = { narration: { narrator: runDefaultVoice(video.language) } };
-  const theme = mergeTheme(defaultTheme, narrator, ...themes);
-  checkRules(theme, video.place);
+  const theme = mergeTheme(defaultTheme, narrator, ...themes.map(({ part }) => part));
+  checkRules(theme, themes);
   return { ...video, theme, music: seed == null ? false : { seed, track: theme.music.track } };
 }

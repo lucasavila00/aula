@@ -49,7 +49,7 @@ export { themePartProblems } from "./theme.ts";
 
 // The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
 // all the modules, also those of aula-engine (scripts/build.ts).
-export type { FontFile, LazyVideo, ResolvedVideo, VideoInputs, VideoPart } from "./video.ts";
+export type { FontFile, LazyVideo, ResolvedVideo, ThemeFile, VideoInputs, VideoPart } from "./video.ts";
 export type {
   Asset,
   AssetsCapability,

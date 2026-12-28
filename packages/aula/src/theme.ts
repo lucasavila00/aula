@@ -473,47 +473,43 @@ const rules: FieldCheck = (at, value) => {
   }
 };
 
-/** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
+/** Throws at the call `call` when `part` (from JavaScript with no types) is not a part
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
- * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
-function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
+ * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`), after `at`. */
+function checkThemePart(at: string, part: unknown, call: Error, field: string): void {
   if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
-  if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
+  if (!isObject(part)) fault(`${at}the ${field} must be an object of groups`, usage);
   const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks;
   for (const [group, fields] of Object.entries(part)) {
     if (group === "rules") {
-      rules(`${name}: ${field}.rules`, fields, call);
+      rules(`${at}${field}.rules`, fields, call);
       continue;
     }
     const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
     if (fieldChecks == null) {
-      fault(
-        `${name}: a theme has no group ${group}`,
-        `give only rules and the groups ${Object.keys(table).join(", ")}`,
-      );
+      fault(`${at}a theme has no group ${group}`, `give only rules and the groups ${Object.keys(table).join(", ")}`);
     }
-    if (!isObject(fields)) fault(`${name}: ${field}.${group} must be an object of fields`, usage);
+    if (!isObject(fields)) fault(`${at}${field}.${group} must be an object of fields`, usage);
     for (const [fieldName, value] of Object.entries(fields)) {
       const check = Object.hasOwn(fieldChecks, fieldName) ? fieldChecks[fieldName] : undefined;
       if (check == null) {
         fault(
-          `${name}: ${field}.${group} has no field ${fieldName}`,
+          `${at}${field}.${group} has no field ${fieldName}`,
           `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
         );
       }
-      check(`${name}: ${field}.${group}.${fieldName}`, value, call);
+      check(`${at}${field}.${group}.${fieldName}`, value, call);
     }
   }
 }
 
 /** The problems of `part` (from JavaScript with no types) as a part of a theme, as diagnostics:
- * empty when `part` is a valid part (or absent). `name` and `field` name the part in the
- * messages, as `checkThemePart`. */
-export function themePartProblems(name: string, part: unknown, field: string): Diagnostic[] {
+ * empty when `part` is a valid part (or absent). The messages do not name the file of the part. */
+export function themePartProblems(part: unknown): Diagnostic[] {
   const checked = runUserCode(() => {
-    checkThemePart(name, part, new Error(`${name}: ${field}`), field);
+    checkThemePart("", part, new Error("theme"), "theme");
   });
   if (checked._tag === "Right") return [];
   if (checked.left instanceof AulaError) return [checked.left.diagnostic];
@@ -552,7 +548,7 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
   let files: readonly FontFile[] | undefined | null;
   let words: Lexicon | undefined | null;
   for (const part of parts) {
-    checkThemePart("m.mergeTheme", part, call, "theme");
+    checkThemePart("m.mergeTheme: ", part, call, "theme");
     const { rules: partRules, ...groups } = part;
     if (partRules != null) {
       given = true;

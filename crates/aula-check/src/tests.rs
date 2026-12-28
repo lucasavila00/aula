@@ -811,7 +811,7 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
         label: "videos".into(),
         videos: vec![
             VideoOutcome::Checked { model: Box::new(check(vec![], vec![])) },
-            VideoOutcome::Failed { name: "w".into(), findings: vec![warning("stopped", 3)] },
+            VideoOutcome::Failed { names: vec!["w".into()], findings: vec![warning("stopped", 3)] },
         ],
         playlist: vec![finding(Severity::Warning, "music", "the same music", None)],
         json,

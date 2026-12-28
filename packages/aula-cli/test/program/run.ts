@@ -161,7 +161,7 @@ export async function startAula(
 }
 
 /** Runs `aula <args>` in `cwd` with `input` on its stdin. It writes its files in `out`, which is not there
- * before the call and after it. */
+ * before the call and after it. `signal` ends it when no test runs: in a hook. */
 export async function aula(
   args: readonly string[],
   {
@@ -170,17 +170,20 @@ export async function aula(
     input,
     env,
     program,
+    signal,
   }: {
     cwd: string;
     out: string;
     input: string;
     env: Readonly<Record<string, string>>;
     program?: string | null | undefined;
+    signal?: AbortSignal | null | undefined;
   },
 ): Promise<Ran> {
   await fs.mkdir(out);
   const child = spawn(program ?? AULA, args, { cwd, env: { ...process.env, ...env } });
-  endsWithTest(child);
+  if (signal == null) endsWithTest(child);
+  else signal.addEventListener("abort", () => child.kill());
   child.stdin.on("error", () => undefined);
   child.stdin.end(input);
   const [stdout, stderr, [code]] = await Promise.all([
