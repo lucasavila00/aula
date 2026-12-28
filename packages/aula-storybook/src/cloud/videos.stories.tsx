@@ -79,13 +79,23 @@ export const RenameOrganization: Story = {
 };
 /** The organization that the settings of the server name: nobody can rename it, so it has no menu. */
 export const OrganizationOfTheSettings: Story = { args: { ...home, canRename: false } };
-/** The steps to connect an agent, on the page with projects. */
-export const ConnectOpen: Story = {
+const openConnect = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: "Connect your agent" }));
+};
+/** The steps to connect an agent, on the page with projects: a tab for each way to connect. */
+export const ConnectOpen: Story = { args: home, play: openConnect };
+export const ConnectTeamOpen: Story = {
   args: home,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Connect your agent" }));
+  play: async (context) => {
+    await openConnect(context);
+    await userEvent.click(await screen.findByRole("tab", { name: "Claude Team" }));
   },
 };
+/** The settings of the server have one way to connect: no tabs. */
+export const ConnectOnlyClaude: Story = { args: { ...home, agentSetups: ["claude"] }, play: openConnect };
+export const ConnectOnlyTeam: Story = { args: { ...home, agentSetups: ["claudeTeam"] }, play: openConnect };
+/** No project, in a team. */
+export const EmptyOnlyTeam: Story = { args: { ...videosEmptyWriter, agentSetups: ["claudeTeam"] } };
 const openPlaylistMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   const [button] = within(canvasElement).getAllByRole("button", { name: /^More about the playlist/ });
   if (button != null) await userEvent.click(button);

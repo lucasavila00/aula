@@ -1,21 +1,27 @@
 // The size of the picture that Auto chooses (docs/adr/73-a-slow-computer-gets-fewer-pixels.md): all its rules, with plain
-// numbers. Auto counts the pictures that the paint worker finished in each second of play. When they are too few for 5
-// seconds, the picture gets half the width and half the height. When this did not help, the pixels were not the cause: it
-// gets all of them again.
+// numbers. A slow computer first gets fewer pictures, down to 30 a second (`pace` in client.ts), and the picture keeps all
+// its pixels. Auto counts the pictures that the paint worker finished in each second of play. When they are fewer than
+// that for 5 seconds, the picture gets the next smaller size of `SIZES`. When the smallest one did not help, the pixels
+// were not the cause: the picture gets the size that it had before.
 
 /** The milliseconds of a second. */
 const SECOND = 1000;
 /** The seconds that Auto looks at before a change, and after it. */
 const SECONDS = 5;
-/** The pictures of a second are too few below this share of the goal, as in `pace` (client.ts). */
-const ENOUGH = 0.8;
-/** The most pictures that the goal asks for: more are not worth a softer picture. */
-const MOST = 120;
-/** A change helped when the pictures of a second are this many times those before it. `pace` gives a picture at each
- * refresh, each second or each third one, so a real gain is larger. */
-const HELPED = 1.25;
-/** The shorter side of the smallest stage that gets a smaller picture, in pixels: the picture then has 540 or more. */
-const SMALLEST = 1080;
+/** The pictures of a second that Auto wants. A softer picture is not worth more of them. */
+const GOAL = 30;
+/** The pictures of a second are too few below this share of the goal. `pace` gives a picture at each whole number of
+ * refreshes. So about 30 a second are 27.5 at 165 Hz and 28.8 at 144 Hz, and they are enough. The next step of a slower
+ * computer is 20 to 25, and too few. */
+const ENOUGH = 0.87;
+/** The sizes of the picture, as shares of the width and of the height of the stage. */
+const SIZES = [1, 0.75, 0.5] as const;
+type Size = (typeof SIZES)[number];
+/** The smallest size helped when the pictures of a second are this many times those before the first change. A picture
+ * that needs 4 refreshes and not 5 helps (1.25 times), and one that needs 5 and not 6 does not (1.2 times). */
+const HELPED = 1.22;
+/** The fewest pixels on the shorter side of a smaller picture. */
+const SMALLEST = 540;
 
 /** What Auto reads at an animation frame. */
 export interface AutoFrame {
@@ -34,20 +40,20 @@ export interface AutoFrame {
 /** Auto for one video on a stage whose shorter side has `side` pixels. */
 export interface Auto {
   /** The share of the width and of the height of the stage that the picture has now. */
-  share(): 1 | 0.5;
+  share(): Size;
   /** Counts one animation frame of the page. */
   frame(now: AutoFrame): void;
 }
 
 export function autoResolution(side: number): Auto {
-  let share: 1 | 0.5 = 1;
+  let share: Size = 1;
   /** The most animation frames that the page had in a second. A browser that is late gives fewer of them, so one second
    * alone does not say what the screen can show. */
   let best = 0;
   /** The pictures of each of the last counted seconds. */
   let rates: number[] = [];
-  /** The pictures of a second before the change to a smaller picture, while Auto looks if the change helps. */
-  let before: number | null | undefined = null;
+  /** The size before the first change and its pictures of a second, while Auto looks if a smaller picture helps. */
+  let before: { size: Size; pictures: number } | null | undefined = null;
   /** A smaller picture did not help in this chapter. */
   let held = false;
   let chapter: number | null | undefined = null;
@@ -63,7 +69,7 @@ export function autoResolution(side: number): Auto {
     second = null;
     first = true;
   };
-  const change = (to: 1 | 0.5): void => {
+  const change = (to: Size): void => {
     share = to;
     rates = [];
     restart();
@@ -71,21 +77,26 @@ export function autoResolution(side: number): Auto {
 
   /** Takes a counted second with `rate` pictures. */
   const count = (rate: number): void => {
-    const enough = ENOUGH * Math.min(best, MOST);
+    const enough = ENOUGH * Math.min(best, GOAL);
     rates = [...rates.slice(1 - SECONDS), rate];
     if (rates.length < SECONDS) return;
     const mean = rates.reduce((sum, one) => sum + one, 0) / SECONDS;
-    if (before != null) {
-      const helped = mean >= enough || mean >= HELPED * before;
+    if (before == null ? rates.some((one) => one >= enough) : mean >= enough) {
       before = null;
-      if (helped) return;
+      return;
+    }
+    const smaller = SIZES.find((size) => size < share && size * side >= SMALLEST);
+    if (smaller != null) {
+      before ??= { size: share, pictures: mean };
+      change(smaller);
+    } else if (before != null) {
+      const { size, pictures } = before;
+      before = null;
+      if (mean >= HELPED * pictures) return;
       held = true;
       // The browser can have a new limit, for example to save the battery.
       best = 0;
-      change(1);
-    } else if (share === 1 && rates.every((one) => one < enough)) {
-      before = mean;
-      change(0.5);
+      change(size);
     }
   };
 
@@ -96,7 +107,7 @@ export function autoResolution(side: number): Auto {
         chapter = now;
         held = false;
         // The seconds before the change were of another chapter.
-        if (before != null) share = 1;
+        if (before != null) share = before.size;
         before = null;
         rates = [];
         restart();
@@ -113,7 +124,7 @@ export function autoResolution(side: number): Auto {
         if (passed < SECOND) return;
         const each = SECOND / passed;
         best = Math.max(best, second.frames * each);
-        const counts = plays && !first && !second.works && !held && side >= SMALLEST;
+        const counts = plays && !first && !second.works && !held;
         first = false;
         const rate = (pictures - second.pictures) * each;
         if (counts) count(rate);

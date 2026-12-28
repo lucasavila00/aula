@@ -395,6 +395,16 @@ pub struct SetLevel {
     pub level: Level,
 }
 
+/// A way to connect an agent to the app. The settings of the server say which ones the web app shows.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentSetup {
+    /// Each person adds the connector to their Claude.
+    Claude,
+    /// The owner of a team of Claude added the connector, and each member signs in.
+    ClaudeTeam,
+}
+
 /// What a person can do. An admin can also archive a project, make it public and change the level of a person.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1429,10 +1439,10 @@ data! {
         pub cards: Vec<Card>,
     }
     /// The `structuredContent` of the tool `watch`: the state of the build of a link. `player` is the URL of
-    /// the page of the lite player, and `start` what it plays.
+    /// the page of the lite player, `start` what it plays, and `still` the URL of the picture of the video.
     #[serde(tag = "state")]
     pub enum Watched {
-        Ready { player: String, start: Box<Start>, paragraphs: Vec<VideoParagraph> },
+        Ready { player: String, start: Box<Start>, still: String, paragraphs: Vec<VideoParagraph> },
         Loading,
         Error,
     }
@@ -1492,6 +1502,8 @@ data! {
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
+        /// The ways to connect an agent that the page shows, in this order. It has one or more.
+        pub agent_setups: Vec<AgentSetup>,
         pub projects: Vec<ProjectRow>,
     }
     /// The home page of a person with no sign-in, when no listed project has a published video. It says nothing of
@@ -1534,6 +1546,8 @@ data! {
         pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
+        /// The ways to connect an agent that the page shows, in this order. It has one or more.
+        pub agent_setups: Vec<AgentSetup>,
         pub playlists: Vec<Playlist>,
     }
     /// The Issues tab of a project: the issues of all its videos. `project` has the number of the open ones.

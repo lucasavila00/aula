@@ -99,6 +99,18 @@ To connect Claude Code, use the URL of the app and `/mcp`. Another MCP client ta
 claude mcp add --transport http aula-cloud https://videos.example.com/mcp
 ```
 
+The home page of the web app gives each person these steps, with **Connect your agent**. The setting `agentSetups` says which steps it shows.
+
+### A team of Claude
+
+In a team of Claude, the owner of the team adds aula-cloud one time. Then each member only signs in. The owner does this:
+
+1. Open [**Organization settings**, then **Connectors**](https://claude.ai/admin-settings/connectors). Select **Add**, then a custom connector.
+2. Write the URL of the app and `/mcp`, for example `https://videos.example.com/mcp`.
+3. Write the name **aula-cloud**, because the steps for the members use this name. Then select **Add**.
+
+Then set `agentSetups` to `["claudeTeam"]`, and start the frontend server again. When some people have their own account of Claude, set it to `["claude", "claudeTeam"]`.
+
 ## The organizations
 
 An organization has its projects and its members. A private project is only for the members of its organization. Each URL of a project starts with the address of its organization: `https://videos.example.com/acme/projects/finance`.
@@ -211,6 +223,7 @@ The two files have some settings in common. Give them the same values, and start
 | `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `seedOrg`, `autoJoinOrg`, `canCreateOrgs` | The frontend server | [The organizations](#the-organizations). |
+| `agentSetups` | The frontend server | The steps that **Connect your agent** shows: a list with one or more of `"claude"` (each person adds the connector) and `"claudeTeam"` (the owner of [a team of Claude](#a-team-of-claude) added it), each one time. With two, each one has a tab, in this order. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |

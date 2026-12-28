@@ -18,6 +18,8 @@ export class Splash {
   private ended = false;
   /** React has rendered its part of the page. */
   private rendered = false;
+  /** The picture of the video that a host put in the loading screen is gone (skeleton.ts). */
+  private faded = false;
 
   constructor(document: Document) {
     this.root = document.getElementById("splash");
@@ -37,6 +39,13 @@ export class Splash {
   end(): void {
     this.root?.setAttribute("data-state", "done");
     this.ended = true;
+    const still = this.root?.querySelector(".splash-still img");
+    if (still == null) this.faded = true;
+    else
+      still.addEventListener("transitionend", () => {
+        this.faded = true;
+        this.leave();
+      });
     this.leave();
   }
 
@@ -46,8 +55,8 @@ export class Splash {
     this.leave();
   }
 
-  /** Removes the loading screen from the document, after both `end` and `mounted`, in any order. */
+  /** Removes the loading screen from the document, after `end`, the fade of its picture and `mounted`, in any order. */
   private leave(): void {
-    if (this.ended && this.rendered) this.root?.remove();
+    if (this.ended && this.faded && this.rendered) this.root?.remove();
   }
 }

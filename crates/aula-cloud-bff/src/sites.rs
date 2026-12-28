@@ -42,6 +42,10 @@ pub struct Played {
     pub aula: String,
     /// `player` of a [`Start`](aula_contract::Start), as the CLI wrote it.
     pub player: Value,
+    /// The name of its picture, a file of the video.
+    pub picture: String,
+    /// Its title: the text of the picture.
+    pub title: String,
 }
 
 /// A file of a video.
@@ -155,6 +159,11 @@ impl Server {
 
     /// What the page of `video` of `site` plays.
     pub async fn played(&self, site: &SiteFile, video: &SiteVideo) -> Result<Played, Failure> {
-        Ok(Played { aula: site.aula.clone(), player: self.play(video).await?.player })
+        Ok(Played {
+            aula: site.aula.clone(),
+            player: self.play(video).await?.player,
+            picture: video.picture.clone(),
+            title: video.title.clone(),
+        })
     }
 }

@@ -16,7 +16,7 @@ use axum::response::{IntoResponse as _, Response};
 
 use crate::answer::Failure;
 use crate::media::put;
-use crate::players;
+use crate::players::{self, Still};
 use crate::server::Server;
 use crate::sites::Played;
 use crate::strangers::Opened;
@@ -41,7 +41,7 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
     let Some(Opened { project, hash, site, video }) = server.opens(&org.id, link_id).await? else {
         return Ok(None);
     };
-    let Played { aula, player } = server.played(&site, &video).await?;
+    let Played { aula, player, picture, title } = server.played(&site, &video).await?;
     let folder = LinkFilePath {
         org: project.org.to_string(),
         link_id: link_id.to_owned(),
@@ -56,19 +56,21 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
         takes: None,
         fills: Some(true),
     };
+    let still = Still { picture: &picture, title: &title };
     let lite = players::player(&server.store.bucket, &aula).await?.lite;
-    let html = players::page(server, &aula, &lite, &start).await?;
+    let html = players::page(server, &aula, &lite, &start, Some(still)).await?;
     let mut answer = html.into_response();
     put(&mut answer, HEADERS);
     Ok(Some(answer))
 }
 
 /// The code that shows the video of the link id `link_id` of `project` with the title `title` in a page of another site. The origin
-/// of the page is opaque, so each permission names all origins (`*`).
+/// of the page is opaque, so each permission names all origins (`*`). The background shows before the page loads.
 pub fn code(server: &Server, project: &Project, link_id: &str, title: &str) -> String {
     format!(
-        "<iframe src=\"{}{}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
-         allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"{}\"></iframe>",
+        "<iframe src=\"{}{}\" title=\"{}\" loading=\"lazy\" \
+         style=\"width:100%;aspect-ratio:16/9;border:0;background:#111\" \
+         allow=\"autoplay *; fullscreen *\" allowfullscreen></iframe>",
         server.settings.app_url.url,
         EMBED.href(&WatchPath { org: project.org.to_string(), link_id: link_id.to_owned() }),
         escape_html(title),

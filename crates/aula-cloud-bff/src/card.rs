@@ -102,14 +102,15 @@ pub async fn watch(
     };
     let video = &linked.at.video;
     let of = site.video(video).ok_or_else(|| format!("the site {id} has no video {video}"))?;
-    let Played { aula, player } = server.played(&site, of).await?;
+    let Played { aula, player, picture, .. } = server.played(&site, of).await?;
     let app = server.settings.app_url.url.clone();
     let path = players::player(&server.store.bucket, &aula).await?.lite;
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
     let files = card_url(server, &linked.member, &id, &format!("{video}/"))?;
     let text = format!("{files}\n{page}");
+    let still = format!("{files}{picture}");
     let start = Start { app, files, player, takes, fills: None };
-    let ready = Watched::Ready { player: page, start: Box::new(start), paragraphs };
+    let ready = Watched::Ready { player: page, start: Box::new(start), still, paragraphs };
     Ok(Ok(Told { text, data: serde_json::to_value(ready)? }))
 }
 
