@@ -35,7 +35,7 @@ pub struct CacheLimits<L = FolderLimit> {
     pub speech: L,
     /// The measured times of the speech.
     pub measured: L,
-    /// The checks of the chapters.
+    /// The checks of the chapters, their scripts, and the predicted times of the sentences.
     pub check: L,
     /// The drawings of the chapters.
     pub draw: L,
@@ -98,7 +98,8 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     speech: FolderLimit { max_gigabytes: 10.0, unused_days: 90 },
     // 4 KB of the disk for a file: about 120,000 cues. The voice of the computer makes them again.
     measured: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
-    // About 4 KB for a file, and three files for a chapter: about 40,000 chapters.
+    // About 4 KB of the disk for a file: four files for a chapter and one for each sentence. With 10 sentences in a chapter,
+    // about 9,000 chapters.
     check: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
     // About 150 KB for a chapter: 34,000 drawings. A new time of a sentence is a new drawing.
     draw: FolderLimit { max_gigabytes: 5.0, unused_days: 30 },
