@@ -3799,7 +3799,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await embedded.locator("main .fullscreen").click();
     await expect.poll(() => embedded.locator("html").evaluate(() => document.fullscreenElement != null)).toBe(true);
     await stranger.page.evaluate(() => document.exitFullscreen());
-    // The player fills the frame, and its link to aula opens in a new window.
+    // The player fills the frame, and its aula button opens the page of the full video in a new window. From there, the aula button goes
+    // to the homepage of aula.
     const edges = await embedded.locator(".player").evaluate((player) => {
       const { left, top, right, bottom } = player.getBoundingClientRect();
       return [left, top, window.innerWidth - right, window.innerHeight - bottom];
@@ -3808,10 +3809,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await context.route("https://lucasavila00.github.io/**", (route) => route.fulfill({ body: "aula" }));
     const opened = context.waitForEvent("page");
     await embedded.locator(".player").hover();
-    await embedded.getByRole("link", { name: "aula" }).click();
-    const website = await opened;
+    await embedded.getByRole("link", { name: "Open the full video" }).click();
+    const full = await opened;
+    await expect(full).toHaveURL(`${APP}${link}`);
+    await expect(full.locator("iframe")).toBeVisible();
+    await plays(full);
+    const homepage = context.waitForEvent("page");
+    await full.frameLocator("iframe").locator(".player").hover();
+    await full.frameLocator("iframe").getByRole("link", { name: "aula", exact: true }).click();
+    const website = await homepage;
     await expect(website.locator("body")).toHaveText("aula");
     await website.close();
+    await full.close();
     expect(await context.cookies()).toEqual([]);
     expect(failed).toEqual([]);
 

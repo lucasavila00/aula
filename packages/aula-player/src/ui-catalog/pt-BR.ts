@@ -23,6 +23,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     player: "Player",
     info: "Informações",
     aulaLink: "aula",
+    fullVideo: "Abrir o vídeo completo",
   },
   waits: {
     video: "Carregando o vídeo…",

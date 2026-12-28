@@ -24,6 +24,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     player: "Reproductor",
     info: "Información",
     aulaLink: "aula",
+    fullVideo: "Abrir el video completo",
   },
   waits: {
     video: "Cargando el video…",

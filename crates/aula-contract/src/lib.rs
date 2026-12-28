@@ -890,6 +890,11 @@ pub struct Start {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub fills: Option<bool>,
+    /// The URL of the page of the full video, on the embed page: the aula button opens it. Only the lite player reads it. With
+    /// none, the button asks the card to open its page ([`PlayerMessage::AulaOpen`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub page: Option<String>,
 }
 
 /// What a person writes on a video with the write button of the player.
@@ -927,6 +932,8 @@ pub enum PlayerMessage {
         /// The id of a prebuilt voice.
         narrator: String,
     },
+    /// A person pressed the aula button in a card: the card opens the page of the full video. Only the lite player sends it.
+    AulaOpen,
 }
 
 /// The place of a paragraph of narration in a video.

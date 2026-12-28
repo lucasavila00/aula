@@ -168,6 +168,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       events: null,
       webApp: null,
       card: null,
+      fullVideo: null,
       mode: { ofHost: false, watch: unused },
       onServer: unused,
       onError: unused,

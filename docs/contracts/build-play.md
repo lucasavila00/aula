@@ -240,6 +240,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 | `player` | `player` of the [`PlayFile`](#the-files-of-a-build) of the video |
 | `takes` | What a person can write on the video: `issue` or `comment`. Only the lite player reads it. |
 | `fills` | `true`: the player fills its frame. Only the lite player reads it. |
+| `page` | The URL of the page of the full video. The aula button of the lite player opens it in a new tab. The [embed page](public-urls.md#the-player-in-a-page-of-another-site) has it, and a card does not. |
 
 The full player reads the view (the video, its article or its slides) from the URL of its page.
 
@@ -269,12 +270,13 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-write` | Each player | Its page | A person pressed the write button at this paragraph. The player stopped and left full screen. |
 | `aula-narrator` | Each player | Its page | The player has this voice now. |
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
+| `aula-open` | The lite player | The card | A person pressed the aula button. The card opens the page of the video, as its own button does. The message has no URL. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 | `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads. |
 
 - **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
-- With no `takes`, the lite player sends only `aula-file-missing`. It sends nothing when its entry script is the missing file.
+- With no `takes`, the lite player sends only `aula-file-missing`, and `aula-open` in a card. It sends nothing when its entry script is the missing file.
 - **A message has the paragraph and no time** ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). The page knows the times from `starts` and the last `aula-narrator`.
 
 | Sender | The target origin | What the receiver checks |

@@ -607,7 +607,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         format!(
             "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
              <script id=\"aula-start\" type=\"application/json\">\
-             {{\"app\":\"http://app.test\",\"files\":\"http://app.test/acme/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}},\"fills\":true}}\
+             {{\"app\":\"http://app.test\",\"files\":\"http://app.test/acme/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}},\"fills\":true,\"page\":\"http://app.test/acme/v/{link_id}\"}}\
              </script><title>aula</title></head><div class=\"splash-still\">{still}</div></html>"
         )
     );
@@ -930,6 +930,8 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     install.passed("main", &second, "2026-12-04T10:00:00.000Z", chapters.clone()).await;
     install.gives_site(&finance.project, &second, true).await;
     assert_eq!(finance.link_id("bonds").await, link_id);
+    let embed = install.read(&format!("/acme/embed/{link_id}")).await.body;
+    assert!(embed.contains(&format!(r#""page":"{url}""#)), "{embed}");
     let answer = install.read(&link).await;
     let site = format!("/acme/v/{link_id}/{}/", install.site_of(&second).await);
     assert!(answer.body.contains(&format!("{site}bonds/")), "{answer:?}");

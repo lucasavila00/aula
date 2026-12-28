@@ -138,7 +138,7 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 
 ### The player in a page of another site
 
-`<org>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no write button. The page is of the version that is published when it loads. **Share** gives the code:
+`<org>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no write button. Its aula button opens `<org>/v/<link id>`, the page of the full video, in a new tab. The page is of the version that is published when it loads. **Share** gives the code:
 
 ```html
 <iframe src="https://videos.example.com/acme/embed/3q2-7wAAECk0NTY3ODkxMg" title="Bonds" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0;background:#111" allow="autoplay *; fullscreen *" allowfullscreen></iframe>
@@ -148,7 +148,7 @@ The dark background shows before the page loads. The page has the picture of the
 
 | Header of the page | Value | Why |
 | --- | --- | --- |
-| `Content-Security-Policy` | `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *` | The origin of the page is opaque, also when a person opens the URL directly: it has no cookie and no storage. Each site can show it. The link to the website of aula opens in a new window. |
+| `Content-Security-Policy` | `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *` | The origin of the page is opaque, also when a person opens the URL directly: it has no cookie and no storage. Each site can show it. The link to the page of the full video opens in a new window. |
 | `Cross-Origin-Resource-Policy` | `cross-origin` | A site with cross-origin isolation can show it. |
 | `Cache-Control` | `private, no-store` | A new version has another page. |
 | `X-Robots-Tag` | `noindex` | |

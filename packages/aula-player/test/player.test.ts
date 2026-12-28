@@ -329,6 +329,7 @@ function setup(real?: Parts | null | undefined) {
       events: null,
       webApp: null,
       card: null,
+      fullVideo: null,
       mode: { ofHost: false, watch: unused },
       onServer: unused,
       onError: unused,

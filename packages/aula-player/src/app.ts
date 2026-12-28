@@ -86,8 +86,11 @@ const NO_VIDEOS: Listing = { title: "", description: null, playlists: [], pages:
 export function pageApp(capabilities: PageCapabilities, site: PageStart, loadReact: LoadReact): App {
   const strings: UiStrings = uiStrings(site.language);
   const splash = getSplashMemoized(capabilities);
+  const { fullVideo } = capabilities.page;
   // The app's markup goes beside the loading screen, which covers it until the page shows its content.
-  capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
+  capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings, fullVideo));
+  if (typeof fullVideo === "function")
+    capabilities.document.querySelector(".aula-link")?.addEventListener("click", fullVideo);
   // Vite's `appBuild` inlines the version tag and the commit. The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;

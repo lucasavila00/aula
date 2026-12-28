@@ -5,7 +5,7 @@
 //!
 //! Each site can show the page, so its header has a sandbox: its origin is opaque, also when a person opens the URL
 //! directly. So a site that shows it gets no access to the cookies and the storage of the app. The sandbox lets
-//! the player open a link in a new window, with no sandbox there: its link to the website of aula.
+//! the player open a link in a new window, with no sandbox there: its link to the page of the full video.
 
 use aula_cloud_contract::{EMBED, LinkFilePath, WATCH_FILE, WatchPath};
 use aula_cloud_store::projects::Project;
@@ -49,12 +49,14 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
         path: String::new(),
     };
     let app = server.settings.app_url.url.clone();
+    let page = server.watch_link(&project, link_id);
     let start = Start {
         files: format!("{app}{}", WATCH_FILE.href(&folder)),
         app,
         player,
         takes: None,
         fills: Some(true),
+        page: Some(page),
     };
     let still = Still { picture: &picture, title: &title };
     let lite = players::player(&server.store.bucket, &aula).await?.lite;
