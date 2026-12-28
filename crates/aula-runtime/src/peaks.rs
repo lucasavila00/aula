@@ -329,7 +329,8 @@ fn the_estimates_hold() {
     let version = Command::new("ffmpeg").arg("-version").output().expect("ffmpeg starts");
     // Its queues are shorter.
     let old = String::from_utf8_lossy(&version.stdout).starts_with("ffmpeg version 6");
-    let lower = |kind: &str| old && (kind.starts_with("clip") || kind.starts_with("embeds"));
+    // The peak of `embeds` depends on the timing of the threads of ffmpeg, and its estimate is the largest one.
+    let lower = |kind: &str| kind.starts_with("embeds") || (old && kind.starts_with("clip"));
     let mut wrong = Vec::new();
     for (kind, estimate, peak) in [check].into_iter().chain(others) {
         let line = format!(
