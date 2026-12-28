@@ -1,11 +1,7 @@
 // The text of a time in a video, on the pages and in the card of a chat.
-import type { VideoParagraph } from "./generated/contract.ts";
+import { clockOf } from "aula-ui/clock";
 
-/** A second as m:ss. */
-export const clockOf = (seconds: number): string => {
-  const whole = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
-};
+import type { VideoParagraph } from "./generated/contract.ts";
 
 /** The start of `paragraph` with the voice `narrator`, as m:ss. Null: the page does not know the time (ADR 57). */
 export const startOf = (

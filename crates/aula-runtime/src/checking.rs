@@ -28,7 +28,8 @@ use aula_check::steps::{
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::timeline_text;
 use aula_check::types::{
-    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotChapter, SnapshotMusic, VideoOutcome,
+    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, SnapshotChapter, SnapshotMusic,
+    VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
@@ -40,6 +41,7 @@ use aula_site::catalog;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::{ENTRY, RunVideo};
 use aula_site::stems;
+use aula_stage::timeline::Clip;
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 use tokio::sync::oneshot;
@@ -51,9 +53,10 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
-use crate::load::{FullGraph, Hash, Modules};
+use crate::load::{FullGraph, Modules};
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
+use crate::progress::{ProgressLine, Reader};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
 use crate::voice::Narrator;
@@ -420,12 +423,12 @@ impl Checking {
         Ok(playlist)
     }
 
-    /// The hashes of the files that each chapter of the video `listed` shows. `said` has their paths.
-    fn shown(
+    /// The hashes of the clips of each chapter of the video `listed`. `said` has the clips.
+    fn clips(
         &self,
         listed: &ListedVideo,
         said: &aula_check::types::SnapshotVideo,
-    ) -> Result<Vec<Vec<Hash>>, Failed> {
+    ) -> Result<Vec<Vec<ClipHash>>, Failed> {
         let own = self.project.video(&listed.id)?;
         let of = |(module, chapter): (&String, &SnapshotChapter)| {
             let modules = Modules {
@@ -437,12 +440,16 @@ impl Checking {
                     .collect(),
             };
             let files = self.graph.as_ref().map(|graph| graph.of_step(&modules));
-            let hash = |path: &String| {
-                let hash = files.as_ref().and_then(|files| files.get(path)?.hash);
-                let name = self.project.name(path).unwrap_or_else(|| path.clone());
-                hash.ok_or_else(|| self.project.named(not_imported(&name, module)).into())
+            let hash = |name: &String| {
+                let path = self.project.asset(name);
+                let hash = path.and_then(|path| files.as_ref()?.get(&path)?.hash);
+                hash.ok_or_else(|| self.project.named(not_imported(name, module)))
             };
-            chapter.shown.iter().map(hash).collect()
+            let clip = |clip: &Clip| {
+                let image = clip.image.as_ref().map(hash).transpose()?;
+                Ok(ClipHash { file: hash(&clip.path)?, image })
+            };
+            chapter.clips.iter().map(clip).collect()
         };
         own.chapters.iter().zip(&said.chapters).map(of).collect()
     }
@@ -517,9 +524,9 @@ impl Checking {
                     if let Some(thumbnail) = thumbnail {
                         bytes.thumbnail.clone_from(&thumbnail.bytes);
                     }
-                    let files = self.shown(listed, &video)?;
-                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
-                        chapter.files = files;
+                    let clips = self.clips(listed, &video)?;
+                    for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
+                        chapter.clips = clips;
                     }
                     Ok::<_, Failed>(snapshot_video(&video, &bytes))
                 });
@@ -629,7 +636,7 @@ fn needs_all(command: &Command) -> bool {
     }
 }
 
-/// The error of the file `name`, which a chapter shows and does not import. `module` is that of the chapter.
+/// The error of the file `name` of a clip that a chapter shows and does not import. `module` is that of the chapter.
 fn not_imported(name: &str, module: &str) -> Diagnostic {
     Diagnostic::error(format!(
         "the chapter shows {name}, and no import of the chapter, its video or its themes reaches this file"
@@ -645,7 +652,7 @@ fn tell(first: &First, line: String, working: bool) {
     first.tell(move |scope| {
         let state = State::of(scope);
         // A terminal that is closed does not stop the command.
-        let _ = if working { state.working(&line) } else { state.show(Some(&line)) };
+        let _ = state.show(&line, working);
     });
 }
 
@@ -676,7 +683,7 @@ fn text_of(lines: &[String]) -> String {
 
 /// Writes what the code of the chapters wrote, then `text`, in place of the line of the progress.
 fn say(state: &mut State, printed: Vec<Printed>, text: &str, message: bool) -> Result<(), Failure> {
-    state.show(None)?;
+    state.clear()?;
     for Printed { message, text } in printed {
         state.say(&text, message)?;
     }
@@ -696,9 +703,13 @@ fn made(
     let failed = |failure: Failure| failure.message;
     let cwd = State::of(scope).host.env().cwd;
     let mut cloud = None;
+    let state = State::of(scope);
+    state.progress = ProgressLine::new(match command.name {
+        CommandName::BuildCloud => Reader::Server,
+        _ if state.host.env().terminal => Reader::Terminal,
+        _ => Reader::Nobody,
+    });
     if command.name == CommandName::BuildCloud {
-        let state = State::of(scope);
-        state.for_server();
         let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
         match Out::new(state, &out, folder) {
             Ok(out) => cloud = Some(out),
@@ -706,7 +717,7 @@ fn made(
         }
     }
     let exports = load(scope, entry)?;
-    State::of(scope).show(Some("loading the project")).map_err(failed)?;
+    State::of(scope).show("loading the project", false).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command, None).map_err(failed)? {
         let ended = match cloud {
             Some(out) => {
@@ -716,8 +727,8 @@ fn made(
         };
         return Ok((ended, vec![]));
     }
-    State::of(scope).show(Some("checking the types")).map_err(failed)?;
-    State::of(scope).show(Some("loading the videos")).map_err(failed)?;
+    State::of(scope).show("checking the types", false).map_err(failed)?;
+    State::of(scope).show("loading the videos", false).map_err(failed)?;
     let steps = serve(scope, exports)?;
     let checking = Checking::new(scope, steps).map_err(failed)?;
     let command = command.clone();

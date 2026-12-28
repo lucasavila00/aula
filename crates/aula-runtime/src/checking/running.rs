@@ -100,9 +100,14 @@ impl Checking {
     }
 
     /// Refuses a voice that this computer does not speak.
-    fn all_live(selected: &Selected) -> Result<(), NotSaved> {
+    fn all_live(&self, command: &Command, selected: &Selected) -> Result<(), NotSaved> {
+        let live = catalog::default_voice(self.project.declared.json.language);
+        let more = match command.name {
+            CommandName::Export => format!(", or add --narrator {live} to use the voice of aula"),
+            _ => String::new(),
+        };
         let not_live =
-            selected.videos.iter().filter_map(|video| catalog::not_live(video.voices(), ""));
+            selected.videos.iter().filter_map(|video| catalog::not_live(video.voices(), &more));
         let not_live: Vec<_> = not_live.collect();
         if not_live.is_empty() { Ok(()) } else { Err(NotSaved::Refused(not_live)) }
     }
@@ -116,15 +121,12 @@ impl Checking {
     ) -> Result<(ProjectChecked, Vec<SavedVideo>), NotSaved> {
         let server = self.speech_server(command).await?;
         let mut selected = self.select().await.map_err(refused)?;
-        let known = match command.name {
-            CommandName::Export => {
-                Some(self.export_voice(command, &mut selected, server.as_ref()).await?)
-            }
-            _ => None,
-        };
+        if command.name == CommandName::Export {
+            self.one_voice(command, &mut selected).map_err(refused)?;
+        }
         let prebuilt = command.prebuilt || command.name != CommandName::Build;
-        if command.name == CommandName::Build && prebuilt && server.is_none() {
-            Self::all_live(&selected)?;
+        if command.name != CommandName::BuildCloud && prebuilt && server.is_none() {
+            self.all_live(command, &selected)?;
         }
         let videos = selected.videos.clone();
         let chapters = videos.iter().map(|video| {
@@ -152,10 +154,7 @@ impl Checking {
             let folder = Arc::new(folder().await?);
             let speech = match prebuilt {
                 true => {
-                    let voices = match known {
-                        Some(voices) => voices,
-                        None => self.prebuilt_voices(&videos, server.as_ref()).await?,
-                    };
+                    let voices = self.prebuilt_voices(&videos, server.as_ref()).await?;
                     let (cache, server) = (self.speech_cache().await, server.clone());
                     Speech::Stored { cache, voices, server }
                 }

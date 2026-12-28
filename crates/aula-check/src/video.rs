@@ -95,15 +95,13 @@ impl VideoToCheck {
         }
         let Self { id, language, loaded, plan, parts, .. } = self;
         let mut bytes = HashMap::new();
-        let mut files = HashMap::new();
         let mut run_of = |chapter: u32| {
             let (mut findings, text) = findings.remove(&chapter).unwrap_or_default();
             let drawn = drawn.remove(&chapter).map(|(drawn, own)| {
                 bytes.insert(chapter, own);
                 drawn
             });
-            let ChapterDrawn { diagnostics, timeline, pace, shown } = drawn.unwrap_or_default();
-            files.insert(chapter, shown.unwrap_or_default());
+            let ChapterDrawn { diagnostics, timeline, pace } = drawn.unwrap_or_default();
             findings.timing = diagnostics;
             (findings, text, timeline, pace)
         };
@@ -167,7 +165,7 @@ impl VideoToCheck {
         for index in &indexes {
             let own = bytes.remove(index).and_then(|own| own.into_iter().next());
             let Some(scene) = own else { return Ok((model, None)) };
-            shown.push(ChapterBytes { scene, files: Vec::new() });
+            shown.push(ChapterBytes { scene, clips: Vec::new() });
         }
         let cues = |index: u32| script.cues.get(index as usize).cloned().unwrap_or_default();
         let mut all = script.cues.iter().flatten();
@@ -180,14 +178,10 @@ impl VideoToCheck {
             look: loaded.look,
             title_script: cues(0),
             chapters: said
-                .map(|(&index, clips)| SnapshotChapter {
-                    script: cues(index),
-                    clips,
-                    shown: files.remove(&index).unwrap_or_default(),
-                })
+                .map(|(&index, clips)| SnapshotChapter { script: cues(index), clips })
                 .collect(),
         };
-        // The caller adds the scene of the thumbnail and the hashes of the files.
+        // The caller adds the scene of the thumbnail and the hashes of the clips.
         let bytes = SnapshotBytes { title_card, thumbnail: Vec::new(), chapters: shown };
         Ok((model, Some((video, bytes))))
     }

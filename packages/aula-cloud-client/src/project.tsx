@@ -3,13 +3,13 @@
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
 import { InertiaLink, navigate } from "aula-inertia/react";
+import { clockOf } from "aula-ui/clock";
 import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 import type { ReactNode } from "react";
 
 import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
-import { clockOf } from "./clock.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";

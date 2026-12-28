@@ -49,7 +49,7 @@ const PEAK: &str = "peak: ";
 const MINUTE: u32 = 60 * music::RATE as u32;
 
 fn format_of(height: u32) -> VideoFormat {
-    VideoFormat::new(Some(height), Some(30))
+    VideoFormat::new(height, Some(30))
 }
 
 /// The estimate of each kind of work.

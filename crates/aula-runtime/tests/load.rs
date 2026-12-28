@@ -345,6 +345,43 @@ fn a_package_that_is_a_link_is_one_module_with_its_own_packages() {
     assert_eq!(project.run("return JSON.stringify(await load())"), "[true,\"deep\"]");
 }
 
+#[test]
+fn a_package_that_is_a_folder_of_the_project_is_the_module_of_its_path() {
+    let index = "import { Road } from \"kit\";
+import { Road as Same } from \"./packages/kit/road.ts\";
+export default Road === Same;
+";
+    let project = Project::new(&[
+        ("index.ts", index),
+        ("packages/kit/package.json", "{ \"exports\": \"./road.ts\" }"),
+        ("packages/kit/road.ts", "export class Road {}\n"),
+        ("node_modules/readme.txt", ""),
+    ]);
+    let link = project.root.path().join("node_modules/kit");
+    std::os::unix::fs::symlink("../packages/kit", link).expect("the link is made");
+    assert_eq!(project.run("return await load()"), "true");
+}
+
+#[test]
+fn a_package_with_two_folders_is_an_error() {
+    let main = "{ \"main\": \"./a.js\" }";
+    let project = Project::new(&[
+        ("index.ts", "import \"kit\";\nimport \"other\";\n"),
+        ("node_modules/kit/package.json", main),
+        ("node_modules/kit/a.js", ""),
+        ("node_modules/other/package.json", main),
+        ("node_modules/other/a.js", "import \"kit\";\n"),
+        ("node_modules/other/node_modules/kit/package.json", main),
+        ("node_modules/other/node_modules/kit/a.js", ""),
+    ]);
+    let root = fs::canonicalize(project.root.path()).expect("the folder");
+    let root = root.join("node_modules").display().to_string();
+    assert_eq!(
+        project.error().replace(&root, "ROOT"),
+        "node_modules/other/a.js:1:8 module-error: the package \"kit\" has two folders: ROOT/kit and ROOT/other/node_modules/kit"
+    );
+}
+
 /// The files next to each import of `IMPORTS`.
 const FILES: [(&str, &str); 38] = [
     ("x.ts", "export const x = 1;\nexport type T = number;\nexport default x;\n"),

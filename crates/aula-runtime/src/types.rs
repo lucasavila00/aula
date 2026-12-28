@@ -10,8 +10,8 @@
 //! The entry imports only the videos of the command. `tsc` gets a file for each import when a file of the command imports it with a statement, also with `import type`.
 //!
 //! The `tsc` of a project stays open, and all runs of the project use it (`Open`). It keeps only the files that do not
-//! change (`Base`). Each question makes its own program, and reads each file of the project again for that. So a run sees
-//! each change of a file, a link or a package.
+//! change (`Base`). Each question makes its own program from the files of its run. So a run sees each change of a file, a
+//! link or a package.
 
 pub mod client;
 pub mod questions;
@@ -24,7 +24,7 @@ use std::sync::{Arc, PoisonError};
 use std::{fs, iter};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_site::modules::{folder_of, in_folder, in_package};
+use aula_site::modules::{folder_of, in_package};
 use aula_site::project::ENTRY;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -237,14 +237,13 @@ impl Check {
         let next = |from: &str, one: &Import| {
             let how = one.written.how;
             let follows = matches!(how, How::Import | How::Types | How::TypeName);
-            if follows && !in_package(from) { self.target(one) } else { None }
+            one.file().filter(|_| follows && !in_package(from)).cloned()
         };
-        let roots = || self.parts.iter().cloned().chain([ENTRY.to_owned()]);
-        let files = graph.walk(roots(), next);
-        // The errors of a file count when a statement imports it, and not only the name of a type (`import("…").Name`).
-        let counted = graph.walk(roots(), |from, one| {
-            next(from, one).filter(|to| one.written.how != How::TypeName && files.contains(to))
-        });
+        let roots = self.parts.iter().cloned().chain([ENTRY.to_owned()]);
+        let files = graph.walk(roots, next);
+        for file in &files {
+            self.reader.has_read(project.loader.on_disk(file), graph.node(file));
+        }
         let own = files.iter().filter(|name| !in_package(name) && is_code(name));
         let own: BTreeMap<&String, Arc<Node>> = own.map(|name| (name, graph.node(name))).collect();
         let resolutions = self.resolutions(&own, &files);
@@ -253,12 +252,12 @@ impl Check {
         let mut asked = Vec::new();
         for (&name, node) in &own {
             // aula wrote the entry.
-            if name == ENTRY || !counted.contains(name) {
+            if name == ENTRY {
                 continue;
             }
             let new = self.seen.insert(name.clone());
             let mut lazy = node.imports.iter().filter(|one| one.written.how == How::Lazy);
-            if new || lazy.any(|one| self.target(one).is_some_and(|to| parts.contains(&to))) {
+            if new || lazy.any(|one| one.file().is_some_and(|to| parts.contains(to))) {
                 asked.push(name.clone());
             }
         }
@@ -288,19 +287,6 @@ impl Check {
         Ok(errors.into_iter().map(|one| self.project.named(one)).collect())
     }
 
-    /// The file that `one` names: one of the project when a package is a link to it.
-    fn target(&self, one: &Import) -> Option<String> {
-        let path = one.file()?;
-        let loader = &self.project.loader;
-        let linked = || {
-            let real = loader.on_disk(path);
-            let name = real.strip_prefix(&self.root).ok()?.to_string_lossy().into_owned();
-            (in_folder(&loader.input().folder, &name) && !in_package(&name)).then_some(name)
-        };
-        let linked = if in_package(path) { linked() } else { None };
-        Some(linked.unwrap_or_else(|| path.clone()))
-    }
-
     /// What the imports of the files `own` name: TypeScript finds only the packages of aula by itself. An import with an
     /// error of aula has no file: what comes from it is `any`. `files` are those that the question has.
     fn resolutions(
@@ -318,23 +304,25 @@ impl Check {
                 if how == How::Computed {
                     continue;
                 }
-                let file = if loader.problem(name, one).is_some() {
-                    None
-                } else {
-                    let Some(target) = self.target(one) else { continue };
-                    if files.contains(&target) {
-                        if let Some(package) = loader.package_folder(&target) {
-                            self.reader.allow(package);
-                        }
-                        let types = loader.types_of(name, specifier, &target);
-                        types.map(|types| self.reader.real(&types))
-                    } else {
-                        (how == How::Lazy).then(|| part.clone())
+                let place = (folder_of(name), specifier);
+                if loader.problem(name, one).is_some() {
+                    // Another file of the folder can have the import with no error.
+                    found.entry(place).or_insert_with(|| json!({}));
+                    continue;
+                }
+                let Some(target) = one.file() else { continue };
+                let file = if files.contains(target) {
+                    if let Some(package) = loader.package_folder(target) {
+                        self.reader.allow(package);
                     }
+                    let types = loader.types_of(name, specifier, target);
+                    types.map(|types| self.reader.real(&types))
+                } else {
+                    (how == How::Lazy).then(|| part.clone())
                 };
                 let result =
                     file.map_or_else(|| json!({}), |file| json!({ "resolvedFileName": file }));
-                found.insert((folder_of(name), specifier), result);
+                found.insert(place, result);
             }
         }
         found

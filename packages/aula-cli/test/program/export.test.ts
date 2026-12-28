@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
+import { AULA } from "../program.ts";
 import { outputOf } from "./output-of.ts";
 import { aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
 
@@ -79,6 +80,12 @@ async function exporting() {
     at,
     run,
     export: (...args: string[]) => run(["export", path.join(out, "a.mp4"), "--fps", "30", ...args]),
+    /** Exports the video on a terminal: `stdout` has all that the terminal gets. */
+    onTerminal: () => {
+      const command = `${AULA} export ${path.join(out, "a.mp4")} --fps 30`;
+      const env = { AULA_CACHE, PATH };
+      return aula(["-qec", command, "/dev/null"], { cwd, out, input: "", env, program: "script" });
+    },
     /** Writes the video of `ran` in a file. */
     video: async (ran: Ran): Promise<string> => {
       await fs.writeFile(at("video.mp4"), ran.files.get("a.mp4") ?? "");
@@ -146,6 +153,14 @@ test(
   },
 );
 
+// `script` gives the program a terminal. The one of macOS has other arguments.
+test.runIf(process.platform === "linux")("on a terminal, export says how many frames it drew", LIMITS, async () => {
+  await using made = await exporting();
+  const { code, stdout } = await made.onTerminal();
+  expect([code, stdout]).toEqual([0, expect.stringContaining(`drew ${FRAMES}/${FRAMES} frames`)]);
+  expect(stdout).toContain("writing the MP4 file");
+});
+
 test(
   "a video with a voice of aula-cloud: export gives an error, and with --narrator it speaks the voice of aula",
   { tags: ["program"], timeout: 30_000 },
@@ -160,13 +175,15 @@ test(
       fix: ask an admin of the install for a narration URL and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
       "
     `);
-    for (const voice of ["aula/dora-es", "george"]) {
-      const { code, stderr } = await made.export("--narrator", voice);
-      expect([code, stderr]).toEqual([
-        1,
-        `error[wrong-argument]: aula export cannot speak ${voice} in a video with the language en\nfix: give --narrator one of these voices: aula/george\n`,
-      ]);
-    }
+    const errors = [];
+    for (const voice of ["aula/dora-es", "george"]) errors.push((await made.export("--narrator", voice)).stderr);
+    expect(errors.join("")).toMatchInlineSnapshot(`
+      "error[voice-language]: --narrator: "aula/dora-es" cannot speak a en video
+      fix: give a voice of en, for example aula/george
+      error[voice-unknown]: --narrator: "george" is not a voice of aula
+      fix: give one of the voices aula/george, aula/dora-pt, aula/dora-es, or the id <family>/<speaker> of a voice of your aula-cloud install
+      "
+    `);
     const done = await made.export("--narrator", "aula/george");
     expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
     expect(done.stdout).toContain(`<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`);

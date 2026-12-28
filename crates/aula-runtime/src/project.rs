@@ -109,11 +109,14 @@ impl Project {
         in_tree.then(|| self.declared.name(&self.cwd, path))?
     }
 
-    /// The path on the disk of the picture or the clip with this name in the messages.
+    /// The path in the tree of the picture or the clip with this name in the messages. `None`: no import loaded it.
+    pub fn asset(&self, name: &str) -> Option<String> {
+        self.loader.assets().into_iter().find(|path| self.name(path).as_deref() == Some(name))
+    }
+
+    /// The path on the disk of the file of `asset`.
     pub fn file(&self, name: &str) -> Result<String, Failure> {
-        let mut assets = self.loader.assets().into_iter();
-        let found = assets.find(|path| self.name(path).as_deref() == Some(name));
-        let at = found.and_then(|path| self.loader.asset(&path));
+        let at = self.asset(name).and_then(|path| self.loader.asset(&path));
         at.map(|at| at.to_string_lossy().into_owned())
             .ok_or_else(|| format!("no import loaded {name}").into())
     }
