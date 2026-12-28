@@ -84,7 +84,7 @@ pub struct ProjectFacts {
     pub modules: Vec<ProjectModule>,
     /// Each video.
     pub videos: Vec<ProjectVideo>,
-    /// Each `import` statement between two of `modules`. An `import()` is not here.
+    /// Each `import` statement between two of `modules`.
     pub imports: Vec<ProjectImport>,
 }
 

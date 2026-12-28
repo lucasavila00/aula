@@ -16,7 +16,7 @@ import type { Narration } from "./generated/interfaces/aula-engine-engine.js";
 /** The fields of a video (`ResolvedVideo` of `@beff/aula`) that the narrator reads. */
 export interface NarratedVideo {
   readonly title: string;
-  /** The place of the title in `aula.json`, from the root of the tree of the modules. */
+  /** The place of the title in `aula.json`, from the folder of `aula.json`. */
   readonly place: Location;
   readonly theme: {
     readonly narration: {

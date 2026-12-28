@@ -80,11 +80,9 @@ command changes outside the isolates waits for the answer: its output, each file
 
 | When | What the check does |
 | --- | --- |
-| The command opens the project | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. `tsc` reads the types of the language and of aula. |
-| `console` writes, before the videos of the command are known | It keeps the text, and writes it in its order when the types pass. |
-| The videos of the command are known | The next questions leave out the modules of the videos that the command does not use. |
-| An `import()` of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. The code of the part does not wait. Parts that load together are one question. |
-| The command changes something outside, or ends | It waits for each answer. When no question had the entry, it asks for the entry first. |
+| The command opens the project | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. Then it looks for the errors of all the files that the command starts from, and of the files that they import. The code does not wait. |
+| `console` writes before the answer | It keeps the text, and writes it in its order when the types pass. |
+| The command changes something outside, or ends | It waits for the answer. |
 
 The progress lines of aula in a terminal do not wait.
 
@@ -94,33 +92,39 @@ run. A limit of the run ends the code also during the check, and a type error is
 before that limit.
 
 `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
-from the files of the run, by the rule of an import. A lazy part that did not load is a small declaration. `tsc` stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at
+from the graph of the run. `tsc` stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at
 each end of this process.
-
-The other isolates of a run do not check: the run gives them the work on a lazy part after it loaded the part itself.
 
 #### `project`
 
 A run opens one project, the folder with an `aula.json`, and all its isolates have it. `serve` gets what the `aula.json`
-declares. `load` imports the entry: a module that the native code writes, with
-the entry module and the theme module of `aula.json`.
+declares.
 
-`tree:///<path>` is a module of the project, by its path from the root of its files. When an import asks for it, the
-native code finds its file, reads it from the files of the run, removes the types with [oxc](https://oxc.rs), and gives V8 the
-JavaScript. A file that no import asks for is never read. All the isolates of a run share the text of each module.
+One `Graph` finds the files of the project and of its packages, reads each one, and has what each one imports
+([ADR 16](../../docs/adr/16-one-graph-of-the-files.md)). It is the only code that finds or reads a file of the project. A
+`FileId` is the real path of a file, from the folder of `aula.json`, and only the graph makes one.
+
+| Who asks | What the graph gives |
+| --- | --- |
+| V8, for `tree:///<id>` | The JavaScript of the file. [oxc](https://oxc.rs) removes the types. |
+| The check of the types | The files that the command reaches, with their texts and their imports |
+| The rules of a theme | The files that run, with their imports |
+| A picture, a clip or a font, and the fingerprint of a chapter | The bytes of the file, and their hash |
+
+It reads a file when something asks for it, one time in a run. All the isolates share what it read.
 
 An import of a name in `provided`, an export of the program, gives the values of the program. So the videos and the
 steps have one engine.
 
 | Part | What it does |
 | --- | --- |
-| `load()` | Imports the entry, and gives a promise of its exports |
+| `load(file)` | Imports a module that `aula.json` names, and gives a promise of its exports |
 | `exists(path)` | Says if the project has a file. The path is from the folder of its `aula.json`. |
-| `name(path)` | Gives the name of a file in the messages: its path from the current folder |
+| `name(file)` | Gives the name of a file in the messages: its path from the current folder |
 | `place(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
-| `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
+| `mediaSize(file)`, `readMedia(file)` | Give the size and the bytes of a picture, a clip or a font. The file is the one that its import gave. A file that no import names has no size. |
 
-An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
+An import cannot leave the folder of `aula.json`
 ([ADR 24](../../docs/adr/24-one-unit-a-project.md)). `oxc_resolver` finds the file of a package, by the rules of Node. An error of an import, or of the text of
 a file, is an `Error` with its `diagnostic`, which has the place in the file.
 

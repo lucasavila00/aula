@@ -4,11 +4,13 @@ aula removes the types and runs the code. Without a check, an option that does n
 
 ## Which files
 
-| When | The files that count |
+The files that count are those that the command starts from, with all that they import: with a statement, or with `import("…")` in a type.
+
+| The command starts from | When |
 | --- | --- |
-| The videos load | The entry, the theme and the modules of the videos of the command, with what they import with a statement or with `import("…")` in a type |
-| A chapter or a thumbnail loads | Its module, with what it imports in the same way |
-| A chapter or a video that the command does not use | None |
+| The themes of the project, the playlist and the video | Always |
+| A chapter | The command uses it |
+| A thumbnail | The command uses the whole video, or only the thumbnail |
 
 - So `aula check <chapter>` works while another agent writes another chapter.
 - Only the files of the author count, not a package in `node_modules`.

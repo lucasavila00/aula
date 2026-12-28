@@ -43,7 +43,7 @@ export interface FontFile {
 
 /** A chapter or a thumbnail of `aula.json`: its module loads when a step needs it (ADR 16). */
 export interface VideoPart {
-  /** The path of the module, from the root of the tree of the modules. */
+  /** The path of the module, from the folder of `aula.json`. */
   readonly file: string;
   /** Imports the module, and gives its exports. */
   readonly load: () => Promise<unknown>;
@@ -66,7 +66,7 @@ export interface VideoInputs {
   readonly id: string;
   /** The title: the title card (chapter 0), spoken first. */
   readonly title: string;
-  /** The place of the title in `aula.json`, from the root of the tree of the modules: that of each error of the video that
+  /** The place of the title in `aula.json`, from the folder of `aula.json`: that of each error of the video that
    * no module has. */
   readonly place: Location;
   /** The seed of the music: it picks one take of each instrument of aula's stem library, with a fixed hash. None: the video

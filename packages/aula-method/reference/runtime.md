@@ -39,18 +39,18 @@ The code uses standard ES modules: `import` and `export`.
 
 An import cannot leave the folder of `aula.json` ([Project layout](./cli.md#project-layout)).
 
-### Each path is written in the import
+### Each import is a statement
 
-aula knows all the files of a video from the text of its code, before any code runs. So an `import()` has its path as a text. A path that the code computes is the error `import-not-literal`, in a project and in a package.
+aula knows all the files of a video from the text of its code, before any code runs. So `import()` is the error `import-dynamic`, in a project and in a package. Write an `import` statement:
 
 ```ts
-const load = (name: string) => import(`./${name}.ts`); // An error.
+import { road } from "./road.ts";
+import { river } from "./river.ts";
 
-const parts = {
-  road: () => import("./road.ts"),
-  river: () => import("./river.ts"),
-};
+const parts = { road, river };
 ```
+
+An `import("./road.ts").Road` in a type is correct: it loads nothing.
 
 ### Data, pictures and clips
 
