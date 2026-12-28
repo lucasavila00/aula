@@ -116,7 +116,7 @@ fn an_isolate_has_only_the_functions_of_the_project() {
         let output = output.stdout.take() + &output.stderr.take();
         let expected = serde_json::json!([[
             "highlight project wasm",
-            "exists load mediaSize name place readMedia",
+            "clip clipImage exists load mediaSize name place readMedia",
             GLOBALS,
         ]]);
         assert_eq!(serde_json::Value::from(values(&output)), expected, "{first}");
