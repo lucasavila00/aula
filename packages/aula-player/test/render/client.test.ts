@@ -187,37 +187,68 @@ function computer(hz: number, work: number, pixels: number, side: number) {
   };
 }
 
-test("Auto: a computer that is too slow for the pixels gets half of them on each side after 5 seconds of play, until the next video", async () => {
+/** Work of a paint in refreshes, for a screen of `hz`: `work` and `pixels` are milliseconds. */
+const slowComputer = (hz: number, work: number, pixels: number, side: number) =>
+  computer(hz, (work * hz) / 1000, (pixels * hz) / 1000, side);
+
+test("Auto: about 30 pictures in a second are enough on each screen, and the picture keeps all its pixels", async () => {
   await using _run = await videoRun(await pageEngine());
-  for (const hz of [60, 120, 240]) {
-    const slow = computer(hz, 0.2, 3, 2160);
+  // A paint of 32 ms gives 30 pictures in a second at 60, 120 and 240 Hz, 28.8 at 144 Hz and 27.5 at 165 Hz.
+  for (const hz of [60, 120, 144, 165, 240])
+    expect(await slowComputer(hz, 2, 30, 2160).play(60, {}), `${String(hz)} Hz`).toEqual([1]);
+});
+
+test("Auto: fewer than 30 pictures in a second give a picture of 75% after 5 seconds, and it stays when that is enough", async () => {
+  await using _run = await videoRun(await pageEngine());
+  for (const hz of [60, 120, 144]) {
+    // 45 ms with all the pixels, and 27 ms with 75%.
+    const slow = slowComputer(hz, 4, 41, 2160);
     expect(await slow.play(6, {}), `${String(hz)} Hz`).toEqual([1]);
-    expect(await slow.play(1.5, {}), `${String(hz)} Hz`).toEqual([1, 0.5]);
-    expect(await slow.play(20, {}), `${String(hz)} Hz`).toEqual([0.5]);
-    expect(await slow.play(20, { chapter: 2 }), `${String(hz)} Hz`).toEqual([0.5]);
+    expect(await slow.play(1.5, {}), `${String(hz)} Hz`).toEqual([1, 0.75]);
+    expect(await slow.play(30, {}), `${String(hz)} Hz`).toEqual([0.75]);
+    expect(await slow.play(30, { chapter: 2 }), `${String(hz)} Hz`).toEqual([0.75]);
     slow.open();
-    expect(await slow.play(6, {})).toEqual([1]);
+    expect(await slow.play(6, {}), `${String(hz)} Hz`).toEqual([1]);
   }
 });
 
-test("Auto: when fewer pixels do not help, the picture gets all of them again, and Auto tries one time in each chapter", async () => {
+test("Auto: when 75% is not enough, the picture gets 50% after 5 more seconds, and never less", async () => {
   await using _run = await videoRun(await pageEngine());
-  const slow = computer(60, 1.5, 0.2, 2160);
-  expect(await slow.play(60, {})).toEqual([1, 0.5, 1]);
-  expect(await slow.play(60, { chapter: 2 })).toEqual([1, 0.5, 1]);
-  // A chapter that ends before the result is known gives no result.
-  expect(await slow.play(8, { chapter: 3 })).toEqual([1, 0.5]);
-  expect(await slow.play(1, { chapter: 4 })).toEqual([0.5, 1]);
+  for (const hz of [60, 120, 144]) {
+    // 60 ms, 39 ms and 24 ms.
+    const slow = slowComputer(hz, 12, 48, 2160);
+    expect(await slow.play(12, {}), `${String(hz)} Hz`).toEqual([1, 0.75]);
+    expect(await slow.play(2, {}), `${String(hz)} Hz`).toEqual([0.75, 0.5]);
+    expect(await slow.play(30, {}), `${String(hz)} Hz`).toEqual([0.5]);
+    // 130 ms, 79 ms and 42 ms: 50% helps, but it is not enough.
+    expect(await slowComputer(hz, 13, 117, 2160).play(60, {}), `${String(hz)} Hz`).toEqual([1, 0.75, 0.5]);
+  }
+  // 36 ms, 34.4 ms and 33.3 ms: at 60 Hz the gain of 75% does not show, because a paint still needs three refreshes.
+  expect(await slowComputer(60, 32.3, 3.7, 2160).play(60, {})).toEqual([1, 0.75, 0.5]);
 });
 
-test("Auto: the goal is the rate of the screen, and at most 120 pictures in a second", async () => {
+test("Auto: when 50% does not help, the picture gets all its pixels again, and Auto tries one time in each chapter", async () => {
   await using _run = await videoRun(await pageEngine());
-  // A paint of 1.5 refreshes gives a picture at every second one.
-  expect(await computer(120, 0.1, 1.4, 2160).play(20, {})).toEqual([1, 0.5]);
-  expect(await computer(240, 0.1, 1.4, 2160).play(20, {})).toEqual([1]);
+  for (const hz of [60, 120, 144]) {
+    const slow = slowComputer(hz, 42, 3, 2160);
+    expect(await slow.play(60, {}), `${String(hz)} Hz`).toEqual([1, 0.75, 0.5, 1]);
+    expect(await slow.play(60, { chapter: 2 }), `${String(hz)} Hz`).toEqual([1, 0.75, 0.5, 1]);
+    // A chapter that ends before the result is known gives no result.
+    expect(await slow.play(8, { chapter: 3 }), `${String(hz)} Hz`).toEqual([1, 0.75]);
+    expect(await slow.play(1, { chapter: 4 }), `${String(hz)} Hz`).toEqual([0.75, 1]);
+  }
 });
 
-test("Auto: a stop, a pause, other work and a small stage do not make the picture smaller", async () => {
+test("Auto: a smaller picture has 540 pixels or more on its shorter side", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // Each size helps, and none is enough.
+  expect(await slowComputer(60, 13, 117, 1080).play(60, {})).toEqual([1, 0.75, 0.5]);
+  expect(await slowComputer(60, 13, 117, 1079).play(60, {})).toEqual([1, 0.75]);
+  expect(await slowComputer(60, 13, 117, 720).play(60, {})).toEqual([1, 0.75]);
+  expect(await slowComputer(60, 13, 117, 719).play(60, {})).toEqual([1]);
+});
+
+test("Auto: a stop, a pause and other work do not make the picture smaller", async () => {
   await using _run = await videoRun(await pageEngine());
   const slow = computer(60, 0.2, 3, 2160);
   for (let i = 0; i < 5; i++) {
@@ -226,10 +257,9 @@ test("Auto: a stop, a pause, other work and a small stage do not make the pictur
     else await slow.play(3, { plays: false });
   }
   expect(await slow.play(20, { works: true })).toEqual([1]);
-  expect(await computer(60, 0.2, 3, 1079).play(20, {})).toEqual([1]);
   // The seconds with other work do not count, and those before them stay.
   const busy = computer(60, 0.2, 3, 2160);
   await busy.play(4, {});
   await busy.play(3, { works: true });
-  expect(await busy.play(5, {})).toEqual([1, 0.5]);
+  expect(await busy.play(5, {})).toEqual([1, 0.75]);
 });

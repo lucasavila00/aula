@@ -2,8 +2,11 @@
 // picture at each refresh of the screen, at the time that the viewer hears when it is on the screen.
 //
 // When a paint needs more than one refresh (a 4K stage, a slow computer), the page asks for a picture at every second
-// refresh, or every third (`pace`). So the time between two pictures stays the same, and the movement is regular. A
-// picture never waits for the one before it: its time would be too old when it shows.
+// refresh, or every third (`pace`). So the time between two pictures stays the same, and the movement is regular. Down to
+// about 30 pictures a second, this is all that a slow computer changes. Below that, Auto makes the picture smaller too
+// (resolution.ts).
+//
+// A picture never waits for the one before it: its time would be too old when it shows.
 //
 // A slide frame is a call of the same worker.
 
