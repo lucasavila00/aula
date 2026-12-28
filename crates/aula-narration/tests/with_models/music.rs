@@ -273,24 +273,26 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     }
 }
 
-/// `samples` in the mids (500 to 2,000 Hz) or in the highs (over 4,800 Hz): Butterworth filters of the 4th order.
-fn band(samples: &[f32], highs: bool) -> Vec<f64> {
-    let pass = |samples: &[f64], hz: f64, high: bool, q: f64| {
-        let k = (PI * hz / RATE).tan();
+/// `samples` over `hz` when `high`, or under it: a Butterworth filter of the 4th order.
+fn pass(samples: &[f64], hz: f64, high: bool) -> Vec<f64> {
+    let k = (PI * hz / RATE).tan();
+    let once = |samples: &[f64], q: f64| {
         let a0 = 1.0 + k / q + k * k;
         let b = if high { [1.0, -2.0, 1.0] } else { [k * k, 2.0 * k * k, k * k] };
         let a = [2.0 * (k * k - 1.0), 1.0 - k / q + k * k].map(|a| a / a0);
         filtered(samples, b.map(|b| b / a0), a)
     };
-    let edges: &[(f64, bool)] =
-        if highs { &[(4_800.0, true)] } else { &[(500.0, true), (2_000.0, false)] };
-    let mut out = samples.iter().map(|&x| x.into()).collect::<Vec<f64>>();
-    for &(hz, high) in edges {
-        for q in [0.541_196_1, 1.306_563] {
-            out = pass(&out, hz, high, q);
-        }
+    once(&once(samples, 0.541_196_1), 1.306_563)
+}
+
+/// `samples` in the mids (500 to 2,000 Hz) or in the highs (over 4,800 Hz).
+fn band(samples: &[f32], highs: bool) -> Vec<f64> {
+    let samples: Vec<f64> = samples.iter().map(|&x| x.into()).collect();
+    if highs {
+        pass(&samples, 4_800.0, true)
+    } else {
+        pass(&pass(&samples, 500.0, true), 2_000.0, false)
     }
-    out
 }
 
 /// The decibels of the mean power of `samples`.
@@ -311,16 +313,24 @@ fn over(speech: &[f32], music: &[f32], highs: bool) -> f64 {
     spoken[spoken.len() / 2] - power(&band(music, highs))
 }
 
-/// `samples` with the sound over 4,000 Hz about 6 dB lower: the half of the sound, and the half of it without its highs.
-fn darker(samples: &[f32]) -> Vec<f32> {
-    let k = (PI * 3_000.0 / RATE).tan();
+/// `samples` with the sound over 2,400 Hz, and so all the highs, `db` decibels lower (higher, when it is negative).
+/// The filter runs forward and backward, so the parts stay in phase.
+fn darker(samples: &[f32], db: f64) -> Vec<f32> {
     let own: Vec<f64> = samples.iter().map(|&x| x.into()).collect();
-    let low = filtered(&own, [k / (1.0 + k), k / (1.0 + k), 0.0], [(k - 1.0) / (k + 1.0), 0.0]);
-    own.iter().zip(low).map(|(x, low)| ((x + low) / 2.0) as f32).collect()
+    let mut high = pass(&own, 2_400.0, true);
+    high.reverse();
+    let mut high = pass(&high, 2_400.0, true);
+    high.reverse();
+    let cut = 1.0 - 10f64.powf(-db / 20.0);
+    own.iter().zip(high).map(|(x, high)| (x - high * cut) as f32).collect()
 }
 
 /// The music under a voice of each language, and under the same voice with lower highs. The music is a loop of 30 s or more
 /// under one long speech, so its measure does not come from the notes under a few words.
+///
+/// The highs of the music follow those of the voice from one end to the other: they keep their level under a voice with very
+/// strong highs, and get the deepest cut under a voice with none. So the change does not depend on how dark the voice is.
+/// It is less than 10 dB in a track with most of its highs at the edge of the band.
 #[test]
 fn no_band_of_the_music_is_near_the_voice() {
     let beds = stems::TRACKS.map(|track| (track.id, bed(track.id)));
@@ -329,12 +339,11 @@ fn no_band_of_the_music_is_near_the_voice() {
         (PT, &["Uma imagem começa a se mover quando as suas palavras começam."]),
         (ES, &["Una imagen empieza a moverse cuando empiezan sus palabras."]),
     ];
-    let mut deepest = 0.0f64;
     for (language, text) in texts {
         let mut model = Model::of(language);
         let cues = cues(&mut model, "2", &[text]);
         let speech = spoken(&mut model, language, &cues[1..]).swap_remove(0).samples;
-        let dark = darker(&speech);
+        let dark = darker(&speech, 3.0);
         for (track, bed) in &beds {
             let music = |speech: &[f32]| {
                 let length = 40 * RATE as u32;
@@ -356,11 +365,17 @@ fn no_band_of_the_music_is_near_the_voice() {
             ];
             println!("{language:?} {track}: {distances:.1?}");
             assert!(distances.iter().all(|&one| one > BAND_UNDER_VOICE - 1.5), "{distances:?}");
-            let change = power(&band(&under_dark, true)) - power(&band(&under, true));
-            deepest = deepest.min(change - loudness(&dark) + loudness(&speech));
+            let highs = |db: f64| {
+                // The whole music follows the loudness of the voice, so this voice gets its own loudness again.
+                let other = darker(&speech, db);
+                let gain = 10f64.powf((loudness(&speech) - loudness(&other)) / 20.0) as f32;
+                power(&band(&music(&other.iter().map(|x| x * gain).collect::<Vec<_>>()), true))
+            };
+            let cut = highs(40.0) - highs(-20.0);
+            println!("{language:?} {track}: the highs go down by {cut:.1} dB");
+            assert!(cut < -3.0, "{language:?} {track}: {cut}");
         }
     }
-    assert!(deepest < -2.0, "the highs of the music go down with those of the voice: {deepest}");
 }
 
 /// aula/dora-pt has the highest peaks of the voices of aula. The peak of the mix is that of the voice, so one track is
