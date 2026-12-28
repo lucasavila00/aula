@@ -114,7 +114,7 @@ function LevelUp({
       <a
         href={up.href}
         onClick={(event) => follow(capabilities, event, up.href)}
-        className={`${wide} shrink-[4] ${LEVEL}`}
+        className={`${wide} shrink-[2] ${LEVEL}`}
       >
         <span className="sr-only">Project </span>
         {up.project}
@@ -313,8 +313,9 @@ export function TopBar({
               aria-label={`Next: ${next.title}`}
               onClick={(event) => follow(capabilities, event, next.link)}
             >
-              Next
-              <CaretRightIcon aria-hidden="true" className="-mr-1 size-4" />
+              {/* A phone needs the space for the name of the draft. */}
+              <span className={draft == null ? "" : "upto640:sr-only"}>Next</span>
+              <CaretRightIcon aria-hidden="true" className={`-mr-1 size-4 ${draft == null ? "" : "upto640:mr-0"}`} />
             </LinkButton>
           )}
           {children}
