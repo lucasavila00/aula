@@ -204,12 +204,23 @@ function keepStage({ width, height }: { width: number; height: number }): void {
   Object.defineProperty(contexts, "drawImage", { value: drawImage });
 }
 
+/** The page side: adds the style `css` when the page has its first element, before the player loads a picture. The player
+ * keeps the bitmaps of a larger stage when the stage gets smaller, and draws other pixels with them. */
+function styleFromTheStart(css: string): void {
+  new MutationObserver((_, observer) => {
+    observer.disconnect();
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.documentElement.append(style);
+  }).observe(document, { childList: true });
+}
+
 /** Opens the video `example` of `server` with a player of `width`×`height` pixels. */
 async function openStage(page: Page, server: string, example: string, width: number, height: number): Promise<void> {
   await page.addInitScript(PAGE);
   await page.addInitScript(watchPaints);
+  await page.addInitScript(styleFromTheStart, stageStyle(width, height));
   await page.goto(`${server}${example}/`);
-  await page.addStyleTag({ content: stageStyle(width, height) });
   const canvas = page.locator(".stage > canvas.frame");
   await expect(canvas).toHaveAttribute("data-textures-ready", "true", { timeout: 60_000 });
   await paintWorker(page).evaluate(keepStage, { width, height });
