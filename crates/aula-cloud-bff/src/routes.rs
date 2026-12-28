@@ -24,8 +24,8 @@ use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
-    Visitor, WebApp, actions, activity, closed, closed_home, code, downloads,
-    drafts, history, issues, narration_urls, orgs, people, playlist, projects, run_log, runs, video,
+    Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
+    issues, narration_urls, orgs, people, playlist, projects, run_log, runs, video,
 };
 use crate::server::{Server, health};
 use crate::sign_in::Person;

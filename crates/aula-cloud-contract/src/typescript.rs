@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
-use crate::{RunLog, NameErrors, Shown, TextErrors, Watched, write_components};
+use crate::{NameErrors, RunLog, Shown, TextErrors, Watched, write_components};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]

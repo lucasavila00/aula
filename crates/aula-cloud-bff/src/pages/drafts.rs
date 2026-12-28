@@ -4,8 +4,7 @@
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Check, CommitBuild,
     CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    DraftState, ProjectPath, RunRow, Squashed, TopBarDraft, TopBarLevel,
-    VideoDiffProps,
+    DraftState, ProjectPath, RunRow, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
     BranchOf, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
@@ -173,8 +172,7 @@ pub async fn draft_page(
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
-    let (commits, runs) =
-        view.squashed_commits(&project, &versions, &squashed).await?;
+    let (commits, runs) = view.squashed_commits(&project, &versions, &squashed).await?;
     let errors = match ShownBuild::of(&builds) {
         ShownBuild::Ended(build) => {
             errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()

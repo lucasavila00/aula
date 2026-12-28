@@ -85,7 +85,10 @@ pub fn newest(builds: &[Build]) -> Option<&Build> {
 
 /// The newest build of a commit that passed.
 pub fn current(builds: &[Build]) -> Option<&Build> {
-    builds.iter().filter(|build| build.state == RunState::Passed).max_by_key(|build| build.run.key())
+    builds
+        .iter()
+        .filter(|build| build.state == RunState::Passed)
+        .max_by_key(|build| build.run.key())
 }
 
 /// What a commit shows of its builds.

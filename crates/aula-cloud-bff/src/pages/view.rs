@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead,
-    ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    Check, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead, ProjectHead,
+    ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos, TopBarAbout,
+    TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -222,7 +222,6 @@ impl View {
         let published = self.server.published(&project.id).await?;
         Ok(head_of(&self.server, project, published.as_ref()).await?)
     }
-
 }
 
 /// A build that passed, with its site file. A request finds it one time and passes it on.

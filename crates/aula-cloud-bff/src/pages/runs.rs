@@ -211,10 +211,8 @@ pub async fn run_page(
     let warnings = report.as_ref().map_or(&[][..], |report| &report.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let level = TopBarLevel {
-        title: "Runs".to_owned(),
-        href: PROJECT_RUNS.href(&path_of(&project), &()),
-    };
+    let level =
+        TopBarLevel { title: "Runs".to_owned(), href: PROJECT_RUNS.href(&path_of(&project), &()) };
     Ok(RunProps {
         bar: view.bar_in_level(&project, level),
         head: page_head(&[&format!("Run {}", run.id), &project.name]),
