@@ -8,8 +8,8 @@
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
-// `InertiaLink` of aula-inertia, `navigate` (the `onNavigate` of the top bar, the `onPlay` of the
-// playlist, a click on a table row), and the actions of `cloudApp` (`useAction`, or
+// `InertiaLink` of aula-inertia, `navigate` (the `onPlay` of the playlist, a click
+// on a table row), and the actions of `cloudApp` (`useAction`, or
 // `capabilities.inertia.post`). Only a move out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
 import {
@@ -94,7 +94,7 @@ import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
-import { TopBar, type TopBarProps } from "./top-bar.tsx";
+import { FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
 import type {
   AppearanceCapability,
   CalendarCapability,
@@ -155,9 +155,6 @@ import { VideoList } from "./videos.tsx";
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
-/** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
-const FOCUS =
-  "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
 /** The focus ring of a link in a box that cuts what is out of it (a list with round corners): the ring is
@@ -331,7 +328,6 @@ function Shell({
       <TopBar
         capabilities={capabilities}
         data={bar}
-        onNavigate={(href) => navigate(capabilities, { href })}
         {...profileActions(capabilities, bar, url)}
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
@@ -1011,6 +1007,59 @@ function ChangedCode({
   );
 }
 
+/** The tabs that a draft page and a version page both have: Videos, Commits, Runs and Changes. */
+function GitView({
+  capabilities,
+  view,
+  page: { bar, org, address, current, commits, runs, changes, base, codeChanges },
+  branch,
+  build,
+  code,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly view: PageView;
+  readonly page: Pick<
+    VersionProps,
+    "bar" | "org" | "address" | "current" | "commits" | "runs" | "changes" | "base" | "codeChanges"
+  >;
+  /** The branch of the draft. */
+  readonly branch: string;
+  /** Whether the list of the videos names their build. */
+  readonly build: boolean;
+  /** Whether the tab Changes has the changes of the code. */
+  readonly code: boolean;
+}) {
+  if (view === "videos")
+    return (
+      <VideoList
+        capabilities={capabilities}
+        org={org}
+        address={address}
+        current={current}
+        codeMode={bar.codeMode}
+        build={build}
+      />
+    );
+  if (view === "commits")
+    return <CommitsView capabilities={capabilities} org={org} address={address} branch={branch} commits={commits} />;
+  if (view === "runs") return <BranchRuns capabilities={capabilities} scope="branch" runs={runs} />;
+  return (
+    <>
+      <VideoChanges
+        capabilities={capabilities}
+        org={org}
+        address={address}
+        changes={changes}
+        codeMode={bar.codeMode}
+        base={base}
+      />
+      {code && (
+        <ChangedCode capabilities={capabilities} org={org} address={address} base={base} changes={codeChanges} />
+      )}
+    </>
+  );
+}
+
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
 function HeadBanner({
@@ -1315,39 +1364,15 @@ export function Branch({
               draft={{ org, address, branch, state, issues }}
               archived={bar.archived}
             />
-          ) : view === "videos" ? (
-            <VideoList
-              capabilities={capabilities}
-              org={org}
-              address={address}
-              current={current}
-              codeMode={bar.codeMode}
-              build={check?.state === "passed"}
-            />
-          ) : view === "commits" ? (
-            <CommitsView capabilities={capabilities} org={org} address={address} branch={branch} commits={commits} />
-          ) : view === "runs" ? (
-            <BranchRuns capabilities={capabilities} scope="branch" runs={runs} />
           ) : (
-            <>
-              <VideoChanges
-                capabilities={capabilities}
-                org={org}
-                address={address}
-                changes={changes}
-                codeMode={bar.codeMode}
-                base={base}
-              />
-              {bar.codeMode && (
-                <ChangedCode
-                  capabilities={capabilities}
-                  org={org}
-                  address={address}
-                  base={base}
-                  changes={codeChanges}
-                />
-              )}
-            </>
+            <GitView
+              capabilities={capabilities}
+              view={view}
+              page={{ bar, org, address, current, commits, runs, changes, base, codeChanges }}
+              branch={branch}
+              build={check?.state === "passed"}
+              code={bar.codeMode}
+            />
           )}
         </div>
       </div>
@@ -1407,18 +1432,7 @@ export function Commits({
           ) : (
             <>
               Commits of{" "}
-              <Link
-                variant="plain"
-                render={
-                  <InertiaLink
-                    capabilities={capabilities}
-                    to="/{org}/projects/{address}/drafts/{...branch}"
-                    params={{ org, address, branch }}
-                  />
-                }
-              >
-                {name}
-              </Link>
+              <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
             </>
           )}
         </Text>
@@ -2161,7 +2175,6 @@ export function Video({
           full
           data={bar}
           playlist={playlist}
-          onNavigate={(href) => navigate(capabilities, { href })}
           {...profileActions(capabilities, bar, url)}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         >
@@ -2400,18 +2413,13 @@ export function Version({
                 fact: (
                   <>
                     from the draft{" "}
-                    <Link
-                      variant="plain"
-                      render={
-                        <InertiaLink
-                          capabilities={capabilities}
-                          to="/{org}/projects/{address}/drafts/{...branch}"
-                          params={{ org, address, branch: version.draft }}
-                        />
-                      }
-                    >
-                      {draftName}
-                    </Link>
+                    <DraftLink
+                      capabilities={capabilities}
+                      org={org}
+                      address={address}
+                      branch={version.draft}
+                      name={draftName}
+                    />
                   </>
                 ),
               },
@@ -2436,46 +2444,14 @@ export function Version({
             </StateBanner>
           )}
           {check == null && <NoBuildBanner title="This version has no build" />}
-          {view === "videos" ? (
-            <VideoList
-              capabilities={capabilities}
-              org={org}
-              address={address}
-              current={current}
-              codeMode={bar.codeMode}
-              build={false}
-            />
-          ) : view === "commits" ? (
-            <CommitsView
-              capabilities={capabilities}
-              org={org}
-              address={address}
-              branch={version.draft}
-              commits={commits}
-            />
-          ) : view === "runs" ? (
-            <BranchRuns capabilities={capabilities} scope="branch" runs={runs} />
-          ) : (
-            <>
-              <VideoChanges
-                capabilities={capabilities}
-                org={org}
-                address={address}
-                changes={changes}
-                codeMode={bar.codeMode}
-                base={base}
-              />
-              {bar.codeMode && base.kind === "version" && (
-                <ChangedCode
-                  capabilities={capabilities}
-                  org={org}
-                  address={address}
-                  base={base}
-                  changes={codeChanges}
-                />
-              )}
-            </>
-          )}
+          <GitView
+            capabilities={capabilities}
+            view={view}
+            page={{ bar, org, address, current, commits, runs, changes, base, codeChanges }}
+            branch={version.draft}
+            build={false}
+            code={bar.codeMode && base.kind === "version"}
+          />
         </div>
         {bar.codeMode && (
           <dl className={FACTS}>
@@ -2578,7 +2554,6 @@ export function Watch({
           data={bar}
           playlist={playlist}
           next={next}
-          onNavigate={(href) => navigate(capabilities, { href })}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         />
         <main className="grid min-h-0 flex-1">

@@ -57,13 +57,9 @@
 //!
 //! ## The asset cache
 //!
-//! All builds share one asset cache, the folder `cache` of the install. It has the CDN files (the voice weights), the speech
-//! of each sentence, the times of its words, the check, the drawing and the final sound of each chapter, and the parts of the MP4
-//! files. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
-//! Each file there is complete when it has its name. The other files have a lock, so two builds at the same time make each
-//! sentence, each check, each drawing and each final sound one time: the second one waits for the first one. A build that is killed loses only the work that
-//! it did not end, and the next one does it. A build that finds no cache makes all of it again.
-//! The git + build server removes the results that no build or export used for a long time.
+//! All builds share one asset cache, the folder `cache` of the install. [The contract](../../docs/contracts/build-play.md#the-asset-cache)
+//! has what it keeps, and how two builds use it at the same time. The program gets the CDN files from the server, at
+//! `<app>/aula-cdn/<key>`. A build that is killed loses only the work that it did not end, and the next one does it.
 //!
 //! ## The sandbox
 //!
@@ -108,13 +104,15 @@ mod steps;
 mod work;
 
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use aula_contract::{BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage, PlayerList};
+use aula_contract::{BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage};
 use reqwest::Client;
 use url::Url;
 
+pub use program::program;
 pub use registry::{client, download};
+pub use run::{export, player};
 pub use steps::{BuildFailure, Event, Report, Say, State, Step, text};
 pub use work::Work;
 
@@ -222,50 +220,4 @@ pub struct ExportOptions<'a> {
     pub fps: i64,
     /// `track`, `picture` or `off`.
     pub captions: &'a str,
-}
-
-/// The program of aula `version`, as a build gets it. `work` has the download.
-///
-/// # Errors
-///
-/// npm does not give the program.
-pub async fn program(
-    install: &Install,
-    version: &str,
-    work: &Work,
-    say: Say<'_>,
-) -> Result<PathBuf, BuildFailure> {
-    program::program(install, version, work, say).await
-}
-
-/// Makes the MP4 file of a video in the work folder `work`: its path. `program` is of the version that built the video, and
-/// `folder` has the saved files of the video. `say` gets each line of the program. A drop kills the program and its ffmpeg.
-///
-/// # Errors
-///
-/// The program fails.
-pub async fn export(
-    install: &Install,
-    program: &Path,
-    work: &Work,
-    folder: &Path,
-    options: &ExportOptions<'_>,
-    say: Say<'_>,
-) -> Result<PathBuf, BuildFailure> {
-    run::export(program, install, work, folder, options, say).await
-}
-
-/// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the
-/// program, so no code of a project can change it. `say` gets each line of the program.
-///
-/// # Errors
-///
-/// The program fails, or it writes no list.
-pub async fn player(
-    install: &Install,
-    site: &Site,
-    folder: &Work,
-    say: Say<'_>,
-) -> Result<PlayerList, BuildFailure> {
-    run::player(install, site, folder, say).await
 }

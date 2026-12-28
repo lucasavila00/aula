@@ -17,7 +17,7 @@ use crate::answer::Failure;
 use crate::grants::card_url;
 use crate::issues::{paragraphs_of, takes};
 use crate::levels::Member;
-use crate::pages::changes::{base_of, commit_of, version_at};
+use crate::pages::changes::{base_of, version_at};
 use crate::pages::video::{VideoAt, VideoLink};
 use crate::pages::view::Passed;
 use crate::players;
@@ -234,7 +234,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         version.map(|number| format!("version {number}")).into_iter().collect();
     states.extend(branch.iter().map(|branch| format!("draft {branch}")));
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
-    let base = commit_of(&base).unwrap_or("none");
+    let base = base.commit().unwrap_or("none");
     let line = format!("{title} ({name}{mark} · {state} · base {base}): {link}");
     let title = title.clone();
     Ok((line, Card::Commit { link, page, title, address, project_name: name, draft, version }))

@@ -44,11 +44,7 @@ A kept script keeps each spoken word. A new storyboard can split a `say` at a wo
 
 ## When a new agent pays off
 
-- A check needs a context that did not do the work: the agent that did it reads what it meant, not what is there.
-- The pictures of a chapter fill a context: `aula preview` writes about 10 contact sheets for each minute of a chapter.
-- Chapters are independent after the objects and the storyboard, so they can be animated in parallel.
-
-[When a new agent pays off](../../METHOD.md#when-a-new-agent-pays-off) gives what a brief has.
+[When a new agent pays off](../../METHOD.md#when-a-new-agent-pays-off) says which work to give to a new agent, and what its brief has.
 
 ## Done
 

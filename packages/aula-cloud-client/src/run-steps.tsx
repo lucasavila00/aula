@@ -27,14 +27,6 @@ const LAST: Readonly<Record<RunDetail["state"], StepState>> = {
   refused: "stopped",
 };
 
-/** The icon of a step. It is that of a run. */
-const MARK: Readonly<Record<StepState, React.ReactNode>> = {
-  passed: <StateIcon state="passed" size={16} />,
-  running: <StateIcon state="running" size={16} />,
-  failed: <StateIcon state="failed" size={16} />,
-  stopped: <StateIcon state="stopped" size={16} />,
-};
-
 /** The look of a line: a problem, the command of the step, or an output. */
 const toneOf = ({ level, text }: NumberedLine): string => {
   if (level === "error") return "bg-kumo-danger-tint text-kumo-danger";
@@ -134,7 +126,7 @@ function Step({
             size={12}
             className={`flex-none text-kumo-subtle transition-transform ${open ? "rotate-90" : ""} ${empty ? "invisible" : ""}`}
           />
-          {MARK[state]}
+          <StateIcon state={state} size={16} />
           <span className="min-w-0 flex-1 font-mono text-[13px] wrap-anywhere text-kumo-strong">
             {step.name} <span className="sr-only">{state}</span>
           </span>

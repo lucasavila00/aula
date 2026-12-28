@@ -14,6 +14,7 @@ use base64::Engine as _;
 use base64::prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
+use sqlx::PgConnection;
 use url::{Url, form_urlencoded};
 
 use super::client::Client;
@@ -175,8 +176,6 @@ async fn of_code(
     }
     renewed(server, grant.id).await?;
 
-    let (refresh, access) = (random()?, random()?);
-    let kept_refresh = id_of(&refresh);
     let mut change = server.store.database.begin().await?;
     let moved = sqlx::query!(
         "UPDATE oauth_grants SET code_used = TRUE WHERE id = $1 AND NOT code_used",
@@ -190,24 +189,9 @@ async fn of_code(
         server.end(grant.id).await?;
         return refused(CODE_USED);
     }
-    sqlx::query!(
-        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES ($1, $2)"#,
-        kept_refresh,
-        grant.id,
-    )
-    .execute(&mut *change)
-    .await?;
-    let kept_access = id_of(&access);
-    sqlx::query!(
-        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::BIGINT))"#,
-        kept_access,
-        grant.id,
-        ACCESS_SECONDS,
-    )
-    .execute(&mut *change)
-    .await?;
+    let answer = new_tokens(server, &mut change, grant.id, &grant.scope).await?;
     change.commit().await?;
-    Ok(answer(server, &access, &refresh, &grant.scope))
+    Ok(answer)
 }
 
 /// Whether a code verifier has the form of RFC 7636. A shorter one can be guessed from its challenge.
@@ -276,8 +260,6 @@ async fn of_refresh(
         server.end(grant.id).await?;
         return Err(refused("The refresh token was used before: sign in again"));
     }
-    let (refresh, access) = (random()?, random()?);
-    let (kept_refresh, kept_access) = (id_of(&refresh), id_of(&access));
     sqlx::query!(
         r#"DELETE FROM oauth_tokens WHERE expires_at <= now() OR ("grant" = $1 AND $2)"#,
         grant.id,
@@ -295,23 +277,9 @@ async fn of_refresh(
     )
     .execute(&mut *change)
     .await?;
-    sqlx::query!(
-        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES ($1, $2)"#,
-        kept_refresh,
-        grant.id,
-    )
-    .execute(&mut *change)
-    .await?;
-    sqlx::query!(
-        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::BIGINT))"#,
-        kept_access,
-        grant.id,
-        ACCESS_SECONDS,
-    )
-    .execute(&mut *change)
-    .await?;
+    let answer = new_tokens(server, &mut change, grant.id, &grant.scope).await?;
     change.commit().await?;
-    Ok(answer(server, &access, &refresh, &grant.scope))
+    Ok(answer)
 }
 
 /// Ends a refresh token with its sign-in, or an access token alone. A token of another client is refused
@@ -342,15 +310,37 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
     Ok(())
 }
 
-fn answer(server: &Server, access: &str, refresh: &str, scope: &str) -> serde_json::Value {
-    json!({
+/// Makes new tokens of the sign-in `grant` in the transaction `change` of the caller: the answer to its client.
+async fn new_tokens(
+    server: &Server,
+    change: &mut PgConnection,
+    grant: i64,
+    scope: &str,
+) -> Result<serde_json::Value, OAuthError> {
+    let (refresh, access) = (random()?, random()?);
+    sqlx::query!(
+        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES ($1, $2)"#,
+        id_of(&refresh),
+        grant,
+    )
+    .execute(&mut *change)
+    .await?;
+    sqlx::query!(
+        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::BIGINT))"#,
+        id_of(&access),
+        grant,
+        ACCESS_SECONDS,
+    )
+    .execute(&mut *change)
+    .await?;
+    Ok(json!({
         "access_token": access,
         "token_type": "bearer",
         "expires_in": ACCESS_SECONDS,
         "refresh_token": refresh,
         "scope": scope,
         "resource": format!("{}{}", server.settings.app_url.url, MCP.href(&())),
-    })
+    }))
 }
 
 impl Server {

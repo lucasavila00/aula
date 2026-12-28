@@ -7,7 +7,7 @@ use std::{fmt, fs, io};
 
 use url::Url;
 
-use crate::git::{command, command_in};
+use crate::git::{command, command_in, failure};
 use aula_cloud_s2s_contract::RepositoryId;
 
 /// Why a repository did not change.
@@ -78,10 +78,7 @@ impl Repositories {
             .arg(self.path(repository))
             .output()?;
         if !output.status.success() {
-            return Err(io::Error::other(format!(
-                "git init: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            )));
+            return Err(failure(&["init"], &output));
         }
         Ok(())
     }

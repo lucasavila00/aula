@@ -17,17 +17,16 @@ import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from 
 
 import type { NextVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp, VideoPlaylist } from "./generated/contract.ts";
 import type { AppearanceChoice } from "./appearance.ts";
-import type { AppearanceCapability } from "./capabilities.ts";
+import type { AppearanceCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
+import { follow } from "./links.ts";
 import { Icon } from "aula-ui/icon";
 
-/** What the bar shows, and what it does on a link, a sign-out, a change of a choice or a copy. */
+/** What the bar shows, and what it does on a sign-out, a change of a choice or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
-  /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
-  readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
   readonly onShowArchivedChange?: ((showArchived: boolean) => void) | null | undefined;
@@ -43,29 +42,25 @@ export interface TopBarProps {
   readonly children?: ReactNode | null | undefined;
 }
 
-const FOCUS =
+/** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
+export const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
-
-/** Follows a link in the app, unless a modifier key asks the browser for a new tab or window. */
-function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavigate"]): void {
-  if (onNavigate == null || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-    return;
-  }
-  event.preventDefault();
-  onNavigate(href);
-}
 
 /** The link to the level above the page: "‹ Your organizations", "‹ Projects", or "‹ Project" and the name of the
  * project. A long name is cut. */
 function Up({
+  capabilities,
   up,
   archived,
-  onNavigate,
-}: { readonly up: TopBarUp; readonly archived: boolean } & Pick<TopBarProps, "onNavigate">) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly up: TopBarUp;
+  readonly archived: boolean;
+}) {
   return (
     <a
       href={up.href}
-      onClick={(event) => follow(event, up.href, onNavigate)}
+      onClick={(event) => follow(capabilities, event, up.href)}
       className="flex h-9 min-w-0 items-center gap-1.5 rounded-md pr-2.5 pl-1.5 text-kumo-default no-underline hover:bg-kumo-tint upto640:h-11"
     >
       <CaretLeftIcon aria-hidden="true" className="size-4 flex-none" />
@@ -97,15 +92,16 @@ const LEVEL =
 /** The way up with two levels: the arrow, which goes to the nearest level, then the project, and the nearest level. A
  * playlist also has the place of the video. A page for anyone has no project. */
 function LevelUp({
+  capabilities,
   up,
   draft,
   archived,
   level: { title, href },
   playlist,
-  onNavigate,
 }: Pick<TopBarData, "up" | "draft" | "archived"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly level: TopBarLevel;
-} & Pick<TopBarProps, "playlist" | "onNavigate">) {
+} & Pick<TopBarProps, "playlist">) {
   // The state of a draft needs space: the project goes away before it.
   const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
@@ -113,7 +109,7 @@ function LevelUp({
       <a
         href={href}
         aria-label={`Up to ${playlist == null ? "" : "the playlist "}${title}`}
-        onClick={(event) => follow(event, href, onNavigate)}
+        onClick={(event) => follow(capabilities, event, href)}
         className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
         <CaretLeftIcon aria-hidden="true" className="size-4" />
@@ -121,7 +117,7 @@ function LevelUp({
       {up != null && (
         <a
           href={up.href}
-          onClick={(event) => follow(event, up.href, onNavigate)}
+          onClick={(event) => follow(capabilities, event, up.href)}
           className={`${wide} shrink-[4] ${LEVEL}`}
         >
           <span className="sr-only">Project </span>
@@ -139,7 +135,7 @@ function LevelUp({
           /
         </span>
       )}
-      <a href={href} onClick={(event) => follow(event, href, onNavigate)} className={`${LEVEL} font-semibold`}>
+      <a href={href} onClick={(event) => follow(capabilities, event, href)} className={`${LEVEL} font-semibold`}>
         {playlist != null && <span className="sr-only">Playlist </span>}
         {title}
       </a>
@@ -155,14 +151,18 @@ function LevelUp({
 /** What the bar has for a draft: its state, which is only a dot when the line is short, and the way to its page. That of an
  * open draft is a button, but nobody publishes a draft of an archived project. */
 function Draft({
+  capabilities,
   draft,
   archived,
-  onNavigate,
-}: { readonly draft: TopBarDraft; readonly archived: boolean } & Pick<TopBarProps, "onNavigate">) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly draft: TopBarDraft;
+  readonly archived: boolean;
+}) {
   const text = DRAFT_STATE[draft.state].ofDraft;
   const toDraft = {
     href: draft.href,
-    onClick: (event: MouseEvent) => follow(event, draft.href, onNavigate),
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => follow(capabilities, event, draft.href),
   };
   const state = (
     <span title={text} className="flex max-md:*:border-0 max-md:*:bg-transparent max-md:*:px-1 max-md:*:ring-0">
@@ -278,7 +278,6 @@ function Profile({
 export function TopBar({
   capabilities,
   data,
-  onNavigate,
   onSignOut,
   onCodeModeChange,
   onShowArchivedChange,
@@ -287,7 +286,7 @@ export function TopBar({
   playlist,
   next,
   children,
-}: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
+}: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability> }): ReactNode {
   const { up, draft, archived } = data;
   const level = playlist ?? up?.level;
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -308,7 +307,7 @@ export function TopBar({
             className={mark}
             href={data.home}
             aria-label="Home"
-            onClick={(event) => follow(event, data.home, onNavigate)}
+            onClick={(event) => follow(capabilities, event, data.home)}
           >
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
             <Icon name="aula" className="size-5 -translate-y-0.5" />
@@ -316,15 +315,15 @@ export function TopBar({
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
             {level != null ? (
               <LevelUp
+                capabilities={capabilities}
                 up={up}
                 draft={draft}
                 archived={archived}
                 level={level}
                 playlist={playlist}
-                onNavigate={onNavigate}
               />
             ) : (
-              up != null && <Up up={up} archived={archived} onNavigate={onNavigate} />
+              up != null && <Up capabilities={capabilities} up={up} archived={archived} />
             )}
             {/* The page of the project has the mark beside its own name. A phone has it above the name of the project (`Up`). */}
             {archived && level == null && up?.project != null && (
@@ -333,14 +332,14 @@ export function TopBar({
               </span>
             )}
           </nav>
-          {draft != null && <Draft draft={draft} archived={archived} onNavigate={onNavigate} />}
+          {draft != null && <Draft capabilities={capabilities} draft={draft} archived={archived} />}
           {next != null && (
             <LinkButton
               variant="secondary"
               href={next.link}
               title={next.title}
               aria-label={`Next: ${next.title}`}
-              onClick={(event) => follow(event, next.link, onNavigate)}
+              onClick={(event) => follow(capabilities, event, next.link)}
             >
               Next
               <CaretRightIcon aria-hidden="true" className="-mr-1 size-4" />

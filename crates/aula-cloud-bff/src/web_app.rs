@@ -8,16 +8,16 @@ use std::path::{Path, PathBuf};
 
 use aula_cloud_contract::FilePath;
 use aula_cloud_store::bucket::Bucket;
-use aula_site::{content_type, escape_html};
+use aula_site::escape_html;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse as _, Response};
 use futures_util::{TryStreamExt as _, stream};
 use serde::Deserialize;
 use tokio::fs;
 
-use crate::answer::{Failure, SAME_ORIGIN};
-use crate::media::{not_found, put, whole};
+use crate::answer::Failure;
+use crate::media::typed;
 use crate::pages;
 
 /// How many files a server sends to the bucket at the same time.
@@ -90,11 +90,5 @@ pub async fn file(
     request: Request,
     FilePath { path }: FilePath,
 ) -> Result<Response, Failure> {
-    let bucket = &app.server.store.bucket;
-    let Some(mut answer) = whole(bucket, request.headers(), &format!("app/{path}")).await? else {
-        return Ok(not_found());
-    };
-    let kind = (header::CONTENT_TYPE, HeaderValue::from_static(content_type(&path)));
-    put(&mut answer, [SAME_ORIGIN, kind]);
-    Ok(answer)
+    typed(&app.server.store.bucket, request.headers(), &format!("app/{path}")).await
 }

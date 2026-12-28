@@ -87,13 +87,7 @@ impl Server {
 
     /// The issue or the thread `id` of a project.
     async fn written(&self, project: &Project, id: &str) -> Result<Option<Written>, Failure> {
-        let issue = sqlx::query!(
-            r#"SELECT video, "commit" FROM issues WHERE id = $1 AND project = $2"#,
-            id,
-            project.id.key(),
-        );
-        if let Some(issue) = issue.fetch_optional(&self.store.database).await? {
-            let on = self.on_issue(project, id, &issue.video, &issue.commit).await?;
+        if let Some(on) = self.on_issue(project, id).await? {
             return Ok(Some(Written { what: "issue", action: Action::IssueArchived(on) }));
         }
         let thread = sqlx::query!(

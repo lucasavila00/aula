@@ -38,6 +38,7 @@ use tokio::time::timeout;
 use url::Url;
 
 use crate::GitBuild;
+use crate::s2s::failed;
 use crate::turns::{Locks, Turns};
 
 /// The most time of an answer of the speech server. The aula program and the frontend server wait for 5 minutes: more than
@@ -356,10 +357,6 @@ async fn speech(
     };
     match sentence(server, Asker::Build(id), request).await {
         Ok(answer) => answered("audio/wav", answer).map(Body::from),
-        Err(failure) => {
-            eprintln!("aula-cloud error: the speech of a build: {}", causes(&*failure));
-            let why = "the log of aula-cloud-git-build has the error";
-            (StatusCode::INTERNAL_SERVER_ERROR, why).into_response()
-        }
+        Err(failure) => failed("/narrator/<secret>/speech", &causes(&*failure)),
     }
 }
