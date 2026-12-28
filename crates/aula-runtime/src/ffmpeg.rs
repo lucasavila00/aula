@@ -19,6 +19,8 @@ pub struct Ran {
     pub code: Option<i32>,
     /// The signal that ended it.
     pub signal: Option<Signal>,
+    /// Its output.
+    pub stdout: String,
     /// Its error output.
     pub stderr: String,
 }
@@ -26,7 +28,7 @@ pub struct Ran {
 impl Ran {
     /// An error when it failed.
     pub fn passed(&self) -> Result<(), Failed> {
-        let Self { code, signal, stderr } = self;
+        let Self { code, signal, stderr, .. } = self;
         if *code == Some(0) {
             return Ok(());
         }
@@ -126,8 +128,8 @@ impl Stop {
         feed: Option<Feed<'_>>,
     ) -> Result<Option<Ran>, Failure> {
         let input = if feed.is_some() { Stdio::piped() } else { Stdio::null() };
-        command.stdin(input).stdout(Stdio::null()).stderr(Stdio::piped());
-        let (id, stdin, stderr) = {
+        command.stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let (id, stdin, stdout, stderr) = {
             // One start at a time: no other process gets the pipes of this one, and `end` sees it.
             let mut children = self.children();
             self.check()?;
@@ -135,11 +137,12 @@ impl Stop {
                 Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
                 child => child.map_err(|error| cannot_run(&error))?,
             };
-            let pipes = (child.id(), child.stdin.take(), child.stderr.take());
+            let pipes = (child.id(), child.stdin.take(), child.stdout.take(), child.stderr.take());
             children.push(child);
             pipes
         };
-        let (fed, stderr) = thread::scope(|scope| {
+        let (fed, stdout, stderr) = thread::scope(|scope| {
+            let stdout = scope.spawn(|| text_of(stdout));
             let stderr = scope.spawn(|| text_of(stderr));
             // The end of `stdin` is the end of the input.
             let fed = match (feed, stdin) {
@@ -151,7 +154,7 @@ impl Stop {
                     let _ = child.kill();
                 }
             }
-            (fed, stderr.join().unwrap_or_default())
+            (fed, stdout.join().unwrap_or_default(), stderr.join().unwrap_or_default())
         });
         // It closed its output: it ends now.
         let child = {
@@ -163,7 +166,7 @@ impl Stop {
         let status = child.wait().map_err(|error| cannot_run(&error))?;
         fed?;
         let signal = status.signal().and_then(|signal| Signal::try_from(signal).ok());
-        Ok(Some(Ran { code: status.code(), signal, stderr }))
+        Ok(Some(Ran { code: status.code(), signal, stdout, stderr }))
     }
 }
 

@@ -254,8 +254,8 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
     PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
   };
   const { child, ended } = await startAula(["export", at("a.mp4"), "--video", SHORT], { cwd, env, text: "0 notes" });
-  // One for each chapter: they encode at the same time.
-  await expect.poll(() => fs.readdir(at("ids")), { timeout: 10_000 }).toHaveLength(2);
+  // One for each chapter, and one for the sound: they encode at the same time.
+  await expect.poll(() => fs.readdir(at("ids")), { timeout: 10_000 }).toHaveLength(3);
   const ids = await fs.readdir(at("ids"));
   child.kill("SIGINT");
   await ended();
@@ -268,7 +268,7 @@ test("an export with no end stops no other command, also when the process uses a
   for (const folder of ["bin", "ids", "run", "config/aula"])
     await fs.mkdir(at(folder), { recursive: true, mode: 0o700 });
   await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
-  await fs.writeFile(at("config/aula/config.jsonc"), JSON.stringify({ limits: { maxMemoryGigabytes: 1 } }));
+  await fs.writeFile(at("config/aula/config.jsonc"), JSON.stringify({ limits: { maxMemoryGigabytes: 1.1 } }));
   const env = {
     AULA_CACHE: await newCache(at("cache")),
     IDS: at("ids"),
@@ -289,7 +289,7 @@ test("an export with no end stops no other command, also when the process uses a
   // The first isolate of the export has the memory until the end.
   await fs.appendFile(
     path.join(large, "theme.ts"),
-    "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n",
+    "\nReflect.set(globalThis, 'held', new Uint8Array(1e9).fill(1));\n",
   );
   const args = ["export", at("a.mp4"), "--video", SHORT, "--resolution", "720"];
   await startAula(args, { cwd: large, env, text: "0 notes" });

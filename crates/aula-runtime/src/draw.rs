@@ -129,18 +129,22 @@ pub struct Encoder<'a> {
 /// The memory of [`clip`], with its ffmpeg. It holds a fixed number of whole frames: those of x264 (`superfast`, `animation`,
 /// one thread), and those that wait in the queues of ffmpeg, because aula draws faster than x264 encodes. From its
 /// version 7, ffmpeg has room for 44 frames in all. The length and the frames of a second change almost nothing.
-pub fn clip_memory(VideoFormat { width, height, .. }: VideoFormat) -> u64 {
-    (32 << 20) + 204 * u64::from(width) * u64::from(height)
+pub fn clip_memory(VideoFormat { width, height, .. }: VideoFormat, clips: usize) -> u64 {
+    let pixels = u64::from(width) * u64::from(height);
+    (32 << 20) + 204 * pixels + clips as u64 * (CLIP_MEMORY + 28 * pixels)
 }
 
+/// The memory of the decoder of a clip of 3840 × 2160 pixels. ffmpeg opens all the clips of a chapter at its start.
+const CLIP_MEMORY: u64 = 140 << 20;
+
 /// Draws the frames of `chapter`, each with its caption over it, at `width` × `height` pixels. `encoder` encodes them to the
-/// video: how it ended. `None` when it is not on the PATH. It calls `drew` after each frame.
+/// video: how it ended. `None` when it is not on the PATH. It calls `drew` after each frame, with the number of the frames.
 pub fn clip(
     scene: &Scene,
     chapter: &ExportChapter,
     (width, height): (u16, u16),
     Encoder { ffmpeg, stop }: Encoder<'_>,
-    drew: &dyn Fn(),
+    drew: &dyn Fn(usize),
 ) -> Result<Option<Ran>, Failure> {
     let mut scene = scene.player()?;
     stop.run(
@@ -160,7 +164,7 @@ pub fn clip(
                         written.map_err(|error| Failure::of_file(&error, "write to ffmpeg"))?
                     }
                 }
-                drew();
+                drew(k + 1);
             }
             Ok(())
         }),

@@ -204,6 +204,8 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `cache.check` | The git + build server | The same for the checks of the chapters. |
 | `cache.draw` | The git + build server | The same for the drawings of the chapters. |
 | `cache.mix` | The git + build server | The same for the final sounds of the chapters. |
+| `cache.render` | The git + build server | The same for the videos of the chapters of the MP4 files. |
+| `cache.sound` | The git + build server | The same for the sounds of the MP4 files. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 
@@ -356,7 +358,7 @@ A rented computer for this needs:
 | Memory | 1 GB for each thread, and 8 GB or more |
 | Programs | `ffmpeg` with `libx264` on the `PATH`, and [the Node version of aula](../../packages/aula-method/METHOD.md#set-up-a-project) |
 
-The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, and can take 1.3 GB at 4K. aula counts 1.6 GB for it, and starts only the chapters that fit together in `limits.maxMemoryGigabytes`. A longer video needs more time, not more memory.
+The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, and can take 1.3 GB at 4K. aula counts 1.6 GB for it, and 0.4 GB more for each clip in the chapter. It starts only the chapters that fit together in `limits.maxMemoryGigabytes`. A longer video needs more time, not more memory.
 
 These are measurements at 4K and 30 fps, on an AMD Ryzen 7 5700 (16 threads) with other work running. The speech was there already.
 
@@ -422,7 +424,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The size of the volume `builds`
 
-The server removes the speech, the times, the checks, the drawings and the final sounds that no build used for a long time. The setting `cache` gives the largest size of each folder: 21 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+The server removes the speech, the times, the checks, the drawings, the final sounds and the parts of the MP4 files that no build or export used for a long time. The setting `cache` gives the largest size of each folder: 27 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 

@@ -3,26 +3,29 @@
 
 use std::path::{Path, PathBuf};
 use std::process;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use aula_check::export::{
-    ClipFile, ExportChapter, ExportOptions, VideoFormat, clip_input, export_plan, export_sync,
-    mp4_file,
+    ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
+    export_sync, heard_clips, mp4_file, sound_args,
 };
 use aula_check::types::SnapshotLook;
 use aula_command::{Captions, Command};
-use aula_contract::{DrawnFrames, NarrationLanguage};
+use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
+use aula_stage::mix::{Part, join};
 use aula_stage::music;
-use cached_dag::in_order;
+use cached_dag::{both, in_order};
+use serde::Serialize;
 
 use crate::chapters::Failed;
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
+use crate::export_cloud::Folder;
 use crate::ffmpeg::{Ran, Stop, cannot_run};
-use crate::host::{Failure, remove};
+use crate::host::{Failure, read, remove};
 use crate::kept::Kept;
+use crate::kept_answer::Build;
 use crate::nodes::{Context, MORE, Place, Runner, run, too_large};
 use crate::progress::Say;
 use crate::{Files, StartFfmpeg};
@@ -30,8 +33,10 @@ use crate::{Files, StartFfmpeg};
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
 
-/// The memory of an ffmpeg that only reads the start of a clip.
-pub const PROBE_MEMORY: u64 = 72 << 20;
+/// The memory of the sound of a video with `samples` samples: the sound of each chapter, all of it, its WAV file, and an ffmpeg.
+pub fn sound_memory(samples: u32) -> u64 {
+    (40 << 20) + 18 * u64::from(samples)
+}
 
 /// The folder of the files that the command needs only until its end: the drop removes it.
 pub struct WorkFolder<'a> {
@@ -61,7 +66,7 @@ impl Drop for WorkFolder<'_> {
 fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
     let what = format!("a chapter at --resolution {}", format.height);
     let fix = format!("use a lower --resolution, {MORE}");
-    let held = kept.queue.holds(&what, clip_memory(format));
+    let held = kept.queue.holds(&what, clip_memory(format, 0));
     held.map_err(|error| too_large(&error, &fix))
 }
 
@@ -69,6 +74,8 @@ fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
 pub struct Ffmpeg {
     pub command: StartFfmpeg,
     pub stop: Arc<Stop>,
+    /// What it says of its version, how it was built and its libraries: [`Self::starts`] asks it.
+    build: OnceLock<String>,
 }
 
 /// The end of an ffmpeg that is on the PATH.
@@ -79,6 +86,10 @@ fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
 }
 
 impl Ffmpeg {
+    pub fn new(command: StartFfmpeg, stop: Arc<Stop>) -> Self {
+        Self { command, stop, build: OnceLock::new() }
+    }
+
     fn with(&self, args: &[&str]) -> Result<process::Command, Failed> {
         let mut command = (self.command)().map_err(|error| cannot_run(&error))?;
         command.args(args);
@@ -92,34 +103,53 @@ impl Ffmpeg {
         started(self.stop.run(&mut command, None)?)?.passed()
     }
 
-    /// An error when it does not start.
+    /// An error when it does not start. Call it before the other work.
     pub fn starts(&self) -> Result<(), Failed> {
-        self.run(&["-version".to_owned()])
+        let ran = started(self.stop.run(&mut self.with(&["-version"])?, None)?)?;
+        ran.passed()?;
+        self.build.get_or_init(|| ran.stdout);
+        Ok(())
+    }
+
+    /// The build of ffmpeg: another one can make another file.
+    fn build(&self) -> &str {
+        self.build.get().map_or("", String::as_str)
     }
 }
 
 /// The progress of the pictures of an MP4 file.
 pub struct Progress {
     pub say: Arc<Say>,
-    drawn: AtomicUsize,
-    count: AtomicUsize,
+    /// The drawn frames of each chapter, and all its frames.
+    frames: Mutex<Vec<(usize, usize)>>,
 }
 
 impl Progress {
     pub fn new(say: Arc<Say>) -> Self {
-        Self { say, drawn: AtomicUsize::new(0), count: AtomicUsize::new(0) }
+        Self { say, frames: Mutex::default() }
     }
 
-    /// A frame is drawn.
-    fn drew(&self) {
-        let drawn = self.drawn.fetch_add(1, Ordering::Relaxed) + 1;
-        let count = self.count.load(Ordering::Relaxed);
+    fn starts(&self, frames: impl Iterator<Item = usize>) {
+        *self.frames.lock().unwrap_or_else(PoisonError::into_inner) =
+            frames.map(|count| (0, count)).collect();
+    }
+
+    /// The first `drawn` frames of the chapter `at` are drawn: with no number, all of them.
+    fn drew(&self, at: usize, drawn: Option<usize>) {
+        let mut frames = self.frames.lock().unwrap_or_else(PoisonError::into_inner);
+        let one = &mut frames[at];
+        let drawn = drawn.unwrap_or(one.1);
+        if one.0 == drawn {
+            return;
+        }
+        one.0 = drawn;
+        let (drawn, count) = frames.iter().fold((0, 0), |all, one| (all.0 + one.0, all.1 + one.1));
         (self.say)(DrawnFrames { drawn, count }.to_string(), drawn < count);
     }
 }
 
 /// Whether the clip `file` has sound. With no output file, ffmpeg always ends with an error.
-pub fn heard(ffmpeg: &Ffmpeg, file: &str) -> Result<bool, Failed> {
+fn heard(ffmpeg: &Ffmpeg, file: &str) -> Result<bool, Failed> {
     let mut command = ffmpeg.with(&[])?;
     command.args(clip_input(file));
     let ran = started(ffmpeg.stop.run(&mut command, None)?)?;
@@ -130,39 +160,104 @@ pub fn heard(ffmpeg: &Ffmpeg, file: &str) -> Result<bool, Failed> {
     Err(Diagnostic::error(error).code("api-error").hint("save the clip again as MP4").into())
 }
 
-/// The clip `file` with its `picture`, and whether it has sound.
-pub fn probe(ffmpeg: &Ffmpeg, file: &str, picture: Option<&str>) -> Result<ClipFile, Failed> {
-    let heard = heard(ffmpeg, file)?;
-    Ok(ClipFile { file: file.to_owned(), picture: picture.map(str::to_owned), heard })
+/// The video of a chapter to make, with its clips.
+pub struct ChapterToRender {
+    /// The saved files of the video. The name of a file has the SHA-256 of its bytes.
+    folder: Folder,
+    /// The name of the file of its scene.
+    scene_file: String,
+    scene: Arc<Scene>,
+    chapter: ExportChapter,
+    format: VideoFormat,
+    /// Its number in the video.
+    at: usize,
+    /// The file that ffmpeg writes.
+    out: String,
 }
 
-/// Makes the video of `chapter`. `progress` gets each frame.
-pub fn render(
-    ffmpeg: &Ffmpeg,
-    progress: &Progress,
-    scene: &Scene,
-    chapter: &ExportChapter,
-    format: VideoFormat,
-) -> Result<(), Failed> {
-    let size = (format.width as u16, format.height as u16);
-    let mut command = ffmpeg.with(&QUIET)?;
-    command.args(&chapter.ffmpeg);
-    let encoder = Encoder { ffmpeg: &mut command, stop: &ffmpeg.stop };
-    started(clip(scene, chapter, size, encoder, &|| progress.drew())?)?.passed()
+impl ChapterToRender {
+    pub fn memory(&self) -> u64 {
+        clip_memory(self.format, self.chapter.clips.len())
+    }
+
+    /// What the name of its file in the asset cache is made from.
+    pub fn key<'a>(&'a self, build: Build<'a>, ffmpeg: &'a Ffmpeg) -> impl Serialize + use<'a> {
+        let Self { scene_file, chapter, format, .. } = self;
+        (build, ffmpeg.build(), scene_file, chapter, format)
+    }
+
+    /// Makes the bytes of the MP4 file.
+    pub fn render(&self, ffmpeg: &Ffmpeg, progress: &Progress) -> Result<Vec<u8>, Failed> {
+        let Self { folder, scene, chapter, format, at, out, .. } = self;
+        let mut command = ffmpeg.with(&QUIET)?;
+        command.args(chapter_args(chapter, *format, &folder.path.to_string_lossy(), out));
+        let encoder = Encoder { ffmpeg: &mut command, stop: &ffmpeg.stop };
+        let size = (format.width as u16, format.height as u16);
+        let drew = |drawn| progress.drew(*at, Some(drawn));
+        started(clip(scene, chapter, size, encoder, &drew)?)?.passed()?;
+        Ok(read(&*folder.files, out)?)
+    }
+}
+
+/// The sound of a video to make: the final sounds of its chapters, and its clips.
+pub struct SoundToEncode {
+    pub folder: Folder,
+    pub times: Arc<VideoTimes>,
+    /// The clips that can have sound.
+    pub clips: Vec<HeardClip>,
+    /// The WAV file that ffmpeg reads.
+    pub wav: String,
+    /// The file that ffmpeg writes.
+    pub out: String,
+}
+
+impl SoundToEncode {
+    pub fn memory(&self) -> u64 {
+        sound_memory(self.times.chapters.iter().map(|chapter| chapter.samples).sum())
+    }
+
+    /// What the name of its file in the asset cache is made from.
+    pub fn key<'a>(&'a self, build: Build<'a>, ffmpeg: &'a Ffmpeg) -> impl Serialize + use<'a> {
+        let chapter = |one: &'a ChapterTimes| (&one.sound, one.samples);
+        let chapters: Vec<_> = self.times.chapters.iter().map(chapter).collect();
+        (build, ffmpeg.build(), chapters, &self.clips)
+    }
+
+    /// Makes the bytes of the AAC sound in an MP4 file.
+    pub fn encode(&self, ffmpeg: &Ffmpeg) -> Result<Vec<u8>, Failed> {
+        let Self { folder, times, clips, wav, out } = self;
+        let sound = {
+            let sounds = times.chapters.iter().map(|one| Ok((folder.sound(one)?, one.samples)));
+            let sounds = sounds.collect::<Result<Vec<_>, Failed>>()?;
+            let parts = sounds.iter().map(|(samples, length)| Part { samples, length: *length });
+            join(&parts.collect::<Vec<_>>())
+        };
+        write(&*folder.files, Path::new(wav), &aula_media::float_wav(&sound, music::RATE as u32))?;
+        drop(sound);
+        let path = folder.path.to_string_lossy();
+        let mut with_sound = Vec::new();
+        for clip in clips {
+            if heard(ffmpeg, &format!("{path}/{}", clip.file))? {
+                with_sound.push(clip.clone());
+            }
+        }
+        ffmpeg.run(&sound_args(wav, &with_sound, &path, out))?;
+        Ok(read(&*folder.files, out)?)
+    }
 }
 
 /// What a video shows and says.
 pub struct Film<'a> {
+    /// The saved files of the video.
+    pub folder: &'a Folder,
     /// The names of the chapters: those of their files in the work folder.
     pub names: &'a [String],
     /// The scene of each chapter.
     pub scenes: &'a [Arc<Scene>],
+    /// The saved times of the video.
+    pub saved: &'a Arc<VideoTimes>,
     /// The times, at the frame rate of the file.
     pub times: &'a CaptionedVideo,
-    /// The samples of the whole video, at [`music::RATE`].
-    pub sound: &'a [f32],
-    /// Each clip, in order: its file, and the file of the picture of a sound.
-    pub clips: Vec<(String, Option<String>)>,
     pub look: &'a SnapshotLook,
     pub background: &'a str,
     pub language: NarrationLanguage,
@@ -207,15 +302,8 @@ impl Mp4 {
         runner: &Runner,
     ) -> Result<Made, Failed> {
         let Context { ffmpeg, progress, .. } = runner.context();
-        let count = film.times.video.chapters.iter().map(|one| one.frames.len()).sum();
-        progress.count.store(count, Ordering::Relaxed);
+        progress.starts(film.times.video.chapters.iter().map(|one| one.frames.len()));
         let Self { ref out, format, captions } = *self;
-        let clips =
-            in_order(film.clips.into_iter().enumerate().map(async |(at, (file, picture))| {
-                let place = Place { sentence: at, ..Place::default() };
-                run!(runner, place, Probe { file, picture })
-            }));
-        let clips = clips.await?;
         let plan = export_plan(
             film.times,
             &ExportOptions {
@@ -227,19 +315,37 @@ impl Mp4 {
                 look: film.look,
                 background: film.background,
                 language: film.language,
-                clips: &clips,
             },
         );
-        let sound = aula_media::float_wav(film.sound, music::RATE as u32);
-        write(files, Path::new(&plan.audio), &sound)?;
-        let videos = plan.chapters.into_iter().zip(film.scenes).enumerate();
-        let videos = videos.map(async |(at, (chapter, scene))| {
-            let scene = Arc::clone(scene);
+        let sound = async {
+            let sound = Box::new(SoundToEncode {
+                folder: film.folder.clone(),
+                times: Arc::clone(film.saved),
+                clips: heard_clips(&film.times.video),
+                wav: format!("{}.wav", plan.audio),
+                out: plan.audio.clone(),
+            });
+            let bytes = run!(runner, Place::default(), EncodeSound { sound })?;
+            Ok::<_, Failed>(write(files, Path::new(&plan.audio), &bytes)?)
+        };
+        let videos = plan.chapters.into_iter().zip(film.scenes).zip(&film.saved.chapters);
+        let videos = videos.enumerate().map(async |(at, (((out, chapter), scene), saved))| {
+            let video = Box::new(ChapterToRender {
+                folder: film.folder.clone(),
+                scene_file: saved.scene.scene.name.clone(),
+                scene: Arc::clone(scene),
+                chapter,
+                format,
+                at,
+                out: out.clone(),
+            });
             let place = Place { chapter: at, ..Place::default() };
-            run!(runner, place, Render { scene, chapter, format })
+            let bytes = run!(runner, place, Render { video })?;
+            progress.drew(at, None);
+            Ok(write(files, Path::new(&out), &bytes)?)
         });
         // The other programs end before the work folder goes.
-        in_order(videos).await.inspect_err(|_| ffmpeg.stop.end())?;
+        both(sound, in_order(videos)).await.inspect_err(|_| ffmpeg.stop.end())?;
         (progress.say)("writing the MP4 file".to_owned(), false);
         make_folder(files, Path::new(out).parent().unwrap_or(Path::new("/")))?;
         write(files, Path::new(&plan.concat.0), plan.concat.1.as_bytes())?;

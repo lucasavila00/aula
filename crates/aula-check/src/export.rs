@@ -4,8 +4,9 @@ use aula_command::Captions;
 use aula_contract::{CaptionColors, CaptionSize, NarrationLanguage};
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{CaptionedVideo, srt};
-use aula_stage::timeline::VideoClip;
+use aula_stage::timeline::{Video, VideoChapter};
 use aula_stage::{Clock, EmbedKind};
+use serde::Serialize;
 
 use crate::types::SnapshotLook;
 
@@ -34,7 +35,7 @@ pub fn clip_input(file: &str) -> [String; 6] {
 }
 
 /// The size and the rate of the video.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize)]
 pub struct VideoFormat {
     /// The width, in pixels.
     pub width: u32,
@@ -52,15 +53,28 @@ impl VideoFormat {
     }
 }
 
-/// A clip of the video: its files on the disk.
-#[derive(Clone, Debug)]
-pub struct ClipFile {
-    /// Its file.
+/// The picture of a clip in the video of a chapter.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ShownClip {
+    /// The name of its file, or of the picture of a sound.
     pub file: String,
-    /// The picture of a sound.
-    pub picture: Option<String>,
-    /// Whether ffmpeg finds sound in it.
-    pub heard: bool,
+    /// Whether the file is one picture.
+    pub still: bool,
+    /// Its first frame in the video of the chapter.
+    pub from: u32,
+    /// The frame after its last one.
+    pub to: u32,
+}
+
+/// A clip that can have sound.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HeardClip {
+    /// The name of its file.
+    pub file: String,
+    /// The second of the video where it starts.
+    pub at: f64,
+    /// Its seconds.
+    pub seconds: f64,
 }
 
 /// What an export writes.
@@ -82,12 +96,10 @@ pub struct ExportOptions<'a> {
     pub background: &'a str,
     /// The language of its narration.
     pub language: NarrationLanguage,
-    /// Its clips, in their order.
-    pub clips: &'a [ClipFile],
 }
 
 /// A caption over the frames `from..to` of a chapter, as draw commands.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct ExportCaption {
     /// Its first frame.
     pub from: usize,
@@ -99,24 +111,24 @@ pub struct ExportCaption {
     pub geometry: Vec<u32>,
 }
 
-/// The video of one chapter.
-#[derive(Clone, Debug)]
+/// All that decides the video of one chapter, but its scene and its format.
+#[derive(Clone, Debug, Serialize)]
 pub struct ExportChapter {
-    /// Its file.
-    pub video: String,
     /// The frame of the scene for each frame of the video.
     pub frames: Vec<u32>,
     /// The captions to draw over the frames.
     pub captions: Vec<ExportCaption>,
-    /// The arguments of the ffmpeg that gets the frames on its stdin.
-    pub ffmpeg: Vec<String>,
+    /// The clips to show over the frames, in order.
+    pub clips: Vec<ShownClip>,
+    /// The colour around a clip (`#RRGGBB`).
+    pub background: String,
 }
 
 /// The files of an export, and its last ffmpeg.
 #[derive(Clone, Debug)]
 pub struct ExportPlan {
-    /// The videos of the chapters.
-    pub chapters: Vec<ExportChapter>,
+    /// The videos of the chapters: each file, and what it shows.
+    pub chapters: Vec<(String, ExportChapter)>,
     /// The file of the sound.
     pub audio: String,
     /// The list of the videos: its file and its text.
@@ -134,38 +146,140 @@ fn subtitle_language(language: NarrationLanguage) -> String {
     aula_site::catalog::info(language).subtitle.to_string()
 }
 
-/// The ffmpeg arguments of one chapter video of `aula export`: the raw RGBA frames on its stdin,
-/// encoded to `out` as H.264 with `yuv420p` at CRF 20, the `superfast` preset tuned for animation,
-/// with one thread because the chapters encode in parallel. `clip_memory` of `aula-runtime` has its memory: these arguments
-/// decide it.
+/// The ffmpeg arguments of the video of `chapter`: the raw RGBA frames on its stdin with its clips over them, encoded to
+/// `out` as H.264 with `yuv420p` at CRF 20, the `superfast` preset tuned for animation, with one thread because the chapters
+/// encode in parallel. The clips are in `folder`. `clip_memory` of `aula-runtime` has its memory: these arguments decide it.
+///
+/// The last ffmpeg joins the videos with no new encoding. So each one must have the same stream header, with clips or not.
 #[must_use]
-pub fn clip_args(format: &VideoFormat, out: &str) -> Vec<String> {
+pub fn chapter_args(
+    chapter: &ExportChapter,
+    format: VideoFormat,
+    folder: &str,
+    out: &str,
+) -> Vec<String> {
     let size = format!("{}x{}", format.width, format.height);
-    vec![
-        "-f".into(),
-        "rawvideo".into(),
-        "-pix_fmt".into(),
-        "rgba".into(),
-        "-s".into(),
-        size,
-        "-r".into(),
-        format.fps.to_string(),
-        "-i".into(),
-        "-".into(),
-        "-c:v".into(),
-        "libx264".into(),
-        "-preset".into(),
-        "superfast".into(),
-        "-tune".into(),
-        "animation".into(),
-        "-crf".into(),
-        "20".into(),
-        "-threads".into(),
-        "1".into(),
-        "-pix_fmt".into(),
-        "yuv420p".into(),
-        out.into(),
-    ]
+    let fps = format.fps.to_string();
+    let input = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", &fps, "-i", "-"];
+    let mut args = input.map(str::to_owned).to_vec();
+    if !chapter.clips.is_empty() {
+        args.extend(overlay_args(chapter, format, folder));
+    }
+    let codec = [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "superfast",
+        "-tune",
+        "animation",
+        "-crf",
+        "20",
+        "-threads",
+        "1",
+        "-pix_fmt",
+        "yuv420p",
+        out,
+    ];
+    args.extend(codec.map(str::to_owned));
+    args
+}
+
+/// The ffmpeg arguments that lay the clips of `chapter` over its frames (input 0). A clip shows from its first frame to the
+/// one before its end, and its last picture stays when it is shorter.
+fn overlay_args(chapter: &ExportChapter, format: VideoFormat, folder: &str) -> Vec<String> {
+    let VideoFormat { width, height, fps } = format;
+    let box_height = height - (NOTICE_BAND_SHARE * f64::from(height)).round() as u32;
+    // The colours of a clip have the range of the frames, and no tag: from its version 7, ffmpeg gives the tag of a clip to all the
+    // frames, and changes their colours and the stream header.
+    let fit = format!(
+        "fps={fps},scale={width}:{box_height}:force_original_aspect_ratio=decrease:out_range=tv,\
+         pad={width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={},setsar=1,\
+         setparams=range=unknown:color_primaries=unknown:color_trc=unknown:colorspace=unknown",
+        chapter.background
+    );
+    let mut args = Vec::new();
+    let mut graph = Vec::new();
+    let mut video = "0:v".to_owned();
+    for (i, ShownClip { file, still, from, to }) in chapter.clips.iter().enumerate() {
+        let length = format!("{:.6}", f64::from(to - from) / f64::from(fps));
+        let file = format!("{folder}/{file}");
+        args.extend(["-threads", "1"].map(str::to_owned));
+        if *still {
+            let rate = fps.to_string();
+            args.extend(["-loop", "1", "-framerate", &rate, "-t", &length].map(str::to_owned));
+            args.extend(author_input("png_pipe,jpeg_pipe,image2", &file));
+        } else {
+            args.extend(["-t", &length].map(str::to_owned));
+            args.extend(clip_input(&file));
+        }
+        graph.push(format!("[{}:v]{fit},setpts=PTS-STARTPTS+{from}/{fps}/TB[o{i}]", i + 1));
+        let last = to.saturating_sub(1);
+        graph.push(format!(
+            "[{video}][o{i}]overlay=eof_action=repeat:enable='between(n,{from},{last})'[v{i}]"
+        ));
+        video = format!("v{i}");
+    }
+    let map = format!("[{video}]");
+    let filters =
+        ["-filter_complex_threads", "1", "-filter_complex", &graph.join(";"), "-map", &map];
+    args.extend(filters.map(str::to_owned));
+    args
+}
+
+/// The ffmpeg arguments of the sound of a video: the sound `wav` with that of each of `clips`, which are in `folder`, encoded
+/// to `out`. Each sound becomes 48 kHz mono before the mix.
+#[must_use]
+pub fn sound_args(wav: &str, clips: &[HeardClip], folder: &str, out: &str) -> Vec<String> {
+    let mut args = ["-i", wav].map(str::to_owned).to_vec();
+    if clips.is_empty() {
+        args.extend(["-af", RESAMPLE].map(str::to_owned));
+    } else {
+        let mut graph = vec![format!("[0:a]{RESAMPLE}[video]")];
+        let mut sounds = String::new();
+        for (i, HeardClip { file, at, seconds }) in clips.iter().enumerate() {
+            args.extend(["-t".to_owned(), format!("{seconds:.3}")]);
+            args.extend(clip_input(&format!("{folder}/{file}")));
+            let ms = (at * 1000.0).round();
+            graph.push(format!(
+                "[{}:a]{RESAMPLE},aformat=channel_layouts=mono,adelay={ms}:all=1[a{i}]",
+                i + 1
+            ));
+            sounds.push_str(&format!("[a{i}]"));
+        }
+        graph.push(format!(
+            "[video]{sounds}amix=inputs={}:duration=first:normalize=0[mix]",
+            clips.len() + 1
+        ));
+        args.extend(["-filter_complex", &graph.join(";"), "-map", "[mix]"].map(str::to_owned));
+    }
+    args.extend(AUDIO.map(str::to_owned));
+    args.push(out.to_owned());
+    args
+}
+
+/// The clips of `video` that can have sound, in order.
+#[must_use]
+pub fn heard_clips(video: &Video) -> Vec<HeardClip> {
+    let clips = video.chapters.iter().flat_map(|chapter| &chapter.clips);
+    let heard = clips.map(|clip| HeardClip {
+        file: clip.path.clone(),
+        at: clip.start.seconds,
+        seconds: clip.end.seconds - clip.start.seconds,
+    });
+    heard.collect()
+}
+
+/// The clips of `chapter` with a picture: a video, or a sound with its own picture.
+fn shown_clips(clock: &Clock, chapter: &VideoChapter) -> Vec<ShownClip> {
+    let shown = chapter.clips.iter().filter_map(|clip| {
+        let (file, still) = match clip.kind {
+            EmbedKind::Video => (&clip.path, false),
+            EmbedKind::Sound => (clip.image.as_ref()?, true),
+        };
+        let (from, to) = (chapter.frame(clock, clip.start), chapter.frame(clock, clip.end));
+        Some(ShownClip { file: file.clone(), still, from, to })
+    });
+    shown.collect()
 }
 
 /// The absolute path of the MP4 file `out` in the folder `cwd`.
@@ -199,12 +313,10 @@ fn caption_colors(colors: CaptionColors) -> aula_caption::Colors {
     }
 }
 
-/// The plan of the export of `video`. The chapter videos are joined, the narration is muxed
-/// (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once), and the captions are a `mov_text` track
-/// in the language of the video with the `default` disposition (`track`, the default). The clips
-/// go over the picture and into the audio: with some, the video is encoded again (H.264). The
-/// file has its index at the start (`+faststart`) and the notice in its `comment` and `copyright`
-/// tags.
+/// The plan of the export of `video`. The last ffmpeg only copies: it joins the videos of the chapters, and adds the sound
+/// (AAC-LC at 48 kHz, 256 kb/s, mono). The captions are a `mov_text` track in the language of the video with the `default`
+/// disposition (`track`, the default). The file has its index at the start (`+faststart`) and the notice in its `comment` and
+/// `copyright` tags.
 #[must_use]
 pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportPlan {
     let CaptionedVideo { video, captions: blocks, outlines } = all;
@@ -219,7 +331,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
     let work = |file: &str| format!("{}/{file}", options.work);
     let size = caption_size(theme.size);
     let colors = caption_colors(theme.colors);
-    let chapters: Vec<ExportChapter> = options
+    let chapters: Vec<(String, ExportChapter)> = options
         .chapters
         .iter()
         .zip(&video.chapters)
@@ -249,36 +361,25 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
             } else {
                 Vec::new()
             };
-            let video = work(&format!("{name}.mp4"));
-            let frames = chapter.frames.iter().map(|&frame| frame as u32).collect();
-            let ffmpeg = clip_args(&options.format, &video);
-            ExportChapter { video, frames, captions, ffmpeg }
+            let shown = ExportChapter {
+                frames: chapter.frames.iter().map(|&frame| frame as u32).collect(),
+                captions,
+                clips: shown_clips(&video.clock, chapter),
+                background: options.background.to_owned(),
+            };
+            (work(&format!("{name}.mp4")), shown)
         })
         .collect();
-    let audio = work("narration.wav");
+    let audio = work("sound.m4a");
     let concat = (
         work("concat.txt"),
-        chapters.iter().map(|c| format!("file '{}'\n", c.video)).collect::<String>(),
+        chapters.iter().map(|(file, _)| format!("file '{file}'\n")).collect::<String>(),
     );
     let captions = (work("captions.srt"), srt(blocks.iter().flatten()));
-    let clips: Vec<Placed<'_>> = video
-        .chapters
-        .iter()
-        .flat_map(|c| c.clips.iter())
-        .zip(options.clips)
-        .map(|(clip, on_disk)| placed(clip, on_disk))
-        .collect();
 
-    let mut args: Vec<String> = ["-f", "concat", "-safe", "0", "-i", &concat.0, "-i", &audio]
-        .into_iter()
-        .chain(["-i", captions.0.as_str()])
-        .map(str::to_string)
-        .collect();
-    if clips.is_empty() {
-        args.extend(["-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE].map(str::to_string));
-    } else {
-        args.extend(overlay_args(&clips, options));
-    }
+    let inputs = ["-f", "concat", "-safe", "0", "-i", &concat.0, "-i", &audio, "-i", &captions.0];
+    let maps = ["-map", "0:v:0", "-map", "1:a:0"];
+    let mut args: Vec<String> = inputs.into_iter().chain(maps).map(str::to_owned).collect();
     if track {
         args.extend(
             ["-map", "2:s:0", "-c:s", "mov_text", "-metadata:s:s:0"]
@@ -291,27 +392,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
                 ]),
         );
     }
-    let codec: &[&str] = if clips.is_empty() {
-        &["-c:v", "copy"]
-    } else {
-        &[
-            "-c:v",
-            "libx264",
-            "-preset",
-            "superfast",
-            "-tune",
-            "animation",
-            "-crf",
-            "18",
-            "-threads",
-            "1",
-            "-pix_fmt",
-            "yuv420p",
-        ]
-    };
-    args.extend(
-        codec.iter().chain(&AUDIO).chain(&["-movflags", "+faststart"]).map(|s| s.to_string()),
-    );
+    args.extend(["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"].map(str::to_owned));
     if let Some(notice) = &options.look.notice {
         args.extend([
             "-metadata".into(),
@@ -356,105 +437,11 @@ pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -
     format!("{file}: {}, voice {voice}{music}", aula_stage::numbers::duration_text(seconds))
 }
 
-/// A clip that plays in the video: its files, where it starts and how long it covers, whether it
-/// has a picture (a video, or a sound with its own picture) and sound to mix in.
-struct Placed<'a> {
-    file: &'a str,
-    picture: Option<&'a str>,
-    seen: bool,
-    heard: bool,
-    at: f64,
-    seconds: f64,
-}
-
-fn placed<'a>(clip: &VideoClip, on_disk: &'a ClipFile) -> Placed<'a> {
-    let moving = clip.kind == EmbedKind::Video;
-    Placed {
-        file: &on_disk.file,
-        picture: on_disk.picture.as_deref(),
-        seen: moving || on_disk.picture.is_some(),
-        heard: !moving || on_disk.heard,
-        at: clip.start.seconds,
-        seconds: clip.end.seconds - clip.start.seconds,
-    }
-}
-
-/// The filter of a clip's picture: at the rate of the video, fitted to its width and its height
-/// less the notice band (always reserved at the bottom of the frame), on `background`.
-fn clip_box(options: &ExportOptions<'_>) -> String {
-    let VideoFormat { width, height, fps } = options.format;
-    let height = height - (NOTICE_BAND_SHARE * f64::from(height)).round() as u32;
-    format!(
-        "fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,\
-         pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color={},setsar=1",
-        options.background
-    )
-}
-
-/// The ffmpeg arguments that lay `clips` over the joined chapter videos (input 0) and mix their
-/// sound into the narration audio (input 1). The captions are input 2, so the clips are inputs 3
-/// and up. The narration and the sound of each clip are resampled to 48 kHz mono before the mix.
-fn overlay_args(clips: &[Placed<'_>], options: &ExportOptions<'_>) -> Vec<String> {
-    let fit = clip_box(options);
-    let fps = options.format.fps;
-    let mut inputs: Vec<String> = Vec::new();
-    let mut graph: Vec<String> = Vec::new();
-    let mut sounds: Vec<String> = Vec::new();
-    let mut count = 3;
-    let mut video = "0:v".to_string();
-    for (i, clip) in clips.iter().enumerate() {
-        let at = format!("{:.3}", clip.at);
-        let end = format!("{:.3}", clip.at + clip.seconds);
-        let length = format!("{:.3}", clip.seconds);
-        let main = count;
-        count += 1;
-        inputs.extend(["-t".into(), length.clone()]);
-        inputs.extend(clip_input(clip.file));
-        let mut picture = main;
-        if let Some(file) = clip.picture {
-            picture = count;
-            count += 1;
-            inputs.extend(
-                ["-loop", "1", "-framerate", &fps.to_string(), "-t", &length].map(str::to_string),
-            );
-            inputs.extend(author_input("png_pipe,jpeg_pipe,image2", file));
-        }
-        if clip.seen {
-            graph.push(format!("[{picture}:v]{fit},setpts=PTS-STARTPTS+{at}/TB[o{i}]"));
-            graph.push(format!(
-                "[{video}][o{i}]overlay=eof_action=repeat:enable='between(t,{at},{end})'[v{i}]"
-            ));
-            video = format!("v{i}");
-        }
-        if clip.heard {
-            let ms = (clip.at * 1000.0).round();
-            graph.push(format!(
-                "[{main}:a]{RESAMPLE},aformat=channel_layouts=mono,adelay={ms}:all=1[a{i}]"
-            ));
-            sounds.push(format!("[a{i}]"));
-        }
-    }
-    if !sounds.is_empty() {
-        graph.push(format!("[1:a]{RESAMPLE}[narration]"));
-        graph.push(format!(
-            "[narration]{}amix=inputs={}:duration=first:normalize=0[mix]",
-            sounds.concat(),
-            sounds.len() + 1
-        ));
-    } else {
-        graph.push(format!("[1:a]{RESAMPLE}[mix]"));
-    }
-    let map = if video == "0:v" { "0:v:0".to_string() } else { format!("[{video}]") };
-    inputs.extend(["-filter_complex".into(), graph.join(";"), "-map".into(), map]);
-    inputs.extend(["-map", "[mix]"].map(str::to_string));
-    inputs
-}
-
 #[cfg(test)]
 mod tests {
     use aula_contract::ThemeCaptions;
     use aula_narration::captions::Block;
-    use aula_stage::timeline::{Time, Video, VideoChapter};
+    use aula_stage::timeline::{Time, VideoClip};
 
     use super::*;
 
@@ -472,55 +459,44 @@ mod tests {
         );
     }
 
+    /// The arguments of the video of the last chapter of `video`.
+    fn args(video: &CaptionedVideo) -> String {
+        let steps = plan(video, Some(Captions::Track), true);
+        let (file, chapter) = steps.chapters.last().unwrap();
+        chapter_args(chapter, VideoFormat::new(720, None), "/s", file).join(" ")
+    }
+
+    const INPUT: &str = "-f rawvideo -pix_fmt rgba -s 1280x720 -r 60 -i -";
+    const CODEC: &str = "-c:v libx264 -preset superfast -tune animation -crf 20 -threads 1 -pix_fmt yuv420p /w/01-one.mp4";
+
     #[test]
     fn the_arguments_of_the_video_of_a_chapter() {
-        let steps = plan(&video(vec![]), Some(Captions::Picture), true, &[]);
-        assert_eq!(
-            steps.chapters[0].ffmpeg,
-            [
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "rgba",
-                "-s",
-                "1280x720",
-                "-r",
-                "60",
-                "-i",
-                "-",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "superfast",
-                "-tune",
-                "animation",
-                "-crf",
-                "20",
-                "-threads",
-                "1",
-                "-pix_fmt",
-                "yuv420p",
-                "/w/00-title.mp4",
-            ]
-        );
+        assert_eq!(args(&video(vec![])), format!("{INPUT} {CODEC}"));
     }
 
     #[test]
-    fn clips_encode_with_superfast_tune_animation_and_audio_uses_fast_coder() {
+    fn a_clip_is_in_the_video_of_its_chapter_and_the_last_ffmpeg_copies() {
         let clip = VideoClip {
             path: "clip.mp4".into(),
             image: None,
             kind: EmbedKind::Video,
-            start: time(0.0),
-            end: time(1.0),
+            start: time(2.5),
+            end: time(3.0),
         };
-        let on_disk = ClipFile { file: "/c/clip.mp4".into(), picture: None, heard: true };
-        let steps = plan(&video(vec![clip]), Some(Captions::Track), true, &[on_disk]);
-        let ffmpeg = steps.ffmpeg.join(" ");
-        assert!(ffmpeg.contains(
-            "-c:v libx264 -preset superfast -tune animation -crf 18 -threads 1 -pix_fmt yuv420p"
-        ));
-        assert!(ffmpeg.contains("-c:a aac -b:a 256k -ar 48000 -ac 1 -aac_coder fast"));
+        let video = video(vec![clip]);
+        let ffmpeg = args(&video);
+        assert!(ffmpeg.starts_with(&format!("{INPUT} -threads 1 -t 0.500000 ")), "{ffmpeg}");
+        assert!(ffmpeg.contains("-i /s/clip.mp4 "), "{ffmpeg}");
+        assert!(ffmpeg.contains("enable='between(n,30,59)'"), "{ffmpeg}");
+        assert!(ffmpeg.ends_with(CODEC), "{ffmpeg}");
+        let last = plan(&video, Some(Captions::Track), true).ffmpeg.join(" ");
+        assert!(last.contains("-c:v copy -c:a copy"), "{last}");
+
+        let clips = heard_clips(&video.video);
+        assert_eq!(clips, [HeardClip { file: "clip.mp4".into(), at: 2.5, seconds: 0.5 }]);
+        let sound = sound_args("/w/a.wav", &clips, "/s", "/w/a.m4a").join(" ");
+        assert!(sound.contains("adelay=2500:all=1"), "{sound}");
+        assert!(sound.ends_with("-c:a aac -b:a 256k -ar 48000 -ac 1 -aac_coder fast /w/a.m4a"));
     }
 
     fn time(seconds: f64) -> Time {
@@ -541,10 +517,10 @@ mod tests {
     }
 
     fn video(clips: Vec<VideoClip>) -> CaptionedVideo {
-        let chapter = |clips: Vec<VideoClip>| VideoChapter {
-            start: time(0.0),
-            end: time(2.0),
-            frames: vec![0, 1, 2],
+        let chapter = |start: f64, clips: Vec<VideoClip>| VideoChapter {
+            start: time(start),
+            end: time(start + 2.0),
+            frames: (0..120).collect(),
             cues: Vec::new(),
             clips,
         };
@@ -552,7 +528,7 @@ mod tests {
             video: Video {
                 clock: Clock { rate: 24000.0, fps: 60.0 },
                 end: time(4.0),
-                chapters: vec![chapter(Vec::new()), chapter(clips)],
+                chapters: vec![chapter(0.0, Vec::new()), chapter(2.0, clips)],
             },
             captions: vec![vec![block()], vec![block()]],
             outlines: vec![1, 1, 1, 0, 0],
@@ -560,12 +536,7 @@ mod tests {
     }
 
     /// The plan of `video` with `--captions <captions>` and with captions in the theme or not.
-    fn plan(
-        video: &CaptionedVideo,
-        captions: Option<Captions>,
-        on: bool,
-        clips: &[ClipFile],
-    ) -> ExportPlan {
+    fn plan(video: &CaptionedVideo, captions: Option<Captions>, on: bool) -> ExportPlan {
         let (size, colors) = (CaptionSize::Medium, CaptionColors::WhiteOnDark);
         let look = SnapshotLook {
             narrator: "aula/george".into(),
@@ -582,7 +553,6 @@ mod tests {
             look: &look,
             background: "#112233",
             language: NarrationLanguage::En,
-            clips,
         };
         export_plan(video, &options)
     }
@@ -599,8 +569,8 @@ mod tests {
 
     #[test]
     fn captions_in_the_picture_are_draw_commands() {
-        let steps = plan(&video(vec![]), Some(Captions::Picture), true, &[]);
-        let captions = &steps.chapters[0].captions;
+        let steps = plan(&video(vec![]), Some(Captions::Picture), true);
+        let captions = &steps.chapters[0].1.captions;
         assert_eq!(captions.len(), 1);
         assert_eq!((captions[0].from, captions[0].to), (0, 89));
         assert!(!captions[0].commands.is_empty());
@@ -608,8 +578,8 @@ mod tests {
 
     #[test]
     fn default_captions_are_a_track() {
-        let steps = plan(&video(vec![]), None, true, &[]);
-        assert!(steps.chapters.iter().all(|c| c.captions.is_empty()));
+        let steps = plan(&video(vec![]), None, true);
+        assert!(steps.chapters.iter().all(|(_, one)| one.captions.is_empty()));
         assert!(steps.ffmpeg.join(" ").contains(
             "-map 2:s:0 -c:s mov_text -metadata:s:s:0 language=eng -disposition:s:0 default"
         ));
@@ -617,8 +587,8 @@ mod tests {
 
     #[test]
     fn captions_off_in_the_theme_are_a_track() {
-        let steps = plan(&video(vec![]), Some(Captions::Picture), false, &[]);
-        assert!(steps.chapters.iter().all(|c| c.captions.is_empty()));
+        let steps = plan(&video(vec![]), Some(Captions::Picture), false);
+        assert!(steps.chapters.iter().all(|(_, one)| one.captions.is_empty()));
         assert!(steps.ffmpeg.join(" ").contains(
             "-map 2:s:0 -c:s mov_text -metadata:s:s:0 language=eng -disposition:s:0 default"
         ));

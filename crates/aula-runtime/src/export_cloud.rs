@@ -11,9 +11,7 @@ use aula_command::Command;
 use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_site::paths::resolve;
-use aula_stage::mix::{Part, join};
 use aula_stage::sound::decode;
-use cached_dag::in_order;
 use serde::de::DeserializeOwned;
 
 use crate::chapters::Failed;
@@ -23,7 +21,7 @@ use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::kept::Kept;
 use crate::mp4::{Ffmpeg, Film, Made, Mp4, Progress, WorkFolder};
-use crate::nodes::{Context, Place, Runner, guarded, run};
+use crate::nodes::{Context, Runner, guarded};
 use crate::outside::new_runtime;
 use crate::progress::{ProgressLine, Reader};
 use crate::run::Printed;
@@ -40,6 +38,10 @@ pub struct ExportCloud {
     pub cwd: String,
     /// The folder of the temporary files.
     pub temp: String,
+    /// The asset cache.
+    pub cache: PathBuf,
+    /// The build id of the program.
+    pub build_id: String,
     /// Its cores and its memory.
     pub kept: Arc<Kept>,
     /// Gives the command that starts ffmpeg, with no argument.
@@ -103,25 +105,11 @@ impl Folder {
         (runner.context().progress.say)("reading the saved files".to_owned(), false);
         let times = Arc::new(self.times(video, voice)?);
         let chapters = &times.chapters;
-        let sounds = (0..chapters.len()).map(async |chapter| {
-            let (folder, times) = (self.clone(), Arc::clone(&times));
-            let place = Place { chapter, ..Place::default() };
-            run!(runner, place, SavedSound { folder, times, chapter })
-        });
-        let sounds = in_order(sounds).await?;
-        let parts = sounds.iter().zip(chapters);
-        let parts: Vec<_> =
-            parts.map(|(samples, one)| Part { samples, length: one.samples }).collect();
-        let sound = join(&parts);
         let scenes = chapters.iter().map(|one| self.scene(&one.scene).map(Arc::new));
         let scenes = scenes.collect::<Result<Vec<_>, _>>()?;
         let frames = scenes.iter().map(|scene| scene.frames()).collect::<Result<Vec<_>, _>>()?;
 
         let all = saved_video(&times, &frames, file.format.fps);
-        let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips);
-        let clips = clips.map(|one| {
-            (self.path(&one.path), one.image.as_ref().map(|picture| self.path(picture)))
-        });
         let look = SnapshotLook {
             narrator: voice.to_owned(),
             notice: times.notice.clone(),
@@ -131,11 +119,11 @@ impl Folder {
         };
         let names: Vec<_> = (0..chapters.len()).map(|at| format!("{at:02}")).collect();
         let film = Film {
+            folder: self,
             names: &names,
             scenes: &scenes,
+            saved: &times,
             times: &all,
-            sound: &sound,
-            clips: clips.collect(),
             look: &look,
             background: chapters.first().map_or("", |one| &one.background),
             language: times.language,
@@ -167,13 +155,13 @@ pub fn export_cloud(command: &Command, with: &ExportCloud) -> Result<(), Vec<Dia
 }
 
 async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
-    let ExportCloud { files, cwd, temp, kept, ffmpeg, print } = with;
+    let ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print } = with;
     let file = Mp4::new(command, cwd, command.positional.get(1), HEIGHT, kept)?;
     let folder = command.positional.first().map_or("", String::as_str);
     let folder = Folder { files: Arc::clone(files), path: resolve(cwd, folder).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
     let voice = command.narrator.as_ref().unwrap_or(&video.narrator);
-    let ffmpeg = Ffmpeg { command: Arc::clone(ffmpeg), stop: Arc::default() };
+    let ffmpeg = Ffmpeg::new(Arc::clone(ffmpeg), Arc::default());
     ffmpeg.starts()?;
 
     let (print, progress) = (*print, Mutex::new(ProgressLine::new(Reader::Server)));
@@ -184,7 +172,14 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
         }
     });
     let progress = Progress::new(say);
-    let context = Context { files: Arc::clone(files), ffmpeg, progress, of_project: None };
+    let context = Context {
+        files: Arc::clone(files),
+        cache: cache.clone(),
+        build_id: build_id.clone(),
+        ffmpeg,
+        progress,
+        of_project: None,
+    };
     let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);
     let work = WorkFolder::new(&**files, temp)?;
     let made = folder.film(&video, voice, &file, &work, &runner).await?;

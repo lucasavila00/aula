@@ -201,6 +201,11 @@ predicted time of each sentence. They come only from the text and the lexicon, s
 comes from the speech, the timeline and the music of the chapter, its place in the video, and the build of aula. So a new
 colour in a picture makes no new sound. The music of a video is made only when a sound needs it.
 
+`aula-render/` has the video of each chapter of an MP4 file, with its clips, and `aula-sound/` has the sound of each MP4 file
+(`mp4.rs`). The name of a video comes from the name of the scene, the frames, the captions in the picture, the clips, the size,
+the frame rate, and the builds of aula and of ffmpeg. The name of a scene or of a clip has the SHA-256 of its bytes, so
+the name of the video needs no read of them.
+
 #### The voice
 
 The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the narrator (`aula-voice-tts`), and what is
@@ -223,8 +228,8 @@ the G2P. When the run ends, the sentences that run end first, and those that wai
 
 #### `ffmpeg`
 
-`aula export` and `aula export-cloud` start ffmpeg, with a list of arguments and no shell: one for the video of each chapter,
-and one that writes the MP4 file. They share this code (`src/mp4.rs`). The caller of `aula export` gives ffmpeg with
+`aula export` and `aula export-cloud` start ffmpeg, with a list of arguments and no shell: one for the video of each
+chapter with its clips, one for the sound, and one that joins them into the MP4 file and only copies. They share this code (`src/mp4.rs`). The caller of `aula export` gives ffmpeg with
 `Host::ffmpeg`, or refuses it.
 When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
@@ -285,7 +290,7 @@ So code that a person does not trust runs in a process of its own, and another p
 
 One queue ([`cached-dag`](../cached-dag)) starts each piece of work of all the runs with the same `Kept`: a `VideoNode`.
 `src/nodes.rs` has the list of them: the code of a chapter, a sentence, a contact sheet, the sound of a chapter, or the video of
-a chapter with its `ffmpeg`. `VideoNode::memory` gives the estimate of the memory of each one. The code of a chapter runs in an
+a chapter or the sound of a video with its `ffmpeg`. `VideoNode::memory` gives the estimate of the memory of each one. The code of a chapter runs in an
 isolate of its run that has no step, or in a new one (`src/isolates.rs`). All other nodes are native work.
 
 ```text

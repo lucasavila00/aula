@@ -59,6 +59,9 @@
     "draw": { "maxGigabytes": 5, "unusedDays": 30 },
     // The final sounds of the chapters.
     "mix": { "maxGigabytes": 5, "unusedDays": 30 },
+    // The videos of the chapters of the MP4 files, and the sounds of the MP4 files.
+    "render": { "maxGigabytes": 5, "unusedDays": 30 },
+    "sound": { "maxGigabytes": 1, "unusedDays": 30 },
   },
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.

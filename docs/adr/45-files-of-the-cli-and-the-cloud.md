@@ -9,7 +9,7 @@ The projects of an install come from other people, and its server has the files 
 | The addresses | All | One: that of the install |
 
 - The code of a project has no function that reaches a file or an address. Native code outside the isolates does it ([the runtime](../../crates/aula-runtime/README.md)), so the code cannot change the rule.
-- Only aula writes the asset cache: the files that it downloads and checks, and the speech, the times, the checks, the drawings and the final sounds that it makes.
+- Only aula writes the asset cache: the files that it downloads and checks, and the speech, the times, the checks, the drawings, the final sounds and the parts of the MP4 files that it makes.
 
 ## The speech server
 

@@ -10,10 +10,11 @@ use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_check::export::{ClipFile, ExportChapter, VideoFormat};
 use aula_check::sheets::Sheet;
 use aula_check::steps::{ProjectStep, SlideTextsStep};
-use aula_contract::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, SpokenSentence, VideoTimes};
+use aula_contract::{
+    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, RENDER_FOLDER, SOUND_FOLDER, SpokenSentence,
+};
 use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{ChapterDrawing, ChapterRead, ChapterStep, DrawKeeps, StepWork};
 use aula_narration::cue::CueTime;
@@ -31,12 +32,11 @@ use crate::chapters::{Failed, is_error, of_json};
 use crate::checking::{
     ChapterToMix, ChapterToSave, FinalSound, SAVE_MEMORY, SavedChapter, StoredVoice, mix_memory,
 };
-use crate::draw::{PICTURES_MEMORY, Pictures, Scene, clip_memory, pictures};
-use crate::export_cloud::Folder;
+use crate::draw::{PICTURES_MEMORY, Pictures, Scene, pictures};
 use crate::isolates::{Answer, ISOLATE_MEMORY, IsolateStart};
-use crate::kept_answer::{self, AnswerKey, build};
+use crate::kept_answer::{self, AnswerKey, Build, build};
 use crate::load::Hash;
-use crate::mp4::{Ffmpeg, PROBE_MEMORY, Progress, probe, render};
+use crate::mp4::{ChapterToRender, Ffmpeg, Progress, SoundToEncode};
 use crate::project::Project;
 use crate::voice::{SENTENCE_MEMORY, Voice};
 
@@ -53,7 +53,7 @@ pub const MORE: &str =
 pub enum Layer {
     /// A finding.
     Check,
-    /// The video of a chapter of an MP4 file.
+    /// The video of a chapter of an MP4 file, or its sound.
     Render,
     /// The saved files of a chapter.
     Save,
@@ -126,21 +126,23 @@ nodes! {
     StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize } -> (Vec<CueTime>, Hash),
     /// Draws a contact sheet and its pictures into the folder `out`.
     Sheet { scene: Arc<Scene>, out: String, page: Sheet, guides: bool } -> (),
-    /// Reads the final sound of `chapter` from the files that a build saved.
-    SavedSound { folder: Folder, times: Arc<VideoTimes>, chapter: usize } -> Vec<f32>,
     /// Makes the final sound of a chapter. The asset cache keeps it.
     Mix { chapter: Box<ChapterToMix> } -> FinalSound,
     /// Writes the saved files of a chapter.
     Save { chapter: Box<ChapterToSave> } -> Box<SavedChapter>,
-    /// Looks if a clip has sound.
-    Probe { file: String, picture: Option<String> } -> ClipFile,
-    /// Makes the video of a chapter.
-    Render { scene: Arc<Scene>, chapter: ExportChapter, format: VideoFormat } -> (),
+    /// Makes the video of a chapter of an MP4 file, with its clips. The asset cache keeps it.
+    Render { video: Box<ChapterToRender> } -> Vec<u8>,
+    /// Makes the sound of an MP4 file. The asset cache keeps it.
+    EncodeSound { sound: Box<SoundToEncode> } -> Vec<u8>,
 }
 
 /// What each [`VideoNode`] of a run uses, and what is the same for all of them.
 pub struct Context {
     pub files: Arc<dyn Files>,
+    /// The asset cache.
+    pub cache: PathBuf,
+    /// The build id of the program.
+    pub build_id: String,
     pub ffmpeg: Ffmpeg,
     pub progress: Progress,
     /// `aula export-cloud` has no project and no voice.
@@ -154,7 +156,16 @@ pub struct OfProject {
     pub isolate: Arc<IsolateStart>,
 }
 
-impl OfProject {
+impl Context {
+    fn build(&self) -> Build<'_> {
+        build(&self.build_id)
+    }
+
+    /// The file in `folder` of the output whose key is `key`.
+    fn kept(&self, folder: &str, key: &impl Serialize) -> Option<PathBuf> {
+        Some(kept_file(&self.cache.join(folder), key))
+    }
+
     /// The file in `folder` of the answer of the work with `input` on `chapter` of `video`, or on all of `video`. `None`: the
     /// work gives an error.
     fn answer_file(
@@ -164,20 +175,17 @@ impl OfProject {
         chapter: Option<u32>,
         input: impl Serialize,
     ) -> Option<PathBuf> {
-        let video = self.project.video(video).ok()?;
-        let key =
-            AnswerKey::new(build(&self.isolate.build_id), &self.project, video, chapter, input)?;
-        Some(kept_file(&self.voice.cache.join(folder), &key))
+        let project = &self.of_project().ok()?.project;
+        let video = project.video(video).ok()?;
+        self.kept(folder, &AnswerKey::new(self.build(), project, video, chapter, input)?)
     }
 
     /// The same for a step of the check of a chapter. `None`: the command keeps no check.
     fn check_file(&self, video: &str, chapter: u32, input: impl Serialize) -> Option<PathBuf> {
-        let keeps = self.project.keeps_checks;
+        let keeps = self.of_project().ok()?.project.keeps_checks;
         keeps.then(|| self.answer_file(CHECK_FOLDER, video, Some(chapter), input)).flatten()
     }
-}
 
-impl Context {
     fn of_project(&self) -> Result<&OfProject, Failed> {
         self.of_project
             .as_ref()
@@ -237,8 +245,9 @@ impl cached_dag::Node for VideoNode {
             }
             Self::SlideTexts { .. } => "the texts of the slides of a video",
             Self::ReadScript { .. } | Self::Time { .. } => "a check",
-            Self::Probe { .. } | Self::Render { .. } => "the video of a chapter",
-            Self::Mix { .. } | Self::SavedSound { .. } => "the sound of a chapter",
+            Self::Render { .. } => "the video of a chapter",
+            Self::EncodeSound { .. } => "the sound of a video",
+            Self::Mix { .. } => "the sound of a chapter",
             Self::Save { .. } => "the files of a chapter",
             Self::Sheet { .. } => "a sheet of pictures",
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => "a sentence",
@@ -253,9 +262,9 @@ impl cached_dag::Node for VideoNode {
                 DrawKeeps::Timeline | DrawKeeps::Files | DrawKeeps::Pictures => Layer::Check,
             },
             Self::ReadScript { .. } | Self::Time { .. } => Layer::Check,
-            Self::Probe { .. } | Self::Render { .. } => Layer::Render,
+            Self::Render { .. } | Self::EncodeSound { .. } => Layer::Render,
             Self::Save { .. } => Layer::Save,
-            Self::Mix { .. } | Self::SavedSound { .. } => Layer::Mix,
+            Self::Mix { .. } => Layer::Mix,
             Self::Sheet { .. } | Self::SlideTexts { .. } => Layer::Draw,
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => Layer::Speech,
         };
@@ -285,11 +294,10 @@ impl cached_dag::Node for VideoNode {
             | Self::Measure { .. }
             | Self::StoredTimes { .. } => SENTENCE_MEMORY,
             Self::Sheet { .. } => PICTURES_MEMORY,
-            Self::SavedSound { times, chapter, .. } => mix_memory(times.chapters[*chapter].samples),
             Self::Mix { chapter } => mix_memory(chapter.samples()),
             Self::Save { .. } => SAVE_MEMORY,
-            Self::Probe { .. } => PROBE_MEMORY,
-            Self::Render { format, .. } => clip_memory(*format),
+            Self::Render { video } => video.memory(),
+            Self::EncodeSound { sound } => sound.memory(),
         }
     }
 
@@ -297,48 +305,42 @@ impl cached_dag::Node for VideoNode {
         match self {
             // With no voice, `run` gives the error.
             Self::Speak { sentence } => Some(context.voice().ok()?.speech_file(sentence)),
-            Self::Mix { chapter } => {
-                let OfProject { voice, isolate, .. } = context.of_project().ok()?;
-                let key = chapter.key(build(&isolate.build_id));
-                Some(kept_file(&voice.cache.join(CACHED_MIX_FOLDER), &key))
-            }
-            Self::ReadChapter { video, chapter } => {
-                context.of_project().ok()?.check_file(video, *chapter, "read")
-            }
+            Self::Mix { chapter } => context.kept(CACHED_MIX_FOLDER, &chapter.key(context.build())),
+            Self::ReadChapter { video, chapter } => context.check_file(video, *chapter, "read"),
             Self::OrderChapter { video, chapter, text } => {
-                context.of_project().ok()?.check_file(video, *chapter, ("order", text))
+                context.check_file(video, *chapter, ("order", text))
             }
-            Self::DrawChapter { video, chapter, drawing } => {
-                let of_project = context.of_project().ok()?;
-                match drawing.keeps {
-                    DrawKeeps::Scene => {
-                        of_project.answer_file(DRAW_FOLDER, video, Some(*chapter), drawing)
-                    }
-                    DrawKeeps::Timeline | DrawKeeps::Files => {
-                        of_project.check_file(video, *chapter, ("draw", drawing))
-                    }
-                    DrawKeeps::Pictures => None,
+            Self::DrawChapter { video, chapter, drawing } => match drawing.keeps {
+                DrawKeeps::Scene => {
+                    context.answer_file(DRAW_FOLDER, video, Some(*chapter), drawing)
                 }
-            }
+                DrawKeeps::Timeline | DrawKeeps::Files => {
+                    context.check_file(video, *chapter, ("draw", drawing))
+                }
+                DrawKeeps::Pictures => None,
+            },
             Self::SlideTexts { step } => {
                 let input = (&step.chapters, step.seconds);
-                context.of_project().ok()?.answer_file(DRAW_FOLDER, &step.video, None, input)
+                context.answer_file(DRAW_FOLDER, &step.video, None, input)
             }
             Self::ReadScript { text, part, .. } => {
-                let OfProject { voice, isolate, .. } = context.of_project().ok()?;
-                Some(voice.check_file(build(&isolate.build_id), text.part_key(*part)))
+                let language = context.voice().ok()?.language;
+                context.kept(CHECK_FOLDER, &(context.build(), language, text.part_key(*part)))
             }
             Self::Time { sentence } => {
-                let OfProject { voice, isolate, .. } = context.of_project().ok()?;
-                Some(voice.check_file(build(&isolate.build_id), sentence))
+                let language = context.voice().ok()?.language;
+                context.kept(CHECK_FOLDER, &(context.build(), language, sentence))
+            }
+            Self::Render { video } => {
+                context.kept(RENDER_FOLDER, &video.key(context.build(), &context.ffmpeg))
+            }
+            Self::EncodeSound { sound } => {
+                context.kept(SOUND_FOLDER, &sound.key(context.build(), &context.ffmpeg))
             }
             Self::Measure { .. }
             | Self::StoredTimes { .. }
             | Self::Sheet { .. }
-            | Self::SavedSound { .. }
-            | Self::Save { .. }
-            | Self::Probe { .. }
-            | Self::Render { .. } => None,
+            | Self::Save { .. } => None,
         }
     }
 
@@ -346,6 +348,7 @@ impl cached_dag::Node for VideoNode {
         match output {
             Output::Speak(speech) => Ok(Some(stored::bytes(speech))),
             Output::Mix(sound) => Ok(Some(sound.to_bytes())),
+            Output::Render(bytes) | Output::EncodeSound(bytes) => Ok(Some(bytes.clone())),
             Output::ReadChapter(answer)
             | Output::OrderChapter(answer)
             | Output::DrawChapter(answer)
@@ -357,13 +360,9 @@ impl cached_dag::Node for VideoNode {
                 (!part.problems().any(is_error)).then(|| kept_answer::json(part)).transpose()
             }
             Output::Time(time) => kept_answer::json(time).map(Some),
-            Output::Measure(_)
-            | Output::StoredTimes(_)
-            | Output::Sheet(())
-            | Output::SavedSound(_)
-            | Output::Save(_)
-            | Output::Probe(_)
-            | Output::Render(()) => not_kept(),
+            Output::Measure(_) | Output::StoredTimes(_) | Output::Sheet(()) | Output::Save(_) => {
+                not_kept()
+            }
         }
     }
 
@@ -371,6 +370,8 @@ impl cached_dag::Node for VideoNode {
         match self {
             Self::Speak { .. } => Ok(Output::Speak(stored::read(bytes)?)),
             Self::Mix { .. } => Ok(Output::Mix(FinalSound::from_bytes(bytes)?)),
+            Self::Render { .. } => Ok(Output::Render(bytes.to_vec())),
+            Self::EncodeSound { .. } => Ok(Output::EncodeSound(bytes.to_vec())),
             Self::ReadChapter { .. } => Ok(Output::ReadChapter(kept_answer::read(bytes)?)),
             Self::OrderChapter { .. } => Ok(Output::OrderChapter(kept_answer::read(bytes)?)),
             Self::DrawChapter { .. } => Ok(Output::DrawChapter(kept_answer::read(bytes)?)),
@@ -380,10 +381,7 @@ impl cached_dag::Node for VideoNode {
             Self::Measure { .. }
             | Self::StoredTimes { .. }
             | Self::Sheet { .. }
-            | Self::SavedSound { .. }
-            | Self::Save { .. }
-            | Self::Probe { .. }
-            | Self::Render { .. } => not_kept(),
+            | Self::Save { .. } => not_kept(),
         }
     }
 
@@ -415,18 +413,12 @@ impl cached_dag::Node for VideoNode {
                 )?;
                 Output::Sheet(())
             }
-            Self::SavedSound { folder, times, chapter } => {
-                Output::SavedSound(folder.sound(&times.chapters[*chapter])?)
-            }
             Self::Mix { chapter } => Output::Mix(chapter.mix()?),
             Self::Save { chapter } => Output::Save(Box::new(chapter.save()?)),
-            Self::Probe { file, picture } => {
-                Output::Probe(probe(&context.ffmpeg, file, picture.as_deref())?)
+            Self::Render { video } => {
+                Output::Render(video.render(&context.ffmpeg, &context.progress)?)
             }
-            Self::Render { scene, chapter, format } => {
-                render(&context.ffmpeg, &context.progress, scene, chapter, *format)?;
-                Output::Render(())
-            }
+            Self::EncodeSound { sound } => Output::EncodeSound(sound.encode(&context.ffmpeg)?),
         })
     }
 
