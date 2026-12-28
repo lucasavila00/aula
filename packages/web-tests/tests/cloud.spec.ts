@@ -3100,6 +3100,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const prompt = page.getByRole("dialog", { name: "Download video" });
     await page.goto(`${ORG}/projects/onboarding`);
     await page.getByRole("link", { name: videoCard("Your First Week") }).click();
+    await page.waitForURL(publishedOf("onboarding", "two-columns-short"));
     for (const commit of [null, firstWeek]) {
       if (commit != null) await page.goto(`${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`);
       const url = page.url();
@@ -3315,78 +3316,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
   });
 
-  await step("an open comment on a draft stops Publish until a person closes it with a text", async () => {
-    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
-    const publish = page.getByRole("button", { name: PUBLISH });
-    await expect(publish).toBeEnabled();
-    await page.getByRole("tab", { name: "Comments", exact: true }).click();
-    await expect(page.getByText("No open comment", { exact: true })).toBeVisible();
-    const started = page.getByRole("dialog", { name: "New comment" });
-    await page.getByRole("button", { name: "New comment" }).click();
-    await started.getByRole("textbox", { name: "Comment" }).fill("Is the title right?");
-    await started.getByRole("button", { name: "Save" }).click();
-    await expect(started).toHaveCount(0);
-    const comments = page.getByRole("region", { name: "Comments", exact: true });
-    await expect(comments).toContainText("Is the title right?");
-    await expect(publish).toBeDisabled();
-    await expect(page.getByRole("tab", { name: /^Comments\s*1$/ })).toBeVisible();
-    // The text next to Publish opens the tab.
-    await page.getByRole("tab", { name: "Changes", exact: true }).click();
-    await page.getByRole("button", { name: "1 open comment", exact: true }).click();
-    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
-    await page.getByRole("menuitem", { name: "Close" }).click();
-    const dialog = page.getByRole("dialog", { name: "Close this comment" });
-    await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
-    await dialog.getByRole("button", { name: "Close comment" }).click();
-    await expect(dialog).toHaveCount(0);
-    // The list hides a closed comment. The button that shows it has the focus.
-    const closed = comments.getByRole("button", { name: "Show 1 closed", exact: true });
-    await expect(closed).toBeFocused();
-    await expect(comments.getByText("Is the title right?")).toHaveCount(0);
-    await closed.click();
-    await expect(comments).toContainText("Yes, Bob asked for it.");
-    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
-    await expect(page.getByRole("menuitem")).toHaveText(["Open again"]);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitem")).toHaveCount(0);
-    await expect(publish).toBeEnabled();
-    // The comment button on the video of the draft writes on the draft too. The page stays on the video, and shows
-    // the comment below it.
-    const video = preview("bob/columns", "two-columns");
-    await page.goto(video);
-    const player = page.frameLocator("iframe");
-    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
-    const text = started.getByRole("textbox", { name: "Comment" });
-    await expect(text).toBeFocused();
-    // The dialog has the chapter of the paragraph and no time: each reader can hear another voice.
-    await expect(started).toContainText(
-      /Video "Two Columns by Bob", chapter "A bank in two columns": "A bank owns loans\..*"/,
-    );
-    await page.keyboard.type("Say what a loan is.");
-    // The dialog leaves the video free.
-    await expect(player.locator(".play")).toBeInViewport();
-    await player.locator(".play").click();
-    await expect(player.locator("main")).toHaveAttribute("data-playback", "playing");
-    await started.getByRole("button", { name: "Save" }).click();
-    await expect(started).toHaveCount(0);
-    await expect(page).toHaveURL(video);
-    await expect(comments).toContainText(
-      /Video "Two Columns by Bob", chapter "A bank in two columns": .*\n?Say what a loan is\./,
-    );
-    await expect(player.locator("main")).toHaveAttribute("data-working", "false");
-    await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
-    await expect(publish).toBeDisabled();
-    await page.getByRole("button", { name: "1 open comment", exact: true }).click();
-    await expect(comments).toContainText("Say what a loan is.");
-    await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
-    await page.getByRole("menuitem", { name: "Close" }).click();
-    await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");
-    await dialog.getByRole("button", { name: "Close comment" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(publish).toBeEnabled();
-  });
-
   await step(
     "Publish in the web app requires a new review after main moves, and the version page shows what it changed",
     async () => {
@@ -3449,6 +3378,78 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(watching.page).toHaveURL(preview("bob/columns", "two-columns"));
       await page.reload();
       await expect(page.getByRole("region", { name: "Code changes" })).toContainText("Two Columns by Bob");
+      // The draft now has the newest version, so only an open comment stops Publish.
+      await step("an open comment on a draft stops Publish until a person closes it with a text", async () => {
+        await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
+        const publish = page.getByRole("button", { name: PUBLISH });
+        await expect(publish).toBeEnabled();
+        await page.getByRole("tab", { name: "Comments", exact: true }).click();
+        await expect(page.getByText("No open comment", { exact: true })).toBeVisible();
+        const started = page.getByRole("dialog", { name: "New comment" });
+        await page.getByRole("button", { name: "New comment" }).click();
+        await started.getByRole("textbox", { name: "Comment" }).fill("Is the title right?");
+        await started.getByRole("button", { name: "Save" }).click();
+        await expect(started).toHaveCount(0);
+        const comments = page.getByRole("region", { name: "Comments", exact: true });
+        await expect(comments).toContainText("Is the title right?");
+        await expect(publish).toBeDisabled();
+        await expect(page.getByRole("tab", { name: /^Comments\s*1$/ })).toBeVisible();
+        // The text next to Publish opens the tab.
+        await page.getByRole("tab", { name: "Changes", exact: true }).click();
+        await page.getByRole("button", { name: "1 open comment", exact: true }).click();
+        await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+        await page.getByRole("menuitem", { name: "Close" }).click();
+        const dialog = page.getByRole("dialog", { name: "Close this comment" });
+        await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
+        await dialog.getByRole("button", { name: "Close comment" }).click();
+        await expect(dialog).toHaveCount(0);
+        // The list hides a closed comment. The button that shows it has the focus.
+        const closed = comments.getByRole("button", { name: "Show 1 closed", exact: true });
+        await expect(closed).toBeFocused();
+        await expect(comments.getByText("Is the title right?")).toHaveCount(0);
+        await closed.click();
+        await expect(comments).toContainText("Yes, Bob asked for it.");
+        await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+        await expect(page.getByRole("menuitem")).toHaveText(["Open again"]);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menuitem")).toHaveCount(0);
+        await expect(publish).toBeEnabled();
+        // The comment button on the video of the draft writes on the draft too. The page stays on the video, and shows
+        // the comment below it.
+        const video = `${ORG}/projects/finance/revisions/2/videos/two-columns/bob/columns`;
+        await page.goto(video);
+        const player = page.frameLocator("iframe");
+        await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
+        await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+        const text = started.getByRole("textbox", { name: "Comment" });
+        await expect(text).toBeFocused();
+        // The dialog has the chapter of the paragraph and no time: each reader can hear another voice.
+        await expect(started).toContainText(
+          /Video "Two Columns by Bob", chapter "A bank in two columns": "A bank owns loans\..*"/,
+        );
+        await page.keyboard.type("Say what a loan is.");
+        // The dialog leaves the video free.
+        await expect(player.locator(".play")).toBeInViewport();
+        await player.locator(".play").click();
+        await expect(player.locator("main")).toHaveAttribute("data-playback", "playing");
+        await started.getByRole("button", { name: "Save" }).click();
+        await expect(started).toHaveCount(0);
+        await expect(page).toHaveURL(video);
+        await expect(comments).toContainText(
+          /Video "Two Columns by Bob", chapter "A bank in two columns": .*\n?Say what a loan is\./,
+        );
+        await expect(player.locator("main")).toHaveAttribute("data-working", "false");
+        await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
+        await expect(publish).toBeDisabled();
+        await page.getByRole("button", { name: "1 open comment", exact: true }).click();
+        await expect(comments).toContainText("Say what a loan is.");
+        await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
+        await page.getByRole("menuitem", { name: "Close" }).click();
+        await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");
+        await dialog.getByRole("button", { name: "Close comment" }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(publish).toBeEnabled();
+      });
       await page.getByRole("button", { name: PUBLISH }).click();
       await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
       expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns`);

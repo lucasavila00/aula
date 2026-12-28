@@ -18,6 +18,8 @@ export interface Cloud extends TestServer {
   mode: Mode;
   /** Its next answers to a request for speech, before it speaks: the status, the headers and the text. */
   answers: [number, http.OutgoingHttpHeaders, string][];
+  /** The WAV file of its speech of a text. */
+  wav: (text: string) => Uint8Array<ArrayBuffer>;
   /** How many requests for speech it has before it gives the first answer of `answers`. */
   together: number;
   /** It answers a request for speech only after this promise. */
@@ -68,7 +70,7 @@ export async function startCloud(): Promise<Cloud> {
       if (spoken >= state.together) all.resolve();
       const special = state.answers.shift();
       if (special != null) await all.promise;
-      const [status, headers, text] = special ?? [200, {}, speechWav(JSON.parse(body).text)];
+      const [status, headers, text] = special ?? [200, {}, state.wav(JSON.parse(body).text)];
       return void response.writeHead(status, headers).end(text);
     }
     if (url.startsWith(EXPIRED)) {
@@ -87,6 +89,7 @@ export async function startCloud(): Promise<Cloud> {
     ...server,
     mode: "good",
     answers: [],
+    wav: speechWav,
     together: 0,
     speaks: Promise.resolve(),
     late: null,

@@ -525,7 +525,7 @@ mod tests {
 
     /// A chapter of 25 s with a tail, a short title card before it, and a chapter after it: the files, and their places.
     fn video() -> (Vec<Vec<u8>>, Vec<Chapter>) {
-        let chapters = [(50_000, 48_000), (600_000, 48_000), (300_001, 0)];
+        let chapters = [(100_000, 96_000), (1_200_000, 96_000), (600_001, 0)];
         let chapters = chapters.map(|(samples, tail)| Chapter { samples, tail }).to_vec();
         let mut seed = 7u32;
         let mut noise = || {
@@ -550,8 +550,8 @@ mod tests {
         let parts: Vec<Part> =
             parts.map(|(samples, chapter)| Part { samples, length: chapter.samples }).collect();
         let mut sound = join(&parts);
-        if rate != 24_000 {
-            let resampler = Resampler::new(24_000, rate).unwrap();
+        if f64::from(rate) != RATE {
+            let resampler = Resampler::new(RATE as u32, rate).unwrap();
             sound = resampler.resample(&sound, 0, 0, resampler.length(sound.len()));
         }
         stretch(&sound, rate, speed).unwrap()
@@ -596,7 +596,7 @@ mod tests {
     #[test]
     fn the_pieces_of_the_requests_are_the_sound_made_at_one_time() {
         let (files, chapters) = video();
-        for (rate, speed) in [(24_000, 1.0), (48_000, 1.0), (44_100, 1.25), (48_000, 2.0)] {
+        for (rate, speed) in [(48_000, 1.0), (24_000, 1.0), (44_100, 1.25), (48_000, 2.0)] {
             let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
             sound.speed(speed).unwrap();
             sound.rate(rate).unwrap();
@@ -630,9 +630,9 @@ mod tests {
                 let own = piece as f64 * speed * RATE / f64::from(rate);
                 // How often the stretch places the first frame of the last piece after the end of the sound.
                 let mut after = 0;
-                for (last, period) in [1, 20, 50]
+                for (last, period) in [2, 40, 100]
                     .into_iter()
-                    .flat_map(|last| [151.0, 334.0, 341.0].map(|period| (last, period)))
+                    .flat_map(|last| [302.0, 668.0, 682.0].map(|period| (last, period)))
                 {
                     let samples = (2.0 * own).ceil() as u32 + last;
                     let wave = |n: u32| (n as f32 * std::f32::consts::TAU / period).sin() * 0.4;
@@ -659,7 +659,7 @@ mod tests {
 
     #[test]
     fn a_seek_asks_for_the_sound_there_first_and_stops_the_old_requests() {
-        let chapters = [(24_000 * 300, 48_000), (24_000 * 100, 0)];
+        let chapters = [(48_000 * 300, 96_000), (48_000 * 100, 0)];
         let chapters = chapters.map(|(samples, tail)| Chapter { samples, tail });
         let files =
             chapters.map(|one| encode(&vec![0.0; (one.samples + one.tail) as usize]).unwrap());
@@ -733,15 +733,15 @@ mod tests {
     #[test]
     fn a_jump_gives_the_samples_of_the_sound_from_its_start() {
         let (files, chapters) = video();
-        let whole = whole(&files, &chapters, 24_000, 1.0);
+        let whole = whole(&files, &chapters, 48_000, 1.0);
         for at in [0.1, 2.0833, 2.2, 3.9, 12.345, 27.0, 27.0834, 29.05, 39.0] {
             let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
-            sound.rate(24_000).unwrap();
+            sound.rate(48_000).unwrap();
             sound.place(at);
             let mut out = BTreeMap::new();
             load(&mut sound, &files, 9001, &mut out);
             let first = out.values().next().unwrap().start as usize;
-            assert!(first as f64 <= at * 24_000.0 && first as f64 > (at - 0.5) * 24_000.0);
+            assert!(first as f64 <= at * RATE && first as f64 > (at - 0.5) * RATE);
             let made: Vec<f32> = out.values().flat_map(|piece| piece.samples.clone()).collect();
             assert!(near(&made, &whole[first..]), "at {at}");
         }
@@ -750,8 +750,8 @@ mod tests {
     #[test]
     fn the_music_goes_on_over_the_end_of_a_chapter_with_no_gap_and_no_step() {
         // One sound: it fades out in the tail of the first chapter, and fades in at the start of the next one.
-        let (length, tail) = (100_001, 48_000);
-        let wave = |n: u32| (n as f32 / 9.0).sin() * 0.3 + (n as f32 / 31.0).sin() * 0.2;
+        let (length, tail) = (200_001, 96_000);
+        let wave = |n: u32| (n as f32 / 18.0).sin() * 0.3 + (n as f32 / 62.0).sin() * 0.2;
         let fade = |n: u32| (n as f32 / tail as f32).min(1.0);
         let first = |n: u32| wave(n) * (1.0 - fade(n.saturating_sub(length)));
         let next = |n: u32| wave(length + n) * fade(n);
@@ -761,7 +761,7 @@ mod tests {
         ];
         let chapters = [tail, 0].map(|tail| Chapter { samples: length, tail });
         let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
-        sound.rate(24_000).unwrap();
+        sound.rate(48_000).unwrap();
         let mut out = BTreeMap::new();
         load(&mut sound, &files, 9001, &mut out);
         let made: Vec<f32> = out.values().flat_map(|piece| piece.samples.clone()).collect();
@@ -769,15 +769,16 @@ mod tests {
         let differs = (0..).zip(&made).map(|(n, sample)| (sample - wave(n)).abs());
         let differs: Vec<f32> = differs.collect();
         let worst = |part: &[f32]| part.iter().copied().fold(0.0, f32::max);
-        let (before, after) = differs.split_at(length as usize - 1000);
-        // At the end of the chapter and in the tail, the sound is as good as in the chapter.
-        assert!(worst(&after[..tail as usize + 2000]) <= worst(before));
+        let (before, after) = differs.split_at(length as usize - 2000);
+        // A gap or a step at the end of the chapter or in the tail is far over the error of the codec.
+        // The tail is the sum of two coded sounds, so its error can be a little larger.
+        assert!(worst(&after[..tail as usize + 4000]) < 0.03);
         assert!(worst(before) < 0.03);
     }
 
     #[test]
     fn a_scene_and_its_pictures_come_before_the_sound_and_a_shared_picture_comes_one_time() {
-        let chapters = [30, 50, 100].map(|seconds| Chapter { samples: 24_000 * seconds, tail: 0 });
+        let chapters = [30, 50, 100].map(|seconds| Chapter { samples: 48_000 * seconds, tail: 0 });
         let file =
             |kind, bytes, chapters: &[u32]| File { kind, bytes, chapters: chapters.to_vec() };
         let files = [

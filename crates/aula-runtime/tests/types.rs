@@ -11,6 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::project::{THEME, aula_json};
+use crate::seen::Seen;
 use crate::support::TestHost;
 use crate::{steps, stop, support};
 use aula_command::CommandName;
@@ -717,4 +718,27 @@ fn a_stop_ends_a_tsc_that_does_not_answer() {
     assert_eq!(project.check(&project.kept, None, stop).0, Err(RunError::Stopped));
     assert_ne!(project.tsc(), tsc);
     assert!(start.elapsed() < Duration::from_secs(5), "no run waited");
+}
+
+#[test]
+fn the_time_without_use_of_a_tsc_starts_at_the_end_of_the_run() {
+    let project = Again::new("long-run");
+    let unused = Duration::from_secs(1);
+    // The run waits for a slow file after its types passed.
+    let read = |path: &Path| {
+        if path == Path::new("/slow") {
+            thread::sleep(Duration::from_millis(1200));
+        }
+    };
+    let (host, output) = support::host(Seen { files: Disk::default(), read });
+    let body = "await load(); try { host.wasm('file:///slow') } catch {}";
+    let start = Instant::now();
+    let ran = run_in(&project.kept, host, &project.folder, body, INDEX, RunStop::default());
+    assert_eq!((ran, errors(&output.stderr.take())), (Ok(1), LOADED.to_owned()));
+    assert!(start.elapsed() > unused, "the run is long");
+    project.kept.end_unused(unused);
+    assert_eq!(project.open().len(), 1, "the run just ended");
+    thread::sleep(unused);
+    project.kept.end_unused(unused);
+    assert_eq!(project.open().len(), 0, "no run used it for the time");
 }

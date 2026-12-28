@@ -68,8 +68,8 @@ const HEIGHT = 240;
 /** The speech of a sentence of the golden site of the web tests. */
 const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
   Promise.resolve({
-    samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))),
-    words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
+    samples: new Float32Array(Math.round(48_000 * 0.3 * Math.max(1, words.length))),
+    words: Uint32Array.from({ length: words.length }, (_, i) => i * 14_400),
   });
 
 /** The scene of chapter `chapter` of the example `example`, on that clock. */

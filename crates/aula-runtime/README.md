@@ -359,7 +359,7 @@ over 1.5 times it.
 
 | Part of `Program` | What it does |
 | --- | --- |
-| `kept` | The process keeps the compiled WebAssembly modules and the weights of the voices in it. The next run does not make them again. It also keeps one `tsc` open for each project, until the process calls `Kept::end_unused`. Each run has new isolates, so no value of its code is there in the next run. |
+| `kept` | The process keeps the compiled WebAssembly modules and the weights of the voices in it. The next run does not make them again. It also keeps one `tsc` open for each of the 10 projects used last, until the process calls `Kept::end_unused`. Each run has new isolates, so no value of its code is there in the next run. |
 | `kept`, for runs at the same time | The runs share [the cores and the memory](#the-cores-and-the-memory). |
 | `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the native work. |
 

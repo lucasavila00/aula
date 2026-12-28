@@ -10,7 +10,7 @@ A voice makes the sound of one sentence. aula adds each silence later, when it p
 
 ## The name of a speech
 
-The name is a hash of what the voice reads: the voice with its version, the language and the text. It has no pause, position, setting or version of aula.
+The name is a hash of what the voice reads: the voice with its version, the language and the text. It also has [the sample rate of aula](80-the-sound-has-48-khz.md), because releases with different rates can share a cache. It has no pause, position, setting or version of aula.
 
 **Stored speech is made one time.** A speech server can give another sound for the same text. So the first write wins, and the sound and the times of its words stay together.
 

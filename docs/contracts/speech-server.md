@@ -60,7 +60,7 @@ curl http://localhost:8080/speech -o speech.wav \
 
 | Answer | Meaning | What aula does |
 | --- | --- | --- |
-| `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with the sample rate in the header | Keeps it |
+| `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with [the sample rate](#the-sample-rate) in the header | Keeps it |
 | `429` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again. The waits for one sentence are 2 minutes at most together |
 | `202` | The sentence waits for its turn in the server. `Retry-After` can give the seconds to wait. | Asks again, with no limit: a full server is no error |
 | `422` and a text | The provider refuses this sentence | Stops the build, and shows the sentence and the text to the author |
@@ -72,6 +72,18 @@ curl http://localhost:8080/speech -o speech.wav \
 - aula waits for 5 minutes for an answer.
 - aula asks for some sentences at the same time: `limits.speechRequestsAtOnce` of [the settings of aula-cloud](../cloud/install.md#the-settings), or of [the computer](../../packages/aula-method/reference/cli.md#a-voice-that-is-not-of-aula).
 - aula finds the times of the words, changes the sample rate and removes the silence at the start and the end. The server does none of this.
+
+### The sample rate
+
+**Send the sound at the rate of the model, and do not change it.** The best rate is 48,000 samples a second: it is [that of aula](../adr/80-the-sound-has-48-khz.md), which then uses the samples as they are.
+
+| Rate of the file | What the video has |
+| --- | --- |
+| 48,000 | All the sound |
+| 44,100 | All the sound to 21,000 Hz |
+| 24,000 | Nothing above 12,000 Hz. A server that changes a better sound to this rate loses its highs. |
+
+A sound that was an MP3 file can be a WAV file too: its header has the rate of the MP3 file.
 
 ## The security
 

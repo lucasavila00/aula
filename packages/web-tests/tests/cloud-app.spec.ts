@@ -485,7 +485,7 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
     for (const colorScheme of ["light", "dark"] as const) {
       const accent = [...Buffer.from(PAGE_TOKENS[colorScheme]["--aula-accent"].slice(1), "hex")];
       // Each channel is less than 50 from the accent. A row that scrolls fades at its ends, and the ring is up to 2 px in
-      // the 48 px of the fade: that changes a channel by 10 or less. A side that is cut has the colour of the page, whose
+      // the 24 px of the fade: that changes a channel by 25 or less. A side that is cut has the colour of the page, whose
       // red and green are more than 125 from the accent.
       const ring = accent.map((channel) => expect.closeTo(channel, -2));
       await page.setViewportSize({ width, height: 800 });
@@ -503,6 +503,30 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
       }
     }
   }
+});
+
+test("on a phone, a page opens with its tab in full view, out of the fade at the end of the row", async ({ page }) => {
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme/narration-urls": {
+        component: "NarrationUrls",
+        props: () => ({ ...narrationUrls, bar: { ...narrationUrls.bar, codeMode: true } }),
+      },
+    },
+    () => true,
+  );
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(new URL("/acme/narration-urls", server.url).href);
+  const tab = page.getByRole("tab", { selected: true });
+  await expect(tab).toHaveText("Narration URLs Admin");
+  // The space from each end of the row to the tab, in pixels.
+  const space = () =>
+    tab.evaluate((element) => {
+      const [box, row] = [element, element.parentElement].map((one) => one?.getBoundingClientRect());
+      return box == null || row == null ? 0 : Math.round(Math.min(box.left - row.left, row.right - box.right));
+    });
+  await expect.poll(space).toBeGreaterThanOrEqual(23);
 });
 
 /** The page of the video of a draft that shows `revision`. */

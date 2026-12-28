@@ -221,13 +221,18 @@ function TabLabel({ tab: { label, link, counter, kind } }: { readonly tab: TabIt
   );
 }
 
-/** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
+/** The width of the fade at each end of a row of tabs that scrolls, in pixels: that of `--scroll-fade-width` below. Kumo
+ * keeps the tab with the focus out of the two fades when the row has the space for it. Its own fade of 48 px leaves too
+ * little on a phone for a tab with a number and a tag. */
+const TABS_FADE = 24;
+
+/** Scrolls a row of tabs that is wider than the screen to its current tab, out of the fade. A ref callback: it runs
  * when the page opens. */
 const showCurrentTab = (row: HTMLElement | null | undefined): void => {
   const current = row?.querySelector<HTMLElement>("[aria-selected=true]");
   const list = current?.parentElement;
   if (list == null || current == null) return;
-  list.scrollTo({ left: current.offsetLeft + current.offsetWidth - list.clientWidth });
+  list.scrollTo({ left: current.offsetLeft + current.offsetWidth + TABS_FADE - list.clientWidth });
 };
 
 /** The row of tabs of a page, under its head. */
@@ -256,7 +261,7 @@ function PageTabs<Id extends string>({
         }}
         // The row scrolls, so it cuts what is out of it. Its space at the top and the two ends holds the
         // focus ring, which Kumo draws 2 px out of the tab.
-        listClassName="h-9.5 px-0.5 pt-2"
+        listClassName="h-9.5 px-0.5 pt-2 [--scroll-fade-width:24px]"
         tabs={tabs.map((tab) => ({
           value: tab.id,
           label: <TabLabel tab={tab} />,
