@@ -57,6 +57,8 @@
     "check": { "maxGigabytes": 0.5, "unusedDays": 30 },
     // The drawings of the chapters and of their texts.
     "draw": { "maxGigabytes": 5, "unusedDays": 30 },
+    // The final sounds of the chapters.
+    "mix": { "maxGigabytes": 5, "unusedDays": 30 },
   },
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.

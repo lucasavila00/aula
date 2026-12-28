@@ -1,5 +1,6 @@
 //! `aula export`: the check of a video, then its MP4 file from its saved files. ffmpeg encodes it.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_check::export::{result_line, stopped_line};
@@ -11,6 +12,7 @@ use aula_site::{HostedFile, catalog};
 use super::running::NotSaved;
 use super::saving::Folder;
 use super::{Checking, Selected, say, text_of};
+use crate::Files;
 use crate::chapters::Failed;
 use crate::export_cloud::Folder as SavedFolder;
 use crate::host::{Failure, read};
@@ -80,6 +82,16 @@ impl Checking {
 
     /// The bytes of each of `files`, which come to the asset cache first.
     pub(super) async fn hosted(&self, files: Vec<HostedFile>) -> Result<Vec<Vec<u8>>, Failed> {
+        let (paths, files) = self.hosted_paths(files).await?;
+        let read = paths.iter().map(|path| read(&*files, &path.to_string_lossy()));
+        Ok(read.collect::<Result<_, _>>()?)
+    }
+
+    /// The paths of `files` in the asset cache, and what reads them. It gets the files that are not there.
+    pub(super) async fn hosted_paths(
+        &self,
+        files: Vec<HostedFile>,
+    ) -> Result<(Vec<PathBuf>, Arc<dyn Files>), Failed> {
         let begun = self.first.ask(move |scope| {
             let state = State::of(scope);
             let one = |file| {
@@ -93,9 +105,9 @@ impl Checking {
         let mut all = Vec::with_capacity(begun.len());
         for (path, got) in begun {
             got.await.map_err(|failed| failed.diagnostic())?;
-            all.push(read(&*files, &path.to_string_lossy())?);
+            all.push(path);
         }
-        Ok(all)
+        Ok((all, files))
     }
 
     /// `aula export`: checks and saves the video as a build does, with each open move an error, and writes one MP4 file (H.264

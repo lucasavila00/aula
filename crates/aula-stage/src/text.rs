@@ -4,7 +4,7 @@
 //! script and of the storyboard, and every entry knows its `chapter.js` line.
 
 use aula_diagnostic::Location;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// One `say` line: the next words of the narration.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -114,7 +114,7 @@ pub struct Move {
 }
 
 /// What a prepared clip is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EmbedKind {
     /// A video with its sound.

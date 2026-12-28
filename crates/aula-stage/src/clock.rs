@@ -2,8 +2,10 @@
 //! rounding rule (nearest, ties to even). A time is an audio sample at the rate of the narration;
 //! a picture is a frame. No other code multiplies or divides by the rate or the fps.
 
+use serde::Serialize;
+
 /// The audio rate of a narration and the frame rate of its picture.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Clock {
     /// Audio samples per second.
     pub rate: f64,

@@ -197,6 +197,10 @@
 //! preview`, `aula timeline`, and `aula check` of a chapter or with `--video` keep nothing: they do not read all the files of
 //! the project.
 //!
+//! `aula-mix/` has the final sound of each chapter by each prebuilt voice (`checking/mixing.rs`): its Opus packets. The name
+//! comes from the speech, the timeline and the music of the chapter, its place in the video, and the build of aula. So a new
+//! colour in a picture makes no new sound. The music of a video is made only when a sound needs it.
+//!
 //! ### The voice
 //!
 //! The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the narrator (`aula-voice-tts`), and what is

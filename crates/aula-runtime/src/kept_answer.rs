@@ -14,13 +14,19 @@ use crate::isolates::Answer;
 use crate::load::{FileId, Found, Hash, Reach};
 use crate::project::Project;
 
+/// The build id of the program, with the system and the processor that it is for: two of them can give two outputs.
+pub type Build<'a> = (&'a str, &'static str, &'static str);
+
+/// That of the program with the build id `id`.
+pub fn build(id: &str) -> Build<'_> {
+    (id, OS, ARCH)
+}
+
 /// All that decides the answer of a node on a chapter or on a video, and nothing else. `input` has the inputs that no other
 /// field has.
 #[derive(Serialize)]
 pub struct AnswerKey<'a, I> {
-    /// The build id of the program, with the system and the processor that it is for: two of them can give two
-    /// answers.
-    build: (&'a str, &'static str, &'static str),
+    build: Build<'a>,
     /// The folder of the project from the working directory. The names of the files in the warnings start with it.
     folder: String,
     language: NarrationLanguage,
@@ -47,10 +53,10 @@ struct ReachedFile {
 }
 
 impl<'a, I> AnswerKey<'a, I> {
-    /// That of the work with `input` on `chapter` of `video`, or on all of `video`, by the program with the build id `build`.
+    /// That of the work with `input` on `chapter` of `video`, or on all of `video`, by the program `build`.
     /// `None`: a file does not load, so the work gives an error.
     pub fn new(
-        build: &'a str,
+        build: Build<'a>,
         project: &Project,
         video: &'a RunVideo,
         chapter: Option<u32>,
@@ -81,7 +87,7 @@ impl<'a, I> AnswerKey<'a, I> {
             Some(ReachedFile { path: id.to_string(), hash: file.hash, package, imports })
         };
         Some(Self {
-            build: (build, OS, ARCH),
+            build,
             folder: relative(&project.cwd, &project.declared.folder),
             language: project.declared.json.language,
             chapter: (chapter, video.chapters.len()),

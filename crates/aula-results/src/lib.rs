@@ -19,7 +19,7 @@
 
 use std::path::Path;
 
-use aula_contract::{CHECK_FOLDER, DRAW_FOLDER, MEASURED_FOLDER, SPEECH_FOLDER};
+use aula_contract::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, MEASURED_FOLDER, SPEECH_FOLDER};
 use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
 
@@ -39,6 +39,8 @@ pub struct CacheLimits<L = FolderLimit> {
     pub check: L,
     /// The drawings of the chapters.
     pub draw: L,
+    /// The final sounds of the chapters.
+    pub mix: L,
 }
 
 impl<L: Copy + Into<Option<FolderLimit>>> CacheLimits<L> {
@@ -48,10 +50,14 @@ impl<L: Copy + Into<Option<FolderLimit>>> CacheLimits<L> {
     ///
     /// The setting with the number, and what it must be.
     pub fn check(&self) -> Result<(), String> {
-        let Self { speech, measured, check, draw } = *self;
-        for (name, limit) in
-            [("speech", speech), ("measured", measured), ("check", check), ("draw", draw)]
-        {
+        let Self { speech, measured, check, draw, mix } = *self;
+        for (name, limit) in [
+            ("speech", speech),
+            ("measured", measured),
+            ("check", check),
+            ("draw", draw),
+            ("mix", mix),
+        ] {
             let Some(limit) = limit.into() else { continue };
             let FolderLimit { max_gigabytes, unused_days } = limit;
             if limit.bytes() == 0 {
@@ -74,12 +80,13 @@ impl CacheLimits<Option<FolderLimit>> {
     /// These limits, and those of aula for the other folders.
     #[must_use]
     pub fn or_built_in(self) -> CacheLimits {
-        let Self { speech, measured, check, draw } = self;
+        let Self { speech, measured, check, draw, mix } = self;
         CacheLimits {
             speech: speech.unwrap_or(BUILT_IN.speech),
             measured: measured.unwrap_or(BUILT_IN.measured),
             check: check.unwrap_or(BUILT_IN.check),
             draw: draw.unwrap_or(BUILT_IN.draw),
+            mix: mix.unwrap_or(BUILT_IN.mix),
         }
     }
 }
@@ -95,17 +102,20 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     check: FolderLimit { max_gigabytes: 0.5, unused_days: 30 },
     // About 150 KB for a chapter: 34,000 drawings. A new time of a sentence is a new drawing.
     draw: FolderLimit { max_gigabytes: 5.0, unused_days: 30 },
+    // About 460 KB for a chapter: 11,000 sounds, or 2,000 videos by one voice. It takes 0.3 s to make one again.
+    mix: FolderLimit { max_gigabytes: 5.0, unused_days: 30 },
 };
 
 /// The folder of each layer, in the asset cache `cache`.
 #[must_use]
-pub fn folders(cache: &Path, limits: &CacheLimits) -> [Folder; 4] {
-    let CacheLimits { speech, measured, check, draw } = *limits;
+pub fn folders(cache: &Path, limits: &CacheLimits) -> [Folder; 5] {
+    let CacheLimits { speech, measured, check, draw, mix } = *limits;
     let folder = |name: &str, limit| Folder { path: cache.join(name), limit };
     [
         folder(SPEECH_FOLDER, speech),
         folder(MEASURED_FOLDER, measured),
         folder(CHECK_FOLDER, check),
         folder(DRAW_FOLDER, draw),
+        folder(CACHED_MIX_FOLDER, mix),
     ]
 }
