@@ -87,8 +87,8 @@ const STARTED: &str = "
     let started;
     const has = (host) => { started = () => { try { host.wasm('file:///started') } catch {} }; };";
 
-/// The host of a run in the project of these tests. It sends a message when the code calls `started()`.
-fn host_of(starts: Sender<()>) -> TestHost {
+/// The host of a run in a project with the video `id`. It sends a message when the code calls `started()`.
+fn host_of(id: &str, starts: Sender<()>) -> TestHost {
     let read = move |path: &Path| {
         if path == Path::new("/started") {
             // The test can be at its end.
@@ -96,7 +96,7 @@ fn host_of(starts: Sender<()>) -> TestHost {
         }
     };
     let (mut host, _) = host(Seen { files: Disk::default(), read });
-    host.cwd = opened::folder("kept", &["v", "a"]).display().to_string();
+    host.cwd = opened::folder("kept", &[id]).display().to_string();
     // The run keeps its checks there.
     host.variables.insert("AULA_CACHE".to_owned(), format!("{}/cache", host.cwd));
     host
@@ -124,7 +124,7 @@ fn another_thread_stops_a_run_that_does_not_end() {
         }};"
     );
     let check = Command::new(CommandName::Check);
-    stops("a loop in another isolate", &modules(&main), &check, host_of);
+    stops("a loop in another isolate", &modules(&main), &check, |starts| host_of("v", starts));
 }
 
 /// Two runs share the cores. One has a step that does not end in one of the two places, and the steps of the other one
@@ -151,7 +151,8 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
     thread::scope(|scope| {
         let first = scope.spawn(|| {
             let kept = Arc::clone(&kept);
-            Program { kept, stop: stop.clone(), ..program(&endless) }.run(&check, host_of(starts))
+            Program { kept, stop: stop.clone(), ..program(&endless) }
+                .run(&check, host_of("a", starts))
         });
         started.recv_timeout(Duration::from_secs(5)).expect("the code starts");
         let second = Program { kept: Arc::clone(&kept), ..program(&ends) };
