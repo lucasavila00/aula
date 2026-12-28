@@ -18,12 +18,8 @@ pub enum Step {
     NpmCi,
     /// The program of the version of aula.
     AulaProgram,
-    /// The first part of `aula build-cloud`: the check of the videos.
-    Check,
-    /// Its second part: the speech of the new sentences.
-    Speak,
-    /// Its last part: the files of each video.
-    Save,
+    /// `aula build-cloud`: the check, the speech and the files of the videos.
+    Build,
 }
 
 impl Step {
@@ -33,9 +29,7 @@ impl Step {
             Self::GitCheckout => "git checkout",
             Self::NpmCi => "npm ci",
             Self::AulaProgram => "aula program",
-            Self::Check => "check",
-            Self::Speak => "speak",
-            Self::Save => "save",
+            Self::Build => "build",
         }
     }
 }

@@ -14,4 +14,4 @@ A build speaks each sentence as soon as it knows the text, with every voice. It 
 2. **Each finished sentence is stored at once**, also when the build fails later.
 3. **A build with errors still fails.** It gives the errors and no site.
 
-**Example:** a video has 100 sentences and an error in one drawing. The first build speaks the sentences and fails. The author corrects the drawing and changes two sentences. The next build speaks only these two.
+**Example:** a video has 100 sentences and an error in one drawing. The first build speaks sentences until it fails. The author corrects the drawing and changes two sentences. The next build speaks only the sentences that are not stored.

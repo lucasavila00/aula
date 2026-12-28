@@ -10,7 +10,6 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use aula_command::BuildStep;
 use aula_runtime::{Env, Files, Host, Kept, MayFetch, Module, Program, RunStop};
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
@@ -112,9 +111,6 @@ impl Host for TestHost {
     }
     fn stdin(&mut self) -> io::Result<String> {
         Ok(self.stdin.clone())
-    }
-    fn begins(&mut self, _: BuildStep) -> io::Result<()> {
-        Ok(())
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)

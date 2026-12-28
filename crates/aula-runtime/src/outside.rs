@@ -5,7 +5,8 @@ use std::convert::Infallible;
 use std::future::{Future, pending};
 use std::panic::resume_unwind;
 use std::pin::pin;
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use cached_dag::joined;
 use futures_util::future::{BoxFuture, Either, FutureExt, select};
@@ -15,6 +16,7 @@ use tokio::sync::oneshot::{Receiver, Sender, channel};
 
 use crate::host::{Args, Failure, Return, Scope};
 use crate::isolates::{Stepped, stepped};
+use crate::limits::LOOK;
 use crate::network::{Client, certificates, proxies};
 use crate::platform;
 use crate::run::{State, settle, string, text_of};
@@ -275,6 +277,9 @@ fn step_failed(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 ///
 /// This is the one stop of a command. When the isolate ends before the future, for whatever reason (the caller stops the run,
 /// a limit, wrong types, an error that no code caught), the thread drops the future.
+///
+/// The end of the future, also with an error, starts no new request to the speech server. Those that run end, and their speech
+/// is stored (docs/adr/79-speech-never-waits-for-the-checks.md). Only the caller of the run stops them too.
 pub fn on_thread<T: Send + 'static, F: Future<Output = T>>(
     scope: &mut v8::PinScope<'_, '_>,
     work: impl FnOnce() -> F + Send + 'static,
@@ -284,19 +289,23 @@ pub fn on_thread<T: Send + 'static, F: Future<Output = T>>(
     let outside = &mut State::of(scope).outside;
     let runtime = outside.runtime().map_err(|failure| failure.message)?.handle().clone();
     let (id, thread) = (outside.keep(kept), outside.thread.clone());
+    let (own, step) = (State::of(scope).own.clone(), Arc::clone(&State::of(scope).step));
+    let turns = Arc::clone(&own.turns);
     let (send, got) = mpsc::channel();
-    let (_goes_on, stopped) = channel::<Infallible>();
+    let (goes_on, stopped) = channel::<Infallible>();
     std::thread::spawn(move || {
         // `stopped` is first: after the end of the run, no timer and no request of the future goes on.
         let made = runtime.block_on(async {
-            match select(stopped, pin!(work())).await {
+            let made = match select(stopped, pin!(work())).await {
                 Either::Left(_) => None,
                 Either::Right((made, _)) => Some(made),
-            }
+            };
+            turns.quiet().await;
+            made
         });
         let Some(made) = made else { return };
+        let _ = send.send(made);
         thread.call(move |scope| {
-            let _ = send.send(made);
             if let Some(promise) = State::of(scope).outside.promises.remove(&id) {
                 let nothing = v8::undefined(scope).into();
                 v8::Local::new(scope, promise).resolve(scope, nothing);
@@ -304,7 +313,13 @@ pub fn on_thread<T: Send + 'static, F: Future<Output = T>>(
         });
     });
     let ended = promise.get_promise(scope);
-    settle(scope, ended)?;
+    if let Err(error) = settle(scope, ended) {
+        drop(goes_on);
+        step.pause();
+        while !own.stopped() && matches!(got.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout)) {}
+        step.go_on();
+        return Err(error);
+    }
     got.recv().map_err(|error| error.to_string())
 }
 

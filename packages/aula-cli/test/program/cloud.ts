@@ -97,14 +97,24 @@ export async function startCloud(): Promise<Cloud> {
 export const LINKED = 'linkId: "3q2-7wAAECk0NTY3ODkxMg",';
 
 /** Runs `aula build-cloud` in `cwd` for the install `cloud`: its exit code, its output, `build.json` when it wrote one, and
- * its other files by their paths. With `cache`, that folder is the asset cache. */
+ * its other files by their paths. With `cache`, that folder is the asset cache. `program` is that of `aula`. */
 export async function buildCloud(
   cloud: Cloud,
-  { cwd, out, cache }: { cwd: string; out: string; cache?: string | null | undefined },
+  {
+    cwd,
+    out,
+    cache,
+    program,
+  }: {
+    cwd: string;
+    out: string;
+    cache?: string | null | undefined;
+    program?: string | null | undefined;
+  },
 ) {
   const args = ["build-cloud", out, "--speech-server", cloud.url, "--language", "en", "--cloud", cloud.url];
   const env = { ...NO_PROGRAMS, ...(cache == null ? {} : { AULA_CACHE: cache }) };
-  const ran = await aula(args, { cwd, out, input: "", env });
+  const ran = await aula(args, { cwd, out, input: "", env, program });
   const text = ran.files.get("build.json");
   ran.files.delete("build.json");
   const json: BuildJson | null | undefined = text == null ? null : JSON.parse(String(text));

@@ -52,11 +52,14 @@ pub struct ExportCloud {
     pub say: fn(&str),
 }
 
+/// Shows a line of the progress.
+pub type Say = Arc<dyn Fn(&str) + Send + Sync>;
+
 /// The folder of the saved files of a video.
 #[derive(Clone)]
 pub struct Folder {
-    files: Arc<dyn Files>,
-    path: PathBuf,
+    pub files: Arc<dyn Files>,
+    pub path: PathBuf,
 }
 
 fn wrong_file(name: &str, why: impl std::fmt::Display) -> Failed {
@@ -84,6 +87,74 @@ impl Folder {
         Ok(Scene { bytes, pictures: pictures.collect::<Result<_, Failed>>()? })
     }
 
+    /// The times of `video` by its prebuilt voice `voice`.
+    pub fn times(&self, video: &PlayerVideo, voice: &str) -> Result<VideoTimes, Failed> {
+        let file = video.times.get(voice).ok_or_else(|| {
+            let voices: Vec<_> = video.times.keys().map(String::as_str).collect();
+            Diagnostic::error(format!("the video has no prebuilt voice {voice}"))
+                .code("wrong-argument")
+                .hint(format!("give one of its voices: {}", voices.join(", ")))
+        })?;
+        self.json(file)
+    }
+
+    /// Writes the MP4 file `file` of the video with the times `times`, by the voice `voice`. `say` gets the progress.
+    #[expect(clippy::too_many_arguments, reason = "each one is another part of the command")]
+    pub async fn film(
+        &self,
+        times: VideoTimes,
+        voice: &str,
+        file: &Mp4<'_>,
+        work: &WorkFolder<'_>,
+        ffmpeg: &Ffmpeg<'_>,
+        runner: &Runner,
+        say: Say,
+    ) -> Result<Made, Failed> {
+        let times = Arc::new(times);
+        let chapters = &times.chapters;
+        let sounds = (0..chapters.len()).map(async |chapter| {
+            let (folder, times) = (self.clone(), Arc::clone(&times));
+            let place = Place { chapter, ..Place::default() };
+            run!(runner, place, SavedSound { folder, times, chapter })
+        });
+        let sounds = in_order(sounds).await?;
+        let parts = sounds.iter().zip(chapters);
+        let parts: Vec<_> =
+            parts.map(|(samples, one)| Part { samples, length: one.samples }).collect();
+        let sound = join(&parts);
+        let scenes = chapters.iter().map(|one| self.scene(&one.scene).map(Arc::new));
+        let scenes = scenes.collect::<Result<Vec<_>, _>>()?;
+        let frames = scenes.iter().map(|scene| scene.frames()).collect::<Result<Vec<_>, _>>()?;
+
+        let all = saved_video(&times, &frames, file.format.fps);
+        let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips);
+        let clips = clips.map(|one| {
+            (self.path(&one.path), one.image.as_ref().map(|picture| self.path(picture)))
+        });
+        let look = SnapshotLook {
+            narrator: voice.to_owned(),
+            notice: times.notice.clone(),
+            captions: times.captions,
+            // It is in the sound.
+            music: None,
+        };
+        let names: Vec<_> = (0..chapters.len()).map(|at| format!("{at:02}")).collect();
+        let film = Film {
+            names: &names,
+            scenes: &scenes,
+            times: &all,
+            sound: &sound,
+            clips: clips.collect(),
+            look: &look,
+            background: chapters.first().map_or("", |one| &one.background),
+            language: times.language,
+        };
+        let count = all.video.chapters.iter().map(|one| one.frames.len()).sum();
+        let drawing = Drawing { count, now: Mutex::new((0, Instant::now())), say };
+        let did: Arc<dyn Fn(Did) + Send + Sync> = Arc::new(move |did| drawing.did(did));
+        file.write(film, &*self.files, work, ffmpeg, runner, &did).await
+    }
+
     /// The final sound of `chapter`, with its tail.
     pub fn sound(&self, chapter: &ChapterTimes) -> Result<Vec<f32>, Failed> {
         let ChapterSound::Saved { file, tail } = &chapter.sound else {
@@ -99,7 +170,7 @@ impl Folder {
 struct Drawing {
     count: usize,
     now: Mutex<(usize, Instant)>,
-    say: fn(&str),
+    say: Say,
 }
 
 impl Drawing {
@@ -140,66 +211,18 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let folder = Folder { files: Arc::clone(files), path: resolve(cwd, place(0)).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
     let voice = command.narrator.as_ref().unwrap_or(&video.narrator);
-    let times = video.times.get(voice).ok_or_else(|| {
-        let voices: Vec<_> = video.times.keys().map(String::as_str).collect();
-        Diagnostic::error(format!("the video has no prebuilt voice {voice}"))
-            .code("wrong-argument")
-            .hint(format!("give one of its voices: {}", voices.join(", ")))
-    })?;
+    let times = folder.times(&video, voice)?;
     let command_of = || ready(Ok(ffmpeg())).boxed_local();
     let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::default() };
     ffmpeg.starts().await?;
 
-    say("reading the saved files");
-    let times: VideoTimes = folder.json(times)?;
-    let times = Arc::new(times);
-    let chapters = &times.chapters;
     let context =
         Context { files: Arc::clone(files), stop: Arc::clone(&ffmpeg.stop), of_project: None };
     let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);
-    let sounds = (0..chapters.len()).map(async |chapter| {
-        let (folder, times) = (folder.clone(), Arc::clone(&times));
-        let place = Place { chapter, ..Place::default() };
-        run!(runner, place, SavedSound { folder, times, chapter })
-    });
-    let sounds = in_order(sounds).await?;
-    let parts = sounds.iter().zip(chapters);
-    let parts: Vec<_> = parts.map(|(samples, one)| Part { samples, length: one.samples }).collect();
-    let sound = join(&parts);
-    let scenes = chapters.iter().map(|one| folder.scene(&one.scene).map(Arc::new));
-    let scenes = scenes.collect::<Result<Vec<_>, _>>()?;
-    let frames = scenes.iter().map(|scene| scene.frames()).collect::<Result<Vec<_>, _>>()?;
-
-    let all = saved_video(&times, &frames, format.fps);
-    let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips);
-    let clips = clips.map(|one| {
-        (folder.path(&one.path), one.image.as_ref().map(|picture| folder.path(picture)))
-    });
-    let look = SnapshotLook {
-        narrator: voice.clone(),
-        notice: times.notice.clone(),
-        captions: times.captions,
-        // It is in the sound.
-        music: None,
-    };
-    let names: Vec<_> = (0..chapters.len()).map(|at| format!("{at:02}")).collect();
-    let film = Film {
-        names: &names,
-        scenes: &scenes,
-        times: &all,
-        sound: &sound,
-        clips: clips.collect(),
-        look: &look,
-        background: chapters.first().map_or("", |one| &one.background),
-        language: times.language,
-    };
-    let count = all.video.chapters.iter().map(|one| one.frames.len()).sum();
-    let drawing = Drawing { count, now: Mutex::new((0, Instant::now())), say: *say };
-    let did: Arc<dyn Fn(Did) + Send + Sync> = Arc::new(move |did| drawing.did(did));
-    let file = Mp4 { out: &out, format, captions: command.captions };
     let work = WorkFolder::new(&**files, temp)?;
-    let written = file.write(film, &**files, &work, &ffmpeg, &runner, &did);
-    let Made { seconds, .. } = written.await?;
-    say(&result_line(&out, seconds, Some(voice), None));
+    let file = Mp4 { out: &out, format, captions: command.captions };
+    say("reading the saved files");
+    let made = folder.film(times, voice, &file, &work, &ffmpeg, &runner, Arc::new(*say)).await?;
+    say(&result_line(&out, made.seconds, Some(voice), None));
     Ok(())
 }

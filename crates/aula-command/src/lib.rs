@@ -63,17 +63,6 @@ impl CommandName {
     }
 }
 
-/// A step of `aula build-cloud`. The command says when each one starts, in this order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum BuildStep {
-    /// The check of the project.
-    Check,
-    /// The speech. No code of the project runs in it.
-    Speak,
-    /// The files.
-    Save,
-}
-
 /// The captions of `aula export`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

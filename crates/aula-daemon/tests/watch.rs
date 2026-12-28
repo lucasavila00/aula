@@ -29,33 +29,18 @@ fn over(script: &str, limits: Limits) -> Option<String> {
 
 #[test]
 fn a_process_over_its_time_is_killed() {
-    let limits = Limits { memory: u64::MAX, time: Duration::from_millis(300), look: LOOK };
+    let limits = Limits { memory: u64::MAX, time: Some(Duration::from_millis(300)), look: LOOK };
     let error = "error: the run took more than its 0.005 minutes";
     assert_eq!(over("exec sleep 20", limits).as_deref(), Some(error));
 }
 
 #[test]
 fn a_process_over_its_memory_is_killed() {
-    let limits = Limits { memory: 100 << 20, time: LONG, look: LOOK };
+    let limits = Limits { memory: 100 << 20, time: Some(LONG), look: LOOK };
     let error = "error: the run used more than its 0.098 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
     assert_eq!(over(HOLD, limits).as_deref(), Some(error));
     // The memory of a process that the process started.
     assert_eq!(over(&format!("({HOLD}) & wait"), limits).as_deref(), Some(error));
-}
-
-/// The first limit is shorter than the script. The script goes to its end with no limit, and is over the last one.
-#[test]
-fn a_message_starts_the_clock_again() {
-    let (clock, messages) = channel();
-    let limits = Limits { memory: u64::MAX, time: Duration::from_millis(500), look: LOOK };
-    let child = sh("exec sleep 20");
-    let watched = thread::spawn(move || watch(child, limits, &messages).expect("the watch works"));
-    clock.send(None).expect("the watch runs");
-    thread::sleep(Duration::from_secs(1));
-    assert!(!watched.is_finished());
-    clock.send(Some(Duration::from_millis(300))).expect("the watch runs");
-    let error = "error: the run took more than its 0.005 minutes";
-    assert_eq!(watched.join().expect("no panic").as_deref(), Some(error));
 }
 
 /// Another process of the person has much memory. The watch does not count it and does not end it.
@@ -63,7 +48,7 @@ fn a_message_starts_the_clock_again() {
 fn a_process_in_its_limits_goes_to_its_end() {
     let mut other = sh(HOLD);
     let (running, ended) = channel();
-    let limits = Limits { memory: 100 << 20, time: LONG, look: LOOK };
+    let limits = Limits { memory: 100 << 20, time: Some(LONG), look: LOOK };
     let child = sh("sleep 0.5");
     let watched = thread::spawn(move || watch(child, limits, &ended).expect("the watch works"));
     thread::sleep(Duration::from_secs(1));

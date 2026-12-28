@@ -41,9 +41,7 @@ The caller gets each step when it starts. The web app shows its name.
 | `git checkout` | Writes the files of the commit in the work folder. |
 | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
 | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
-| `check` | Starts `aula build-cloud`, which checks the videos. |
-| `speak` | The same command speaks the new sentences. |
-| `save` | The same command saves each video. |
+| `build` | Starts `aula build-cloud`, which checks the videos, speaks the new sentences and saves each video, at the same time. |
 
 ### The lines
 
@@ -82,7 +80,7 @@ server. It starts less work at the same time when the limit is small, and it end
 5 seconds, and a run can get more memory between two looks. So give the container of the server more memory than the runs
 at the same time can have: the system can stop the server when its container is full.
 
-The check and the save have 15 minutes each, and the speech has no limit of its own. An export has no limit of its time.
+`aula build-cloud` has 60 minutes. An export has no limit of its time.
 The runner has no limit of its own. There is no limit of the disk.
 
 `aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders

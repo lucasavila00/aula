@@ -1044,7 +1044,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · check \\d+ s · speak \\d+ s · save \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1065,7 +1065,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toMatch(/\) at check\n/);
+    expect(broken).toMatch(/\) at build\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain("/videos/");
     expect(broken).toContain(`\n    draft page: ${ORG}/projects/finance/drafts/broken`);
@@ -1120,7 +1120,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toMatch(/\) at speak\n/);
+    expect(mute).toMatch(/\) at build\n/);
     expect(mute).toMatch(
       /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
     );
@@ -1132,7 +1132,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The command refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
-    expect(portuguese).toMatch(/\) at check\n/);
+    expect(portuguese).toMatch(/\) at build\n/);
     const noVersion = await listed("finance", "no-version");
     const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
@@ -1165,7 +1165,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const html = await writerHtml(session, "/acme/runs");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"check"');
+    expect(html).toContain('"step":"build"');
   });
 
   await step(
@@ -2351,7 +2351,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^check failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps.getByRole("button", { name: /^build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
     await steps.getByRole("button", { name: /^npm ci passed/ }).click();
@@ -3184,11 +3184,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}${await runPageOf(gitOk(work, "rev-parse", "HEAD"), 1)}`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^check running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^build running/ })).toBeVisible();
     await expect(page.getByRole("status")).toHaveText(/^Running/);
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^save passed/ }).click();
+    await steps.getByRole("button", { name: /^build passed/ }).click();
     await expect(steps).toContainText(/built \d+ videos?/);
     await page.goto(`${ORG}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
