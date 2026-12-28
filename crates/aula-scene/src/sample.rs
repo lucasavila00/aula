@@ -141,8 +141,12 @@ const BLUR_MOST: f64 = 4.8;
 
 /// The most words of one layer's commands: a fill and a stroke.
 const LAYER_WORDS: usize = op::FILL_WORDS as usize + op::STROKE_WORDS as usize;
-/// The words of the commands of a frame that are of no layer.
-const FRAME_WORDS: usize = (op::CLEAR_WORDS + op::FOCUS_WORDS + op::LIGHT_WORDS) as usize;
+/// The words of the commands of a frame that are of no layer: the last fill is the fade at the end.
+const FRAME_WORDS: usize =
+    (op::CLEAR_WORDS + op::FOCUS_WORDS + op::LIGHT_WORDS + op::FILL_WORDS) as usize;
+/// The words of the outline of a sheet ([`append_sheet`]): the number of paths, then the points and
+/// the closed flag of its one path, then 13 points.
+const SHEET_WORDS: usize = 3 + 2 * 13;
 
 /// The sampler of one scene ([the module](self)). It owns the scene buffer.
 pub struct Sampler {
@@ -355,7 +359,7 @@ impl Sampler {
         let times = if scene.zoomed_displays() { 2 } else { 1 };
         let clip = (op::CLIP_WORDS + op::UNCLIP_WORDS) as usize * (times - 1);
         let commands_most = FRAME_WORDS + clip + times * LAYER_WORDS * peak(&mut events);
-        let geometry_most = times * peak(&mut geometry);
+        let geometry_most = SHEET_WORDS + times * peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
         let layers = Vec::with_capacity(scene.layers());
         let count = (0..scene.layers()).filter(|&i| scene.layer(i).flags & LOOP != 0).count();
