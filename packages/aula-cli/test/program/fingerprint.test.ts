@@ -1,4 +1,4 @@
-// The clips of a chapter: each one is its own file, and the fingerprint of the chapter has each of them.
+// The fingerprint of a chapter has each of its clips, in their order.
 import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
@@ -22,36 +22,27 @@ function sound(loud: number): Uint8Array {
   return wav;
 }
 
-async function fingerprints(cloud: Cloud, project: { cwd: string; out: string }): Promise<string[]> {
-  return onlyVideo(await buildCloud(cloud, project)).text.chapters.map((one) => one.fingerprint);
+async function fingerprint(cloud: Cloud, project: { cwd: string; out: string }): Promise<string | undefined> {
+  return onlyVideo(await buildCloud(cloud, project)).text.chapters[0]?.fingerprint;
 }
 
-test("each clip of a chapter is its own file", { tags: ["program"], timeout: 30_000 }, async () => {
-  const kit = '{ "name": "sounds", "exports": { "./*": "./*" } }';
+test("two clips change places: the fingerprint changes", { tags: ["program"], timeout: 30_000 }, async () => {
   await using made = await writtenProject({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("one", { ...ONE_CHAPTER, fields: LINKED }),
-    "chapter.ts": `${AULA}import first from "sounds/a.wav";
-import second from "other";
+    "chapter.ts": `${AULA}import first from "./a.wav";
+import second from "./b.wav";
 export default ${chapterWith("first", "second")};
 `,
-    // Two versions of one package, each with a file of the same name.
-    "node_modules/sounds/package.json": kit,
-    "node_modules/other/package.json": '{ "name": "other", "main": "./index.js" }',
-    "node_modules/other/index.js": 'export { default } from "sounds/a.wav";\n',
-    "node_modules/other/node_modules/sounds/package.json": kit,
   });
   const write = async (first: Uint8Array, second: Uint8Array): Promise<void> => {
-    await fs.writeFile(made.at("project/node_modules/sounds/a.wav"), first);
-    await fs.writeFile(made.at("project/node_modules/other/node_modules/sounds/a.wav"), second);
+    await fs.writeFile(made.at("project/a.wav"), first);
+    await fs.writeFile(made.at("project/b.wav"), second);
   };
   await using cloud = await startCloud();
   await write(sound(0.5), sound(1));
-  const ran = await buildCloud(cloud, made);
-  expect([...ran.files.keys()].filter((name) => name.endsWith(".wav"))).toHaveLength(2);
-  // The same two sounds, in the other order.
+  const before = await fingerprint(cloud, made);
   await write(sound(1), sound(0.5));
-  const [after] = await fingerprints(cloud, made);
-  expect(after).not.toBe(onlyVideo(ran).text.chapters[0]?.fingerprint);
+  expect(await fingerprint(cloud, made)).not.toBe(before);
 });

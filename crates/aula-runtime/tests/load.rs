@@ -22,8 +22,6 @@ struct Project {
     root: TempDir,
     /// The folder of `aula.json`, from the root of the tree.
     folder: &'static str,
-    /// The working directory, from the root.
-    cwd: &'static str,
 }
 
 impl Project {
@@ -34,7 +32,7 @@ impl Project {
             fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
             fs::write(path, text).expect("the file");
         }
-        Self { root, folder: ".", cwd: "." }
+        Self { root, folder: "." }
     }
 
     /// Runs `aula check` with a `tsc` that finds no error. `serve` is the body of the function `serve` of the program, with `host`,
@@ -56,7 +54,7 @@ impl Project {
         ));
         let files = Folders::open([self.root.path()]).expect("the folder opens");
         let (mut host, output) = support::host(Seen { files, read });
-        host.cwd = self.root.path().join(self.cwd).components().as_path().display().to_string();
+        host.cwd = self.root.path().display().to_string();
         host.tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into();
         // The types of aula are next to its module.
         let entry = &format!("{}/main.js", host.cwd.trim_start_matches('/'));
@@ -365,57 +363,23 @@ export default Road === Same;
 }
 
 #[test]
-fn the_name_of_a_file_does_not_depend_on_the_first_import() {
-    // The packages are above the tree, as in a workspace of pnpm: two versions of `deep`.
-    let store = "node_modules/.pnpm";
-    let one = "import one from \"one\";\n";
-    let two = "import two from \"two\";\n";
-    let names = |imports: [&str; 2]| {
-        let index = format!("{}export default [one.file, two.file];\n", imports.concat());
-        let mut files = vec![
-            ("project/index.ts".to_owned(), index),
-            ("project/aula.json".to_owned(), project::PROJECT[0].1.to_owned()),
-            ("project/theme.ts".to_owned(), project::PROJECT[1].1.to_owned()),
-            (format!("project/{}", TYPES[0].0), TYPES[0].1.to_owned()),
-            ("project/node_modules/readme.txt".to_owned(), String::new()),
-        ];
-        let main = "{ \"main\": \"./a.js\" }".to_owned();
-        for (name, version) in [("one", 1), ("two", 2)] {
-            let kit = format!("{store}/{name}@1/node_modules/{name}");
-            files.push((format!("{kit}/package.json"), main.clone()));
-            files.push((
-                format!("{kit}/a.js"),
-                "export { default } from \"deep/a.png\";\n".to_owned(),
-            ));
-            let deep = format!("{store}/deep@{version}/node_modules/deep");
-            files.push((format!("{deep}/package.json"), "{}".to_owned()));
-            files.push((format!("{deep}/a.png"), String::new()));
-        }
-        let files: Vec<_> = files.iter().map(|(path, text)| (&**path, &**text)).collect();
-        let mut made = Project::new(&files);
-        for (name, version) in [("one", 1), ("two", 2)] {
-            let link = |at: String, to: String| {
-                std::os::unix::fs::symlink(to, made.root.path().join(at))
-                    .expect("the link is made");
-            };
-            link(
-                format!("project/node_modules/{name}"),
-                format!("../../{store}/{name}@1/node_modules/{name}"),
-            );
-            link(
-                format!("{store}/{name}@1/node_modules/deep"),
-                format!("../../deep@{version}/node_modules/deep"),
-            );
-        }
-        made.cwd = "project";
-        made.run("return JSON.stringify(await load())")
-    };
-    let expected = json!([
-        "node_modules/.pnpm/deep@1/node_modules/deep/a.png",
-        "node_modules/.pnpm/deep@2/node_modules/deep/a.png",
+fn a_package_with_two_folders_is_an_error() {
+    let main = "{ \"main\": \"./a.js\" }";
+    let project = Project::new(&[
+        ("index.ts", "import \"kit\";\nimport \"other\";\n"),
+        ("node_modules/kit/package.json", main),
+        ("node_modules/kit/a.js", ""),
+        ("node_modules/other/package.json", main),
+        ("node_modules/other/a.js", "import \"kit\";\n"),
+        ("node_modules/other/node_modules/kit/package.json", main),
+        ("node_modules/other/node_modules/kit/a.js", ""),
     ]);
-    assert_eq!(names([one, two]), expected.to_string());
-    assert_eq!(names([two, one]), expected.to_string());
+    let root = fs::canonicalize(project.root.path()).expect("the folder");
+    let root = root.join("node_modules").display().to_string();
+    assert_eq!(
+        project.error().replace(&root, "ROOT"),
+        "node_modules/other/a.js:1:8 module-error: the package \"kit\" has two folders: ROOT/kit and ROOT/other/node_modules/kit"
+    );
 }
 
 /// The files next to each import of `IMPORTS`.

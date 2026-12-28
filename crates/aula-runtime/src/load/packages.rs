@@ -8,8 +8,8 @@
 //! | The extensions that an import can leave out | None |
 //!
 //! A package can be a link to a folder at any place, and Node loads one file for all the links to it. So each package has
-//! one folder in the tree, whatever import finds it: `…/node_modules/<name>`, or its own path when it is a folder of the
-//! project.
+//! one folder in the tree, `node_modules/<name>`, or its own path when it is a folder of the project. A project has one
+//! version of each package.
 
 use std::collections::HashMap;
 use std::io;
@@ -66,15 +66,6 @@ impl FileSystem for Disk {
     }
 }
 
-/// The folders of the packages that imports found.
-#[derive(Default)]
-struct Folders {
-    /// The folder on the disk, with no link in it, by the folder in the tree.
-    on_disk: HashMap<String, PathBuf>,
-    /// The other way.
-    in_tree: HashMap<PathBuf, String>,
-}
-
 /// The packages of a project.
 pub struct Packages {
     files: Arc<dyn Files>,
@@ -83,7 +74,8 @@ pub struct Packages {
     /// The folder of `aula.json`, from the root.
     project: String,
     resolver: ResolverGeneric<Disk>,
-    folders: Mutex<Folders>,
+    /// The folder on the disk, with no link in it, of each package that an import found, by its name.
+    folders: Mutex<HashMap<String, PathBuf>>,
 }
 
 impl Packages {
@@ -113,7 +105,7 @@ impl Packages {
     pub fn on_disk(&self, path: &str) -> PathBuf {
         let folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
         let package = package_folder(path).and_then(|(folder, inside)| {
-            let folder = folders.on_disk.get(folder)?;
+            let folder = folders.get(name_in(folder))?;
             Some(if inside.is_empty() { folder.clone() } else { folder.join(inside) })
         });
         package.unwrap_or_else(|| self.root.join(path))
@@ -157,7 +149,7 @@ impl Packages {
                 None => self.manifest(from, name).is_some(),
             };
         let path = if leaves { None } else { self.name(from, &found) };
-        path.ok_or_else(|| outside_file(specifier))
+        path.unwrap_or_else(|| Err(outside_file(specifier)))
     }
 
     /// The file with the types that TypeScript finds for `specifier` in the module `importer`, by its own rules: with the
@@ -169,51 +161,45 @@ impl Packages {
 
     /// The path in the tree of the file `at`, which a module of the folder `from` imports. `None`: it is in no package, and
     /// not below the root.
-    fn name(&self, from: &str, at: &Path) -> Option<String> {
+    fn name(&self, from: &str, at: &Path) -> Option<Result<String, Diagnostic>> {
         let real = self.files.real(at).ok()?;
         // A file of the same package.
         if let Some((folder, _)) = package_folder(from)
             && let Ok(inside) = real.strip_prefix(self.on_disk(folder))
             && !inside.components().any(|part| part.as_os_str() == PACKAGES)
         {
-            return Some(format!("{folder}/{}", inside.to_str()?));
+            return Some(Ok(format!("{folder}/{}", inside.to_str()?)));
         }
         let Some((folder, inside)) = package_folder(at.to_str()?) else {
-            return Some(at.strip_prefix(&self.root).ok()?.to_str()?.to_owned());
+            return Some(Ok(at.strip_prefix(&self.root).ok()?.to_str()?.to_owned()));
         };
         let on_disk = self.files.real(Path::new(folder)).ok()?;
         let inside = real.strip_prefix(&on_disk).unwrap_or(Path::new(inside)).to_str()?;
-        Some(join(&self.folder_in_tree(folder, on_disk)?, inside))
+        Some(self.folder_in_tree(folder, on_disk).map(|folder| join(&folder, inside)))
     }
 
     /// The folder in the tree of the package `on_disk`, which an import found at `folder`: its path from the root when it is
-    /// in the project or in a `node_modules` there. Else it is the end of its path, from the first `node_modules`, or
-    /// `node_modules/<name>` when it is in none. Another package can have that name: the folder is then
-    /// `node_modules/.2/node_modules/<name>`.
-    fn folder_in_tree(&self, folder: &str, on_disk: PathBuf) -> Option<String> {
+    /// a folder of the project, and else `node_modules/<name>`. A second folder with one name is an error.
+    fn folder_in_tree(&self, folder: &str, on_disk: PathBuf) -> Result<String, Diagnostic> {
+        // Two names can be links to one folder of pnpm: the folder has the name.
+        let real =
+            on_disk.to_str().and_then(package_folder).filter(|(_, inside)| inside.is_empty());
+        let name = name_in(real.map_or(folder, |(real, _)| real));
         let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(known) = folders.in_tree.get(&on_disk) {
-            return Some(known.clone());
+        let first = folders.entry(name.to_owned()).or_insert_with(|| on_disk.clone());
+        if *first != on_disk {
+            let what = format!(
+                "the package {name:?} has two folders: {} and {}",
+                first.display(),
+                on_disk.display()
+            );
+            return Err(Diagnostic::error(what).hint("install one version of the package"));
         }
         let below = on_disk.strip_prefix(&self.root).ok().and_then(Path::to_str);
-        let own = |path: &str| in_folder(&self.project, &join(path, "package.json"));
-        let first = match below.filter(|path| own(path) || package_folder(path).is_some()) {
-            Some(path) => path.to_owned(),
-            None => {
-                let parts = on_disk.iter().skip_while(|part| *part != PACKAGES);
-                let end = parts.collect::<PathBuf>().to_str()?.to_owned();
-                if end.is_empty() { format!("{PACKAGES}/{}", name_in(folder)) } else { end }
-            }
-        };
-        let mut name = first.clone();
-        let mut next = 2;
-        while folders.on_disk.contains_key(&name) {
-            name = format!("{PACKAGES}/.{next}/{first}");
-            next += 1;
-        }
-        folders.on_disk.insert(name.clone(), on_disk.clone());
-        folders.in_tree.insert(on_disk, name.clone());
-        Some(name)
+        let own = below.filter(|path| {
+            in_folder(&self.project, &join(path, "package.json")) && package_folder(path).is_none()
+        });
+        Ok(own.map_or_else(|| format!("{PACKAGES}/{name}"), str::to_owned))
     }
 
     /// The `package.json` of the package `name` for a module of the folder `from`. `None`: the package is not there.

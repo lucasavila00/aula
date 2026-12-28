@@ -94,7 +94,8 @@ interface AssetHost {
 
 /** A resolved file: its path from the project of the run, and its bytes. */
 export interface ResolvedAsset {
-  /** The path from the working directory: no other file has it. */
+  /** The path from the project of the run (`node_modules/<name>/…` for a file of a package outside
+   * the project). */
   readonly path: string;
   read(): Uint8Array;
   /** `d`, an error of this file that the engine found (with no place), at the line of the use. */
