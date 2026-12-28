@@ -36,7 +36,6 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     CheckedVideo {
         name: name.to_string(),
         title: String::new(),
-        storyboard: String::new(),
         voice: String::new(),
         errors,
         warnings,

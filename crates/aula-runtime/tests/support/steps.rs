@@ -18,7 +18,7 @@ const STEPS: &str = r#"
         last: last ?? false,
     });
     const loaded = {
-        title: '', storyboard: '', names: ['0', '1'], ambientMotions: ['off', 'off'], chapters: [], findings: [],
+        title: '', names: ['0', '1'], ambientMotions: ['off', 'off'], chapters: [], findings: [],
         text: { title: { place, parts: [] }, lexicon: { place, entries: [] }, paragraphPauseSeconds: 2, sentencePauseSeconds: 1, chapters: [] },
         look: { narrator: 'aula/george', captions: { on: false, size: 'medium', colors: 'white-on-dark' } },
         background: '#000000',

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Permissions};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,7 +14,7 @@ use crate::project::{THEME, aula_json};
 use crate::support::TestHost;
 use crate::{steps, stop, support};
 use aula_command::CommandName;
-use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, RunError, RunStop};
+use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, ReadSeek, RunError, RunStop};
 
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);
@@ -479,7 +479,7 @@ impl Files for Memory {
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         Ok(path.to_owned())
     }
-    fn open(&self, _: &Path) -> io::Result<Box<dyn Read>> {
+    fn open(&self, _: &Path) -> io::Result<Box<dyn ReadSeek>> {
         unused()
     }
     fn create(&self, _: &Path) -> io::Result<Box<dyn Write>> {

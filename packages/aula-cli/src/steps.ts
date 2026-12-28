@@ -88,7 +88,6 @@ function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
   const { theme, music } = project;
   return {
     title: project.title,
-    storyboard: "",
     names: chapterNames(project),
     ambientMotions: ["off", ...project.chapters.map((chapter) => chapter.ambientMotion ?? "off")],
     text: videoText(project, [], host),
