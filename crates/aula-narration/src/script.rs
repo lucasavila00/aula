@@ -25,6 +25,9 @@ use crate::speech;
 use crate::text::{Reader, sentence_too_long, too_many_phonemes};
 use crate::unclear::{UnclearWord, unclear};
 
+/// The most seconds of the narration of a video, by its estimate: a limit against abuse.
+const MOST_SECONDS: f64 = 3600.0;
+
 /// The written text of a video.
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -282,6 +285,13 @@ impl Read {
     }
 }
 
+impl SpokenParagraph {
+    /// Its written text.
+    fn text(&self) -> String {
+        self.says.iter().map(|say| written(&say.parts)).collect::<Vec<_>>().join(" ")
+    }
+}
+
 /// The text of `parts` as its author wrote it.
 fn written(parts: &[SayPart]) -> String {
     parts.iter().map(|part| part.text.as_str()).collect()
@@ -329,10 +339,9 @@ impl VideoText {
     /// The written text of each paragraph of each chapter.
     #[must_use]
     pub fn paragraphs(&self) -> Vec<Vec<String>> {
-        let text = |one: &SpokenParagraph| {
-            one.says.iter().map(|say| written(&say.parts)).collect::<Vec<_>>().join(" ")
-        };
-        self.chapters.iter().map(|one| one.paragraphs.iter().map(text).collect()).collect()
+        let texts =
+            |one: &SpokenChapter| one.paragraphs.iter().map(SpokenParagraph::text).collect();
+        self.chapters.iter().map(texts).collect()
     }
 
     /// The number of parts: the title and each chapter.
@@ -361,20 +370,48 @@ impl VideoText {
         }
     }
 
+    /// Checks that the narration of the chapters that loaded is not too long, by its estimate. It needs no voice and no G2P.
+    ///
+    /// # Errors
+    ///
+    /// The narration is longer than 1 hour.
+    pub fn check_length(&self, front_end: FrontEnd) -> Result<(), Diagnostic> {
+        let paragraph =
+            |one: &SpokenParagraph| Text { pause: one.pause, ..Text::written(&one.text()) };
+        let loaded = self.chapters.iter().filter(|chapter| !chapter.heading_parts.is_empty());
+        let chapters = loaded.map(|chapter| Texts {
+            heading: Text::written(&written(&chapter.heading_parts)),
+            paragraphs: chapter.paragraphs.iter().map(paragraph).collect(),
+        });
+        let title = Text::written(&written(&self.title.parts));
+        let lines = narration::script(title, chapters.collect(), self.pauses());
+        let seconds = narration::estimate_seconds(&lines, front_end.chars_per_second());
+        if seconds <= MOST_SECONDS {
+            return Ok(());
+        }
+        let minutes = (seconds / 60.0).ceil() as u64;
+        Err(Diagnostic::error(format!(
+            "the narration of this video is about {} h {} min; the limit is 1 hour",
+            minutes / 60,
+            minutes % 60
+        ))
+        .code("narration-too-long"))
+    }
+
+    fn pauses(&self) -> Pauses {
+        Pauses { paragraphs: self.paragraph_pause_seconds, sentences: self.sentence_pause_seconds }
+    }
+
     /// The script of `parts`, which are all the parts in order.
     #[must_use]
     pub fn script(&self, mut parts: Vec<Part>, front_end: FrontEnd) -> Script {
-        let pauses = Pauses {
-            paragraphs: self.paragraph_pause_seconds,
-            sentences: self.sentence_pause_seconds,
-        };
         let mut texts = parts.iter().map(|part| part.texts.iter().map(Read::spoken));
         let title = texts.next().and_then(|mut title| title.next()).unwrap_or_default();
         let chapters = texts.map(|mut chapter| Texts {
             heading: chapter.next().unwrap_or_default(),
             paragraphs: chapter.collect(),
         });
-        let lines = narration::script(title, chapters.collect(), pauses);
+        let lines = narration::script(title, chapters.collect(), self.pauses());
         let cues = lines.into_iter().zip(&parts).map(|(lines, part)| {
             let cue = |(line, read): (Line, &Read)| cue(line, &read.said.plain, front_end);
             lines.into_iter().zip(&part.texts).map(cue).collect()

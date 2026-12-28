@@ -19,12 +19,9 @@ pub(crate) fn estimate_narration(
     front_end: FrontEnd,
 ) -> Vec<Narration> {
     let chapters = texts(t).iter().map(narration::Texts::written).collect();
-    let estimate = |lines: &Vec<narration::Line>| match front_end.chars_per_second() {
-        Some(chars_per_second) => narration::estimate_with(lines, chars_per_second),
-        None => narration::estimate(lines),
-    };
+    let rate = front_end.chars_per_second();
     narration::script(narration::Text::written(title), chapters, pauses)
         .iter()
-        .map(|lines| narration_record(estimate(lines)))
+        .map(|lines| narration_record(narration::estimate_with(lines, rate)))
         .collect()
 }

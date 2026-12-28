@@ -141,7 +141,7 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 
 ## Limits
 
-The engine is wasm32. A scene over a limit gets an error at the call, with the fix.
+The engine is wasm32. A scene over a limit gets an error at the call, with the fix. A narration over its limit is the error `narration-too-long` of the video.
 
 | Limit | Value | Fix |
 | --- | --- | --- |
@@ -151,6 +151,7 @@ The engine is wasm32. A scene over a limit gets an error at the call, with the f
 | Shapes in one frame | 20 000 | Many small marks as one path. |
 | Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
 | Scene of one chapter | 1 MB after gzip | [The size of a scene](#the-size-of-a-scene). |
+| Narration of one video | 1 hour, estimated from its text. A sentence counts as 1 second or more. | A shorter text, or two videos. |
 
 ### The size of a scene
 

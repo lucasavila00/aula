@@ -80,16 +80,13 @@ impl FrontEnd {
         crate::sentences::too_long(words, &self.plain(plain))
     }
 
-    /// The characters a second of this front end's aula-voice estimate, when it has a measure of
-    /// its own: Portuguese (`narration::PT_CHARS_PER_SECOND`) and Spanish
-    /// (`narration::ES_CHARS_PER_SECOND`), each measured on the paragraphs of its fixture. None
-    /// keeps the estimate's own rate (`narration::estimate`): British.
+    /// The characters a second of this front end's aula-voice estimate.
     #[must_use]
-    pub fn chars_per_second(self) -> Option<f64> {
+    pub fn chars_per_second(self) -> f64 {
         match self {
-            FrontEnd::Portuguese => Some(narration::PT_CHARS_PER_SECOND),
-            FrontEnd::Spanish => Some(narration::ES_CHARS_PER_SECOND),
-            FrontEnd::British => None,
+            FrontEnd::Portuguese => narration::PT_CHARS_PER_SECOND,
+            FrontEnd::Spanish => narration::ES_CHARS_PER_SECOND,
+            FrontEnd::British => narration::CHARS_PER_SECOND,
         }
     }
 }
