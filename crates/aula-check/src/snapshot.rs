@@ -6,7 +6,8 @@ use aula_script::narration::Kind;
 use sha2::{Digest, Sha256};
 
 use crate::types::{
-    ChapterBytes, ChapterCheck, CheckedItem, SnapshotBytes, SnapshotChapter, SnapshotVideo,
+    ChapterBytes, ChapterCheck, CheckedItem, ClipHash, SnapshotBytes, SnapshotChapter,
+    SnapshotVideo,
 };
 
 /// Adds `bytes` to `hash`, with their length so that two lists of parts cannot collide.
@@ -69,19 +70,18 @@ fn hash_script(hash: &mut Sha256, cues: &[Cue]) {
     }
 }
 
-/// The SHA-256 of each file, sorted and unique, added to `hash`.
-fn hash_files(hash: &mut Sha256, files: &[[u8; 32]]) {
-    let mut digests = files.to_vec();
-    digests.sort_unstable();
-    digests.dedup();
-    hash_u32(hash, digests.len() as u32);
-    for digest in digests {
-        hash.update(digest);
+/// Adds the SHA-256 of the file of each clip, and of its picture, to `hash`. The scene has the SHA-256 of its own pictures.
+fn hash_clips(hash: &mut Sha256, clips: &[ClipHash]) {
+    hash_u32(hash, clips.len() as u32);
+    for ClipHash { file, image } in clips {
+        hash.update(file);
+        hash_bool(hash, image.is_some());
+        hash.update(image.as_ref().map_or(&[][..], |image| image));
     }
 }
 
-/// The fingerprint of a chapter: the SHA-256 of its scene, its narration script, the place of its
-/// clips and the SHA-256 of each file that it shows (the pictures and the clips).
+/// The fingerprint of a chapter: the SHA-256 of its scene, its narration script, and the place and the SHA-256 of each of
+/// its clips.
 fn chapter_fingerprint(chapter: &SnapshotChapter, bytes: &ChapterBytes) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"chapter");
@@ -89,12 +89,10 @@ fn chapter_fingerprint(chapter: &SnapshotChapter, bytes: &ChapterBytes) -> Strin
     hash_script(&mut hash, &chapter.script);
     hash_u32(&mut hash, chapter.clips.len() as u32);
     for clip in &chapter.clips {
-        hash_str(&mut hash, &clip.path);
-        hash_opt_str(&mut hash, clip.image.as_deref());
         hash_u32(&mut hash, clip.at as u32);
         hash_u32(&mut hash, clip.samples as u32);
     }
-    hash_files(&mut hash, &bytes.files);
+    hash_clips(&mut hash, &bytes.clips);
     format!("{:x}", hash.finalize())
 }
 
@@ -197,13 +195,13 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
     }
 }
 
-/// The picture hash of a chapter: the SHA-256 of its scene and of each file that it shows,
-/// without the narration and without the times that come from the narration.
-fn chapter_picture(scene: &[u8], files: &[[u8; 32]]) -> String {
+/// The picture hash of a chapter: the SHA-256 of its scene and of each of its clips, without the
+/// narration and without the times that come from the narration.
+fn chapter_picture(scene: &[u8], clips: &[ClipHash]) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"picture");
     hash_picture_scene(&mut hash, scene);
-    hash_files(&mut hash, files);
+    hash_clips(&mut hash, clips);
     format!("{:x}", hash.finalize())
 }
 
@@ -249,7 +247,7 @@ fn snapshot_chapter(
         id: c.name.clone(),
         heading: c.heading.clone(),
         fingerprint: chapter_fingerprint(chapter, bytes),
-        picture: chapter_picture(&bytes.scene, &bytes.files),
+        picture: chapter_picture(&bytes.scene, &bytes.clips),
         items: c.items.iter().map(snapshot_item).collect(),
     }
 }
