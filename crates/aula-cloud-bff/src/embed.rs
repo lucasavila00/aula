@@ -57,6 +57,7 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
         takes: None,
         fills: Some(true),
         page: Some(page),
+        chapters: Some(video.chapters.iter().map(|chapter| chapter.id.clone()).collect()),
     };
     let still = Still { picture: &picture, title: &title };
     let lite = players::player(&server.store.bucket, &aula).await?.lite;

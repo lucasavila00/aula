@@ -895,6 +895,11 @@ pub struct Start {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub page: Option<String>,
+    /// The id of each chapter, in order, on the embed page: the page of another site can choose one
+    /// ([`PageMessage::AulaChapter`]). Only the lite player reads it. With none, no page can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub chapters: Option<Vec<String>>,
 }
 
 /// What a person writes on a video with the write button of the player.
@@ -972,6 +977,18 @@ pub enum PageMessage {
     AulaGo {
         /// The paragraph.
         at: Paragraph,
+    },
+    /// The page of another site moves the video of its embed to the start of a chapter. The player does not start and does not stop.
+    /// It ignores a chapter that the video does not have.
+    AulaChapter {
+        /// The id of the chapter. With it, the player does not read the number.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional = nullable)]
+        chapter: Option<String>,
+        /// The number of the chapter. The first is 1, and the title card is 0.
+        #[serde(default, rename = "chapterNumber", skip_serializing_if = "Option::is_none")]
+        #[ts(optional = nullable)]
+        chapter_number: Option<u32>,
     },
     /// A person can write on the video: the player shows the write button. Without this message, it has none.
     AulaTakes {

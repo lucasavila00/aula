@@ -155,9 +155,38 @@ The dark background shows before the page loads. The page has the picture of the
 
 The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A link id that opens nothing gives `404`: a sign-in does not work in a frame of another site.
 
+### The chapter of the player
+
+The page of another site can choose the chapter of the video: when the player loads, and later with no reload. This API is stable: after v1, its names and their meaning do not change.
+
+| Name | Value | The chapter |
+| --- | --- | --- |
+| `chapter` | The id of a chapter, for example `loans` | The chapter with this id. It stays correct when a new version of the video adds, removes or moves other chapters. |
+| `chapterNumber` | A whole number, for example `3` | The chapter with this number. The first chapter is 1, and the title card is 0. |
+
+| When | How | What occurs |
+| --- | --- | --- |
+| The player loads | The query of the URL: `<org>/embed/<link id>?chapter=loans` or `?chapterNumber=3` | The video starts at the chapter, paused. The first screen is the picture of the video. |
+| The player is on the page | A message to the window of the frame, after the `load` event of the `<iframe>` | The video moves to the start of the chapter. It does not start and does not stop. |
+
+The message is a JavaScript object, and its target origin is `*`: the origin of the embed page is opaque.
+
+```js
+frame.contentWindow.postMessage({ type: "aula-chapter", chapter: "loans" }, "*");
+frame.contentWindow.postMessage({ type: "aula-chapter", chapterNumber: 3 }, "*");
+```
+
+- With `chapter` and `chapterNumber` together, the player reads only `chapter`.
+- A chapter that the video does not have changes nothing: at load, the video starts at its beginning. A number that is not whole, or that is text in a message, is such a chapter too.
+- The title card has no id. `chapterNumber` 0 is the title card.
+- A message before the `load` event can be lost. The last message wins, also over the query.
+- The player accepts the message only from the window that shows the frame. The message has no secret: it only moves the video.
+- The API has no paragraph and no time ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)): a time is different for each narrator.
+- Each video plays with the player of the aula that built it. A video of an aula older than this API ignores the query and the message. To use the API, publish a version that a newer aula built.
+
 ### The place in a link: `?at=`
 
-A link from one page of the app to a video, published or of a commit, can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)).
+A link from one page of the app to a video, published or of a commit, can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). A page of another site uses [the chapter of the player](#the-chapter-of-the-player).
 
 | Query | Where the video starts, paused |
 | --- | --- |
