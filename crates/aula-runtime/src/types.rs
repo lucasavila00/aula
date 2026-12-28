@@ -18,7 +18,7 @@ pub mod verdict;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_site::modules::is_code_file;
@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 use crate::host::Failure;
 use crate::imports::Place;
 use crate::load::{File, Reach, is_declaration};
-use crate::{TSCONFIG, project};
+use crate::{TSCONFIG, lock, project};
 use client::{Base, Open, Tsc};
 use reader::Reader;
 
@@ -141,7 +141,7 @@ impl Check {
     /// What each program of the `tsc` starts from. The first check of the project makes it.
     pub fn base(&mut self) -> Result<Arc<Base>, String> {
         let tsc = self.tsc();
-        let mut kept = tsc.base.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = lock(&tsc.base);
         if let Some(base) = &*kept {
             return Ok(Arc::clone(base));
         }

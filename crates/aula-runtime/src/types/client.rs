@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::reader::Reader;
+use crate::lock;
 
 /// What `tsc` asks the client for. It writes and removes no file.
 const CALLBACKS: &str = "--callbacks=writeFile:error,removeFile:error,readFile,fileExists,directoryExists,getAccessibleEntries,realpath,stat";
@@ -25,7 +26,7 @@ pub struct Open(Mutex<HashMap<PathBuf, (Arc<Tsc>, Instant)>>);
 impl Open {
     /// The `tsc` of the project `folder`: the open one, or a new one of the program `tsc`.
     pub fn of(&self, folder: &Path, tsc: &Path) -> io::Result<Arc<Tsc>> {
-        let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut open = lock(&self.0);
         let one = match open.get(folder) {
             Some((one, _)) => Arc::clone(one),
             None => Arc::new(Tsc::start(tsc, folder)?),
@@ -37,13 +38,13 @@ impl Open {
     /// Ends `tsc`, which failed. The next run of its project starts a new one.
     pub fn end(&self, tsc: &Arc<Tsc>) {
         tsc.end();
-        let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut open = lock(&self.0);
         open.retain(|_, (one, _)| !Arc::ptr_eq(one, tsc));
     }
 
     /// Ends each `tsc` that no run used for `unused`.
     pub fn end_unused(&self, unused: Duration) {
-        let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut open = lock(&self.0);
         open.retain(|_, (one, used)| Arc::strong_count(one) > 1 || used.elapsed() < unused);
     }
 }
@@ -104,7 +105,7 @@ impl Tsc {
 
     /// Ends the process: a run that waits for an answer gets an error.
     fn end(&self) {
-        let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut child = lock(&self.child);
         let _ = child.kill();
         let _ = child.wait();
     }

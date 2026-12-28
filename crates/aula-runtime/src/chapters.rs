@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use aula_diagnostic::{Diagnostic, Severity};
+use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{
     ChapterDrawing, ChapterRead, ChaptersToCheck, CheckedChapters, CheckedPasses,
 };
@@ -155,10 +155,6 @@ impl Steps {
     }
 }
 
-pub fn is_error(problem: &Diagnostic) -> bool {
-    matches!(problem.severity, Severity::Error)
-}
-
 /// What the check of a video gives.
 pub struct Checked {
     pub chapters: CheckedChapters,
@@ -222,7 +218,8 @@ pub async fn checked(
         let to = if text.is_none() { &mut unread } else { &mut passes };
         to.push(passes_of(chapter, text, diagnostics, &script));
     }
-    let of_texts = |one: &CheckedPasses| one.read.iter().chain(&one.rules).any(is_error);
+    let of_texts =
+        |one: &CheckedPasses| one.read.iter().chain(&one.rules).any(Diagnostic::is_error);
     let mut drawn = Vec::new();
     let mut timed = false;
     if !passes.iter().any(of_texts) {
@@ -240,8 +237,9 @@ pub async fn checked(
                 one.order = Some(order);
             }
             let title = script.texts.first().into_iter().flatten();
-            let of_video = script.lexicon.iter().chain(title).any(is_error);
-            let of_order = |one: &CheckedPasses| one.order.iter().flatten().any(is_error);
+            let of_video = script.lexicon.iter().chain(title).any(Diagnostic::is_error);
+            let of_order =
+                |one: &CheckedPasses| one.order.iter().flatten().any(Diagnostic::is_error);
             if failed || of_video || !unread.is_empty() || passes.iter().any(of_order) {
                 return Err(None);
             }

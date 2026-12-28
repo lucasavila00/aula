@@ -4,11 +4,11 @@ use std::collections::HashSet;
 
 use aula_contract::ItemKind;
 use aula_diagnostic::report::{self, Entry, finding_line, location_prefix};
-use aula_diagnostic::{Diagnostic, Location, Severity, plural};
+use aula_diagnostic::{Diagnostic, Location, plural};
 use aula_narration::unclear::UnclearKind;
 use aula_stage::numbers::duration_text;
 
-use crate::model::{findings, notes};
+use crate::model::{count, findings, notes};
 use crate::types::{
     ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
 };
@@ -90,11 +90,6 @@ fn note_text(note: &WordNote) -> String {
 /// The indent of a finding or a note under its item: the column of the text of the items.
 const UNDER: &str = "              ";
 
-/// The entry of a finding.
-pub(crate) fn finding_entry(finding: &Diagnostic) -> Entry {
-    Entry::from(finding)
-}
-
 /// The entry of a note.
 fn note_entry(note: &WordNote) -> Entry {
     let place = note.place.as_ref();
@@ -113,7 +108,7 @@ fn note_entry(note: &WordNote) -> Entry {
 /// The entries of a checked video: its findings, then its notes.
 fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
     let findings = findings(v);
-    let mut entries: Vec<Entry> = findings.iter().map(finding_entry).collect();
+    let mut entries: Vec<Entry> = findings.iter().map(Entry::from).collect();
     entries.extend(notes(v).into_iter().map(note_entry));
     entries
 }
@@ -130,9 +125,7 @@ pub(crate) fn check_report(
 ) -> Vec<String> {
     let mut seen_fixes = HashSet::new();
     let mut lines: Vec<String> = Vec::new();
-    let mut errors =
-        playlist.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
-    let mut warnings = playlist.len() as u32 - errors;
+    let (mut errors, mut warnings) = count(playlist);
     let (mut open_moves, mut notes_count) = (0u32, 0u32);
     let mut first_non_clean: Option<&str> = None;
     for v in videos {
@@ -148,7 +141,7 @@ pub(crate) fn check_report(
         lines.extend(report::lines(&video_entries(v), Some(&v.name), &mut seen_fixes));
         lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
     }
-    let entries: Vec<Entry> = playlist.iter().map(finding_entry).collect();
+    let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
     lines.extend(report::lines(&entries, None, &mut seen_fixes));
     let counts = counts(errors, warnings, open_moves, notes_count);
     lines.push(format!("{label}: {}, {counts}", plural(videos.len(), "video", "videos")));
@@ -192,7 +185,7 @@ fn under(
             Some(at) if Some(at.line) != item_line => location_prefix(at),
             _ => String::new(),
         };
-        let line = finding_line(None, &prefix, &finding_entry(d).text);
+        let line = finding_line(None, &prefix, &Entry::from(d).text);
         out.push(format!("{UNDER}{line}"));
         add_fix(&mut out, &prefix, d.hint.as_deref(), seen_fixes);
     }

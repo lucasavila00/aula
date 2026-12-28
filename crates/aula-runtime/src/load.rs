@@ -9,7 +9,6 @@ mod packages;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::extension;
@@ -51,10 +50,6 @@ pub struct Converted {
 pub fn module_error(message: String, path: &str, place: Option<Place>) -> Diagnostic {
     let place = place.map(|(line, col)| Location::new(path, line, col));
     Diagnostic::error(message).code(ERROR).at_opt(place)
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The error of the name or of the form of the import `one` of the module `importer`.

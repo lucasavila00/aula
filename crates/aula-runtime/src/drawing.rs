@@ -3,16 +3,18 @@
 
 use std::path::Path;
 
+use aula_check::steps::ThumbnailDrawn;
 use aula_command::Command;
 use aula_diagnostic::{Diagnostic, report};
 use aula_site::paths::resolve;
 use serde::Serialize;
 
+use crate::checking::problems;
 use crate::draw::Scene;
-use crate::host::{Failure, from_json, object, write_whole};
+use crate::host::{Failure, object, write_whole};
+use crate::isolates::{Stepped, stepped};
 use crate::project;
 use crate::run::{State, call, load, string};
-use crate::web::contents;
 
 /// What the program gets with the open project: the name of the module of the code, and its text.
 #[derive(Serialize)]
@@ -29,11 +31,6 @@ struct Code<'a> {
 
 /// A picture, or why there is none.
 type Drawn = Result<Vec<u8>, Vec<Diagnostic>>;
-
-/// The problem of an effect that failed.
-fn failed(failure: Failure) -> Vec<Diagnostic> {
-    vec![Diagnostic::error(failure.message).code("thrown")]
-}
 
 fn wrong_argument(message: &str, hint: &str) -> Vec<Diagnostic> {
     vec![Diagnostic::error(message).code("wrong-argument").hint(hint)]
@@ -55,7 +52,7 @@ pub fn run(
         return Err(String::new());
     }
     let written =
-        drawn.and_then(|png| write_whole(&*state.files, Path::new(&out), &png).map_err(failed));
+        drawn.and_then(|png| write_whole(&*state.files, Path::new(&out), &png).map_err(problems));
     let (code, text, message) = match written {
         Ok(()) => (0, format!("{out}\n"), false),
         Err(problems) => (1, report::text(&problems), true),
@@ -79,7 +76,7 @@ fn draw(
     let text = State::of(scope).waits(|host| host.stdin());
     let text = match text {
         Ok(text) => text,
-        Err(error) => return Ok(Err(failed(Failure::of_file(&error, "read stdin")))),
+        Err(error) => return Ok(Err(problems(Failure::of_file(&error, "read stdin")))),
     };
     if text.trim().is_empty() {
         return Ok(Err(wrong_argument(
@@ -91,7 +88,7 @@ fn draw(
     let project = match project::open(scope, folder, command, Some(text.clone())) {
         Ok(Ok(project)) => project,
         Ok(Err(problems)) => return Ok(Err(problems)),
-        Err(failure) => return Ok(Err(failed(failure))),
+        Err(failure) => return Ok(Err(problems(failure))),
     };
     let path = project.start.last().ok_or("the project has the code")?.as_str();
     let input = Input { project: &project.run, code: Code { path, text: &text } };
@@ -100,31 +97,9 @@ fn draw(
     let input = v8::json::parse(scope, input).ok_or("the input is JSON")?;
     let host = object(scope).into();
     let made = call(scope, exports, "drawing", &[input, host])?;
-    let scene = scene_of(scope, made).ok_or("drawing gives a scene or its problems")?;
-    Ok(scene.and_then(|scene| scene.first_frame().map_err(failed)))
-}
-
-/// The `Either` of the diagnostics and a `SceneFile` (`aula-engine`).
-fn scene_of(
-    scope: &mut v8::PinScope<'_, '_>,
-    made: v8::Local<'_, v8::Value>,
-) -> Option<Result<Scene, Vec<Diagnostic>>> {
-    let made = made.to_object(scope)?;
-    let left = made.get(scope, string(scope, "left").into())?;
-    if !left.is_undefined() {
-        return from_json(scope, left, "drawing").map(Err);
-    }
-    let scene = made.get(scope, string(scope, "right").into())?.to_object(scope)?;
-    let bytes = scene.get(scope, string(scope, "bytes").into())?;
-    let all = scene.get(scope, string(scope, "pictures").into())?;
-    let all = v8::Local::<v8::Array>::try_from(all).ok()?;
-    let pictures: Option<Vec<_>> = (0..all.length())
-        .map(|i| {
-            let picture = all.get_index(scope, i)?.to_object(scope)?;
-            let name = picture.get(scope, string(scope, "name").into())?;
-            let bytes = picture.get(scope, string(scope, "bytes").into())?;
-            Some((name.to_rust_string_lossy(scope), contents(bytes)?))
-        })
-        .collect();
-    Some(Ok(Scene { bytes: contents(bytes)?, pictures: pictures? }))
+    let Stepped { value, bytes, .. } = stepped(scope, made)?;
+    let ThumbnailDrawn { diagnostics, pictures } =
+        serde_json::from_slice(&value).map_err(|error| error.to_string())?;
+    let scene = Scene::of(bytes, pictures).ok_or(diagnostics);
+    Ok(scene.and_then(|scene| scene.first_frame().map_err(problems)))
 }

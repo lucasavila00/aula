@@ -2,11 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use aula_diagnostic::{Diagnostic, Severity, report};
+use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::CheckedChapters;
 
 use crate::model::{order_check, video_findings, word_notes};
-use crate::text::{count_line, finding_entry};
+use crate::text::count_line;
 use crate::types::{ChapterFindings, CheckEnd};
 
 /// The lines at the end of `aula preview` of the video `name`: the errors and the count line when a
@@ -46,8 +46,8 @@ pub fn preview_end(
     let stopped = found.errors > 0;
     let count = count_line(name, found.errors, found.warnings, found.open_moves, notes);
     let mut out = if stopped {
-        let errors = found.findings.iter().filter(|d| matches!(d.severity, Severity::Error));
-        let errors: Vec<_> = errors.map(finding_entry).collect();
+        let errors = found.findings.iter().filter(|d| d.is_error());
+        let errors: Vec<_> = errors.map(report::Entry::from).collect();
         report::lines(&errors, Some(name), &mut HashSet::new())
     } else {
         written

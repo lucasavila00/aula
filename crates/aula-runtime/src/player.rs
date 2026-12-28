@@ -1,18 +1,17 @@
 //! The player of a release: the web files that show a video. `aula build` puts them in a static site, and `aula player` in a
 //! folder of their own, for a server.
 
-use std::io;
 use std::path::Path;
 
 use aula_contract::{PLAYER_FOLDER, PLAYER_LIST, PlayerList};
 use aula_diagnostic::{Diagnostic, plural};
 use serde::Deserialize;
 
+use crate::Files;
 use crate::chapters::Failed;
 use crate::checking::problems;
 use crate::draw::{make_folder, write};
-use crate::host::{Failure, files_of, look, read};
-use crate::{Files, Kind};
+use crate::host::{Failure, files_of, is_there, read};
 
 /// The file of the player with the names of some of its files. Its build writes it next to its page.
 const NAMES: &str = ".player.json";
@@ -35,7 +34,7 @@ pub struct Player<'a> {
 
 impl<'a> Player<'a> {
     pub fn open(files: &'a dyn Files, page: &'a Path) -> Result<Self, Failed> {
-        if look(files, &page.join("index.html"), true).ok().flatten().is_none() {
+        if !is_there(files, &page.join("index.html")) {
             return Err(Diagnostic::error("the site page is not built")
                 .hint("run `pnpm --filter @beff/aula-player build`")
                 .into());
@@ -70,6 +69,24 @@ pub fn write_in(files: &dyn Files, folder: &Path, path: &str, bytes: &[u8]) -> R
     write(files, &path, bytes).map(|_| ())
 }
 
+/// The error of a folder that a command cannot write its files in.
+fn refused(failure: Failure) -> Diagnostic {
+    let error = Diagnostic::error(failure.message).code("wrong-argument");
+    error.hint("give a new or an empty folder that you can write to")
+}
+
+/// Makes the folder `out` for the files of a command: a new one, or one that is there and empty.
+pub fn empty_folder(files: &dyn Files, out: &Path) -> Result<(), Diagnostic> {
+    make_folder(files, out).map_err(refused)?;
+    let name = out.display();
+    let inside = files.list(out);
+    let inside = inside.map_err(|error| refused(Failure::of_file(&error, &format!("read {name}"))));
+    if inside?.is_empty() {
+        return Ok(());
+    }
+    Err(refused(format!("the folder {name} is not empty").into()))
+}
+
 /// `aula player <out>`: writes the player that is built in the folder `page` into `out`, a new or an empty folder. A page
 /// of a server plays files, so the files that make speech are not in it. It gives the line to print.
 ///
@@ -81,32 +98,14 @@ pub fn write_player(files: &dyn Files, page: &Path, out: &Path) -> Result<String
 }
 
 fn write_files(files: &dyn Files, page: &Path, out: &Path) -> Result<String, Failed> {
-    let name = out.display();
-    let refused = |message: String, hint: &str| {
-        Failed::from(Diagnostic::error(message).code("wrong-argument").hint(hint))
-    };
-    let unwritten = |failure: Failure| {
-        refused(failure.message, "give a new or an empty folder that you can write to")
-    };
-    let unread = |error: io::Error| unwritten(Failure::of_file(&error, &format!("read {name}")));
-    match look(files, out, true).map_err(unread)? {
-        None => {}
-        Some((Kind::Folder, _)) if files.list(out).map_err(unread)?.is_empty() => {}
-        Some((Kind::Folder, _)) => {
-            let message = format!("the folder {name} is not empty");
-            return Err(refused(message, "give a new or an empty folder"));
-        }
-        Some(_) => {
-            return Err(refused(format!("{name} is a file"), "give a new or an empty folder"));
-        }
-    }
+    empty_folder(files, out)?;
     let player = Player::open(files, page)?;
     let mut size = 0;
     let mut list = Vec::new();
     for path in player.paths(false)? {
         let bytes = player.read(&path)?;
         let path = path.strip_prefix(PLAYER_FOLDER).unwrap_or(&path);
-        write_in(files, out, path, &bytes).map_err(unwritten)?;
+        write_in(files, out, path, &bytes).map_err(refused)?;
         size += bytes.len();
         list.push(path.to_owned());
     }
@@ -114,6 +113,6 @@ fn write_files(files: &dyn Files, page: &Path, out: &Path) -> Result<String, Fai
     let Names { full, lite, .. } = player.names;
     let list = serde_json::to_vec(&PlayerList { full, lite, files: list })
         .map_err(|error| Failed::Isolate(error.to_string()))?;
-    write_in(files, out, PLAYER_LIST, &list).map_err(unwritten)?;
+    write_in(files, out, PLAYER_LIST, &list).map_err(refused)?;
     Ok(format!("the player: {count}, {} kB", size.div_ceil(1024)))
 }

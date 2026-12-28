@@ -8,11 +8,13 @@ import {
   type ChapterRead,
   type ChapterStep,
   type Diagnostic,
+  type Either,
   fault,
   type Host,
   type PreviewDrawn,
   type SceneDrawn,
   type SceneFile,
+  type ThumbnailDrawn,
 } from "aula-engine";
 
 /** What a step on a chapter gives, and its files. */
@@ -23,10 +25,23 @@ export interface ChapterMade {
 }
 
 /** The bytes of `scene`, then those of each of its pictures, and their names. */
-export const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]; bytes: Uint8Array[] } => ({
+const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]; bytes: Uint8Array[] } => ({
   pictures: pictures.map(({ name }) => name),
   bytes: [bytes, ...pictures.map((picture) => picture.bytes)],
 });
+
+/** What the drawing of a thumbnail gives, and its files as those of `sceneBytes`. */
+export interface ThumbnailMade {
+  value: ThumbnailDrawn;
+  bytes?: Uint8Array[] | null | undefined;
+}
+
+/** The answer for `scene`, the drawing of a thumbnail. */
+export function drawnThumbnail(scene: Either<Diagnostic[], SceneFile>): ThumbnailMade {
+  if (scene._tag === "Left") return { value: { diagnostics: scene.left, pictures: [] } };
+  const { pictures, bytes } = sceneBytes(scene.right);
+  return { value: { diagnostics: [], pictures }, bytes };
+}
 
 /** Draws `chapter` of `project` on its narration. */
 function drawn(project: ResolvedVideo, chapter: number, { narration, keeps }: ChapterDrawing, host: Host): ChapterMade {

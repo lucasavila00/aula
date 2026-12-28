@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use tokio::time::sleep;
 
+use crate::cleaning::present;
 use crate::{Disk, Error};
 
 /// The time between two looks at a lock that another one has.
@@ -154,11 +155,7 @@ fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> Error {
 }
 
 fn read(files: &dyn LockFiles, path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    match files.read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(failed("read", path)(error)),
-    }
+    present(files.read(path)).map_err(failed("read", path))
 }
 
 /// The result at `path`, or its lock. It does not wait.

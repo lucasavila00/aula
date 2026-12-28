@@ -332,16 +332,16 @@ test("aula player writes only in a new or an empty folder", { tags: ["program"],
   };
   expect(await run("full")).toMatchInlineSnapshot(`
     "error[wrong-argument]: the folder <temp>/full is not empty
-    fix: give a new or an empty folder
+    fix: give a new or an empty folder that you can write to
     "
   `);
   expect(await run("full/file")).toMatchInlineSnapshot(`
-    "error[wrong-argument]: <temp>/full/file is a file
-    fix: give a new or an empty folder
+    "error[wrong-argument]: cannot make the folder <temp>/full/file: File exists (os error 17)
+    fix: give a new or an empty folder that you can write to
     "
   `);
   expect(await run("locked/player")).toMatchInlineSnapshot(`
-    "error[wrong-argument]: cannot make the folder <temp>/locked/player/assets: Permission denied (os error 13)
+    "error[wrong-argument]: cannot make the folder <temp>/locked/player: Permission denied (os error 13)
     fix: give a new or an empty folder that you can write to
     "
   `);

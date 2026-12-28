@@ -6,6 +6,8 @@ use std::ffi::c_void;
 use std::sync::{Condvar, Mutex, MutexGuard, Once, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::lock;
+
 /// Work for the thread of an isolate.
 pub enum Arrival {
     /// A task of V8.
@@ -34,7 +36,7 @@ pub fn start() {
 }
 
 fn arrivals() -> MutexGuard<'static, Option<HashMap<usize, Vec<(Instant, Arrival)>>>> {
-    ARRIVALS.lock().unwrap_or_else(PoisonError::into_inner)
+    lock(&ARRIVALS)
 }
 
 /// The work of `isolate` that can run now. With none, it waits for some until `until`, or with no end.

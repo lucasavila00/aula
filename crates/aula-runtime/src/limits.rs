@@ -5,13 +5,13 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::speech_server::Turns;
 use crate::types::verdict::Verdict;
-use crate::{Program, RunError, RunStop, platform};
+use crate::{Program, RunError, RunStop, lock, platform};
 
 /// The time between two looks at an isolate.
 pub const LOOK: Duration = Duration::from_millis(10);
@@ -114,7 +114,7 @@ struct Used {
 
 impl StepClock {
     fn used(&self) -> MutexGuard<'_, Option<Used>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.0)
     }
 
     /// A step starts.

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use aula_contract::{
     MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
@@ -41,7 +41,7 @@ use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::outside::First;
 use crate::project::Project;
 use crate::run::State;
-use crate::{Files, Host};
+use crate::{Files, Host, lock};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
 pub const SENTENCE_MEMORY: u64 = 56 << 20;
@@ -90,10 +90,6 @@ impl<M: Model> Pool<M> {
         lock(&self.free).push(model);
         made
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Does `call` with the model `key` of `models`, which `load` reads the first time. The other calls wait for it. After an

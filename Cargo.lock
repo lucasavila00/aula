@@ -214,6 +214,7 @@ dependencies = [
 name = "aula-caption"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
  "aula-mobject",
  "aula-scene",
  "aula-voice-g2p",

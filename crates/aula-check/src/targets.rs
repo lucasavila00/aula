@@ -77,18 +77,26 @@ pub fn run_targets(count: u32, given: &[String]) -> Result<RunPlan, Diagnostic> 
     plan_of(count, given.iter())
 }
 
+/// The numbers of `all`, each one time, at its first place.
+pub(crate) fn unique(all: impl Iterator<Item = u32>) -> Vec<u32> {
+    let mut out = Vec::new();
+    for one in all {
+        if !out.contains(&one) {
+            out.push(one);
+        }
+    }
+    out
+}
+
 /// The plan of the targets `given`.
 fn plan_of<'a>(count: u32, given: impl Iterator<Item = &'a String>) -> Result<RunPlan, Diagnostic> {
     let mut targets = vec![];
-    let mut chapters: Vec<u32> = vec![];
     for target in given {
         let (chapter, line) = split_line(target);
         let chapter = chapter_index(count, chapter)?;
         targets.push(RunTarget { chapter, line });
-        if !chapters.contains(&chapter) {
-            chapters.push(chapter);
-        }
     }
+    let chapters = unique(targets.iter().map(|one| one.chapter));
     Ok(RunPlan { targets, chapters: Some(chapters) })
 }
 

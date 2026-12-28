@@ -23,6 +23,7 @@ use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
 use crate::host::Failure;
+use crate::player::empty_folder;
 use crate::run::{Printed, State};
 use crate::speech_server::BROKEN;
 
@@ -41,18 +42,9 @@ impl Out {
     /// The folder `path` for the project in the folder `project`: a new or an empty one.
     pub(super) fn new(state: &State, path: &str, project: &str) -> Result<Self, Diagnostic> {
         site_out(project, path)?;
-        let refused = |message| {
-            Diagnostic::error(message)
-                .code("wrong-argument")
-                .hint("give a new or an empty folder, outside the project")
-        };
         let files = Arc::clone(&state.hosted.files);
-        make_folder(&*files, Path::new(path)).map_err(|failure| refused(failure.message))?;
-        match files.list(Path::new(path)) {
-            Ok(inside) if inside.is_empty() => Ok(Self { files, path: path.into() }),
-            Ok(_) => Err(refused(format!("the folder {path} is not empty"))),
-            Err(error) => Err(refused(format!("cannot read the folder {path}: {error}"))),
-        }
+        empty_folder(&*files, Path::new(path))?;
+        Ok(Self { files, path: path.into() })
     }
 
     /// Writes the last file of the command: its result.

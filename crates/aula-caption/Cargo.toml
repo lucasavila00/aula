@@ -8,10 +8,10 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-contract.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
 aula-voice-g2p.workspace = true
-
 
 [lints]
 workspace = true

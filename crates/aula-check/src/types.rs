@@ -73,8 +73,6 @@ pub struct CheckOptions {
     pub name: String,
     /// Its title.
     pub title: String,
-    /// The voice that the model names.
-    pub voice: String,
     /// The findings of the video: its fonts, lexicon, title and lazy parts.
     pub findings: Vec<Diagnostic>,
     /// What the passes of the title card gave. They are findings of the video too.
@@ -104,8 +102,6 @@ pub struct CheckedVideo {
     pub name: String,
     /// Its title.
     pub title: String,
-    /// The voice.
-    pub voice: String,
     /// The number of errors.
     pub errors: u32,
     /// The number of warnings.

@@ -30,10 +30,11 @@ const SOON: Duration = Duration::from_secs(5);
 /// The code on stdin is a comment with the name of the function that runs. `SCENE` is a scene file.
 const COMMANDS: &str = "
     const { setTimeout } = globalThis;
-    const no = { left: [{ severity: 'error', message: 'no picture', stack: [], related: [] }] };
+    const error = { severity: 'error', message: 'no picture', stack: [], related: [] };
+    const no = { value: { diagnostics: [error], pictures: [] } };
     const commands = {
         prints: () => { console.log('out'); return no; },
-        draws: () => ({ right: { bytes: new Uint8Array(SCENE), pictures: [] } }),
+        draws: () => ({ value: { diagnostics: [], pictures: [] }, bytes: [new Uint8Array(SCENE)] }),
         throws: () => { throw new Error('no'); },
         endless: () => { console.log('started'); for (;;); },
         waits: async () => { console.log('started'); await new Promise((done) => setTimeout(done, 3.6e6)); },

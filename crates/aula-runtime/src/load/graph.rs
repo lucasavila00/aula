@@ -21,12 +21,12 @@ use sha2::{Digest as _, Sha256};
 use super::once::Once;
 use super::packages::{Package, Packages};
 use super::{
-    Converted, common_js, convert, dynamic, error_of, is_declaration, lock, module_error,
-    only_types, placed,
+    Converted, common_js, convert, dynamic, error_of, is_declaration, module_error, only_types,
+    placed,
 };
 use crate::host::Failure;
 use crate::imports::{How, Place, Written};
-use crate::{Files, Kind};
+use crate::{Files, Kind, lock};
 
 /// The real path of a file, from the folder of `aula.json`. Only [`Graph`] makes one.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
