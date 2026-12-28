@@ -24,6 +24,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   inertia: {
     href: (link) => cloudApp.href(link),
     visit: () => {},
+    replace: () => {},
     post: async () => {},
   },
   http: () => Promise.reject(new Error("The Storybook has no server.")),

@@ -327,6 +327,7 @@ const row: Row = {
   name: PROJECT_NAME,
   archived: null,
   openDrafts: OPEN_DRAFTS,
+  openIssues: openIssues.items.length,
   playlists: playlistsOf(ADDRESS, EXPLAINERS),
 };
 const projects: readonly Row[] = [
@@ -337,6 +338,7 @@ const projects: readonly Row[] = [
     name: "Team onboarding",
     archived: null,
     openDrafts: 0,
+    openIssues: 0,
     playlists: playlistsOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
@@ -346,6 +348,7 @@ const projects: readonly Row[] = [
     name: "Product launch",
     archived: null,
     openDrafts: 2,
+    openIssues: 0,
     playlists: [],
   },
 ];

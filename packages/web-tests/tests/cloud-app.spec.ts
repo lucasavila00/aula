@@ -85,6 +85,7 @@ const {
   settingsPrivate,
   versionTypicalWriter,
   videosCodeModeOff,
+  videosManyProjects,
   videoOfClosedDraft,
   videoOfOpenDraft,
   videoOfPublishedDraft,
@@ -105,6 +106,7 @@ const {
   projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
   videosCodeModeOff: VideosProps;
+  videosManyProjects: VideosProps;
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoOfPublishedDraft: VideoProps;
@@ -594,6 +596,96 @@ test("with one way to connect an agent, the steps have no tab", async ({ page })
   await expect(steps.getByRole("link", { name: /^Open your connectors/ })).toBeVisible();
   await expect(steps).toContainText("2. Ask your agent");
   await expect(page.getByRole("tab", { name: "Claude" })).toHaveCount(0);
+});
+
+test("the home page has two playlists of a project, and the numbers of its open drafts and open issues", async ({
+  page,
+}) => {
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+      "/acme/projects/finance": { component: "Project", props: () => projectCodeModeOff },
+      "/acme/projects/finance/drafts": { component: "Branches", props: () => branchesCodeModeOff },
+      "/acme/projects/finance/issues": { component: "Issues", props: () => plain(projectIssues) },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  await page.goto(at("/acme"));
+  const section = (name: string) => page.getByRole("listitem", { name: `Project ${name}`, exact: true });
+  const finance = section("Finance course");
+  await expect(finance.getByRole("heading", { level: 3 })).toHaveText(["Money and banks", "Bonds"]);
+  // A project with two playlists has no button, and no project has the number of its playlists and videos.
+  await expect(section("Security").getByRole("heading", { level: 3 })).toHaveText(["Accounts", "Mail"]);
+  await expect(page.getByRole("link", { name: /^Show all/ })).toHaveCount(1);
+  await expect(page.getByRole("main")).not.toContainText(/playlists? ·/);
+  await expect(section("Team onboarding").getByRole("link", { name: "0 open issues", exact: true })).toBeVisible();
+  for (const [name, path] of [
+    ["Show all 5 playlists", "/acme/projects/finance"],
+    ["1 open draft", "/acme/projects/finance/drafts"],
+    ["4 open issues", "/acme/projects/finance/issues"],
+  ] as const) {
+    await finance.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(at(path));
+    await page.goBack();
+  }
+});
+
+test("the search of the home page filters while a person types, and Back from a video shows the same search", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+      [VIDEO_PAGE]: { component: "Video", props: () => plain(videoTypical) },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  await page.goto(at("/acme"));
+  const projects = page.getByRole("listitem", { name: /^Project / });
+  const playlists = page.getByRole("heading", { level: 3 });
+  const steps = await page.evaluate(() => history.length);
+  // With the keyboard only.
+  const field = page.getByRole("searchbox", { name: "Search projects and videos" });
+  await page.getByRole("tab", { name: "Narration URLs" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("crisis finence");
+  await expect(projects).toHaveCount(1);
+  await expect(playlists).toHaveText(["Risk"]);
+  const video = projects.getByRole("link", { name: /Bonds in a Crisis/ });
+  await expect(video).toContainText("2. Bonds in a Crisis");
+  await expect(projects.locator("mark")).toHaveText(["Finance", "Crisis"]);
+  await expect(page).toHaveURL(at("/acme?q=crisis+finence"));
+  // No request, and no new step in the history.
+  expect(app.visits).toEqual([]);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+
+  await video.press("Enter");
+  await expect(page).toHaveURL(at(VIDEO_PAGE));
+  await page.goBack();
+  await expect(field).toHaveValue("crisis finence");
+  await expect(playlists).toHaveText(["Risk"]);
+  await page.reload();
+  await expect(field).toHaveValue("crisis finence");
+
+  // The button in the field clears, and so does the one of the page with no match.
+  await field.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(page).toHaveURL(at("/acme"));
+  await expect(projects).toHaveCount(videosManyProjects.projects.length);
+  await field.fill("insurance");
+  await expect(page.getByRole("status")).toContainText("No project or video matches “insurance”");
+  await expect(projects).toHaveCount(0);
+  await page.getByRole("status").getByRole("button", { name: "Clear the search" }).click();
+  await expect(field).toBeFocused();
+  await expect(projects).toHaveCount(videosManyProjects.projects.length);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
