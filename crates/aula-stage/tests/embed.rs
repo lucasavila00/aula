@@ -1,48 +1,18 @@
 //! The `embed` row: a prepared clip between two `say` rows. The narration is silent for the clip
 //! and `EMBED_TAIL` frames, as a wait of the narration; the picture holds the same frames.
 
+#[macro_use]
+mod support;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use aula_mobject::Mob;
 use aula_mobject::color::BLACK;
-use aula_stage::narration::{Cue, Sentence, Word};
+use aula_stage::narration::Sentence;
 use aula_stage::text::EMBED_TAIL;
-use aula_stage::{Chapter, Diagnostic, EmbedKind, FrameSink, Header, Narration, Options, Severity};
-
-macro_rules! here {
-    () => {
-        aula_stage::Location::new(file!(), line!(), column!())
-    };
-}
-
-/// The narration of chapter 1 at 24 kHz: a heading cue, and a paragraph cue of two says. The
-/// words of the second say start at sample 142000 (frame 89).
-fn narration() -> Narration {
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
-        sentences: vec![],
-        text: text.into(),
-        spoken: None,
-        start_frame,
-        speech_start_frame,
-        end_frame,
-        words,
-    };
-    let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_stage::words("A line ends there. It then restarts.")
-        .into_iter()
-        .zip(starts)
-        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
-        .collect();
-    Narration {
-        sample_rate: 24000.0,
-        end_frame: 240000,
-        cues: vec![
-            cue("A heading.", 0, 2000, 42000, vec![]),
-            cue("A line ends there. It then restarts.", 48000, 52000, 232000, words),
-        ],
-    }
-}
+use aula_stage::{Chapter, Diagnostic, EmbedKind, FrameSink, Header, Options, Severity};
+use support::narration;
 
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {

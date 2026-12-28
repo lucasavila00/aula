@@ -2,60 +2,26 @@
 //! J-cut), but never before the end of the move before it or before the frame that the chapter
 //! reached (the card). Only the start moves.
 
+#[macro_use]
+mod support;
+
 use aula_mobject::color::BLACK;
-use aula_stage::narration::{Cue, Sentence, Word};
+use aula_stage::narration::Sentence;
 use aula_stage::{Chapter, Diagnostic, Header, Narration, Options};
-
-macro_rules! here {
-    () => {
-        aula_stage::Location::new(file!(), line!(), column!())
-    };
-}
-
-/// A heading cue (2 s) and one paragraph cue at 24 kHz, 10 s in all. At 60 frames a second,
-/// "A" (the first word) is frame 130 and "It" (the first word of the second say) is frame 355.
-fn narration() -> Narration {
-    with_margin(0)
-}
+use support::narration;
 
 /// [`narration`] where the samples of each sentence of the paragraph start `margin` samples
 /// before its first word: a voice keeps some of its audio before the first sound of a sentence.
 /// The sentences start at word 0 ("A") and word 4 ("It").
 fn with_margin(margin: i64) -> Narration {
-    let text = "A line ends there. It then restarts.";
-    let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_stage::words(text)
-        .into_iter()
-        .zip(starts)
-        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
-        .collect();
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words, sentences| Cue {
-        sentences,
-        text: text.into(),
-        spoken: None,
-        start_frame,
-        speech_start_frame,
-        end_frame,
-        words,
-    };
-    Narration {
-        sample_rate: 24000.0,
-        end_frame: 240000,
-        cues: vec![
-            cue("A heading.", 0, 2000, 42000, vec![], vec![]),
-            cue(
-                text,
-                48000,
-                52000 - margin,
-                232000,
-                words,
-                vec![
-                    Sentence { word: 0, start_frame: 52000 - margin },
-                    Sentence { word: 4, start_frame: 142000 - margin },
-                ],
-            ),
-        ],
-    }
+    let mut n = narration();
+    let paragraph = &mut n.cues[1];
+    paragraph.speech_start_frame -= margin;
+    paragraph.sentences = vec![
+        Sentence { word: 0, start_frame: 52000 - margin },
+        Sentence { word: 4, start_frame: 142000 - margin },
+    ];
+    n
 }
 
 /// What a drawing gives: the frame where each move started, and the waits of the narration
@@ -71,7 +37,7 @@ struct Drawn {
 /// for `card` seconds, then one paragraph of two says, with a move of timing `first` (one
 /// part: a wait) under the first say and a move of `25%` under the second.
 fn draw(lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
-    draw_on(&narration(), lead, card, first)
+    draw_on(&with_margin(0), lead, card, first)
 }
 
 /// [`draw`] on the narration `n`.

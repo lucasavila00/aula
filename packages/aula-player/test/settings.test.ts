@@ -1,6 +1,7 @@
 import type { NarrationLanguage } from "@beff/aula";
 import { expect, test } from "vitest";
 
+import { memory } from "./fixtures/settings.ts";
 import { MIX, spokenBy, VOICES } from "./fixtures/voices.ts";
 
 import {
@@ -24,24 +25,6 @@ import {
 /** Each narration language. */
 const LANGUAGES = ["en", "pt-BR", "es"] as const;
 
-/** A store in memory, as `localStorage`. */
-const memory = (entries: Record<string, string>): SettingStore & { entries: Map<string, string> } => {
-  const map = new Map(Object.entries(entries));
-  return {
-    entries: map,
-    getItem: (key) => {
-      const value = map.get(key);
-      return value == null ? null : value;
-    },
-    setItem: (key, value) => {
-      map.set(key, value);
-    },
-    removeItem: (key) => {
-      map.delete(key);
-    },
-  };
-};
-
 /** The setting `name` read on a project in `language` from a store with `text` at its key, and
  * whether the key stays. */
 const readIn = <T>(
@@ -49,7 +32,8 @@ const readIn = <T>(
   text: string,
   language: NarrationLanguage,
 ): { value: Choice<T>; kept: boolean } => {
-  const store = memory({ [setting.key]: text });
+  const store = memory();
+  store.entries.set(setting.key, text);
   const value = readSetting(store, setting, spokenBy(language));
   return { value, kept: store.entries.has(setting.key) };
 };
@@ -94,7 +78,7 @@ test("a kept voice that does not speak the language of the project is the video'
 });
 
 test("each setting has one key on every site of the origin, and a page of another language ignores the kept voice and keeps it (#2794)", () => {
-  const origin = memory({});
+  const origin = memory();
   const picked: Choices = {
     narrator: viewer("aula/george"),
     captions: viewer({ on: false, size: "large" }),
@@ -213,7 +197,7 @@ test("a mix value that does not parse here, or with a time under 0, is the video
 });
 
 test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
-  const store = memory({});
+  const store = memory();
   expect(readSettings(store, spokenBy("en"))).toEqual({
     narrator: VIDEO,
     captions: VIDEO,
@@ -306,7 +290,7 @@ test("the video's value comes from the theme of the video: its captions (with th
 
 test("an error of the storage goes up", () => {
   const store: SettingStore = {
-    ...memory({}),
+    ...memory(),
     setItem: () => {
       throw new DOMException("full", "QuotaExceededError");
     },

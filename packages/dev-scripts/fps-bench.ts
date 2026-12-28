@@ -12,9 +12,7 @@
 // is a fake (silence, at once), as in the web tests, so the load time is the page only.
 // It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps.json`.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 import { fakeVoice, quietVoice } from "../web-tests/fake-voice.ts";
+import { siteServer } from "../web-tests/site-server.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
@@ -31,38 +30,6 @@ const WINDOW = 6;
 const DISPLAY_MS = 1000 / 60;
 
 const since = (start: number): number => (performance.now() - start) / 1000;
-/** Serves the files of `folder` on a free port of 127.0.0.1 (`await using`
- * stops the server). */
-async function serve(folder: string): Promise<{ url: string } & AsyncDisposable> {
-  const types: Record<string, string> = {
-    ".html": "text/html",
-    ".js": "text/javascript",
-    ".css": "text/css",
-    ".json": "application/json",
-    ".wasm": "application/wasm",
-    ".svg": "image/svg+xml",
-  };
-  const server = http.createServer((request, response) => {
-    const name = decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname);
-    const file = path.join(folder, name.endsWith("/") ? `${name}index.html` : name);
-    if (!existsSync(file)) {
-      response.writeHead(404);
-      response.end();
-      return;
-    }
-    void fs.readFile(file).then((body) => {
-      response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
-      response.end(body);
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (address == null || typeof address === "string") throw new Error("the server has no port");
-  return {
-    url: `http://127.0.0.1:${String(address.port)}/`,
-    [Symbol.asyncDispose]: () => server[Symbol.asyncDispose](),
-  };
-}
 
 /** The page side: the times of the animation frames for `ms` milliseconds. */
 const FRAMES = (ms: number): string => `new Promise((resolve) => {
@@ -205,7 +172,7 @@ for (const [args, cwd] of [
   const run = spawnSync("pnpm", args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
   if (run.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed`);
 }
-await using server = await serve(site);
+await using server = await siteServer(site, () => false);
 const rows = [];
 for (const folder of folders) {
   const browsers: Browser[] = [];

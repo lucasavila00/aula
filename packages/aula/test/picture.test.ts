@@ -18,7 +18,7 @@ import {
   videoRun,
 } from "../src/index.ts";
 import { sceneOf } from "./scene.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -37,18 +37,6 @@ const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
 /** The limit of the size of a picture file (`FileUse::too_big` of crates/aula-media). */
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
-
-const theme: m.ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    noticeColor: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    noticeSize: 16,
-  },
-};
 
 /** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([

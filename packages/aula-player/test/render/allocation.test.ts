@@ -2,15 +2,15 @@
 // plays a chapter with the real sampler and the painter of the stage on plain fake canvases, and reads the bytes that
 // V8 gave to the program. A garbage collection does not change that number.
 
-import { readFileSync } from "node:fs";
 import v8 from "node:v8";
 
 import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
-import { estimateNarration, fileAsset, getSamplerMemoized, type Host, type SceneFile, stackFrames } from "aula-engine";
+import { estimateNarration, fileAsset, getSamplerMemoized, type SceneFile } from "aula-engine";
 import { expect, test } from "vitest";
 import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
+import { photoHost } from "../fixtures/photo.ts";
 import { fitOf } from "../../src/render/paint.ts";
 import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 
@@ -23,16 +23,6 @@ const MOST_WITH_EFFECTS = 20_000;
 const FRAMES = 400;
 
 const tested = await pageEngine();
-
-const PHOTO = new Uint8Array(
-  readFileSync(new URL("../../../../fixtures/image-scene/pictures/photo.png", import.meta.url)),
-);
-const photoHost: Host = {
-  frames: (made: Error) => stackFrames(tested, made),
-  name: (file) => file,
-  exists: () => true,
-  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
-};
 
 /** A scene where all moves at the same time: two pictures that change their size, and a square that changes to a
  * circle. With `effects`, the light and the focus are on the square. */

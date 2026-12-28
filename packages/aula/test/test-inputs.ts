@@ -31,6 +31,19 @@ export const EN: VideoInputs = {
   warningsAreErrors: false,
 };
 
+/** The theme of a video of a test: white and yellow on black. */
+export const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    noticeColor: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    noticeSize: 16,
+  },
+};
+
 /** What a test gives of a video: its own theme, and its chapters. The others are those of `EN`. */
 export interface TestVideo extends Partial<Omit<VideoInputs, "chapters">> {
   readonly theme?: ThemePart | null | undefined;
@@ -38,11 +51,11 @@ export interface TestVideo extends Partial<Omit<VideoInputs, "chapters">> {
 }
 
 /** `video`, with its chapters not loaded. */
-export const lazyVideo = ({ theme, chapters, ...video }: TestVideo): LazyVideo =>
+export const lazyVideo = ({ theme: own, chapters, ...video }: TestVideo): LazyVideo =>
   resolveVideo({
     ...EN,
     ...video,
-    themes: [...(video.themes ?? []), ...(theme == null ? [] : [theme])],
+    themes: [...(video.themes ?? []), ...(own == null ? [] : [own])],
     chapters: (chapters ?? []).map(partOf),
   });
 

@@ -21,7 +21,7 @@
 // painter draws the ones before it first, and then uses the scratch canvas again.
 // The export blends them the same way, in a layer of vello_cpu.
 
-import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
+import { type FrameCommands, OP, OP_WORDS, type SamplerModule, type SceneInfo } from "aula-engine";
 
 import { type Box, CANVAS, effectsOf, focus, lay, light, type SoftArea, softMask } from "./effects.ts";
 
@@ -101,17 +101,7 @@ export interface Scratch<P extends PathLike, I> {
  * size is the same. */
 export interface Tools<P extends PathLike, I> {
   newPath: () => P;
-  pick: (
-    width: number,
-    height: number,
-    ownWidth: number,
-    ownHeight: number,
-    a: number,
-    b: number,
-    c: number,
-    d: number,
-    levels: number,
-  ) => number;
+  pick: SamplerModule["pick"];
   canvas: (canvas: number, width: number, height: number) => Scratch<P, I>;
 }
 
@@ -549,6 +539,19 @@ function areasFrom<P extends PathLike, I>(
   return areas;
 }
 
+/** Sets the place of the path of the command at word `i` on the canvas at `fit`. */
+function setPlace<P extends PathLike, I>(context: ContextLike<P, I>, floats: Float32Array, i: number, fit: Fit): void {
+  const { scale, x, y } = fit;
+  context.setTransform(
+    scale * (floats[i + 3] ?? 0),
+    scale * (floats[i + 4] ?? 0),
+    scale * (floats[i + 5] ?? 0),
+    scale * (floats[i + 6] ?? 0),
+    scale * (floats[i + 7] ?? 0) + x,
+    scale * (floats[i + 8] ?? 0) + y,
+  );
+}
+
 /** Paints `frame` of `scene` on `context` at `fit`, with `tools`. An effect changes all that is on the canvas. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
@@ -559,7 +562,7 @@ export function paint<P extends PathLike, I>(
 ): void {
   const { words, floats } = frame;
   const end = frame.commands + frame.length;
-  const { scale, x: dx, y: dy } = fit;
+  const { scale } = fit;
   /** How many of `blends` are on the scratch canvas, and the next one to draw. */
   let blended = 0;
   let next = 0;
@@ -575,14 +578,7 @@ export function paint<P extends PathLike, I>(
     } else if (op === OP.FILL || op === OP.STROKE) {
       const id = words[i + 1] ?? 0;
       const at = words[i + 2] ?? 0;
-      context.setTransform(
-        scale * (floats[i + 3] ?? 0),
-        scale * (floats[i + 4] ?? 0),
-        scale * (floats[i + 5] ?? 0),
-        scale * (floats[i + 6] ?? 0),
-        scale * (floats[i + 7] ?? 0) + dx,
-        scale * (floats[i + 8] ?? 0) + dy,
-      );
+      setPlace(context, floats, i, fit);
       const path = id === 0 ? null : keptPath(frame, id, at, scene, tools);
       if (path == null) {
         context.beginPath();
@@ -646,14 +642,7 @@ export function paint<P extends PathLike, I>(
     } else if (op === OP.CLIP) {
       const at = words[i + 2] ?? 0;
       context.save();
-      context.setTransform(
-        scale * (floats[i + 3] ?? 0),
-        scale * (floats[i + 4] ?? 0),
-        scale * (floats[i + 5] ?? 0),
-        scale * (floats[i + 6] ?? 0),
-        scale * (floats[i + 7] ?? 0) + dx,
-        scale * (floats[i + 8] ?? 0) + dy,
-      );
+      setPlace(context, floats, i, fit);
       context.beginPath();
       outline(words, floats, (words[i + 1] === 0 ? frame.geometry : frame.scene) + at, context);
       context.clip("nonzero");

@@ -27,6 +27,12 @@ export const test = base.extend<object, { firstLoads: undefined }>({
   ],
 });
 
+/** The path of the site root on its host. */
+export const rootOf = (baseURL: string | undefined | null): string => {
+  if (baseURL == null) throw new Error("the project has no baseURL");
+  return new URL(baseURL).pathname;
+};
+
 /** Goes from the page of a video up to the page of its playlist. A click event: it reaches the link
  * under the splash too. */
 export async function openPlaylist(page: Page): Promise<void> {

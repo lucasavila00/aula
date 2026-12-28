@@ -1,19 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import { AulaChapter, m, paragraph, readChapter, renderChapter, renderScene, say, show, videoRun } from "@beff/aula";
-import {
-  FPS,
-  estimateNarration,
-  fileAsset,
-  type Host,
-  type SceneInfo,
-  stackFrames,
-  getSamplerMemoized,
-  type SceneFile,
-} from "aula-engine";
+import { FPS, estimateNarration, type SceneInfo, getSamplerMemoized, type SceneFile } from "aula-engine";
 import { slideTextScene } from "aula-project";
 import { expect, test } from "vitest";
 
+import { photoScenes } from "../fixtures/photo.ts";
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
 import { paintStills, type StillSurface } from "../../src/render/still.ts";
 import { resolvedVideo } from "@beff/aula/test";
@@ -101,115 +91,10 @@ function surface(): { made: StillSurface<Path, string, Blob>; painted: string[][
   return { made, painted, closed };
 }
 
-/** The photo of the image-scene example, as the one file of `photoHost`. */
-const PHOTO = new Uint8Array(
-  readFileSync(new URL("../../../../fixtures/image-scene/pictures/photo.png", import.meta.url)),
-);
-
-/** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
-const photoHost: Host = {
-  frames: (made: Error) => stackFrames(tested, made),
-  name: (file) => file,
-  exists: () => true,
-  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
-};
-
-/** A scene with the photo in it, and the same scene with the photo's bytes after its PNG
- * signature zeroed, so the sampler's PNG decoder faults (#1326: the same bad scene is in
- * render-task.test.ts). */
-async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile }> {
-  const chapter = AulaChapter({
-    id: "bank",
-    heading: say`A bank in two columns`,
-    metaphor: "two columns",
-    ambientMotion: "off",
-    timeline: () => [
-      paragraph({}, {}),
-      say`A photo appears.`,
-      show`a photo fades in``25%`((s) => {
-        s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
-      }),
-    ],
-  });
-  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
-  const read = readChapter(project, 1, { host: photoHost });
-  if (read.value == null) throw new Error("chapter 1 did not read");
-  const drawn = renderChapter(project, 1, {
-    host: photoHost,
-    narration: estimateNarration(tested, project, [read.value], 1),
-  });
-  const good = drawn.value?.scene;
-  if (good == null) throw new Error("chapter 1 did not draw");
-  const bad = structuredClone(good);
-  const picture = bad.pictures[0];
-  if (picture == null) throw new Error("the scene has no picture");
-  picture.bytes.fill(0, 8);
-  return { good, bad };
-}
-
 /** The CSS colour of a hex colour, as paint.ts writes it: `rgb(255 0 0)` for `#FF0000`. */
 function cssRgb(hex: string): string {
   return `rgb(${[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ")})`;
 }
-
-test("paintStills paints a scene at each time on its canvas, a time that comes two times one time, and a time past the end as the end (#1265)", async () => {
-  await using _opened = await videoRun(await pageEngine());
-  const run = renderScene((s) => {
-    s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
-  }, {});
-  const { made, painted, closed } = surface();
-  const blobs = await paintStills(await getSamplerMemoized(tested), run.scene, [0, 0, 9999], made);
-  expect(blobs).toHaveLength(3);
-  const [first, again, past] = blobs;
-  expect(first?.type).toBe("image/png");
-  expect((await first?.text())?.split("\n")[0]).toBe("clear rgb(0 0 0)");
-  // The same frame again: the same blob, painted one time.
-  expect(again).toBe(first);
-  expect(painted).toHaveLength(2);
-  // A frame past the end paints the last frame: the circle in full.
-  expect((await past?.text())?.split("\n").at(-1)).toMatch(/ 1\.00$/);
-  // No picture: no bitmap to free.
-  expect(closed).toEqual([]);
-});
-
-test("a still has no part of the card: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const chapter = AulaChapter({
-    id: "bank",
-    heading: say`A bank in two columns`,
-    metaphor: "two columns",
-    ambientMotion: "off",
-    timeline: () => [
-      paragraph({}, {}),
-      say`A red dot appears.`,
-      show`a red dot fades in``25%`((s) => {
-        s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
-      }),
-    ],
-  });
-  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
-  const read = readChapter(project, 1, {});
-  if (read.value == null) throw new Error("chapter 1 did not read");
-  const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(tested, project, [read.value], 1),
-  });
-  expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-  const scene = drawn.value?.scene;
-  if (scene == null) throw new Error("chapter 1 did not draw");
-  const { made } = surface();
-  const blobs = await paintStills(
-    await getSamplerMemoized(tested),
-    scene,
-    [(await infoOf(scene)).seconds - 1 / FPS],
-    made,
-  );
-  const text = await blobs[0]?.text();
-  // No title and no chapter number (in the accent).
-  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.heading)}`);
-  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.accent)}`);
-  // The picture of the paragraph paints: the red dot.
-  expect(text).toContain("fill rgb(255 0 0)");
-});
 
 /** The scene of a one-paragraph chapter with a red dot, of a video with a notice (`notice`) or without. */
 async function dotScene(notice: boolean): Promise<SceneFile> {
@@ -236,10 +121,49 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(tested, project, [read.value], 1),
   });
+  expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
   return scene;
 }
+
+test("paintStills paints a scene at each time on its canvas, a time that comes two times one time, and a time past the end as the end (#1265)", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const run = renderScene((s) => {
+    s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
+  }, {});
+  const { made, painted, closed } = surface();
+  const blobs = await paintStills(await getSamplerMemoized(tested), run.scene, [0, 0, 9999], made);
+  expect(blobs).toHaveLength(3);
+  const [first, again, past] = blobs;
+  expect(first?.type).toBe("image/png");
+  expect((await first?.text())?.split("\n")[0]).toBe("clear rgb(0 0 0)");
+  // The same frame again: the same blob, painted one time.
+  expect(again).toBe(first);
+  expect(painted).toHaveLength(2);
+  // A frame past the end paints the last frame: the circle in full.
+  expect((await past?.text())?.split("\n").at(-1)).toMatch(/ 1\.00$/);
+  // No picture: no bitmap to free.
+  expect(closed).toEqual([]);
+});
+
+test("a still has no part of the card: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const scene = await dotScene(false);
+  const { made } = surface();
+  const blobs = await paintStills(
+    await getSamplerMemoized(tested),
+    scene,
+    [(await infoOf(scene)).seconds - 1 / FPS],
+    made,
+  );
+  const text = await blobs[0]?.text();
+  // No title and no chapter number (in the accent).
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.heading)}`);
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.accent)}`);
+  // The picture of the paragraph paints: the red dot.
+  expect(text).toContain("fill rgb(255 0 0)");
+});
 
 test("a still of a video with a notice paints the notice, in its colour, with the picture of the paragraph (#1344)", async () => {
   await using _run = await videoRun(await pageEngine());
@@ -294,27 +218,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
 
 test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no card and no shadow (#1262, #1311)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const chapter = AulaChapter({
-    id: "bank",
-    heading: say`A bank in two columns`,
-    metaphor: "two columns",
-    ambientMotion: "off",
-    timeline: () => [
-      paragraph({}, {}),
-      say`A red dot appears.`,
-      show`a red dot fades in``25%`((s) => {
-        s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
-      }),
-    ],
-  });
-  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
-  const read = readChapter(project, 1, {});
-  if (read.value == null) throw new Error("chapter 1 did not read");
-  const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(tested, project, [read.value], 1),
-  });
-  const scene = drawn.value?.scene;
-  if (scene == null) throw new Error("chapter 1 did not draw");
+  const scene = await dotScene(false);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
   using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28, 0.1));

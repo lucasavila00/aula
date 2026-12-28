@@ -1,24 +1,14 @@
 // The render task (render-task.ts) in Node, with plain fake capabilities: when a chapter is prepared, and a slide whose
 // picture does not decode fails with the decode message (#1326), not with the picture missing.
 
-import { readFileSync } from "node:fs";
-
-import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
-import {
-  estimateNarration,
-  fileAsset,
-  type FileUrl,
-  type Host,
-  type SceneFile,
-  stackFrames,
-  memoryStorage,
-} from "aula-engine";
+import { videoRun } from "@beff/aula";
+import { type FileUrl, memoryStorage, type SceneFile } from "aula-engine";
 import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
-import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 import type { BitmapJob } from "../../src/render/bitmaps.ts";
 import type { ToRender } from "../../src/render/protocol.ts";
+import { photoScenes } from "../fixtures/photo.ts";
 import { unused } from "../fixtures/page-bag.ts";
 import { getScenesMemoized, slide, slideChapter, take } from "../../src/render/render-task.ts";
 
@@ -51,19 +41,6 @@ const taskCapabilities = {
   },
 };
 
-/** The photo of the image-scene example, as the one file of `photoHost` (as in still.test.ts). */
-const PHOTO = new Uint8Array(
-  readFileSync(new URL("../../../../fixtures/image-scene/pictures/photo.png", import.meta.url)),
-);
-
-/** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
-const photoHost: Host = {
-  frames: (made: Error) => stackFrames(tested, made),
-  name: (file) => file,
-  exists: () => true,
-  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
-};
-
 /** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
  * decoder faults when a task makes its texture. */
 let bad: SceneFile | undefined | null;
@@ -73,39 +50,7 @@ let plain: SceneFile;
 
 beforeAll(async () => {
   await using _run = await videoRun(await pageEngine());
-  const chapter = AulaChapter({
-    id: "bank",
-    heading: say`A bank in two columns`,
-    metaphor: "two columns",
-    ambientMotion: "off",
-    timeline: () => [
-      paragraph({}, {}),
-      say`A photo appears.`,
-      show`a photo fades in``25%`((s) => {
-        s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
-      }),
-    ],
-  });
-  const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
-  const read = readChapter(project, 1, { host: photoHost });
-  if (read.value == null) throw new Error("chapter 1 did not read");
-  const drawn = renderChapter(project, 1, {
-    host: photoHost,
-    narration: estimateNarration(tested, project, [read.value], 1),
-  });
-  const good = drawn.value?.scene;
-  if (good == null) throw new Error("chapter 1 did not draw");
-  photo = good;
-  const card = renderChapter(project, 0, {
-    host: photoHost,
-    narration: estimateNarration(tested, project, [read.value], 1),
-  });
-  if (card.value?.scene == null) throw new Error("the title card did not draw");
-  plain = card.value.scene;
-  bad = structuredClone(good);
-  const picture = bad.pictures[0];
-  if (picture == null) throw new Error("the scene has no picture");
-  picture.bytes.fill(0, 8);
+  ({ good: photo, bad, card: plain } = await photoScenes());
 });
 
 /** A fake offscreen canvas: a size, and a context of the two calls a frame with no chapter

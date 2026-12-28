@@ -253,7 +253,7 @@ export class SceneSampler implements Disposable {
    * `ambientSeconds`: `seconds` at 1×, `seconds / speed` in the player at a speed, so the ambient motion keeps its 1×
    * pace. A time after the end gives the end. */
   frame(seconds: number, ambientSeconds: number): FrameCommands {
-    return this.#sample(seconds, ambientSeconds);
+    return this.#drawn(this.#exports.frame(this.#handle, seconds, ambientSeconds));
   }
 
   /** A slide: like `frame` scaled into the
@@ -269,26 +269,15 @@ export class SceneSampler implements Disposable {
     textSeconds: number,
   ): FrameCommands {
     const e = this.#exports;
-    const f = this.#frame;
     const handle = text == null ? 0xffffffff : text.#handle;
-    f.length = e.slide(this.#handle, handle, textSeconds, seconds, ambientSeconds);
-    const buffer = e.memory.buffer;
-    if (f.words.buffer !== buffer) {
-      f.words = new Uint32Array(buffer);
-      f.floats = new Float32Array(buffer);
-    }
-    f.scene = e.words_ptr(this.#handle) >>> 2;
-    f.commands = e.commands_ptr(this.#handle) >>> 2;
-    f.geometry = e.geometry_ptr(this.#handle) >>> 2;
-    f.geometryLength = e.geometry_len(this.#handle);
-    return f;
+    return this.#drawn(e.slide(this.#handle, handle, textSeconds, seconds, ambientSeconds));
   }
 
-  /** The commands of the picture at `seconds`. */
-  #sample(seconds: number, ambientSeconds: number): FrameCommands {
+  /** The `length` words of commands that the sampler has drawn, in its memory. */
+  #drawn(length: number): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = e.frame(this.#handle, seconds, ambientSeconds);
+    f.length = length;
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
