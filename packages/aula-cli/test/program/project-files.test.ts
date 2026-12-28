@@ -49,8 +49,8 @@ export default AulaThumbnail(() => m.Image(photo));
     });
     const checked = said(await written.run(["check"]));
     expect(checked).toMatchInlineSnapshot(`
-      "theme.ts
-        1:21 error[import-outside]: "../two/index.ts" goes out of the folder of aula.json
+      "one/chapter.ts
+        1:19 error[import-outside]: "../../../five.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
       exit 1
       "

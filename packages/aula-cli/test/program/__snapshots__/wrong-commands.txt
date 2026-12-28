@@ -5,9 +5,9 @@ exit 1
 
 $ aula check --project no-files
 no-files/aula.json
-  1:26 error[bad-module]: theme: no-files/theme.ts does not exist
+  1:26 error[bad-module]: theme: "theme.ts" does not exist
        fix: create the module, or correct the path
-  1:227 error[bad-module]: playlists[0].videos[0].chapters[0]: no-files/chapter.ts does not exist
+  1:227 error[bad-module]: playlists[0].videos[0].chapters[0]: "chapter.ts" does not exist
 exit 1
 
 $ aula check --project extra
