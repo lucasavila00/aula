@@ -111,7 +111,7 @@ fn check(mut host: TestHost, folder: &Path, given: &[&str]) -> Result<i32, RunEr
     let modules = steps::modules(
         "export const serve = (declared, host) => {
             const { id, chapters } = declared.videos.find(({ id }) => id === 'v');
-            const list = () => right([{ id, narrator: 'aula/george' }]);
+            const list = () => right([{ _tag: 'Right', right: { id, narrator: 'aula/george' } }]);
             const task = async (_, chapter) => {
                 if (chapter > 0) await host.project.load(chapters[chapter - 1]);
                 return { value: 'it ran' };

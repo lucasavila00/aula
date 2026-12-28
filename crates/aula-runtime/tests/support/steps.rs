@@ -25,7 +25,7 @@ const STEPS: &str = r#"
     };
     const steps = (ids, task, first, chapters = 1) => {
         const own = {
-            list: () => right(ids.map((id) => ({ id, narrator: 'aula/george' }))),
+            list: () => right(ids.map((id) => ({ _tag: 'Right', right: { id, narrator: 'aula/george' } }))),
             load: ({ videos }) => right(videos.map(() => ({
                 _tag: 'Right',
                 right: { ...loaded, names: Array.from({ length: chapters + 1 }, (_, at) => `${at}`), ambientMotions: Array(chapters + 1).fill('off') },
