@@ -1,6 +1,9 @@
 //! The leaves of each frame of a scene, in frame units. The scene is not this
 //! record: its points are in pixels, y down, and a leaf that does not change is omitted.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use aula_mobject::Mob;
 
 use crate::FrameSink;
@@ -39,12 +42,10 @@ impl Leaf {
     }
 }
 
-/// One list of leaves for each frame, in family order.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Trace {
-    /// Frame 0 first.
-    pub frames: Vec<Vec<Leaf>>,
-}
+/// The frame sink of the leaves: one list for each frame, in family order, frame 0 first. A clone
+/// has the same frames, so the caller keeps one and gives one to the chapter.
+#[derive(Clone, Debug, Default)]
+pub struct Trace(pub Rc<RefCell<Vec<Vec<Leaf>>>>);
 
 impl FrameSink for Trace {
     fn frame(&mut self, mobjects: &[Mob], at: Option<f64>) {
@@ -60,6 +61,6 @@ impl FrameSink for Trace {
                 }
             }
         }
-        self.frames.push(leaves);
+        self.0.borrow_mut().push(leaves);
     }
 }

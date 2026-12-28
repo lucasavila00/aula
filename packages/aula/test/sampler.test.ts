@@ -64,9 +64,13 @@ function fills(frame: FrameCommands): Fill[] {
 
 test("an error in the scope of a sampler frees the sampler", async () => {
   await using _opened = await videoRun(await pageEngine());
-  const run = renderScene((s) => {
-    s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
-  }, {});
+  const run = renderScene(
+    (s) => {
+      s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
+    },
+    m.BLACK,
+    {},
+  );
   // A module of its own: the use after the free below stops the module.
   await using runStorage = memoryStorage();
   const module = await getSamplerMemoized({ ...tested, runStorage });
@@ -84,14 +88,22 @@ test("an error in the scope of a sampler frees the sampler", async () => {
 
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const picture = renderScene((s) => {
-    s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
-  }, {});
+  const picture = renderScene(
+    (s) => {
+      s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
+    },
+    m.BLACK,
+    {},
+  );
   // The text scene centres its text (as `slideTextScene` does); the sampler moves it into the band.
-  const text = renderScene((s) => {
-    s.add(m.Text("Hello", { color: m.WHITE }));
-    s.wait(0.1);
-  }, {});
+  const text = renderScene(
+    (s) => {
+      s.add(m.Text("Hello", { color: m.WHITE }));
+      s.wait(0.1);
+    },
+    m.BLACK,
+    {},
+  );
   const module = await getSamplerMemoized(await pageEngine());
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);

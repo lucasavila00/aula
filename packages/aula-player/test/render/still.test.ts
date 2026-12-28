@@ -129,9 +129,13 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
 
 test("paintStills paints a scene at each time on its canvas, a time that comes two times one time, and a time past the end as the end (#1265)", async () => {
   await using _opened = await videoRun(await pageEngine());
-  const run = renderScene((s) => {
-    s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
-  }, {});
+  const run = renderScene(
+    (s) => {
+      s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
+    },
+    m.BLACK,
+    {},
+  );
   const { made, painted, closed } = surface();
   const blobs = await paintStills(await getSamplerMemoized(tested), run.scene, [0, 0, 9999], made);
   expect(blobs).toHaveLength(3);

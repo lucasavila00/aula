@@ -611,16 +611,15 @@ impl Chapter {
     }
 
     /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 60 frames a
-    /// second. There is no narration, no card. The background is
-    /// black. [`Chapter::finish`] does not pad and does not require a paragraph.
-    pub fn scene(sink: Option<Box<dyn FrameSink>>) -> Chapter {
-        let black = Color::hex("#000000");
+    /// second, on frames of colour `background`. There is no narration, no card.
+    /// [`Chapter::finish`] does not pad and does not require a paragraph.
+    pub fn scene(background: Color, sink: Option<Box<dyn FrameSink>>) -> Chapter {
         Chapter {
             clock: Clock { rate: 1.0, fps: FPS },
             lint: false,
             sink,
             scene: true,
-            ..Chapter::blank(0, 1, black)
+            ..Chapter::blank(0, 1, background)
         }
     }
 
