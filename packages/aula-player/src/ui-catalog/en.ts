@@ -28,6 +28,7 @@ export const ENGLISH_CATALOG = {
     player: "Player",
     info: "Info",
     aulaLink: "aula",
+    fullVideo: "Open the full video",
   },
   waits: {
     video: "Loading the video…",

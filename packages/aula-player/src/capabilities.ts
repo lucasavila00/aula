@@ -11,7 +11,7 @@ import type { Assets, BedMix, Either, Listing, RunStorageCapability } from "aula
 import type { HttpCapability } from "aula-engine/capability";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
-import type { Card, WebApp } from "./frame-host.ts";
+import type { Card, FullVideo, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PageStart } from "./page-start.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -137,6 +137,8 @@ interface PageLike {
   /** The card of aula-cloud around the lite player, when a person can write in it. Null on every other page. With no
    * `card` and no message `aula-takes` of `webApp`, the player has no write button. */
   card: Card | null | undefined;
+  /** The page of the full video, that the aula button of the lite player opens. Null on every other page. */
+  fullVideo: FullVideo | null | undefined;
   /** Where the mode of the page comes from (src/page-mode.ts). */
   mode: PageModeSource;
   /** Asks the server if it has the file at `url`, not the caches of the browser. */

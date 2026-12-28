@@ -17,10 +17,11 @@
 import { iconHtml } from "aula-ui/icon-html";
 import { PAGE_PART, PLAYER_FOCUS } from "./focus.ts";
 import { BUTTONS, CONTROLS, MAIN, PLAYER, STAGE, TRACK, TRACK_BAR } from "./layout.ts";
+import type { FullVideo } from "./frame-host.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
-/** The homepage of aula, where the aula link of the bar goes: the one URL that the viewer UI links
- * to (#1550). */
+/** The homepage of aula, where the aula link of the bar goes in a full player: the one URL that the viewer UI has
+ * (#1550). */
 export const AULA_URL = "https://lucasavila00.github.io/aula/";
 /** The classes of a button of the control bar over the picture. */
 const CONTROL_BUTTON =
@@ -41,8 +42,21 @@ const START_SCRIM =
   "group-data-[center=start]/player:bg-[linear-gradient(transparent_calc(100%_-_6.5rem),var(--aula-scrim)_calc(100%_-_5rem))]";
 const START_CONTROLS =
   "group-data-[center=start]/player:pointer-events-none group-data-[center=start]/player:bg-none group-data-[center=start]/player:*:pointer-events-auto";
-/** The markup of the player, with the strings of its project (#1459). */
-export function markup(strings: UiStrings): string {
+/** The classes of the aula button: a narrow bar has no place for it. */
+const AULA_BUTTON =
+  "max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden";
+
+/** The aula button of the bar: it opens the full video of a small player, else the homepage of aula. */
+function aulaButton(controls: UiStrings["controls"], fullVideo: FullVideo | null | undefined): string {
+  const name = fullVideo == null ? controls.aulaLink : controls.fullVideo;
+  const mark = iconHtml("aula", "aula-mark size-6 fill-current");
+  if (typeof fullVideo === "function")
+    return `<button class="aula-link ${CONTROL_BUTTON} ${AULA_BUTTON}" aria-label="${name}" title="${name}">${mark}</button>`;
+  return `<a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover ${AULA_BUTTON}" href="${fullVideo ?? AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${name}" title="${name}">${mark}</a>`;
+}
+
+/** The markup of the player, with the strings of its project (#1459), and the page of its full video when it is small. */
+export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefined): string {
   const controls = strings.controls;
   return `
     <main data-working="true" data-playback="idle" class="${MAIN}">
@@ -94,9 +108,7 @@ export function markup(strings: UiStrings): string {
             <button class="settings-button ${CONTROL_BUTTON}" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
               ${iconHtml("gear", "size-6 fill-current")}
             </button>
-            <a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
-              ${iconHtml("aula", "aula-mark size-6 fill-current")}
-            </a>
+            ${aulaButton(controls, fullVideo)}
             <button class="fullscreen ${CONTROL_BUTTON}" aria-label="${controls.fullscreen}">
               ${iconHtml("fullscreen", "size-6 fill-current")}
             </button>

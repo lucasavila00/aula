@@ -108,7 +108,7 @@ pub async fn watch(
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
     let files = card_url(server, &linked.member, &id, &format!("{video}/"))?;
     let text = format!("{files}\n{page}");
-    let start = Start { app, files, player, takes, fills: None };
+    let start = Start { app, files, player, takes, fills: None, page: None };
     let ready = Watched::Ready { player: page, start: Box::new(start), paragraphs };
     Ok(Ok(Told { text, data: serde_json::to_value(ready)? }))
 }

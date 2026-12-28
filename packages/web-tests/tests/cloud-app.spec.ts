@@ -1561,6 +1561,22 @@ const LATE: VideoParagraph = {
   text: "It is late.",
 };
 
+test("the card: the aula button of the player opens the link of the card, also when a person can write nothing", async ({
+  page,
+}) => {
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+    ALL_SOUNDS,
+  );
+  const { card, log } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("article iframe");
+  await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+  await player.locator(".player").hover();
+  await player.getByRole("button", { name: "Open the full video" }).click();
+  await expect.poll(() => log.opened).toEqual([publishedCard.page]);
+});
+
 test("the card: Cancel works while the chat does not answer, and a late answer does nothing to a new text", async ({
   page,
 }) => {

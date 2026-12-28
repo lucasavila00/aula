@@ -4,7 +4,7 @@
 // decides what to do. The player waits for no answer, and shows its error.
 //
 // In a card where a person can write, the lite player has `card`: it shows the write button, and it says where a person
-// pressed it and where the video paused.
+// pressed it and where the video paused. In each card, the aula button asks the card to open the page of the full video.
 //
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
 // app, it shows the write button when a person can write on the video, it says where a person pressed it, and it moves to
@@ -53,6 +53,16 @@ export function cardOf(parent: Pick<Window, "postMessage">, takes: Writing): Car
     paused: (at) => send({ type: "aula-paused", at }),
     narrated: (narrator) => send({ type: "aula-narrator", narrator }),
   };
+}
+
+/** The page of the full video, for a small player. A URL: the aula button is a link to it. A function: a card is around the
+ * player, and only the card knows the page, so a press of the button calls the function. */
+export type FullVideo = string | (() => void);
+
+/** Asks the card in the window `parent` to open the page of the full video. The frame of a card opens no window. */
+export function openInCard(parent: Pick<Window, "postMessage">): void {
+  const message: PlayerMessage = { type: "aula-open" };
+  parent.postMessage(message, "*");
 }
 
 /** The web app of aula-cloud around the full player. */

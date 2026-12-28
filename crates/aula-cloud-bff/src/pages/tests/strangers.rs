@@ -918,6 +918,8 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     install.passed("main", &second, "2026-12-04T10:00:00.000Z", chapters.clone()).await;
     install.gives_site(&finance.project, &second, true).await;
     assert_eq!(finance.link_id("bonds").await, link_id);
+    let embed = install.read(&format!("/acme/embed/{link_id}")).await.body;
+    assert!(embed.contains(&format!(r#""page":"{url}""#)), "{embed}");
     let answer = install.read(&link).await;
     let site = format!("/acme/v/{link_id}/{}/", install.site_of(&second).await);
     assert!(answer.body.contains(&format!("{site}bonds/")), "{answer:?}");

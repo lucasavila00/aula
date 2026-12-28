@@ -213,6 +213,10 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
           narrator = message.narrator;
           return;
         }
+        if (message.type === "aula-open") {
+          actions.open(card.page);
+          return;
+        }
         const paragraph = paragraphAt(message.at);
         if (paragraph == null) return;
         if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));

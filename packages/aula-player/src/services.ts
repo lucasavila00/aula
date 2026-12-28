@@ -14,7 +14,7 @@ import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { RELOAD_MARK } from "./reload-mark.ts";
-import type { Card, WebApp } from "./frame-host.ts";
+import type { Card, FullVideo, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
@@ -85,6 +85,8 @@ export type PageEntry = EntryParts &
         page: "lite";
         /** The card around the page, when a person can write in it. */
         card: Card | null | undefined;
+        /** The page of the full video. */
+        fullVideo: FullVideo;
       }
   );
 
@@ -164,6 +166,7 @@ export function createApp(platform: Platform, entry: PageEntry): App {
       events: entry.events,
       webApp: entry.page === "full" ? entry.webApp : null,
       card: entry.page === "lite" ? entry.card : null,
+      fullVideo: entry.page === "lite" ? entry.fullVideo : null,
       mode: entry.mode,
       onServer: async (url) => {
         const got = await settled(platform.fetch(url, { cache: "no-store" }));
