@@ -3,7 +3,7 @@
 //! mean of the blocks over the first gate. The music bed measures the narration and itself with it
 //! ([`crate::music`]).
 //!
-//! The music also follows the sound of the voice in two bands, the mids and the highs ([`bands`]). [`levels`] measures all
+//! The music also follows the sound of the voice in two bands, the mids and the highs. [`levels`] measures all
 //! that the music needs of a speech.
 //!
 //! It gives the same bits on every machine: only additions, multiplications, divisions, literal
