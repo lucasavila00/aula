@@ -163,10 +163,14 @@ function noticeFills(frame: FrameCommands): number {
 test("the notice is on every frame (#1344): the title and chapter cards, a paragraph slide and a move frame; a video with no notice has none there", async () => {
   await using _run = await videoRun(await pageEngine());
   const module = await getSamplerMemoized(await pageEngine());
-  const text = renderScene((s) => {
-    s.add(m.Text("Hello", { color: m.WHITE }));
-    s.wait(0.1);
-  }, {});
+  const text = renderScene(
+    (s) => {
+      s.add(m.Text("Hello", { color: m.WHITE }));
+      s.wait(0.1);
+    },
+    m.BLACK,
+    {},
+  );
   using words = module.load(text.scene);
   const noticed = await video(() => m.Dot(), { notice: NOTICE });
   const plain = await video(() => m.Dot(), {});

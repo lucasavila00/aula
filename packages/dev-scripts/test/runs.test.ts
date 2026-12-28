@@ -80,10 +80,14 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
 test("the engine frees a scene when it ends, before JavaScript collects its objects", async () => {
   await using _run = await videoRun(await pageEngine());
   const memory = Array.from({ length: 20 }, () => {
-    renderScene((s) => {
-      s.add(m.Text("A text of a slide. ".repeat(40)));
-      s.wait(0.1);
-    }, {});
+    renderScene(
+      (s) => {
+        s.add(m.Text("A text of a slide. ".repeat(40)));
+        s.wait(0.1);
+      },
+      m.BLACK,
+      {},
+    );
     return getEngine(tested).memoryBytes();
   });
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];

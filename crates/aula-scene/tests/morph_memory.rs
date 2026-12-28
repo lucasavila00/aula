@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aula_mobject::anim::{Anim, Stage, replacement_transform};
+use aula_mobject::color::BLACK;
 use aula_mobject::shapes::{line, polyline};
 use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
@@ -35,7 +36,7 @@ struct Used {
 fn measure(moves: impl FnOnce(&mut Chapter)) -> Used {
     let (peak, bytes) = peak_of(|| {
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut chapter = Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
+        let mut chapter = Chapter::scene(BLACK, Some(Box::new(Recorder(recording.clone()))));
         moves(&mut chapter);
         chapter.finish().unwrap();
         drop(chapter);

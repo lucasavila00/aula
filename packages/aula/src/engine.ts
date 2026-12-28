@@ -5063,10 +5063,16 @@ export interface SceneRun {
   frames: number;
 }
 
-/** Runs `draw` as a Manim construct, and gives what `read` reads of the scene before the run ends. */
-function sceneOf<T>(draw: (s: Scene) => void, slot: ChapterSlot, read: (handle: ChapterHandle) => T): T {
+/** Runs `draw` as a Manim construct on the new chapter that `open` gives, and gives what `read` reads of it before the
+ * run ends. */
+function sceneOf<T>(
+  draw: (s: Scene) => void,
+  slot: ChapterSlot,
+  open: () => ChapterHandle,
+  read: (handle: ChapterHandle) => T,
+): T {
   using _run = openRun();
-  const handle = ofRun(engine().ChapterHandle.scene());
+  const handle = ofRun(open());
   using _chapterSlot = placed(slot);
   draw(Scene.of(handle, slot));
   handle.finish();
@@ -5074,15 +5080,25 @@ function sceneOf<T>(draw: (s: Scene) => void, slot: ChapterSlot, read: (handle: 
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on a black background. There is no project, no narration and no heading. `slot` is
- * the slot of the run (`renderScene` in run.ts makes it): its host finds the files of
- * `m.Image`. */
-export const drawScene = (draw: (s: Scene) => void, slot: ChapterSlot): SceneRun =>
-  sceneOf(draw, slot, (handle) => ({ scene: handle.sceneFile(), frames: handle.timeline().frames }));
+ * second, on frames of the colour `background`. There is no narration and no heading. `slot` is
+ * the slot of the run (chapter-run.ts makes it): its host finds the files of `m.Image`. */
+export const drawScene = (draw: (s: Scene) => void, background: Color, slot: ChapterSlot): SceneRun =>
+  sceneOf(
+    draw,
+    slot,
+    () => engine().ChapterHandle.scene(background),
+    (handle) => ({ scene: handle.sceneFile(), frames: handle.timeline().frames }),
+  );
 
 /** The leaves of each frame of the scene that `drawScene` draws. They are much larger than the scene. */
-export function sceneLeaves(draw: (s: Scene) => void, slot: ChapterSlot): Leaf[][] {
-  const trace = parseJson(sceneOf(draw, slot, (handle) => handle.trace()));
+export function sceneLeaves(draw: (s: Scene) => void, background: Color, slot: ChapterSlot): Leaf[][] {
+  const json = sceneOf(
+    draw,
+    slot,
+    () => engine().ChapterHandle.traced(background),
+    (handle) => handle.trace(),
+  );
+  const trace = parseJson(json);
   if (trace._tag === "Left") throw trace.left;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
   return trace.right as Leaf[][];

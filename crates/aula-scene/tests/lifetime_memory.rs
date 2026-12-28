@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aula_mobject::anim::{create, fade_in, fade_out, transform};
+use aula_mobject::color::BLACK;
 use aula_mobject::shapes::rectangle;
 use aula_mobject::text::text;
 use aula_mobject::{Anim, Color};
@@ -42,7 +43,7 @@ fn play(chapter: &mut Chapter, anims: Vec<Anim>, seconds: f64) {
 fn chapter(paragraphs: usize) -> Used {
     let (peak, scene) = peak_of(|| {
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut chapter = Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
+        let mut chapter = Chapter::scene(BLACK, Some(Box::new(Recorder(recording.clone()))));
         for k in 0..paragraphs {
             let title =
                 text(&format!("Part {} of the chapter", k + 1), 36.0, Color::hex("#FFFFFF"))

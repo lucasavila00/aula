@@ -37,6 +37,7 @@ import {
   definedAt,
   diagnosticOf,
   error,
+  type Color,
   type Host,
   isError,
   stackHost,
@@ -265,13 +266,13 @@ function sceneSlot(options: ReadOptions): ChapterSlot {
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on a black background. There is no project, no narration and no heading. */
-export const renderScene = (draw: (s: Scene) => void, options: ReadOptions): SceneRun =>
-  drawScene(draw, sceneSlot(options));
+ * second, on frames of the colour `background`. There is no project, no narration and no heading. */
+export const renderScene = (draw: (s: Scene) => void, background: Color, options: ReadOptions): SceneRun =>
+  drawScene(draw, background, sceneSlot(options));
 
 /** The leaves of each frame of the scene that `renderScene` draws: the tests compare them. */
-export const traceScene = (draw: (s: Scene) => void, options: ReadOptions): Leaf[][] =>
-  sceneLeaves(draw, sceneSlot(options));
+export const traceScene = (draw: (s: Scene) => void, background: Color, options: ReadOptions): Leaf[][] =>
+  sceneLeaves(draw, background, sceneSlot(options));
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
