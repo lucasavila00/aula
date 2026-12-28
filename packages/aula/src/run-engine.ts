@@ -27,15 +27,21 @@ interface Pass {
   /** The numbers of `randomColor` (seed 0): each pass has its own, so a chapter gets the same colours with and without
    * the other chapters. */
   readonly random: SeededRandom;
+  /** The numbers of `shuffle` (`SHUFFLE_SEED`), its own for the same reason. */
+  readonly shuffle: SeededRandom;
 }
 
-/** The open run: its bag, its engine, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
+/** The seed of the numbers of `shuffle`. */
+const SHUFFLE_SEED = 0x6d2b79f5;
+
+/** The open run: its bag, its engine, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` and `shuffle` outside a pass. */
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
   pass: Pass | undefined | null;
   open: number;
   readonly random: SeededRandom;
+  readonly shuffle: SeededRandom;
 }
 
 let run: OpenRun | undefined | null;
@@ -59,6 +65,7 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
     pass: null,
     open: 0,
     random: new SeededRandom(0),
+    shuffle: new SeededRandom(SHUFFLE_SEED),
   };
   const opened = run;
   opened.open += 1;
@@ -98,6 +105,7 @@ export function openPass(): Pass & Disposable {
   const open = currentRun();
   const pass = {
     random: new SeededRandom(0),
+    shuffle: new SeededRandom(SHUFFLE_SEED),
     [Symbol.dispose]: () => {
       open.pass = null;
     },
@@ -110,6 +118,12 @@ export function openPass(): Pass & Disposable {
 export function runRandom(): number {
   const open = currentRun();
   return (open.pass ?? open).random.next();
+}
+
+/** The next random order of `count` items of `shuffle` in the pass that runs now. */
+export function runShuffled(count: number): Uint32Array {
+  const open = currentRun();
+  return (open.pass ?? open).shuffle.shuffled(count);
 }
 
 /** A generator of numbers from 0 to 1 from `seed`: the engine's one generator (mulberry32), so

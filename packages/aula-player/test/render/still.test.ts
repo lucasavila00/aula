@@ -1,5 +1,5 @@
 import { AulaChapter, m, paragraph, readChapter, renderChapter, renderScene, say, show, videoRun } from "@beff/aula";
-import { FPS, estimateNarration, type SceneInfo, getSamplerMemoized, type SceneFile } from "aula-engine";
+import { FPS, estimateNarration, type SceneInfo, getSamplerMemoized, type SceneFile, stackHost } from "aula-engine";
 import { slideTextScene } from "aula-project";
 import { expect, test } from "vitest";
 
@@ -11,6 +11,9 @@ import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
+
+/** What the texts of the slides take from a video with the default theme. */
+const plain = { theme: m.theme, language: "en", place: { file: "aula.json", line: 1, col: 1 } } as const;
 
 /** The header of the scene `scene`, read by the sampler. */
 async function infoOf(scene: SceneFile): Promise<SceneInfo> {
@@ -189,7 +192,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const scene = await dotScene(true);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28, 0.1));
+  using words = module.load(slideTextScene([["A red dot appears."]], plain, 28, 0.1, stackHost(tested)));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
@@ -225,7 +228,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const scene = await dotScene(false);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28, 0.1));
+  using words = module.load(slideTextScene([["A red dot appears."]], plain, 28, 0.1, stackHost(tested)));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;

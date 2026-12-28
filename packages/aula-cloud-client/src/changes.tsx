@@ -1,6 +1,6 @@
 // What a version changes, as text: the videos and chapters (new, removed, changed, unchanged),
-// and the narration of each changed chapter as prose, with the changed words marked. A reviewer
-// who reads no code reads this section; it names videos and chapters by their titles and
+// and the narration of each changed chapter as prose: the old and the new text of a paragraph are side by side, or one below
+// the other on a phone, with the changed words marked. A reviewer who reads no code reads this section; it names videos and chapters by their titles and
 // headings. Code mode adds the ids and the hashes. The server gives the paragraphs; this file only shows them.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LayerCard, Link, Text } from "@cloudflare/kumo";
@@ -8,7 +8,14 @@ import { useState, type ReactNode } from "react";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 
-import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from "./generated/contract.ts";
+import type {
+  Base,
+  ChapterChange,
+  Changes,
+  ParagraphChange,
+  ParagraphText,
+  VideoChange,
+} from "./generated/contract.ts";
 import { plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
@@ -60,52 +67,93 @@ export function Watch({ capabilities, link }: { capabilities: Capabilities<Cloud
   );
 }
 
-function Words({ paragraph }: { paragraph: ParagraphChange }) {
-  const struck = paragraph.state === "removed";
-  return (
-    <span className={paragraph.state === "same" ? "text-kumo-subtle" : undefined}>
-      {paragraph.text.map((span, at) => {
-        if (span.change === "removed" || struck) {
-          return (
-            <mark key={at} className="rounded-sm bg-kumo-danger/20 text-inherit line-through">
-              {span.text}
-            </mark>
-          );
-        }
-        if (span.change === "added") {
-          return (
-            <mark key={at} className="rounded-sm bg-kumo-success/20 text-inherit">
-              {span.text}
-            </mark>
-          );
-        }
-        return <span key={at}>{span.text}</span>;
-      })}
-    </span>
-  );
-}
+/** The look of the old and of the new text of a paragraph. `mark` shows on a phone, and a screen reader says `name`. */
+const SIDE = {
+  before: { name: "Before: ", mark: "−", paragraph: "bg-kumo-danger-tint", words: "bg-kumo-danger/30" },
+  after: { name: "Now: ", mark: "+", paragraph: "bg-kumo-success-tint", words: "bg-kumo-success/30" },
+} as const;
 
-function Paragraph({
+/** The time of a paragraph, its link when it has one, then its words. */
+function Said({
   capabilities,
-  paragraph,
+  said,
+  link,
+  marked,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  paragraph: ParagraphChange;
+  said: ParagraphText;
+  link: string | null | undefined;
+  /** The class of its changed words. */
+  marked: string;
 }) {
-  const time = clockOf(paragraph.seconds);
+  const time = clockOf(said.seconds);
   return (
-    <p className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 text-[14px] leading-5">
-      {paragraph.link != null ? (
-        <InertiaLink capabilities={capabilities} href={paragraph.link} className="text-kumo-subtle hover:underline">
+    <>
+      {link != null ? (
+        <InertiaLink capabilities={capabilities} href={link} className="w-10 shrink-0 text-kumo-subtle hover:underline">
           {time}
         </InertiaLink>
       ) : (
-        <span className="text-kumo-subtle">{time}</span>
+        <span className="w-10 shrink-0 text-kumo-subtle">{time}</span>
       )}
-      <span className="max-w-[66ch]">
-        <Words paragraph={paragraph} />
+      <span className="max-w-[66ch] min-w-0 flex-1 wrap-anywhere">
+        {said.text.map(({ text, changed }, at) =>
+          changed ? (
+            <mark key={at} className={`rounded-sm text-inherit ${marked}`}>
+              {text}
+            </mark>
+          ) : (
+            <span key={at}>{text}</span>
+          ),
+        )}
       </span>
+    </>
+  );
+}
+
+/** The old or the new text of a paragraph. */
+function Side({
+  capabilities,
+  side,
+  said,
+  link,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  side: keyof typeof SIDE;
+  said: ParagraphText;
+  link: string | null | undefined;
+}) {
+  const { name, mark, paragraph, words } = SIDE[side];
+  return (
+    <p className={`m-0 flex gap-x-3 rounded-md px-3 py-1.5 text-[14px] leading-5 ${paragraph}`}>
+      <span className="sr-only">{name}</span>
+      <span aria-hidden className="hidden w-2 shrink-0 upto640:inline">
+        {mark}
+      </span>
+      <Said capabilities={capabilities} said={said} link={link} marked={words} />
     </p>
+  );
+}
+
+/** A paragraph that changed, or that is new or removed: the old text at the left and the new one at the right. On a phone, and
+ * in a new or a removed chapter (`whole`), it is one column. */
+function Paragraph({
+  capabilities,
+  paragraph: { before, after, link },
+  whole,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  paragraph: ParagraphChange;
+  whole: boolean;
+}) {
+  const old = before != null && <Side capabilities={capabilities} side="before" said={before} link={null} />;
+  const now = after != null && <Side capabilities={capabilities} side="after" said={after} link={link} />;
+  return (
+    <div className={`grid gap-x-2 gap-y-1 ${whole ? "" : "grid-cols-2 upto640:grid-cols-1"}`}>
+      {old}
+      {!whole && before == null && <span className="upto640:hidden" />}
+      {now}
+    </div>
   );
 }
 
@@ -124,9 +172,14 @@ function SameRun({
         {`${plural(paragraphs.length, "paragraph", "paragraphs")} unchanged`}
       </Collapsible.DefaultTrigger>
       <Collapsible.Panel className="flex flex-col gap-2 pt-2">
-        {paragraphs.map((paragraph, at) => (
-          <Paragraph key={at} capabilities={capabilities} paragraph={paragraph} />
-        ))}
+        {paragraphs.map(
+          ({ after, link }, at) =>
+            after != null && (
+              <p key={at} className="m-0 flex gap-x-3 px-3 text-[14px] leading-5 text-kumo-subtle">
+                <Said capabilities={capabilities} said={after} link={link} marked="" />
+              </p>
+            ),
+        )}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
@@ -134,11 +187,12 @@ function SameRun({
 
 function Paragraphs({
   capabilities,
-  paragraphs,
+  chapter: { state, paragraphs },
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  paragraphs: readonly ParagraphChange[];
+  chapter: ChapterChange;
 }) {
+  const whole = state !== "changed";
   const rows: ReactNode[] = [];
   for (let at = 0; at < paragraphs.length;) {
     const paragraph = paragraphs[at];
@@ -154,7 +208,7 @@ function Paragraphs({
       rows.push(<SameRun key={`same-${String(at)}`} capabilities={capabilities} paragraphs={run} />);
       continue;
     }
-    rows.push(<Paragraph key={at} capabilities={capabilities} paragraph={paragraph} />);
+    rows.push(<Paragraph key={at} capabilities={capabilities} paragraph={paragraph} whole={whole} />);
     at += 1;
   }
   return rows.length === 0 ? (
@@ -237,7 +291,7 @@ function Chapter({
     return (
       <li className={`flex flex-col gap-2 ${CHAPTER_ROW}`} aria-label={`Chapter ${chapter.heading}`}>
         {heading}
-        <Paragraphs capabilities={capabilities} paragraphs={chapter.paragraphs} />
+        <Paragraphs capabilities={capabilities} chapter={chapter} />
       </li>
     );
   }
@@ -246,7 +300,7 @@ function Chapter({
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         {heading}
         <Collapsible.Panel className="flex flex-col gap-2 pt-2">
-          <Paragraphs capabilities={capabilities} paragraphs={chapter.paragraphs} />
+          <Paragraphs capabilities={capabilities} chapter={chapter} />
         </Collapsible.Panel>
       </Collapsible.Root>
     </li>

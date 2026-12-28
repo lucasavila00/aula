@@ -5,15 +5,16 @@ use std::rc::Rc;
 
 use aula_mobject::Mob;
 use aula_mobject::geometry::js_number;
-use aula_scene::{Recorder, Recording};
+use aula_scene::{Recorder, Recording, Weight};
 use aula_stage::{Chapter, Options, Play, Trace};
 use serde_json::{Value, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note, SayPart};
 use crate::bindings::exports::aula::engine::engine::{
     AnimationHandleBorrow, CameraEffect, CameraEffectChange, ChapterHandle, ClipFile,
-    GuestChapterHandle, LineWeight, MobjectHandle, MobjectHandleBorrow, Narration, SceneFile,
-    ScenePicture, SceneWeight, StageFacts, TimedMove, TimedParagraph,
+    FinishedChapter, GuestChapterHandle, GuestFinishedChapter, LineWeight, MobjectHandle,
+    MobjectHandleBorrow, Narration, SceneFile, ScenePicture, SceneWeight, StageFacts, TimedMove,
+    TimedParagraph,
 };
 use crate::convert::{diagnostic, engine_kind, place, say_part, wit_stage, wit_text};
 use crate::mobject::{of, wrap};
@@ -23,6 +24,15 @@ use crate::{color, num, run, take_all};
 pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
+    trace: Trace,
+}
+
+/// A chapter that ended: its results.
+pub(crate) struct FinishedRes {
+    chapter: Chapter,
+    recording: Recording,
+    /// The size of the scene of `recording`.
+    weight: Weight,
     trace: Trace,
 }
 
@@ -363,8 +373,14 @@ impl GuestChapterHandle for ChapterRes {
         Ok(wrap(self.inner("zoomedDisplay")?.zoomed().display.clone()))
     }
 
-    fn finish(&self) -> Result<(), Diagnostic> {
-        self.step("finish", Chapter::finish)
+    fn finish(&self) -> Result<FinishedChapter, Diagnostic> {
+        self.step("finish", Chapter::finish)?;
+        let chapter = std::mem::replace(&mut *self.inner("finish")?, Chapter::text_pass(0, 1));
+        let recording = self.recording.take();
+        let bg = chapter.background();
+        let weight = recording.weigh([bg.r, bg.g, bg.b]);
+        let trace = Trace(Rc::new(RefCell::new(self.trace.0.take())));
+        Ok(FinishedChapter::new(FinishedRes { chapter, recording, weight, trace }))
     }
 
     fn close(&self) {
@@ -378,18 +394,6 @@ impl GuestChapterHandle for ChapterRes {
         }
         self.trace.0.take();
         crate::close_run();
-    }
-
-    fn text(&self) -> ChapterText {
-        wit_text(self.inner.borrow().text())
-    }
-
-    fn problems(&self) -> Vec<Diagnostic> {
-        self.inner.borrow().problems().iter().map(diagnostic).collect()
-    }
-
-    fn report(&self) -> Vec<Diagnostic> {
-        self.inner.borrow().report().iter().map(diagnostic).collect()
     }
 
     fn stage(&self) -> StageFacts {
@@ -411,9 +415,35 @@ impl GuestChapterHandle for ChapterRes {
         inner.last_facts().text_pairs(gap).into_iter().map(|(i, j)| (i as u32, j as u32)).collect()
     }
 
+    fn position(&self) -> (u32, u32) {
+        let (chapter, count) = self.inner.borrow().position();
+        (chapter as u32, count as u32)
+    }
+}
+
+impl GuestFinishedChapter for FinishedRes {
+    fn text(&self) -> ChapterText {
+        wit_text(self.chapter.text())
+    }
+
+    fn problems(&self) -> Vec<Diagnostic> {
+        let over = self.weight.over().map(|(place, breach)| {
+            aula_diagnostic::Diagnostic::error(breach.message)
+                .code(breach.code)
+                .at_opt(place)
+                .hint(breach.hint)
+        });
+        self.chapter
+            .problems()
+            .iter()
+            .chain(self.chapter.report())
+            .chain(&over)
+            .map(diagnostic)
+            .collect()
+    }
+
     fn timed_moves(&self) -> Vec<TimedMove> {
-        let inner = self.inner.borrow();
-        inner
+        self.chapter
             .timed_moves()
             .iter()
             .map(|m| TimedMove {
@@ -427,8 +457,7 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn timed_paragraphs(&self) -> Vec<TimedParagraph> {
-        let inner = self.inner.borrow();
-        inner
+        self.chapter
             .timed_paragraphs()
             .into_iter()
             .map(|p| TimedParagraph {
@@ -441,16 +470,16 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn timeline(&self) -> crate::bindings::exports::aula::engine::engine::DrawnTimeline {
-        crate::plan::stills::drawn_timeline(&self.inner.borrow())
+        crate::plan::stills::drawn_timeline(&self.chapter)
     }
 
     fn pace(&self) -> Option<crate::bindings::exports::aula::engine::engine::Pace> {
-        self.inner.borrow().pace().map(crate::convert::pace_record)
+        self.chapter.pace().map(crate::convert::pace_record)
     }
 
     fn scene_file(&self) -> SceneFile {
-        let bg = self.inner.borrow().background();
-        let (bytes, pictures) = self.recording.borrow().scene_file([bg.r, bg.g, bg.b]);
+        let bg = self.chapter.background();
+        let (bytes, pictures) = self.recording.scene_file([bg.r, bg.g, bg.b]);
         let pictures = pictures
             .iter()
             .map(|p| ScenePicture { name: p.name(), bytes: p.file.bytes.clone() })
@@ -459,35 +488,21 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn scene_weight(&self) -> SceneWeight {
-        let bg = self.inner.borrow().background();
-        let weight = self.recording.borrow().weigh([bg.r, bg.g, bg.b]);
-        let over = weight.over().map(|(place, breach)| {
-            diagnostic(
-                &aula_diagnostic::Diagnostic::error(breach.message)
-                    .code(breach.code)
-                    .at_opt(place)
-                    .hint(breach.hint),
-            )
-        });
-        let lines = weight
+        let lines = self
+            .weight
             .lines
-            .into_iter()
+            .iter()
             .map(|l| LineWeight {
                 place: crate::convert::location(&l.place),
                 bytes: l.bytes as u32,
-                cause: l.cause,
+                cause: l.cause.clone(),
                 fix: l.fix.to_string(),
             })
             .collect();
-        SceneWeight { bytes: weight.bytes as u32, lines, over }
+        SceneWeight { bytes: self.weight.bytes as u32, lines }
     }
 
     fn trace(&self) -> String {
         trace_json(&self.trace)
-    }
-
-    fn position(&self) -> (u32, u32) {
-        let (chapter, count) = self.inner.borrow().position();
-        (chapter as u32, count as u32)
     }
 }

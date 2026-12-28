@@ -27,7 +27,7 @@ export const kindOf = (to: keyof CloudDecl["pages"]): PageKind | null | undefine
 
 const TAG = {
   admin: { word: "Admin", variant: "info" },
-  codeMode: { word: "Code mode", variant: "teal-subtle" },
+  codeMode: { word: "Code mode", variant: "outline" },
 } as const;
 
 export function PageTag({ kind }: { readonly kind: PageKind }) {

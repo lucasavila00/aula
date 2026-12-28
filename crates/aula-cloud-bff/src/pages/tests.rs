@@ -47,6 +47,7 @@ mod downloads;
 mod faults;
 mod git;
 mod narration_urls;
+mod newest_version;
 mod orgs;
 mod parents;
 mod rollout;
@@ -662,7 +663,7 @@ async fn a_project_with_a_version_and_a_draft() {
         let chapter = &changed["chapters"][at];
         assert_eq!(chapter["link"], format!("{link}?at={id}"));
         let paragraph = &chapter["paragraphs"][0];
-        assert_eq!(paragraph["seconds"], said);
+        assert_eq!(paragraph["after"]["seconds"], said);
         assert_eq!(paragraph["link"], format!("{link}?at={id}.1"));
     }
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
@@ -1014,7 +1015,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The changes have the same time for the paragraph, and a link to it.
     let (_, page) = install.page("/acme/projects/finance/history/1").await;
     let changed = &page["changes"]["videos"][0]["chapters"][1]["paragraphs"][0];
-    assert_eq!(changed["seconds"], shown[0]["place"]["seconds"]);
+    assert_eq!(changed["after"]["seconds"], shown[0]["place"]["seconds"]);
     let link = changed["link"].as_str().unwrap();
     assert!(link.ends_with("/bonds?at=two.1"), "{link}");
     // The page has the paragraphs of the video, for the dialog of a new issue.
@@ -1072,7 +1073,8 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     let gone = &page["changes"]["videos"][0]["chapters"][2];
     assert_eq!(json!([gone["id"], gone["state"], gone["link"]]), json!(["one", "removed", null]));
     let gone = &gone["paragraphs"][0];
-    assert_eq!((&gone["seconds"], &gone["link"]), (&json!(3.0), &Value::Null));
+    assert_eq!((&gone["before"]["seconds"], &gone["after"]), (&json!(3.0), &Value::Null));
+    assert_eq!(gone["link"], Value::Null);
     // The video of the draft looks for the paragraphs in its own text.
     let of_video = async || {
         let (_, page) =

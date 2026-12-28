@@ -1,5 +1,5 @@
-//! The size of the scene of a chapter after gzip, and what each line of the chapter puts in it:
-//! `aula check` stops at a scene over [`SCENE_BYTES`], and the rule `heavy-object` of
+//! The size of a scene after gzip, and what each line of the chapter puts in it: the end of each
+//! chapter gives an error for a scene over [`SCENE_BYTES`], and the rule `heavy-object` of
 //! `@beff/aula-method` reads the lines.
 
 use std::collections::BTreeMap;
@@ -13,8 +13,7 @@ use crate::binary::layer_bytes;
 use crate::record::Recording;
 use crate::scene::{Kind, Segment};
 
-/// The most bytes of the scene of a chapter after gzip: a viewer downloads it before the chapter
-/// plays.
+/// The most bytes of a scene after gzip: a viewer downloads it before the chapter plays.
 pub const SCENE_BYTES: usize = 1_000_000;
 
 /// `bytes` with gzip: the form of a scene file.
@@ -75,7 +74,7 @@ impl Weight {
             return None;
         }
         let head = format!(
-            "the scene of this chapter takes {} after gzip, and the limit is {}",
+            "this scene takes {} after gzip, and the limit is {}",
             kb(self.bytes),
             kb(SCENE_BYTES)
         );

@@ -7,7 +7,6 @@ import { useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { CopyText } from "./copy-text.tsx";
-import { MessageAction } from "./message.tsx";
 import type { PromptText, Ways } from "./prompts.ts";
 
 /** The two ways of a prompt, side by side. */
@@ -88,10 +87,24 @@ export function PromptDialog({
   );
 }
 
-/** The look of **Ask agent** at each place with text. */
+/** The dialog of a prompt, and the function that opens it: for the items of a "…" menu. */
+export function usePromptDialog(capabilities: Capabilities<ClipboardCapability>) {
+  const [open, setOpen] = useState(false);
+  /** The prompt of the dialog. It stays while the dialog closes. */
+  const [prompt, setPrompt] = useState<PromptText | null | undefined>(null);
+  return {
+    ask: (next: PromptText): void => {
+      setPrompt(next);
+      setOpen(true);
+    },
+    dialog: <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />,
+  };
+}
+
+/** The look of **Ask agent** at each place. */
 const PLACES = { page: "primary", state: "secondary" } as const;
 
-/** The action **Ask agent** of an issue, of a thread, of a draft or of a download, with the dialog of its prompt. */
+/** The button **Ask agent** of a draft or of a download, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,
@@ -99,24 +112,20 @@ export function AskAgent({
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly prompt: PromptText;
-  /** The main action of a page, or what a person can do in a state. Null: an icon, on a message. */
-  readonly place?: keyof typeof PLACES | null | undefined;
+  /** The main action of a page, or what a person can do in a state. */
+  readonly place: keyof typeof PLACES;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {place == null ? (
-        <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
-      ) : (
-        <Button
-          variant={PLACES[place]}
-          size="sm"
-          icon={<RobotIcon size={14} aria-hidden="true" />}
-          onClick={() => setOpen(true)}
-        >
-          Ask agent
-        </Button>
-      )}
+      <Button
+        variant={PLACES[place]}
+        size="sm"
+        icon={<RobotIcon size={14} aria-hidden="true" />}
+        onClick={() => setOpen(true)}
+      >
+        Ask agent
+      </Button>
       <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
     </>
   );

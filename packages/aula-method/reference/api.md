@@ -159,10 +159,10 @@ The scene of a chapter is its finished drawing: the shapes, and how they move. A
 
 | Code | When |
 | --- | --- |
-| `limit-scene` (error) | The scene of a chapter has more than 1 MB (1,000,000 bytes). |
+| `limit-scene` (error) | The scene of a chapter, of a thumbnail or of `aula draw` has more than 1 MB (1,000,000 bytes). |
 | `heavy-object` (warning) | The objects that one line shows take more than 250 KB of the scene. |
 
-Each names the line, and what takes the most bytes:
+Each names the line, and what takes the most bytes. For a thumbnail, the line is that of `AulaThumbnail`:
 
 | Cause | Fix |
 | --- | --- |

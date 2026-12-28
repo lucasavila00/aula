@@ -1,8 +1,8 @@
 // The issues of a published video, in the list below it. The closed ones are in closed-issues.tsx, the list of a project
 // is in project-issues.tsx, and the issues that a draft closes are in draft-issues.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Empty, LayerCard, Text } from "@cloudflare/kumo";
-import { CheckIcon, PlayIcon } from "@phosphor-icons/react";
+import { Badge, DropdownMenu, Empty, LayerCard, Text } from "@cloudflare/kumo";
+import { PlayIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useState } from "react";
@@ -11,9 +11,10 @@ import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities
 import type { OpenIssue, VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
 import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
-import { ITEM, MessageAction, MessageText } from "./message.tsx";
+import { ITEM, MessageText } from "./message.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { type Issue, oldParagraph, plural } from "./page-texts.ts";
-import { AskAgent } from "./prompt-dialog.tsx";
+import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 import type { BelowVideo } from "./way-back.tsx";
@@ -114,6 +115,7 @@ export function VideoIssues({
   } = video;
   const list = useClosedList(capabilities, org, video.link, closed);
   const { close, dialog } = useClosing(capabilities, { org, address }, list.hide);
+  const prompt = usePromptDialog(capabilities);
   const lost = issues.filter(({ place }) => place == null);
   const row = (issue: OpenIssue) => (
     <MessageText
@@ -121,22 +123,25 @@ export function VideoIssues({
       said={issue}
       id={idIn(codeMode, issue)}
       below={issue.place == null ? oldParagraph(issue) : null}
-      actions={
+      menu={
         archived ? null : (
-          <>
-            <AskAgent
-              capabilities={capabilities}
-              prompt={issuePrompt({ org, address }, issue, issue.place == null ? "gone" : "in the video")}
-            />
-            <MessageAction
-              icon={CheckIcon}
-              name="Close"
+          <MoreMenu name={`the issue of ${issue.person}`}>
+            <DropdownMenu.Item
+              onClick={() =>
+                prompt.ask(issuePrompt({ org, address }, issue, issue.place == null ? "gone" : "in the video"))
+              }
+            >
+              Ask agent
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
               onClick={() => {
                 forget();
                 close(issue);
               }}
-            />
-          </>
+            >
+              Close
+            </DropdownMenu.Item>
+          </MoreMenu>
         )
       }
     />
@@ -218,6 +223,7 @@ export function VideoIssues({
         )}
         {list.controls}
       </div>
+      {prompt.dialog}
       {dialog}
     </section>
   );

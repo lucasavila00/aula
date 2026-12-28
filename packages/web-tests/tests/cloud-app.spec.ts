@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Frame, type FrameLocator, type Page, test } from "@playwright/test";
+import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
 import { PAGE_TOKENS } from "aula-engine/page-tokens";
 
 import type {
@@ -68,6 +68,8 @@ const {
   branchChanges,
   branchChangesCodeMode,
   branchesCodeModeOff,
+  branchOutOfDate,
+  branchOutOfDateBuilding,
   codeAtCommit,
   codeFileWriter,
   codeTreeWriter,
@@ -89,6 +91,8 @@ const {
   branchChanges: BranchProps;
   branchChangesCodeMode: BranchProps;
   branchesCodeModeOff: BranchesProps;
+  branchOutOfDate: BranchProps;
+  branchOutOfDateBuilding: BranchProps;
   codeAtCommit: CodeProps;
   codeFileWriter: CodeProps;
   codeTreeWriter: CodeProps;
@@ -118,8 +122,13 @@ const {
 } = await import(new URL("../../aula-storybook/src/cloud/plain.ts", import.meta.url).href);
 const happyPath = (file: string) =>
   import(new URL(`../../aula-storybook/src/happy-path/${file}.ts`, import.meta.url).href);
-const { projectIssues, projectIssuesClosed }: Record<"projectIssues" | "projectIssuesClosed", IssuesProps> =
-  await happyPath("data");
+const {
+  draft: happyDraft,
+  draftInReview,
+  projectIssues,
+  projectIssuesClosed,
+}: Record<"draft" | "draftInReview", BranchProps> &
+  Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
 const {
   activityFrom,
   noActivity,
@@ -232,6 +241,70 @@ for (const deploys of [true, false]) {
     await expect(page.locator("main iframe")).toBeVisible();
   });
 }
+
+test("the old and the new text of a paragraph are side by side, and one below the other on a phone", async ({
+  page,
+}) => {
+  const path = "/acme/projects/demo-videos/drafts/a";
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => branchChanges } },
+    () => true,
+  );
+  await page.goto(new URL(path, server.url).href);
+  const chapter = page.getByRole("listitem", { name: "Chapter What interest is", exact: true });
+  const before = chapter.getByRole("paragraph").filter({ hasText: /^Before: .*Interest/ });
+  const now = chapter.getByRole("paragraph").filter({ hasText: /^Now: .*Interest/ });
+  await expect(before.locator("mark")).toHaveText(["money."]);
+  await expect(now.locator("mark")).toHaveText(["time."]);
+  await expect(chapter.getByText("1 paragraph unchanged")).toHaveCount(2);
+  const removed = chapter.getByRole("paragraph").filter({ hasText: "This is a reserve." });
+  const added = chapter.getByRole("paragraph").filter({ hasText: "You pay it each year." });
+  const places = async () => {
+    const boxes = await Promise.all([before, now, removed, added].map((one) => one.boundingBox()));
+    return boxes.map((box) => ({ left: Math.round(box?.x ?? 0), top: Math.round(box?.y ?? 0) }));
+  };
+  const [old, next, gone, more] = await places();
+  expect(old?.top).toBe(next?.top);
+  expect(old?.left).toBeLessThan(next?.left ?? 0);
+  expect([gone?.left, more?.left]).toEqual([old?.left, next?.left]);
+  await expect(before.getByText("−")).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [oldPhone, nextPhone, ...rest] = await places();
+  expect(oldPhone?.top).toBeLessThan(nextPhone?.top ?? 0);
+  expect([nextPhone, ...rest].map((one) => one?.left)).toEqual([oldPhone?.left, oldPhone?.left, oldPhone?.left]);
+  await expect(before.getByText("−")).toBeVisible();
+  await expect(now.getByText("+")).toBeVisible();
+});
+
+test("a draft that does not have the newest version cannot be published, until its agent updates it", async ({
+  page,
+}) => {
+  const path = "/acme/projects/demo-videos/drafts/a";
+  let draft: BranchProps = branchOutOfDateBuilding;
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => draft } },
+    () => true,
+  );
+  await page.goto(new URL(path, server.url).href);
+  const publish = page.getByRole("button", { name: /^Publish revision/ });
+  const why = page.getByText("version 4 is not in this draft: ask your agent to update the draft");
+  await expect(why).toBeVisible();
+  await expect(publish).toBeDisabled();
+  // The build passed, and then the agent pushed a merge of main.
+  for (const [next, count] of [
+    [branchOutOfDate, 1],
+    [branchChanges, 0],
+  ] as const) {
+    draft = next;
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+    await expect(why).toHaveCount(count);
+    await expect(publish).toBeEnabled({ enabled: count === 0 });
+  }
+});
 
 /** The page `draft`, with the state `check` of its newest revision. */
 const withCheck = (draft: BranchProps, check: BranchProps["newest"]["check"]): BranchProps => ({
@@ -1429,6 +1502,77 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   await expect(page.getByRole("dialog", { name: "New issue" })).toContainText("Sentence 4 of the chapter.");
 });
 
+test("the menu of an issue, of a comment and of a narration URL has each action in words, with the keyboard only", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  await using server = await appServer(
+    app,
+    {
+      "/acme/open": { component: "Branch", props: () => draftInReview },
+      "/acme/closed": { component: "Branch", props: () => happyDraft },
+      "/acme/issues": { component: "Issues", props: () => projectIssues },
+      "/acme/narration-urls": { component: "NarrationUrls", props: () => narrationUrls },
+    },
+    () => true,
+  );
+  const items = page.getByRole("menuitem");
+  /** Presses each item of the menu of `more`: the dialog opens, and Escape gives the focus back to the button. */
+  const eachItem = async (more: Locator, dialogs: Record<string, string>): Promise<void> => {
+    const names = Object.keys(dialogs);
+    await more.focus();
+    for (const [at, title] of Object.values(dialogs).entries()) {
+      await expect(more).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(items).toHaveText(names);
+      await expect(items.first()).toBeFocused();
+      for (let step = 1; step <= at; step++) {
+        await page.keyboard.press("ArrowDown");
+        await expect(items.nth(step)).toBeFocused();
+      }
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog", { name: title });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect(more).toBeFocused();
+  };
+  const open = async (path: string, tab?: RegExp | null | undefined): Promise<void> => {
+    await page.goto(new URL(path, server.url).href);
+    if (tab == null) return;
+    await page.getByRole("tab", { name: tab }).focus();
+    await page.keyboard.press("Enter");
+  };
+
+  await open("/acme/open", /^Comments/);
+  const comments = page.getByRole("button", { name: /^More about the comment of / });
+  await eachItem(comments.first(), {
+    Answer: "Answer this comment",
+    "Ask agent": "Ask your agent about this comment",
+    Close: "Close this comment",
+  });
+  await open("/acme/closed", /^Comments/);
+  await expect(comments).toHaveCount(0);
+  await page.getByRole("button", { name: /^Show \d+ closed$/ }).focus();
+  await page.keyboard.press("Enter");
+  await eachItem(comments.first(), { "Open again": "Open this comment again" });
+
+  await open("/acme/issues");
+  const issues = page.getByRole("button", { name: /^More about the issue of / });
+  await eachItem(issues.first(), { "Ask agent": "Ask your agent about this issue", Close: "Close this issue" });
+  // The agent can do nothing for an issue whose video is deleted.
+  await eachItem(page.getByRole("listitem").filter({ hasText: "This video is deleted" }).getByRole("button"), {
+    Close: "Close this issue",
+  });
+
+  await open("/acme/narration-urls");
+  await eachItem(page.getByRole("button", { name: "More about the narration URL For Diego" }), {
+    Expire: "Ask your agent to expire this narration URL",
+  });
+  await expect(page.getByRole("row", { name: /^For the launch video/ }).getByRole("button")).toHaveCount(0);
+});
+
 test("the player has the write button for the published video and an open draft, and not for a published or closed draft", async ({
   page,
 }) => {
@@ -1563,7 +1707,11 @@ test("no action on the page of a video loads the player again", async ({ page })
   await page.keyboard.press("Escape");
   await expect(writing).toHaveCount(0);
   await same(1);
-  await issues.getByRole("button", { name: "Close", exact: true }).first().click();
+  await issues
+    .getByRole("button", { name: /^More about the issue of / })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Close" }).click();
   const closing = page.getByRole("dialog", { name: "Close this issue" });
   await closing.getByRole("textbox").fill(" ");
   await closing.getByRole("button", { name: "Close issue" }).click();

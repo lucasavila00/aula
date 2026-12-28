@@ -1,8 +1,8 @@
 //! The diff of a video of two builds: what changed from the base to the head, for each chapter, with the narration of
-//! each chapter as paragraphs and the changed words. aula-cloud shows it.
+//! each chapter as paragraphs: the old and the new text of each, with the changed words. aula-cloud shows it.
 
 use aula_contract::{
-    ChangeSpan, ChangeState, ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo, SpanChange,
+    ChangeSpan, ChangeState, ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo,
 };
 #[cfg(test)]
 use serde::Serialize;
@@ -45,8 +45,10 @@ pub struct ChapterDiff {
 pub struct ParagraphDiff {
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its words.
-    pub text: Vec<ChangeSpan>,
+    /// Its words in the base. A new paragraph has none.
+    pub before: Option<Vec<ChangeSpan>>,
+    /// Its words in the head. A removed paragraph has none.
+    pub after: Option<Vec<ChangeSpan>>,
 }
 
 /// The paragraphs of narration of `items`: the `say` items between two `paragraph` items, joined, are one
@@ -139,51 +141,44 @@ fn words_of(text: &str) -> Vec<&str> {
     words
 }
 
-/// Join neighbour spans that have the same change.
-fn push_span(spans: &mut Vec<ChangeSpan>, text: &str, change: Option<SpanChange>) {
-    if text.is_empty() {
-        return;
-    }
+/// Join neighbour spans that are both changed, or both not changed.
+fn push_span(spans: &mut Vec<ChangeSpan>, text: &str, changed: bool) {
     if let Some(last) = spans.last_mut()
-        && last.change == change
+        && last.changed == changed
     {
         last.text.push_str(text);
         return;
     }
-    spans.push(ChangeSpan { text: text.to_string(), change });
+    spans.push(ChangeSpan { text: text.to_owned(), changed });
 }
 
-/// The spans of `before` and `after`: a longest common subsequence of words.
-fn word_spans(before: &str, after: &str) -> Vec<ChangeSpan> {
+/// The spans of `before` and those of `after`: the words out of their longest common subsequence are changed.
+fn word_spans(before: &str, after: &str) -> (Vec<ChangeSpan>, Vec<ChangeSpan>) {
     let old = words_of(before);
     let new = words_of(after);
     let diff = similar::TextDiff::from_slices(&old, &new);
-    let mut spans = Vec::new();
+    let (mut old, mut new) = (Vec::new(), Vec::new());
     for change in diff.iter_all_changes() {
         match change.tag() {
-            similar::ChangeTag::Equal => push_span(&mut spans, change.value(), None),
-            similar::ChangeTag::Delete => {
-                push_span(&mut spans, change.value(), Some(SpanChange::Removed))
+            similar::ChangeTag::Equal => {
+                push_span(&mut old, change.value(), false);
+                push_span(&mut new, change.value(), false);
             }
-            similar::ChangeTag::Insert => {
-                push_span(&mut spans, change.value(), Some(SpanChange::Added))
-            }
+            similar::ChangeTag::Delete => push_span(&mut old, change.value(), true),
+            similar::ChangeTag::Insert => push_span(&mut new, change.value(), true),
         }
     }
-    spans
+    (old, new)
 }
 
-/// The words of a paragraph that one side has, or that the two sides have (`None`).
-fn plain_spans(text: &str, change: Option<SpanChange>) -> Vec<ChangeSpan> {
-    let mut spans = Vec::new();
-    push_span(&mut spans, text, change);
-    spans
-}
-
-/// One paragraph that has one state for all its words.
+/// One paragraph whose words did not change, or that only one side has.
 fn whole_paragraph(text: &str, state: ChangeState) -> ParagraphDiff {
-    let change = (state == ChangeState::Removed).then_some(SpanChange::Removed);
-    ParagraphDiff { state, text: plain_spans(text, change) }
+    let spans = || vec![ChangeSpan { text: text.to_owned(), changed: false }];
+    ParagraphDiff {
+        state,
+        before: (state != ChangeState::New).then(spans),
+        after: (state != ChangeState::Removed).then(spans),
+    }
 }
 
 /// The paragraphs of a chapter that is new, removed, or whose narration did not change.
@@ -191,54 +186,42 @@ fn whole_paragraphs(paragraphs: &[String], state: ChangeState) -> Vec<ParagraphD
     paragraphs.iter().map(|paragraph| whole_paragraph(paragraph, state)).collect()
 }
 
-/// The paragraphs of a changed narration: the same, the changed words, a new paragraph or a
-/// removed paragraph.
+/// The paragraphs of a changed narration: the same, changed, new or removed.
 fn changed_paragraphs(before: &[String], after: &[String]) -> Vec<ParagraphDiff> {
     let old: Vec<&str> = before.iter().map(String::as_str).collect();
     let new: Vec<&str> = after.iter().map(String::as_str).collect();
     let diff = similar::TextDiff::from_slices(&old, &new);
-    let mut before_at = 0;
-    let mut after_at = 0;
-    let mut rows: Vec<(similar::ChangeTag, usize, usize)> = Vec::new();
+    let mut paragraphs = Vec::new();
+    // The paragraphs of the block between two that are the same.
+    let (mut removed, mut added) = (Vec::new(), Vec::new());
     for change in diff.iter_all_changes() {
         match change.tag() {
+            similar::ChangeTag::Delete => removed.push(change.value()),
+            similar::ChangeTag::Insert => added.push(change.value()),
             similar::ChangeTag::Equal => {
-                rows.push((similar::ChangeTag::Equal, before_at, after_at));
-                before_at += 1;
-                after_at += 1;
-            }
-            similar::ChangeTag::Delete => {
-                rows.push((similar::ChangeTag::Delete, before_at, after_at));
-                before_at += 1;
-            }
-            similar::ChangeTag::Insert => {
-                rows.push((similar::ChangeTag::Insert, before_at, after_at));
-                after_at += 1;
+                paragraphs.append(&mut paired(&removed, &added));
+                removed.clear();
+                added.clear();
+                paragraphs.push(whole_paragraph(change.value(), ChangeState::Same));
             }
         }
     }
-    let mut paragraphs = Vec::new();
-    let mut at = 0;
-    while at < rows.len() {
-        let (tag, old_at, new_at) = rows[at];
-        if tag == similar::ChangeTag::Delete
-            && rows.get(at + 1).is_some_and(|(next, _, _)| *next == similar::ChangeTag::Insert)
-        {
-            paragraphs.push(ParagraphDiff {
-                state: ChangeState::Changed,
-                text: word_spans(&before[old_at], &after[rows[at + 1].2]),
-            });
-            at += 2;
-            continue;
-        }
-        paragraphs.push(match tag {
-            similar::ChangeTag::Equal => whole_paragraph(&after[new_at], ChangeState::Same),
-            similar::ChangeTag::Delete => whole_paragraph(&before[old_at], ChangeState::Removed),
-            similar::ChangeTag::Insert => whole_paragraph(&after[new_at], ChangeState::New),
-        });
-        at += 1;
-    }
+    paragraphs.append(&mut paired(&removed, &added));
     paragraphs
+}
+
+/// The paragraphs of a block that changed: the first removed one goes with the first added one, the second with the second,
+/// and so on. What is left over is removed or new.
+fn paired(removed: &[&str], added: &[&str]) -> Vec<ParagraphDiff> {
+    let pairs = removed.iter().zip(added).map(|(old, new)| {
+        let (before, after) = word_spans(old, new);
+        ParagraphDiff { state: ChangeState::Changed, before: Some(before), after: Some(after) }
+    });
+    let gone = removed.iter().skip(added.len());
+    let gone = gone.map(|text| whole_paragraph(text, ChangeState::Removed));
+    let more = added.iter().skip(removed.len());
+    let more = more.map(|text| whole_paragraph(text, ChangeState::New));
+    pairs.chain(gone).chain(more).collect()
 }
 
 /// The paragraph of `head` in the place of the paragraph `place` of `base`: the one that the diff pairs with it.
@@ -421,17 +404,9 @@ mod tests {
         assert_eq!(chapters[1]["state"], "changed");
         assert_eq!(chapters[1]["narration"], true);
         assert_eq!(chapters[1]["picture"], false);
-        assert_eq!(
-            chapters[1]["paragraphs"][0]["text"],
-            serde_json::json!([
-                { "text": "Interest is " },
-                { "text": "a", "change": "removed" },
-                { "text": "the price of", "change": "added" },
-                { "text": " " },
-                { "text": "fee.", "change": "removed" },
-                { "text": "money.", "change": "added" },
-            ])
-        );
+        let changed = &chapters[1]["paragraphs"][0];
+        assert_eq!(marked(&changed["before"]), "Interest is [a] [fee.]");
+        assert_eq!(marked(&changed["after"]), "Interest is [the price of] [money.]");
         assert_eq!(chapters[2]["id"], "picture");
         assert_eq!(chapters[2]["narration"], false);
         assert_eq!(chapters[2]["picture"], true);
@@ -506,37 +481,96 @@ mod tests {
         let paragraphs = chapter["paragraphs"].as_array().expect("paragraphs");
         assert_eq!(paragraphs.len(), 2);
         assert_eq!(paragraphs[0]["state"], "changed");
-        assert_eq!(
-            paragraphs[0]["text"],
-            serde_json::json!([
-                { "text": "Hello. " },
-                { "text": "World.", "change": "removed" },
-                { "text": "Earth.", "change": "added" },
-            ])
-        );
+        assert_eq!(marked(&paragraphs[0]["before"]), "Hello. [World.]");
+        assert_eq!(marked(&paragraphs[0]["after"]), "Hello. [Earth.]");
         assert_eq!(paragraphs[1]["state"], "same");
-        assert_eq!(paragraphs[1]["text"], serde_json::json!([{ "text": "Next." }]));
+        assert_eq!(marked(&paragraphs[1]["after"]), "Next.");
+    }
+
+    /// The text of `side` of a paragraph, with its changed words in brackets. "-": it does not have this side.
+    fn marked(side: &serde_json::Value) -> String {
+        let Some(spans) = side.as_array() else { return "-".to_owned() };
+        let spans = spans.iter().map(|span| {
+            let text = span["text"].as_str().unwrap();
+            if span["changed"] == true { format!("[{text}]") } else { text.to_owned() }
+        });
+        spans.collect()
+    }
+
+    /// A video with one chapter of the paragraphs `texts`.
+    fn one_chapter(texts: &[&str]) -> serde_json::Value {
+        let items = texts.iter().flat_map(|text| [paragraph("Plan"), say(text)]);
+        snap_video("v", "h", vec![snap_chapter("c", &texts.join("|"), "pic", items.collect())])
     }
 
     #[test]
-    fn a_removed_sentence_is_struck_at_its_place() {
-        let base = snap_video(
-            "v",
-            "head",
-            vec![snap_chapter("c", "fp-1", "pic-1", vec![say("Keep this. Drop that.")])],
-        );
-        let head = snap_video(
-            "v",
-            "head",
-            vec![snap_chapter("c", "fp-2", "pic-1", vec![say("Keep this.")])],
-        );
-        assert_eq!(
-            diff_of(&base, &head)["chapters"][0]["paragraphs"][0]["text"],
-            serde_json::json!([
-                { "text": "Keep this." },
-                { "text": " Drop that.", "change": "removed" },
-            ])
-        );
+    fn the_paragraphs_of_a_changed_block_are_compared_in_their_order() {
+        let (one, two) = ("The bank keeps a part.", "The rest is a loan.");
+        let (one_now, two_now) = ("The bank keeps ten percent.", "The rest is a large loan.");
+        let old_one = "The bank keeps [a] [part.]";
+        let new_one = "The bank keeps [ten] [percent.]";
+        let new_two = "The rest is a [large ]loan.";
+        // The paragraphs before and after, then each row with its state, its old text and its new text. Then the number
+        // that the second paragraph has after the change.
+        let cases: [(&[&str], &[&str], &[[&str; 3]], Option<usize>); 6] = [
+            (
+                &[one, two],
+                &[one_now, two_now],
+                &[["changed", old_one, new_one], ["changed", two, new_two]],
+                Some(2),
+            ),
+            (
+                &[one, two, "End."],
+                &[one_now, two_now, "It comes back.", "End."],
+                &[
+                    ["changed", old_one, new_one],
+                    ["changed", two, new_two],
+                    ["new", "-", "It comes back."],
+                    ["same", "End.", "End."],
+                ],
+                Some(2),
+            ),
+            (
+                &[one, two],
+                &[one_now],
+                &[["changed", old_one, new_one], ["removed", two, "-"]],
+                None,
+            ),
+            (&["A.", two], &["A."], &[["same", "A.", "A."], ["removed", two, "-"]], None),
+            (
+                &["A.", two],
+                &["New.", "A.", two],
+                &[["new", "-", "New."], ["same", "A.", "A."], ["same", two, two]],
+                Some(3),
+            ),
+            (
+                &["A.", "Keep this. Drop that."],
+                &["A.", "Keep this."],
+                &[["same", "A.", "A."], ["changed", "Keep this.[ Drop that.]", "Keep this."]],
+                Some(2),
+            ),
+        ];
+        for (before, after, rows, second) in cases {
+            let (base, head) = (one_chapter(before), one_chapter(after));
+            let diff = diff_of(&base, &head);
+            let shown = diff["chapters"][0]["paragraphs"].as_array().unwrap().iter().map(|row| {
+                [
+                    row["state"].as_str().unwrap().to_owned(),
+                    marked(&row["before"]),
+                    marked(&row["after"]),
+                ]
+            });
+            assert_eq!(shown.collect::<Vec<_>>(), rows);
+            // An issue on the second paragraph moves with it.
+            let video = |json: serde_json::Value| -> SnapshotVideo {
+                serde_json::from_value(json).unwrap()
+            };
+            let place = Place { chapter: 0, number: 2 };
+            let instead = paragraph_instead(&video(base), place, &video(head));
+            let expected =
+                second.map(|number| (Place { chapter: 0, number }, after[number - 1].to_owned()));
+            assert_eq!(instead, expected, "{before:?} {after:?}");
+        }
     }
 
     #[test]

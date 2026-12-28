@@ -32,7 +32,7 @@ pub use calls::{
 };
 pub use contract::contract;
 pub use exchange::{Exchange, Service, Step};
-pub use git::{Commit, Entry, Signature, Version, text_of};
+pub use git::{Commit, Entry, Signature, Version, not_in_draft, text_of};
 pub use ids::{RepositoryId, is_name};
 pub use speech::{ASK_SPEECH, AskSpeech, SpeechRefusal, answered};
 
