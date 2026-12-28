@@ -29,6 +29,7 @@ impl Drop for Questions {
         if self.own.stopped() && self.own.types.open() {
             self.kept.open.end(&self.tsc);
         }
+        self.kept.open.used(&self.tsc);
     }
 }
 
@@ -71,6 +72,8 @@ fn answers(mut check: Check, address: usize, code: &v8::IsolateHandle, own: &Own
     }
     // The run can wait for other work.
     platform::post_call(address, |_| ());
+    // The run can end before this thread, which also uses the `tsc`.
+    open.used(&tsc);
 }
 
 /// The result of `check`, also when it has a defect.

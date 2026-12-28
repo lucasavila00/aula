@@ -19,7 +19,7 @@ use crate::lock;
 /// What `tsc` asks the client for. It writes and removes no file.
 const CALLBACKS: &str = "--callbacks=writeFile:error,removeFile:error,readFile,fileExists,directoryExists,getAccessibleEntries,realpath,stat";
 
-/// The `tsc` of each project, by the folder of the project. It stays open for the next runs.
+/// The `tsc` of each project and the time of its last use, by the folder of the project. It stays open for the next runs.
 #[derive(Default)]
 pub struct Open(Mutex<HashMap<PathBuf, (Arc<Tsc>, Instant)>>);
 
@@ -33,6 +33,14 @@ impl Open {
         };
         open.insert(folder.to_owned(), (Arc::clone(&one), Instant::now()));
         Ok(one)
+    }
+
+    /// A run lets go of `tsc` now: its time without use starts. A `tsc` that ended does not come back.
+    pub fn used(&self, tsc: &Arc<Tsc>) {
+        let mut open = lock(&self.0);
+        if let Some((_, used)) = open.values_mut().find(|(one, _)| Arc::ptr_eq(one, tsc)) {
+            *used = Instant::now();
+        }
     }
 
     /// Ends `tsc`, which failed. The next run of its project starts a new one.
