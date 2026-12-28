@@ -418,7 +418,7 @@ impl Checking {
         &self,
         said: &aula_check::types::SnapshotVideo,
     ) -> Result<Vec<Vec<ClipHash>>, Failure> {
-        let hash = |id: &String| self.project.media(id).map(|(hash, _)| hash);
+        let hash = |id: &String| self.project.graph.hash(&self.project.media(id)?);
         let clip = |clip: &Clip| {
             let image = clip.image.as_ref().map(hash).transpose()?;
             Ok(ClipHash { file: hash(&clip.path)?, image })

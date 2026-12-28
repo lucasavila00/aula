@@ -1,7 +1,8 @@
-//! The files that the graph reads: each one time, also when two threads ask at the same time.
+//! The files that the graph reads. It keeps the bytes of code and data, and reads each of these files one time, also when two
+//! threads ask at the same time.
 
 use std::collections::HashMap;
-use std::io::{self, ErrorKind};
+use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -9,15 +10,15 @@ use super::lock;
 use crate::{Files, Kind};
 
 /// The bytes of a file, or why there are none.
-type Read = Result<Arc<[u8]>, (ErrorKind, String)>;
+type Kept = Result<Arc<[u8]>, (ErrorKind, String)>;
 
-/// The files of a run, each read one time.
+/// The files of a run.
 pub struct Once {
     files: Arc<dyn Files>,
     /// A module that is no file: its path, and its text.
     written: Option<(PathBuf, String)>,
     /// What each read gave, by the path with no link in it.
-    read: Mutex<HashMap<PathBuf, Arc<OnceLock<Read>>>>,
+    read: Mutex<HashMap<PathBuf, Arc<OnceLock<Kept>>>>,
 }
 
 impl Once {
@@ -40,6 +41,11 @@ impl Once {
             read.map_err(|error| (error.kind(), error.to_string()))
         });
         read.clone().map_err(|(kind, text)| io::Error::new(kind, text))
+    }
+
+    /// The file `path`, to read it in parts. It keeps no byte.
+    pub fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+        self.files.open(path)
     }
 
     /// What is at `path`, and its size. With `follow`, what is after its links.

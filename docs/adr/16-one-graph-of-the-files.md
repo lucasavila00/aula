@@ -9,9 +9,10 @@ A command that needs one chapter must not read the others, and an error in one c
 
 ## The graph
 
-- One type, `Graph` in [the program](../../crates/aula-runtime/README.md), finds a file, reads it one time and has what it imports. All other code asks the graph.
+- One type, `Graph` in [the program](../../crates/aula-runtime/README.md), finds and reads each file, and has what it imports. All other code asks the graph.
 - A file has one identity: its real path, with no link in it, from the folder of `aula.json`. Two imports of one file give one module.
 - The name of a file in a message only goes out. No code finds a file by that name.
+- A run has one content for each file. The graph reads code and data one time, and keeps them. It reads a picture, a clip or a font each time that something needs the bytes, because these can be larger than the memory. It keeps only the hash: other bytes at a later read are an error.
 - The files of a chapter are those that the chapter and its themes reach. The graph reads no other file for it.
 
 ## How aula loads a module

@@ -14,7 +14,7 @@ use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aul
 use crate::Files;
 use crate::chapters::Failed;
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
-use crate::load::{Content, FileId, Graph, Hash, Package, TREE};
+use crate::load::{FileId, Graph, Package, TREE};
 use crate::modules;
 use crate::run::{State, string};
 use crate::types::questions;
@@ -119,14 +119,9 @@ impl Project {
         is_file.then(|| relative(&self.cwd, &resolve(&self.declared.folder, id)))
     }
 
-    /// The hash and the bytes of the picture or the clip `id`, that of an asset or of a timeline.
-    pub fn media(&self, id: &str) -> Result<(Hash, Arc<[u8]>), Failure> {
-        let id = self.graph.media(id).ok_or_else(|| format!("no import names the file {id}"))?;
-        let file = self.graph.file(&id).map_err(|problem| problem.message)?;
-        match &file.content {
-            Content::Media(bytes) => Ok((file.hash, Arc::clone(bytes))),
-            Content::Module(_) => unreachable!("the graph knows it as a picture or a clip"),
-        }
+    /// The file of the picture, the clip or the font `id`, that of an asset or of a timeline.
+    pub fn media(&self, id: &str) -> Result<FileId, Failure> {
+        self.graph.media(id).ok_or_else(|| format!("no import names the file {id}").into())
     }
 
     /// `problem` with the name of its file.
@@ -278,7 +273,8 @@ fn media_size(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(file) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    if let Some((_, read)) = settled(scope, project.media(&file))
+    let read = project.media(&file).and_then(|id| project.graph.bytes(&id));
+    if let Some(read) = settled(scope, read)
         && let Some(read) = bytes(scope, &read)
     {
         given.set(read.into());

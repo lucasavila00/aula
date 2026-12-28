@@ -110,7 +110,8 @@
 //! | The rules of a theme | The files that run, with their imports |
 //! | A picture, a clip or a font, and the fingerprint of a chapter | The bytes of the file, and their hash |
 //!
-//! It reads a file when something asks for it, one time in a run. All the isolates share what it read.
+//! It reads a file when something asks for it. All the isolates share what it read: it keeps code and data, and reads them one
+//! time in a run. Of a picture, a clip or a font it keeps only the hash. When a later read finds other bytes, it is an error.
 //!
 //! An import of a name in `provided`, an export of the program, gives the values of the program. So the videos and the
 //! steps have one engine.

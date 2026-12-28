@@ -175,7 +175,7 @@ fn sheet() -> u64 {
     };
     let out = out.path().to_string_lossy();
     let sheet = Pictures { scene: &scene, out: &out, page: &page, guides: true };
-    let made = peak(|| pictures(&Disk::default(), sheet, |_| Ok(Arc::from([])), || Ok(())).is_ok());
+    let made = peak(|| pictures(&Disk::default(), sheet, |_| Ok(Vec::new()), || Ok(())).is_ok());
     assert!(Path::new(&*out).join("sheet/sheet.png").exists());
     made
 }

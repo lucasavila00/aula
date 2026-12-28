@@ -778,6 +778,30 @@ fn only_a_file_that_an_import_loaded_is_media() {
     assert_eq!(ran, r#"["<svg/>",[6,null,null,null,null]]"#);
 }
 
+/// A run has one hash for a file: that of its first read.
+#[test]
+fn a_clip_that_changes_during_the_run_is_an_error() {
+    let index = "import clip from \"./clip.mp4\";\nexport default clip.file;\n";
+    let project = Project::new(&[("index.ts", index), ("clip.mp4", "the first clip")]);
+    let file = project.root.path().join("clip.mp4");
+    let serve = "const list = async () => {
+            const file = await load();
+            const read = () => new TextDecoder().decode(host.project.readMedia(file));
+            const all = [read(), read()];
+            try { host.wasm('file:///change') } catch {}
+            try { read() } catch (error) { all.push(String(error)) }
+            return left(JSON.stringify(all.join()));
+        };
+        return steps([], null, { list });";
+    let ran = project.check(serve, move |path| {
+        if path == Path::new("/change") {
+            fs::write(&file, "another clip").expect("the file changes");
+        }
+    });
+    let changed = "the file clip.mp4 changed while the command worked: run the command again";
+    assert_eq!(ran, format!("the first clip,the first clip,Error: {changed}"));
+}
+
 #[test]
 fn a_place_in_the_code_has_its_place_in_the_file() {
     let index = "type A = { a: string };

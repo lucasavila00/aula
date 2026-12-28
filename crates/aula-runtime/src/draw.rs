@@ -3,7 +3,6 @@
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::Command;
-use std::sync::Arc;
 
 use aula_check::export::{ExportCaption, ExportChapter, VideoFormat};
 use aula_check::sheets::{Sheet, Tile, TileEmbed};
@@ -76,7 +75,7 @@ pub struct Pictures<'a> {
 pub fn pictures(
     files: &dyn Files,
     pictures: Pictures<'_>,
-    file_of: impl Fn(&str) -> Result<Arc<[u8]>, Failure>,
+    file_of: impl Fn(&str) -> Result<Vec<u8>, Failure>,
     stop: impl Fn() -> Result<(), Failure>,
 ) -> Result<(), Failure> {
     let mut scene = pictures.scene.player()?;

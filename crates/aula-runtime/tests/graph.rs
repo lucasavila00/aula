@@ -296,7 +296,7 @@ impl Project {
     }
 
     /// Checks the chapters `given`, or all of them: what their modules did, or the messages when there is a type error. The
-    /// command starts in the folder `cwd`. No file is read two times.
+    /// command starts in the folder `cwd`. No file of code is read two times.
     fn check(&self, given: Option<usize>, cwd: &str) -> (Result<Loaded, String>, BTreeSet<String>) {
         let reads = Arc::<Mutex<Vec<PathBuf>>>::default();
         let seen = Arc::clone(&reads);
@@ -310,7 +310,8 @@ impl Project {
         let mut found = BTreeSet::new();
         for path in reads.lock().expect("no panic").iter() {
             let name = relative(&self.at("").to_string_lossy(), &path.to_string_lossy());
-            assert!(found.insert(name.clone()) || name == "aula.json", "a second read of {name}");
+            let many = name == "aula.json" || name.ends_with(".mp4");
+            assert!(found.insert(name.clone()) || many, "a second read of {name}");
         }
         (ran, found)
     }

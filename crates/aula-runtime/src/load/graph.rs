@@ -4,6 +4,7 @@
 use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::{self, Display};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -23,6 +24,7 @@ use super::{
     Converted, common_js, convert, dynamic, error_of, is_declaration, lock, module_error,
     only_types, placed,
 };
+use crate::host::Failure;
 use crate::imports::{How, Place, Written};
 use crate::{Files, Kind};
 
@@ -66,8 +68,8 @@ pub struct File {
 pub enum Content {
     /// Code or JSON: what V8 gets, or the error in the text. An error with no place is one of the import.
     Module(Result<Converted, Diagnostic>),
-    /// The bytes of a picture, a clip or a font.
-    Media(Arc<[u8]>),
+    /// A picture, a clip or a font. Its bytes are not in memory: [`Graph::bytes`] and [`Graph::copy`] read them.
+    Media,
 }
 
 /// An import in the text of a file.
@@ -105,14 +107,34 @@ pub enum Reach {
     Types,
 }
 
+/// What gets the bytes of a file, and the hash of what it got.
+struct Hashed<W> {
+    to: W,
+    hash: Sha256,
+}
+
+impl<W: Write> Write for Hashed<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let count = self.to.write(bytes)?;
+        self.hash.update(&bytes[..count]);
+        Ok(count)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.to.flush()
+    }
+}
+
 /// A file that the graph found.
 #[derive(Default)]
 struct Known {
     package: Option<Package>,
+    /// The hash of the first read of a picture, a clip or a font.
+    hash: OnceLock<Hash>,
     file: OnceLock<Result<Arc<File>, Diagnostic>>,
 }
 
-/// The files of a project and of its packages. It reads a file when something asks for it, one time in a run.
+/// The files of a project and of its packages. It reads a file when something asks for it: code and data one time in a run.
+/// The pictures, the clips and the fonts can be larger than the memory, so it keeps only their hash.
 pub struct Graph {
     pub files: Arc<Once>,
     /// The folder of `aula.json`, with no link in it.
@@ -176,7 +198,7 @@ impl Graph {
             return id.clone();
         }
         let id = FileId(id.into());
-        known.insert(id.clone(), Arc::new(Known { package, file: OnceLock::new() }));
+        known.insert(id.clone(), Arc::new(Known { package, ..Known::default() }));
         id
     }
 
@@ -214,18 +236,22 @@ impl Graph {
     }
 
     fn read(&self, id: &FileId, package: Option<Package>) -> Result<File, Diagnostic> {
-        let bytes = self.files.read(&self.path(id)).map_err(|error| {
-            module_error(format!("cannot read {id}: {error}"), id.as_str(), None)
-        })?;
+        let failed = |failure: Failure| module_error(failure.message, id.as_str(), None);
+        if is_asset_file(id.as_str()) {
+            let first = lock(&self.known)[id].hash.get().copied();
+            let hash = first.map_or_else(|| self.pass(id, io::sink(), "read"), Ok);
+            let hash = hash.map_err(failed)?;
+            let content = Content::Media;
+            return Ok(File { id: id.clone(), package, hash, content, imports: Vec::new() });
+        }
+        let bytes = self.files.read(&self.path(id));
+        let bytes =
+            bytes.map_err(|error| failed(Failure::of_file(&error, &format!("read {id}"))))?;
         let hash = Sha256::digest(&bytes).into();
         let mut written = Vec::new();
-        let content = if is_asset_file(id.as_str()) {
-            Content::Media(bytes)
-        } else {
-            let text = String::from_utf8_lossy(&bytes);
-            let of = package.as_ref().map(|one| &*one.name);
-            Content::Module(convert(id.as_str(), of, &text, &mut written))
-        };
+        let text = String::from_utf8_lossy(&bytes);
+        let of = package.as_ref().map(|one| &*one.name);
+        let content = Content::Module(convert(id.as_str(), of, &text, &mut written));
         let import = |written: Written| {
             let to = match written.how {
                 How::Dynamic => Err(dynamic()),
@@ -235,6 +261,41 @@ impl Graph {
         };
         let imports = written.into_iter().map(import).collect();
         Ok(File { id: id.clone(), package, hash, content, imports })
+    }
+
+    /// The hash of the file `id`.
+    pub fn hash(&self, id: &FileId) -> Result<Hash, Failure> {
+        let file = self.file(id).map_err(|problem| problem.message)?;
+        Ok(file.hash)
+    }
+
+    /// The bytes of the picture, the clip or the font `id`.
+    pub fn bytes(&self, id: &FileId) -> Result<Vec<u8>, Failure> {
+        let mut bytes = Vec::new();
+        self.pass(id, &mut bytes, "read")?;
+        Ok(bytes)
+    }
+
+    /// Writes the bytes of the picture, the clip or the font `id` to `to`, in parts.
+    pub fn copy(&self, id: &FileId, to: impl Write) -> Result<(), Failure> {
+        self.pass(id, to, "copy").map(|_| ())
+    }
+
+    /// Reads the file `id` in parts into `to`: its hash. A run has one hash for a file, so other bytes than those of the first
+    /// read are an error. `work` says what the caller does.
+    fn pass(&self, id: &FileId, to: impl Write, work: &str) -> Result<Hash, Failure> {
+        let known = Arc::clone(&lock(&self.known)[id]);
+        let mut to = Hashed { to, hash: Sha256::new() };
+        let copied =
+            self.files.open(&self.path(id)).and_then(|mut from| io::copy(&mut from, &mut to));
+        copied.map_err(|error| Failure::of_file(&error, &format!("{work} {id}")))?;
+        let hash = to.hash.finalize().into();
+        if *known.hash.get_or_init(|| hash) != hash {
+            let what =
+                format!("the file {id} changed while the command worked: run the command again");
+            return Err(what.into());
+        }
+        Ok(hash)
     }
 
     /// `from` and all the files that they reach. It reads only the code that it walks.

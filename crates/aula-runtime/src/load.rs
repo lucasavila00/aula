@@ -27,7 +27,7 @@ use serde_json::json;
 
 use crate::imports::{How, Place, Written, imports, place_in};
 use form::{only_types, required, wrong_form};
-pub use graph::{Content, File, FileId, Found, Graph, Hash, Import, Reach};
+pub use graph::{File, FileId, Found, Graph, Import, Reach};
 use packages::NOT_MADE;
 pub use packages::Package;
 
