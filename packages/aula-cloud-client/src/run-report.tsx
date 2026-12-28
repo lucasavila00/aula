@@ -8,7 +8,7 @@ import { RunSteps, type LogTarget } from "./run-steps.tsx";
 import type { CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
 import type { RunDetail, Finding, ShownWarnings } from "./generated/contract.ts";
 import { isActive } from "./page-texts.ts";
-import { ReloadWhileBuilding } from "./reload-while-building.tsx";
+import { ReloadPage } from "./reload-page.tsx";
 
 /** It loads the page again while the run waits or runs. Give it the number of the run as its `key`. */
 export function RunReport({
@@ -35,7 +35,7 @@ export function RunReport({
   return (
     <>
       {/* After the end of the run too, when the page does not have its last lines. */}
-      {(isActive(run) || shown.behind) && <ReloadWhileBuilding onReloaded={log.more} />}
+      {(isActive(run) || shown.behind) && <ReloadPage every="building" onReloaded={log.more} />}
       <Annotations
         capabilities={capabilities}
         run={{ ...run, commit }}

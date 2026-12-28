@@ -30,7 +30,7 @@ pub(crate) enum Copied {
     Nothing,
     /// The row of a draft.
     Draft {
-        row: DraftRow,
+        row: Box<DraftRow>,
         /// Whether the row is new.
         new: bool,
     },
@@ -136,7 +136,7 @@ impl GitBuild {
         }
         let written = records::draft(change, project, branch).await?;
         let written = written.ok_or_else(|| format!("the draft {branch} has no row"))?;
-        Ok(Copied::Draft { row: written, new: row.is_none() })
+        Ok(Copied::Draft { row: Box::new(written), new: row.is_none() })
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. Nothing changes when the draft is closed already.

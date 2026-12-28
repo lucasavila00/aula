@@ -18,12 +18,13 @@ export const BELOW = "border-l-2 border-kumo-hairline pl-3";
 /** The quiet line: the person and the day, then what the message did. A long email is cut, so the day stays beside
  * it. */
 export function Byline({
-  said: { person, platform, time },
+  said: { person, platform, time, revision },
   id,
   did,
   mark,
 }: {
-  readonly said: Pick<Message, "person" | "platform" | "time">;
+  /** With a revision, it is a comment on a draft. */
+  readonly said: Pick<Message, "person" | "platform" | "time"> & Partial<Pick<Message, "revision">>;
   /** The id of the issue or of the thread, in code mode. */
   readonly id?: string | null | undefined;
   readonly did?: ReactNode | null | undefined;
@@ -39,6 +40,7 @@ export function Byline({
           {day(time)}
         </time>
       </span>
+      {revision != null && <span>· Revision {revision}</span>}
       {did != null && <span>· {did}</span>}
       {id != null && (
         <span>

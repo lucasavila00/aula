@@ -3,7 +3,15 @@
 // of 320, 480 and 720 px (the viewports "Card in a chat").
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { card, cardClosedDraft, cardDraft, cardLong, cardPublishedDraft, otherCard } from "../happy-path/cards.ts";
+import {
+  card,
+  cardClosedDraft,
+  cardDraft,
+  cardLong,
+  cardOldRevision,
+  cardPublishedDraft,
+  otherCard,
+} from "../happy-path/cards.ts";
 import { PLAYING } from "../happy-path/video-page.tsx";
 import { CardFrame } from "./card-frame.tsx";
 
@@ -20,6 +28,8 @@ type Play = NonNullable<Story["play"]>;
 
 export const Draft: Story = { args: { cards: [cardDraft] } };
 export const PublishedDraft: Story = { args: { cards: [cardPublishedDraft] } };
+/** A newer revision is ready. */
+export const OldRevision: Story = { args: { cards: [cardOldRevision] } };
 export const ClosedDraft: Story = { args: { cards: [cardClosedDraft] } };
 export const LongTexts: Story = { args: { cards: [cardLong] } };
 

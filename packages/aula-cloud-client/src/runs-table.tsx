@@ -12,7 +12,7 @@ import { BranchRef, RunLink, RunStateLabel, StateIcon, stateText, WarningBadge }
 import { LocalTime } from "./local-time.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration } from "./page-texts.ts";
-import { ReloadWhileBuilding } from "./reload-while-building.tsx";
+import { ReloadPage } from "./reload-page.tsx";
 import { RunMenu } from "./run-actions.tsx";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
@@ -279,7 +279,7 @@ export function RunsList({
   const only = runs.previousCursor == null ? null : ["queue"];
   return (
     <>
-      <ReloadWhileBuilding key={String(only)} only={only} />
+      <ReloadPage every="building" key={String(only)} only={only} />
       <section aria-label="Queue" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <Text variant="heading" as="h2">

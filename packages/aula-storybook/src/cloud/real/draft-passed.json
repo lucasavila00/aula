@@ -32,17 +32,8 @@
   "address": "test123",
   "branch": "lucas-aula-0-43-0-1220",
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-  "author": "lucas@example.com",
-  "time": "2026-12-20T02:24:56.000Z",
   "state": "open",
   "version": null,
-  "check": {
-    "run": 456,
-    "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-    "state": "passed",
-    "warningCount": 0,
-    "errors": []
-  },
   "runs": [],
   "commits": [],
   "commitCount": 8,
@@ -60,7 +51,6 @@
   ],
   "current": {
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-    "time": "2026-12-20T02:27:58.013Z",
     "videos": [
       {
         "id": "what-is-aula-cloud",
@@ -231,7 +221,9 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": ["What is aula-cloud?"],
+        "videos": [
+          "What is aula-cloud?"
+        ],
         "narrator": "aula/george",
         "others": []
       }
@@ -242,5 +234,24 @@
   },
   "threads": [],
   "newLinks": [],
-  "takesComment": true
+  "takesComment": true,
+  "newest": {
+    "number": 1,
+    "subject": "A first video: what aula-cloud is for",
+    "author": "lucas@example.com",
+    "time": "2026-12-20T02:24:56.000Z",
+    "check": {
+      "state": "passed",
+      "detail": {
+        "run": 456,
+        "place": null,
+        "warningCount": 0,
+        "step": null
+      }
+    },
+    "video": "https://videos.lucasavila.com/acme/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud",
+    "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55"
+  },
+  "older": [],
+  "shown": 1
 }

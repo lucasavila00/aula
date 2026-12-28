@@ -444,12 +444,9 @@ pub async fn commit(
         None => versions.first().is_some_and(|version| version.commit == id),
     };
     // The newest commit of the draft, when it is another one.
-    let newest = match draft.filter(|_| !is_head) {
-        Some(DraftRow { newest: records::Revision { commit, subject, .. }, .. }) => {
-            Some(Squashed { commit, subject })
-        }
-        None => None,
-    };
+    let newest = draft
+        .filter(|_| !is_head)
+        .map(|DraftRow { newest, .. }| Squashed { commit: newest.commit, subject: newest.subject });
     let base = base_of(server, &project, &versions, &id).await?;
     let site = passed.as_ref().map(|passed| &passed.site);
     let changes = server.changes(&project, &base, site, id.as_str(), |_| None).await?;

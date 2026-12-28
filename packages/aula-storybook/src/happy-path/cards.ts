@@ -21,21 +21,32 @@ export const cardDraft: Card = {
   title: VIDEO_TITLE,
   address: ADDRESS,
   projectName: PROJECT_NAME,
-  draft: { name: DRAFT, state: "open" },
+  draft: { name: DRAFT, state: "open", revision: 3, ready: null },
   version: null,
 };
 export const cardPublishedDraft: Card = {
   ...cardDraft,
   page: link,
-  draft: { name: DRAFT, state: "published" },
+  draft: { name: DRAFT, state: "published", revision: 3, ready: null },
   version: 3,
 };
-export const cardClosedDraft: Card = { ...cardDraft, page: link, draft: { name: DRAFT, state: "closed" } };
+export const cardClosedDraft: Card = {
+  ...cardDraft,
+  page: link,
+  draft: { name: DRAFT, state: "closed", revision: 3, ready: null },
+};
+/** The person watches an older revision, and a newer one is ready. */
+export const cardOldRevision: Card = {
+  ...cardDraft,
+  draft: { name: DRAFT, state: "open", revision: 2, ready: 3 },
+};
 export const cardLong: Card = {
   ...cardDraft,
   title: "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
   draft: {
     name: "Show the names of the two banks on the screen, and say that the money moves at night",
     state: "open",
+    revision: 12,
+    ready: 14,
   },
 };

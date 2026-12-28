@@ -3,14 +3,17 @@
 import type { Message, Thread, ThreadChange } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { ANA, BEN, CLARA, FIRST_COMMIT, HEAD, SECOND_COMMIT } from "./team.ts";
 
-/** The head of the draft at `time`. */
-const headAt = (time: string): string => (time < "11:36" ? FIRST_COMMIT : time < "14:05" ? SECOND_COMMIT : HEAD);
+/** The newest revision of the draft at `time`. */
+const newestAt = (time: string): Pick<Message, "revision" | "commit"> => {
+  if (time < "11:36") return { revision: 1, commit: FIRST_COMMIT };
+  return time < "14:05" ? { revision: 2, commit: SECOND_COMMIT } : { revision: 3, commit: HEAD };
+};
 const written = (person: string, time: string, text: string, did?: ThreadChange | null | undefined): Message => ({
   person,
   platform: "web",
   time: `2026-12-19T${time}:00.000Z`,
   text,
-  commit: headAt(time),
+  ...newestAt(time),
   did,
 });
 /** A message of the agent of Ana. */

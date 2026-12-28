@@ -51,8 +51,14 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 function whatOf(card: Card): string {
   if (card.kind === "main") return "Published";
   const { draft, version } = card;
-  if (draft?.state === "open") return `Draft: ${draft.name}`;
-  if (draft?.state === "closed") return `Closed draft: ${draft.name}`;
+  if (draft != null && draft.state !== "published") {
+    const { name, revision, ready } = draft;
+    const what = draft.state === "open" ? "Draft" : "Closed draft";
+    // A narrow card cuts the end of the text.
+    return ready == null
+      ? `${what}, revision ${String(revision)}: ${name}`
+      : `Not the newest: revision ${String(revision)}, and revision ${String(ready)} is ready. ${what}: ${name}`;
+  }
   if (version == null) return "Not published";
   const published = `Published as version ${String(version)}`;
   return draft == null ? published : `${published}: ${draft.name}`;

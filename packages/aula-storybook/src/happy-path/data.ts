@@ -4,6 +4,7 @@
 // player plays. The people (team.ts) and the rest are made up. The comments, the threads, the cards and the
 // activity of the same story are in the files with these names.
 
+import { revisionOf } from "../cloud/revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchesProps,
@@ -25,6 +26,8 @@ import type {
   Version,
   RunRow,
   VersionProps,
+  RunState,
+  ShownRevision,
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
@@ -421,9 +424,8 @@ const VERSION_3 = "5b7e2c9a41d80f36e2b19c7d5a04f8e3c61b92d7";
 const idOf = (heading: string): string => heading.toLowerCase().replaceAll(/[^a-z]+/g, "-");
 
 /** The videos of the build of `commit`, each played by `linkOf`. */
-const videosOf = (commit: string, time: string, linkOf: (id: string) => string): TabVideos => ({
+const videosOf = (commit: string, linkOf: (id: string) => string): TabVideos => ({
   commit,
-  time,
   videos: VIDEOS.map(({ id, title, chapters }) => {
     let start = 0;
     return {
@@ -494,7 +496,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
   return {
     many: false,
     line: "10 videos: 1 changed, 9 unchanged.",
-    videos: videosOf(HEAD, TIME, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
+    videos: videosOf(HEAD, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
       id,
       title,
       state: id === VIDEO ? "changed" : "same",
@@ -551,6 +553,12 @@ const INFO: Info = {
   voices: [{ videos: [VIDEO_TITLE], narrator: "aula/george", others: ["aula/dora"] }],
 };
 
+/** The commit `at` of the draft, which was one push. */
+const pushed = (at: number) => {
+  const { commit = "", subject = "" } = COMMITS[at] ?? {};
+  return { commit, subject, author: ANA };
+};
+
 /** The draft page, ready to publish: it opens on Changes. The review is finished. */
 export const draft: BranchProps = {
   info: INFO,
@@ -559,18 +567,21 @@ export const draft: BranchProps = {
   name: DRAFT,
   branch: BRANCH,
   commit: HEAD,
-  author: ANA,
-  time: TIME,
+  newest: revisionOf(3, { ...pushed(2), time: TIME }, PASSED, draftLink(VIDEO)),
+  older: [
+    revisionOf(2, { ...pushed(1), time: "2026-12-19T13:41:00Z" }, PASSED, draftLink(VIDEO)),
+    revisionOf(1, { ...pushed(0), time: "2026-12-19T13:20:00Z" }, PASSED, draftLink(VIDEO)),
+  ],
+  shown: 3,
   state: "open",
   closed: null,
   version: null,
-  check: PASSED,
   retry: null,
   errors: [],
   runs: [run],
   commits: commitRows,
   commitCount: commitRows.length,
-  current: videosOf(HEAD, TIME, draftLink),
+  current: videosOf(HEAD, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
   codeChanges: CODE,
@@ -603,11 +614,21 @@ export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: 
 export const drafts: BranchesProps = {
   ...projectTab,
   branches: [
-    { name: DRAFT, branch: BRANCH, state: "open", check: PASSED, author: ANA, time: TIME, updated: "1 h ago" },
+    {
+      name: DRAFT,
+      branch: BRANCH,
+      state: "open",
+      revision: 3,
+      check: PASSED,
+      author: ANA,
+      time: TIME,
+      updated: "1 h ago",
+    },
     {
       name: "Add the equity video",
       branch: "ben-equity-video-1217",
       state: "published",
+      revision: 2,
       check: PASSED,
       author: BEN,
       time: "2026-12-17T10:00:00Z",
@@ -617,6 +638,7 @@ export const drafts: BranchesProps = {
       name: "The first videos",
       branch: "ana-first-videos-1212",
       state: "published",
+      revision: 2,
       check: PASSED,
       author: ANA,
       time: "2026-12-12T10:00:00Z",
@@ -657,6 +679,9 @@ export const videoLostParagraph = (frame: string): VideoProps => ({ ...video(fra
 export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), issues: longEmail });
 /** 120 closed issues: the first page of the list. */
 export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame), closed: manyClosed });
+/** The page shows the newest revision. */
+const NEWEST: ShownRevision = { number: 3, newest: 3, state: "passed", ready: null };
+
 /** The page of the video of the draft. */
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);
@@ -666,7 +691,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
   });
   return {
     ...ofVersion,
-    bar: { ...inProject(draftsHref).bar, draft: { state: "open", href } },
+    bar: { ...inProject(draftsHref).bar, draft: { state: "open", href, revision: NEWEST } },
     commit: HEAD,
     draft: BRANCH,
     share: null,
@@ -686,6 +711,20 @@ export const videoOfDraft = (frame: string): VideoProps => {
     takes: "comment",
   };
 };
+
+/** The page of an older revision of the draft: 2 of 3. `state` is that of the newest one. */
+export const videoOfOldRevision =
+  (state: RunState | null | undefined) =>
+  (frame: string): VideoProps => {
+    const newest = videoOfDraft(frame);
+    const ready = state === "passed" ? { number: 3, link: draftLink(VIDEO) } : null;
+    const bar = newest.bar.draft;
+    return {
+      ...newest,
+      commit: SECOND_COMMIT,
+      bar: { ...newest.bar, draft: bar && { ...bar, revision: { number: 2, newest: 3, state, ready } } },
+    };
+  };
 
 /** The page of the playlist of the video. */
 export const playlist: PlaylistProps = {
@@ -718,7 +757,7 @@ export const version: VersionProps = {
   commits: commitRows,
   commitCount: commitRows.length,
   runs: [run],
-  current: videosOf(VERSION_3, PUBLISHED, videoLink),
+  current: videosOf(VERSION_3, videoLink),
   changes,
   base: VERSION_2,
   codeChanges: CODE,
