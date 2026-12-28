@@ -140,7 +140,8 @@ a command asks of the code of a project.
 
 | Steps | Types | Isolate |
 | --- | --- | --- |
-| `list`, `load`, `thumbnail`, `slide-texts`, `rules`: the videos of the project, what a check reads of them, the thumbnail of one, the texts of its slides, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
+| `list`, `load`, `thumbnail`, `rules`: the videos of the project, what a check reads of them, the thumbnail of one, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
+| `slide-texts`: the texts of the slides of one video | `aula-check` (`steps`) | The other isolates |
 | `read`, `order`, `draw`: one chapter | `aula-narration` (`chapters`) | The other isolates of the run |
 
 A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostics of an error. The value is JSON.

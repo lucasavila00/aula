@@ -9,8 +9,8 @@ import { expect, test } from "vitest";
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aulaJson, inFolders, listed, ONE, videoIn } from "../aula-json.ts";
-import { type Ran } from "./run.ts";
-import { NO_THEME, writtenProject } from "./written.ts";
+import { aula, NO_PROGRAMS, type Ran } from "./run.ts";
+import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
 
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
@@ -325,3 +325,18 @@ test(
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
   },
 );
+
+test("a project with many videos builds with 1 GB of memory", { tags: ["program"], timeout: 30_000 }, async () => {
+  const ids = Array.from({ length: 40 }, (_, at) => `video-${String(at)}`);
+  await using written = await writtenProject({
+    "aula.json": aulaJson(inFolders(ids), {}),
+    "theme.ts": NO_THEME,
+    ...Object.fromEntries(ids.map((id) => [`${id}/chapter.ts`, CHAPTER])),
+  });
+  const { cwd, out, at } = written;
+  await fs.mkdir(at("config/aula"), { recursive: true });
+  await fs.writeFile(at("config/aula/config.jsonc"), JSON.stringify({ limits: { maxMemoryGigabytes: 1 } }));
+  const env = { ...NO_PROGRAMS, XDG_CONFIG_HOME: at("config") };
+  const { code, stderr } = await aula(["build", path.join(out, "site")], { cwd, out, input: "", env });
+  expect([code, stderr]).toEqual([0, ""]);
+});

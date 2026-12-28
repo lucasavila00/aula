@@ -18,6 +18,7 @@ import {
   m,
   paragraph,
   readChapter,
+  renderScene,
   say,
   show,
   videoRun,
@@ -74,6 +75,20 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
   expect(memory).toHaveLength(20);
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
   expect(last).toBeLessThanOrEqual(1.1 * second);
+});
+
+test("the engine frees a scene when it ends, before JavaScript collects its objects", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const memory = Array.from({ length: 20 }, () => {
+    renderScene((s) => {
+      s.add(m.Text("A text of a slide. ".repeat(40)));
+      s.wait(0.1);
+    }, {});
+    return getEngine(tested).memoryBytes();
+  });
+  const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
+  // The small handles of the objects wait for JavaScript.
+  expect(last).toBeLessThanOrEqual(1.5 * second);
 });
 
 test("an object of a run that ended is an error", async () => {

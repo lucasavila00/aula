@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { m, renderChapter, videoRun } from "../src/index.ts";
-import { renderScene } from "../src/chapter-run.ts";
+import { traceScene } from "../src/chapter-run.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -488,7 +488,7 @@ test("Create and Uncreate half way keep Manim's curve of no length at the curve 
   // Manim's pointwise_become_partial keeps the curves from floor(a·n) to floor(b·n): a square
   // half drawn has three curves, the third one a point at the corner (-1, -1).
   for (const make of [m.Create, m.Uncreate]) {
-    const trace = renderScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 }), {}).trace;
+    const trace = traceScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 }), {});
     const half = trace[29]?.[0]?.points ?? [];
     expect(half).toHaveLength(12);
     for (const p of half.slice(8)) expect(p).toEqual([-1, -1]);
