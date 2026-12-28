@@ -593,7 +593,7 @@ mod tests {
     use aula_mobject::Color;
     use aula_mobject::shapes::{arc, rectangle};
     use aula_scene::scene::{
-        Clock, Content, Kind, Layer, Placed, Scene, Segment, Shape, ShapeKey, TIME, Timing,
+        Clock, Content, Kind, Layer, Placed, Scene, Segment, Shape, ShapeKey, Space, TIME, Timing,
     };
     use aula_scene::{Recorder, Recording};
     use aula_stage::FrameSink;
@@ -753,8 +753,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 6.0 / FPS,
-                fixed_in_frame: false,
-                zoomed: Default::default(),
+                space: Space::World,
                 parent: None,
                 content: Content::Shape(Shape {
                     segments: vec![Segment {

@@ -3,8 +3,8 @@
 // has more than `LIMITS.surfacePixels` pixels, at each size of the screen.
 //
 // An effect of the camera needs the pixels around each pixel, so it runs on the stage, when all the strips are there: an
-// effect draws only rectangles and copies of small canvases. The zoomed display and the things in screen space come
-// after it, in strips again.
+// effect draws only rectangles and copies of small canvases. What comes after it is in strips again: the zoomed
+// display, the fade at the end of the chapter and the things in screen space.
 import type { FrameCommands } from "aula-engine";
 
 import { clearBars, type Fit, paint, type PaintedScene, partsOf, type Scratch, type Tools } from "./paint.ts";
@@ -93,7 +93,7 @@ export function stagePainter(
     else {
       drawStrips(stage, parts.world, scene, fit, false);
       paint(stage, parts.effects, scene, fit, tools);
-      if (parts.screen.length > 0) drawStrips(stage, parts.screen, scene, fit, true);
+      if (parts.after.length > 0) drawStrips(stage, parts.after, scene, fit, true);
     }
     clearBars(stage, fit);
   };

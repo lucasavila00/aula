@@ -47,7 +47,7 @@
 //! sampler puts the place and the opacity of the loop on the command, and finds the segment at the
 //! part of the round that is done.
 //!
-//! The zoomed display ([`crate::scene::ZoomedRole::Display`]) draws its own fill, then the world a
+//! The zoomed display ([`Space::ZoomedDisplay`]) draws its own fill, then the world a
 //! second time: a `CLIP` with its outline, the commands of each layer in world space that is not of the
 //! zoomed display itself, and an `UNCLIP`. In them, the box of the small frame goes to the corners of the
 //! display.
@@ -64,17 +64,16 @@
 //! and never overlap.
 
 use aula_mobject::SCALE;
+use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::{Window, pixel};
 use aula_mobject::geometry::{Affine, IDENTITY, apply, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, smooth, table_at};
 use aula_stage::chapter::FPS;
 
-use crate::binary::{
-    FIXED_IN_FRAME, FOCUS, LIGHT, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME,
-    ZOOMED_DISPLAY, ZOOMED_MEMBER, kind, window,
-};
-use crate::scene::{RATE_LOOP, RATE_TABLE, View};
+use crate::binary::{LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, kind, window};
+use crate::layers::{Shown, World};
+use crate::scene::{RATE_LOOP, RATE_TABLE, Space, View};
 
 /// The ops of the commands.
 pub mod op {
@@ -524,13 +523,11 @@ impl Sampler {
         out.commands.clear();
         out.loops.clear();
         out.geometry.clear();
-        out.commands.push(op::CLEAR);
-        out.commands.extend(scene.background().map(f32::to_bits));
         // The ambient motion is on the screen, after the camera frame: it moves the screen by the same
         // pixels at each size of the frame.
         let ambient = ambient_motion_at(&scene, moment(&scene, ambient_seconds));
         let frame = camera_frame_at(&scene, t, &mut out.clocks);
-        let world = frame.map_or(ambient, |frame| compose(ambient, frame));
+        let view = frame.map_or(ambient, |frame| compose(ambient, frame));
         let now = t + NEAR;
         // A layer is in one node of the path of the second of `now`: the lists of the nodes have no
         // layer in common, and together they are in the drawing order once sorted.
@@ -543,51 +540,13 @@ impl Sampler {
             let layer = scene.layer(id as usize);
             now >= layer.start && now < layer.stop && layer.flags & LOOP == 0
         });
-        let layers = || self.layers.iter().map(|&id| scene.layer(id as usize));
-        // The world, the effects of the camera on it, the zoomed display, the fade at the end, then the
-        // things in screen space: no effect changes them.
-        let mut flags = 0;
-        for layer in layers() {
-            flags |= layer.flags;
-            if layer.flags & (NOT_ZOOMED | AREA) == 0 {
-                commands_of(&scene, &layer, t, (world, 1.0), &mut out);
-            }
-        }
-        for flag in [FOCUS, LIGHT] {
-            if flags & flag != 0 {
-                effect(&scene, flag, layers(), t, world, &mut out);
-            }
-        }
-        if flags & (ZOOMED_MEMBER | ZOOMED_DISPLAY) != 0 {
-            let above = FIXED_IN_FRAME | AREA;
-            for layer in
-                layers().filter(|l| l.flags & (NOT_ZOOMED | AREA) != 0 && l.flags & above == 0)
-            {
-                commands_of(&scene, &layer, t, (world, 1.0), &mut out);
-                if layer.flags & ZOOMED_DISPLAY == 0 {
-                    continue;
-                }
-                let Some(zoomed) = zoomed_at(&scene, &layer, t, &mut out) else { continue };
-                out.commands.extend([op::CLIP, zoomed.path[0], zoomed.path[1]]);
-                push_transform(out.commands, compose(world, zoomed.outline));
-                let view = compose(world, zoomed.place);
-                for layer in layers().filter(|l| l.flags & (NOT_ZOOMED | AREA) == 0) {
-                    commands_of(&scene, &layer, t, (view, zoomed.opacity), &mut out);
-                }
-                out.commands.push(op::UNCLIP);
-            }
-        }
-        let fade = end_fade_at(&scene, t);
-        if fade > 0.0 {
-            // The sheet goes past the frame: a canvas can show a part of a pixel outside it.
-            let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));
-            append_sheet(out.commands, out.geometry, [-w, -h], [2.0 * w, 2.0 * h], fade);
-        }
-        if flags & FIXED_IN_FRAME != 0 {
-            for layer in layers().filter(|l| l.flags & (FIXED_IN_FRAME | AREA) == FIXED_IN_FRAME) {
-                commands_of(&scene, &layer, t, (IDENTITY, 1.0), &mut out);
-            }
-        }
+        let mut world = World::new(out, Shown { scene, t, ids: &self.layers }, view);
+        world.objects();
+        world.effect(CameraEffect::Focus);
+        world.effect(CameraEffect::Light);
+        world.zoomed_display();
+        world.end_fade();
+        world.screen().objects();
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
 
@@ -599,7 +558,7 @@ impl Sampler {
 
 /// Appends one fill of the rectangle from its top left corner to its bottom right one, in the
 /// geometry of the frame, in the background colour of its clear.
-fn append_sheet(
+pub(crate) fn append_sheet(
     commands: &mut Vec<u32>,
     geometry: &mut Vec<u32>,
     [left, top]: [f64; 2],
@@ -630,7 +589,7 @@ fn append_sheet(
 
 /// How much of world space the fade at the end of the scene hides at time `t`: 0 before it, 1 on
 /// the last frame. As in an animation, its first frame shows its first step.
-fn end_fade_at(scene: &SceneView, t: f64) -> f64 {
+pub(crate) fn end_fade_at(scene: &SceneView, t: f64) -> f64 {
     let fade = scene.end_fade();
     let start = scene.seconds() - fade;
     if fade == 0.0 || t + NEAR < start {
@@ -649,16 +608,16 @@ fn moment(scene: &SceneView, seconds: f64) -> f64 {
 }
 
 /// The buffers that one frame writes, and its clocks.
-struct Out<'a> {
-    commands: &'a mut Vec<u32>,
-    geometry: &'a mut Vec<u32>,
+pub(crate) struct Out<'a> {
+    pub(crate) commands: &'a mut Vec<u32>,
+    pub(crate) geometry: &'a mut Vec<u32>,
     clocks: Clocks<'a>,
     /// The loop layers that the frame computed.
     loops: &'a mut Vec<(u32, Option<Round>)>,
 }
 
 /// The values of the clocks at the time of one frame.
-struct Clocks<'a> {
+pub(crate) struct Clocks<'a> {
     values: &'a mut [(u32, f64)],
     stamp: u32,
 }
@@ -779,23 +738,25 @@ fn view_at(scene: &SceneView, segments: (u32, u32), t: f64, clocks: &mut Clocks)
     }
 }
 
-/// The flags of a layer that the zoomed display does not show: it shows only the world, without itself.
-const NOT_ZOOMED: u32 = FIXED_IN_FRAME | ZOOMED_MEMBER | ZOOMED_DISPLAY | LOOP;
-
 /// The zoomed display at one time.
-struct ZoomedNow {
+pub(crate) struct ZoomedNow {
     /// The path of the display, and the transform that places it, as in [`Drawn`].
-    path: [u32; 2],
-    outline: Affine,
+    pub(crate) path: [u32; 2],
+    pub(crate) outline: Affine,
     /// The transform from the box of the small frame to the corners of the display.
-    place: Affine,
+    pub(crate) place: Affine,
     /// The opacity of the fill of the display.
-    opacity: f64,
+    pub(crate) opacity: f64,
 }
 
 /// The zoomed display `layer` at time `t`; none when it does not show, or when a path that an
 /// animation draws has not its three corners yet.
-fn zoomed_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Option<ZoomedNow> {
+pub(crate) fn zoomed_at(
+    scene: &SceneView,
+    layer: &LayerRef,
+    t: f64,
+    out: &mut Out,
+) -> Option<ZoomedNow> {
     let (drawn, _) = drawn_in_loop(scene, layer, t, out)?;
     let opacity = drawn.paint[3].min(1.0);
     let [id, at] = drawn.path;
@@ -832,7 +793,7 @@ fn keys_at(count: u32, u: f64, at: impl Fn(u32) -> f64) -> (u32, u32, f64) {
     (lo, next, if length > 0.0 { ((u - at(lo)) / length).max(0.0) } else { 0.0 })
 }
 
-fn push_transform(commands: &mut Vec<u32>, m: Affine) {
+pub(crate) fn push_transform(commands: &mut Vec<u32>, m: Affine) {
     commands.extend(m.map(|x| (x as f32).to_bits()));
 }
 
@@ -925,11 +886,8 @@ fn picture_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Opt
     Some((round.map_or(m, |r| compose(r.place, m)), opacity))
 }
 
-/// The flags of a layer that is an area of an effect.
-const AREA: u32 = LIGHT | FOCUS;
-
 /// The commands of `layer` at time `t`, in the view `view` and with its opacity `by` times.
-fn commands_of(
+pub(crate) fn commands_of(
     scene: &SceneView,
     layer: &LayerRef,
     t: f64,
@@ -943,28 +901,26 @@ fn commands_of(
     }
 }
 
-/// The commands of the effect `flag` of the camera: its areas that show, then the effect. While one area
+/// The commands of the effect `kind` of the camera: its `areas` that show, each in its view, then the effect. While one area
 /// goes out and another one comes in, each has the share of its strength, and the effect has the sum of
 /// their strengths.
-fn effect(
+pub(crate) fn effect(
     scene: &SceneView,
-    flag: u32,
-    layers: impl Iterator<Item = LayerRef>,
+    kind: CameraEffect,
+    areas: impl Iterator<Item = (LayerRef, Affine)>,
     t: f64,
-    world: Affine,
     out: &mut Out,
 ) {
     let bits = |x: f64| (x as f32).to_bits();
     let first = out.commands.len();
     let mut sum = 0.0;
-    for layer in layers.filter(|layer| layer.flags & flag != 0) {
+    for (layer, view) in areas {
         let Some((Drawn { path, place, paint }, _)) = drawn_in_loop(scene, &layer, t, out) else {
             continue;
         };
         if paint[3] < SHOWN {
             continue;
         }
-        let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
         let m = compose(view, place);
         let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
         sum += paint[3];
@@ -979,12 +935,13 @@ fn effect(
         area[10] = bits(f64::from(f32::from_bits(area[10])) / sum);
     }
     let strength = sum.min(1.0);
-    if flag == FOCUS {
-        out.commands.extend([op::FOCUS, bits(strength * BLUR_MOST)]);
-    } else {
-        out.commands.push(op::LIGHT);
-        out.commands.extend(scene.background().map(f32::to_bits));
-        out.commands.push(bits(strength * LIGHT_MOST));
+    match kind {
+        CameraEffect::Focus => out.commands.extend([op::FOCUS, bits(strength * BLUR_MOST)]),
+        CameraEffect::Light => {
+            out.commands.push(op::LIGHT);
+            out.commands.extend(scene.background().map(f32::to_bits));
+            out.commands.push(bits(strength * LIGHT_MOST));
+        }
     }
 }
 
@@ -1010,7 +967,7 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut stamp = 0;
     let displays: Vec<LayerRef> = (0..scene.layers())
         .map(|i| scene.layer(i))
-        .filter(|layer| layer.flags & ZOOMED_DISPLAY != 0)
+        .filter(|layer| layer.space() == Space::ZoomedDisplay)
         .collect();
     for i in 0..scene.layers() {
         let layer = scene.layer(i);
@@ -1030,7 +987,7 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
                 clocks: Clocks { values: &mut clocks, stamp },
                 loops: &mut loops,
             };
-            let view = if layer.flags & FIXED_IN_FRAME != 0 {
+            let view = if layer.space() == Space::Screen {
                 IDENTITY
             } else {
                 let ambient = ambient_motion_at(scene, t);
@@ -1043,7 +1000,7 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
                 most[1] = most[1].max(m[2].hypot(m[3]));
             };
             shows(compose(view, m));
-            if layer.flags & NOT_ZOOMED != 0 {
+            if layer.space() != Space::World {
                 continue;
             }
             for display in displays.iter().filter(|d| t + NEAR >= d.start && t + NEAR < d.stop) {
@@ -2505,8 +2462,7 @@ mod tests {
         let layer = |i: u32| Layer {
             start: at(i),
             stop: at(i + 10),
-            fixed_in_frame: false,
-            zoomed: Default::default(),
+            space: Space::World,
             parent: None,
             content: Content::Shape(Shape {
                 segments: vec![Segment {

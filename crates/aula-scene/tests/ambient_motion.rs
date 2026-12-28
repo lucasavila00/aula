@@ -9,7 +9,7 @@ use aula_mobject::Color;
 use aula_mobject::anim::{animate, fade_in};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::shapes::rectangle;
-use aula_scene::scene::Scene;
+use aula_scene::scene::{Scene, Space};
 use aula_scene::{Recorder, Recording};
 use aula_stage::narration::{Cue, Word};
 use aula_stage::{Chapter, Header, Narration, Options};
@@ -101,7 +101,7 @@ fn off_gives_the_scene_of_a_chapter_with_no_ambient_motion() {
 #[test]
 fn an_ambient_motion_moves_world_space_and_not_screen_space() {
     let scene = chapter_scene("breathe");
-    let fixed: Vec<bool> = scene.layers.iter().map(|l| l.fixed_in_frame).collect();
+    let fixed: Vec<bool> = scene.layers.iter().map(|l| l.space == Space::Screen).collect();
     // The logo, the box and the label: only the logo is in screen space.
     assert_eq!(fixed.iter().filter(|&&f| f).count(), 1, "{fixed:?}");
     assert_eq!(fixed.len(), 3);
@@ -111,7 +111,7 @@ fn an_ambient_motion_moves_world_space_and_not_screen_space() {
 fn a_member_that_an_object_in_screen_space_gets_late_does_not_move() {
     let scene = chapter_with("breathe", true, 2);
     // The two bars of the logo, the box and the label.
-    assert_eq!(scene.layers.iter().filter(|l| l.fixed_in_frame).count(), 2);
+    assert_eq!(scene.layers.iter().filter(|l| l.space == Space::Screen).count(), 2);
 }
 
 #[test]

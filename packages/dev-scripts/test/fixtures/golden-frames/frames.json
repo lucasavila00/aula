@@ -90,5 +90,12 @@
     "chapter": 1,
     "frame": 624,
     "shows": "the middle of the fade at the end of a chapter: the text fades, and the logo and the notice stay"
+  },
+  {
+    "name": "each-layer",
+    "example": "talk",
+    "chapter": 2,
+    "frame": 1029,
+    "shows": "the start of the fade at the end of a chapter over the focus, the light and the zoomed display: a bar in screen space, the logo and the notice stay"
   }
 ]

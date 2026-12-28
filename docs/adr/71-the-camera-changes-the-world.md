@@ -12,10 +12,14 @@
 - **There is no mask API.** The author names the parts to light, or gives a shape.
 - **No title stays on the picture.** The title of a chapter is on its card, and fades out with it.
 
-aula draws in this order:
+A frame has five layers. aula draws them in this order:
 
-1. The world, with its focus and its light.
-2. [The zoomed display](../../packages/aula-method/reference/chapters.md#the-zoomed-camera).
-3. The fade at the end of the chapter: the colour of the background, over all of the above.
-4. The things in screen space. No effect changes them.
-5. The captions.
+| Layer | What changes it |
+| --- | --- |
+| 1. The background | Nothing |
+| 2. The world | The ambient motion and the camera, then the focus, the light and the fade at the end of the chapter |
+| 3. [The zoomed display](../../packages/aula-method/reference/chapters.md#the-zoomed-camera) | The ambient motion, the camera and the fade at the end; not the focus and the light |
+| 4. Screen space | Nothing |
+| 5. The captions | Nothing |
+
+An effect changes only what is drawn before it. In the code (`crates/aula-scene/src/layers.rs`), an effect is a method of the world, and the world is complete before screen space starts: no code can put an effect over an object in screen space.

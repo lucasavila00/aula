@@ -384,12 +384,12 @@ function wordsOf(op: number | null | undefined): number {
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
-/** The commands of a frame with an effect: `world` is before the effects, `effects` are the effects, and `screen` is
- * after them. */
+/** The commands of a frame with an effect: `world` is before the effects, `effects` are the effects, and `after` is what
+ * is drawn after them: the zoomed display, the fade at the end and screen space. */
 export interface FrameParts {
   world: FrameCommands;
   effects: FrameCommands;
-  screen: FrameCommands;
+  after: FrameCommands;
 }
 
 /** The parts of `frame`, or null when it has no effect. */
@@ -405,7 +405,7 @@ export function partsOf(frame: FrameCommands): FrameParts | null | undefined {
   }
   if (first === end) return null;
   const part = (from: number, to: number): FrameCommands => ({ ...frame, commands: from, length: to - from });
-  return { world: part(frame.commands, first), effects: part(first, last), screen: part(last, end) };
+  return { world: part(frame.commands, first), effects: part(first, last), after: part(last, end) };
 }
 
 /** The box around the points that it gets, each with the transform `a` to `f`. */
