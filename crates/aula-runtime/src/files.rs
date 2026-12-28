@@ -3,7 +3,7 @@
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
 use std::fs::File;
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -13,12 +13,17 @@ use cached_dag::{LockFiles, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
+/// A file that is read in parts, from any place in it.
+pub trait ReadSeek: Read + Seek {}
+
+impl<T: Read + Seek> ReadSeek for T {}
+
 /// The files of a run. All its threads use them.
 pub trait Files: Send + Sync {
     /// The bytes of the file `path`.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
     /// The file `path`, to read it in parts.
-    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>>;
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>>;
     /// The file `path`, new or with no bytes, to write it in parts.
     fn create(&self, path: &Path) -> io::Result<Box<dyn Write>>;
     /// Writes the file `path`, new or in place of its bytes.
@@ -142,7 +147,7 @@ impl Files for Disk {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         std::fs::read(path)
     }
-    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
         Ok(Box::new(File::open(path)?))
     }
     fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
@@ -277,7 +282,7 @@ impl Files for Folders {
         let (folder, path) = self.read_in(path)?;
         folder.read(path)
     }
-    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
         let (folder, path) = self.read_in(path)?;
         Ok(Box::new(folder.open(path)?))
     }

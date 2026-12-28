@@ -1,6 +1,6 @@
 // The objects that only Inside the Rust Engine has. The others come from `example-kit/request-video` and
-// `example-kit/chapter-video`. The `storyboard` of index.ts gives the meaning of each one, and asset-examples.ts draws
-// all of them in one picture. Nothing here is added to a scene: a move does it.
+// `example-kit/chapter-video`. asset-examples.ts gives the meaning of each one, and draws all of
+// them in one picture. Nothing here is added to a scene: a move does it.
 import { m } from "@beff/aula";
 import { CODE, ENGINE } from "example-kit/chapter-video";
 import { earth, GREY, INK, INSIDE, moon, panel, type Panel, sun } from "example-kit/request-video";

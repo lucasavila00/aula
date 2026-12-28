@@ -1,6 +1,5 @@
 // The recurring objects of the videos about aula itself (`kit.aula`): the colours, the row
-// column, the engine box, boxes for hosts, tags, code panels and the time line. Each of those
-// videos gives their meaning in its storyboard header.
+// column, the engine box, boxes for hosts, tags, code panels and the time line.
 import { m } from "@beff/aula";
 
 import * as palette from "./palette.ts";

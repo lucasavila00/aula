@@ -16,12 +16,13 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { fault } from "./errors.ts";
+import { type Either, fault } from "./errors.ts";
 import { FILE_USES } from "./generated/constants.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { MediaSource, StackFrame } from "./run.ts";
+import type { ClipFile } from "./generated/interfaces/aula-engine-engine.js";
+import type { ClipSource, MediaSource, StackFrame } from "./run.ts";
 
 /** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
  * (`assetModule`) apart from this module, with the same mark. */
@@ -89,15 +90,21 @@ interface AssetHost {
   frames(error: Error): readonly StackFrame[];
   name(file: string): string | undefined | null;
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
+  clips?: ClipSource | null | undefined;
 }
 
-/** A resolved file: the file, its name in the messages, and its bytes. */
+/** A resolved file: the file, its name in the messages, and what the host reads of it. */
 export interface ResolvedAsset {
   /** The file, as the module loader names it (`Asset.file`). */
   readonly file: string;
   /** The name in the messages (`Host.name`): nothing finds a file by it. */
   readonly path: string;
+  /** The bytes of a picture or a font. */
   read(): Uint8Array;
+  /** The kind and the length of a clip (`ClipSource.clip`). */
+  clip(withImage: boolean): Either<Diagnostic, ClipFile>;
+  /** The check of the picture of a sound (`ClipSource.clipImage`). */
+  clipImage(): Either<Diagnostic, null>;
   /** `d`, an error of this file that the engine found (with no place), at the line of the use. */
   at(d: Diagnostic): Diagnostic;
 }
@@ -188,7 +195,16 @@ export function resolveAsset(
   const problem = getEngine(capabilities).engine.checkFile(use, path, source == null ? null : BigInt(source.size));
   if (problem != null) return at(problem);
   if (source == null) return fault(`no file ${path} after its check`);
-  return { file: value.file, path, read: () => source.read(), at };
+  const { file } = value;
+  const clips = (): ClipSource => host.clips ?? fault(`the host reads no clip, and an embed has ${path}`);
+  return {
+    file,
+    path,
+    read: () => source.read(),
+    clip: (withImage) => clips().clip(file, withImage),
+    clipImage: () => clips().clipImage(file),
+    at,
+  };
 }
 
 /** True when a value is a diagnostic, not a resolved file. */
