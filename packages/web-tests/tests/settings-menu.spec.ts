@@ -294,6 +294,21 @@ test("a dialog opens with the focus in it, and gives the focus back to the setti
     await expect(info).toBeHidden();
     await expect(settings).toBeFocused();
   });
+  await test.step("a menu that opens while the dialog closes keeps the focus, and Escape closes it", async () => {
+    await (await openAdvanced(page)).getByRole("menuitem", { name: "Info" }).click();
+    await expect(info).toBeVisible();
+    // The dialog gives the focus back at the end of its transition. It is long here: the menu opens before that.
+    const slow = await page.addStyleTag({ content: "[role=dialog] { transition-duration: 2s !important; }" });
+    await page.keyboard.press("Escape");
+    const menu = await openMenu(page);
+    await expect(page.locator(".build-facts")).toHaveCount(1);
+    await expect(page.locator(".build-facts")).toHaveCount(0);
+    await slow.evaluate((style) => style.parentNode?.removeChild(style));
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(settings).toBeFocused();
+  });
   await test.step("the Info dialog in full screen", async () => {
     await press(page.getByRole("button", { name: "Full screen" }));
     await expect.poll(() => page.evaluate(() => document.fullscreenElement != null)).toBe(true);
