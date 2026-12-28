@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::path::Path;
 
+use aula_media::probe_clip;
 use aula_narration::cue;
 use aula_narration::script::{Cue, narration};
 use aula_narration::stored::SpeechKey;
@@ -13,7 +14,7 @@ use cached_dag::kept_file;
 use serde_json::Value;
 
 use crate::host::Either;
-use crate::{Host, highlight, hosted, voice};
+use crate::{Host, clips, highlight, hosted, voice};
 
 /// The answer, as JSON, of the function `name` of `host` for the arguments `args`, a JSON array.
 ///
@@ -22,6 +23,16 @@ use crate::{Host, highlight, hosted, voice};
 /// No function has the name here, or the arguments are not those of the function.
 pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String, Box<dyn Error>> {
     let answer = match name {
+        "clip" => {
+            let (file, with_image): (String, bool) = serde_json::from_value(args)?;
+            let probed = probe_clip(host.files().open(Path::new(&file))?)?;
+            serde_json::to_string(&clips::clip(&file, probed, with_image))
+        }
+        "clipImage" => {
+            let (file,): (String,) = serde_json::from_value(args)?;
+            let probed = probe_clip(host.files().open(Path::new(&file))?)?;
+            serde_json::to_string(&clips::clip_image(&file, probed))
+        }
         "highlight" => {
             let (source,) = serde_json::from_value(args)?;
             serde_json::to_string(&highlight::highlight(&source))

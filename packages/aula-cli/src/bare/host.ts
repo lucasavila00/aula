@@ -2,7 +2,7 @@
 // context that scripts/build-bare.ts lists. crates/aula-runtime/src/host.rs makes it. This type is the contract.
 
 import type { Capability } from "@beff/diy";
-import type { CoreModule, Highlight } from "aula-engine";
+import type { ClipSource, CoreModule, Highlight } from "aula-engine";
 
 /** The open project. Its files are those of `RunProject` and of the imports: the real path of a file, from the folder of
  * `aula.json`. */
@@ -22,7 +22,10 @@ interface Project {
   readonly exists: (path: string) => boolean;
   /** The size of the picture, the clip or the font `file`, or null when no import names it. */
   readonly mediaSize: (file: string) => number | null | undefined;
+  /** The bytes of a picture or a font. */
   readonly readMedia: (file: string) => Uint8Array;
+  readonly clip: ClipSource["clip"];
+  readonly clipImage: ClipSource["clipImage"];
 }
 export type ProjectCapability = Capability<"project", Project>;
 

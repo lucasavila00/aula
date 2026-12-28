@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 import { type Host, type RunStorageCapability, stackFrames } from "aula-engine";
+import { diskClips } from "aula-engine/test";
 
 /** The root of the workspace: the host names each file from it. */
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
@@ -25,4 +26,5 @@ export const diskHost = (capabilities: Capabilities<RunStorageCapability>): Host
     const stat = fs.statSync(file, { throwIfNoEntry: false });
     return stat?.isFile() === true ? { size: stat.size, read: () => fs.readFileSync(file) } : null;
   },
+  clips: diskClips,
 });
