@@ -21,7 +21,6 @@ import type {
   IssuesProps,
   NarrationUrlsProps,
   PeopleProps,
-  PlaylistProps,
   ProjectProps,
   ProjectSettingsProps,
   RunLog,
@@ -78,8 +77,6 @@ const {
   commitsFrom,
   downloadsPlain,
   historyTypicalWriter,
-  playlistOfDraft,
-  playlistTypical,
   projectCodeModeOff,
   settingsPrivate,
   versionTypicalWriter,
@@ -98,8 +95,6 @@ const {
   commitsFrom: (start: number) => CommitsProps;
   downloadsPlain: DownloadsProps;
   historyTypicalWriter: HistoryProps;
-  playlistOfDraft: PlaylistProps;
-  playlistTypical: PlaylistProps;
   settingsPrivate: ProjectSettingsProps;
   projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
@@ -534,7 +529,10 @@ const atRevision = (revision: ShownRevision): VideoProps => {
 test("the page of a video says that a newer revision of its draft came and is ready, and the video stays", async ({
   page,
 }) => {
-  const [path, next] = ["/acme/projects/demo-videos/commit/1/videos/a", "/acme/projects/demo-videos/commit/2/videos/a"];
+  const [path, next] = [
+    "/acme/projects/demo-videos/revisions/1/videos/a/b",
+    "/acme/projects/demo-videos/revisions/2/videos/a/b",
+  ];
   let revision: ShownRevision = { number: 1, newest: 1, state: "passed", ready: null };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -586,8 +584,6 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "activity-older": ["Activity", plain(activityFrom(10))],
     people: ["People", plain(people)],
     "narration-urls": ["NarrationUrls", plain(narrationUrls)],
-    playlist: ["Playlist", plain(playlistTypical)],
-    "playlist-draft": ["Playlist", plain(playlistOfDraft)],
     video: ["Video", plain(videoIssues)],
     "video-draft": ["Video", plain(videoOfOpenDraft)],
     "video-old-revision": ["Video", plain(atRevision({ number: 1, newest: 2, state: "failed", ready: null }))],
@@ -638,8 +634,8 @@ test("with code mode off, no regular page has a word or a link of code mode", as
       .soft(text, path)
       .not.toMatch(/\b(runs?|builds?|queued?|push(ed)?|commits?|branch|hash|warnings?|npm|steps?)\b/i);
     expect.soft(text, path).not.toMatch(/\b(?=[a-f]*\d)[\da-f]{7}\b/);
-    // The link of a video of a draft has its commit, and shows only the video.
-    expect.soft(hrefs.join("\n"), path).not.toMatch(/\/(runs|code|tree|blob|commits)(\/|$)|\/commit\/[^/]+$/m);
+    // aula-cloud has no page of a playlist, also not in code mode.
+    expect.soft(hrefs.join("\n"), path).not.toMatch(/\/(runs|code|tree|blob|commits?|playlists)(\/|$)/m);
   }
 });
 
@@ -1170,7 +1166,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     () => true,
     NO_SOUND,
   );
-  const draft = `/acme/projects/demo-videos/commit/${"a".repeat(40)}/videos/${VIDEO}`;
+  const draft = `/acme/projects/demo-videos/revisions/2/videos/${VIDEO}/feature/add-docs`;
   const published = videoProps(media.url, videoTypical);
   const withIssue = videoProps(media.url, videoIssues);
   const ofDraft = videoProps(media.url, videoOfOpenDraft);

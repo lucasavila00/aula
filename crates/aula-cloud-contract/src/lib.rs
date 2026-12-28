@@ -208,7 +208,7 @@ pub enum Visibility {
     Private,
     /// Anyone with the link of a video, with no sign-in. Nothing lists the videos for them.
     PublicUnlisted,
-    /// Anyone, with no sign-in. The page of the project and of each playlist list the videos for them.
+    /// Anyone, with no sign-in. The page of the project lists the videos for them.
     PublicListed,
 }
 
@@ -469,8 +469,6 @@ components! {
     "Video": VideoProps,
     "Watch": WatchProps,
     "ListedProject": ListedProjectProps,
-    "ListedPlaylist": ListedPlaylistProps,
-    "Playlist": PlaylistProps,
     "VideoDiff": VideoDiffProps,
     "Error": ErrorProps,
     "Authorize": AuthorizeProps,
@@ -507,31 +505,23 @@ pub struct BranchVideoPath {
     pub branch: String,
 }
 
+/// The path of the page of a video of a revision of a draft.
+#[derive(Deserialize, Serialize, TS)]
+pub struct RevisionVideoPath {
+    pub org: String,
+    pub address: String,
+    /// The number of the revision.
+    pub revision: i64,
+    pub video: String,
+    pub branch: String,
+}
+
 /// The path of the page of one commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitPath {
     pub org: String,
     pub address: String,
     pub commit: String,
-}
-
-/// The path of the page of a playlist: the videos of the published build.
-#[derive(Deserialize, Serialize, TS)]
-pub struct PlaylistPath {
-    pub org: String,
-    pub address: String,
-    /// The id of the playlist.
-    pub playlist: String,
-}
-
-/// The path of the page of a playlist: the videos of the build of a commit.
-#[derive(Deserialize, Serialize, TS)]
-pub struct CommitPlaylistPath {
-    pub org: String,
-    pub address: String,
-    pub commit: String,
-    /// The id of the playlist.
-    pub playlist: String,
 }
 
 /// The path of the page of a version.
@@ -542,7 +532,7 @@ pub struct VersionPath {
     pub version: i64,
 }
 
-/// The path of the page of the diff of one video of a version.
+/// The path of the page of one video of a version, and of that of its diff.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionVideoPath {
     pub org: String,
@@ -566,15 +556,6 @@ pub struct RunPath {
     pub address: String,
     /// The number of the run.
     pub run: i64,
-}
-
-/// A video of the build of a commit.
-#[derive(Deserialize, Serialize, TS)]
-pub struct CommitVideoPath {
-    pub org: String,
-    pub address: String,
-    pub commit: String,
-    pub video: String,
 }
 
 /// The link id of a published video.
@@ -777,7 +758,7 @@ data! {
     /// A newer revision whose videos are ready.
     pub struct ReadyRevision {
         pub number: i64,
-        /// The same video or playlist in it, or the page of the draft when it does not have it.
+        /// The same video in it, or the page of the draft when it does not have it.
         pub link: String,
     }
     /// A revision of a draft: one push to it.
@@ -850,8 +831,6 @@ data! {
     /// A playlist of a project, and its published videos.
     pub struct Playlist {
         pub title: String,
-        /// The page of the playlist.
-        pub link: String,
         pub videos: Vec<PublishedVideo>,
     }
     /// A project on the front page: its main address, its name, and its published playlists with their
@@ -908,8 +887,8 @@ data! {
         pub video: String,
         /// The title of the video.
         pub title: String,
-        /// The commit of the video.
-        pub commit: String,
+        /// The page of the video, in its version or in its revision of the draft.
+        pub link: String,
         /// `v12`, or the name of the draft.
         pub version: String,
         /// The id of the voice.
@@ -1950,9 +1929,9 @@ data! {
         pub title: String,
         /// The URL of the frame.
         pub frame: String,
-        /// The playlist of the video in the build of the page.
-        pub playlist: VideoPlaylist,
-        /// The link to share. Null on the page of a commit.
+        /// The next video of the playlist, in the same revision or version. Null when there is none.
+        pub next: Option<NextVideo>,
+        /// The link to share. Null on the page of a video of a draft or of a version.
         pub share: Option<Share>,
         /// The paragraphs of the video, in order.
         pub paragraphs: Vec<VideoParagraph>,
@@ -1972,13 +1951,12 @@ data! {
         /// nothing.
         pub takes: Option<Writing>,
     }
-    /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
-    /// playlist.
+    /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project.
     pub struct Share {
         /// For a video, `/<org>/v/<link id>`: the same for each visibility. It always plays the published version of now.
         pub link: String,
         /// The code of an `<iframe>` with the player of the video, for a page of another site. Null when the project is
-        /// private, and for a page of a project or of a playlist.
+        /// private, and for the page of a project.
         pub embed: Option<String>,
         pub visibility: Visibility,
     }
@@ -1990,16 +1968,14 @@ data! {
         pub description: Option<String>,
     }
     /// The page of a published video of a public project, for a person with no sign-in who has its link. Only for a
-    /// listed project, it names its playlist and the next video.
+    /// listed project, it has the way up to the project and the next video.
     pub struct WatchProps {
         /// The bar of a person with no sign-in.
         pub bar: TopBarData,
         pub head: PageHead,
         /// The URL of the frame.
         pub frame: String,
-        /// Null when the project is not listed.
-        pub playlist: Option<VideoPlaylist>,
-        /// The next video of the playlist. Null when there is none.
+        /// The next video of the playlist. Null when there is none, and when the project is not listed.
         pub next: Option<NextVideo>,
     }
     /// The video after the one of the page.
@@ -2022,12 +1998,6 @@ data! {
         pub head: PageHead,
         pub project: ListedProject,
     }
-    /// The page of a playlist of a listed project, for a person with no sign-in.
-    pub struct ListedPlaylistProps {
-        pub bar: TopBarData,
-        pub head: PageHead,
-        pub videos: Vec<Video>,
-    }
     /// A listed project: only what anyone can see.
     pub struct ListedProject {
         /// The address of the organization.
@@ -2039,31 +2009,6 @@ data! {
     /// A playlist of a listed project, with its published videos.
     pub struct ListedPlaylist {
         pub title: String,
-        pub description: Option<String>,
-        /// The page of the playlist.
-        pub link: String,
-        pub videos: Vec<Video>,
-    }
-    /// The playlist of a video.
-    pub struct VideoPlaylist {
-        pub title: String,
-        /// The page of the playlist.
-        pub href: String,
-        /// The place of the video in the playlist, from 1.
-        pub position: usize,
-        /// The number of the videos of the playlist.
-        pub count: usize,
-    }
-
-    // The page of a playlist.
-    pub struct PlaylistProps {
-        pub bar: TopBarData,
-        pub head: PageHead,
-        pub title: String,
-        pub description: Option<String>,
-        /// Null when the project is not listed, and for the playlist of a commit.
-        pub share: Option<Share>,
-        /// The videos, in order, with the links of the build of the page.
         pub videos: Vec<Video>,
     }
 }

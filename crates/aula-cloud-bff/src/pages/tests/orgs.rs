@@ -396,13 +396,12 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         input
     };
     let link = format!("http://app.test/acme/v/{}", two.link_id);
-    let commit =
-        format!("http://app.test/acme/projects/finance/commit/{}/videos/bonds", two.finance.draft);
+    let revision = "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds";
     let inputs = [
         ("list", json!({})),
         ("voices", json!({})),
         ("remote", of_project.clone()),
-        ("show", json!({ "links": [link, commit] })),
+        ("show", json!({ "links": [link, revision] })),
         ("watch", json!({ "link": link })),
         ("retry", json!({ "run": two.build })),
         ("stop", json!({ "run": two.build })),

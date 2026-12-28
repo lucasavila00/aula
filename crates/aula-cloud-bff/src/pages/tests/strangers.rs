@@ -212,7 +212,7 @@ impl Finance {
     /// Each path of the app that a stranger cannot open, also when the project is public: each page of the web
     /// app but the home page and the one of a link id, and other links.
     pub fn closed(&self) -> Vec<String> {
-        let (main, draft) = (&self.main, &self.draft);
+        let main = &self.main;
         let contract = typescript();
         let paths =
             contract.lines().filter_map(|line| line.trim().strip_prefix("\"/")?.split_once("\":"));
@@ -233,7 +233,7 @@ impl Finance {
                     .replace("{commit}", main)
                     .replace("{version}", "1")
                     .replace("{video}", "bonds")
-                    .replace("{playlist}", "money")
+                    .replace("{revision}", "1")
                     .replace("{...path}", "videos/index.ts")
                     .replace("{run}", &self.run.to_string())
             })
@@ -241,8 +241,7 @@ impl Finance {
         assert!(closed.iter().all(|path| !path.contains('{')), "{closed:?}");
         closed.extend([
             "/acme/projects/other".to_owned(),
-            format!("/acme/projects/other/commit/{main}/videos/bonds"),
-            format!("/acme/projects/finance/commit/{draft}/videos/bonds"),
+            "/acme/projects/other/history/1/videos/bonds".to_owned(),
             "/acme/projects/finance/raw/main/videos/index.ts".to_owned(),
         ]);
         closed
@@ -505,7 +504,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let frame = format!("http://app.test/acme/v/{link_id}/{main}/bonds/");
     assert_eq!((&props["head"]["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
     assert_eq!((&props["bar"]["user"], &props["bar"]["signIn"]), (&json!(null), &json!("/login")));
-    assert_eq!((&props["playlist"], &props["next"]), (&json!(null), &json!(null)));
+    assert_eq!((&props["bar"]["up"], &props["next"]), (&json!(null), &json!(null)));
     assert_eq!(install.page_of("none", &link).await, ("Watch".to_owned(), props));
     // The preview of the link reads the HTML.
     let html = install.read(&link).await;
@@ -806,13 +805,13 @@ async fn each_link_opens_for_who_the_contract_says() {
     let finance = Finance::new().await;
     let install = &finance.install;
     install.sign_in("bruno").await;
-    let (link_id, main) = (finance.link_id("bonds").await, &finance.main);
+    let link_id = finance.link_id("bonds").await;
     let video = format!("/acme/v/{link_id}");
     let (embed, file) =
         (format!("/acme/embed/{link_id}"), format!("/acme/v/{link_id}/{}/bonds/", finance.site));
-    let (project, playlist) = ("/acme/projects/finance", "/acme/projects/finance/playlists/money");
+    let project = "/acme/projects/finance";
     let others = finance.closed();
-    let others = others.iter().filter(|path| ![project, playlist].contains(&&***path));
+    let others = others.iter().filter(|path| **path != project);
     let others: Vec<_> = others.filter(|path| path.starts_with(project)).collect();
     assert!(others.len() > 15, "{others:?}");
     for visibility in ["private", "public-unlisted", "public-listed"] {
@@ -825,13 +824,13 @@ async fn each_link_opens_for_who_the_contract_says() {
             assert_eq!(component, "Video", "{visibility}");
             assert_eq!(props["issues"][0]["text"], "Too fast.", "{visibility}");
             assert_eq!(props["bar"]["up"]["project"], "finance", "{visibility}");
-            assert_eq!(props["playlist"]["title"], "Money", "{visibility}");
+            assert_eq!(props["next"]["title"], "How loans work", "{visibility}");
             assert_eq!(props["share"]["link"], format!("http://app.test{video}"), "{visibility}");
         }
         if public {
             let (component, props) = install.page_of("none", &video).await;
             assert_eq!((&*component, &props["head"]["title"]), ("Watch", &json!("Bonds")));
-            assert_eq!(props["playlist"].is_null(), !listed, "{visibility}");
+            assert_eq!(props["bar"]["up"].is_null(), !listed, "{visibility}");
             assert_eq!(props["next"].is_null(), !listed, "{visibility}");
             let robots = install.read(&video).await;
             assert_eq!(robots.header("x-robots-tag").is_none(), listed, "{visibility}");
@@ -846,25 +845,23 @@ async fn each_link_opens_for_who_the_contract_says() {
             assert_eq!(install.get(path).await.0, status, "{visibility} {path}");
         }
 
-        // The project and its playlist.
-        for (path, app, of_stranger) in
-            [(project, "Project", "ListedProject"), (playlist, "Playlist", "ListedPlaylist")]
-        {
-            assert_eq!(install.page(path).await.0, app, "{visibility}");
-            if listed {
-                assert_eq!(install.page_of("none", path).await.0, of_stranger);
-            } else {
-                install.closed(path).await;
-            }
+        // The project.
+        assert_eq!(install.page(project).await.0, "Project", "{visibility}");
+        if listed {
+            assert_eq!(install.page_of("none", project).await.0, "ListedProject");
+        } else {
+            install.closed(project).await;
         }
 
-        // Each other page of the project, with the video of a commit.
+        // Each other page of the project, with the videos of a draft and of a version.
         for path in &others {
             install.closed(path).await;
         }
-        let commit = format!("{project}/commit/{main}/videos/bonds");
-        assert!(others.contains(&&commit));
-        assert_eq!(install.page(&commit).await.0, "Video", "{visibility}");
+        for page in ["revisions/1/videos/bonds/ana/more-bonds", "history/1/videos/bonds"] {
+            let page = format!("{project}/{page}");
+            assert!(others.contains(&&page));
+            assert_eq!(install.page(&page).await.0, "Video", "{visibility}");
+        }
 
         // A thing that does not exist: the sign-in, and 404 after it.
         let none = "A".repeat(22);
@@ -887,8 +884,8 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     let url = format!("http://app.test{link}");
     assert_eq!(props["link"], link);
     assert_eq!(props["share"], json!({ "link": url, "embed": null, "visibility": "private" }));
-    let commit = format!("/acme/projects/finance/commit/{}/videos/bonds", finance.main);
-    assert_eq!(install.page(&commit).await.1["share"], json!(null));
+    let version = "/acme/projects/finance/history/1/videos/bonds";
+    assert_eq!(install.page(version).await.1["share"], json!(null));
 
     finance.set("public-unlisted").await;
     assert_eq!(finance.link_id("bonds").await, link_id);
@@ -951,15 +948,23 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
 async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else() {
     let finance = Finance::new().await;
     let install = &finance.install;
-    let (project, playlist) = ("/acme/projects/finance", "/acme/projects/finance/playlists/money");
-    let listed = [project, playlist];
+    let project = "/acme/projects/finance";
     assert_eq!(install.page(project).await.1["project"]["share"], json!(null));
     finance.set("public-listed").await;
     let (link_id, other) = (finance.link_id("bonds").await, finance.link_id("loans").await);
     let before = install.rows().await;
 
     // The pages: the data of each one, whole.
-    let bar = install.page_of("none", &format!("/acme/v/{link_id}")).await.1["bar"].clone();
+    let (_, props) = install.page_of("none", &format!("/acme/v/{link_id}")).await;
+    let mut bar = props["bar"].clone();
+    let below = json!({ "project": "finance", "href": project, "level": null });
+    assert_eq!(bar["up"].take(), below);
+    bar["up"] = json!({ "project": null, "href": "/acme", "level": null });
+    assert_eq!(
+        props["next"],
+        json!({ "title": "How loans work", "link": format!("/acme/v/{other}") })
+    );
+    assert_eq!(install.page_of("none", &format!("/acme/v/{other}")).await.1["next"], json!(null));
     let video = |site: &str, id: &str, title: &str, link_id: &str| {
         json!({
             "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7.0,
@@ -972,36 +977,22 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     ]);
     let (component, props) = install.page_of("none", project).await;
     assert_eq!(component, "ListedProject");
-    let playlists = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
+    let playlists = json!([{ "title": "Money", "videos": videos }]);
     let head = json!({ "title": "finance", "description": "On finance." });
     let data =
         json!({ "org": "acme", "address": "finance", "name": "finance", "playlists": playlists });
     assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));
-    let (component, props) = install.page_of("none", playlist).await;
-    assert_eq!(component, "ListedPlaylist");
-    let mut below = bar.clone();
-    below["up"] = json!({ "project": "finance", "href": project, "level": null });
-    let head = json!({ "title": "Money", "description": "On money." });
-    assert_eq!(props, json!({ "errors": {}, "bar": below, "head": head, "videos": videos }));
-    let (_, props) = install.page_of("none", &format!("/acme/v/{link_id}")).await;
-    let place = json!({ "title": "Money", "href": playlist, "position": 1, "count": 2 });
-    assert_eq!(props["playlist"], place);
-    assert_eq!(
-        props["next"],
-        json!({ "title": "How loans work", "link": format!("/acme/v/{other}") })
-    );
-    assert_eq!(install.page_of("none", &format!("/acme/v/{other}")).await.1["next"], json!(null));
 
     // A search engine finds the pages. It does not find the player alone.
-    for path in [project, playlist, &format!("/acme/v/{link_id}")] {
+    for path in [project, &format!("/acme/v/{link_id}")] {
         let answer = install.read(path).await;
         assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
         assert_eq!(answer.header("set-cookie"), None);
         assert!(answer.body.starts_with("<html><title data-inertia=\"\">"), "{}", answer.body);
     }
-    let html = install.read(playlist).await.body;
-    assert!(html.contains("<title data-inertia=\"\">Money</title>"), "{html}");
-    assert!(html.contains("<meta name=\"description\" content=\"On money.\""), "{html}");
+    let html = install.read(project).await.body;
+    assert!(html.contains("<title data-inertia=\"\">finance</title>"), "{html}");
+    assert!(html.contains("<meta name=\"description\" content=\"On finance.\""), "{html}");
     let frame = format!("/acme/v/{link_id}/{}/bonds/", &*finance.site);
     assert_eq!(install.read(&frame).await.header("x-robots-tag"), Some("noindex"));
 
@@ -1011,10 +1002,8 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let missing = install.read(&picture("none")).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     assert_eq!(install.read(&picture(&finance.of_draft)).await, missing);
-    let missing = install.read("/acme/projects/finance/playlists/none").await;
-    assert_eq!(missing.status, StatusCode::NOT_FOUND);
     for path in finance.closed() {
-        if !listed.contains(&&*path) {
+        if path != project {
             install.closed(&path).await;
         }
     }
@@ -1024,18 +1013,15 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let (component, props) = install.page(project).await;
     let share = json!({ "link": "http://app.test/acme/projects/finance", "embed": null, "visibility": "public-listed" });
     assert_eq!((&*component, &props["project"]["share"]), ("Project", &share));
-    let (component, props) = install.page(playlist).await;
-    let share = json!({ "link": format!("http://app.test{playlist}"), "embed": null, "visibility": "public-listed" });
-    assert_eq!((&*component, &props["share"]), ("Playlist", &share));
 
     // An old address goes to the main one.
     let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
     install.server.rename_project(&renamed, "finance", &money, &ana()).await.unwrap();
-    let answer = install.read(playlist).await;
-    let main = Some("/acme/projects/money/playlists/money");
+    let answer = install.read(project).await;
+    let main = Some("/acme/projects/money");
     assert_eq!((answer.status, answer.header("location")), (StatusCode::SEE_OTHER, main));
     finance.set("public-unlisted").await;
-    install.closed(playlist).await;
+    install.closed(project).await;
     finance.set("public-listed").await;
     let address = Address::parse("finance").unwrap();
     install.server.rename_project(&renamed, "finance", &address, &ana()).await.unwrap();
@@ -1046,24 +1032,20 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
         publish(install, &finance.project, "ana/no-bonds", &draft, Some(&finance.main)).await;
     install.passed("main", &next, "2026-12-05T10:00:00.000Z", json!([chapter("one", "a")])).await;
     install.gives_site(&finance.project, &next, false).await;
-    let (_, props) = install.page_of("none", playlist).await;
+    let (_, props) = install.page_of("none", project).await;
     assert_eq!(
-        props["videos"],
+        props["project"]["playlists"][0]["videos"],
         json!([video(&install.site_of(&next).await, "loans", "How loans work", &other)])
     );
 
     // The pages close at the next request.
     for visibility in ["public-unlisted", "private"] {
         finance.set(visibility).await;
-        for path in listed {
-            install.closed(path).await;
-        }
+        install.closed(project).await;
     }
     finance.set("public-listed").await;
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
-    for path in listed {
-        install.closed(path).await;
-    }
+    install.closed(project).await;
 }
 
 impl Finance {
@@ -1173,7 +1155,9 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     // One project: the data of the page, whole.
     finance.set("public-listed").await;
     let link = format!("/acme/v/{}", finance.link_id("bonds").await);
-    let bar = install.page_of("none", &link).await.1["bar"].clone();
+    let mut bar = install.page_of("none", &link).await.1["bar"].clone();
+    // The home page has nothing above it.
+    bar["up"] = json!(null);
     let before = install.rows().await;
     let (_, props) = install.page_of("none", "/acme/projects/finance").await;
     let project = props["project"].clone();

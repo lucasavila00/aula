@@ -30,5 +30,5 @@ The build has no Internet. It can only read npm's registry (registry.npmjs.org) 
 A video file. When the person asks for an MP4 file of a video, up to 1080p, call export, then run until the run passed, then download, and give the person the link in the chat. It needs no clone of the project, and the person does not open the app.
 
 The links of the videos:
-- {app}/<org>/projects/<address>/commit/<commit>/videos/<video> plays the build of one commit. It is not published, and a person signs in to open it.
+- {app}/<org>/projects/<address>/revisions/<revision>/videos/<video>/<branch> plays a video of one revision of a draft. It is not published, and a person signs in to open it.
 - {app}/<org>/v/<link id> plays a published video, always in its latest version. It does not have the name of the video: say the name too.

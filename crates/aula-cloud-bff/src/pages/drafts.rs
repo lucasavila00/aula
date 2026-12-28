@@ -4,7 +4,7 @@
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Check, CommitBuild,
     CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    DraftState, ProjectPath, Revision, RunRow, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
+    DraftState, ProjectPath, Revision, RunRow, Squashed, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
     BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
@@ -14,7 +14,6 @@ use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
     self, Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
 };
-use aula_cloud_store::stored::SiteFile;
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
@@ -25,6 +24,7 @@ use super::history::history_href;
 use super::runs::rows_of;
 use super::view::{
     View, drafts_href, info, iso_time, missing, page_head, path_of, project_href, relative_time,
+    tab_videos,
 };
 use crate::answer::Failure;
 use crate::builds::errors;
@@ -49,22 +49,7 @@ pub fn draft_href(project: &Project, branch: &str) -> String {
 fn video_href(project: &Project, branch: &str, video: &str) -> String {
     let (ProjectPath { org, address }, branch) = (path_of(project), branch.to_owned());
     let path = BranchVideoPath { org, address, video: video.to_owned(), branch };
-    aula_cloud_contract::DRAFT_VIDEO.href(&path, &())
-}
-
-/// The draft of the build `build`: its state, its page and the revision of the build. `None` for a build of `main`.
-/// `link` is as in `shown_revision`.
-pub async fn draft_of(
-    server: &Server,
-    project: &Project,
-    build: &Build,
-    link: impl Fn(&Build, &SiteFile) -> Option<String>,
-) -> Result<Option<TopBarDraft>, Failure> {
-    let branch = &build.branch;
-    let Some(draft) = server.store.draft(&project.id, branch).await? else { return Ok(None) };
-    let revision = server.shown_revision(project, branch, &build.commit, link).await?;
-    let revision = revision.ok_or("a build of a draft has no revision")?;
-    Ok(Some(TopBarDraft { state: draft.state(), href: draft_href(project, branch), revision }))
+    aula_cloud_contract::DRAFT_VIDEO_CHANGES.href(&path, &())
 }
 
 /// The level above the pages of the branch `branch` with the name `name`: its draft, or History for `main`.
@@ -136,7 +121,7 @@ pub async fn draft_page(
     let revisions = server.store.revisions(id, branch).await?;
     let mut rows = Vec::new();
     for revision in &revisions {
-        rows.push(view.revision(&project, revision).await?);
+        rows.push(view.revision(&project, branch, revision).await?);
     }
     let first = revisions.first();
     let (newest, builds) = first.ok_or_else(|| Failure::from("a draft has no revision"))?;
@@ -145,7 +130,11 @@ pub async fn draft_page(
     let versions = server.store.versions(id).await?;
     let ready = ready(&revisions);
     let shown = server.passed(ready.map(|(_, build)| build)).await?;
-    let current_videos = shown.as_ref().map(|shown| server.tab_videos(&project, shown));
+    let current_videos = shown.as_ref().zip(ready).map(|(shown, (revision, _))| {
+        tab_videos(&project, shown, |video| {
+            server.revision_link(&project, branch, revision.number, video)
+        })
+    });
     // An older revision is not of this commit.
     let of_head = shown.as_ref().filter(|_| current(builds).is_some());
     let site = of_head.map(|passed| &passed.site);
@@ -161,12 +150,13 @@ pub async fn draft_page(
     let base = base_of(server, &project, &versions, head).await?;
     let published = published.map(|published| published.site);
     let before = &server.before(&project, &base, published).await?;
-    let changes = server.changes_from(&project, (&base, before.base()), site, commit, href).await?;
+    let link = |video: &str| Some(server.revision_link(&project, branch, newest.number, video));
+    let changes = server.changes_from(&project, (&base, before.base()), site, link, href).await?;
     let changes = changes.map(|changes| view.shown_changes(changes));
     let version = draft.version.as_ref();
     let of = DraftSaid {
         branch,
-        commit: head,
+        revision: newest.number,
         version: version.map(|(_, commit)| commit),
         site,
         before,
@@ -242,20 +232,21 @@ pub async fn video(
         return Err(redirect(project_href(&project)));
     }
     let draft = app.server.store.draft(&project.id, branch).await?;
-    let DraftRow { newest: records::Revision { commit: head, .. }, name, .. } =
+    let DraftRow { newest: records::Revision { number, commit: head, .. }, name, .. } =
         draft.ok_or_else(|| missing("no draft at this link"))?;
     let versions = app.server.store.versions(&project.id).await?;
     let href = |video: &str| Some(video_href(&project, branch, video));
     let base = base_of(&app.server, &project, &versions, &head).await?;
     let site = app.server.site_of(&project.id, head.as_str()).await?;
-    let changes = app.server.changes(&project, &base, site.as_ref(), head.as_str(), href).await?;
+    let link = |video: &str| Some(app.server.revision_link(&project, branch, number, video));
+    let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
     let changes = view.shown_changes(changes);
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     Ok(VideoDiffProps {
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
-        bar: view.bar_in_project(&project, project_href(&project)),
+        bar: view.bar_in_level(&project, level_of(&project, branch, &name)),
         video,
         from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(&project, branch) },
         base,
@@ -344,6 +335,7 @@ impl View {
     async fn revision(
         &self,
         project: &Project,
+        branch: &str,
         (revision, builds): &(records::Revision, Vec<Build>),
     ) -> Result<Revision, Failure> {
         let server = &self.server;
@@ -356,7 +348,8 @@ impl View {
             author: revision.pushed_by.clone().unwrap_or_default(),
             time: iso(revision.pushed_at),
             check: self.check(builds),
-            video: first.map(|video| server.commit_link(project, commit, &video.id)),
+            video: first
+                .map(|video| server.revision_link(project, branch, revision.number, &video.id)),
             commit: self.member.person.code_mode.then(|| commit.to_owned()),
         })
     }
@@ -449,10 +442,20 @@ pub async fn commit(
         .map(|DraftRow { newest, .. }| Squashed { commit: newest.commit, subject: newest.subject });
     let base = base_of(server, &project, &versions, &id).await?;
     let site = passed.as_ref().map(|passed| &passed.site);
-    let changes = server.changes(&project, &base, site, id.as_str(), |_| None).await?;
+    // A commit that is no revision and no version has no page of its videos.
+    let version = versions.iter().find(|version| version.commit == id);
+    let revision = server.store.revision_at(&project.id, id.as_str()).await?;
+    let link = |video: &str| match (version, &revision) {
+        (Some(version), _) => Some(server.version_link(&project, version.number, video)),
+        (None, Some((branch, number))) => {
+            Some(server.revision_link(&project, branch, *number, video))
+        }
+        (None, None) => None,
+    };
+    let changes = server.changes(&project, &base, site, link, |_| None).await?;
     let code_changes =
         view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
-    let video = passed.as_ref().map(|passed| &passed.site.videos[0].id);
+    let video = passed.as_ref().and_then(|passed| link(&passed.site.videos[0].id));
     let row = row_of(&commit, &versions, Server::check(&builds));
     Ok(CommitProps {
         bar: view.bar_in_level(&project, level_of(&project, &branch, &name)),
@@ -463,7 +466,7 @@ pub async fn commit(
         commit: CommitDetail {
             commit: row,
             parent: commit.parents.first().map(ToString::to_string),
-            video: video.map(|video| server.commit_link(&project, id.as_str(), video)),
+            video,
             build,
         },
         changes,

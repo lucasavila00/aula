@@ -1293,7 +1293,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         page["props"]["refused"],
         "Publish refused: the videos of the draft are not ready yet: publish the draft when they are"
     );
-    let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
+    let link = format!("{app}/acme/projects/finance/revisions/1/videos/one/draft");
     let chat = server.person_of(CHAT).await;
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
@@ -1422,7 +1422,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let player = install.get(&part("/player"), &[]).await;
     assert_eq!(player.0, StatusCode::OK);
     assert!(part("/player").contains("/lite-"), "{}", part("/player"));
-    let two = format!("{app}/acme/projects/finance/commit/{main}/videos/two");
+    let two = format!("{app}/acme/projects/finance/history/1/videos/two");
     let (_, refused) = install.tool("show", json!({ "links": [two] })).await;
     assert_eq!(refused["isError"], true);
     let text = refused["content"][0]["text"].as_str().unwrap();
@@ -1481,12 +1481,13 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let state = format!("@{commit}, pushed by bruno@acme.com: not built");
     assert!(listed.to_string().contains(&state), "{listed}");
     // The server starts the build by itself: the card and the page of the video wait, and Publish refuses.
-    let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
+    let of_video = "/acme/projects/finance/revisions/1/videos/one/draft";
+    let link = format!("{}{of_video}", server.settings.app_url.url);
     let (_, card) = install.tool("show", json!({ "links": [link] })).await;
     assert_eq!(card["structuredContent"]["cards"][0]["link"], link, "{card}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
     assert_eq!(watched["structuredContent"], json!({ "state": "loading" }));
-    let video = install.props(&format!("{of_commit}/videos/one")).await;
+    let video = install.props(of_video).await;
     assert_eq!(
         video["message"],
         "the video waits for its turn: open this link again in a few minutes"
@@ -1925,13 +1926,13 @@ async fn git_and_the_tools_take_an_old_address() {
 
     // Each text of a tool has the main address, also for a link and a build with the old one.
     let (_, listed) = install.tool("list", json!({})).await;
-    let link = format!("{app}/acme/projects/finance/commit/{commit}/videos/one");
+    let link = format!("{app}/acme/projects/finance/revisions/1/videos/one/draft");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
     let id = install.build(&commit, 1).await;
     let (_, retried) = install.tool("retry", json!({ "run": id })).await;
     for (answer, part, refused) in [
         (listed, format!(", run {id})"), false),
-        (shown, format!("{app}/acme/projects/money/commit/{commit}/videos/one"), false),
+        (shown, format!("{app}/acme/projects/money/revisions/1/videos/one/draft"), false),
         (
             retried,
             format!("retry refused: {} has its site", install.run(id).await.task.name()),

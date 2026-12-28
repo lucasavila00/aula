@@ -47,6 +47,7 @@ mod faults;
 mod git;
 mod narration_urls;
 mod orgs;
+mod parents;
 mod rollout;
 mod routes;
 mod strangers;
@@ -586,7 +587,7 @@ async fn a_project_with_a_version_and_a_draft() {
         "still": format!("/acme/s/{}/bonds/{PICTURE}", install.site_of(main).await), "lostIssues": 0,
     });
     let playlists = json!([
-        { "title": "Money", "link": "/acme/projects/finance/playlists/money", "videos": [video] },
+        { "title": "Money", "videos": [video] },
     ]);
     assert_eq!(props["projects"][0]["playlists"], playlists);
     let (_, props) = install.page("/acme/projects/finance").await;
@@ -633,7 +634,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
     assert_eq!(props["changes"]["videos"][0]["seconds"], 11.5);
-    let link = format!("http://app.test/acme/projects/finance/commit/{second}/videos/bonds");
+    let link =
+        "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds".to_owned();
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], format!("{link}?at=two"));
     let info = json!({
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
@@ -655,9 +657,12 @@ async fn a_project_with_a_version_and_a_draft() {
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
     assert_eq!(hashes(&props["video"]), [no_hash.clone(), no_hash.clone()]);
-    let project =
-        json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": null });
-    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
+    let level = |title: &str, href: &str| {
+        let level = json!({ "title": title, "href": href });
+        json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": level })
+    };
+    let of_draft = level("More bonds", "/acme/projects/finance/drafts/ana/more-bonds");
+    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&of_draft, &json!(null)));
 
     // The versions.
     let (_, props) = install.page("/acme/projects/finance/history").await;
@@ -676,6 +681,10 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page("/acme/projects/finance/history/1/changes/bonds").await;
     let first_version = json!({ "kind": "first" });
     assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("new")));
+    let of_version = level("Version 1", "/acme/projects/finance/history/1");
+    assert_eq!(props["bar"]["up"], of_version);
+    let link_of_version = "/acme/projects/finance/history/1/videos/bonds";
+    assert_eq!(props["video"]["link"], format!("http://app.test{link_of_version}"));
     let (component, props) = install.page("/acme/projects/finance/history/7").await;
     assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
 
@@ -691,8 +700,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert!(props["commit"]["check"]["detail"]["run"].is_i64());
     assert!(props["changes"]["videos"][0]["head"]["after"].is_string());
     assert!(props["codeChanges"]["files"].is_array());
-    let of_draft = (&props["commit"]["parent"], &props["newest"]);
-    assert_eq!(of_draft, (&json!(first), &json!(null)));
+    let shown = (&props["commit"]["parent"], &props["newest"]);
+    assert_eq!(shown, (&json!(first), &json!(null)));
     assert_eq!(props["commit"]["video"], link);
     for path in ["/acme/runs", "/acme/projects/finance/runs"] {
         let (_, props) = install.page(path).await;
@@ -709,8 +718,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
     assert_eq!(frame, format!("http://app.test/acme/s/{}/bonds/", install.site_of(main).await));
-    let one = install.page(&format!("/acme/projects/finance/commit/{second}/videos/bonds")).await.1
-        ["frame"]
+    let one = install
+        .page("/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds")
+        .await
+        .1["frame"]
         .take();
     let texts = [
         ("one", "?chapterNumber=1"),
@@ -726,57 +737,42 @@ async fn a_project_with_a_version_and_a_draft() {
     ];
     for (text, at) in texts {
         let (_, props) = install
-            .page(&format!("/acme/projects/finance/commit/{second}/videos/bonds?at={text}"))
+            .page(&format!(
+                "/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds?at={text}"
+            ))
             .await;
         let started = props["frame"].as_str().unwrap().strip_prefix(one.as_str().unwrap());
         assert_eq!(started, Some(at), "{text}");
     }
+    let project =
+        json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": null });
+    let (_, props) = install.page(&video_link).await;
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
-    let drafts = json!("/acme/projects/finance/drafts");
-    let playlist =
-        |href: &str| json!({ "title": "Money", "href": href, "position": 1, "count": 1 });
-    assert_eq!(props["playlist"], playlist("/acme/projects/finance/playlists/money"));
+    let (_, props) = install.page(link_of_version).await;
+    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&of_version, &json!(null)));
     let (_, props) =
-        install.page(&format!("/acme/projects/finance/commit/{second}/videos/bonds")).await;
-    let of_commit = format!("/acme/projects/finance/commit/{second}/playlists/money");
-    assert_eq!(props["playlist"], playlist(&of_commit));
+        install.page("/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds").await;
     let revision = json!({ "number": 1, "newest": 1, "state": "passed", "ready": null });
     let draft = json!({
         "state": "open", "href": "/acme/projects/finance/drafts/ana/more-bonds", "revision": revision,
     });
-    assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
+    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&of_draft, &draft));
     assert_eq!(install.get("/acme/v/none").await.0, StatusCode::NOT_FOUND);
-    for path in [format!("{second}/videos/none"), "none/videos/bonds".to_owned()] {
-        let (status, _) = install.get(&format!("/acme/projects/finance/commit/{path}")).await;
+    for path in ["revisions/1/videos/none/ana/more-bonds", "history/1/videos/none"] {
+        let (status, _) = install.get(&format!("/acme/projects/finance/{path}")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }
 
     // A person writes on the published video and on the video of an open draft, and not on that of a published draft.
     for (link, takes) in [
         (video_link.clone(), json!("issue")),
-        (format!("/acme/projects/finance/commit/{second}/videos/bonds"), json!("comment")),
-        (format!("/acme/projects/finance/commit/{first}/videos/bonds"), json!(null)),
+        (
+            "/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds".to_owned(),
+            json!("comment"),
+        ),
+        ("/acme/projects/finance/revisions/1/videos/bonds/ana/bonds".to_owned(), json!(null)),
     ] {
         assert_eq!(install.page(&link).await.1["takes"], takes, "{link}");
-    }
-
-    // The playlists: each link goes to the build of its page.
-    let (component, props) = install.page("/acme/projects/finance/playlists/money").await;
-    assert_eq!(component, "Playlist");
-    assert_eq!((&props["title"], &props["description"]), (&json!("Money"), &json!("On money.")));
-    let mut videos = playlists[0]["videos"].clone();
-    // Only the cards of the project have the number of the issues that lost their paragraph.
-    videos[0].as_object_mut().unwrap().remove("lostIssues");
-    assert_eq!(props["videos"], videos);
-    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
-    let (component, props) = install.page(&of_commit).await;
-    assert_eq!(component, "Playlist");
-    assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
-    assert_eq!(props["videos"][0]["link"], link);
-    // No such playlist, and no such commit.
-    for path in ["playlists/none", "commit/none/playlists/money"] {
-        let (status, _) = install.get(&format!("/acme/projects/finance/{path}")).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }
 
     // The Code tab.
@@ -804,11 +800,6 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The way up of a commit and of a run. `third` has no build here.
     let third = install.commit("ana/more-bonds", "third").await;
-    let level = |title: &str, href: &str| {
-        let level = json!({ "title": title, "href": href });
-        json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": level })
-    };
-    let of_draft = level("More bonds", "/acme/projects/finance/drafts/ana/more-bonds");
     let of_published = level("Two bonds", "/acme/projects/finance/drafts/ana/bonds");
     let history = level("History", "/acme/projects/finance/history");
     let runs = level("Runs", "/acme/projects/finance/runs");
@@ -917,7 +908,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     let chapters = json!([chapter("one", "Hello."), chapter("two", "It is 110.")]);
     install.passed("ana/fix", &fix, day, chapters).await;
     let link = |at: &str| {
-        format!("http://app.test/acme/projects/finance/commit/{fix}/videos/bonds?at={at}")
+        format!("http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/fix?at={at}")
     };
     assert_eq!(
         issues().await,
@@ -932,8 +923,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     // The draft closes none now. The page of its video has them all: the first one is not on the page of the draft.
     let none = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [] });
     install.tool("fixes", none).await;
-    let (_, page) =
-        install.page(&format!("/acme/projects/finance/commit/{fix}/videos/bonds")).await;
+    let (_, page) = install.page("/acme/projects/finance/revisions/1/videos/bonds/ana/fix").await;
     let of_video = page["draftIssues"].as_array().unwrap().iter();
     let of_video: Vec<_> =
         of_video.map(|one| json!([one["text"], one["closes"], one["says"]["kind"]])).collect();
@@ -1075,7 +1065,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The video of the draft looks for the paragraphs in its own text.
     let of_video = async || {
         let (_, page) =
-            install.page(&format!("/acme/projects/finance/commit/{fix}/videos/bonds")).await;
+            install.page("/acme/projects/finance/revisions/1/videos/bonds/ana/fix").await;
         assert_eq!(page["issues"], json!([]));
         let issues = page["draftIssues"].as_array().unwrap().iter();
         let facts = issues.map(|one| json!([one["id"], one["closes"], one["says"]["kind"]]));
@@ -1221,7 +1211,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     };
     let of_person = json!({ "kind": "person", "person": ANA, "text": why });
     let of_draft = json!({ "kind": "draft", "branch": "ana/fix", "name": "fix", "version": 2 });
-    let draft_link = format!("/acme/projects/finance/commit/{fix}/videos/bonds");
+    let draft_link = "/acme/projects/finance/revisions/1/videos/bonds/ana/fix".to_owned();
     for link in [&published, &draft_link] {
         let (_, page) = install.page(link).await;
         assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
@@ -1493,7 +1483,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     );
 
     // From the video of the draft, the answer and each refusal go to the page of the video.
-    let video = format!("/acme/projects/finance/commit/{head}/videos/bonds?at=one.1");
+    let video = "/acme/projects/finance/revisions/1/videos/bonds/ana/homework?at=one.1".to_owned();
     assert_eq!(install.page(&video).await.1["draft"], "ana/homework");
     let from_video = async |text: &str| {
         let body =
@@ -1715,7 +1705,8 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     // `list` says which video each link is of.
     let listed = install.tool("list", json!({})).await["content"][0]["text"].to_string();
     assert!(listed.contains(&format!(": bonds: {link} (build ")), "{listed}");
-    let of_draft = format!("http://app.test/acme/projects/finance/commit/{first}/videos/bonds");
+    let of_draft =
+        "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/first".to_owned();
 
     // What names no paragraph. The title card is 2.5 s, a chapter is 4.5 s, and a paragraph starts after 0.5 s.
     let choose = "give words of only one of these sentences, or its time";
@@ -1737,7 +1728,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         (
             json!({ "sentence": "110", "link": of_draft }),
             no(&format!(
-                "{of_draft} is the link of a video of a commit. Give the link of the published video, from the line main of list. For a draft, call start_thread"
+                "{of_draft} is the link of a video of a draft or of a version. Give the link of the published video, from the line main of list. For a draft, call start_thread"
             )),
         ),
         (
@@ -2087,9 +2078,8 @@ async fn the_addresses_of_a_project() {
     paths.extend([
         ("/acme/projects/", format!("/commit/{draft}")),
         ("/acme/projects/", format!("/runs/{run}")),
-        ("/acme/projects/", "/playlists/money".to_owned()),
-        ("/acme/projects/", format!("/commit/{draft}/playlists/money")),
-        ("/acme/projects/", format!("/commit/{draft}/videos/bonds?at=one.1")),
+        ("/acme/projects/", "/revisions/1/videos/bonds/ana/bonds?at=one.1".to_owned()),
+        ("/acme/projects/", "/history/1/videos/bonds?at=one.1".to_owned()),
     ]);
     for (start, rest) in &paths {
         let new = format!("{start}money-course{rest}");
@@ -2500,10 +2490,11 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     .await;
     install.finance().await;
     install.agent().await;
-    let video = |commit: &str| format!("/acme/projects/finance/commit/{commit}/videos/bonds");
-    let link = |commit: &str| format!("http://app.test{}", video(commit));
-    let shown = async |commit: &str| {
-        let (_, props) = install.page(&video(commit)).await;
+    let video =
+        |number: i64| format!("/acme/projects/finance/revisions/{number}/videos/bonds/ana/bonds");
+    let link = |number: i64| format!("http://app.test{}", video(number));
+    let shown = async |number: i64| {
+        let (_, props) = install.page(&video(number)).await;
         props["bar"]["draft"]["revision"].clone()
     };
     let passed = async |commit: &str, day: u8| {
@@ -2522,7 +2513,7 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     assert_eq!((numbers(&props), &props["shown"]), (vec![json!([1, "first", null])], &json!(null)));
     passed(&first, 1).await;
     let newest = json!({ "number": 1, "newest": 1, "state": "passed", "ready": null });
-    assert_eq!(shown(&first).await, newest);
+    assert_eq!(shown(1).await, newest);
     let body =
         json!({ "address": "finance", "branch": "ana/bonds", "text": "Too fast.", "back": DRAFT });
     assert_eq!(install.act("thread/start", body).await.0, StatusCode::SEE_OTHER);
@@ -2538,41 +2529,42 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     let (one, two) = tokio::join!(follow(), follow());
     assert!(one.is_ok() && two.is_ok());
     let (_, props) = install.page(DRAFT).await;
-    let rows = vec![json!([2, "second", null]), json!([1, "first", link(&first)])];
+    let rows = vec![json!([2, "second", null]), json!([1, "first", link(1)])];
     assert_eq!((numbers(&props), &props["shown"]), (rows, &json!(1)));
     let waits = json!({ "number": 1, "newest": 2, "state": null, "ready": null });
-    assert_eq!(shown(&first).await, waits);
-    let card_of = async |commit: &str| {
-        let shown = install.tool("show", json!({ "links": [link(commit)] })).await;
-        let watched = install.tool("watch", json!({ "link": link(commit) })).await;
+    assert_eq!(shown(1).await, waits);
+    let card_of = async |number: i64| {
+        let shown = install.tool("show", json!({ "links": [link(number)] })).await;
+        let watched = install.tool("watch", json!({ "link": link(number) })).await;
         let draft = shown["structuredContent"]["cards"][0]["draft"].clone();
         (draft, watched["structuredContent"]["state"].clone())
     };
     let old =
         json!({ "name": "first", "state": "open", "revision": 1, "newest": 2, "ready": null });
-    assert_eq!(card_of(&first).await.0, old);
+    assert_eq!(card_of(1).await.0, old);
     // The newest revision has no build yet: it waits.
     let new =
         json!({ "name": "first", "state": "open", "revision": 2, "newest": 2, "ready": null });
-    assert_eq!(card_of(&second).await, (new, json!("loading")));
-    let refusal = async |commit: &str| install.page(&video(commit)).await.1["message"].clone();
+    assert_eq!(card_of(2).await, (new, json!("loading")));
+    let refusal = async |number: i64| {
+        let (_, props) = install.page(&video(number)).await;
+        // The arrow of the page of the error goes to the draft too.
+        assert_eq!(props["bar"]["up"]["level"]["href"], DRAFT);
+        props["message"].clone()
+    };
     let turn = "the video waits for its turn: open this link again in a few minutes";
-    assert_eq!(refusal(&second).await, turn);
+    assert_eq!(refusal(2).await, turn);
     let (_, list) = install.page("/acme/projects/finance/drafts").await;
     assert_eq!(list["branches"][0]["revision"], 2);
 
     // The new revision is ready: the page of the old one has the link of the same video.
     passed(&second, 2).await;
-    let ready = json!({ "number": 2, "link": video(&second) });
+    let ready = json!({ "number": 2, "link": video(2) });
     let old = json!({ "number": 1, "newest": 2, "state": "passed", "ready": ready });
-    assert_eq!(shown(&first).await, old);
-    let (_, playlist) =
-        install.page(&format!("/acme/projects/finance/commit/{first}/playlists/money")).await;
-    let ready = &playlist["bar"]["draft"]["revision"]["ready"];
-    assert_eq!(ready["link"], format!("/acme/projects/finance/commit/{second}/playlists/money"));
+    assert_eq!(shown(1).await, old);
 
     // The card, and the texts of the tools.
-    let card = install.tool("show", json!({ "links": [link(&first)] })).await;
+    let card = install.tool("show", json!({ "links": [link(1)] })).await;
     let of_card = &card["structuredContent"]["cards"][0]["draft"];
     let old = json!({ "name": "first", "state": "open", "revision": 1, "newest": 2, "ready": 2 });
     assert_eq!(of_card, &old);
@@ -2593,7 +2585,7 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     let third = install.commit("ana/bonds", "third").await;
     passed(&third, 3).await;
     install.edits_site(&third, |site| site.videos.clear()).await;
-    assert_eq!(shown(&first).await["ready"], json!({ "number": 3, "link": DRAFT }));
+    assert_eq!(shown(1).await["ready"], json!({ "number": 3, "link": DRAFT }));
 
     // A close and an open again count no revision: only the next push does.
     let close = json!({ "address": "finance", "branch": "ana/bonds", "commit": third });
@@ -2606,18 +2598,21 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
 
     // No build starts for the newest revision of a closed draft, or for an older revision.
     let not_ready = "the video is not ready: ask your agent to look at its draft";
-    assert_eq!(refusal(&fourth).await, turn);
+    assert_eq!(refusal(4).await, turn);
     let close = json!({ "address": "finance", "branch": "ana/bonds", "commit": fourth });
     assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
-    assert_eq!(
-        (refusal(&fourth).await, card_of(&fourth).await.1),
-        (json!(not_ready), json!("error"))
-    );
+    assert_eq!((refusal(4).await, card_of(4).await.1), (json!(not_ready), json!("error")));
     install.commit("ana/bonds", "fifth").await;
-    assert_eq!(
-        (refusal(&fourth).await, card_of(&fourth).await.1),
-        (json!(not_ready), json!("error"))
+    assert_eq!((refusal(4).await, card_of(4).await.1), (json!(not_ready), json!("error")));
+
+    // A revision that the draft does not have.
+    assert_eq!(refusal(9).await, "No revision 9 in this draft.");
+    let link = link(9);
+    let none = install.tool("show", json!({ "links": [link] })).await;
+    let why = format!(
+        "show refused:\n{link} is not a link of a video of this app: No revision 9 in this draft."
     );
+    assert_eq!((&none["isError"], &none["content"][0]["text"]), (&json!(true), &json!(why)));
 
     // Code mode adds the commit.
     let on = json!({ "codeMode": true, "back": "/" });
@@ -2752,7 +2747,7 @@ async fn each_page_has_a_title() {
             &format!("Run {run} · Finance course · aula-cloud"),
         ),
         (
-            &format!("/acme/projects/finance/commit/{commit}/videos/bonds"),
+            "/acme/projects/finance/revisions/1/videos/bonds/ana/bonds",
             "Bonds · Finance course · aula-cloud",
         ),
     ];

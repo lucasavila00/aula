@@ -16,7 +16,9 @@ const changesOf = (
 ): VideoDiffProps => {
   const video = changes?.videos[at];
   if (changes == null || video == null) throw new Error("the fixture has no changes of this video");
-  return { bar, head, video, changes, from, base };
+  const level = { title: from.kind === "version" ? "Version 4" : from.name, href: from.href };
+  const up = { project: "Demo videos", href: "/acme/projects/demo-videos", level };
+  return { bar: { ...bar, up }, head, video, changes, from, base };
 };
 
 const meta = {

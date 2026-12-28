@@ -1,18 +1,16 @@
-//! The home page with the listed projects, the page of a listed project and that of its playlists, for a person with no
-//! sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
+//! The home page with the listed projects, and the page of a listed project, for a person with no sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
 
 use aula_cloud_contract::{
-    ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps, Page,
-    PageHead, ProjectPath, TopBarData, TopBarUp,
+    ListedHomeProps, ListedPlaylist, ListedProject, ListedProjectProps, Page, PageHead,
+    ProjectPath, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
 use super::Stranger;
-use super::playlist::playlist_href;
 use super::video::watch_href;
-use super::view::{Passed, bar_of_stranger, open_still_url, path_of, project_href, video_of};
+use super::view::{Passed, bar_of_stranger, home, open_still_url, path_of, video_of};
 use crate::answer::Failure;
 use crate::paging::page;
 use crate::server::Server;
@@ -51,27 +49,9 @@ pub async fn project_page(
     let description = published.as_ref().and_then(|published| published.site.description.clone());
     let project = listed_project(project, published.as_ref());
     let head = PageHead { title: project.name.clone(), description };
-    Ok(ListedProjectProps { bar: bar_of_stranger(server, stranger), head, project })
-}
-
-/// The page of the playlist `playlist`, or `None` when the published version has no such playlist.
-pub async fn playlist_page(
-    server: &Server,
-    stranger: &Stranger,
-    project: &Project,
-    playlist: &str,
-) -> Result<Option<ListedPlaylistProps>, Failure> {
-    let link = playlist_href(project, None, playlist);
-    let up =
-        TopBarUp { project: Some(project.name.clone()), href: project_href(project), level: None };
-    let published = server.published(&project.id).await?;
-    let playlists = listed_project(project, published.as_ref()).playlists;
-    let playlist = playlists.into_iter().find(|playlist| playlist.link == link);
-    Ok(playlist.map(|playlist| ListedPlaylistProps {
-        bar: TopBarData { up: Some(up), ..bar_of_stranger(server, stranger) },
-        head: PageHead { title: playlist.title, description: playlist.description },
-        videos: playlist.videos,
-    }))
+    let up = TopBarUp { project: None, href: home(&stranger.org.address), level: None };
+    let bar = TopBarData { up: Some(up), ..bar_of_stranger(server, stranger) };
+    Ok(ListedProjectProps { bar, head, project })
 }
 
 /// What anyone can see of a listed project: its playlists that have a published video, in order.
@@ -87,12 +67,7 @@ fn listed_project(project: &Project, published: Option<&Passed>) -> ListedProjec
         let videos = of_playlist.into_iter().map(|video| {
             video_of(video, watch_href(project, &video.link_id), open_still_url(project, id, video))
         });
-        listed.push(ListedPlaylist {
-            title: one.title.clone(),
-            description: one.description.clone(),
-            link: playlist_href(project, None, &one.id),
-            videos: videos.collect(),
-        });
+        listed.push(ListedPlaylist { title: one.title.clone(), videos: videos.collect() });
     }
     ListedProject { org, address, name, playlists: listed }
 }

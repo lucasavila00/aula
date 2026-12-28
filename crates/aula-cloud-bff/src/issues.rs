@@ -184,13 +184,13 @@ pub struct ClosedPage<'a> {
     pub cursor: Option<&'a str>,
 }
 
-/// A commit of a draft, and the sites that a page read already.
+/// A revision of a draft, and the sites that a page read already.
 pub struct DraftSaid<'a> {
     pub branch: &'a str,
-    pub commit: &'a CommitId,
+    pub revision: i64,
     /// The commit of `main` of the version that the draft is. `None`: it is not published.
     pub version: Option<&'a CommitId>,
-    /// The site of the commit. None without a build that passed.
+    /// The site of the revision. None without a build that passed.
     pub site: Option<&'a SiteFile>,
     pub before: &'a Before,
 }
@@ -623,7 +623,7 @@ impl Server {
         of: &DraftSaid<'_>,
         video: Option<&str>,
     ) -> Result<Vec<DraftIssue>, Failure> {
-        let &DraftSaid { branch, commit, version, site, before } = of;
+        let &DraftSaid { branch, revision, version, site, before } = of;
         let version = version.map(CommitId::as_str);
         // An issue that a person or another draft closed is not about this draft any more. The page of a video has
         // the closed ones in `closed_issues`.
@@ -668,7 +668,7 @@ impl Server {
             site?;
             let video = draft.get(&row.video);
             let at = |video: &SnapshotVideo, place: Place| {
-                let page = self.commit_link(project, commit.as_str(), &video.id);
+                let page = self.revision_link(project, branch, revision, &video.id);
                 let chapter = video.chapters[place.chapter].id.clone();
                 (video_at(&page, &chapter, Some(place.number)), chapter, place.number)
             };

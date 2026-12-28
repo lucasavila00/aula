@@ -1,7 +1,7 @@
 //! The rows of the builds, the drafts and the published versions, and the queries that more than one part needs.
 //! `docs/contracts/stored-data.md` says what each column means.
 //!
-//! The newest build that passed is the current build of its commit: its site is the link of the commit.
+//! The newest build that passed is the current build of its commit: its site has the videos of the commit.
 //!
 //! The columns of the drafts and the versions that repeat git are a copy, and only `copy_from_git` of
 //! `crates/aula-cloud-git-build` writes them: `docs/adr/31-cloud-git-owns-the-work.md`.
@@ -432,6 +432,21 @@ impl Store {
         )
         .fetch_optional(&self.database)
         .await
+    }
+
+    /// The branch and the number of the revision with the commit `commit`.
+    pub async fn revision_at(
+        &self,
+        project: &ProjectId,
+        commit: &str,
+    ) -> Result<Option<(String, i64)>> {
+        let row = sqlx::query!(
+            r#"SELECT branch, number FROM revisions WHERE project = $1 AND "commit" = $2"#,
+            project.key(),
+            commit,
+        );
+        let row = row.fetch_optional(&self.database).await?;
+        Ok(row.map(|row| (row.branch, row.number)))
     }
 
     /// The revisions of a draft, newest first, each with the runs of its build, newest first.

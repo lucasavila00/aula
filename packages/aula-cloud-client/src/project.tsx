@@ -4,8 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
 import { InertiaLink, navigate } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
-import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
-import type { PlaylistPageVideo } from "aula-ui/playlist-page";
+import { Playlists, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
 import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
@@ -18,7 +17,7 @@ import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
 
-/** The strings of the lists of playlists and of the page of a playlist. */
+/** The strings of the lists of playlists. */
 export const PLAYLIST_STRINGS: PlaylistStrings = {
   previousVideos: (playlist) => `Previous videos of ${playlist}`,
   moreVideos: (playlist) => `Next videos of ${playlist}`,
@@ -28,12 +27,11 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
 
 /** A video, for the lists of aula-ui. Only a page for a person with no sign-in shows its length. */
 export const videoOfList = (
-  { video, title, description, chapters, seconds, link, still }: Video,
+  { video, title, chapters, seconds, link, still }: Video,
   showLength: boolean,
-): PlaylistPageVideo => ({
+): PlaylistVideo => ({
   id: video,
   title,
-  description,
   chapters,
   length: showLength ? clockOf(seconds) : null,
   href: link,
@@ -91,8 +89,7 @@ function DraftsLink({
   );
 }
 
-/** The playlists of a project, one row for each, with a line between two rows. The title of a playlist is
- * the link of its page. Each playlist and each
+/** The playlists of a project, one row for each, with a line between two rows. Each playlist and each
  * video has the menu of its prompts: they ask an agent for work, so an archived project has none. */
 export function PlaylistRows({
   capabilities,
@@ -116,13 +113,11 @@ export function PlaylistRows({
       playlists={playlists.map((one, at) => ({
         id: `${address}-${String(at)}`,
         title: one.title,
-        href: one.link,
         videos: one.videos.map((video) => videoOfList(video, false)),
       }))}
       strings={PLAYLIST_STRINGS}
       headingLevel={headingLevel}
       onPlay={(video) => navigate(capabilities, { href: video.href })}
-      onPlaylist={({ href }) => navigate(capabilities, { href })}
       renderNote={(video) => <LostIssues count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
         if (archived != null) return null;

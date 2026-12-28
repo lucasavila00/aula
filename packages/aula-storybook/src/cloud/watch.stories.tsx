@@ -25,6 +25,6 @@ export const NoDescription: Story = {
   args: { ...watchTypical, head: { ...watchTypical.head, description: null } },
   play: paintPlayer,
 };
-/** A video of a listed project: its playlist and the next video. */
+/** A video of a listed project: the way up to the project and the next video. */
 export const Listed: Story = { args: watchListed, play: paintPlayer };
 export const LongNames: Story = { args: watchLongNames, play: paintPlayer };

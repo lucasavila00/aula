@@ -21,7 +21,6 @@ import type {
   Level,
   TabVideos,
   TopBarData,
-  PlaylistProps,
   PageHead,
   ProjectHead,
   ProjectProps,
@@ -37,7 +36,6 @@ import type {
   OrgsProps,
   WelcomeProps,
   ListedHomeProps,
-  ListedPlaylistProps,
   ListedProjectProps,
   VideoParagraph,
   VideosProps,
@@ -320,12 +318,6 @@ const tabOf = (
 });
 /** The title of a long playlist. */
 const LONG_PLAYLIST = "A very long playlist title for the company's video catalog and its many chapters";
-/** The page of the playlist `playlist` of the published build. */
-const playlistHref = (address: string, playlist: string): string =>
-  cloudApp.href({
-    to: "/{org}/projects/{address}/playlists/{playlist}",
-    params: { org: "acme", address, playlist },
-  });
 
 /** The counts of a project of two playlists, and of one with no published video. */
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
@@ -343,8 +335,8 @@ const typicalProjects: VideosProps["projects"] = [
     archived: null,
     openDrafts: 2,
     playlists: [
-      { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
-      { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
+      { title: "Getting started", videos: typicalVideos.slice(0, 2) },
+      { title: "Publishing", videos: typicalVideos.slice(2) },
     ],
   },
   {
@@ -353,7 +345,7 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("product-launch"),
     archived: null,
     openDrafts: 2,
-    playlists: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
+    playlists: [{ title: "Launch", videos: typicalVideos.slice(2) }],
   },
   {
     org: "acme",
@@ -411,8 +403,8 @@ export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
   playlists: [
-    { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
-    { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
+    { title: "Getting started", videos: typicalVideos.slice(0, 2) },
+    { title: "Publishing", videos: typicalVideos.slice(2) },
   ],
 };
 export const projectPublic: ProjectProps = {
@@ -434,7 +426,6 @@ export const projectLongNames: ProjectProps = {
   playlists: [
     {
       title: LONG_PLAYLIST,
-      link: playlistHref(LONG_ADDRESS, "catalog"),
       videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostIssues: 0 }],
     },
   ],
@@ -521,6 +512,18 @@ const runRow = (address: string, branch: string, commit: string, subject: string
   endedAt: "2026-12-18T14:07:00Z",
 });
 
+/** The page of the video `video` of a revision of a draft, and of a version. */
+const revisionLink = (address: string, branch: string, revision: number, video: string): string =>
+  cloudApp.href({
+    to: "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}",
+    params: { org: "acme", address, branch, revision, video },
+  });
+const versionLink = (address: string, version: number, video: string): string =>
+  cloudApp.href({
+    to: "/{org}/projects/{address}/history/{version}/videos/{video}",
+    params: { org: "acme", address, version, video },
+  });
+
 // The Branch page.
 /** The videos of the passed build 1 of `commit`, each with its chapter headings. Each chapter
  * plays from a start 30 s after the one before. */
@@ -586,7 +589,7 @@ const draftHead = (address: string, branch: string, commit: string) => ({
       commit,
     },
     passed,
-    `/acme/projects/${address}/commit/${commit}/videos/intro`,
+    revisionLink(address, branch, 2, "intro"),
   ),
   older: [
     revisionOf(
@@ -1136,13 +1139,12 @@ export const historyCodeMode: HistoryProps = {
   versions: typicalVersions,
 };
 
-const COMMIT = "959836a3fe54b636a255e4d9c999c1251616a73c";
 const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
   id,
   run: 420 + id,
   video: "bond-prices",
   title: "Bond prices",
-  commit: COMMIT,
+  link: versionLink("explainer-videos", 12, "bond-prices"),
   version: "v12",
   narrator: "aula/george",
   height: 1080,
@@ -1267,8 +1269,8 @@ export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
   playlists: [
-    { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
-    { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
+    { title: "Getting started", videos: typicalVideos.slice(0, 2) },
+    { title: "Publishing", videos: typicalVideos.slice(2) },
   ],
 };
 
@@ -1313,7 +1315,7 @@ export const videoTypical: VideoProps = {
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
-  playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
+  next: { title: "Publish a video", link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
@@ -1362,34 +1364,28 @@ export const watchTypical: WatchProps = {
     description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
   },
   frame: "about:blank",
-  playlist: null,
   next: null,
 };
 /** The same page of a listed project. */
 export const watchListed: WatchProps = {
   ...watchTypical,
-  playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
+  bar: { ...watchTypical.bar, up: inVideos("demo-videos") },
   next: { title: "Publish a video", link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 export const watchLongNames: WatchProps = {
   ...watchListed,
-  playlist: { title: LONG_PLAYLIST, href: playlistHref(LONG_ADDRESS, "catalog"), position: 12, count: 120 },
+  bar: { ...watchTypical.bar, up: inVideos(LONG_ADDRESS) },
   next: { title: longTitle, link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 /** The page of a listed project, for a person with no sign-in. */
 export const listedProject: ListedProjectProps = {
-  bar: watchTypical.bar,
+  bar: { ...watchTypical.bar, up: PROJECTS },
   head: { title: projectTypicalWriter.project.name, description: null },
   project: {
     org: "acme",
     address: "demo-videos",
     name: projectTypicalWriter.project.name,
-    playlists: projectTypicalWriter.playlists.map(({ title, link, videos }) => ({
-      title,
-      description: null,
-      link,
-      videos,
-    })),
+    playlists: projectTypicalWriter.playlists,
   },
 };
 /** A listed project with no published video. */
@@ -1405,8 +1401,6 @@ const listedOfOneVideo: ListedProjectProps["project"] = {
   playlists: [
     {
       title: "Your first week",
-      description: null,
-      link: playlistHref("first-week", "first-week"),
       videos: listedProject.project.playlists[0]?.videos.slice(0, 1) ?? [],
     },
   ],
@@ -1430,21 +1424,9 @@ export const listedHomeLong: ListedHomeProps = {
   ...listedHome,
   projects: { ...listedHome.projects, total: 12, start: 10, previousCursor: "0" },
 };
-/** The page of a playlist of a listed project, for a person with no sign-in. */
-export const listedPlaylist: ListedPlaylistProps = {
-  bar: {
-    ...watchTypical.bar,
-    up: { project: projectTypicalWriter.project.name, href: "/acme/projects/demo-videos", level: null },
-  },
-  head: {
-    title: "Getting started",
-    description: "The first videos to watch: what the catalog is, and how a video gets there.",
-  },
-  videos: typicalVideos,
-};
-/** A video of a draft. The bar has the state of the draft and the way to it. */
+/** A video of a draft. The bar has the draft, its state and the way to publish it. */
 const videoOfDraft = (state: DraftState): VideoProps => ({
-  ...page(inDrafts("demo-videos"), {
+  ...page(DOCS_DRAFT, {
     codeMode: false,
     draft: {
       state,
@@ -1461,76 +1443,52 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
-  playlist: {
-    title: "Publishing",
-    href: cloudApp.href({
-      to: "/{org}/projects/{address}/commit/{commit}/playlists/{playlist}",
-      params: { org: "acme", address: "demo-videos", commit: DEMO_MAIN, playlist: "publishing" },
-    }),
-    position: 1,
-    count: 1,
-  },
+  next: { title: "Publish a video", link: revisionLink("demo-videos", "feature/add-docs", 2, "publishing") },
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+  link: revisionLink("demo-videos", "feature/add-docs", 2, "intro"),
   threads: [],
   takes: state === "open" ? "comment" : null,
 });
-/** With a playlist of six videos. */
-const inLongerPlaylist = (of: VideoProps): VideoProps => ({
-  ...of,
-  playlist: { ...of.playlist, position: 2, count: 6 },
-});
-export const videoOfOpenDraft: VideoProps = inLongerPlaylist(videoOfDraft("open"));
-/** The only video of its playlist. */
-export const videoOneInPlaylist: VideoProps = {
+export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
+/** The last video of its playlist. */
+export const videoLast: VideoProps = { ...videoTypical, next: null };
+/** A video of a version. */
+export const videoOfVersion: VideoProps = {
   ...videoTypical,
-  playlist: { title: "Publishing", href: playlistHref("demo-videos", "publishing"), position: 1, count: 1 },
+  ...page(
+    inLevel(
+      "demo-videos",
+      "Version 2",
+      cloudApp.href({
+        to: "/{org}/projects/{address}/history/{version}",
+        params: { org: "acme", address: "demo-videos", version: 2 },
+      }),
+    ),
+    { codeMode: false },
+  ),
+  share: null,
+  next: { title: "Publish a video", link: versionLink("demo-videos", 2, "publishing") },
+  link: versionLink("demo-videos", 2, "intro"),
 };
-export const videoOfPublishedDraft: VideoProps = inLongerPlaylist(videoOfDraft("published"));
-export const videoOfClosedDraft: VideoProps = inLongerPlaylist(videoOfDraft("closed"));
+export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
+export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
 export const videoLongNames: VideoProps = {
-  ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
+  ...page(inDraft(LONG_ADDRESS, longTitle, LONG_BRANCH), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
   ...VIDEO_DATA,
-  draft: "feature/add-docs",
+  draft: LONG_BRANCH,
   org: "acme",
   address: LONG_ADDRESS,
   title: longTitle,
   frame: "about:blank",
-  playlist: { title: LONG_PLAYLIST, href: playlistHref(LONG_ADDRESS, "catalog"), position: 12, count: 120 },
+  next: { title: longTitle, link: revisionLink(LONG_ADDRESS, LONG_BRANCH, 2, "publishing") },
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+  link: revisionLink(LONG_ADDRESS, LONG_BRANCH, 2, "intro"),
   threads: [],
   takes: "issue",
-};
-
-// The page of a playlist.
-export const playlistTypical: PlaylistProps = {
-  ...page(inVideos("demo-videos"), { codeMode: false }),
-  title: "Getting started",
-  description: "The first videos to watch: what the catalog is, and how a video gets there.",
-  share: null,
-  videos: typicalVideos,
-};
-/** The playlist of a listed project, for a person who is signed in. */
-export const playlistListed: PlaylistProps = {
-  ...playlistTypical,
-  share: { link: `${APP}${playlistHref("demo-videos", "start")}`, embed: null, visibility: "public-listed" },
-};
-/** The playlist of the build of a draft. */
-export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
-export const playlistLongNames: PlaylistProps = {
-  bar: videoLongNames.bar,
-  head: videoLongNames.head,
-  title: LONG_PLAYLIST,
-  description: `${longTitle}. ${longTitle}.`,
-  share: null,
-  videos: Array.from({ length: 12 }, (_, at) =>
-    makeVideo(`long-${String(at)}`, longTitle, 24, `${longTitle}. ${longTitle}.`),
-  ),
 };
 
 // An error answer of the app: an Inertia visit gets the Error page with its status and message.
@@ -1614,19 +1572,19 @@ const LIQUIDITY_VIDEOS = [
     ],
   },
 ] as const;
-const liquidityVideos = (commit: string, count: number): TabVideos => ({
+const liquidityVideos = (commit: string, count: number, linkOf: (video: string) => string): TabVideos => ({
   commit,
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,
     title,
-    link: `/acme/projects/finance/commit/${commit}/videos/${id}`,
+    link: linkOf(id),
     still: chartStill(art),
     seconds,
     chapters: chapters.map(([chapter, heading, start]) => ({
       id: chapter,
       heading,
       start,
-      link: `/acme/projects/finance/commit/${commit}/videos/${id}`,
+      link: `${linkOf(id)}?at=${chapter}`,
     })),
   })),
 });
@@ -1643,7 +1601,7 @@ const liquidityRun = runRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, LIQUIDI
 const liquidityRevision = (number: number, at: number, check: Check, codeMode: boolean): Revision => {
   const { commit, subject } = liquidityCommits[at] ?? { commit: "", subject: "" };
   const of = { subject, author: "ana@acme.com", time: "2026-12-21T14:02:00Z", commit };
-  const revision = revisionOf(number, of, check, `/acme/projects/finance/commit/${commit}/videos/liquidity`);
+  const revision = revisionOf(number, of, check, revisionLink("finance", LIQUIDITY_BRANCH, number, "liquidity"));
   return codeMode ? revision : { ...revision, commit: null };
 };
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
@@ -1666,7 +1624,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   runs: [liquidityRun],
   commits: liquidityRows,
   commitCount: liquidityRows.length,
-  current: liquidityVideos(LIQUIDITY_HEAD, count),
+  current: liquidityVideos(LIQUIDITY_HEAD, count, (video) => revisionLink("finance", LIQUIDITY_BRANCH, 2, video)),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   threads: [],
@@ -1700,7 +1658,7 @@ export const designVersion: VersionProps = {
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   runs: [liquidityRun],
-  current: liquidityVideos(DEMO_MAIN, 3),
+  current: liquidityVideos(DEMO_MAIN, 3, (video) => versionLink("finance", 3, video)),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };

@@ -2,8 +2,8 @@
 // and the way up; at the right, the avatar. It draws only the data that it gets.
 //
 // The way up of a page directly below a project is one link: the type of the level above and its name. A page with a level
-// between it and the project (a draft, a tab of the project, a playlist) has the project and that level. The page of a video
-// also has the place of the video in its playlist, the next video, and the state of the draft with the way to it.
+// between it and the project (a draft, a version, a tab of the project) has the project and that level. The page of a video
+// also has the next video of its playlist, and for a draft its state and the way to publish it.
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
 // name of the nearest level is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
@@ -13,9 +13,9 @@
 import { DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
-import type { NextVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp, VideoPlaylist } from "./generated/contract.ts";
+import type { NextVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp } from "./generated/contract.ts";
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
@@ -34,9 +34,7 @@ export interface TopBarProps {
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
   readonly full?: boolean | null | undefined;
-  /** The playlist of the video of the page. */
-  readonly playlist?: VideoPlaylist | null | undefined;
-  /** The video after the one of the page. */
+  /** The video after the one of the page, in its playlist. */
   readonly next?: NextVideo | null | undefined;
   /** What the page adds before the avatar. */
   readonly children?: ReactNode | null | undefined;
@@ -89,67 +87,56 @@ function Up({
 const LEVEL =
   "min-w-0 truncate rounded-md px-1.5 leading-9 text-kumo-default no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2";
 
-/** The way up with two levels: the arrow, which goes to the nearest level, then the project, and the nearest level. A
- * playlist also has the place of the video. A page for anyone has no project. */
+/** The way up with two levels: the arrow, which goes to the nearest level, then the project, and the nearest level. */
 function LevelUp({
   capabilities,
   up,
   draft,
   archived,
   level: { title, href },
-  playlist,
-}: Pick<TopBarData, "up" | "draft" | "archived"> & {
+}: Pick<TopBarData, "draft" | "archived"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly up: TopBarUp;
   readonly level: TopBarLevel;
-} & Pick<TopBarProps, "playlist">) {
+}) {
   // The state of a draft needs space: the project goes away before it.
   const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
     <>
       <a
         href={href}
-        aria-label={`Up to ${playlist == null ? "" : "the playlist "}${title}`}
+        aria-label={`Up to ${title}`}
         onClick={(event) => follow(capabilities, event, href)}
         className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
         <CaretLeftIcon aria-hidden="true" className="size-4" />
       </a>
-      {up != null && (
-        <a
-          href={up.href}
-          onClick={(event) => follow(capabilities, event, up.href)}
-          className={`${wide} shrink-[4] ${LEVEL}`}
-        >
-          <span className="sr-only">Project </span>
-          {up.project}
-        </a>
-      )}
+      <a
+        href={up.href}
+        onClick={(event) => follow(capabilities, event, up.href)}
+        className={`${wide} shrink-[4] ${LEVEL}`}
+      >
+        <span className="sr-only">Project </span>
+        {up.project}
+      </a>
       {/* The mark of the project stays when its name has no space. */}
       {archived && (
         <span className="mx-1 inline-flex flex-none">
           <ArchivedBadge />
         </span>
       )}
-      {up != null && (
-        <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
-          /
-        </span>
-      )}
+      <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
+        /
+      </span>
       <a href={href} onClick={(event) => follow(capabilities, event, href)} className={`${LEVEL} font-semibold`}>
-        {playlist != null && <span className="sr-only">Playlist </span>}
         {title}
       </a>
-      {playlist != null && playlist.count > 1 && (
-        <span className="flex-none text-kumo-subtle">
-          {`· ${String(playlist.position)} of ${String(playlist.count)}`}
-        </span>
-      )}
     </>
   );
 }
 
-/** What the bar has for a draft: its state, which is only a dot when the line is short, and the way to its page. That of an
- * open draft is a button, but nobody publishes a draft of an archived project. */
+/** What the bar has for a draft: its state, which is only a dot when the line is short, and for an open draft the button to
+ * its page, where a person publishes it. Nobody publishes a draft of an archived project. */
 function Draft({
   capabilities,
   draft,
@@ -160,28 +147,21 @@ function Draft({
   readonly archived: boolean;
 }) {
   const text = DRAFT_STATE[draft.state].ofDraft;
-  const toDraft = {
-    href: draft.href,
-    onClick: (event: MouseEvent<HTMLAnchorElement>) => follow(capabilities, event, draft.href),
-  };
   const state = (
-    <span title={text} className="flex max-md:*:border-0 max-md:*:bg-transparent max-md:*:px-1 max-md:*:ring-0">
+    <span
+      title={text}
+      className="flex flex-none max-md:*:border-0 max-md:*:bg-transparent max-md:*:px-1 max-md:*:ring-0"
+    >
       <DraftBadge state={draft.state}>
         <span className="max-md:sr-only">{text}</span>
       </DraftBadge>
     </span>
   );
-  if (draft.state !== "open" || archived) {
-    return (
-      <a {...toDraft} className="flex h-9 flex-none items-center rounded-md px-1.5 hover:bg-kumo-tint">
-        {state}
-      </a>
-    );
-  }
+  if (draft.state !== "open" || archived) return state;
   return (
     <div className="flex flex-none items-center gap-2">
       {state}
-      <LinkButton {...toDraft} variant="primary">
+      <LinkButton variant="primary" href={draft.href} onClick={(event) => follow(capabilities, event, draft.href)}>
         <span>
           Review<span className="upto640:sr-only"> and publish</span>
         </span>
@@ -283,12 +263,11 @@ export function TopBar({
   onShowArchivedChange,
   onCopy,
   full,
-  playlist,
   next,
   children,
 }: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability> }): ReactNode {
   const { up, draft, archived } = data;
-  const level = playlist ?? up?.level;
+  const level = up?.level;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
   const [inner, mark] =
@@ -313,15 +292,8 @@ export function TopBar({
             <Icon name="aula" className="size-5 -translate-y-0.5" />
           </LinkButton>
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
-            {level != null ? (
-              <LevelUp
-                capabilities={capabilities}
-                up={up}
-                draft={draft}
-                archived={archived}
-                level={level}
-                playlist={playlist}
-              />
+            {up != null && level != null ? (
+              <LevelUp capabilities={capabilities} up={up} draft={draft} archived={archived} level={level} />
             ) : (
               up != null && <Up capabilities={capabilities} up={up} archived={archived} />
             )}

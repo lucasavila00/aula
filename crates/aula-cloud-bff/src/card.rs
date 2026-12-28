@@ -8,7 +8,7 @@
 use aula_cloud_contract::{
     Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
-use aula_cloud_store::records::{ShownBuild, newest};
+use aula_cloud_store::records::ShownBuild;
 use aula_contract::{Start, Writing};
 use serde_json::Value;
 use url::Url;
@@ -18,7 +18,7 @@ use crate::grants::card_url;
 use crate::issues::{paragraphs_of, takes};
 use crate::levels::Member;
 use crate::pages::changes::{base_of, version_at};
-use crate::pages::video::{VideoAt, VideoLink};
+use crate::pages::video::{VideoAt, VideoLink, VideoOf};
 use crate::pages::view::Passed;
 use crate::players;
 use crate::server::Server;
@@ -42,8 +42,6 @@ struct Linked {
     member: Member,
     /// What the link names.
     at: VideoAt,
-    /// The branch of the build: a draft, or `main`.
-    branch: Option<String>,
     state: State,
 }
 
@@ -90,7 +88,7 @@ pub async fn watch(
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
     };
-    let takes = takes_of(server, &linked).await?;
+    let takes = takes_of(&linked.at);
     let (Passed { id, site, .. }, paragraphs) = match linked.state {
         State::Ready { passed, paragraphs } => (*passed, paragraphs),
         State::Loading => {
@@ -116,15 +114,10 @@ pub async fn watch(
 }
 
 /// What a person can write in a card.
-async fn takes_of(server: &Server, linked: &Linked) -> sqlx::Result<Option<Writing>> {
-    let Linked { at: VideoAt { project, commit, .. }, branch, .. } = linked;
-    let draft = match branch {
-        Some(branch) if commit.is_some() => server.store.draft(&project.id, branch).await?,
-        _ => None,
-    };
-    let takes = takes(project, draft.as_ref()).writing();
-    // The tool write_issue takes only the link of the published video, not that of a commit.
-    Ok(takes.filter(|writing| *writing != Writing::Issue || commit.is_none()))
+fn takes_of(VideoAt { project, of, .. }: &VideoAt) -> Option<Writing> {
+    let takes = takes(project, of.draft()).writing();
+    // The tool write_issue takes only the link of the published video, not that of a version.
+    takes.filter(|writing| *writing != Writing::Issue || matches!(of, VideoOf::Published))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build waits, runs or failed, or that has no build, is one:
@@ -139,14 +132,13 @@ async fn read(
         Ok(found) => found,
         Err(why) => return Ok(Err(why)),
     };
-    let VideoAt { project, commit, video, .. } = &at;
+    let VideoAt { project, of, video, .. } = &at;
     let id = &project.id;
-    let of = match commit {
+    let of = match of.commit() {
         Some(commit) => commit.clone(),
         None => server.latest(id).await?.ok_or("a published video has no version")?.commit,
     };
     let builds = server.store.builds_of(id, of.as_str()).await?;
-    let mut branch = newest(&builds).map(|build| build.branch.clone());
     let state = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => {
             let passed =
@@ -160,15 +152,12 @@ async fn read(
         ShownBuild::Active(_) => State::Loading,
         ShownBuild::Ended(_) => State::Error,
         ShownBuild::None => match server.draft_to_build(project, &of).await? {
-            Some(draft) => {
-                branch = Some(draft.branch);
-                State::Loading
-            }
+            Some(_) => State::Loading,
             None => State::Error,
         },
     };
     let link = format!("{}{}", server.settings.app_url.url, at.href);
-    Ok(Ok(Linked { link, member, at, branch, state }))
+    Ok(Ok(Linked { link, member, at, state }))
 }
 
 /// The video that a link names for a person in a chat, with the person in its organization, or why it names none.
@@ -192,13 +181,16 @@ pub async fn linked(
     let Some(of) = VideoLink::read(url.path()) else { return no_video() };
     let Some(org) = server.store.org(of.org()).await? else { return no_video() };
     let Some(member) = server.member(&org, person).await? else { return no_video() };
-    let Some(at) = VideoAt::read(server, of, &member.in_chat()).await? else { return no_video() };
-    Ok(Ok((member, at)))
+    Ok(match VideoAt::read(server, &of, &member.in_chat()).await? {
+        Ok(at) => Ok((member, at)),
+        Err(None) => return no_video(),
+        Err(Some(why)) => Err(format!("{link} is not a link of a video of this app: {why}")),
+    })
 }
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, at: VideoAt { project, commit, video, .. }, branch, state, .. } = linked;
+    let Linked { link, at: VideoAt { project, of, video, .. }, state, .. } = linked;
     let (name, address) = (project.name.clone(), project.path());
     let mark = if project.archived.is_some() { ", archived" } else { "" };
     let site = match &state {
@@ -209,7 +201,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         Some(video) => &video.title,
         None => &video,
     };
-    let Some(commit) = commit else {
+    let Some(commit) = of.commit() else {
         let line = format!("{title} ({name}{mark}, published): {link}");
         let title = title.clone();
         return Ok((
@@ -218,16 +210,11 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         ));
     };
     let versions = server.store.versions(&project.id).await?;
-    let version = version_at(&versions, &commit).map(|version| version.number);
-    let base = base_of(server, &project, &versions, &commit).await?;
-    let branch = branch.filter(|branch| branch != "main");
-    let row = match &branch {
-        Some(branch) => server.store.draft(&project.id, branch).await?,
-        None => None,
-    };
+    let version = version_at(&versions, commit).map(|version| version.number);
+    let base = base_of(server, &project, &versions, commit).await?;
     let mut page = link.clone();
     let mut draft = None;
-    if let Some(row) = row
+    if let VideoOf::Revision { draft: row, revision } = &of
         && let state = row.state()
         // The card of an open draft has the button Review and publish: nobody publishes an archived project.
         && !(project.archived.is_some() && matches!(state, DraftState::Open))
@@ -235,20 +222,19 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         if matches!(state, DraftState::Open) {
             page = server.draft_link(&project, &row.branch);
         }
-        let shown = server.shown_revision(&project, &row.branch, commit.as_str(), |_, _| None);
-        if let Some(shown) = shown.await? {
-            draft = Some(CardDraft {
-                name: row.name,
-                state,
-                revision: shown.number,
-                newest: shown.newest,
-                ready: shown.ready.map(|ready| ready.number),
-            });
-        }
+        let shown = server.shown_revision(&project, &row.branch, revision.number, |_, _| None);
+        let shown = shown.await?;
+        draft = Some(CardDraft {
+            name: row.name.clone(),
+            state,
+            revision: shown.number,
+            newest: shown.newest,
+            ready: shown.ready.map(|ready| ready.number),
+        });
     }
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();
-    states.extend(branch.iter().map(|branch| format!("draft {branch}")));
+    states.extend(of.draft().map(|draft| format!("draft {}", draft.branch)));
     if let Some(CardDraft { revision, newest, ready, .. }) = &draft {
         states.push(if revision == newest {
             format!("revision {revision}, the newest")

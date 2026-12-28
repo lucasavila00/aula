@@ -117,15 +117,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let says = format!("download {id} is not ready: run {run} is queued. {call}");
     assert_eq!((&waits["isError"], text(&waits)), (&json!(true), &*says));
     let files = install.files("").await;
-    // The commit is that of the build: the head of the draft that was published.
-    let source = r#"SELECT source FROM versions WHERE "commit" = $1"#;
-    let source: String = sqlx::query_scalar(source)
-        .bind(&finance.main)
-        .fetch_one(&install.server.store.database)
-        .await
-        .unwrap();
     let row = json!({
-        "id": id, "run": run, "video": "bonds", "title": "Bonds", "commit": source,
+        "id": id, "run": run, "video": "bonds", "title": "Bonds",
+        "link": "http://app.test/acme/projects/finance/history/1/videos/bonds",
         "version": "v1", "narrator": "nova", "height": 1080, "fps": 60, "captions": "track",
         "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
         "askedAt": files[0]["askedAt"], "time": files[0]["time"],

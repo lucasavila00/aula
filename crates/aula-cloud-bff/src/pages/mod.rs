@@ -17,7 +17,6 @@ mod listed;
 pub mod narration_urls;
 pub mod orgs;
 pub mod people;
-pub mod playlist;
 pub mod projects;
 pub mod run_log;
 pub mod runs;
@@ -38,6 +37,7 @@ use axum::response::Response;
 use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
+use self::video::bar_of_error;
 use self::view::{View, bar_below_projects, bar_of_no_org, page_head};
 use crate::answer::Failure;
 use crate::mcp;
@@ -190,8 +190,12 @@ impl App for WebApp {
                 member = self.server.member(&org, person).await.ok().flatten();
             }
         }
-        let bar = match &member {
-            Some(member) => bar_below_projects(&self.server, member),
+        let bar = match member {
+            Some(member) => {
+                let view = View { server: self.server.clone(), member };
+                let bar = bar_of_error(&view, request.url.path()).await.ok().flatten();
+                bar.unwrap_or_else(|| bar_below_projects(&self.server, &view.member))
+            }
             None => bar_of_no_org(&self.server, person.as_ref()),
         };
         // The bar has the home page.

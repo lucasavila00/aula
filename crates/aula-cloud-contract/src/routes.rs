@@ -60,10 +60,9 @@ aula_inertia::routes! {
         action "/{org}/actions/projects/show" => SHOW_PROJECTS(path: OrgPath, body: ShowProjects);
     }
 
-    // The pages of a public project.
+    // The page of a public project.
     scope who: PersonOrStrangerIfListed, cache: Nobody {
         page "/{org}/projects/{address}" => PROJECT(path: ProjectPath) -> ProjectProps;
-        page "/{org}/projects/{address}/playlists/{playlist}" => PLAYLIST(path: PlaylistPath) -> PlaylistProps;
     }
 
     // The link of a video.
@@ -81,7 +80,10 @@ aula_inertia::routes! {
         // The drafts.
         page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath) -> BranchesProps;
         page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath) -> BranchProps;
-        page "/{org}/projects/{address}/changes/{video}/{...branch}" => DRAFT_VIDEO(path: BranchVideoPath) -> VideoDiffProps;
+        page "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}"
+            => REVISION_VIDEO(path: RevisionVideoPath, query: VideoQuery) -> VideoProps;
+        page "/{org}/projects/{address}/changes/{video}/{...branch}"
+            => DRAFT_VIDEO_CHANGES(path: BranchVideoPath) -> VideoDiffProps;
         action "/{org}/actions/draft/rename" => RENAME_DRAFT(path: OrgPath, body: RenameDraft);
         action "/{org}/actions/draft/publish" => PUBLISH_DRAFT(path: OrgPath, body: PublishDraft);
         action "/{org}/actions/draft/close" => CLOSE_DRAFT(path: OrgPath, body: CloseDraft);
@@ -89,16 +91,14 @@ aula_inertia::routes! {
         // The published versions.
         page "/{org}/projects/{address}/history" => HISTORY(path: ProjectPath) -> HistoryProps;
         page "/{org}/projects/{address}/history/{version}" => VERSION(path: VersionPath) -> VersionProps;
+        page "/{org}/projects/{address}/history/{version}/videos/{video}"
+            => VERSION_VIDEO(path: VersionVideoPath, query: VideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/history/{version}/changes/{video}"
-            => VERSION_VIDEO(path: VersionVideoPath) -> VideoDiffProps;
+            => VERSION_VIDEO_CHANGES(path: VersionVideoPath) -> VideoDiffProps;
 
         // The commits.
         page "/{org}/projects/{address}/commits/{...branch}" => COMMITS(path: BranchPath) -> CommitsProps;
         page "/{org}/projects/{address}/commit/{commit}" => COMMIT(path: CommitPath) -> CommitProps;
-        page "/{org}/projects/{address}/commit/{commit}/playlists/{playlist}"
-            => COMMIT_PLAYLIST(path: CommitPlaylistPath) -> PlaylistProps;
-        page "/{org}/projects/{address}/commit/{commit}/videos/{video}"
-            => COMMIT_VIDEO(path: CommitVideoPath, query: VideoQuery) -> VideoProps;
         action "/{org}/actions/commits/show" => SHOW_COMMITS(path: OrgPath, body: ShowCommits);
 
         // The code.

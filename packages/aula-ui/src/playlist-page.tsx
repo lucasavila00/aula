@@ -1,5 +1,5 @@
 // The page of a playlist: its title, its description, its counts and "Play", then the numbered list of
-// its videos. The player and the web app of aula-cloud show it. It takes its data, its links and its
+// its videos. The player shows it. It takes its data, its links and its
 // texts as props, as `Playlists` does, and the host gives the column of the page. `ListHead` is the head
 // alone, for the page of all videos of the player.
 
@@ -30,7 +30,6 @@ export function ListHead<V extends PlaylistVideo>({
   stacked,
   video,
   play,
-  actions,
   onPlay,
 }: {
   readonly title: string;
@@ -41,8 +40,6 @@ export function ListHead<V extends PlaylistVideo>({
   readonly video?: V | null | undefined;
   /** The text of the button. */
   readonly play: string;
-  /** What is before the button. */
-  readonly actions?: ReactNode | null | undefined;
   /** Called on a plain click on the button. */
   readonly onPlay: (video: V) => void;
 }) {
@@ -58,21 +55,18 @@ export function ListHead<V extends PlaylistVideo>({
       }
     >
       {video == null ? null : (
-        <div className="flex items-center gap-2">
-          {actions}
-          <LinkButton
-            variant="primary"
-            size="lg"
-            className="play-first"
-            data-id={video.id}
-            href={video.href}
-            onClick={onPlainClick(() => {
-              onPlay(video);
-            })}
-          >
-            {play}
-          </LinkButton>
-        </div>
+        <LinkButton
+          variant="primary"
+          size="lg"
+          className="play-first"
+          data-id={video.id}
+          href={video.href}
+          onClick={onPlainClick(() => {
+            onPlay(video);
+          })}
+        >
+          {play}
+        </LinkButton>
       )}
     </PageHeader>
   );
@@ -123,22 +117,16 @@ export function PlaylistPage({
   up,
   title,
   description,
-  stacked,
   videos,
   strings,
-  actions,
   onPlay,
 }: {
   /** The link up from the page, when it has one. */
   readonly up?: ReactNode | null | undefined;
   readonly title: string;
   readonly description?: string | null | undefined;
-  /** On a phone, the button is below the title. */
-  readonly stacked?: boolean | null | undefined;
   readonly videos: readonly PlaylistPageVideo[];
   readonly strings: PlaylistPageStrings;
-  /** What is before the button that plays the first video. */
-  readonly actions?: ReactNode | null | undefined;
   /** Called on a plain click on a video and on the button. */
   readonly onPlay: (video: PlaylistVideo) => void;
 }) {
@@ -148,14 +136,12 @@ export function PlaylistPage({
       <ListHead
         title={title}
         description={description}
-        stacked={stacked}
         counts={[
           strings.videosCount(videos.length),
           strings.chaptersCount(videos.reduce((sum, video) => sum + video.chapters, 0)),
         ]}
         video={videos[0]}
         play={strings.play}
-        actions={actions}
         onPlay={onPlay}
       />
       <LayerCard render={<ol />} className="videos m-0 list-none p-0">

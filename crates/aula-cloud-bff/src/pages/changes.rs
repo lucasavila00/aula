@@ -39,15 +39,15 @@ impl Before {
 }
 
 impl Server {
-    /// What the videos of `head` change from `base`. `None` when the build of one of the two did not pass. The
-    /// links are of `commit`. On a page of a version, `commit` is the version, and `head` is of the commit of the
-    /// draft that it published. `href` gives the page of the diff of a video.
+    /// What the videos of `head` change from `base`. `None` when the build of one of the two did not pass. `link`
+    /// gives the page of a video of `head`, and `href` that of its diff. On the page of a version, `head` is of the
+    /// commit of the draft that it published.
     pub async fn changes(
         &self,
         project: &Project,
         base: &Base,
         head: Option<&SiteFile>,
-        commit: &str,
+        link: impl Fn(&str) -> Option<String>,
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
         if head.is_none() {
@@ -57,7 +57,7 @@ impl Server {
             Some(base) => self.site_of(&project.id, base).await?,
             None => None,
         };
-        self.changes_from(project, (base, before.as_ref()), head, commit, href).await
+        self.changes_from(project, (base, before.as_ref()), head, link, href).await
     }
 
     /// `changes`, for a page that read already the site of the base.
@@ -66,12 +66,11 @@ impl Server {
         project: &Project,
         (base, before): (&Base, Option<&'a SiteFile>),
         head: Option<&'a SiteFile>,
-        commit: &str,
+        link: impl Fn(&str) -> Option<String>,
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
         let Some(head) = head else { return Ok(None) };
-        let base = base.commit();
-        if base.is_some() && before.is_none() {
+        if base.commit().is_some() && before.is_none() {
             return Ok(None);
         }
         let changes = head.changes_from(before);
@@ -87,8 +86,12 @@ impl Server {
         let mut videos = Vec::new();
         for (video, state) in &changes {
             // Only the base has a removed video.
-            let commit = base.filter(|_| *state == ChangeState::Removed).unwrap_or(commit);
-            let link = self.commit_link(project, commit, &video.id);
+            let link = match base {
+                Base::Version { number, .. } if *state == ChangeState::Removed => {
+                    Some(self.version_link(project, *number, &video.id))
+                }
+                _ => link(&video.id),
+            };
             let href = href(&video.id);
             videos.push(match (before.get(&video.id), after.get(&video.id)) {
                 (None, None) => same_video(video, link, href),
@@ -173,7 +176,7 @@ pub fn version_at<'a>(versions: &'a [VersionRow], commit: &CommitId) -> Option<&
 }
 
 /// A video that is the same in the base.
-fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoChange {
+fn same_video(video: &SiteVideo, link: Option<String>, href: Option<String>) -> VideoChange {
     let chapters = video.chapters.iter().map(|chapter| ChapterChange {
         id: chapter.id.clone(),
         heading: chapter.heading.clone(),
@@ -191,7 +194,7 @@ fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoCha
         whole: false,
         seconds: video.seconds,
         head: HeadChange { changed: false, sides: NO_HASH },
-        link: Some(link),
+        link,
         href,
         chapters: chapters.collect(),
     }
@@ -201,7 +204,7 @@ fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoCha
 fn video_change(
     before: Option<&Said>,
     after: Option<&Said>,
-    link: String,
+    link: Option<String>,
     href: Option<String>,
 ) -> VideoChange {
     let video: VideoDiff = match (before, after) {
@@ -231,9 +234,9 @@ fn video_change(
                 state: paragraph.state,
                 seconds: *start.expect("each paragraph of a build has its time"),
                 text: paragraph.text,
-                link: (!removed).then(|| {
+                link: link.as_ref().filter(|_| !removed).map(|link| {
                     number += 1;
-                    video_at(&link, &chapter.id, Some(number))
+                    video_at(link, &chapter.id, Some(number))
                 }),
             }
         });
@@ -247,8 +250,10 @@ fn video_change(
                 before: old.map(|chapter| chapter.fingerprint.clone()),
                 after: new.map(|chapter| chapter.fingerprint.clone()),
             },
-            link: matches!(chapter.state, ChangeState::New | ChangeState::Changed)
-                .then(|| video_at(&link, &chapter.id, None)),
+            link: link
+                .as_ref()
+                .filter(|_| matches!(chapter.state, ChangeState::New | ChangeState::Changed))
+                .map(|link| video_at(link, &chapter.id, None)),
             id: chapter.id,
         }
     });
@@ -266,7 +271,7 @@ fn video_change(
                 after: after.map(|of| of.video.head.clone()),
             },
         },
-        link: Some(link),
+        link,
         href,
         id: video.id,
     }
