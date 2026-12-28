@@ -7,7 +7,7 @@
 //!
 //! | Module | What it has |
 //! | --- | --- |
-//! | `settings` | The settings that the two servers have, and how each one reads its file |
+//! | `settings` | What the settings files of the two servers have in common |
 //! | `database` | Opens Postgres, and makes the tables |
 //! | `bucket` | The files that never change: all that a build makes, and the files of the web app |
 //! | `orgs` | The ids and the addresses of the organizations |
@@ -50,6 +50,7 @@ extern crate self as aula_cloud_store;
 use std::error::Error;
 
 use sqlx::PgPool;
+use url::Url;
 
 pub mod activity;
 pub mod bucket;
@@ -68,9 +69,9 @@ pub mod stored;
 pub mod tasks;
 mod time;
 
-use crate::bucket::Bucket;
+use crate::bucket::{Bucket, Place};
 pub use crate::secrets::{random, random_bytes};
-use crate::settings::Access;
+use crate::settings::Secrets;
 pub use crate::time::{iso, time_of};
 
 /// An error of the store. `aula_diagnostic::causes` gives its text with its causes.
@@ -91,9 +92,9 @@ impl Store {
     /// # Errors
     ///
     /// One of the two does not open.
-    pub async fn open(access: &Access) -> Result<Self, Failure> {
-        let database = database::open(&access.database_url, &access.password).await?;
-        Ok(Self { database, bucket: Bucket::open(&access.s3, &access.key).await? })
+    pub async fn open(database_url: &Url, s3: &Place, secrets: &Secrets) -> Result<Self, Failure> {
+        let database = database::open(database_url, &secrets.password).await?;
+        Ok(Self { database, bucket: Bucket::open(s3, &secrets.key).await? })
     }
 
     /// The token of the requests from the frontend server to the git + build server. The tables file made it.

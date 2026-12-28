@@ -761,10 +761,9 @@ const OTHER_ROWS = [
   otherRow("clara-first-week-1218", FIRST_WEEK, "2026-12-18T12:10:00Z", "Tell what the first week is"),
   otherRow("clara-safe-account-1220", SAFE_ACCOUNT, "2026-12-20T16:33:00Z", "Show how to make an account safe"),
 ];
-/** The queue with `runs`, on `places` places. */
-const queueOf = (places: number, runs: readonly QueuedRun[]): RunsProps["queue"] => ({
-  places,
-  inUse: runs.filter((one) => (one.kind === "shown" ? one.run : one).state === "running").length,
+/** The queue with `runs`. */
+const queueOf = (runs: readonly QueuedRun[]): RunsProps["queue"] => ({
+  running: runs.filter((one) => (one.kind === "shown" ? one.run : one).state === "running").length,
   runs: [...runs],
 });
 /** The rows of the queue: those that run, then those that wait. */
@@ -1287,20 +1286,20 @@ export const allRuns: RunsProps = {
   org: "acme",
   bar: homeBar,
   head: headOf("Runs"),
-  queue: queueOf(3, activeOf(ROWS)),
+  queue: queueOf(activeOf(ROWS)),
   runs: pageOf(endedOf(byTime([...ROWS, ...OTHER_ROWS])), 50),
 };
-export const allRunsNoQueue: RunsProps = { ...allRuns, queue: queueOf(3, []) };
+export const allRunsNoQueue: RunsProps = { ...allRuns, queue: queueOf([]) };
 export const allRunsEmpty: RunsProps = { ...allRunsNoQueue, runs: pageOf([], 50) };
-/** One run is on one of the three places. */
+/** One run runs. */
 export const allRunsOneRuns: RunsProps = {
   ...allRuns,
-  queue: queueOf(3, activeOf(ROWS.filter(({ state }) => state === "running").slice(0, 1))),
+  queue: queueOf(activeOf(ROWS.filter(({ state }) => state === "running").slice(0, 1))),
 };
-/** Three runs have a place and eleven wait. The person cannot see the project of the second one that waits. */
+/** Three runs run and eleven wait. The person cannot see the project of the second one that waits. */
 export const allRunsLongQueue: RunsProps = {
   ...allRuns,
-  queue: queueOf(3, [
+  queue: queueOf([
     ...activeOf(ROWS.filter(({ state }) => state === "running")),
     ...endedOf(ROWS)
       .slice(0, 11)
@@ -1318,11 +1317,11 @@ export const projectRuns: ProjectRunsProps = {
   bar: { ...happyPath.project.bar, codeMode: true },
   head: headOf("Runs", PROJECT_NAME),
   project: { ...happyPath.project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
-  queue: queueOf(3, activeOf(ROWS)),
+  queue: queueOf(activeOf(ROWS)),
   runs: pageOf(endedOf(ROWS), 50),
 };
 export const projectRunsPlain = plain(projectRuns);
-export const projectRunsEmpty: ProjectRunsProps = { ...projectRuns, queue: queueOf(3, []), runs: pageOf([], 50) };
+export const projectRunsEmpty: ProjectRunsProps = { ...projectRuns, queue: queueOf([]), runs: pageOf([], 50) };
 
 // Very long names: the project, the branch, the draft and the person.
 const LONG_DRAFT = "Add a very long draft name that describes the whole change and keeps going to the end of the line";
@@ -1364,7 +1363,7 @@ const LONG_ROWS = ROWS.map((row) => ({ ...longRow(row), person: LONG_AUTHOR }));
 export const allRunsLongNames: RunsProps = {
   ...allRuns,
   bar: longBar(homeBar),
-  queue: queueOf(3, activeOf(LONG_ROWS)),
+  queue: queueOf(activeOf(LONG_ROWS)),
   // Its pages have 8 runs, for the controls of the pages.
   runs: pageOf(endedOf(LONG_ROWS), 8),
 };
@@ -1372,6 +1371,6 @@ export const projectRunsLongNames: ProjectRunsProps = {
   ...projectRuns,
   bar: longBar(projectRuns.bar),
   project: { ...projectRuns.project, address: LONG_ADDRESS, name: LONG_ADDRESS },
-  queue: queueOf(3, activeOf(LONG_ROWS)),
+  queue: queueOf(activeOf(LONG_ROWS)),
   runs: pageOf(endedOf(LONG_ROWS), 8),
 };

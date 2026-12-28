@@ -1,6 +1,6 @@
 # All of aula-cloud on one VM: docs/cloud/one-vm.md has the steps.
 #
-# You change only `.env` and `aula-cloud.jsonc`. An update replaces the other files of this folder.
+# You change only `.env`, `aula-cloud-bff.jsonc` and `aula-cloud-git-build.jsonc`. An update replaces the other files of this folder.
 name: aula-cloud
 
 services:
@@ -85,7 +85,7 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD}
-    volumes: ["./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro"]
+    volumes: ["./aula-cloud-bff.jsonc:/etc/aula-cloud/aula-cloud-bff.jsonc:ro"]
     stop_grace_period: 30s
 
   aula-cloud-git-build:
@@ -96,7 +96,10 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD}
-    volumes: ["./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro", "data:/data", "builds:/builds"]
+    volumes:
+      - ./aula-cloud-git-build.jsonc:/etc/aula-cloud/aula-cloud-git-build.jsonc:ro
+      - data:/data
+      - builds:/builds
     stop_grace_period: 30s
 
   # The tools of `backup.sh` and `restore.sh`. `docker compose up` does not start it: the profile is only for the two

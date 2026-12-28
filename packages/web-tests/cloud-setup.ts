@@ -5,7 +5,7 @@
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), with
-// one settings file, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
+// a settings file for each one, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
 // tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
@@ -209,7 +209,7 @@ function installState(): LocalState {
   };
 }
 
-/** An install of the two images in the folder `app`: their settings file and the volumes. The
+/** An install of the two images in the folder `app`: their settings files and the volumes. The
  * containers have the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
  * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). They run as the
  * user of the tests, who then reads the volumes. */
@@ -225,11 +225,17 @@ export async function installImages(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const settings = {
+  const { gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour, ...ofGitBuild } = limits;
+  const { buildsPerPersonPerHour } = limits;
+  /** The settings that the two files have. */
+  const shared = {
     appUrl: APP,
     videoLanguage: "en",
     databaseUrl: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
     s3: { endpointUrl: "http://127.0.0.1:7070", region: "us-east-1", bucketName: BUCKET },
+  };
+  const bffSettings = {
+    ...shared,
     oidcIssuerUrl: issuer,
     oidcClientId: CLIENT_ID,
     // Keycloak gives alice's email in lower case: the server ignores the case.
@@ -237,6 +243,11 @@ export async function installImages(
     autoJoinOrg: "acme",
     canCreateOrgs: false,
     gitBuildUrl: GIT_BUILD,
+    cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
+    limits: { buildsPerPersonPerHour, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour },
+  };
+  const gitBuildSettings = {
+    ...shared,
     dataFolder: "/data",
     repositoriesFolderName: "repositories",
     buildsFolder: "/builds",
@@ -250,13 +261,14 @@ export async function installImages(
       sound: { maxGigabytes: 1, unusedDays: 30 },
     },
     speechServerUrl: fakes?.speech,
-    limits,
-    cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
+    limits: ofGitBuild,
     npmRegistryUrl: `${fakes?.npm.url ?? "https://registry.npmjs.org"}/`,
   };
-  const settingsFile = join(app, "aula-cloud.jsonc");
-  await writeFile(settingsFile, JSON.stringify(settings, null, 2));
-  const settingsVolume = `${settingsFile}:/etc/aula-cloud/aula-cloud.jsonc:ro`;
+  /** Writes the settings file `name`: its volume. */
+  const settingsVolume = async (name: string, settings: object): Promise<string> => {
+    await writeFile(join(app, name), JSON.stringify(settings, null, 2));
+    return `${join(app, name)}:/etc/aula-cloud/${name}:ro`;
+  };
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const secrets = {
     DATABASE_PASSWORD,
@@ -277,8 +289,12 @@ export async function installImages(
     OIDC_CLIENT_SECRET: CLIENT_SECRET,
     TOKEN_SIGNING_SECRET,
   };
-  const bffVolumes = [settingsVolume];
-  const gitBuildVolumes = [settingsVolume, `${data}:/data`, `${builds}:/builds`];
+  const bffVolumes = [await settingsVolume("aula-cloud-bff.jsonc", bffSettings)];
+  const gitBuildVolumes = [
+    await settingsVolume("aula-cloud-git-build.jsonc", gitBuildSettings),
+    `${data}:/data`,
+    `${builds}:/builds`,
+  ];
   const startBff = () => server("aula-cloud-bff", ofBff, bffVolumes);
   const startGitBuild = () => server("aula-cloud-git-build", secrets, gitBuildVolumes);
   /** The two servers. When one does not start, the other one stops. */
@@ -676,7 +692,7 @@ const CLIENT_SECRET = "the client secret of the tests";
 /** The secret of the install: it signs the card tokens of the app. */
 export const TOKEN_SIGNING_SECRET = "the signing secret of the tests!";
 
-/** The limits of an install (`limits` of the settings file). */
+/** The limits of an install (`limits` of the two settings files). */
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;

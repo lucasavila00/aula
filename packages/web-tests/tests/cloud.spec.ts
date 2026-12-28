@@ -1006,8 +1006,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .poll(async () => (await pageDataOf(`${ORG}/runs`, session)).props, { timeout: 180_000, intervals: [1000] })
       .toMatchObject({
         queue: {
-          places: HIGH_LIMITS.buildsAtOnce,
-          inUse: expect.any(Number),
+          running: expect.any(Number),
           runs: expect.arrayContaining([expect.objectContaining({ kind: "shown" })]),
         },
       });
@@ -2299,7 +2298,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(`UPDATE runs SET state = 'queued', ended_at = NULL, report = NULL WHERE id = ${failedId}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
-    await expect(queue).toContainText(`${String(places)} of ${String(places)} places in use`);
+    await expect(queue).toContainText(`${String(places)} running`);
     const waits = queue.getByRole("row").filter({ has: page.locator(`a[href="${failedRun}"]`) });
     await expect(waits).toContainText("Queued, 1st");
     await expect(page.getByRole("region", { name: "Ended" }).locator(`a[href="${failedRun}"]`)).toHaveCount(0);

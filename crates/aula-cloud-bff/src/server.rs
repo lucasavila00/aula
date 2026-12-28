@@ -7,7 +7,7 @@ use aula_cloud_store::{Store, database};
 use aula_diagnostic::causes;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use reqwest::redirect::Policy;
 use reqwest::{Client, ClientBuilder};
@@ -48,7 +48,7 @@ pub struct Server {
 impl Server {
     /// The server of `settings`, after it put the files of `web_app` in the bucket. It starts also when the git + build server does not answer.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
-        let store = Store::open(&settings.access).await?;
+        let store = Store::open(&settings.database_url, &settings.s3, &settings.secrets).await?;
         web_app.store(&store.bucket).await?;
         let git = GitBuild {
             http: client()
@@ -58,6 +58,7 @@ impl Server {
             url: settings.git_build_url.clone(),
             token: store.s2s_token().await?,
             contract: aula_cloud_s2s_contract::contract(),
+            settings: HeaderValue::from_bytes(&serde_json::to_vec(&settings.shared())?)?,
         };
         Ok(Arc::new(Self {
             orgs: SetOrgs::open(&store, &settings).await?,

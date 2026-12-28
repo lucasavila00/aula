@@ -21,7 +21,7 @@ use tokio::time::sleep;
 use url::Url;
 
 use super::support::{BUILT, SOON, processes, until, video_theme};
-use super::{ANA, Install, Limits, git_settings, limits};
+use super::{ANA, Install, Limits, git_limits, git_settings, limits};
 use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
@@ -164,7 +164,7 @@ async fn a_server_to_stop() {
         serde_json::from_str(&install).unwrap();
     // The test asks it nothing. Its builds ask it for the speech.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let settings = git_settings(&folder, &fakes, limits(4), "052", port, database, &bucket);
+    let settings = git_settings(&folder, &fakes, git_limits(4), "052", port, database, &bucket);
     let server = GitBuild::open(settings, listener.local_addr().unwrap().port()).await.unwrap();
     let checked = server.follow_git(None).await.unwrap();
     serve(&server, checked, listener).await.unwrap();
@@ -462,8 +462,11 @@ async fn a_person_stops_and_retries_a_build() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     let calls = 20.try_into().unwrap();
-    let mut install =
-        Install::with(Limits { mcp_tool_calls_per_person_per_hour: calls, ..limits(4) }).await;
+    let mut install = Install::with(
+        Limits { mcp_tool_calls_per_person_per_hour: calls, ..limits(4) },
+        git_limits(4),
+    )
+    .await;
     install.sign_in().await;
     let good = install.push().await;
     let (state, error) = install.ended(install.build(&good, 1).await).await;

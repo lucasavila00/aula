@@ -1,36 +1,86 @@
-//! The settings of the git + build server: the settings file of the install, and three variables of the environment.
+//! The settings of the git + build server: its settings file, and three variables of the environment.
 
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::num::{NonZeroU16, NonZeroU32};
 use std::path::{Path, PathBuf};
 
 use aula_cloud_store::Failure;
-use aula_cloud_store::settings::{Access, File, Limits, Origin, wrong};
-use aula_contract::NarrationLanguage;
+use aula_cloud_store::bucket::Place;
+use aula_cloud_store::settings::{self, OfOther, Origin, Secrets, wrong};
+use aula_contract::{MaxMemoryGigabytes, NarrationLanguage};
 use aula_results::CacheLimits;
+use serde::Deserialize;
 use url::Url;
 
-/// What the server reads of the install.
+/// The settings that only the frontend server has.
+pub const OF_BFF: OfOther = OfOther {
+    file: "aula-cloud-bff.jsonc",
+    settings: &[
+        "autoJoinOrg",
+        "canCreateOrgs",
+        "cdnUrl",
+        "gitBuildUrl",
+        "limits.gitTokensPerPersonPerHour",
+        "limits.mcpToolCallsPerPersonPerHour",
+        "oidcClientId",
+        "oidcIssuerUrl",
+        "seedOrg",
+    ],
+};
+
+/// The settings file, and the secrets, which are not in it. `example/aula-cloud-git-build.jsonc` has each setting.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
     /// The origin of the app: a push shows the page of its draft, and a build gets the CDN files from it.
     pub app_url: Origin,
     /// The language of the projects that the app builds.
+    #[serde(deserialize_with = "settings::video_language")]
     pub video_language: NarrationLanguage,
+    /// The Postgres database, with no password.
+    #[serde(deserialize_with = "settings::database_url")]
+    pub database_url: Url,
+    /// The bucket of the files that the viewers load.
+    pub s3: Place,
     /// The volume of the git repositories.
     pub data_folder: PathBuf,
-    /// The database and the bucket.
-    pub access: Access,
-    /// The path of the folder of the git repositories, in `data_folder`.
-    pub repositories: PathBuf,
+    /// The name of the folder of the git repositories, in `data_folder`.
+    pub repositories_folder_name: String,
     /// The volume of what only the builds use, and can make again: the speech and the aula programs.
     pub builds_folder: PathBuf,
     /// The limits of the folders of the asset cache in `builds_folder`.
     pub cache: CacheLimits,
-    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/speech-server.md`).
+    /// npm's registry. It ends with `/`.
+    pub npm_registry_url: Url,
+    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/speech-server.md`). With none,
+    /// the install has only the voices of aula.
     pub speech_server_url: Option<Url>,
     /// The limits of the install.
     pub limits: Limits,
-    /// npm's registry. It ends with `/`.
-    pub npm_registry_url: Url,
+    /// The secrets of the database and the bucket.
+    #[serde(skip)]
+    pub secrets: Secrets,
+}
+
+/// The limits of an install.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Limits {
+    /// The builds that one person starts in one hour.
+    pub builds_per_person_per_hour: NonZeroU32,
+    /// The builds that run at the same time. The next one waits.
+    pub builds_at_once: NonZeroU32,
+    /// The most memory of one build, and of one export of an MP4 file.
+    pub max_memory_gigabytes: MaxMemoryGigabytes,
+    /// The sentences that the whole install asks of the speech server at the same time. The next one waits.
+    pub speech_requests_at_once: NonZeroU32,
+    /// The days that people can download an MP4 file.
+    pub download_days: NonZeroU16,
+    /// The clips and the pictures of all the videos of a project together, in 10^6 bytes.
+    pub max_project_media_megabytes: NonZeroU32,
+    /// The largest file in a push, in 10^6 bytes.
+    pub max_file_megabytes: NonZeroU32,
 }
 
 impl Settings {
@@ -45,35 +95,33 @@ impl Settings {
         variable: impl Fn(&str) -> Option<String>,
         memory: u64,
     ) -> Result<Self, Failure> {
-        let file = File::read(path)?;
-        let name = &file.repositories_folder_name;
+        let settings: Self = settings::read(path, &OF_BFF)?;
+        let name = &settings.repositories_folder_name;
         if Path::new(name).file_name() != Some(OsStr::new(name)) {
             let reason = format!(
                 "repositoriesFolderName is \"{name}\", but it must be one name in dataFolder, with no / and not \"..\""
             );
             return Err(wrong(path, reason));
         }
-        file.cache.check().map_err(|reason| wrong(path, reason))?;
-        builds_fit(&file.limits, memory).map_err(|reason| wrong(path, reason))?;
-        let registry = &file.npm_registry_url;
+        settings.cache.check().map_err(|reason| wrong(path, reason))?;
+        builds_fit(&settings.limits, memory).map_err(|reason| wrong(path, reason))?;
+        let registry = &settings.npm_registry_url;
         if !registry.path().ends_with('/') {
-            return Err(wrong(
-                path,
-                format!("npmRegistryUrl is {registry}, but it must end with /"),
-            ));
+            let reason = format!("npmRegistryUrl is {registry}, but it must end with /");
+            return Err(wrong(path, reason));
         }
-        Ok(Self {
-            app_url: file.app_url,
-            video_language: file.video_language,
-            repositories: file.data_folder.join(name),
-            data_folder: file.data_folder,
-            access: Access::of(path, file.database_url, file.s3, &variable)?,
-            builds_folder: file.builds_folder,
-            cache: file.cache,
-            speech_server_url: file.speech_server_url,
-            limits: file.limits,
-            npm_registry_url: file.npm_registry_url,
-        })
+        Ok(Self { secrets: Secrets::read(&variable)?, ..settings })
+    }
+
+    /// The folder of the git repositories.
+    pub fn repositories(&self) -> PathBuf {
+        self.data_folder.join(&self.repositories_folder_name)
+    }
+
+    /// The values of the settings that the frontend server has too.
+    pub fn shared(&self) -> BTreeMap<String, String> {
+        let builds = self.limits.builds_per_person_per_hour;
+        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3, builds)
     }
 }
 
@@ -105,9 +153,9 @@ mod tests {
 
     #[test]
     fn a_wrong_place_of_the_data_is_refused() {
-        let example = include_str!("../../aula-cloud-store/example/aula-cloud.jsonc");
+        let example = include_str!("../example/aula-cloud-git-build.jsonc");
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("aula-cloud.jsonc");
+        let path = folder.path().join("aula-cloud-git-build.jsonc");
         let refused = |text: &str| {
             fs::write(&path, text).unwrap();
             let set = |_: &str| Some("set".to_owned());
@@ -121,18 +169,22 @@ mod tests {
             let says = format!("repositoriesFolderName is \"{other}\", but it must be one name");
             assert!(error.contains(&says), "{error}");
         }
-        for other in ["postgres://aula:secret@postgres/aula-cloud", "file:///data/aula-cloud"] {
+        for other in [
+            "postgres://aula:secret@postgres/aula-cloud",
+            "postgres://aula@postgres/aula-cloud?password=secret",
+            "file:///data/aula-cloud",
+        ] {
             let error = refused(&example.replace("postgres://aula@postgres/aula-cloud-054", other));
             let error = error.unwrap();
-            assert!(error.contains("databaseUrl must be a URL such as"), "{error}");
+            assert!(error.contains("databaseUrl: it must be a URL such as"), "{error}");
         }
     }
 
     #[test]
     fn a_setting_that_is_missing_or_wrong_is_refused() {
-        let example = include_str!("../../aula-cloud-store/example/aula-cloud.jsonc");
+        let example = include_str!("../example/aula-cloud-git-build.jsonc");
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("aula-cloud.jsonc");
+        let path = folder.path().join("aula-cloud-git-build.jsonc");
         let speech = "\"speech\": { \"maxGigabytes\": 10, \"unusedDays\": 90 },";
         assert!(example.contains(speech));
         for (from, to, says) in [
@@ -141,7 +193,6 @@ mod tests {
             (speech, "\"speech\": { \"maxGigabytes\": 10 },", "missing field `unusedDays`"),
             (speech, "\"speech\": { \"unusedDays\": 90 },", "missing field `maxGigabytes`"),
             ("\"measured\"", "\"other\"", "unknown field `other`"),
-            ("\"cdnUrl\"", "// \"cdnUrl\"", "missing field `cdnUrl`"),
             ("\"npmRegistryUrl\"", "// \"npmRegistryUrl\"", "missing field `npmRegistryUrl`"),
             (
                 "npmjs.org/",
@@ -178,9 +229,9 @@ mod tests {
     #[test]
     fn builds_that_need_more_memory_than_the_server_has_are_refused() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("aula-cloud.jsonc");
-        let one_vm = include_str!("../../../deploy/one-vm/aula-cloud.jsonc");
-        for example in [include_str!("../../aula-cloud-store/example/aula-cloud.jsonc"), one_vm] {
+        let path = folder.path().join("aula-cloud-git-build.jsonc");
+        let one_vm = include_str!("../../../deploy/one-vm/aula-cloud-git-build.jsonc");
+        for example in [include_str!("../example/aula-cloud-git-build.jsonc"), one_vm] {
             let read = |builds: &str| {
                 let text = example.replace("\"buildsAtOnce\": 2", builds);
                 fs::write(&path, text).unwrap();

@@ -46,7 +46,7 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings). For a team, write the name and the address of [the organization](#the-organizations) and your email in `seedOrg`.
+3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the settings](#the-settings). For a team, write the name and the address of [the organization](#the-organizations) and your email in `seedOrg`.
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
@@ -54,14 +54,14 @@ The servers must reach these addresses:
    docker run --detach --name aula-cloud-git-build --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud \
      --env DATABASE_PASSWORD --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
-     --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
+     --volume ./aula-cloud-git-build.jsonc:/etc/aula-cloud/aula-cloud-git-build.jsonc:ro \
      --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
      ghcr.io/lucasavila00/aula-cloud-git-build:<version>
    docker run --detach --name aula-cloud-bff --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 \
      --env OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
      --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
-     --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
+     --volume ./aula-cloud-bff.jsonc:/etc/aula-cloud/aula-cloud-bff.jsonc:ro \
      ghcr.io/lucasavila00/aula-cloud-bff:<version>
    ```
 
@@ -172,9 +172,18 @@ The person with the email of `seedOrg.adminEmail` is always an admin of that org
 
 ## The settings
 
-The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `seedOrg`, `autoJoinOrg` and `speechServerUrl`. A server does not start when a setting is missing or wrong, and the error names it.
+Each server has its own file, with only the settings that it uses. It reads the file one time, when it starts:
 
-| Setting | Which server uses it | What it is |
+| Server | Its file |
+| --- | --- |
+| The frontend server | `aula-cloud-bff.jsonc` |
+| The git + build server | `aula-cloud-git-build.jsonc` |
+
+Each setting is necessary, but not `seedOrg`, `autoJoinOrg` and `speechServerUrl`. A server does not start when a setting is missing or wrong, or when its file has a setting of the other server. The error names the setting.
+
+The two files have some settings in common. Give them the same values, and start the two servers again after a change. When a value is different, the log of the git + build server names the setting and the two values. The servers continue to work, because the values can be different for a short time during a deploy. But with two different databases, [what needs git does not work](#install-it).
+
+| Setting | Which file has it | What it is |
 | --- | --- | --- |
 | `appUrl` | The two | The URL of the app. |
 | `videoLanguage` | The two | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
@@ -183,7 +192,7 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.region` | The two | The region of the bucket. |
 | `s3.bucketName` | The two | The name of the bucket. |
 | `limits.buildsPerPersonPerHour` | The two | The runs of builds that one person starts in one hour. A retry counts too. A run of an MP4 file does not. |
-| `limits.buildsAtOnce` | The two | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
+| `limits.buildsAtOnce` | The git + build server | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
 | `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of [the speech server](#the-speech-server) at the same time. The next one waits. |
 | `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
@@ -442,10 +451,10 @@ The videos that have a build that passed play: their files are in the bucket.
 | `replicas` | `2` or more: the app then answers during a deploy | `1`: only one server can use the volumes |
 | Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
 | `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuildUrl` has its URL. |
-| Settings file | One `ConfigMap`, at `/etc/aula-cloud/aula-cloud.jsonc` | The same `ConfigMap`, at the same path |
+| Settings file | A `ConfigMap`, at `/etc/aula-cloud/aula-cloud-bff.jsonc` | Another `ConfigMap`, at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
 | Probes | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
 
-The strategy of an update and the grace period keep their defaults.
+The strategy of an update and the grace period keep their defaults. After a change of a `ConfigMap`, start only its server again.
 
 ## A deploy
 
@@ -486,7 +495,7 @@ An object of the bucket never changes. The bucket deletes only [the MP4 files](#
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write two new names in the settings file: that of the database (`databaseUrl`) and that of the folder (`repositoriesFolderName`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
+Before aula v1, a new release can need a start with no data. Write two new names in the settings: that of the database (`databaseUrl`, in the two files) and that of the folder (`repositoriesFolderName`, in `aula-cloud-git-build.jsonc`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
@@ -516,7 +525,7 @@ Update the install first, then the projects: an install does not have the files 
 
 1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
-3. Compare your settings file with [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
+3. Compare your two settings files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the two containers. Then start the new version with the commands of [the installation](#install-it), and the same volumes:
 
    ```bash

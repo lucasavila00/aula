@@ -74,7 +74,7 @@ services:
       DATABASE_PASSWORD: the-password-of-the-tests
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
-    configs: &settings [{ source: aula-cloud, target: /etc/aula-cloud/aula-cloud.jsonc }]
+    configs: [{ source: aula-cloud-bff, target: /etc/aula-cloud/aula-cloud-bff.jsonc }]
     stop_grace_period: 30s
 
   aula-cloud-git-build:
@@ -85,7 +85,7 @@ services:
       DATABASE_PASSWORD: the-password-of-the-tests
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
-    configs: *settings
+    configs: [{ source: aula-cloud-git-build, target: /etc/aula-cloud/aula-cloud-git-build.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
     # A narration ends its sentences in 20 seconds. The default is 10 seconds.
     stop_grace_period: 30s
@@ -97,8 +97,8 @@ services:
     volumes: ["voices:/voices"]
 
 configs:
-  # crates/aula-cloud-store/example/aula-cloud.jsonc says what each setting is.
-  aula-cloud:
+  # crates/aula-cloud-bff/example/ and crates/aula-cloud-git-build/example/ say what each setting is.
+  aula-cloud-bff:
     content: |
       {
         "appUrl": "http://localhost:8787",
@@ -112,6 +112,19 @@ configs:
         "canCreateOrgs": false,
         "gitBuildUrl": "http://127.0.0.1:8080",
         "cdnUrl": "https://aula.lucasavila.com",
+        "limits": {
+          "buildsPerPersonPerHour": 30,
+          "gitTokensPerPersonPerHour": 30,
+          "mcpToolCallsPerPersonPerHour": 600,
+        },
+      }
+  aula-cloud-git-build:
+    content: |
+      {
+        "appUrl": "http://localhost:8787",
+        "videoLanguage": "en",
+        "databaseUrl": "postgres://aula@postgres/aula-cloud",
+        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "npmRegistryUrl": "https://registry.npmjs.org/",
         "dataFolder": "/data",
         "repositoriesFolderName": "repositories",
@@ -127,8 +140,6 @@ configs:
         },
         "speechServerUrl": "http://127.0.0.1:8081",
         "limits": {
-          "gitTokensPerPersonPerHour": 30,
-          "mcpToolCallsPerPersonPerHour": 600,
           "buildsPerPersonPerHour": 30,
           "buildsAtOnce": 2,
           "maxMemoryGigabytes": 2,

@@ -1,4 +1,4 @@
-//! The text of a settings file: `~/.config/aula/config.jsonc` of a computer, and `aula-cloud.jsonc` of an install.
+//! The text of a settings file: `~/.config/aula/config.jsonc` of a computer, and those of the two servers of aula-cloud.
 
 use jsonc_parser::{ParseOptions, parse_to_serde_value};
 use serde::de::DeserializeOwned;

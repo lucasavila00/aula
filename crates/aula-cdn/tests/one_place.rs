@@ -12,13 +12,13 @@ use aula_cdn::HOSTED_ORIGIN;
 const MANIFEST: &str = "crates/aula-cdn/hosted.tsv";
 
 /// The files that may name the host: the constant, the
-/// links to the website of the videos (each one is `<origin>/en/`, `/pt-br/` or `/es/`), and the settings files of aula-cloud, which
+/// links to the website of the videos (each one is `<origin>/en/`, `/pt-br/` or `/es/`), and the settings files of the frontend server of aula-cloud, which
 /// has no built-in value for its setting `cdnUrl` (ADR 76).
 const MAY_NAME_THE_HOST: [&str; 5] = [
     "crates/aula-cdn/src/lib.rs",
     "packages/aula-method/METHOD.md",
-    "crates/aula-cloud-store/example/aula-cloud.jsonc",
-    "deploy/one-vm/aula-cloud.jsonc",
+    "crates/aula-cloud-bff/example/aula-cloud-bff.jsonc",
+    "deploy/one-vm/aula-cloud-bff.jsonc",
     "compose.yaml",
 ];
 

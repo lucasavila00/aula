@@ -91,7 +91,8 @@ fn run_in(
                 return error.diagnostic;
             }};
             const ran = {{ severity: 'error', message: 'it ran', stack: [], related: [] }};
-            return {{ left: [await (async () => {{ {body}; return ran; }})().catch(failed)] }};
+            const diagnostics = [await (async () => {{ {body}; return ran; }})().catch(failed)];
+            return {{ value: {{ diagnostics, pictures: [] }} }};
         }}"
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);

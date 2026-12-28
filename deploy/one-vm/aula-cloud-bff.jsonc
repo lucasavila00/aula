@@ -1,0 +1,24 @@
+// The settings of the frontend server of aula-cloud on one VM. docs/cloud/install.md#the-settings says what each one is.
+{
+  // Your host name, two times: it is the HOST_NAME of `.env`.
+  "appUrl": "https://videos.example.com",
+  "oidcIssuerUrl": "https://auth.videos.example.com/realms/aula",
+
+  // Each person makes their own organizations.
+  "canCreateOrgs": true,
+
+  "limits": {
+    // `aula-cloud-git-build.jsonc` has this limit too.
+    "buildsPerPersonPerHour": 30,
+    "gitTokensPerPersonPerHour": 30,
+    "mcpToolCallsPerPersonPerHour": 600,
+  },
+  "videoLanguage": "en",
+
+  // The services of `compose.yaml`. Keep these values.
+  "oidcClientId": "aula-cloud",
+  "databaseUrl": "postgres://aula@postgres/aula-cloud",
+  "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
+  "gitBuildUrl": "http://aula-cloud-git-build:8080",
+  "cdnUrl": "https://aula.lucasavila.com",
+}

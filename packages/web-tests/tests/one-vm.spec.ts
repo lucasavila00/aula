@@ -1,5 +1,5 @@
 // The install of docs/cloud/one-vm.md: deploy/one-vm/ on this computer, with the two images of aula-cloud
-// (`pnpm build:cloud-images`). A copy of the folder gets its two files, `.env` and `aula-cloud.jsonc`, and a
+// (`pnpm build:cloud-images`). A copy of the folder gets its three files, `.env` and the settings file of each server, and a
 // `compose.override.yaml` with what a test has in place of the internet: a mail server, an S3 server for the backup, and
 // the CDN and the npm registry of cloud-setup.ts. Caddy makes a local certificate for a name of `localhost`.
 import { execFile, execFileSync } from "node:child_process";
@@ -129,14 +129,16 @@ async function vmProxy(caddyPort: () => string) {
 /** The folder of the VM, with its files. `fakes` are the CDN and npm. */
 async function vmFolder(vm: string, fakes: { cdn: string; npm: string }): Promise<void> {
   await cp(join(ROOT, "deploy/one-vm"), vm, { recursive: true });
-  const settings = await readFile(join(vm, "aula-cloud.jsonc"), "utf8");
-  await writeFile(
-    join(vm, "aula-cloud.jsonc"),
-    settings
-      .replaceAll("videos.example.com", HOST)
-      .replace(/"cdnUrl": "[^"]+"/, `"cdnUrl": "${fakes.cdn}"`)
-      .replace("https://registry.npmjs.org", fakes.npm),
-  );
+  for (const name of ["aula-cloud-bff.jsonc", "aula-cloud-git-build.jsonc"]) {
+    const settings = await readFile(join(vm, name), "utf8");
+    await writeFile(
+      join(vm, name),
+      settings
+        .replaceAll("videos.example.com", HOST)
+        .replace(/"cdnUrl": "[^"]+"/, `"cdnUrl": "${fakes.cdn}"`)
+        .replace("https://registry.npmjs.org", fakes.npm),
+    );
+  }
   await writeFile(join(vm, ".env"), ENV);
   await writeFile(join(vm, "compose.override.yaml"), OVERRIDE);
   for (const folder of ["mail", "ca", "other-company"]) await mkdir(join(vm, folder));

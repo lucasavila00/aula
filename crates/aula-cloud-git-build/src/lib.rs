@@ -9,8 +9,8 @@
 //! # Run it
 //!
 //! `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
-//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `crates/aula-cloud-store/example/aula-cloud.jsonc`
-//! has each setting: the two servers read the same file. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc`
+//! has each setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
 //!
 //! The image has the `ffmpeg` of Alpine Linux for the MP4 files: a separate program with the license GPL 3.
 //! `docs/cloud/install.md` has the links to its source and to the text of its license.
@@ -43,10 +43,11 @@
 //!
 //! The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use aula_cloud_build::{Install, Work};
@@ -100,6 +101,8 @@ pub struct GitBuild {
     contract: String,
     /// The token of the requests of the frontend server.
     token: String,
+    /// The settings that are different in the frontend server: a line for each one that the log has.
+    pub different: Mutex<BTreeSet<String>>,
     /// The folder of the work folders of the builds.
     pending: PathBuf,
     /// The git repositories of the projects, for the git server and for a build.
@@ -123,7 +126,7 @@ impl GitBuild {
     pub async fn open(settings: Settings, port: u16) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data_folder)?;
         let data_lock = lock(&settings.data_folder)?;
-        let store = Store::open(&settings.access).await?;
+        let store = Store::open(&settings.database_url, &settings.s3, &settings.secrets).await?;
         let token = store.s2s_token().await?;
         let pending = settings.builds_folder.join("tmp");
         // A crash leaves the folders of its builds.
@@ -131,9 +134,9 @@ impl GitBuild {
             fs::remove_dir_all(&pending)?;
         }
         fs::create_dir_all(&pending)?;
-        fs::create_dir_all(&settings.repositories)?;
-        let repositories =
-            Repositories::open(&settings.repositories, settings.app_url.root.clone())?;
+        let repositories = settings.repositories();
+        fs::create_dir_all(&repositories)?;
+        let repositories = Repositories::open(&repositories, settings.app_url.root.clone())?;
         let programs = settings.builds_folder.join("programs");
         fs::create_dir_all(&programs)?;
         let cache = settings.builds_folder.join("cache");
@@ -158,6 +161,7 @@ impl GitBuild {
             store,
             contract: aula_cloud_s2s_contract::contract(),
             token,
+            different: Mutex::default(),
             pending,
             git: ProjectGit::new(repositories.clone()),
             repositories,

@@ -1,14 +1,16 @@
-//! The settings file of an install, which the two servers read, and the secrets of the database and the bucket.
+//! What the settings files of the two servers have in common, and the secrets of the database and the bucket.
 
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fs;
-use std::num::{NonZeroU16, NonZeroU32};
-use std::path::{Path, PathBuf};
+use std::num::NonZeroU32;
+use std::path::Path;
 
-use aula_contract::{MaxMemoryGigabytes, settings_file};
-use aula_results::CacheLimits;
+use aula_contract::settings_file;
 use aula_site::catalog::NarrationLanguage;
-use serde::Deserialize;
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 use url::Url;
 
 use crate::Failure;
@@ -18,102 +20,85 @@ const PASSWORD: &str = "DATABASE_PASSWORD";
 const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
 const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
 
-/// The settings file of an install. The two servers read it. `example/aula-cloud.jsonc` has each field.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct File {
-    /// The app: the web app, the videos, MCP and git.
-    pub app_url: Origin,
-    /// The language of the projects that the app builds.
-    pub video_language: NarrationLanguage,
-    /// The Postgres database, with no password.
-    pub database_url: Url,
-    /// The bucket of the files that the viewers load.
-    pub s3: Place,
-    /// For the frontend server: the OIDC issuer of the sign-in.
-    pub oidc_issuer_url: String,
-    /// For the frontend server: the client of the app at the issuer.
-    pub oidc_client_id: String,
-    /// For the frontend server: an organization that it makes at its start.
-    pub seed_org: Option<SeedOrg>,
-    /// For the frontend server: the address of the organization that each person joins when they sign in.
-    pub auto_join_org: Option<String>,
-    /// For the frontend server: whether people can make organizations.
-    pub can_create_orgs: bool,
-    /// For the frontend server: the git + build server.
-    pub git_build_url: Url,
-    /// For the git + build server: the volume of the git repositories.
-    pub data_folder: PathBuf,
-    /// For the git + build server: the name of the folder of the git repositories, in `data_folder`.
-    pub repositories_folder_name: String,
-    /// For the git + build server: the volume of what only the builds use, and can make again.
-    pub builds_folder: PathBuf,
-    /// For the git + build server: the limits of the folders of the asset cache in `builds_folder`.
-    pub cache: CacheLimits,
-    /// For the git + build server: the speech server, which speaks each voice that is not of aula. With none, the install has only the voices of aula.
-    pub speech_server_url: Option<Url>,
-    /// The limits of the install.
-    pub limits: Limits,
-    /// For the frontend server: the origin of aula's CDN.
-    pub cdn_url: Url,
-    /// For the git + build server: npm's registry. It ends with `/`.
-    pub npm_registry_url: Url,
+/// The settings that only the other server has.
+pub struct OfOther {
+    /// The name of the settings file of the other server.
+    pub file: &'static str,
+    /// The names of the settings, for example `cdnUrl` and `limits.buildsAtOnce`.
+    pub settings: &'static [&'static str],
 }
 
-/// An organization that the server makes at its start.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SeedOrg {
-    /// Its first address. After a rename, the server still finds the organization by it.
-    pub address: String,
-    /// What people read. An admin can change it.
-    pub name: String,
-    /// The email of the person who is always an admin of the organization.
-    pub admin_email: String,
-}
-
-/// The limits of an install.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Limits {
-    /// The write tokens of git that the tool `remote` gives one person in one hour.
-    pub git_tokens_per_person_per_hour: NonZeroU32,
-    /// The MCP tool calls of one person in one hour.
-    pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
-    /// The builds that one person starts in one hour.
-    pub builds_per_person_per_hour: NonZeroU32,
-    /// The builds that run at the same time. The next one waits.
-    pub builds_at_once: NonZeroU32,
-    /// The most memory of one build, and of one export of an MP4 file.
-    pub max_memory_gigabytes: MaxMemoryGigabytes,
-    /// The sentences that the whole install asks of the speech server at the same time. The next one waits.
-    pub speech_requests_at_once: NonZeroU32,
-    /// The days that people can download an MP4 file.
-    pub download_days: NonZeroU16,
-    /// The clips and the pictures of all the videos of a project together, in 10^6 bytes.
-    pub max_project_media_megabytes: NonZeroU32,
-    /// The largest file in a push, in 10^6 bytes.
-    pub max_file_megabytes: NonZeroU32,
-}
-
-impl File {
-    /// The settings file at `path`.
-    ///
-    /// # Errors
-    ///
-    /// It cannot be read, a setting is wrong or missing, or its language is not English.
-    pub fn read(path: &Path) -> Result<Self, Failure> {
-        let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
-        let file: Self = settings_file::read(&text).map_err(|error| wrong(path, error))?;
-        if file.video_language != NarrationLanguage::En {
-            let reason = format!(
-                "videoLanguage is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
-                file.video_language.tag()
-            );
-            return Err(wrong(path, reason));
-        }
-        Ok(file)
+/// The settings file at `path`.
+///
+/// # Errors
+///
+/// It cannot be read, a setting is wrong or missing, or it has a setting of the other server.
+pub fn read<T: DeserializeOwned>(path: &Path, other: &OfOther) -> Result<T, Failure> {
+    let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
+    let all: Value = settings_file::read(&text).map_err(|error| wrong(path, error))?;
+    let has = |name: &str| all.pointer(&format!("/{}", name.replace('.', "/"))).is_some();
+    let found: Vec<_> = other.settings.iter().copied().filter(|name| has(name)).collect();
+    if !found.is_empty() {
+        let file = other.file;
+        let reason = format!("only {file} has these settings: {}", found.join(", "));
+        return Err(wrong(path, reason));
     }
+    settings_file::read(&text).map_err(|error| wrong(path, error))
+}
+
+/// `videoLanguage` of a settings file.
+///
+/// # Errors
+///
+/// It is not English.
+pub fn video_language<'de, D: Deserializer<'de>>(from: D) -> Result<NarrationLanguage, D::Error> {
+    let language = NarrationLanguage::deserialize(from)?;
+    if language == NarrationLanguage::En {
+        return Ok(language);
+    }
+    Err(D::Error::custom(format!(
+        "it is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
+        language.tag()
+    )))
+}
+
+/// `databaseUrl` of a settings file.
+///
+/// # Errors
+///
+/// It is not a URL of Postgres, or it has a password.
+pub fn database_url<'de, D: Deserializer<'de>>(from: D) -> Result<Url, D::Error> {
+    let url = Url::deserialize(from)?;
+    let has_password =
+        url.password().is_some() || url.query_pairs().any(|(name, _)| name == "password");
+    if url.scheme() == "postgres" && !has_password {
+        return Ok(url);
+    }
+    Err(D::Error::custom(format!(
+        "it must be a URL such as postgres://aula@postgres/aula-cloud, with no password: the environment variable \
+         {PASSWORD} has it"
+    )))
+}
+
+/// The settings that the two files have, by their names. No value is a secret.
+pub fn shared(
+    app_url: &Origin,
+    video_language: NarrationLanguage,
+    database_url: &Url,
+    s3: &Place,
+    builds_per_person_per_hour: NonZeroU32,
+) -> BTreeMap<String, String> {
+    [
+        ("appUrl", app_url.url.clone()),
+        ("videoLanguage", video_language.tag().to_owned()),
+        ("databaseUrl", database_url.to_string()),
+        ("s3.endpointUrl", s3.endpoint_url.to_string()),
+        ("s3.region", s3.region.clone()),
+        ("s3.bucketName", s3.bucket_name.clone()),
+        ("limits.buildsPerPersonPerHour", builds_per_person_per_hour.to_string()),
+    ]
+    .map(|(name, value)| (name.to_owned(), value))
+    .into()
 }
 
 /// The origin of an install.
@@ -146,40 +131,25 @@ impl Origin {
     }
 }
 
-/// The database and the bucket, with their secrets.
-pub struct Access {
-    /// The URL of the Postgres database, with no password.
-    pub database_url: Url,
-    /// Its password.
+/// The secrets of the database and the bucket. The settings file does not have them.
+#[derive(Default)]
+pub struct Secrets {
+    /// The password of the database.
     pub password: String,
-    /// The S3 bucket of the files that the viewers load.
-    pub s3: Place,
-    /// Its access key.
+    /// The access key of the bucket.
     pub key: Key,
 }
 
-impl Access {
-    /// The access to `databaseUrl` and `s3` of the settings file at `path`, with the secrets that `variable` gives.
+impl Secrets {
+    /// The secrets that `variable` gives.
     ///
     /// # Errors
     ///
-    /// The URL is not one of Postgres, or a secret is missing.
-    pub fn of(
-        path: &Path,
-        database_url: Url,
-        s3: Place,
-        variable: &impl Fn(&str) -> Option<String>,
-    ) -> Result<Self, Failure> {
-        if database_url.scheme() != "postgres" || database_url.password().is_some() {
-            let reason = format!(
-                "databaseUrl must be a URL such as postgres://aula@postgres/aula-cloud, with no password: the environment \
-                 variable {PASSWORD} has it"
-            );
-            return Err(wrong(path, reason));
-        }
+    /// One is missing.
+    pub fn read(variable: &impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let password = necessary(variable, PASSWORD)?;
         let key = Key { id: necessary(variable, S3_KEY)?, secret: necessary(variable, S3_SECRET)? };
-        Ok(Self { database_url, password, s3, key })
+        Ok(Self { password, key })
     }
 }
 
