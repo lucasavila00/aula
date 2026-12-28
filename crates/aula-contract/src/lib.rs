@@ -778,25 +778,14 @@ pub enum ChangeState {
     Removed,
 }
 
-/// One span of a paragraph: the same words, or the words that one side has.
+/// Some words of the old or of the new text of a paragraph.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct ChangeSpan {
     /// The words, with their spaces.
     pub text: String,
-    /// The side that has the words. `null`: the two sides have them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub change: Option<SpanChange>,
-}
-
-/// The side that has the words of a span.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum SpanChange {
-    /// Only the new side has them.
-    Added,
-    /// Only the old side has them.
-    Removed,
+    /// The other text of a changed paragraph does not have these words. A new and a removed paragraph have no other text:
+    /// `false`.
+    pub changed: bool,
 }
 
 /// What a player knows of a video before it loads a file: the `player` of a [`PlayFile`].

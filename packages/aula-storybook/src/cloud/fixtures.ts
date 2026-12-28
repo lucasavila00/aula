@@ -1,5 +1,6 @@
 // The fixture props of the aula-cloud web app's pages for Storybook. The props and types are those of the server's
 // Inertia pages (`aula-cloud-client`). `repository.ts` makes the code of a page from the files of a story.
+import { added, changed, removed, same } from "./paragraphs.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import { revisionOf } from "./revision.ts";
 import type {
@@ -761,6 +762,8 @@ export const branchPublishRefused: BranchProps = {
     "Publish refused: another draft was published after this one started: ask your agent to update this draft, then review its changes again",
 };
 
+/** The link that plays each paragraph of these changes. */
+const PLAYS = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
 // The changes of a version: each case of the section.
 const scriptChanges: Changes = {
   many: false,
@@ -784,14 +787,7 @@ const scriptChanges: Changes = {
           picture: true,
           fingerprint: { before: null, after: "0000000aaa" },
           link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [
-            {
-              state: "new",
-              seconds: 0,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "This is the first video." }],
-            },
-          ],
+          paragraphs: [added(PLAYS, [0, "This is the first video."])],
         },
       ],
     },
@@ -814,34 +810,22 @@ const scriptChanges: Changes = {
           fingerprint: { before: "a1b2c3d4e5", after: "f6e5d4c3b2" },
           link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
-            {
-              state: "same",
-              seconds: 0,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "A lender gives money now and asks for more later." }],
-            },
-            {
-              state: "changed",
-              seconds: 4,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [
-                { text: "Interest is the price of " },
-                { text: "money.", change: "removed" },
-                { text: "time.", change: "added" },
+            same(PLAYS, [0, "A lender gives money now and asks for more later."]),
+            // A small change.
+            changed(PLAYS, [4, "Interest is the price of [money.]"], [4, "Interest is the price of [time.]"]),
+            // A paragraph that is written again.
+            changed(
+              PLAYS,
+              [8, "[You] pay [it every month, and] the [bank keeps] a [part of it. The part] is [small at first.]"],
+              [
+                8,
+                "[Think of a house. At first, most of what you] pay [is] the [price of] a [loan, and only a little] is [yours.]",
               ],
-            },
-            {
-              state: "new",
-              seconds: 8,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "You pay it each year." }],
-            },
-            {
-              state: "same",
-              seconds: 12,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "The rest of the chapter stays the same." }],
-            },
+            ),
+            removed([19, "This is a reserve."]),
+            added(PLAYS, [20, "You pay it each year."]),
+            same(PLAYS, [24, "The rest of the chapter stays the same."]),
+            same(PLAYS, [28, "It has two sentences more."]),
           ],
         },
         {
@@ -852,14 +836,7 @@ const scriptChanges: Changes = {
           picture: true,
           fingerprint: { before: "1111111aaa", after: "2222222bbb" },
           link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [
-            {
-              state: "same",
-              seconds: 12,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "The formula stays the same." }],
-            },
-          ],
+          paragraphs: [same(PLAYS, [12, "The formula stays the same."])],
         },
         {
           id: "an-example",
@@ -869,14 +846,7 @@ const scriptChanges: Changes = {
           picture: true,
           fingerprint: { before: null, after: "3333333ccc" },
           link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [
-            {
-              state: "new",
-              seconds: 24,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "Put 100 in the bank." }],
-            },
-          ],
+          paragraphs: [added(PLAYS, [24, "Put 100 in the bank."])],
         },
         {
           id: "doubling-time",
@@ -916,11 +886,9 @@ const firstVersionChanges: Changes = {
         state: "new" as const,
         narration: true,
         picture: true,
-        paragraphs: chapter.paragraphs.map((paragraph) => ({
-          ...paragraph,
-          state: "new" as const,
-          text: paragraph.text.map(({ text }) => ({ text })),
-        })),
+        paragraphs: chapter.paragraphs.flatMap(({ after }) =>
+          after == null ? [] : [added(PLAYS, [after.seconds, after.text.map(({ text }) => text).join("")])],
+        ),
       })),
     })),
 };
@@ -946,9 +914,7 @@ const otherChanges: Changes = {
           picture: true,
           fingerprint: { before: "5a", after: "5b" },
           link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [
-            { state: "same", seconds: 0, link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg", text: [{ text: "Welcome." }] },
-          ],
+          paragraphs: [same(PLAYS, [0, "Welcome."])],
         },
       ],
     },
@@ -970,14 +936,7 @@ const otherChanges: Changes = {
           picture: true,
           fingerprint: { before: "6a", after: null },
           link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [
-            {
-              state: "removed",
-              seconds: 0,
-              link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-              text: [{ text: "Here is the old tour.", change: "removed" }],
-            },
-          ],
+          paragraphs: [removed([0, "Here is the old tour."])],
         },
       ],
     },

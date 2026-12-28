@@ -4,6 +4,7 @@
 // player plays. The people (team.ts) and the rest are made up. The comments, the threads, the cards and the
 // activity of the same story are in the files with these names.
 
+import * as paragraph from "../cloud/paragraphs.ts";
 import { revisionOf } from "../cloud/revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
@@ -450,6 +451,8 @@ const videosOf = (commit: string, linkOf: (id: string) => string): TabVideos => 
   }),
 });
 
+const LIMIT_APPLIED =
+  "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured.";
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {
   const chapterOf = (id: string, heading: string): ChapterChange => {
@@ -465,37 +468,16 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
       link: changed ? link : null,
       paragraphs: changed
         ? [
-            {
-              state: "changed",
-              seconds: 2.9,
+            paragraph.changed(link, [2.9, LIMIT_APPLIED], [2.9, `${LIMIT_APPLIED}[ ${ADDED}]`]),
+            paragraph.same(link, [
+              24.3,
+              "Uninsured balances give large depositors a reason to leave first and wait for answers later.",
+            ]),
+            paragraph.changed(
               link,
-              text: [
-                {
-                  text: "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured. ",
-                },
-                { text: ADDED, change: "added" },
-              ],
-            },
-            {
-              state: "same",
-              seconds: 24.3,
-              link,
-              text: [
-                {
-                  text: "Uninsured balances give large depositors a reason to leave first and wait for answers later.",
-                },
-              ],
-            },
-            {
-              state: "changed",
-              seconds: 46.2,
-              link,
-              text: [
-                { text: "The money spreads out, and " },
-                { text: OLD_LIMIT, change: "removed" },
-                { text: NEW_LIMIT, change: "added" },
-              ],
-            },
+              [41.5, `The money spreads out, and [${OLD_LIMIT}]`],
+              [46.2, `The money spreads out, and [${NEW_LIMIT}]`],
+            ),
           ]
         : [],
     };

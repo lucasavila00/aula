@@ -1070,12 +1070,19 @@ data! {
     }
 
     // What a commit changes.
+    /// The old or the new text of a paragraph.
+    pub struct ParagraphText {
+        /// Its start in its own video, with the first narrator of the video, as each time of a change.
+        pub seconds: f64,
+        pub text: Vec<ChangeSpan>,
+    }
     /// One paragraph of narration in a change.
     pub struct ParagraphChange {
         pub state: ChangeState,
-        /// Its start in the video, with the first narrator of the video, as each time of a change.
-        pub seconds: f64,
-        pub text: Vec<ChangeSpan>,
+        /// The text in the base. A new paragraph has none.
+        pub before: Option<ParagraphText>,
+        /// The text in this version. A removed paragraph has none.
+        pub after: Option<ParagraphText>,
         /// The link that plays the video of this version from this paragraph. A removed paragraph has none.
         pub link: Option<String>,
     }

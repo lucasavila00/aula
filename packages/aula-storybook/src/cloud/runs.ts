@@ -4,6 +4,7 @@
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
+import { added } from "./paragraphs.ts";
 import { revisionOf } from "./revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
@@ -865,16 +866,7 @@ const changesOf = (draft: StoryDraft, commit: string): Changes => {
               picture: false,
               fingerprint: { before: "2e955f982b", after: isAdded ? "8c41d07e6a" : "2e955f982b" },
               link: isAdded ? chapter.link : null,
-              paragraphs: isAdded
-                ? [
-                    {
-                      state: "changed",
-                      seconds: chapter.start + 6.4,
-                      link: chapter.link,
-                      text: [{ text: adds.sentence, change: "added" }],
-                    },
-                  ]
-                : [],
+              paragraphs: isAdded ? [added(chapter.link, [chapter.start + 6.4, adds.sentence])] : [],
             };
           })
         : adds == null
