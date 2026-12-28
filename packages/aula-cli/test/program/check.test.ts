@@ -182,6 +182,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       "good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
       good: 0 errors, 1 warning, 0 open moves, 0 notes
+      project: 1 video, 0 errors, 1 warning, 0 open moves, 0 notes
       next: aula timeline --video good
       exit 0
       "
@@ -210,6 +211,7 @@ test(
       random.ts
         12:51 error[thrown]: a video has no random numbers: each build must give the same video. Write the numbers, or use m.randomColor(), m.RandomColorGenerator(7) or group.shuffle()
       one: 2 errors, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 2 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -272,6 +274,7 @@ test(
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
       one: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -554,6 +557,7 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
     "chapter.js
       12:25 error[type-error]: m.Sqare is not a function
     one: 1 error, 0 warnings, 0 open moves, 0 notes
+    project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
     next: fix the first error of each file, then run aula check --video one
     exit 1
     "
@@ -626,6 +630,7 @@ test(
         8 note[unread]: "__": no rule reads this number or sign, and the voice says nothing for it
           fix: write the words, or \${pronounce("__", { say: "<your words>" })}
       one: 0 errors, 0 warnings, 0 open moves, 2 notes
+      project: 1 video, 0 errors, 0 warnings, 0 open moves, 2 notes
       next: aula timeline --video one
       exit 0
       "
@@ -653,6 +658,7 @@ test(
       chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
       one: 2 errors, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 2 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -674,6 +680,7 @@ test(
       "chapter.ts
         11:9 error[test-warning]: a warning of a move
       one: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -706,6 +713,7 @@ test(
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -715,6 +723,7 @@ test(
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       exit 1
       "
     `);
@@ -729,6 +738,7 @@ test(
         11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -743,6 +753,7 @@ test(
         11:<column> error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -763,6 +774,7 @@ test(
       "chapter.ts
         13:9 error[thrown]: URI malformed
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -775,6 +787,7 @@ test(
       "chapter.ts
         12:15 error[thrown]: new
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "

@@ -976,8 +976,7 @@ data! {
     }
     /// The warnings of a run on its page.
     pub struct ShownWarnings {
-        /// The number of the warnings for each video and rule, most first. Empty when the build has only a few: then
-        /// `page` has all of them.
+        /// The number of the warnings for each video and rule, most first.
         pub groups: Vec<WarningCount>,
         /// The place in `groups` of the group of `page`.
         pub group: usize,

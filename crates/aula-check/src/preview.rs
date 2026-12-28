@@ -11,7 +11,7 @@ use crate::types::{ChapterFindings, CheckEnd};
 
 /// The lines at the end of `aula preview` of the video `name`: the errors and the count line when a
 /// finding is an error (a chapter stopped it), or `written` (one line for each chapter folder, and the
-/// thumbnail) and the count line when a count is not 0. `findings` has those that no chapter gives, and
+/// thumbnail) and the count line. `findings` has those that no chapter gives, and
 /// `timing` those of the drawing of each chapter.
 ///
 /// # Errors
@@ -52,8 +52,6 @@ pub fn preview_end(
     } else {
         written
     };
-    if stopped || found.warnings > 0 || found.open_moves > 0 || notes > 0 {
-        out.push(count);
-    }
+    out.push(count);
     Ok(CheckEnd { lines: out, ok: !stopped })
 }

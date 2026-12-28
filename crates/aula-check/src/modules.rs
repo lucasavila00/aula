@@ -181,7 +181,10 @@ pub fn project_facts(
             .iter()
             .map(|video| ProjectVideo {
                 id: video.id.clone(),
-                module: ProjectModule { path: path(&video.module), place: start(name(&video.module)) },
+                module: ProjectModule {
+                    path: path(&video.module),
+                    place: start(name(&video.module)),
+                },
                 chapters: video
                     .chapters
                     .iter()

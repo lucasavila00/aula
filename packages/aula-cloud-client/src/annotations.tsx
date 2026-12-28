@@ -133,13 +133,12 @@ function Warnings({
           run={run}
           codeMode={codeMode}
           finding={finding}
-          // A group has its name above.
-          place={findingPlace(finding) ?? (groups.length === 0 ? "project" : null)}
+          // The group has its name above.
+          place={findingPlace(finding)}
         />
       ))}
     </ul>
   );
-  if (groups.length === 0) return list;
   return (
     <ul className={ROWS}>
       {groups.map(({ video, rule, count }, at) => {
@@ -279,8 +278,7 @@ export function Annotations({
   /** Shows a line of the log. */
   readonly onLine?: ((line: number) => void) | null | undefined;
 }) {
-  const { groups, page } = warnings;
-  const count = groups.length === 0 ? page.total : groups.reduce((sum, group) => sum + group.count, 0);
+  const count = warnings.groups.reduce((sum, group) => sum + group.count, 0);
   if (errors.length === 0 && count === 0) return null;
   const counts = [
     ...(errors.length === 0 ? [] : [plural(errors.length, "error", "errors")]),
