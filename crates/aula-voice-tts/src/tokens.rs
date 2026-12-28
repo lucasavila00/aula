@@ -5,7 +5,8 @@
 /// `tokenizer.json` of the ONNX export `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped` at the
 /// revision `dd4401a9add81ac692d20e240d22ec9dda82cc29` (Apache-2.0).
 /// packages/dev-scripts/fixtures/kokoro-tokenizer.json is a copy of that file; a test reads it.
-pub const VOCAB: [(char, u32); 115] = [
+/// The hyphen between two words is not Kokoro's: it has an id that Kokoro's table leaves free.
+pub const VOCAB: [(char, u32); 116] = [
     ('$', 0),
     (';', 1),
     (':', 2),
@@ -30,6 +31,7 @@ pub const VOCAB: [(char, u32); 115] = [
     ('ꭧ', 23),
     ('A', 24),
     ('I', 25),
+    ('-', 26),
     ('O', 31),
     ('Q', 33),
     ('S', 35),
@@ -173,11 +175,12 @@ pub fn tokenize(phonemes: &str) -> (Vec<u32>, Vec<char>) {
     phonemes.chars().filter_map(|c| id(c).map(|id| (id, c))).unzip()
 }
 
-/// The number of words of `phonemes` that the narrator speaks: each run between spaces with a
-/// sound in it. The G2P writes each spoken word as its own run, after its text normalization, so
-/// "1,024" is four words ("one thousand twenty four"), and a mark alone ("—") is none.
+/// The number of words of `phonemes` that the narrator speaks: each run between spaces or
+/// hyphens with a sound in it. The G2P writes each spoken word as its own run, after its text
+/// normalization, so "1,024" is four words ("one thousand twenty four"), and a mark alone ("—") is
+/// none.
 pub fn spoken_words(phonemes: &str) -> usize {
-    phonemes.split_whitespace().filter(|run| run.chars().any(is_sound)).count()
+    phonemes.split([' ', '-']).filter(|run| run.chars().any(is_sound)).count()
 }
 
 #[cfg(test)]
@@ -193,7 +196,9 @@ mod tests {
     #[test]
     fn a_sound_is_a_letter_of_the_table_but_no_stress_mark() {
         assert!(is_sound('a') && is_sound('ː') && is_sound('ʰ'));
-        assert!(!is_sound('ˈ') && !is_sound('ˌ') && !is_sound('.') && !is_sound(' '));
+        assert!(
+            !is_sound('ˈ') && !is_sound('ˌ') && !is_sound('.') && !is_sound(' ') && !is_sound('-')
+        );
         assert!(!is_sound('\u{303}') && !is_sound('→'));
         // A letter that is not in the table is no sound of the narrator.
         assert!(!is_sound('g'));
@@ -203,9 +208,10 @@ mod tests {
     #[test]
     fn spoken_words_are_the_runs_with_a_sound() {
         assert_eq!(spoken_words("wˈʌn θˈaʊzənd — ˈ"), 2);
+        assert_eq!(spoken_words("wˈɜːd-fə-wˈɜːd, wˈaɪfaɪ"), 4);
     }
 
-    /// The table is `model.vocab` of the pinned `tokenizer.json`.
+    /// The table is `model.vocab` of the pinned `tokenizer.json`, and the hyphen.
     #[test]
     fn the_table_is_the_pinned_tokenizer() {
         let file = include_bytes!("../../../packages/dev-scripts/fixtures/kokoro-tokenizer.json");
@@ -213,6 +219,7 @@ mod tests {
         let vocab = json["model"]["vocab"].as_object().expect("model.vocab");
         let mut table: Vec<(String, Option<u64>)> =
             vocab.iter().map(|(k, v)| (k.clone(), v.as_u64())).collect();
+        table.push(("-".to_string(), Some(26)));
         let mut ours: Vec<(String, Option<u64>)> =
             VOCAB.iter().map(|&(c, id)| (c.to_string(), Some(id.into()))).collect();
         table.sort();

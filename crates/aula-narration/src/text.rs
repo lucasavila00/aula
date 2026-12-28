@@ -41,7 +41,8 @@ impl Reader<'_> {
             return self.g2p.read(&text);
         }
         let mut marks = clean(&text);
-        marks.retain(|c| self.front_end.symbols().has(c));
+        // A hyphen is only between two words.
+        marks.retain(|c| c != '-' && self.front_end.symbols().has(c));
         Ok(Reading { phonemes: marks, guesses: Vec::new() })
     }
 
