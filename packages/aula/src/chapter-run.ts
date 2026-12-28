@@ -10,6 +10,8 @@ import {
   checkTitleCard,
   drawTimeline,
   drawScene,
+  sceneLeaves,
+  type Leaf,
   drawTitle,
   noticeText,
   openRun,
@@ -246,13 +248,11 @@ function projectSlot(
   };
 }
 
-/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on a black background. There is no project, no narration and no heading. The host
- * reads the files of `m.Image`. */
-export function renderScene(draw: (s: Scene) => void, options: ReadOptions): SceneRun {
+/** The slot of a scene with no project. The host reads the files of `m.Image`. */
+function sceneSlot(options: ReadOptions): ChapterSlot {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const place: AssetPlace = { host, related: [], fallback: undefined };
-  return drawScene(draw, {
+  return {
     number: 0,
     count: 1,
     source: "scene",
@@ -261,8 +261,17 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
     language: "en",
     asset: (file, used, use) => resolveAsset(currentRun().capabilities, place, file, used, use),
     assetName: (file) => assetName(host, file),
-  });
+  };
 }
+
+/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
+ * second, on a black background. There is no project, no narration and no heading. */
+export const renderScene = (draw: (s: Scene) => void, options: ReadOptions): SceneRun =>
+  drawScene(draw, sceneSlot(options));
+
+/** The leaves of each frame of the scene that `renderScene` draws: the tests compare them. */
+export const traceScene = (draw: (s: Scene) => void, options: ReadOptions): Leaf[][] =>
+  sceneLeaves(draw, sceneSlot(options));
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */

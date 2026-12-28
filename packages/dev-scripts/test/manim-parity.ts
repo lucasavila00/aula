@@ -8,7 +8,7 @@
 // the trace compares the centre and the colour, and the pixels compare the square.
 // House-font and MathJax boxes are the documented difference: only their centres are compared.
 
-import { m, renderScene, type Leaf } from "@beff/aula";
+import { m, renderScene, traceScene, type Leaf } from "@beff/aula";
 import { FPS } from "aula-engine";
 
 import { drawFrame } from "./draw-frames.ts";
@@ -113,11 +113,11 @@ function sq(dx: number): m.Mobject {
 }
 
 function stillOf(mob: m.Mobject): Leaf[] {
-  const run = renderScene((s) => {
+  const frames = traceScene((s) => {
     s.add(mob);
     s.wait(1 / FPS);
   }, {});
-  return run.trace[0] ?? [];
+  return frames[0] ?? [];
 }
 
 const layout = {
@@ -228,7 +228,7 @@ function target(): m.Mobject {
 }
 
 function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
-  return renderScene(draw, {}).trace.map((frame) => {
+  return traceScene(draw, {}).map((frame) => {
     const leaf = frame[0];
     const p0 = leaf?.points[0];
     return leaf != null && p0 != null

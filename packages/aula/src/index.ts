@@ -36,6 +36,7 @@ export {
   readChapter,
   renderChapter,
   renderScene,
+  traceScene,
   renderThumbnail,
   walkChapter,
   withProjectFonts,

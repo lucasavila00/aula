@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
-import { renderScene } from "../src/chapter-run.ts";
+import { traceScene } from "../src/chapter-run.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** Numbers rounded to 3 decimals, for snapshots. */
@@ -888,7 +888,7 @@ test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE"
   expect(r([arrow.popTips().submobjects.length, arrow.getStart(), arrow.getEnd()])).toEqual([1, [-2, 0], [2, 0]]);
   // A dashed arrow draws with Create: its last frame has the dashes and the tip.
   const drawn = m.DashedLine([-2, 0], [2, 0]).addTip();
-  const trace = renderScene((s) => s.play(m.Create(drawn), { runTime: 1 }), {}).trace;
+  const trace = traceScene((s) => s.play(m.Create(drawn), { runTime: 1 }), {});
   expect(trace.at(-1)?.length).toBe(41);
 });
 
