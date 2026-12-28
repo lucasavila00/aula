@@ -4,7 +4,7 @@ aula has three files with settings. Each one answers another question:
 
 | File | It says | Who writes it |
 | --- | --- | --- |
-| `aula.json` | What the project is: its entry, its theme, its language | The author of the videos. It is in git. |
+| `aula.json` | What the project is: its videos, its theme, its language | The author of the videos. It is in git. |
 | `~/.config/aula/config.jsonc` | How aula works on this computer | The person who uses the computer |
 | `aula-cloud.jsonc` | How this install works | The person who runs the install |
 

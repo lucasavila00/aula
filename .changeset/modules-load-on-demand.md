@@ -7,4 +7,4 @@
 
 - A CommonJS package is an error at its import, `module-error`: use a package that has ES modules.
 - `bundle-error` is now `module-error`. A command shows the first error of the files that load together.
-- With `aula check --video <id>`, the rules of the project check only the files that the entry, the theme and that video load. A check with no `--video` still checks all the files.
+- With `aula check --video <id>`, the rules of the project check only the files that the themes and that video load. A check with no `--video` still checks all the files.

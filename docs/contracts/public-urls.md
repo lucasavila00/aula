@@ -34,7 +34,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                        | `money`                                       |
 | `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
-| `<link id>`      | The `linkId` of a published video, from its code ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
+| `<link id>`      | The `linkId` of a published video, from `aula.json` ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>`        | A signed token that the MCP tool `watch` makes for one site. It works while the MCP client is signed in.   |                                               |
@@ -97,7 +97,7 @@ A published video has one link, `<org>/v/<link id>`. It is the same for each vis
 | `<org>/v/<link id>`     | The page of a published video                                        |
 | `<org>/embed/<link id>` | The player of the same video, for a page of another site             |
 
-`<link id>` is the `linkId` of the `AulaVideo`: 22 characters of base64url, which are 128 random bits. [ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md) has the reasons.
+`<link id>` is the `linkId` of the video in `aula.json`: 22 characters of base64url, which are 128 random bits. [ADR 66](../adr/66-the-link-of-a-video-is-in-aula-json.md) has the reasons.
 
 | Rule | Value |
 | --- | --- |

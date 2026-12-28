@@ -4,7 +4,8 @@ A command that needs one chapter must not read the others, and an error in one c
 
 ## The project is modules
 
-- A project is an `aula.json`, an entry module and what it imports. aula scans no folder, and finds no file by its name.
+- A project is an `aula.json`, the modules that it names (the videos and the themes) and what they import. aula scans no folder, and finds no file by its name.
+- `aula.json` is data: aula knows the videos before it runs any code, and a command imports only the videos that it needs.
 - Each chapter and the thumbnail of a video are lazy parts: `() => import("./file.ts")`.
 - A chapter that loads with an `import` statement is an error.
 
