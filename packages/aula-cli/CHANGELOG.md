@@ -1,5 +1,841 @@
 # @beff/aula-cli
 
+## 0.54.0
+
+### Minor Changes
+
+- 4c66eaa: `aula build`, `aula build-cloud` and `aula export` have no stages. Each sentence is spoken when the text of its video is there, before the checks end, and each chapter is saved when its speech is there. A build with an error still fails, and the sentences that it spoke stay in the asset cache. A build shows one line of progress: `checked 2/2 videos, spoke 30/41 sentences, saved 3/12 chapters`. `aula export` makes the MP4 file from the saved files of the video, as aula-cloud does, and checks the rules of the project too. `--isolation sandbox` stops a command after 60 minutes.
+- 31398fb: `aula check` of the whole project, `aula build`, `aula build-cloud` and `aula export` keep the check of each chapter in the asset cache, in the folder `aula-check/`. A build and an export also keep the texts of the slides, in `aula-draw/`.
+
+  **Before:** each of these commands ran the code of each chapter to read its text, to order its cues and to find its timeline, also when nothing changed.
+
+  **Now:** the code of a chapter runs again only when its files, the files that it imports, the theme or the times of its sentences change. The warnings and the lines of `console.log` of a kept chapter show again. `aula check` of a chapter or with `--video` keeps nothing. The setting `cache.check` has the limits of the folder. In `aula-cloud.jsonc` it is required.
+
+- d92524e: `aula build`, `aula build-cloud` and `aula export` keep the drawing of each chapter in the asset cache, in the folder `aula-draw/`.
+
+  **Before:** each build ran the code of each chapter and drew it, also when nothing changed.
+
+  **Now:** a build draws only the chapters that changed: their files, the files that they import, the theme, or the times of their sentences. The warnings and the lines of `console.log` of a kept chapter show again. The setting `cache.draw` has the limits of the folder. In `aula-cloud.jsonc` it is required.
+
+- fe5bc8b: `aula build --prebuilt`, `aula build-cloud` and `aula export` keep the final sound of each chapter in the asset cache, in the folder `aula-mix/`.
+
+  **Before:** each of these commands mixed the speech of each chapter with its music and encoded the sound, also when nothing changed.
+
+  **Now:** they make the sound of a chapter again only when its speech, its times, its music or its place in the video changes. The setting `cache.mix` has the limits of the folder. In `aula-cloud.jsonc` it is required.
+
+- fa6b535: Each command keeps how the voice says each text, and the predicted time of each sentence, in the folder `aula-check/` of the asset cache.
+
+  **Before:** each command read all the texts again.
+
+  **Now:** the voice reads only the texts that changed, and predicts the times of only the new sentences.
+
+- c91b75e: The start value of `blur` in `s.camera.focus` is 0.5, from 0 to 1. A change of the focus takes 1.5 seconds when the play has no `runTime`. This is for `s.camera.autoFocus`, `s.camera.focus.animate` and `m.Restore(s.camera.focus)`.
+- 43712ab: **Breaking change:** the chapter field `camera` is now `ambientMotion`, and each chapter must change it.
+
+  ```ts
+  export default AulaChapter({
+    id,
+    heading,
+    metaphor,
+    ambientMotion: "breathe",
+    timeline,
+  });
+  ```
+
+  - The values `"breathe"`, `"drift"` and `"off"` and the picture do not change.
+  - The type `CameraMode` is now `AmbientMotion`.
+  - The errors `chapter-no-camera` and `chapter-bad-camera` are now `chapter-no-ambient-motion` and `chapter-bad-ambient-motion`.
+  - `aula timeline` writes `Ambient motion:` in place of `Camera:`, and the field `camera` of a chapter in the JSON of `aula check` is `ambientMotion`.
+
+- e4b22e8: `aula export` and `aula export-cloud` keep the video of each chapter and the sound of the file in the asset cache, in the folders `aula-render/` and `aula-sound/`.
+
+  **Before:** each export drew and encoded all the chapters. When a video had a clip, it then encoded all the pictures a second time to lay the clip over them.
+
+  **Now:** an export makes only the chapters that changed, with their clips in them, and the last step copies. The settings `cache.render` and `cache.sound` have the limits of the folders. In `aula-cloud.jsonc` they are required.
+
+- b458ff9: **Before:** a server that shows videos ran three commands for one build: `aula build --json-metadata`, `aula narrate` and `aula mix`. It gave the speech from one command to the next, and joined their records.
+
+  **Now:** it runs one command, `aula build-cloud <out> --language <language> --cloud <origin> --speech-server <url>`. The command checks the videos, speaks the sentences that the asset cache does not have, and saves all that plays the videos in `<out>`, with one record, `build.json`. It always runs in the sandbox. `aula narrate`, `aula mix` and `--json-metadata` are gone.
+
+  The files that aula downloads are in the folder `cdn/` of the asset cache, and the code of a video in the sandbox reads only that folder.
+
+  For aula-cloud: the server keeps one asset cache for all builds in the volume `builds`, so a build speaks only the new sentences, also after a build that failed or stopped.
+
+- 9dc9dc9: New command `aula draw <file.png>`: it reads code from stdin and draws one object, an icon or a component, into one PNG file. The picture is a full frame with the theme of the project. The code can import the files of the videos and the kit, and an error has its line in the code.
+
+  ```sh
+  aula draw scale.png <<'EOF'
+  import { m } from "@beff/aula";
+  import bicycle from "./bikes/bicycle.svg";
+
+  export default () => m.Image(bicycle, { height: 3 });
+  EOF
+  ```
+
+- fa5b6af: aula-cloud: the page of a run shows the errors and the warnings as one list, with the warnings in a group for each rule and video. A failed run has the button **Ask agent**, with a text for your agent. The page also has who started the run and its duration. In code mode, each error opens its line of the log. A build over the hourly limit says when you can retry it.
+- b42bb42: A chapter can move the camera to a part of the picture, with the names of Manim. Before, a chapter had only the slow motion of the whole picture.
+
+  ```ts
+  s.play(s.camera.autoZoom([valve], { margin: 1 }));
+  s.play(s.camera.frame.animate.moveTo(pump));
+  s.play(m.Restore(s.camera.frame));
+  ```
+
+  - `s.camera.frame` is the part of the scene that the screen shows. It is only set: it has `moveTo`, `shift`, `scale`, `set({ width })`, `animate` and updaters, and no call that reads it.
+  - The rules `layout-tiny`, `layout-frame`, `notice-overlap` and `caption-overlap` read the size and the place of a text on the screen. A text has one finding for each view of the camera.
+  - The facts of a rule have `stage.camera.frame`, `screenBox` and `screenFontSize`.
+
+- da03b5b: The title of a chapter no longer stays on the picture. The chapter card has a new look: "Chapter 2" is above the title, in the language of the project ("Capítulo 2"), and there is no line below it. The card fades out before the first word of the chapter. Before, the title moved to the top left, got the number "02 / 05" and stayed to the end of the chapter.
+
+  - `m.dockedHeading`, `m.NUMBER_GAP`, `heading.chrome` and the theme values `docked`, `dockedSize` and `numberSize` are gone. The colour and the size of the notice are `noticeColor` and `noticeSize`.
+  - `s.addFixedInFrameMobjects(logo)` puts an object in screen space: the ambient motion does not move it, and `s.fadeAll` leaves it. Use it in place of `heading.chrome`.
+  - `Heading` has the field `language`.
+  - `layout-frame` has no rule for the title: the safe area is the same on the four sides.
+  - A fact of the stage has `fixedInFrame` in place of `chrome`.
+
+- d94d120: aula-cloud builds a video in the sandbox of aula, with `--cloud <its origin>`. The environment variable `AULA_SERVER` is gone.
+- ca1a315: The code of a chapter runs at the same time as the check of its types. Before, it waited for the check. `aula check <chapter>` takes about 50 ms less. With a type error, the command shows only the type errors, and it prints and writes nothing that the code made. A type error takes about 40 ms more to show.
+- 78597f6: **Before:** in aula-cloud, a person wrote a comment on a published video, and the list of the comments was below that video. A project had no list for all its videos.
+
+  **Now:** two changes. What a person writes on a published video has the name issue: what must change. The page of a video works as before, with its list of issues at the same place.
+
+  An addition: a project has the new tab **Issues**, with the open and the closed issues of all its videos, the newest first. An open issue shows the draft that closes it. A closed issue shows the draft or the answer that closed it. A click on an issue opens the video at its sentence. An issue is in the list too when its sentence or its video is gone.
+
+  - The button of the player and its dialog have the name **New issue**, with the question "What must change?".
+  - A draft has the tab **Issues**, with the issues that it closes. A comment on a draft stays a comment, in the tab **Comments**.
+  - The MCP tools `comments` and `write_comment` are now `issues` and `write_issue`, and the tool `fixes` takes `issues`.
+  - The database tables changed: start the server with no data.
+
+- ef7dbd0: aula-cloud: in code mode, a draft and a version have the tabs **Commits** and **Runs**, and the line under the title starts with the state of the newest build, the commit and the branch. The card **Errors** of a draft shows at most 3 errors, with a link to all of them in the run, and has **Ask agent**. A draft whose build waits in the queue says so.
+- 0b3e965: New command `aula export-cloud <video> <file.mp4>`: it makes the MP4 file of a video from the files that a build saved, for a server. It loads no project, runs no code of the video and makes no speech. The file has at most 1080p and 60 frames each second.
+- 6848c09: **Before:** `aula export` gave an error for a video whose narrator is a voice of aula-cloud. The only way to get an MP4 file was to change the video.
+
+  **Now:** `aula export <file.mp4> --narrator aula/george` makes the file with the voice of aula, and prints the voice. The video does not change. Without the option, the error stays, and it names the option.
+
+- ab80f83: `--isolation sandbox` runs a command on a project that you do not trust. The code of the video gets only the current folder, the asset cache and a new temporary folder, one address, the memory of `limits.maxMemoryGigabytes` (4 GB when no file sets it) and 60 minutes. It gets no environment variable and starts no other program.
+
+  `--cloud <origin>` gives the aula-cloud install of the voice files, in place of the `cloud` of `aula.json`.
+
+- ab84238: A shape that code draws again (`m.alwaysRedraw`, `addUpdater`) moves smoothly on a screen of any rate. `aula build` runs the function 240 times each second and not 60. The scene keeps the shapes that the movement needs, each at most 0.1 pixels from the shape that the code drew. Before, the scene kept one shape for each 1/60 second.
+
+  - An arrow or a label that follows a straight move takes two shapes in the scene, for a move of any length.
+  - A curve that changes for 8 seconds takes about a quarter of the bytes. A curve that changes a lot in 2 seconds takes about 30% more.
+  - A play with such a function takes more time to build.
+  - The hint of `limit-scene` and `heavy-object` for such a curve names the step of the plot, as `xRange: [0, 6, 0.05]`.
+
+- 342b352: A video opens with its thumbnail and one large play button. A click at any place of the picture, Space and the play button of the bar start it. When the browser stops the sound (a page in the background, a phone call) or refuses a start with no click, the player shows the same button, and no pause icon.
+- b32fa04: The last picture of a chapter fades out, in place of a jump to the next chapter. The fade takes the last 0.5 seconds of the silence at the end of the chapter, so the video does not get longer. The notice of the video stays. The last chapter of a video keeps its picture. The slides, the article and the stills of `aula preview` show the full picture.
+- 4d95188: Four limits of aula-cloud are settings in `limits` of `aula-cloud.jsonc`: `speechRequestsAtOnce`, `downloadDays`, `maxProjectMediaMegabytes` and `maxFileMegabytes`. They are required: a server does not start without them.
+
+  `speechRequestsAtOnce` is for the whole install, and the next sentence waits for its turn. A computer has the same setting for `--speech-server` in `~/.config/aula/config.jsonc`, with the built-in value 8.
+
+- e2da1e0: The link of a published video comes from `aula.json`: each video has the field `linkId`, 22 random characters. On aula-cloud, `/<org>/v/<link id>` and `/<org>/embed/<link id>` open the published video with this `linkId`.
+
+  - When `aula.json` has `cloud`, `aula check` requires the field. The fix has a new value to copy. A wrong form, and two videos with one `linkId`, are errors too.
+  - The link stays the same when the `id`, the title or the folder of the video changes. A video with a new `linkId` has a new link, and the old link opens nothing. The page of a draft says when it changes a link.
+  - In an organization, the first project with a build that passed owns its `linkId`s, also when nobody publishes it. A build with the `linkId` of another project of the organization fails, for example the first build of a copied project. Its error gives a new one for each video.
+  - The table `link_ids` replaces `video_keys`: start aula-cloud with a new database.
+
+- a4e2564: `aula` reads only the files that a command needs. Before, each command first read and converted all the files of the project, so `aula check <chapter>` took longer in a project with more chapters. The program is 22 MB smaller.
+
+  - A CommonJS package is an error at its import, `module-error`: use a package that has ES modules.
+  - `bundle-error` is now `module-error`. A command shows the first error of the files that load together.
+  - With `aula check --video <id>`, the rules of the project check only the files that the themes and that video load. A check with no `--video` still checks all the files.
+
+- 623e29f: New: `m.Loop(animation)` makes an object that plays an animation again and again while it is on the screen: a wheel that turns, dots that go along a pipe, a moon that goes around a planet. The object can be added, put in a group, moved, scaled, turned and faded, and its motion continues. The saved scene has one round of the motion as formulas, so the size of the scene does not depend on how long the loop shows. "Motion that repeats or follows" of `reference/chapters.md` has the examples and the errors.
+- 9b407cf: In aula-cloud, an admin can make a secret narration URL with their agent. The three new MCP tools are `make_narration_url`, `narration_urls` and `expire_narration_url`. A URL works for 1, 7 or 30 days, or until an admin expires it. The new page **Narration URLs**, only for an admin, lists them. It answers the two requests of a speech server, so aula on the computer of a person can use the voices of the install.
+- 57b865c: The `aula` program checks the types with the native TypeScript 7.1.2 (`tsc`), which is in the npm package of the program, and not with TypeScript 6 in V8. The check of one chapter takes some tenths of a second. It counts only the errors of the files that the command loads: a type error in one chapter does not stop `aula check` of another chapter.
+- e0836e4: The `aula` program runs the voice model and the G2P model as native code, with AVX2 or NEON, and speaks several sentences at the same time. Before, they ran as WebAssembly, one sentence after the other. For one video with an empty voice cache, `aula build --prebuilt` takes 8.5 s in place of 42.6 s, and `aula check` takes 1.5 s in place of 2.9 s. The page still uses the WebAssembly. The speech of the program is near that of the page, not equal byte for byte.
+- 4500a09: The code of a video gets no clock and no random numbers.
+
+  **Before:** `Date.now()`, `new Date()` and `Math.random()` worked in a video, so two builds of the same code could give different videos. Only the documents said not to use them.
+
+  **Now:** each of these calls throws an error at its line, and the error says what to write in its place. The same is true for `Date()` and for an `Intl.DateTimeFormat` that formats no date. A date that you write works as before: `new Date("2026-01-31")`.
+
+- bf9c684: An updater gets its object and no `dt`: `addUpdater((object) => …)`. For a motion that repeats, use `m.Loop(animation)`. For a motion that ends, use an animation in `s.play`. A move can now read, change and fade each object that has an updater, so the error `real-clock-change` goes.
+
+  These names go from `m`: `alwaysShift`, `alwaysRotate`, `turnAnimationIntoUpdater`, `cycleAnimation`, `AnimatedBoundary`, `TracedPath({ dissipatingTime })`, `StreamLines.startAnimation`, `StreamLines.endAnimation`, the nudge updaters of `VectorField`, `ChangeSpeed.addUpdater`, `ChangeSpeed({ affectsSpeedUpdaters })`, `getTimeBasedUpdaters`, `hasTimeBasedUpdater`, `s.addUpdater`, `s.removeUpdater`, `s.updateSelf`, `s.shouldUpdateMobjects` and the option `clock` of `addUpdater`. `update` and `updateMobjects` have no `dt` argument.
+
+- fcbec19: `aula export` has no `--host-url`, `aula check` has no `--snapshot`, and the command `aula diff` is deleted. aula-cloud compares the versions of a video itself.
+- 952af58: **Breaking change:** aula finds the files of a package by the rules of Node for ES modules, with the library `oxc_resolver`, and an import of JSON needs its type.
+
+  ```ts
+  import rates from "./rates.json" with { type: "json" };
+  ```
+
+  - A package can have wildcards in `exports` (`"./icons/*"`), private names (`#name`) and conditions in its own order.
+  - These are errors, as in Node: a file that `exports` does not list, and an import in a package with no file extension. aula does not read the field `module` or the condition `browser`.
+  - `with` on the import of a picture, a clip, a sound, a font or a module is an error. So is a name from JSON (`import { eur }`).
+  - The error of an import says what to write. For example, it names `./road.ts` for `./road.js`, and it says that a path starts with `./`.
+  - An ES module that has the word `require` or `module` loads.
+  - The check of the types reads the same file of a package as the program.
+
+- d5ea2cb: The output of a command has one form, for one video and for many.
+
+  - `aula check --json` prints one JSON object for the project. Each finding and each note has the id of its `video`. A finding of the project has no `video`.
+  - The last count line of `aula check` gives the totals of the project, for one video too: `lessons: 1 video, 0 errors, 1 warning, 0 open moves, 0 notes`. A clean video has no line of its own.
+  - `aula preview` always prints the count line.
+  - The last line of `aula export` always names the voice of the file.
+  - aula-cloud: the page of a run always shows the warnings in a group for each rule and video.
+  - aula-cloud: in the tab **Videos**, the chapters of a video are closed until a person opens them. **Info** always names the videos of a voice.
+
+- 4b5b22f: aula-cloud serves the videos on the host name of the app. The setting `media` and its second host name go away, with the grant in the URL of a video and the cookie `aula-media`: the cookie of the sign-in opens a private video. The link of the player for a page of another site is `<app>/<org>/embed/<link id>`. A build can have only PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, and JSON files: a build with another file fails, and the error names the file. aula-cloud writes the page of each video.
+- 47c9679: The voices of Phonon no longer run in the browser and in the `aula` program. aula speaks one voice for each language: `aula/george` (English), `aula/dora-pt` (Brazilian Portuguese) and `aula/dora-es` (Spanish).
+
+  What an author loses:
+
+  - `aula export` and `aula build --prebuilt` do not speak the 25 English `phonon/<speaker>` voices: they give the error `voice-not-live`. An aula-cloud install speaks them when its speech server has them.
+  - The 12 Portuguese and 25 Spanish `phonon/<speaker>` voices are gone, with their CC BY-NC notice on the frames, in the pages and in the MP4 file.
+  - `aula export --voice` and `bundle.voices` of `aula.json` are gone.
+
+  What a viewer loses:
+
+  - The player of a plain `aula build` has no choice of a narrator. It speaks with the voice of the language, also when the video names another one. A prebuilt player with two or more prebuilt voices keeps its **Narrator** row.
+
+  The player needs no cross-origin isolation: a site has no service worker, its first visit loads one time, and it plays in a frame of another site.
+
+- ad556fe: `aula check`, `timeline`, `preview`, `draw`, `build` and `export` run in one background process, which stays open for 10 minutes after the last command. So the next command does not start the engine again. All projects with the same version of aula share the process.
+
+  - `aula daemon status` shows it, and `aula daemon stop` ends it.
+  - `--isolation process` runs a command in a process of its own, which ends with it. Use it in the sandbox of an agent: when the background process cannot start, the command ends with an error that says so.
+
+- 12e79b4: In aula-cloud, a published video has one link, `/<org>/v/<link id>`, for each visibility of its project: the app and **Share** show the same link. A signed-in person gets the page of the app there, with the issues. A person with no sign-in gets the public page, or the sign-in when the project is private. The sign-in is the same for a private video and for a link that does not exist.
+
+  - The video of a commit is at `/<org>/projects/<address>/commit/<commit>/videos/<video>`.
+  - The MCP tool `list` gives the id of each video before its link.
+  - The MCP tool `write_issue` takes the `link` of the video in place of `address` and `video`.
+
+- a5a7b3f: `aula build --prebuilt` and `aula build-cloud` write each final sound as Opus at 96 kb/s, in place of raw PCM. A sound is 4 times smaller: 0.72 MB for each minute, not 2.88 MB. The player decodes it. The length of each chapter, the join of two chapters and a jump to a sentence stay exact. A web host must answer range requests, as before.
+- c1e6c9b: The player paints one picture for each refresh of the screen, at the exact time that the listener hears: 120 pictures in a second at 120 Hz, not 60. When the computer cannot paint each refresh, the player paints every second or third one, so the movement stays regular.
+- 256cb8a: A paragraph can have its own pause: `paragraphPauseSeconds`, beside `sources`. It has the same name, limits and error as the setting of the theme, and that paragraph uses it in place of the value of the theme.
+
+  ```ts
+  paragraph`the bank owes more than it holds.`({
+    sources: [REPORT],
+    paragraphPauseSeconds: 5,
+  });
+  ```
+
+- a1d586c: New command `aula player <folder>`: it writes the web player of this version of aula into a new or an empty folder, with no project. aula-cloud gets the player of each version with it. The player leaves the npm package `@beff/aula-cli`, with the field `aulaPlayer` of its `package.json`: the program has it.
+- bd04db3: A plain `aula build` saves what each chapter draws, with the time of each word and cue, and the page paints from these files. No code of a video, no engine and no MathJax runs in the browser. The browser only speaks each sentence, to the length that the build measured, in one worker with one copy of the voice, and mixes the music.
+
+  `aula build --prebuilt` is the same site with the final sound of each chapter in files.
+
+  The player has no setting **Pauses**: the pauses are those of the theme.
+
+- fa684ba: The player makes the bitmaps of the pictures (SVG, PNG) in a worker of its own, so a large picture does not stop the painting. A chapter is ready on the seek bar, and plays, only when all its bitmaps are there.
+- 412d28c: npm installs the `aula` program with `@beff/aula-cli`, in one optional package for each system: `@beff/aula-cli-linux-x64`, `@beff/aula-cli-linux-arm64` and `@beff/aula-cli-darwin-arm64`. No person downloads it, checks it or puts it on `PATH`. The `aula` command works with Node 22.15, or 24 or later. The GitHub release has only the notes.
+
+  aula-cloud gets the program and the player of a version from npm, and checks the integrity of each one. It needs no access to github.com. The setting `sources.releases` goes away.
+
+- 16881b6: A folder with an `aula.json` is called a project in each command, error, type and text. "Repository" now means only a git repository.
+
+  | Place                              | Before                                                                                         | Now                                                                             |
+  | ---------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+  | The option of the commands         | `--repository <folder>`                                                                        | `--project <folder>`                                                            |
+  | The rules of the method            | `repository-layout`, `repository-import`                                                       | `project-layout`, `project-import`                                              |
+  | The exports of `@beff/aula-method` | `repositoryLayout`, `repositoryImport`                                                         | `projectLayout`, `projectImport`                                                |
+  | The hook of a rule                 | `repository`                                                                                   | `project`                                                                       |
+  | The types of the hook              | `RepositoryFacts`, `RepositoryFile`, `RepositoryModule`, `RepositoryVideo`, `RepositoryImport` | `ProjectFacts`, `ProjectFile`, `ProjectModule`, `ProjectVideo`, `ProjectImport` |
+  | A field of `VideoInputs`           | `repositoryTheme`                                                                              | `projectTheme`                                                                  |
+  | A function of `@beff/aula`         | `repositoryFindings`                                                                           | `projectFindings`                                                               |
+
+  In your project, change the option, the names of the rules in `theme.ts` and the hook of your own rules.
+
+- d8a5b1f: The player has a Resolution setting (Settings → Advanced): Auto, 100%, 75%, 50% or 25% of the width and height of the picture while the video plays. Auto uses 100%, and 50% on a computer that is too slow for a large picture. A paused video and the captions are always sharp.
+- 57407f0: Rust code now opens a project (a folder with an `aula.json`), loads its modules and checks its types. `aula draw` runs in Rust too: JavaScript runs only the code of the drawing.
+
+  - `eval`, `new Function`, `WebAssembly`, `SharedArrayBuffer` and `Atomics` do not work in the code of a video.
+  - What `console` prints, and the text of an error, has its control characters escaped (`\u{1b}`): only a newline and a tab stay.
+  - A command ends with an error when the code of the project prints more than 16 MB with `console`.
+  - aula reads a picture, a font or a clip only when the code imports it.
+
+- 9465828: `aula check` and `aula timeline` say where an object outside the safe area is, and how far to move it. The warnings of the edges, of the notice band and of the caption band give the box of the object and the move that corrects it, in scene units:
+
+  ```text
+  229:13 warning[layout-frame]: out of the safe area: a Dot (x -1.59 to -1.37, y 3.74 to 3.96); move it 0.04 down
+  ```
+
+  An object that is too large for a move to correct has "make it smaller" in place of the move.
+
+- 4f346b9: The scene of a chapter has the largest size at which each picture shows, so the player does not search the whole chapter for it at each load and at each larger size. The player loads the clips of the `embed` items with their chapter, not when they start to show. A run of `renderChapter` with `scene: false` gives no scene: `aula check` uses it.
+- 5364890: A reading of a word is only `{ say: "…" }`, in the video lexicon and in `pronounce`: write the word as it sounds, in words, and each voice says this text. `phonemes`, the type `FamilyPhonemes` and the command `aula tokens` are gone.
+
+  ```ts
+  lexicon: {
+    nginx: {
+      say: "engine x";
+    }
+  }
+  say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`;
+  ```
+
+  The notes `unknown` and `unsure` of `aula check` name the word and show no phonemes, and in the JSON they have no `reading`. The note `reader` and the errors `lexicon-symbols`, `lexicon-no-phonemes` and `pronounce-symbols` are gone. A reading with no spoken words is `lexicon-empty-reading` or `pronounce-empty`.
+
+- f7dcd40: Each time in the file of a scene is in seconds: the length, the start and the stop of each shape, the start of each part of a shape, the keys of the ambient motion and the start of each clock. Before, these times were counts of 1/60 second. The file no longer has a frame rate.
+
+  When a round of `m.Loop` ends exactly at the time of a picture, the picture shows the start of the next round. Before, a rounding error decided between the end and the start.
+
+- 43712ab: The ambient motion `"push-in"` is removed, and the two that move the picture of a chapter are slower. A viewer no longer sees the movement.
+
+  - `"breathe"` makes the picture 2 % larger and back in 48 seconds (it was 32).
+  - `"drift"` moves the picture 0.11 units to each side in 128 seconds (it was 64).
+  - `"off"` does not change.
+  - The safe area is a little larger: x from −6.97 to 6.97, y from −3.92 to 3.92, and y −3.52 above the notice band.
+
+  To upgrade a video, write `ambientMotion: "breathe"` in each chapter that has `camera: "push-in"`. If the picture is wide, or reads from left to right, write `ambientMotion: "drift"`.
+
+- 18069ca: aula has one HTTP API for the voices that are not its own. aula-cloud gets the list of these voices from `GET /voices` of the speech server of the install, and the sound of each sentence from `POST /speech`, with a JSON body. So an install can use the voices of each provider, with a small server that calls it. The contract is `docs/contracts/speech-server.md`.
+
+  |                                                    | Before                                      | Now                                                      |
+  | -------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
+  | The 25 `phonon/<speaker>` voices                   | In the code of aula                         | In the list of their speech server                       |
+  | `aula check` with a voice that is not of aula      | `voice-unknown`, or `voice-language`        | No finding: the build of the install checks the voice    |
+  | The setting `speechServerUrl`                      | Necessary                                   | Optional: with no URL, the install has the voice of aula |
+  | A build with a voice that the server does not have | It stops at the first sentence of the voice | It stops before the first sentence                       |
+  | When all the speech of a voice is made again       | aula changes the cache number of the voice  | The speech server changes the `version` of the voice     |
+  | When the speech server answers `429`               | The build stops                             | aula asks again, for 2 minutes at most                   |
+
+- dc80bcb: **Before:** `aula export` and `aula build --prebuilt` spoke only the voice of aula. For a video with a voice of aula-cloud, they gave an error with no way to get this voice on your computer.
+
+  **Now:** they take `--speech-server <url>`, the URL of a server that speaks the other voices. Each sentence stays in the asset cache, so the server speaks it one time. Without the option, the error says to ask an admin of the install for a URL. No output has the path of the URL, which can be a secret.
+
+  `aula export --narrator <voice>` takes a voice of the server too.
+
+- 8403999: **Before:** a player of aula-cloud first loaded three JSON files: the data of its page (`page-<hash>.json`), the host data (`aula-host.json`) and the site list (`site-<hash>.json`).
+
+  **Now:** aula-cloud writes all that the player needs into the page, in the element `aula-start`, so the first request of a player is for the times of its video.
+
+  For aula-cloud: a database table changed. Start the servers with no data.
+
+- 6d6bbf4: The camera of a chapter has a focus. `s.play(s.camera.autoFocus(valve))` keeps the valve sharp, and the rest of the picture is blurred.
+
+  - `s.camera.focus` has `set({ area, softEdge, blur })` and `animate.set({ … })`, as the light.
+  - `m.Restore(s.camera.focus)` ends the focus. `s.fadeAll()` and the end of the chapter end it too.
+  - The music is 6 dB lower while the camera has a focus, as with a light. The two together count one time.
+
+- ce7136f: The camera of a chapter has a light. `s.play(s.camera.autoLight(valve))` keeps the valve as it is, and the rest of the picture gets darker (lighter on a light theme).
+
+  - `s.camera.light` has `set({ area, softEdge, strength })` and `animate.set({ … })`.
+  - `m.Restore(s.camera.light)` ends the light. `s.fadeAll()` and the end of the chapter end it too.
+  - `m.Outline(...parts, { buff })` is the outline of one or more parts as one shape.
+  - A thing on the screen (`s.addFixedInFrameMobjects`) is now always over the things in the world.
+  - `RULES.md` says when to use the light, the active colour and the camera move. The new check `unlit-text` warns when the narrator says a text that is on the screen and not lit. A rule reads this as `lit` of a text.
+
+- 92439ee: **Before:** each part of aula-cloud wrote its own `Cache-Control`. A page had `no-cache` or `no-store`, and some CDNs keep such an answer for a short time.
+
+  **Now:** each answer has one of three values. A file that anyone can get is `public, max-age=31536000, immutable`, a file that needs a sign-in is `private, max-age=31536000, immutable`, and each other answer is `private, no-store`. A CDN in front of aula-cloud needs one rule for the whole host name: obey `Cache-Control`. The install guide has the settings that the CDN must have.
+
+- e530bdc: `aula check <chapter>` checks the types of that chapter and of what it imports. Before, TypeScript read each file of the project for one chapter, so the check took longer in a project with more chapters. Now the time of the type check does not depend on the number of chapters, and it grows only a little with the number of videos.
+
+  - A type error in another video does not stop the check of a chapter, or a command with `--video`. `aula check` with no chapter and no `--video` finds each type error.
+
+- c825768: The zoomed camera of Manim (`ZoomedScene`) shows a small part of the picture a second time, larger, and the full picture stays. It is a part of the camera API.
+
+  ```ts
+  s.zoomedCamera.frame.moveTo(valve); // put the small frame on the valve
+  s.activateZooming({ animate: true }); // show the small frame and the zoomed display
+  s.play(s.zoomedCamera.frame.animate.moveTo(pump)); // the zoomed display now shows the pump
+  s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // remove the two
+  ```
+
+  - `s.zoomedCamera.frame` is the small frame: a rectangle around the part. `s.zoomedDisplay` is the zoomed display: a rectangle that shows this part larger. You move and colour them as other objects.
+  - `s.zoomedCamera.autoZoom(parts)` puts the small frame on one object or a list, with the options of `s.camera.autoZoom`.
+  - `s.camera.frame.set({ height })` sets the height of the camera frame, as `set({ width })` sets its width.
+  - The two cannot be in screen space: `s.addFixedInFrameMobjects(s.zoomedDisplay)` is the error `zoomed-display-fixed`.
+  - The check `picture-too-large` uses the size of a picture in the zoomed display too.
+  - `m.FadeOut(a, b)` removes two objects that `s.addForegroundMobjects` keeps in front. Before, they came back after the fade.
+
+### Patch Changes
+
+- b9a6c26: `aula build` works for a project with many videos.
+
+  **Before:** the build drew the texts of the slides of all the videos in one step, and the engine kept the memory of each drawing.
+
+  **Now:** the build draws the texts of each video in a step of its own, at the same time as the chapters. The engine frees the memory of a scene when the scene ends.
+
+- 82ce38a: aula shares `limits.maxMemoryGigabytes` between its work with fixed sizes, and does not look at the memory that is in use. With less memory, it does less work at the same time. Work that is larger than the limit is an error at once.
+- 340d1ca: A part with the light on it can change its size, turn, or go another way than the other lit parts, and the scene stays small.
+- 5d48370: `aula.json` has all of a video, and `AulaVideo` goes away. The code files of a video are its chapters, its thumbnail and its
+  theme.
+
+  ```json
+  {
+    "id": "first-video",
+    "title": "First video",
+    "music": { "seed": "first-video" },
+    "theme": "first-video/theme.ts",
+    "thumbnail": "first-video/thumbnail.ts",
+    "chapters": ["first-video/double-the-side.ts"]
+  }
+  ```
+
+  - Each path starts at the folder of `aula.json`.
+  - `title` is a text. The narrator speaks it. A word with another reading goes into the lexicon of the theme.
+  - `music` is `false` or `{ "seed": "…" }`. `theme` is optional.
+  - A file that is not there, a chapter that is two times in a video, and a wrong title are errors of `aula.json` with their
+    line.
+  - `resolveVideo` takes one argument, `VideoInputs`. `isAulaVideo`, the type `Lazy` and the error `chapter-static-import` go
+    away.
+  - `videos` of the facts of a project hook have `theme`, `thumbnail` and `chapters` in place of `module`.
+  - A chapter cannot come from a function of a kit: `aula.json` names a file, and the default export of the file is the chapter.
+
+- 541166b: aula-cloud takes the address of a new project before it makes the repository, and the MCP tool `remote` counts a write token only after it accepts the address.
+- fd181f1: aula-cloud: an admin can read the archived projects. The agent of an admin always reads them through MCP: `list` shows them last, with the mark `ARCHIVED`, and `show`, `issues`, `threads` and `warnings` read them. In the web app, an admin turns on **Show archived projects** in the profile menu. Nobody can change an archived project. A database table changed: start the server with no data.
+- 259a89e: aula-cloud refuses the tool `archive` for an issue that a person closed. An agent could archive its own issue after a person closed it with an answer, and the answer then went out of the list of the closed issues.
+- 5fc746e: aula-cloud: one function decides the answer for an archived project, so each action of the web app and each MCP tool gives the same one. An admin who reads the project gets "the project … is archived", also from **Retry**. Each other person gets "there is no project …", and the tool `remote` says that the address is taken. Before, each action had its own answer: 403, 404 or a text.
+- 22a6f54: The article of a video: the loading screen stays until the pictures in the first view of the page are painted. Then the pictures come one after the other, from the top to the bottom, and the ones in the view come first.
+- bd5a581: The program downloads the files of the voices and of the music, checks them and keeps them in the asset cache in native code. It also checks the version of the aula packages and makes the notice of a later version there. Before, JavaScript did this work.
+- fee12b2: aula removes old speech and old times from the asset cache.
+
+  **Before:** each sentence that a command spoke stayed in the asset cache with no end, and its folders only became larger.
+
+  **Now:** the background process, and the server of aula-cloud, clean the folders of the results every 10 minutes. The speech of a sentence goes when no command used it for 90 days, and its times go after 30 days. The speech takes 10 GB at most, and the times take 500 MB at most for each folder. The files that aula downloads stay.
+
+- 125b7ac: The limits of the folders of the asset cache are settings, and the settings file of aula-cloud has no built-in values.
+
+  **Before:** aula-cloud had fixed URLs for aula's CDN and for npm.
+
+  **Now:** on a computer, a person can give other limits in `~/.config/aula/config.jsonc`. Without this file, the numbers of aula count. In aula-cloud, `cache`, `cdnUrl` and `npmRegistryUrl` are required in `aula-cloud.jsonc`: a server does not start without them.
+
+- 12fd3f1: aula-cloud: the git + build server compares git with Postgres each minute, and repairs what is different. When Postgres does not answer after a push, the pages now show the new head and the build starts at most about two minutes after Postgres works again. Before, this needed another push, a Retry or a restart. Each repair writes one line in the log. A closed draft gets no build from this check.
+- 6481790: `plot` and the other functions that draw many points on axes ask the engine for the ends of each axis one time, and not for each point. This includes `plotParametricCurve`, `plotPolarGraph`, `plotImplicitCurve`, `plotLineGraph`, `getArea`, `getRiemannRectangles`, `getGraphLabel` and `getVerticalLinesToGraph`. A curve that `m.alwaysRedraw` draws again builds faster.
+- 7723538: The errors of a build are a list with fields. An error of the check in `build.json`, the record of `aula build-cloud`, has the same fields as a warning: the video, the chapter, the message, the fix and the rule. The two also have the file and its line.
+
+  An error that a chapter throws has the number of the chapter in a field, and its message does not start with "video one, chapter 2:". The terminal shows its file and its line, as before.
+
+  aula-cloud keeps this list with the build. In code mode, the pages of a build, a commit and a draft show each error alone, with a link to its file at that commit. An error of another step, for example `npm ci`, has the step and the end of its output. The log of a build has each error one time. For an agent, `list` gives the first 10 errors, and the new tool `errors` gives all of them with their fields, 50 at a time.
+
+- cbc9d91: `aula build` and `aula install` are native code of the `aula` program: JavaScript runs only the code of the video. The page of the player has a little less code.
+- f3c4b2f: aula-cloud: the log of a build that ended is a file in the bucket, and its rows leave Postgres. A database table changed: start the servers with no data.
+- 401b729: aula-cloud: the log of a build shows the warnings of the check in yellow, how many builds are before this one in the queue, the subject of the commit and the number of its files, and the size of what the server stores. A request for the log that fails changes nothing on the page: the next one asks for the same lines.
+- af68055: aula-cloud: on the page of a failed build, the errors are above the steps. The line numbers of the log are in a column.
+- 6c967c4: aula-cloud keeps each line of a build at the moment that it comes, and the page of the run shows it, also while the build runs. The steps are a list as in GitHub Actions: each has its state and its time, and opens to its numbered lines. The step that runs is open, and the window follows its new lines until the person scrolls up. The step that failed is open at its error. **Raw log** opens the log as plain text. A log has 1 MB or less. The step `wait` is `queue`.
+
+  When a server runs `aula build` or `aula build-cloud`, the command writes its progress on stdout. `aula check` in a terminal also shows its progress for a project with one video, and says which videos it checked.
+
+- 730349e: `aula build` opens the project one time after its check, and makes the narration script of each video one time for all the files of the site.
+- 274fe7e: aula-cloud: the texts, the times, the file lists, the errors and the warnings of a build go to the bucket, each file by the hash of its bytes. Postgres keeps only their hashes. A build with no change adds nothing to the bucket for its videos. The tab History gets the line of each version from the new column `summary` of `versions`. A new version of aula alone does not make each video "changed". The pictures of the lists are at the URL of their video, and `/stills/` goes. The MCP tool `list` gives the number of changed videos, with no number of chapters.
+- d4743ef: aula-cloud: the queue of the builds is in the database, and one task of the server starts the builds from it. Before, the order was in the memory of the server, and a stop of the server ended each build that waited or ran. Now a build that waits keeps its place. When the server is lost, the build that ran ends as "Stopped", and a new run of it starts by itself. No process of a build stays after its end. A build waits with no time limit.
+- 813554d: aula-cloud: the git + build server does not start when its builds can use more memory than it has.
+
+  The server compares `buildsAtOnce` x `maxMemoryGigabytes` with its memory, or that of its container, at its start. When it is more, the server ends with an error that has the numbers and says what to change.
+
+- 205232e: `aula build` and `aula build-cloud` save the chapters of all the videos and voices at the same time. Before, they saved one voice of one video after the other, so a project of short videos did not use all the cores. When a chapter cannot be drawn, the command shows the errors of the first such chapter in the order of the project.
+- 4167359: The error of a callback (an updater, a rate function, a path function) is thrown by the call that the chapter made, and always has a line. A chapter that catches it gets that error, and a later error is reported as itself. A function that returns a wrong value to the engine is an error with that value, and the code `js-callback-threw` does not exist.
+
+  A full call stack gives the same output wherever the stack becomes full. When an error stops the check of a video, `aula check` prints the count line and the `next:` line, as for each other error, also for a project with one video.
+
+- a46b35d: aula-cloud: the page server sends each question about git directly to the git server, with no function between them. A file in git and a commit of a draft have one type each. No page changes.
+- 0337744: The player draws the caption one time for each word, and not for each picture of the video. With captions, a video that fills a 4K screen plays much more smoothly. The caption looks the same.
+- 63bc8c4: aula-cloud: the card of a chat speaks MCP Apps with the official package `@modelcontextprotocol/ext-apps`.
+- 7cfea90: aula-cloud: the card of a video in a chat shows the player when it opens: the thumbnail and one large play button. One click plays the video. The card has no Play button of its own. In a small player, the control bar no longer covers a part of the large play button.
+- 850a809: aula-cloud: the token in the URL of a card in a chat has no time limit. A video in a card continues to play after one hour, and stops when the MCP client is signed out or the person loses the access.
+- 32416d4: `aula check`, `timeline`, `preview`, `export` and `build` do the work on the chapters of the videos at the same time, on all the cores. Each chapter runs in one of several V8 isolates. An error that stops the engine in one video does not hide the findings of the other videos. `m.randomColor()` starts again for each chapter, so a chapter gets the same colours with and without the other chapters.
+- 0186fb7: The program does the work on the chapters of `aula check`, `timeline`, `preview`, `export` and `build` in Rust: the order of the steps, the narration script, the predicted times and the drawing of each chapter. JavaScript only runs the code of a chapter, one step at a time. A chapter loads in the isolate that needs it, and not in each one, so what its code writes with `console` when it loads is there fewer times.
+- 61de3f1: A step of `alwaysRedraw` or of an updater takes less time. To read a method of an object, JavaScript no longer goes through a `Proxy`. An updater that moves the ends of a line calls the engine two times, not seven. The pictures are the same.
+- d05e797: `aula check` and `aula timeline` are native code of the `aula` program: JavaScript runs only the code of the videos. The commands print the same text and the same JSON.
+- 8b1cf27: The model of `aula check` and `aula timeline` moves from the WebAssembly engine to the native code of the `aula` program. The commands print the same text and the same JSON.
+- 0944d6b: The program reads the kind and the length of a clip from the file, one time in a run. Before, each run of a chapter gave all bytes of its clips to JavaScript and to the WebAssembly engine. `aula build` of a project with 325 MB of clips needs 0.7 GB of memory, and needed 2.1 GB.
+- 7721955: `aula export` reads a clip only as an MP4, WebM, WAV or MP3 file, and only from a file. A clip whose content is of another format gives an error with the name of the clip. Before, `ffmpeg` read each format that it knows.
+- 6f6d73a: **Before:** when the browser speaks, the music went down too late for a clip in a chapter, or not at all. **Now:** it goes down while the clip plays, as in the exported video.
+- 0a857ec: aula-cloud: a draft that is closed, pushed and closed again in one second closes. Before, the second close was refused with "the draft could not be closed: close it again".
+- 31a54d5: aula-cloud: the database is Postgres 18 in place of a SQLite file. The setting `databaseUrl` has its URL with no password, in place of `databaseFileName`, and the environment variable `DATABASE_PASSWORD` has the password. An install runs one more container, and starts with no data. A backup is now two parts: a `pg_dump`, and the volume `data` with the git repositories.
+- c2e9b14: aula-cloud: the files that the viewers load go to an S3 bucket, each one by the hash of its bytes, in place of a tar for each site in the volume `builds`. The new setting `s3` has the endpoint, the region and the bucket, and the environment variables `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` have the access key. Make a backup of the bucket.
+- e2d4391: aula-cloud: the server gives the files, the commits and the changes of the code as typed data of each page. The route `/api/artifacts/` is gone. The Code page and the code diffs look the same.
+- 1b5c06e: The `aula` program reads its command line in Rust. `aula --help`, `aula <command> --help` and an argument error start no JavaScript, so they answer at once.
+- f604506: aula-cloud: in the lists of issues and of comments, the text is first. The person and the day are below it, small and gray. The issues of a video have a heading for each chapter. **Close** and **Ask agent** are small icon buttons. Only code mode shows the id of an issue, and the commit that closed a comment on a draft.
+- 712ad1f: aula-cloud, code mode: the page of a commit has one head, with the state of its newest run, its parent, its branch and **Browse files**. A commit that is not the newest one of its draft has a link to the newest one. The list of the commits of a draft shows their number, and each row has the word of the state of its build.
+- c6ae756: The `aula` program for Linux has its JavaScript as bytecode of V8. A command does not compile it at each start. The program for macOS still compiles it.
+- e012bb4: `m.Create` shows a picture file (`m.Image`). Before, the picture did not show during the animation, nor after it until something else changed on the screen.
+- 84b7dfb: The voices `aula/dora-pt` and `aula/dora-es` have new models (aula-voice v0.0.4-pt-br and v0.0.5-es-419). Two small networks now make their pitch and their rhythm, as for `aula/george`: each starts from noise and gives one way to say the text, where the old models gave the average of the ways. The noise is a function of the text, so the same text always gives the same audio. The word times change, and both speak about 2% slower. aula downloads the new weight file of each voice that you use (26.0 MB) one time, and makes the stored speech of the two voices again.
+- 0a9e76d: aula-cloud: the MCP tool `download` gives a link that downloads the MP4 file, `<app>/<org>/download/<token>`. The agent gives it to the person in the chat, and the person does not sign in. The link works for 15 minutes. For a new link, the agent calls `download` again.
+- 001015b: The page of a draft of aula-cloud has the tab **Comments** in place of the tab **Threads**, and the page of a video of the draft has the same list. A button shows the closed comments. The web app does not use the word "thread" any more.
+
+  The page of a published video has a button for its closed issues, "Show 12 closed". Each closed issue shows its answer: the text of the person who closed it, or the version that fixed it.
+
+- 32e0a5e: aula-cloud: while a build runs, the server makes and sends the code changes of a page only when their commits change.
+- eff212a: aula-cloud: the number of open drafts of a project, on the home page, is a `Link` of Kumo in place of a `LinkButton`. It is blue, as the other links.
+- 997979a: `aula build` draws each chapter one time for its check, and does not draw it again to find formulas. A video with many moving objects and no formula builds faster. An error in a thumbnail now stops a plain `aula build`, with its file and line. `drewFormula` and `VideoPart` are not in `@beff/aula` now.
+- f791849: `aula export` is native code of the `aula` program: JavaScript runs only the code of the video. It writes the same MP4 file and prints the same text.
+- 01ffb3a: **Before:** `aula build` copied the clips of a video into `<video>/media/`. The option `--thumbnails` wrote a PNG file of each video into another folder.
+
+  **Now:** the clips are in `aula-mix/` with the other files of the videos, as `<hash>.<extension>`. A clip that two videos play is one file. The PNG file of each video is there too, and `--thumbnails` is gone.
+
+  For aula-cloud: a database table changed. Start the servers with no data.
+
+- d1f154d: `aula export` and `aula build` end sooner after an error, and the same error comes first in each run.
+
+  **Before:** when a sentence or a chapter failed, the command first did much of the other work, and with two errors the one that you saw could change from run to run.
+
+  **Now:** no work after the error starts, and you see the first error in the order of the video. The requests to a speech server that run at that moment still end, and their sentences are kept.
+
+- 353d9f4: The voice `aula/george` has a new model (aula-voice v0.0.16-george), and he sounds clearer.
+
+  - **His sound:** the part that makes the sound learned from the public critics of Vocos and BigVGAN v2, and it follows the loudness of the highs of the voiced sounds, from 5 to 12 kHz. So his vowels have less buzz.
+  - **His pitch and his rhythm:** two small networks make them. Each starts from noise and gives one way to say the text, where the old model gave the average of the ways. The noise is a function of the text, so the same text always gives the same audio.
+  - **The hyphen:** the English G2P writes the hyphen between two words, and he reads it. Before, "word-for-word" and "word for word" had the same sounds.
+
+  The word times change, and he speaks about 3% slower. aula needs 1.8 times as long to make his speech. aula downloads the two new files (the G2P, 3.2 MB, and the voice, 11.8 MB) one time, and makes the stored speech of this voice again. Portuguese and Spanish do not change.
+
+- a5af830: aula-cloud: Postgres has one row for each draft and one for each published version. The lists of the projects, the drafts and the builds, and the pages of the public videos, read these rows and no git repository. Git stays the original: when the server starts, it writes the rows again from the repositories. A database table changed: start the server with no data.
+- 784da00: aula-cloud: git checks the token before it looks at the project. With no valid token, each address gets the same answer: call the tool `remote` for a new token. Before, a person with no token learned from the answer that an address had no project, or that its project was archived. Now only a person who can read an archived project gets "the repository … is archived".
+- a41d901: The voice engine runs the network of the durations only when a call gives no durations. The live player gives them for each sentence, so it speaks a sentence in less time, with the same sound.
+- e60bb34: aula-cloud: on `SIGTERM`, the server ends its running builds itself, and puts the next run of each one at the top of the queue. The next server starts them at once. Before, the builds broke in the middle.
+- 6303b82: `m.Image` works in the function of `AulaThumbnail`, as in a chapter. Before, it stopped with "called outside a chapter".
+- 2f0f108: `aula install` does each step when it comes to it, in one file. Before, one part made a list of the steps and a second part did them. When the path of the skills is a file and not a folder, the error now says so.
+- 822ad7d: In the sandbox (`--isolation sandbox`), a command starts only the V8 isolates that its memory limit can hold, also on a computer with many cores. A command starts at most one isolate for each chapter: the steps of one chapter follow each other.
+- 5ba6d39: `aula check` of one chapter uses about 70 ms less processor time, and `aula draw` about 50 ms less: V8 reads the JavaScript of `aula` in the memory of the program, and does not copy it for each chapter.
+- 16881b6: The theme of a kit is in the `theme.ts` of the project, one time for all the videos. A video imports no theme. It gives only what it changes, in a theme file of its own.
+
+  ```ts
+  // theme.ts
+  import { m } from "@beff/aula";
+  import { method } from "@beff/aula-method";
+  import { theme } from "./shared/my-kit/index.ts";
+
+  export default m.mergeTheme(method, theme);
+  ```
+
+  The notice of a theme (`theme.picture.notice`) is a string or `false`: the form `{ text: "Draft" }` is an error.
+
+- 4045dd2: aula-cloud: the links, boxes, disclosures, icons and gray texts of the pages are the parts of Kumo. A box has a lighter edge. The caret of a list that opens is after its text. The link and the player code of **Share**, and the address and the command to connect an agent, are fields of one line with a copy icon.
+- 3c5ec0c: aula-cloud: the banner of a build that waits or runs shows the spinner of Kumo, which turns. Before, it showed a ring that did not move, and the build looked stuck. The "!" icon of the other build banners is now the icon of Kumo too.
+- c4f2177: aula-cloud: the buttons of the top bar and the choices of the profile menu are the parts of Kumo. **Code mode** and **Show archived projects** have a check mark in place of a switch, and the buttons are 36 px high.
+- 2152f0c: The mixer of the music has a new layer, `Light`: while the camera has a light on a part of the picture, the music is 6 dB lower. It goes down in 4 seconds and comes back in 4 seconds. The narration does not change, and a chapter with no light has the same music as before.
+- 8f68e25: The `aula` program for Linux on x64 is about 1% smaller.
+- 4271f82: aula-cloud: the description of the tool `list` says what the queue does. A build that has not ended is "in the queue", with no time limit, or "starting" before its first step. A stopped build shows why it stopped, and an agent does not retry it when its error says that the next build starts by itself. Before, the description named a step "not started" and a stop after 60 minutes in the queue, which the server does not have.
+- 0081648: **Before:** each page with a list of videos drew the thumbnails in the browser. The page had to load the engine first.
+
+  **Now:** `aula build` saves the thumbnail of each video as a PNG file, and the lists show this file. The browser loads only the pictures near the view.
+
+- 63a9b9f: aula-cloud: a page of the builds or of the activity starts after the last row of the page before it.
+
+  **Before:** a page started at a number of rows from the start of the list. A new build moved each row, so the next page showed a row of the page before it again.
+
+  **Now:** a new row moves nothing, and these two lists show no total. The queue has an index, so its cost does not grow with the old builds.
+
+  The tables changed: write new names in `databaseUrl` and `repositoriesFolderName`.
+
+- c2499d6: aula-cloud: the address of a project has only lowercase letters, digits, `-` and `_`. New project, the tab Settings and the MCP tool `remote` use the same rule. For `Finance`, the error gives the correct address, `finance`. The name of a project keeps its capitals.
+- 5c273a7: `aula` loads MathJax at the first formula. Before, it loaded MathJax for each chapter and each `aula draw`, also when they had no formula.
+- 8250a6e: `aula build` no longer writes `<video>/aula-bundle-<hash>.json` for each video.
+- 7f75dca: `aula export --resolution 2160` stops at once when aula can use less than 7 GB of memory. A computer that is sold with 8 GB has enough.
+
+  **Before:** a 4K export with little memory started, and made one or two chapters at a time. It could take hours.
+
+  **Now:** it is the error `not-enough-memory`, before any other work. The error says where the limit is set. With `--ignore-memory`, the export goes on. The built-in limit is 4 GB, so a 4K export needs a larger `limits.maxMemoryGigabytes` or this option.
+
+- 011e1a8: The most memory of a process of aula is the setting `limits.maxMemoryGigabytes`.
+
+  **Before:** each build of aula-cloud could use 4 GB, a fixed number. The commands had no such limit.
+
+  **Now:** `limits.maxMemoryGigabytes` counts for all of them.
+
+  - On a computer, it is in `~/.config/aula/config.jsonc`. Without it, the value is 4, for each command. With less memory, aula does less work at the same time. Only `--isolation sandbox` ends a command that uses more.
+  - In aula-cloud, it is required in `aula-cloud.jsonc`. It is the most memory of one build and of one export.
+
+- f169405: The speech, the mix of the sound and the saved files of `aula build` are native code of the `aula` program: JavaScript runs only the code of the video. A project with music makes its final sounds in about a third of the time. A request to the speech server that fails says which sentence it was for.
+- 2c8671e: The mixer of the sound has two channels, the music and the narration, and each rule that changes the music is one named layer. The sound of a video does not change.
+- a0b0cd7: `m.MoveAlongPath` runs in the engine, and the saved scene has its motion as a formula: the path, and the speed on it. Before, the scene had one position for each 1/60 second. The option `reverseRateFunction` of `m.MoveAlongPath` now works; before, it did nothing.
+- 6b2daf3: aula-cloud: a person can move a build that waits to the top of the queue. Each run of the queue has one menu with **Move to top** and **Stop**. The page of a run that waits has **Move to top** too. The database tables changed: start the server with no data.
+- 7721955: **Before:** aula-cloud made no file of a video. An agent exported the video on a computer and gave the file to the person.
+
+  **Now:** aula-cloud makes the MP4 file. An agent asks for it with the MCP tool `export`, gets the link with the tool `download`, and a person downloads it for 7 days on the new tab **Downloads** of the project.
+
+  - The options are the voice, the height (720 or 1080), the frames a second (30 or 60) and the captions. aula-cloud does not export 4K.
+  - The run of a download waits in the queue with those of the builds, and takes one place of `limits.buildsAtOnce`.
+  - **Activity** has each request and each download on that tab.
+  - The image of the git + build server has `ffmpeg`, a separate program with the license GPL 3.
+  - To delete the old files, give the bucket the lifecycle rule for `downloads/` of the page "Install aula-cloud with Docker".
+
+  A database table changed: start the server with no data.
+
+- 95bdb94: The WebAssembly engine has no music mixer any more. The program and the player make the music with their own Rust code, and the sound of a video does not change.
+- c206c3f: The code of a video no longer gets `setTimeout`, `clearTimeout`, `queueMicrotask`, `TextEncoder`, `TextDecoder` and `URL`, which only aula uses, or the names of JavaScript that are newer than ES2024, such as `Iterator` and `Temporal`. It has the names of the language (ES2024) and `console`.
+- a19d0fc: The `aula` program makes the narration of each chapter itself, and gives it to the code that draws the chapter.
+- 1331575: The highlighter of `m.Code` moves from the WebAssembly engine to the `aula` program, as native code. It uses Oniguruma, the regex engine of bat: an `aula draw` of one panel of TypeScript takes 0.65 s of processor time, and not 1.8 s. The program compiles the grammar of a language one time, and all the chapters of a command use it. Before, each isolate compiled it again. The colours are the same, and the engine file is 1 MB smaller.
+- 1f4b938: aula-cloud keeps the sound of each sentence that its speech server speaks, for all its builds and narration URLs, so an install pays for a sentence one time. The page of a commit says how many new sentences and characters the speech server spoke for it. Only the git + build server now asks the speech server: `speechServerUrl` is a setting of that server only.
+- df67847: The `aula` program has no more code that copies Node.
+
+  - An error of a file has the text of the system: `cannot read /a: No such file or directory (os error 2)`.
+  - An error of the package manager in `aula install` gives its exit status or its signal.
+  - A time that is exactly between two decimals can round down: 2.25 s is `2.2 s`.
+  - The code of a video has no `performance`, no `crypto` and no UTF-16 in `TextDecoder`. A `URL` has only its `href`.
+
+- 3bfd0c2: - `plotImplicitCurve` and `m.ImplicitFunction` use one algorithm, and draw a curve as Manim does: lines that cross meet in one point, and a straight line has no waves. Before, there was a gap at each crossing.
+  - A number that is `NaN` is an error that names the argument in `BarChart`, `roundCorners`, `plotImplicitCurve`, `ImplicitFunction`, `SpiralIn`, `StreamLines`, `choose`, `findIntersection`, the grid lines of a `Rectangle` and the colours of a vector field.
+  - `findIntersection` refuses lists of different lengths. Before, it used a point at 0 for a missing item.
+  - `aula check` reads an SVG file with an XML reader. A file that is not correct XML gets the error `asset-file` with the reason.
+- 51f1911: aula-cloud: the servers no longer have code in the form of their old platforms (Cloudflare Workers, Node and JavaScript).
+
+  **Before:** the servers repeated the logo and the contacts of a client that registers, and gave fewer scopes to a client that asked for fewer. The id of a site was in base32, and a publish of a first version sent the text `none`.
+
+  **Now:** a client that registers gives its name, its redirect URIs and how it proves who it is. A token always has the scope that the person allowed. The id of a site is a SHA-256 in hexadecimal.
+
+  An install that has data needs new names in `databaseUrl` and `repositoriesFolderName`, because the result of a build now has whole milliseconds.
+
+- 3d0d556: aula-cloud: Retry works only when the newest run of a build failed, was stopped or was refused.
+
+  **Before:** a person or an agent could also retry a build that passed.
+
+  **Now:** the web app shows Retry only when it works, and the MCP tool `retry` refuses a build that passed.
+
+- 0779143: A video has no storyboard header. `aula timeline` starts with the title and then the chapters, and the JSON of `aula timeline --json` has no field `storyboard`.
+
+  In the method, the step "Plan" writes the chapter files with their `metaphor`, and the list of the objects as comments of `asset-examples.ts`.
+
+- dfe095d: aula-cloud: the page of a draft no longer gets the videos of the draft two times. The server made a second list for each visit, and no page showed it. The rows of the builds, the page of a playlist and the page of the changes of one video lose the values that no page reads.
+- f2acb93: The tooltip of the seek bar says "Not ready yet" for a part of the video that is not ready. It said "Not made yet", also when the part was made and only not loaded. The card in the chat uses the light or dark theme of the chat also for the colours that the chat does not give.
+- 09056f8: An error message shows a very small or a very large number as JavaScript prints it: `1e-7`, not `0.0000001`.
+- b7b12f1: aula-cloud: one function makes the error of a build from a problem that the engine reports, and one function makes a page of a list from another page. The errors and the lists stay the same.
+- d90a4de: `aula export` on a terminal shows how many frames it drew, for example `drew 7200/18000 frames`, as aula-cloud does. `aula export --narrator` with a wrong voice gives the error `voice-unknown` or `voice-language`, the same as `aula check`. An error of the speech server comes after the report of the check, the same as in `aula build --prebuilt`.
+- d4bcf13: aula-cloud makes equal MP4 files one time. It keeps a hash of all that decides the file: the scenes, the sounds and the clips of the video, the voice, the height, the frames a second and the captions. When the same file is there, or waits, or is in work, the MCP tool `export` gives that download. A new commit that does not change the video also gets the file that is there.
+
+  A database table changed: start the server with no data.
+
+- 5165f80: aula uses one file for each clip and each package:
+
+  - Two folders for one package, for example two versions, are an error (`module-error`). Before, a clip of the second one played the file of the first one.
+  - When the files of two clips change places, aula-cloud shows the chapter as changed.
+  - A kit that is a link to a folder of the project is one module, also when a file imports it by its path. Before, it loaded two times.
+  - `aula check` shows the type errors of a file that has an import without `with { type: "json" }` in a file next to it, and those of a file that only `import("./file.ts").Name` names.
+
+- e5dcd97: aula-cloud: the state of a build, a commit and a branch have one form on each page. The state has an icon and one word (Queued, Running, Passed, Failed, Stopped, Refused, No build) and opens the run. A hash opens its commit, and a branch opens its draft. The button **Error** is gone. Each page has a title in the tab of the browser.
+- 87130d4: aula-cloud: one function writes the rows of a draft or of a version from git. A publish that lost its rows gets them at the next publish of the project, and the start of the server reads git one time for each project.
+- 6e1bd7c: aula finds and reads all the files of a project in one place, for the code, the types, the pictures and the hashes. A file is its real path: two imports of one file, also through a link, give one module.
+
+  - **Breaking change:** `import()` in the code of a video or a package is the error `import-dynamic`. Write an `import` statement. `import("./file.ts").Name` in a type is correct.
+  - A symbolic link that leaves the folder of `aula.json` is the error `import-outside` on a computer too, as in aula-cloud.
+  - `aula check <chapter>` finds the type errors of the themes, the chapter and what they import.
+
+- 6b7adbd: The player blends all the SVG pictures of a frame on one hidden canvas that keeps its size, so a video with SVG pictures needs less time on the graphics card. The pictures look the same.
+- 55c94ee: aula-cloud: the tab **Commits** of the page **Code** is a link to the page of the commits of the branch, and a commit opens on its own page. The tab does not show for a commit that is not a branch. The page of the commits shows 10 commits, with **Next** and **Previous**, as the other long lists do.
+- 4d7af6b: Two commands at the same time make the speech and the times of a sentence one time.
+
+  **Before:** two builds at the same time that needed the same new sentence made it two times. A speech server that you pay took the money two times.
+
+  **Now:** the first command takes a lock for the sentence, and the other one waits and reads its file. When the first one is killed, the system frees the lock, and the other one makes the sentence. The folder of the asset cache needs a file system with locks.
+
+- d366c1e: `aula check` finds the files of a project in one way, for the code, for the types and for the rules of the theme.
+
+  - With `--video`, the rules of the theme read each module that the video loads. Before, they did not read the module of another video that it imports.
+
+- 7f08078: Each type of `@beff/aula` has one name. The names of `m` do not change.
+
+  **Before:** some types had a second name in the package, for example `RawMobject` for the engine's `Mobject`.
+
+  **Now:** a type has the same name in the engine and in the package:
+
+  - `RawMobject`, `RawAnimation`, `RawTracker` and `RawChapter` are `MobjectHandle`, `AnimationHandle`, `TrackerHandle` and `ChapterHandle`.
+  - `ScriptChapterText` and `ScriptParagraphText` are `SpokenChapter` and `SpokenParagraph`. `ScriptSayPart` is `SayPart`.
+  - `Video` and `Playlist` of the site list are `SiteListVideo` and `SiteListPlaylist`.
+  - `ArrangeInGridOptions`, `ShapeStyle` and `AngleShapeOptions` are `GridOptions`, `StyleOptions` and `AngleOptions`, their names in `m`.
+  - The settings that the engine takes for these three are `GridSettings`, `ShapeStyle` and `AngleSettings`.
+
+- eeb9a11: Each type of the player has one name in its source: no import gives it another one. The player works and looks as before.
+- e8dcec9: aula-cloud: nobody can publish a closed draft: a push opens it again. When a draft cannot be published, the button **Publish** of its page is disabled and the page says why.
+- b843c62: The CLI and aula-cloud read `aula.json` with one function. The error `bad-aula-json` gives the name of the field, its line and column, and all the fields that the file can have. The error of an unknown field has no exact line.
+
+  A build on an aula-cloud server loads the voices and the music from the address of that server, and not from the `cloud` of the commit. An old commit builds after a change of the host name of the server.
+
+  The build of a project with no `package-lock.json` says to run `npm install` and commit the file.
+
+- 62d1bef: aula-cloud: the video page of a published or closed draft has no comment button, because nobody can write on such a draft.
+- 4fee20b: aula-cloud: the server takes a lock on its folder `data` when it starts. A second server on the same folder does not start, and its error says to stop the other server first.
+- 879d965: aula-cloud: the card of a commit with no build shows an error, and does not say "Loading…" with no end. The page of a video says if the build of the commit did not end, did not pass, or is not there. Each comment, close of a comment and message has 10,000 characters or less.
+- 18ebc8d: The code of a video has the time zone UTC and the language `en-US` on each computer: `new Date().getHours()` and `toLocaleString()` give the same text for each person. Before, they had those of the computer.
+- 29df9e6: aula-cloud: the page of a video has one top bar. The project, the playlist with the place of the video, and **Next** are in the top bar, and the second bar is gone. On a phone, the state of a draft and **Review** are in the same line. The player gets the space.
+- b4af7a7: `aula check`, `aula timeline` and `aula preview` have one Rust type for each thing that they read, and plan their targets one time. They print the same.
+- 94a7919: aula-cloud: each page with a list of videos gets them in one form.
+- 34d8033: `m.Transform` between an open shape (a line, an arc) and a closed one (a circle, a polygon) is smooth at every rate of the screen. The saved scene keeps the two shapes and the speed of the move, and not the shape on each frame.
+- 40f3921: The page of a prebuilt video loads 28 kB less: its Opus decoder is built for size.
+- b13b3dc: aula-cloud: organizations own the projects. Each URL of a project starts with the address of its organization.
+
+  **Before:** `https://videos.example.com/projects/finance`, `/v/<key>` and `/git/finance.git`. Everyone who signed in to the install saw each project.
+
+  **Now:** `https://videos.example.com/acme/projects/finance`, `/acme/v/<link id>` and `/acme/git/finance.git`. A person sees only the private projects of the organizations of which they are a member. The URL of the MCP server is the same, `/mcp`, and each tool takes the address with the organization: `acme/finance`.
+
+  - The page `/` shows **Your organizations**. An admin can rename an organization, and each old address continues to work.
+  - Three new settings: `seedOrg` (an organization that the server makes, with its admin), `autoJoinOrg` (the organization that each person joins) and `canCreateOrgs` (whether people can make organizations). `seedOrg.adminEmail` takes the place of the environment variable `FORCED_ADMIN_EMAIL`.
+  - An admin is an admin of one organization.
+  - This release needs a start with no data.
+
+- 2bdfae0: The program writes the output that waited for the type check as soon as the types pass, also while the code of a video is busy. Before, a line of `console.log` came only at the end of a long synchronous part of the code, so the log of a build in aula-cloud came late. When a file of the cache cannot be written, the run now fails with that error, also when the code waits for something at that time.
+- 900f39b: aula-cloud: the tab **Runs** takes the place of the tab **Builds**, and shows with code mode on and off. It lists the runs of builds and of downloads: the queue at its top, then the runs that ended. Each run has one page with its state, its steps, its log, its errors, **Stop**, **Move to top** and **Retry**. Retry starts a new run and opens its page. The page of a commit has its build with its runs, and the tab **Downloads** names the newest run of each file that is not ready. The new paths are `/<org>/runs` and `/<org>/projects/<address>/runs/<run>`.
+- ba8e69c: aula-cloud: the pages and the tools read the published versions only from Postgres, and the call `/versions` to the git + build server is gone. They ask git only for what git alone has: the commits, the files, the commits of one version and the base of a draft. The tab **History** works when the git + build server does not answer, and a page shows the email that the publisher has now.
+- 7d2027a: A picture file (`m.Image`) that fades, moves, turns or changes its size is smooth at every rate of the screen. The saved scene keeps the start, the end and the speed of the move, as for a shape, and not the picture's place on each frame. A sheared picture now shows its shear.
+- bf6d5eb: The player draws a picture that is larger than 2,300,000 pixels in strips. Chrome then draws a video that fills a 4K screen about three times faster.
+- 7c14685: The player picks each picture for the time when it is on the screen, and not for the time when it asks for it. Before, the picture came about two refreshes of the screen (33 ms at 60 Hz) after its sound, so a move that starts 0.1 s before its word started too near to it. The player measures the delay while it plays: the refresh interval of the screen, and the refreshes that a paint takes.
+- 1c855df: aula-cloud: the hourly limits of the MCP tools count in the call of the tool: over a limit, the agent gets an error of the tool with the time to try again, not HTTP 429.
+- d8bee97: The painter of the player makes no new object for each picture while a video plays: it keeps its records and uses them again, and it draws a shape that changes on the canvas itself, with no `Path2D`. So the browser has less memory to clean while the video plays.
+- 5387b3f: The pages of the player around the video use the parts of Kumo in place of our copies: `LayerCard` for the boxes, `Banner` for the notice of a video, `Loader` for a chapter that loads, `Button` for the arrows of a playlist, and the icons of `@phosphor-icons/react`. The boxes have a lighter edge and a small shadow, and the notice is a grey bar in the side column and in the article.
+- 62c234f: The player reports work only when the browser has a sentence to speak. Before, a page whose browser speaks changed its state to "working" and back one time in each second of play, also when all the sound was ready.
+- acc2d2c: The player writes each text of its settings menu, each name of an event of its controls and the type of a piece of sound in one place. The page looks and works as before.
+- 72b8a1e: The player uses the types that the build and the site already have, in place of copies of them. The data of a page names the weight file of its voice as the site list does: with `path`, `url` and `key`, in place of `url`, `host` and `name`.
+- 172fd5e: A series of videos is now a playlist in each name of the API, a paragraph of narration has the name `paragraph` in the data, and Brazilian Portuguese has the one tag `pt-BR`.
+
+  Change these names in your code:
+
+  | Before                                                  | Now                             |
+  | ------------------------------------------------------- | ------------------------------- |
+  | The hook `series(videos, report)` of a rule of your own | `playlist(videos, report)`      |
+  | `seriesFindings`                                        | `playlistFindings`              |
+  | `languages: { "pt-br": { … } }` of a rule of your own   | `languages: { "pt-BR": { … } }` |
+  | `"pt-br"` in each other `NarrationLanguage`             | `"pt-BR"`, as in `aula.json`    |
+
+  The next build makes the speech of Portuguese videos again, one time, because the name of the stored speech has the language.
+
+  In aula-cloud, `?chapterNumber=3&sentence=2` of the player is `?chapterNumber=3&paragraph=2`. Reset the install.
+
+- 3a410c4: The page of a prebuilt player loads with a skeleton in place of the loading card: the empty box of the video, with grey shapes for the title and the list. A spinner appears after 500 ms. The picture then takes the place of the skeleton, and nothing moves. It is the same in a site of `aula build --prebuilt`, on aula-cloud, in the card of a chat and in an embed. A page whose browser speaks keeps its card. Each page now paints before its stylesheet loads.
+- 6339c41: `aula preview` is native code of the `aula` program: JavaScript runs only the code of the video. It writes the same pictures and prints the same text.
+- 0d9fda1: The `aula` program for Linux uses the memory allocator `mimalloc`, and not the one of musl. Each command uses less processor time: `aula check` of a video about 17% less. Its peak memory is about 20% higher.
+- 250b879: aula-cloud: a build waits, for 5 seconds at most, when the system says that the `aula` program is still open for writing, and then starts it. Before, the first build of a version could fail with "Text file busy" when another build ran at the same time.
+- 9237d1f: aula-cloud: the page of a project has the tab **Settings**, at `/projects/<address>/settings`, with the name, the address, the visibility and the archive of the project. The "…" menu of a project, with its dialogs Rename and Settings, is gone.
+- b6a61d2: `aula` sends its requests through the proxy of `HTTP_PROXY` and `HTTPS_PROXY`, and directly to the hosts of `NO_PROXY`. No other variable is necessary.
+- 7f77d8d: aula-cloud: the page of a draft reads `notPublishable` again after a person writes, closes or opens a comment on the draft. So **Publish** is disabled as soon as a comment is open, and enabled again as soon as the last one is closed. Before, it changed only when the page loaded again.
+- d9136b6: aula-cloud: a push with a file that is larger than the setting `limits.maxFileMegabytes` is refused. The message has the path of the file and the limit. A file that a later commit of the same push deletes counts too.
+- 7afd45b: aula-cloud: a push gives its draft the time of the push and the person of its token, and no longer the date and the email of the commit. So a draft whose commit was amended is at the top of the tab **Drafts**. The tool `fixes` refuses a closed draft, and a draft that is published while the tool waits.
+- 18e4fe9: aula-cloud: the server sends lines to git after a push, so the output of `git push` gives the numbers of the build and of the run that started, the next step of the agent (call `run`), and the link of the draft page for the person. Before, the output had only the lines of git, and the agent had to call `list` to find the build and the page. The instructions of the MCP server and the tool `remote` say it too. A refused push has the same message as before. A warning of a build does not stop a review or a publish, so the texts for the agent give it as advice: read the warnings, and correct those that are right.
+- 2a0eb9c: The error of a move that makes the recording of a chapter larger than 1 GiB says how many shapes code changes in the move, and how many outlines the move keeps.
+- 08428fd: `@beff/aula` no longer exports the list of the voices and of the music of aula: `catalogVoice`, `catalogLanguage`, and the types `NarrationCatalog`, `LanguageInfo`, `LanguageFiles`, `Voice`, `Gender`, `MusicTrack`, `MusicInstrument`, `BedMix` and `BedDucks`. A video could not get the list that these functions read.
+
+  A command that needs a voice which the speech server does not have gives one error.
+
+  **Before:** `aula export` gave `wrong-argument`, and `aula build --prebuilt` gave `voice-not-on-cloud`, which said that aula-cloud does not make the voice.
+
+  **Now:** each of them, and `aula build-cloud`, gives `voice-not-on-server`. It names the video and the voice, and gives the list of the voices.
+
+  When a file of a voice does not download, the error always says to check the network.
+
+- 7f4e837: `@beff/aula` has no `chapterClips` any more: only aula itself used it. The engine has no functions that nothing calls, so it is a little smaller.
+- 5239616: - An error of a download, and of the speech server, has the URL and the full cause: `error sending request for url (…): client error (Connect): tcp connect error: Connection refused`. It was only a code such as `ECONNREFUSED`.
+  - `NO_PROXY` takes a network, such as `10.0.0.0/8`, and has a comma between its hosts. A port in it has no effect, and `*` is each host with a name.
+  - A proxy can have no `http://` before it: `HTTP_PROXY=proxy:8080`.
+- 77f0005: aula-cloud: **Retry** answers as soon as the new build starts. The page of the build, of its commit and of its version shows that the build runs, and then its end, with no reload. Before, the button waited until the build ended, and a proxy could stop the request with an error.
+- 75b9a00: `m.Rotating` runs in the engine, and the saved scene has its motion as a formula: the center, the angle and the speed. Before, the scene had the whole shape one time for each 1/60 second. `m.Rotate` now obeys the options `remover` and `suspendMobjectUpdating`.
+- 8b1c19c: The rules of a project get the path of each video and chapter from the folder of `aula.json`, also when aula starts in a folder that is not above the project. Before, `aula check` and `aula build` with `--project` then gave wrong `project-layout` errors.
+- 85a6e0b: - The still of an `embed` in `aula preview` uses the same decoder and the same scaling as a picture in a scene. A picture that is larger than the frame gets smaller with a filter that keeps thin lines.
+  - `aula check --json` and `aula timeline --json`: the `place` of a note is an object with `file`, `line` and `col`, like the `location` of a finding.
+  - A WAV, video or picture file that is cut in its header gives an error that says so.
+- dc8dcae: `aula check` of one chapter uses about 30 ms less processor time: the safe area of the frame is a constant. Before, each chapter computed it again. The safe area does not change.
+- cb034e3: The final sounds of `aula build --prebuilt` and `aula build-cloud` have the same bytes on each computer. Before, the Opus encoder used the vector instructions of the CPU, and two kinds of CPU gave different bytes for the same video.
+- ba1425c: With `--isolation sandbox`, the code in the sandbox reads the asset cache. Only aula itself writes it. The asset cache and the current folder must be separate folders.
+- fcf1fd9: `aula build` and `aula build-cloud` name each saved picture from its bytes in native code. aula-cloud takes the files of a build as they are.
+- 2f2cbf2: The loader of a saved sound tells the player its first 10 pieces (2.4 seconds), not its first 20. The player starts at 2 seconds.
+- 1576c94: The player: a scene stays in the paint worker. The page gets the number of the scene of each chapter and names it when it shows the chapter. Before, each scene went to the page and back. The worker now also answers with the painted pictures of an article and with a painted thumbnail.
+- f103d92: aula-cloud: serde reads the requests of the web app. A request with a wrong value still gets 400, with the text of serde, which names the first error and not each one.
+- 77daa82: `aula build --help` and `METHOD.md` now show a site on the computer with `npx -y serve --listen 8000 <folder>`, not with Python's server. Python's server does not answer range requests, so the page of an `aula build --prebuilt` site stopped with an error there. The new command works for each site of `aula build`.
+- 087f3b9: aula-cloud: the web app follows a link of the server as it is. It does not read the text into a typed link first.
+- 2cd06eb: aula-cloud: the name of each setting says what its value is: a URL ends with `Url`, a folder with `Folder` and a name with `Name`. A server does not start with an old name.
+
+  | Old name                           | New name                              |
+  | ---------------------------------- | ------------------------------------- |
+  | `app`                              | `appUrl`                              |
+  | `language`                         | `videoLanguage`                       |
+  | `issuer`                           | `oidcIssuerUrl`                       |
+  | `clientId`                         | `oidcClientId`                        |
+  | `limits.tokensPerPersonPerHour`    | `limits.gitTokensPerPersonPerHour`    |
+  | `limits.toolCallsPerPersonPerHour` | `limits.mcpToolCallsPerPersonPerHour` |
+  | `data`                             | `dataFolder`                          |
+  | `builds`                           | `buildsFolder`                        |
+  | `speech`                           | `speechServerUrl`                     |
+
+- dbeacc7: A sheet of `aula preview` has only the columns and rows that its pictures fill: 2 stills make a sheet of 2 × 1 pictures, not 3 × 3. The size of each picture stays the same.
+- 9eb2a17: The sign-in of aula-cloud reads the ID token of the OIDC issuer, and not the access token. The client of the library `openidconnect` makes the sign-in URL (with a nonce), changes the code for the tokens and checks the ID token.
+
+  The client of the app at the issuer needs no audience: in Keycloak, no mapper. The app asks for the scope `email` too, and the ID token must have the claim `email`. A new ID token of the hourly question to the issuer updates the email of the person.
+
+- 8f9e7af: The player: after a click on the tab "Slides", the Left, Right, Home and End keys move the slides at once. Home and End also work with the focus on a button of the slides.
+- ea20b00: `aula preview` puts the pictures of the movement of a chapter together in large images, up to 16 pictures in one image. Each picture in such an image is now 480 × 270 pixels, not 854 × 480. A full image is 1920 × 1080 pixels, not 3416 × 1920: Claude sees it at full size, and it costs an agent fewer tokens. The images of the stills and the files with one picture do not change.
+- a587cf7: The engine no longer has a copy of the voice model (`tts-model`), which only the tests of aula used. The `aula` program runs the model in native code, and a page runs it in a WebAssembly file of its own.
+- 7a264ba: A chapter whose code runs for 60 s ends its command with an error. Before, a loop with no end ran until a person stopped the command.
+- 54f21b3: aula-cloud: a person can stop a build that waits or runs. The button **Stop** is on the page of the run and in the queue of the page **Runs**. A stop kills the processes of the build at once, and the build ends as "Stopped" with the person who did it. **Retry** then starts it again. The page **Activity** has each stop. The tool `list` tells the agent who stopped a build, and not to retry it unless the person asks. A database table changed: start the server with no data.
+- 27e8f69: A Mobject keeps its list of children and its family until they change. `group.submobjects[i]`, `group[i]`, `group.length`, `for (const x of group)` and `group.getFamily()` in a loop or an updater cost about the same as an array of the video.
+- 56bff6e: The tabs of the pages of aula-cloud have the size, the space and the focus ring of Kumo. The row of tabs has space around them, so it does not cut the ring: with the keyboard, a person sees its four sides.
+- 4f247ed: The lines of a table (`lineConfig` of `m.Table`) take the same options in the engine as each other shape. The error for a bad value names the method of the option, as for a shape: `Mobject.setStroke: color …`, in place of `Table: strokeColor …`.
+- 2f3fcf0: aula-cloud: the tables have more references and checks, so Postgres refuses a row that does not agree with the others, for example a build with the site of another project. `activity.action` is JSONB, and `activity` has the column `project`. A build stops with an error when the title of a video has the character NUL.
+- 54f21b3: aula-cloud: a build and a download have a number that stays, and each try to make one is a run with its own number and its own log.
+
+  **Before:** A second try of a commit was another build. An agent could not stop the work or read its log. A publish wrote a copy of the build of the draft.
+
+  **Now:** A commit has one build, and equal requests for an MP4 file have one download. **Retry** starts a new run of the same build or download. A publish makes no build: the version has the build of the head of its draft.
+
+  | Tool                 | What it does                                                                                  |
+  | -------------------- | --------------------------------------------------------------------------------------------- |
+  | `export`             | Asks for an MP4 file. It answers with the two numbers: download 123, run 456.                 |
+  | `run` (new)          | Gives the state of a run and the end of its log.                                              |
+  | `stop` (new)         | Ends a run and its programs. The next run of the queue starts.                                |
+  | `retry`              | Takes the number of a run, and starts a new run of its build or download. It answers at once. |
+  | `download` (new)     | Gives the link of the file of a download.                                                     |
+  | `errors`, `warnings` | Take the number of a run.                                                                     |
+
+  - The database tables changed: start the server with no data.
+
+- 7163c3e: The thread of `aula check`, `aula export`, `aula build` and the other commands of a project gets its values one time, at its start. The commands print and write the same.
+- a15bd12: The speech of a voice of aula has its times from its audio. The engine finds where the sound of a sentence starts and ends by its level, and the first word starts there. A word inside the sentence keeps its predicted place in the audio. So in `aula build`, `aula export` and the live player, a move at the start of a sentence starts 0.1 s before the viewer hears its word, and a pause starts where the sound ends. `aula check`, `aula timeline` and `aula preview` keep the predicted times, with no audio: the video can be a little longer or shorter than they say. The cache numbers of the three voices of aula change: their speech is made again.
+- 54de5b4: aula-cloud: the frontend server makes the keys of the sign-ins, the MCP clients and the cards from the new environment variable `TOKEN_SIGNING_SECRET`. It is necessary, with 32 characters or more: make it with `openssl rand -base64 32`. `OIDC_CLIENT_SECRET` is only for the sign-in provider, so a new one signs nobody out.
+- f370859: The chapter titles in the transcript of the player are headings of Kumo (16 px, semibold), so they are easy to tell from the spoken text with each font of the system.
+- fe5a369: An error that stops the engine of aula has its text, the video, the chapter and the line. Before, the command stopped with `wasm trap: cannot enter component instance`. When a chapter needs more memory than the engine can have, the error `limit-memory` says so and says what to do. A chapter can now make more than 16 million objects.
+- 5623fc4: The page of a video: it does not stop with the error `An ArrayBuffer is detached and could not be cloned` when two chapters finish their load at the same time, for example because they wait for the same picture.
+- d4e70f6: The code of two small internal packages is now in the packages that use it. The commands and the player do the same.
+- 05bc701: aula-cloud: the server is now two programs with two Docker images. `ghcr.io/lucasavila00/aula-cloud-bff` has the web app, the videos, MCP and the sign-in: it needs no volume, and an install can run more than one copy. `ghcr.io/lucasavila00/aula-cloud-git-build` has the git repositories and the builds, with the two volumes. The image `aula-cloud` ends. The two programs read one settings file, `aula-cloud.jsonc` ([the install page](https://github.com/lucasavila00/aula/blob/main/docs/cloud/install.md)). The videos and the lists work while the git + build server is stopped, and what needs git says "Try again after 30 seconds." The two servers compare a hash of the types of their calls, not their versions: two releases with the same calls work together, so a deploy can replace the servers one at a time. The database tables changed: start the servers with no data.
+- 15ac3ac: The background process of aula keeps the TypeScript of each project open, as an editor does. All commands of the project use it, also at the same time. Before, each command started a TypeScript of its own.
+- cd4cde5: Remove code that nothing called from the engine and from aula-cloud: the function `render-diagnostics` of the engine interface, the part of a list of curves, and the query for the email of a person. Nothing that a video or a command does changes.
+- 54916ef: aula-cloud: an unexpected error of a page or of an action shows the error page, and not a box with one line of text. The error page has a link to the page that the person came from, and a link to the home page. A reload in the background that fails while a build runs changes nothing on the page.
+- fbed2c8: `aula.json` lists the videos of a project, in its playlists, and the entry file goes away.
+
+  ```json
+  {
+    "language": "en",
+    "theme": "./theme.ts",
+    "title": "Aula videos",
+    "playlists": [
+      {
+        "id": "basics",
+        "title": "Basics",
+        "theme": "./basics-theme.ts",
+        "videos": [
+          {
+            "id": "first-video",
+            "title": "First video",
+            "music": { "seed": "first-video" },
+            "thumbnail": "first-video/thumbnail.ts",
+            "chapters": ["first-video/double-the-side.ts"]
+          }
+        ]
+      }
+    ]
+  }
+  ```
+
+  - `AulaSeries` and `AulaLibrary` go away. The theme of a playlist is a file.
+  - A new video in the list changes no other video. `aula check --video <id>` loads only that video.
+  - The first page of a site is always the page of the project, with a part for each playlist.
+  - `aula timeline`, `aula preview`, `aula export` and `aula check <chapter>` always need `--video <id>`.
+  - The rules `project-layout` and `project-import` also check a project of one video.
+
+- ba04834: The voice engine applies an equalizer that is in the settings of a voice model (`eq`: a gain and a list of filters). It is the last step of each sentence, so each player, each export and each stored speech has the same tone.
+- 6b2361f: The native code of the `aula` program makes the speech and the times of each sentence, and keeps their files. The JavaScript of a command gives it sentences, and no longer has the tokens of a sentence or the lengths of the sounds.
+- caf3c33: The `aula` program reads the text of a video in native code: it makes the narration script from the written title, headings and `say` items. The engine has no G2P, so `@beff/aula` no longer exports `checkTitle` and `titlePlace`, and `checkLexicon` gives only the entries with a wrong shape. When the download of the G2P fails, `aula check` gives the error with the findings of the video, on stdout.
+- e0ecacf: The voice engine makes the harmonics of a voice 8 at a time, and the softmax of its attention in one loop with SIMD. A sentence takes about 14 % less time, with the same sound.
+- 1cb217a: The `aula` program checks the voices of a video itself, so `@beff/aula` no longer exports `checkNarrator`: `aula check` gives the same errors. The error `voice-unknown` has one text. The playlist hook of a rule gets no music for a video that did not load.
+- f5c4cac: aula-cloud: the top bar of a run, of a commit and of the commits of a draft has the project and the nearest level, for example `‹ Finance / Runs`. The arrow opens that level: the tab Runs for a run, the draft for its commits, and History for a commit of `main`. The page of a commit with no build also has the link of its draft. Settings is the last tab of a project.
+- de5c974: **Before:** the method had one paragraph on the MP4 file. It did not say which way to use for a video on aula-cloud, or for 4K.
+
+  **Now:** the method has the part "Share", with one table: the MCP tool `export` for a video on aula-cloud up to 1080p, and `aula export` for a larger file or for a video that is not on aula-cloud. It says who can make the narration URL that a cloud voice needs. The texts of the MCP server and the page "Share" of the website say the same, and "Install aula-cloud with Docker" says what a computer needs for a 4K file.
+
+- 098647a: aula-cloud: the bucket has the web app files of each release, so a rolling update works.
+
+  **Before:** each image of `aula-cloud-bff` gave only the web app files of its own release, at `/app/<path>`. During a deploy, a browser that asked a server for a file of the other release got a 404.
+
+  **Now:** when `aula-cloud-bff` starts, it puts its web app files in the bucket at `app/<path>`, and then it answers requests. Each server gives the files of all releases from the bucket.
+
+- 9c4e71f: aula-cloud shows the person who did each action. The list of the drafts has the column **Author**. A commit and a draft show the person who pushed them, not the author name in the commit, which nobody checks. A closed draft, an archived project, the visibility of a project and the level of a person say who set them and when. The MCP tool `list` says who pushed each draft, who published the latest version and who archived a project.
+- d6161e3: A word with a sign that no rule reads is said with its numbers and its letters only, and it no longer changes the word after it. `__init__` is "init", and `foo=bar` is "foo bar". The note of `aula check` shows these words, or says that the voice says nothing for the word. A word with a reading (`pronounce` or the lexicon) no longer gives its signs to the voice. A word in square brackets goes to an `aula` voice in round brackets, and an accent alone (`d´água`) is an apostrophe.
+- d9e5345: A word starts at the stress mark before its first sound, and not after it: the voices of aula give the start of the sound to the mark. So the time of a word that starts with a stressed vowel is no longer late, and each move of the method starts 0.1 s before the viewer hears its word. The pause after a sentence starts nearer to the end of its sound. The cache numbers of the three voices of aula change: their speech is made again.
+
 ## 0.53.1
 
 ### Patch Changes
@@ -329,7 +1165,10 @@
   ```ts
   export default m.mergeTheme(method, {
     rules: {
-      "file-names": ["error", { names: { "**/": "kebab-case", "**": "snake_case" } }],
+      "file-names": [
+        "error",
+        { names: { "**/": "kebab-case", "**": "snake_case" } },
+      ],
       "repository-import": "off",
     },
   });
@@ -960,7 +1799,7 @@
   - `aula <command> --help` and `aula help <command>` print the usage of that command: its line, its arguments, its options and its description. `aula help` and `aula --help` print the list of the commands.
   - `aula --version` (or `-V`) prints the version of `@beff/aula-cli`.
   - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
-  - Each argument error has one form, with the hint ``run `aula <command> --help` ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
+  - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
   - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
   - METHOD.md links to the command list of the CLI and does not copy it.
 
@@ -1607,7 +2446,7 @@
 ### Minor Changes
 
 - f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
-- 40229d8: New row ``embed`note`("clips/demo.mp4")``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
 
 ### Patch Changes
 
@@ -1688,7 +2527,7 @@
 
 - 386f408: The project lexicon (`defineProject({ lexicon })`) now applies to the title of the project and to the heading of each chapter, as it applies to each `say`. Before, the narrator read a word of the lexicon in one way in a `say` and in another way in a heading. The title card and the chapter cards show the written words, and the word times stay on the written words. The title and the headings take no `pronounce`: a word that needs a reading there goes in the project lexicon. `narrationScript` of `@beff/aula/text` now takes the project (or `{ title, lexicon }`) in place of the title: `narrationScript(project, texts)`.
 - 5eecd91: `defineProject` has a new field, `lexicon`. It is a plain object: each key is a written word, and each value is a reading, the same object that `pronounce` takes (`{ say: "…" }` or `{ phonemes: "…" }`). The narrator speaks the reading at each use of the word in a `say`, in every chapter. The screen, the word times and `aula script` show the written word. The match is the whole word, with marks around it and a possessive (`(aula)`, `aula's`). The case must be the same, but a key that starts with a lowercase letter also matches the word with a capital first letter. For each word, the first that has it gives the reading: `pronounce`, then the project lexicon, then aula's own lexicon, then misaki and eSpeak NG. A kit can export a `lexicon` object, and a project spreads it into its own. `phonemize` of `@beff/aula/text` takes an optional lexicon. `aula check` gives an error at the `defineProject` call when a key is not one word, when a `say` reading is empty, or when a phoneme is not in Kokoro's token table.
-- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
+- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: `` say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`  ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
 
 ### Patch Changes
 
