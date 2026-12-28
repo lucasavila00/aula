@@ -32,7 +32,7 @@ mod place;
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
-use aula_command::{BuildStep, Command};
+use aula_command::Command;
 use serde::{Deserialize, Serialize};
 
 pub use build::build_id;
@@ -94,8 +94,6 @@ pub enum Answer {
         /// The text, with no added newline.
         text: String,
     },
-    /// A step of `aula build-cloud` started.
-    Step(BuildStep),
     /// The command ended. It is the last message.
     End {
         /// The exit code of the client.

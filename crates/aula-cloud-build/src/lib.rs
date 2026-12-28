@@ -40,9 +40,7 @@
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
 //! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
-//! | `check` | Starts `aula build-cloud`, which checks the videos. |
-//! | `speak` | The same command speaks the new sentences. |
-//! | `save` | The same command saves each video. |
+//! | `build` | Starts `aula build-cloud`, which checks the videos, speaks the new sentences and saves each video, at the same time. |
 //!
 //! ## The lines
 //!
@@ -81,7 +79,7 @@
 //! 5 seconds, and a run can get more memory between two looks. So give the container of the server more memory than the runs
 //! at the same time can have: the system can stop the server when its container is full.
 //!
-//! The check and the save have 15 minutes each, and the speech has no limit of its own. An export has no limit of its time.
+//! `aula build-cloud` has 60 minutes. An export has no limit of its time.
 //! The runner has no limit of its own. There is no limit of the disk.
 //!
 //! `aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders
@@ -111,9 +109,7 @@ mod work;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{
-    BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE,
-};
+use aula_contract::{BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage, PlayerList};
 use reqwest::Client;
 use url::Url;
 
@@ -205,12 +201,8 @@ async fn site(
     happens(Event::Started(Step::AulaProgram));
     let program =
         program::program(install, &version, work, &mut |line| happens(Event::Line(line))).await?;
-    happens(Event::Started(Step::Check));
-    let mut say = |line: &str| match line {
-        SPEAK_LINE => happens(Event::Started(Step::Speak)),
-        SAVE_LINE => happens(Event::Started(Step::Save)),
-        line => happens(Event::Line(line)),
-    };
+    happens(Event::Started(Step::Build));
+    let mut say = |line: &str| happens(Event::Line(line));
     let (out, mut read) =
         run::build(install, &program, work, &project, speech.as_ref(), &mut say).await?;
     *warnings = read.take_warnings();

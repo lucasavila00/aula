@@ -284,9 +284,18 @@
 //! A command is one future: the graph. A `VideoNode` is one call of `run!`, and what it depends on is an `await` before that call.
 //! A piece that waits for other work, for a download or for the speech server has no place.
 //!
-//! `aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
-//! the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
-//! writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):
+//! `aula build`, `aula build-cloud` and `aula export` have one path (`src/checking/running.rs`). They differ only in the folder of
+//! their files and in what they make of them. There are no stages:
+//!
+//! | Work | What it waits for |
+//! | --- | --- |
+//! | The check of a video | The load of the project. |
+//! | The speech of a sentence, by each voice | The script of its video. [It does not wait for the checks](../../docs/adr/79-speech-never-waits-for-the-checks.md). |
+//! | The picture of a chapter | The speech of that chapter. |
+//! | The saved files of a chapter | Its picture, its speech and the music. |
+//! | The site, `build.json` or the MP4 file | The checks with no error, and all the chapters. |
+//!
+//! When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):
 //!
 //! 1. The checks.
 //! 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
@@ -298,7 +307,9 @@
 //! | Event | What happens |
 //! | --- | --- |
 //! | An error of a piece | No piece after it starts. The pieces before it end. The command shows the first error in the order of the project, so it is the same in each run. |
-//! | An error of a sentence of the speech server | The requests that run end, and their speech is saved. |
+//! | An error of a check | The other checks go on to their end, and the command shows all their errors. The speech and the save stop then. |
+//! | A chapter that cannot be drawn on its speech | The other chapters of its voice go on. The command shows the errors of all of them. |
+//! | An error of a check, or of a sentence of the speech server | The requests that run end, and their speech is saved. |
 //! | The end of the run: a stop, a limit, wrong types | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
 //! | A panic in a piece | It is the error of that piece. |
 //!
@@ -381,7 +392,7 @@ pub use hosted::{asset_cache, cdn_files};
 pub use kept::{Kept, RunStop};
 pub use player::write_player;
 
-use aula_command::{BuildStep, Command};
+use aula_command::Command;
 
 /// The `tsconfig.json` with which aula checks the types of the videos. `aula install` writes it in a new folder, for the
 /// editor.
@@ -472,12 +483,6 @@ pub trait Host {
     ///
     /// The read fails, or this host has no stdin.
     fn stdin(&mut self) -> io::Result<String>;
-    /// Says that `step` of `aula build-cloud` starts: what watches the process starts its clock again.
-    ///
-    /// # Errors
-    ///
-    /// The host builds nothing for a server.
-    fn begins(&mut self, step: BuildStep) -> io::Result<()>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
     /// The files with which aula itself reads and writes the asset cache (the downloads, the speech and the times) and the

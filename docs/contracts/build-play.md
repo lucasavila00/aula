@@ -42,7 +42,9 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 | `TMPDIR` | A folder of this build, for the temporary files |
 | `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` and `limits.maxMemoryGigabytes` of [its own settings](../cloud/install.md#the-settings). |
 
-| Step | What it does |
+The command does this work at the same time. The speech [does not wait for the checks](../adr/79-speech-never-waits-for-the-checks.md):
+
+| Work | What it does |
 | --- | --- |
 | Check | It checks the videos, as `aula build` does. |
 | Speak | It makes each sentence that the asset cache does not have, by each prebuilt voice of its video. |
@@ -51,9 +53,12 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 These stop the build before the first sentence is spoken:
 
 - a project in a language that is not `<language>`
+- a prebuilt voice that is not a [cloud voice](voices.md#the-cloud-voices)
+
+These are errors of the check:
+
 - a video with no `linkId`, or with the `linkId` of another video
 - an initial voice that is not a prebuilt voice
-- a prebuilt voice that is not a [cloud voice](voices.md#the-cloud-voices)
 
 | Result | Exit code | `<out>/build.json` |
 | --- | --- | --- |
@@ -62,7 +67,7 @@ These stop the build before the first sentence is spoken:
 | The person who runs the install can fix it: the speech server does not work. | `0` | `result: "stopped"`, with the errors |
 | The save failed, a defect of aula, or a wrong argument | Not `0` | Do not read it. The last lines of stderr say why. |
 
-**The output.** The command writes its progress on stdout, one line at a time. The lines are text for a person, and the code of a video can print there too. The lines `step: speak` and `step: save` say that a step starts. The host uses them only to show the step and its time.
+**The output.** The command writes its progress on stdout, one line at a time. The lines are text for a person, and the code of a video can print there too.
 
 **A stop.** The host can kill the command at each moment. The complete sentences stay in the asset cache.
 
@@ -129,9 +134,9 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 | Limit | Value |
 | --- | --- |
 | The memory of the process | 4 GB, or `limits.maxMemoryGigabytes` of the settings file in `HOME` |
-| The time of the check, and the time of the save | 15 minutes each |
+| The time of the command | 60 minutes |
 
-The program ends a run that goes over a limit, with an exit code that is not `0`. The speech has no limit: the host has one for the whole build. aula-cloud gives a build 60 minutes.
+The program ends a run that goes over a limit, with an exit code that is not `0`. aula-cloud also gives a whole build 60 minutes.
 
 ### The asset cache
 

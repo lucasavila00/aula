@@ -106,13 +106,14 @@ async function spokenBy(voice: string) {
   const cache = path.join(path.dirname(out), "cache");
   return {
     server,
+    cwd: made.cwd,
     cache,
     /** Starts a build that writes the folder `name`, and waits until it speaks. */
     start: (name: string) => {
       const to = ["--speech-server", server.url, "--language", "en", "--cloud", server.url];
       const env = { ...NO_PROGRAMS, AULA_CACHE: cache };
       const args = ["build-cloud", path.join(path.dirname(out), name), ...to];
-      return startAula(args, { cwd: made.cwd, env, text: "\nspeaking " });
+      return startAula(args, { cwd: made.cwd, env, text: "spoke 0/" });
     },
     /** The end of a build, and the requests that the speech server got. */
     build: async () => {
@@ -183,6 +184,29 @@ test(
     expect(asked.length).toBe(new Set(asked).size + 2);
     // The cache has each sentence, so the server only gives its list.
     expect((await made.build()).asked).toEqual(["GET /voices  "]);
+  },
+);
+
+test(
+  "a build with an error in a drawing fails, and the next build asks for none of its sentences again",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await spokenBy(SERVER_VOICE);
+    const chapter = path.join(made.cwd, "a-bank-in-two-columns.ts");
+    const right = await fs.readFile(chapter, "utf8");
+    const broken = await projectIn(path.join(made.cwd, "../undrawable"), "undrawable");
+    await fs.copyFile(path.join(broken, "photo.png"), path.join(made.cwd, "photo.png"));
+    await fs.copyFile(path.join(broken, "a-bank-in-two-columns.ts"), chapter);
+    const failed = await made.build();
+    expect(failed).toMatchObject({ code: 0, result: "failed" });
+    const [list, ...asked] = failed.asked;
+    expect(list).toBe("GET /voices  ");
+    expect(asked.length).toBeGreaterThan(0);
+    await fs.writeFile(chapter, right);
+    await fs.rm(path.join(made.cwd, "photo.png"));
+    const built = await made.build();
+    expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
+    expect(built.asked.filter((request) => asked.includes(request))).toEqual([]);
   },
 );
 

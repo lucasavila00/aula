@@ -402,7 +402,7 @@ When the speech server is stopped, this is what works:
 | The sign-in, the web app, MCP and git | They work. Only the tool `voices` gives an error. |
 | A video that has a build that passed | It plays, with its audio. |
 | A build with only the voice of aula, `aula/george` | It passes. |
-| A build with another voice | It stops at the step `speak`. Start the speech server, then retry the build. |
+| A build with another voice | It stops at the step `build`. Start the speech server, then retry the build. |
 
 ## The volumes and the backup
 

@@ -18,8 +18,7 @@ use crate::jobs::JobId;
 use crate::{Failure, Store};
 
 /// Each step of a build that passes, in order.
-pub const ORDER: [&str; 8] =
-    [QUEUE, "git checkout", "npm ci", "aula program", "check", "speak", "save", "store"];
+pub const ORDER: [&str; 6] = [QUEUE, "git checkout", "npm ci", "aula program", "build", "store"];
 /// The step before a job has a place to run.
 pub const QUEUE: &str = "queue";
 

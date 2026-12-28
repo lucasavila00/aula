@@ -17,24 +17,23 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 pub struct Limits {
     /// The most resident memory in bytes: of the process, and of the processes that it started.
     pub memory: u64,
-    /// The most time.
-    pub time: Duration,
+    /// The most time, if there is one.
+    pub time: Option<Duration>,
     /// The time between two looks. A run can be over a limit for this time before it is ended, and a program that lives for
     /// less than this can be missed.
     pub look: Duration,
 }
 
 impl Limits {
-    /// Those of `--isolation sandbox` and of `aula export-cloud`, with the most memory `memory`. An export has no most time.
+    /// Those of `--isolation sandbox` and of `aula export-cloud`, with the most memory `memory` and no most time.
     #[must_use]
     pub fn new(memory: u64) -> Self {
-        Self { memory, time: Duration::from_secs(15 * 60), look: Duration::from_secs(5) }
+        Self { memory, time: None, look: Duration::from_secs(5) }
     }
 }
 
 /// Waits for the end of `child`, which started now. It kills the child when it goes over one of `limits`: the error for the
-/// person. A message of `clock` starts the clock again, with the most time from then on: `None` is no limit. After `clock` is
-/// closed, it only waits.
+/// person. After `ended` is closed, it only waits.
 ///
 /// It looks at the child and at the processes whose parent is the child. The process group can have other programs of the
 /// person, for example in `aula build … | tee log`.
@@ -43,12 +42,8 @@ impl Limits {
 ///
 /// The system does not give the memory of the child: the child is then killed too, because nothing limits it. Or the
 /// system does not kill the child, or does not give its end.
-pub fn watch(
-    mut child: Child,
-    limits: Limits,
-    clock: &Receiver<Option<Duration>>,
-) -> io::Result<Option<String>> {
-    let over = until_over(child.id(), limits, clock);
+pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
+    let over = until_over(child.id(), limits, ended);
     if !matches!(over, Ok(None)) {
         child.kill()?;
     }
@@ -56,8 +51,7 @@ pub fn watch(
     over
 }
 
-/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `clock` is closed. `clock` is
-/// that of `watch`.
+/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `ended` is closed.
 ///
 /// # Errors
 ///
@@ -65,21 +59,18 @@ pub fn watch(
 pub fn until_over(
     process: u32,
     limits: Limits,
-    clock: &Receiver<Option<Duration>>,
+    ended: &Receiver<()>,
 ) -> io::Result<Option<String>> {
-    let (mut start, mut most) = (Instant::now(), Some(limits.time));
+    let start = Instant::now();
     let mut look = Instant::now() + limits.look;
     let mut system = System::new();
     loop {
-        match clock.recv_timeout(look.saturating_duration_since(Instant::now())) {
-            Ok(next) => {
-                (start, most) = (Instant::now(), next);
-                continue;
-            }
-            Err(RecvTimeoutError::Disconnected) => return Ok(None),
-            Err(RecvTimeoutError::Timeout) => look = Instant::now() + limits.look,
+        let end = ended.recv_timeout(look.saturating_duration_since(Instant::now()));
+        if end != Err(RecvTimeoutError::Timeout) {
+            return Ok(None);
         }
-        if let Some(most) = most
+        look = Instant::now() + limits.look;
+        if let Some(most) = limits.time
             && start.elapsed() > most
         {
             let minutes = most.as_secs_f64() / 60.0;

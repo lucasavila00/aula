@@ -275,8 +275,6 @@ test(
     await build(path.join(written.cwd, "site"));
     // A voice that this computer does not speak.
     await build(out, "--prebuilt");
-    const exported = await written.run(["export", written.at("two.mp4"), "--video", "two"]);
-    errors.push(`${exported.stderr}exit ${String(exported.code)}`);
     // A site list that names no files.
     await written.write({ "index.ts": playlist(["one"]) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
@@ -300,10 +298,6 @@ test(
 
       error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
       fix: ask an admin of the install for a narration URL and add --speech-server <url>
-      exit 1
-
-      error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: ask an admin of the install for a narration URL and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
       exit 1
 
       one: 0 errors, 0 warnings, 0 open moves, 0 notes

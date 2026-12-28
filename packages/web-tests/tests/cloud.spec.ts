@@ -1139,7 +1139,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const html = await writerHtml(session, "/acme/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"check"');
+    expect(html).toContain('"step":"build"');
   });
 
   await step(
