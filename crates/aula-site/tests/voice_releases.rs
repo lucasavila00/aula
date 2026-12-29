@@ -55,10 +55,10 @@ fn words(phonemes: &str) -> Vec<u32> {
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.18-george",
-        model: "616406e19b6c8e6be746c1ce3aa75206b05dc211a2cde25fa2b4dd06e6a77e06",
-        config: "c17950f3fe30b96df88e5d81d0d53f8f6e1d9192bec525f531fcaf1089c3b7fe",
-        float32: "a7df4623782aed31903f2a006ad07732920650ecd5fb1bbc2733d5bd0218b802",
+        tag: "v0.0.19-george",
+        model: "31ae5eaf186fc4880d39091edd06a5512c1c5678fc2ce43cd2cf138eb9936e15",
+        config: "250c76cfa03cdf1158e9e1dc7ab914f461a278d7d7135d007e39fbb40682dcfb",
+        float32: "374df70bd767ffbf72d3da162b015b057954c82e8084cd5525f0b8df6e955b92",
         calls: &[
             ("wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.", "one request , three layers ."),
             (
@@ -193,7 +193,7 @@ fn snrs(rate: Rate, ours: &[f32], reference: &[f32]) -> (f64, f64) {
 /// The output of ONNX Runtime for a call of the English release: little-endian float32 values. They are the count of the
 /// tokens, the tokens, their durations, the levels of each frame, and the audio.
 fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
-    let file = include_bytes!("v0.0.18-george.f32");
+    let file = include_bytes!("v0.0.19-george.f32");
     let values: Vec<f32> = file.as_chunks().0.iter().map(|v| f32::from_le_bytes(*v)).collect();
     let whole = |values: &[f32]| values.iter().map(|&v| v as u32).collect::<Vec<_>>();
     let (tokens, rest) = values[1..].split_at(values[0] as usize);
@@ -206,7 +206,7 @@ fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
 /// The `config.json` of a release without the equalizer of the voice.
 fn without_equalizer(config: &[u8]) -> Vec<u8> {
     let mut config: Value = serde_json::from_slice(config).unwrap();
-    config["student_config"].as_object_mut().unwrap().remove("eq").unwrap();
+    config["student_config"].as_object_mut().unwrap().remove("eq");
     serde_json::to_vec(&config).unwrap()
 }
 

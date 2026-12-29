@@ -46,7 +46,7 @@ use crate::run::State;
 use crate::{Files, Host, lock};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
-pub const SENTENCE_MEMORY: u64 = 48 << 20;
+pub const SENTENCE_MEMORY: u64 = 64 << 20;
 
 /// The models of a process.
 #[derive(Default)]

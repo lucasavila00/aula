@@ -128,6 +128,11 @@ pub(crate) fn tensor_list(
         add(s(LEVEL_IN), &[levels, HEAD]);
         add(s("model.head.level_out.weight"), &[levels, bins]);
     }
+    if parts.pops {
+        // For each bin, the share of the pulses in the power, and their phase.
+        add(s("model.head.pop_out.weight"), &[HEAD, 2 * bins]);
+        add(s("model.head.pop_out.bias"), &[2 * bins]);
+    }
     add(s(VOWELS), &[vocab]);
     if parts.reading {
         add(s(READING), &[vocab, c]);

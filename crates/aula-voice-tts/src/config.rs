@@ -104,6 +104,7 @@ const G2P: &str = "g2p";
 
 /// The keys of [`Parts`].
 const HIGH_LEVELS: &str = "high_levels";
+const POPS: &str = "pops";
 const READING_ENCODER: &str = "reading_encoder";
 const TEXT_STATES: &str = "text_states";
 
@@ -113,6 +114,8 @@ pub(crate) struct Parts {
     /// The levels of the highs that it samples in each voiced frame, and makes its sound from (`high_levels`): their number,
     /// or 0. The settings only say that a model has them, and the shape of [`LEVEL_IN`] is their number.
     pub high_levels: usize,
+    /// The highs of its voiced frames have a sharp pulse in each period (`pops`).
+    pub pops: bool,
     /// The networks of the lengths and of the pitch have a text part of their own (`reading_encoder`).
     pub reading: bool,
     /// That text part also gets what a language model knows of each word ([`crate::meaning`], `text_states`).
@@ -141,8 +144,12 @@ impl Parts {
                 "the model's config.json has {HIGH_LEVELS}, and the model has no tensor \"{LEVEL_IN}\""
             )));
         }
-        let parts =
-            Parts { high_levels, reading: flag(READING_ENCODER)?, meaning: states.is_some() };
+        let parts = Parts {
+            high_levels,
+            pops: flag(POPS)?,
+            reading: flag(READING_ENCODER)?,
+            meaning: states.is_some(),
+        };
         if parts.meaning && !parts.reading {
             return Err(Error::new(format!(
                 "the model's config.json has {TEXT_STATES} and no {READING_ENCODER}; the engine needs both"
@@ -233,7 +240,7 @@ pub(crate) fn check(
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
             || key == EQ
-            || [HIGH_LEVELS, READING_ENCODER, TEXT_STATES].contains(&key)
+            || [HIGH_LEVELS, POPS, READING_ENCODER, TEXT_STATES].contains(&key)
             || NOT_USED.contains(&key)
     };
     if let Some((key, value)) = fields.iter().find(|&(key, _)| !known(key)) {

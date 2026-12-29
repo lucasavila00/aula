@@ -184,6 +184,10 @@ pub struct Scratch {
     /// The STFT of the noise in time of one frame: its re parts, then its im parts.
     noise: Vec<f32>,
     source_wave: Vec<f32>,
+    /// The train of pulses of the highs, for a voice that has it.
+    pulse_wave: Vec<f32>,
+    /// What the head says about the pulses in each bin of each frame: their share, before the sigmoid, then their phase.
+    pulses: Vec<f32>,
     source_features: Vec<f32>,
     source_phasor: Vec<f32>,
     complex: Vec<f32>,
@@ -236,6 +240,8 @@ impl Default for Scratch {
             head_out: Vec::new(),
             noise: Vec::new(),
             source_wave: Vec::new(),
+            pulse_wave: Vec::new(),
+            pulses: Vec::new(),
             source_features: Vec::new(),
             source_phasor: Vec::new(),
             complex: Vec::new(),
@@ -277,6 +283,8 @@ impl Scratch {
             + self.head_out.capacity()
             + self.noise.capacity()
             + self.source_wave.capacity()
+            + self.pulse_wave.capacity()
+            + self.pulses.capacity()
             + self.source_features.capacity()
             + self.source_phasor.capacity()
             + self.complex.capacity()
@@ -432,6 +440,28 @@ fn forward_rows(basis: &[f32], frame: &[f32], spectrum: &mut [f32]) {
     }
 }
 
+/// The band limit of the train of pulses, as a part of the sample rate: nearly all the harmonics.
+const PULSE_LIMIT: f64 = 0.47;
+/// The phase of the fundamental at a pulse (aula-voice `model.POP_PLACE`).
+const PULSE_PLACE: f64 = -1.5;
+
+/// One sample of the train of pulses at the angle `theta` of the fundamental: the sum of cos(k x) at x = theta -
+/// [`PULSE_PLACE`] for each k up to `harmonics`, times sqrt(2 / harmonics). The harmonic above the last whole one has the rest
+/// of `harmonics` as its level, so it fades in and out as the pitch moves. At a low pitch there are 452 harmonics, so this
+/// is the closed form of the sum: sin((n + 1/2) x) / (2 sin(x / 2)) - 1/2.
+fn pulse(theta: f64, harmonics: f64) -> f64 {
+    let turn = core::f64::consts::TAU;
+    let x = theta - PULSE_PLACE;
+    // From -π to π: the angle is exact near the pulse.
+    let x = x - turn * libm::rint(x / turn);
+    let whole = libm::floor(harmonics);
+    let (sin, cos) = libm::sincos((whole + 0.5) * x);
+    let (half_sin, half_cos) = libm::sincos(x / 2.0);
+    let sum = if half_sin == 0.0 { whole } else { sin / (2.0 * half_sin) - 0.5 };
+    let next = cos * half_cos - sin * half_sin;
+    (sum + (harmonics - whole) * next) * libm::sqrt(2.0 / harmonics)
+}
+
 /// The harmonics that the source makes at once.
 const LANES: usize = 8;
 const _: () = {
@@ -482,13 +512,28 @@ fn harmonic_sum(phases: &[f32], theta: f32, harmonics: f32, present: f32) -> f32
 }
 
 /// The harmonic source at the pitch `knots` (the log Hz of each frame, and one more), to `wave` [frames × hop].
-fn harmonics(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]) {
-    wide!(harmonic_frames(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]));
-    harmonic_frames(rate, phases, knots, wave);
+/// `pulses` gets the train of pulses at the same pitch, or it is empty.
+fn harmonics(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32], pulses: &mut [f32]) {
+    wide!(
+        harmonic_frames(
+            rate: Rate,
+            phases: &[f32],
+            knots: &[f64],
+            wave: &mut [f32],
+            pulses: &mut [f32],
+        )
+    );
+    harmonic_frames(rate, phases, knots, wave, pulses);
 }
 
 #[inline(always)]
-fn harmonic_frames(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]) {
+fn harmonic_frames(
+    rate: Rate,
+    phases: &[f32],
+    knots: &[f64],
+    wave: &mut [f32],
+    pulses: &mut [f32],
+) {
     let (hop, hertz) = (rate.hop(), f64::from(rate.hertz()));
     let mut theta = 0.0f64;
     let two_pi = 2.0 * core::f64::consts::PI;
@@ -502,6 +547,9 @@ fn harmonic_frames(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]) 
             let present = (SOURCE_TOP / frequency).max(1.0) as f32;
             let sample = harmonic_sum(phases, theta as f32, harmonics, present);
             *out = sample * libm::sqrtf(2.0 / harmonics);
+            if let Some(out) = pulses.get_mut(t * hop + i) {
+                *out = pulse(theta, (PULSE_LIMIT * hertz / frequency).max(1.0)) as f32;
+            }
         }
     }
 }
@@ -549,6 +597,7 @@ impl Model {
             "source_in.weight",
             "level_in.weight",
             "level_out.weight",
+            "pop_out.weight",
             "text_states.weight",
             "text_model.up.weight",
         ];
@@ -895,6 +944,13 @@ impl Model {
             false,
             &mut s.stack.gemm,
         );
+        if self.parts.pops {
+            // After the tensors of the source, and those of the levels.
+            let (first, columns) = (last + if bands > 0 { 8 } else { 6 }, 2 * bins);
+            let out = take(&mut s.pulses, frames * columns);
+            let (weight, bias) = (&t[first], &t[first + 1]);
+            linear(x, frames, HEAD, weight, bias, columns, out, false, &mut s.stack.gemm);
+        }
         // The straight way of the levels to the log magnitudes: level_out, with no bias.
         if bands > 0 {
             let add = take(&mut s.level_out, frames * bins);
@@ -930,7 +986,9 @@ impl Model {
             *knot = libm::log(hz.max(1.0) as f64);
         }
         knots[frames] = knots[frames - 1];
-        harmonics(self.rate, &self.seeded_phases[1..], &knots, &mut s.source_wave[..samples]);
+        let pulses = take(&mut s.pulse_wave, if self.parts.pops { samples } else { 0 });
+        let wave = &mut s.source_wave[..samples];
+        harmonics(self.rate, &self.seeded_phases[1..], &knots, wave, pulses);
         // Forward STFT of the source, frame for frame with the inverse STFT.
         let pad = self.pad();
         take(&mut s.source_features, frames * 3 * bins);
@@ -996,6 +1054,21 @@ impl Model {
         }
     }
 
+    /// The STFT of the train of pulses over frame t of a call of `samples` samples, into `s.spectrum`: for each bin its re part,
+    /// then its im part, over [`Rate::noise_norm`]. So the mean power of a bin is 1.
+    fn pulse_frame(&self, t: usize, samples: usize, s: &mut Scratch) {
+        let segment = take(&mut s.segment, self.rate.fft());
+        let first = t * self.rate.hop();
+        for (n, (value, w)) in segment.iter_mut().zip(&self.window).enumerate() {
+            let at = (first + n).checked_sub(self.pad()).filter(|&at| at < samples);
+            *value = at.map_or(0.0, |at| s.pulse_wave[at]) * w;
+        }
+        let spectrum = take(&mut s.spectrum, 2 * self.rate.bins());
+        self.plan.rfft(segment, spectrum, take(&mut s.fft_work, self.plan.work_size()));
+        let norm = self.rate.noise_norm();
+        spectrum.iter_mut().for_each(|value| *value /= norm);
+    }
+
     /// The trunk's mag/phase/aperiodic into a complex spectrum [frames, re|im].
     fn combine(&self, frames: usize, s: &mut Scratch) {
         let bins = self.rate.bins();
@@ -1005,6 +1078,12 @@ impl Model {
         for t in 0..frames {
             // The noise of frame t: its re parts, then its im parts.
             self.time_noise_frame(t, s);
+            // The highs of a voiced frame are in part the train of pulses.
+            let pulses_from =
+                if self.parts.pops && s.condition[3 * t + 1] >= 0.5 { BAND_FROM } else { bins };
+            if pulses_from < bins {
+                self.pulse_frame(t, frames * self.rate.hop(), s);
+            }
             let noise = &s.noise[..2 * bins];
             let unvoiced = s.condition[3 * t + 1] < 0.5;
             let noise_from = if !unvoiced {
@@ -1028,9 +1107,18 @@ impl Model {
                 let corr_im = magnitude * libm::sinf(phase);
                 let pr = s.source_phasor[t * 2 * bins + k];
                 let pi = s.source_phasor[t * 2 * bins + bins + k];
-                s.complex[t * 2 * bins + k] = corr_re * pr - corr_im * pi + aperiodic * noise[k];
-                s.complex[t * 2 * bins + bins + k] =
-                    corr_re * pi + corr_im * pr + aperiodic * noise[bins + k];
+                let (mut re, mut im) = (corr_re * pr - corr_im * pi, corr_re * pi + corr_im * pr);
+                if k >= pulses_from {
+                    let share = 1.0 / (1.0 + exp(-s.pulses[t * 2 * bins + k]));
+                    let turn = s.pulses[t * 2 * bins + bins + k];
+                    let (old, level) = (libm::sqrtf(1.0 - share), magnitude * libm::sqrtf(share));
+                    let (cos, sin) = (level * libm::cosf(turn), level * libm::sinf(turn));
+                    let (pulse_re, pulse_im) = (s.spectrum[2 * k], s.spectrum[2 * k + 1]);
+                    re = re * old + (cos * pulse_re - sin * pulse_im);
+                    im = im * old + (cos * pulse_im + sin * pulse_re);
+                }
+                s.complex[t * 2 * bins + k] = re + aperiodic * noise[k];
+                s.complex[t * 2 * bins + bins + k] = im + aperiodic * noise[bins + k];
             }
         }
     }
@@ -1138,6 +1226,20 @@ mod tests {
         }
         let mean = sum / count as f64;
         assert!(mean.abs() < 0.01 && (squares / count as f64 - mean * mean - 1.0).abs() < 0.01);
+    }
+
+    /// The closed form of the pulses is the sum of their harmonics, also at the pulse and near it.
+    #[test]
+    fn a_pulse_is_the_sum_of_its_harmonics() {
+        for harmonics in [1.0, 37.6, 451.2] {
+            for x in [0.0, 1e-12, -1e-7, 1e-3, 1.0, -3.0, core::f64::consts::PI, 4.7] {
+                let level = |k: f64| (harmonics - (k - 1.0)).clamp(0.0, 1.0) * (k * x).cos();
+                let sum: f64 = (1..=452).map(|k| level(f64::from(k))).sum();
+                let want = sum * (2.0 / harmonics).sqrt();
+                let got = pulse(x + PULSE_PLACE, harmonics);
+                assert!((got - want).abs() < 1e-9, "{harmonics} at {x}: {got}, the sum {want}");
+            }
+        }
     }
 
     /// A model with no head blocks and weights of 0.
