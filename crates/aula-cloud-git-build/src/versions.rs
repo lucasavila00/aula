@@ -17,7 +17,7 @@ impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
     /// ([`not_publishable`], or a refusal of git).
     pub(crate) async fn publish(&self, asked: Publish) -> Result<Result<(), String>, Failure> {
-        let Publish { repository, draft, commit, base, email } = asked;
+        let Publish { repository, draft, commit, email } = asked;
         let project = ProjectId::of(repository);
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
         // The build of a commit that has no build that passed gives its reason below.
@@ -43,7 +43,6 @@ impl GitBuild {
         let publish = aula_git_server::Publish {
             draft: &draft,
             commit: &commit,
-            base: base.as_ref(),
             title: &row.name,
             published_by: &email,
             aula: &site.aula,

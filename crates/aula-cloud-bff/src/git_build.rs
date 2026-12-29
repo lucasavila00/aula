@@ -109,14 +109,12 @@ impl GitBuild {
         project: &ProjectId,
         draft: &str,
         commit: CommitId,
-        base: Option<CommitId>,
         person: &Person,
     ) -> Result<Result<(), String>, Failure> {
         self.call(Publish {
             repository: project.repository().clone(),
             draft: draft.to_owned(),
             commit,
-            base,
             email: person.email.clone(),
         })
         .await

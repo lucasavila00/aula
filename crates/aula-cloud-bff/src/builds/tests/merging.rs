@@ -101,8 +101,7 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     let (_, draft) = install.tool("draft", draft).await;
     let changes = "changes 1 video from version 2. The other 2 are the same";
     assert!(draft["content"][0]["text"].as_str().unwrap().contains(changes), "{draft}");
-    let main = install.main().await;
-    let body = json!({ "address": "finance", "branch": "of-one", "commit": commit, "base": main });
+    let body = json!({ "address": "finance", "branch": "of-one", "commit": commit });
     publish(&install, body).await;
     let main = install.main().await;
     let site = install.server.store.builds_of(&project, &main).await.unwrap().remove(0).site;

@@ -1,5 +1,23 @@
 # @beff/aula-method
 
+## 0.57.1
+
+### Patch Changes
+
+- e3d8490: `aula check` gives an error of a theme one time, as a finding of the project: `--json` has it with no `video`. The line "a, b: not checked" is gone. When only the project has errors in a check of more than one video, the `next:` line says `aula check` with no `--video`.
+- e4e3a88: While aula-cloud makes an MP4 file, the MCP tool `download` answers with the state of the file and says when to call it again. Before, it refused, and the agent called `run` to wait. `retry`, `export`, `run` and `git push` now name the tool that gives the result: `draft`, `project` or `download`.
+- e3ad3ab: **aula-cloud builds a project whose `aula.json` has no `cloud`.**
+
+  **Before:** the server refused such a project before the build. The author added `cloud`, pushed again, and only then got the errors of the videos with no `linkId`.
+
+  **Now:** a build of aula-cloud has its own address, so it does not need the field. A video with no `linkId` is the error `link-id-missing`, with the line to write. `aula check --cloud <origin>` also gives this error.
+
+- 9b6af4b: `aula export` makes a video of 1920×1080 pixels when you give no `--resolution`: the same size as aula-cloud. The check `picture-too-large` measures a picture at this size.
+
+  `aula export --captions picture` always draws the captions in the picture, also when the theme has `captions.on: false`. aula-cloud does the same for a download with the captions in the picture.
+
+- 7e14871: **The check of the step "Script and storyboard" is `aula timeline`.** `aula check` and `aula build` give an error for each `show` with no function, so they come when each move has its animation. At a text gate, the person reads the script as `aula timeline` prints it. A video is done when `aula check` has no error.
+
 ## 0.57.0
 
 ### Patch Changes

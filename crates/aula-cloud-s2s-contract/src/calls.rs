@@ -147,8 +147,6 @@ pub struct Publish {
     pub draft: String,
     /// The head that the person saw.
     pub commit: CommitId,
-    /// The commit of the version that the person saw as the published one. `None`: there was none.
-    pub base: Option<CommitId>,
     /// The email of the person: git keeps it.
     pub email: String,
 }

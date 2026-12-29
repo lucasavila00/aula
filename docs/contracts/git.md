@@ -104,7 +104,7 @@ The message has no `git fetch` and no `git rebase` when the new commits have a m
 
 ## A publish
 
-A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. A draft that does not have the newest version is refused, and its page says so before: merge `main` into the draft, push and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
+A publish takes the reviewed draft head (`commit`), which must still be the head of the draft. A draft that does not have the newest version is refused, and its page says so before: merge `main` into the draft, push and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
 
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 
@@ -138,7 +138,7 @@ Squashed: <commit> <subject>
 | empty line | | 1 |
 | `Draft:` | The draft that was published. | 1 |
 | `Source:` | The commit of the draft that was built and reviewed. | 1 |
-| `Base:` | The other side of the reviewed diff. The first version has `none`. Each later version has the previous commit of `main`. | 1 |
+| `Base:` | The previous commit of `main`. The first version has `none`. | 1 |
 | `Published-by:` | The signed-in publisher’s email at the time of the publish. | 1 |
 | `Aula:` | The version of aula that built `Source`. | 1 |
 | `Squashed:` | One commit of the draft, and its subject. The subject can be empty. Oldest first. | 1 or more |

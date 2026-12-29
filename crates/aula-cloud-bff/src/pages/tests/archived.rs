@@ -350,7 +350,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             json!({ "address": "finance", "visibility": "public-listed", "back": "/" }),
         ),
         ("draft/rename", with(json!({ "name": "A" }))),
-        ("draft/publish", with(json!({ "commit": draft, "base": main }))),
+        ("draft/publish", with(json!({ "commit": draft }))),
         ("draft/close", with(json!({ "commit": draft }))),
         (
             "issue/write",

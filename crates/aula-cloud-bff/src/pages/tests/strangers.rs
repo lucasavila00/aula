@@ -162,7 +162,7 @@ impl Finance {
     pub async fn of(install: Install) -> Self {
         let project = install.finance().await;
         let first = install.commit("ana/bonds", "first").await;
-        let main = publish(&install, &project, "ana/bonds", &first, None).await;
+        let main = publish(&install, &project, "ana/bonds", &first).await;
         let draft = install.commit("ana/more-bonds", "second").await;
         let chapters = json!([chapter("one", "The interest is on 100.")]);
         install.passed("main", &main, "2026-12-02T10:00:00.000Z", chapters.clone()).await;
@@ -260,18 +260,10 @@ pub fn actions() -> Vec<String> {
 }
 
 /// Publishes `commit` of `draft`, and gives the commit of `main`.
-async fn publish(
-    install: &Install,
-    project: &RepositoryId,
-    draft: &str,
-    commit: &str,
-    base: Option<&str>,
-) -> String {
-    let base = base.map(|base| CommitId::parse(base).unwrap());
+async fn publish(install: &Install, project: &RepositoryId, draft: &str, commit: &str) -> String {
     let publish = Publish {
         draft,
         commit: &CommitId::parse(commit).unwrap(),
-        base: base.as_ref(),
         title: "Bonds",
         published_by: ANA,
         aula: "1.9.0",
@@ -924,9 +916,7 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
 
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
-    let second =
-        publish(install, &finance.project, "ana/more-bonds", &finance.draft, Some(&finance.main))
-            .await;
+    let second = publish(install, &finance.project, "ana/more-bonds", &finance.draft).await;
     install.passed("main", &second, "2026-12-04T10:00:00.000Z", chapters.clone()).await;
     install.gives_site(&finance.project, &second, true).await;
     assert_eq!(finance.link_id("bonds").await, link_id);
@@ -946,7 +936,7 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     // A version with no such video closes its link and its files. The other video stays open.
     let loans = finance.link_id("loans").await;
     let draft = install.commit("ana/no-bonds", "third").await;
-    let third = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&second)).await;
+    let third = publish(install, &finance.project, "ana/no-bonds", &draft).await;
     install.passed("main", &third, "2026-12-05T10:00:00.000Z", chapters).await;
     install.gives_site(&finance.project, &third, false).await;
     install.requires_no_video(&link_id, first).await;
@@ -1042,8 +1032,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 
     // The next version has no `bonds`.
     let draft = install.commit("ana/no-bonds", "third").await;
-    let next =
-        publish(install, &finance.project, "ana/no-bonds", &draft, Some(&finance.main)).await;
+    let next = publish(install, &finance.project, "ana/no-bonds", &draft).await;
     install.passed("main", &next, "2026-12-05T10:00:00.000Z", json!([chapter("one", "a")])).await;
     install.gives_site(&finance.project, &next, false).await;
     let (_, props) = install.page_of("none", project).await;
