@@ -660,6 +660,12 @@ impl Tools {
         } else if !state.is_active() && self.server.store.can_retry(task).await? {
             write!(text, "\nTo do it again, call retry with {id}.")?;
         }
+        if *state == RunState::Passed {
+            let tool = self.server.store.result_tool(&project, task).await?;
+            if let Some(call) = tool.call(&project, task) {
+                write!(text, "\n{call}")?;
+            }
+        }
         let (lines, _) = self.server.log(*id, 0).await?;
         let first = lines.len().saturating_sub(LINES_OF_RUN);
         write!(text, "\nThe log, the last {} of {} lines:", lines.len() - first, lines.len())?;
@@ -692,7 +698,8 @@ impl Tools {
             let report = server.report(next.report.as_deref()).await?;
             return refused(format!("run {}: {}", next.id, errors_text(next.id, report.as_ref())));
         }
-        Ok(Ok(format!("{task}, run {next}. For the state, call run with {next}.", next = next.id)))
+        let call = server.store.next_call(&project, task, next.id).await?;
+        Ok(Ok(format!("{task}, run {}. {call}", next.id)))
     }
 
     /// Stops a run, when it waits or runs.
@@ -824,16 +831,12 @@ impl Tools {
             Some(download) if started.is_none() => self.server.ready(&download).await?.is_some(),
             _ => false,
         };
-        Ok(Ok(if ready {
-            format!("{task}, run {run}. The file is ready: for the link, call download with {id}.")
-        } else {
-            format!(
-                "{task}, run {run}. For the state, call run with {run}. When it passes, call download with {id} for the link."
-            )
-        }))
+        let ready = if ready { "The file is ready. " } else { "" };
+        let call = self.server.store.next_call(&project, &task, run).await?;
+        Ok(Ok(format!("{task}, run {run}. {ready}{call}")))
     }
 
-    /// The link of the file of a download, or why there is none.
+    /// The link of the file of a download, its state while a run makes it, or why there is none.
     async fn download(&self, person: &Person, DownloadInput { id }: DownloadInput) -> Answer {
         let server = &self.server;
         let mut project = None;
@@ -852,8 +855,8 @@ impl Tools {
         let again = format!("Call retry with {run}.");
         if download.state.is_active() {
             let percent = download.percent.map(|percent| format!(", {percent}%"));
-            return Ok(Err(format!(
-                "download {id} is not ready: run {run} is {}{}. For the state, call run with {run}.",
+            return Ok(Ok(format!(
+                "download {id} is not ready: run {run} is {}{}. Call download again after 15 seconds.",
                 state_name(download.state),
                 percent.unwrap_or_default(),
             )));

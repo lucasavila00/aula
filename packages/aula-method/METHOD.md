@@ -191,6 +191,8 @@ Choose in this order:
 
 aula uses only 4 GB of memory when no file sets it, also on a computer that has more. For 4K, set `"limits": { "maxMemoryGigabytes": 8 }`, or more, in `~/.config/aula/config.jsonc`, from the memory that the computer has.
 
+aula-cloud makes the file after the tool `export` answers: call the MCP tool `download` until it gives the link.
+
 The link of a file of aula-cloud needs no sign-in and works for 15 minutes: call the MCP tool `download` for a new one. The file is also on the page **Downloads** of the project, until the time that the answer gives.
 
 The `<url>` for a voice of the server is a narration URL of aula-cloud. Only an admin of the install can make one:

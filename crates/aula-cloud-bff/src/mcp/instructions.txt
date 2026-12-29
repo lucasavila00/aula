@@ -31,7 +31,7 @@ What a project must have. The build runs npm ci, then aula build, at the top of 
 
 The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host, or a script that downloads a file, fails the build.
 
-A video file. An MP4 file of a video comes from your computer (aula export) or from aula-cloud (export): the text of the tool export has the rule. For aula-cloud, call export, then run until the run passed, then download, and give the person the link in the chat. It needs no clone of the project, and the person does not open the app.
+A video file. An MP4 file of a video comes from your computer (aula export) or from aula-cloud (export): the text of the tool export has the rule. For aula-cloud, call export, then download until it gives the link, and give the person the link in the chat. It needs no clone of the project, and the person does not open the app.
 
 The links of the videos:
 - {app}/<org>/projects/<address>/revisions/<revision>/videos/<video>/<branch> plays a video of one revision of a draft. It is not published, and a person signs in to open it.
