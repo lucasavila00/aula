@@ -6,8 +6,8 @@ use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{self, DraftRow};
-use aula_cloud_store::runs::RunId;
-use aula_cloud_store::tasks::{BuildInput, Task, Waits, ask_build};
+use aula_cloud_store::runs::{New, RunId};
+use aula_cloud_store::tasks::{BuildInput, NO_PERSON, Task, TaskKind, ask};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::{ARCHIVED, GitBuild};
@@ -185,7 +185,7 @@ impl GitBuild {
         project: &Unarchived<Project>,
         draft: &DraftRow,
         by: By<'_>,
-    ) -> Result<Result<Option<(Task, RunId)>, Waits>, Failure> {
+    ) -> Result<Result<Option<(Task, RunId)>, &'static str>, Failure> {
         let newest = &draft.newest;
         if matches!(by, By::Close(_))
             || draft.closed.is_some()
@@ -193,20 +193,19 @@ impl GitBuild {
         {
             return Ok(Ok(None));
         }
-        let Some(person) = &newest.person else { return Ok(Err(Waits::NoPerson)) };
-        let build = BuildInput {
+        let Some(person) = &newest.person else { return Ok(Err(NO_PERSON)) };
+        let build = TaskKind::Build(BuildInput {
             branch: draft.branch.clone(),
             commit: newest.commit.clone(),
             subject: newest.subject.clone(),
+        });
+        let new = match by {
+            By::Push(_) => New::Asked,
+            By::Close(_) | By::Git => New::ByServer,
         };
         let by = Actor::agent(person);
-        let most = self.settings.limits.builds_per_person_per_hour;
         let mut change = self.store.database.begin().await?;
-        let asked = ask_build(&mut change, &self.store.bucket, project, build, by, most).await?;
-        let asked = match asked {
-            Ok(asked) => asked,
-            Err(over) => return Ok(Err(Waits::OverLimit(over))),
-        };
+        let asked = ask(&mut change, &self.store.bucket, project, &build, by, new).await?;
         change.commit().await?;
         Ok(Ok(asked.started.then_some((asked.task, asked.run))))
     }

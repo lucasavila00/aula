@@ -14,7 +14,7 @@
 //! | `orgs` | The ids and the addresses of the organizations |
 //! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
 //! | `tasks` | The builds and the downloads: ask and retry |
-//! | `runs` | The runs: start, stop, move to top, and the hourly limit of a person |
+//! | `runs` | The runs: start, stop and move to top |
 //! | `log`, `stored` | The log of a run, its report, and the other files of a build in the bucket |
 //! | `downloads` | The options of an MP4 file of a video, and its place in the bucket |
 //! | `activity` | The row of an action of a person or an agent |

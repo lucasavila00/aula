@@ -50,8 +50,6 @@
     "packages": { "maxGigabytes": 1, "unusedDays": 30 },
   },
   "limits": {
-    // The builds that one person starts in one hour, retries too. The two files have this limit.
-    "buildsPerPersonPerHour": 30,
     // The builds and the exports that run at the same time.
     "buildsAtOnce": 2,
     // The most memory of one build, and of one export, in GiB. aula ends a run that uses more. The memory of the server must be

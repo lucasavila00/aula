@@ -142,7 +142,7 @@ async fn two_builds_share_the_places_at_the_speech_server() {
     let one = 1.try_into().unwrap();
     let two = 2.try_into().unwrap();
     let of_git =
-        git_build::Limits { builds_at_once: two, speech_requests_at_once: one, ..git_limits(10) };
+        git_build::Limits { builds_at_once: two, speech_requests_at_once: one, ..git_limits() };
     let mut install = Install::with(limits(10), of_git).await;
     let answers = &install.fakes.shared.clone().unspoken;
     answers.send_replace(Some(("", None)));
@@ -181,7 +181,7 @@ async fn two_builds_share_the_places_at_the_speech_server() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sentence_that_waits_for_its_turn_does_not_get_the_sound_of_another_version() {
     let one = 1.try_into().unwrap();
-    let of_git = git_build::Limits { speech_requests_at_once: one, ..git_limits(10) };
+    let of_git = git_build::Limits { speech_requests_at_once: one, ..git_limits() };
     let install = Install::with(limits(10), of_git).await;
     install.sign_in().await;
     let url = install.narration_url().await;

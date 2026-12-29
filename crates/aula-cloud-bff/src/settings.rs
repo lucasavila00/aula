@@ -96,7 +96,7 @@ pub struct Seed {
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Limits {
-    /// The builds that a person starts.
+    /// The builds that a person starts: their pushes and retries.
     pub builds_per_person_per_hour: NonZeroU32,
     /// The write tokens of git that the tool `remote` gives.
     pub git_tokens_per_person_per_hour: NonZeroU32,
@@ -127,8 +127,7 @@ impl Settings {
 
     /// The values of the settings that the git + build server has too.
     pub fn shared(&self) -> BTreeMap<String, String> {
-        let builds = self.limits.builds_per_person_per_hour;
-        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3, builds)
+        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3)
     }
 }
 

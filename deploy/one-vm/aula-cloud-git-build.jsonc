@@ -4,8 +4,6 @@
   "appUrl": "https://videos.example.com",
 
   "limits": {
-    // `aula-cloud-bff.jsonc` has this limit too.
-    "buildsPerPersonPerHour": 30,
     // For 8 GB of memory: two builds of 2 GiB, and 4 GiB for the rest.
     "buildsAtOnce": 2,
     "maxMemoryGigabytes": 2,

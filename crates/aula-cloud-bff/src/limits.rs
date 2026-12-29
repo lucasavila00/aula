@@ -1,6 +1,5 @@
-//! The hourly limits of the MCP calls of a person: `mcpToolCallsPerPersonPerHour`, and
-//! `gitTokensPerPersonPerHour` for the tokens of the tool `remote`. The table `starts` has a row for each one of the last
-//! hour. `aula_cloud_store::runs` has the limit of the builds.
+//! The limits of a person: `docs/adr/34-cloud-rate-limits.md`. The table `starts` has a row for each MCP call and each token of
+//! the tool `remote` of the last hour, and the runs are the builds.
 
 use aula_cloud_store::people::PersonId;
 use chrono::{TimeDelta, Utc};
@@ -8,6 +7,29 @@ use chrono::{TimeDelta, Utc};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sign_in::Person;
+
+/// Why `person` can start no build now. A push and a retry of a build ask it before they do anything. It reserves nothing, so
+/// two requests at the same time can both pass.
+pub async fn no_build(server: &Server, person: &Person) -> Result<Option<String>, Failure> {
+    let builds = server.settings.limits.builds_per_person_per_hour;
+    let hour = sqlx::query!(
+        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
+           FROM runs JOIN tasks ON tasks.id = task WHERE kind = 'build' AND asked_by = $1 AND NOT by_server
+             AND queued_at >= now() - interval '1 hour'"#,
+        person.id.key(),
+    )
+    .fetch_one(&server.store.database)
+    .await?;
+    let Some(oldest) = hour.oldest.filter(|_| hour.started >= i64::from(builds.get())) else {
+        return Ok(None);
+    };
+    let after = (oldest + TimeDelta::hours(1)).format("%H:%M");
+    let name = if builds.get() == 1 { "build" } else { "builds" };
+    Ok(Some(format!(
+        "Build limit reached: {builds} {name} in one hour (buildsPerPersonPerHour) for {}. Try again after {after} UTC.",
+        person.email
+    )))
+}
 
 /// Counts a call of a tool by `person`, or gives what the agent reads when it is over the limit.
 pub async fn count_call(server: &Server, person: &Person) -> Result<Result<(), String>, Failure> {

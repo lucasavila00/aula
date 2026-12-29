@@ -150,7 +150,7 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     // Another value of a setting of the two files: the log of the git + build server has it one time, and the calls pass.
     let database = install.server.settings.database_url.clone();
     let mut settings = settings(database, &install._bucket, git.url.clone());
-    settings.limits.builds_per_person_per_hour = 9.try_into().unwrap();
+    settings.video_language = NarrationLanguage::PtBr;
     let next = web_app(install.folder.path(), "1.11.0");
     let mut next = Server::open(settings, next).await.unwrap();
     // The server of another version, with the same calls.
@@ -162,7 +162,7 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     for _ in 0..2 {
         assert!(next.git.call(main()).await.is_ok());
     }
-    let says = "the setting limits.buildsPerPersonPerHour is \"9\" in aula-cloud-bff.jsonc and \"10\" in \
+    let says = "the setting videoLanguage is \"pt-BR\" in aula-cloud-bff.jsonc and \"en\" in \
                 aula-cloud-git-build.jsonc: give the two files the same value";
     assert_eq!(different(), [says.to_owned()].into());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();

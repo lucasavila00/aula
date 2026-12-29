@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fs;
-use std::num::NonZeroU32;
 use std::path::Path;
 
 use aula_contract::settings_file;
@@ -86,7 +85,6 @@ pub fn shared(
     video_language: NarrationLanguage,
     database_url: &Url,
     s3: &Place,
-    builds_per_person_per_hour: NonZeroU32,
 ) -> BTreeMap<String, String> {
     [
         ("appUrl", app_url.url.clone()),
@@ -95,7 +93,6 @@ pub fn shared(
         ("s3.endpointUrl", s3.endpoint_url.to_string()),
         ("s3.region", s3.region.clone()),
         ("s3.bucketName", s3.bucket_name.clone()),
-        ("limits.buildsPerPersonPerHour", builds_per_person_per_hour.to_string()),
     ]
     .map(|(name, value)| (name.to_owned(), value))
     .into()

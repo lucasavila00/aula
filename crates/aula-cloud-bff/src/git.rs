@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{GIT, GitPath};
-use aula_cloud_s2s_contract::{Exchange, is_name};
+use aula_cloud_s2s_contract::{Exchange, Service, Step, is_name};
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::random;
@@ -15,6 +15,7 @@ use axum::response::{IntoResponse as _, Response};
 use crate::answer::Failure;
 use crate::git_build::forwarded;
 use crate::levels::Member;
+use crate::limits::no_build;
 use crate::pages::WebApp;
 use crate::projects::Closed;
 use crate::server::Server;
@@ -54,8 +55,13 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
     let Some((address, exchange)) = found.filter(|(address, _)| is_name(address)) else {
         return (StatusCode::NOT_FOUND, "not a git URL of aula-cloud").into_response();
     };
+    // The start of the line of a refusal. After it sent the commits, git reads only the error channel, 3.
+    let start = match exchange {
+        Exchange { service: Service::ReceivePack, step: Step::Result } => "\u{3}",
+        _ => "ERR ",
+    };
     let refuse = |message: &str| {
-        let line = format!("ERR {message}\n");
+        let line = format!("{start}{message}\n");
         let kind = [(header::CONTENT_TYPE, exchange.content_type())];
         // A line of git starts with its length, these four digits too.
         (kind, format!("{:04x}{line}", line.len() + 4)).into_response()
@@ -86,6 +92,14 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
         Access::Archived => return refuse(&format!("the repository {named} is archived")),
         Access::Unknown => return refuse(&server.try_again().to_string()),
     };
+    // Git asks for the refs before it sends the commits, so a refused push sends nothing.
+    if exchange.service == Service::ReceivePack {
+        match no_build(server, &member.person).await {
+            Ok(None) => {}
+            Ok(Some(why)) => return refuse(&why),
+            Err(failure) => return refuse(&failure.told().1),
+        }
+    }
     let rest = uri.path().split_once(".git/").map_or("", |(_, rest)| rest);
     match server.git.git(&project.id, rest, &member.person, request).await {
         Ok(answer) => forwarded(answer),

@@ -58,6 +58,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid for the project of the address. A clone and a fetch have this check too. | There is no token, or it is expired, wrong or of another project. The answer is the same when no project has the address, and when the project is archived and the person cannot read it. | `the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud …` |
 | Sign-in | aula-cloud can ask the identity provider if the person still has access. | The provider is down. Push again later with the same token. | `<issuer> is down: try again` |
+| Builds of the hour | The person of the token has room for one more build in this hour: [`limits.buildsPerPersonPerHour`](../cloud/install.md#the-settings). A clone and a fetch do not have this check. | The person has the most builds of the hour. Push again after the time of the message. | `Build limit reached: 30 builds in one hour (buildsPerPersonPerHour) for ana@example.com. Try again after 14:05 UTC.` |
 | The git server | It answers. A clone and a fetch have this check too. | It does not answer, for example in a deploy. Run the same command again. | `Try again after 30 seconds.` |
 
 The pushes to one repository run one at a time.
@@ -77,7 +78,6 @@ remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 | Line | For | When it is absent |
 | --- | --- | --- |
 | The build of the commit, and its run with the number that the MCP tools `run`, `stop`, `retry`, `errors` and `warnings` take. Then the MCP tool that gives the result of the build | The agent | The push started no run. |
-| Why the build waits, in place of the line of the build: the person has the most builds of the hour. It starts by itself after the time that the line gives | The agent | The build does not wait. |
 | The draft page | The person | The work that follows the push failed (the log of the server has the error), or a person archived the project at the same time. Then the line of the build is absent too. |
 
 A refused push has none of these lines. A client that does not ask for the side band gets none.

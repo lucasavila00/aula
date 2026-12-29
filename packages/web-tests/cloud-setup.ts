@@ -227,8 +227,7 @@ export async function installImages(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const { gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour, ...ofGitBuild } = limits;
-  const { buildsPerPersonPerHour } = limits;
+  const { buildsPerPersonPerHour, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour, ...ofGitBuild } = limits;
   /** The settings that the two files have. */
   const shared = {
     appUrl: APP,
