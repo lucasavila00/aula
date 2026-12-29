@@ -1,7 +1,7 @@
 // The Videos tab of a draft page and of a version page: the videos of one passed build. Each video
 // is one row: its thumbnail (a click plays it; the length is on the thumbnail), its title, and its
 // chapters as a disclosure ("4 chapters"). Each chapter has its number, its heading and its start;
-// a click plays the video. A list of one video starts open. Code mode adds the ids.
+// a click plays the video. The find of the browser opens a closed disclosure (`hiddenUntilFound`). A list of one video starts open. Code mode adds the ids.
 import type { Capabilities } from "@beff/diy";
 import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
@@ -67,7 +67,7 @@ function VideoItem({
           <Collapsible.DefaultTrigger className="min-h-7">
             {plural(video.chapters.length, "chapter", "chapters")}
           </Collapsible.DefaultTrigger>
-          <Collapsible.Panel>
+          <Collapsible.Panel hiddenUntilFound>
             <ol aria-label={`Chapters of ${video.title}`} className="mt-1 flex max-w-[560px] flex-col">
               {video.chapters.map((chapter, at) => (
                 <li key={chapter.id} className="border-t border-kumo-hairline">

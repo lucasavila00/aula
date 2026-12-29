@@ -2,6 +2,8 @@
 // and the narration of each changed chapter as prose: the old and the new text of a paragraph are side by side, or one below
 // the other on a phone, with the changed words marked. A reviewer who reads no code reads this section; it names videos and chapters by their titles and
 // headings. Code mode adds the ids and the hashes. The server gives the paragraphs; this file only shows them.
+// The page has the text of each closed part (`hiddenUntilFound`), so the find of the browser opens the part. Such a panel has
+// no layout class of its own: a `display` or a padding would show while it is closed.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LayerCard, Link, Text } from "@cloudflare/kumo";
 import { useState, type ReactNode } from "react";
@@ -171,15 +173,17 @@ function SameRun({
       <Collapsible.DefaultTrigger className="min-h-7 text-kumo-subtle">
         {`${plural(paragraphs.length, "paragraph", "paragraphs")} unchanged`}
       </Collapsible.DefaultTrigger>
-      <Collapsible.Panel className="flex flex-col gap-2 pt-2">
-        {paragraphs.map(
-          ({ after, link }, at) =>
-            after != null && (
-              <p key={at} className="m-0 flex gap-x-3 px-3 text-[14px] leading-5 text-kumo-subtle">
-                <Said capabilities={capabilities} said={after} link={link} marked="" />
-              </p>
-            ),
-        )}
+      <Collapsible.Panel hiddenUntilFound>
+        <div className="flex flex-col gap-2 pt-2">
+          {paragraphs.map(
+            ({ after, link }, at) =>
+              after != null && (
+                <p key={at} className="m-0 flex gap-x-3 px-3 text-[14px] leading-5 text-kumo-subtle">
+                  <Said capabilities={capabilities} said={after} link={link} marked="" />
+                </p>
+              ),
+          )}
+        </div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );
@@ -299,8 +303,10 @@ function Chapter({
     <li className={CHAPTER_ROW} aria-label={`Chapter ${chapter.heading}`}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         {heading}
-        <Collapsible.Panel className="flex flex-col gap-2 pt-2">
-          <Paragraphs capabilities={capabilities} chapter={chapter} />
+        <Collapsible.Panel hiddenUntilFound>
+          <div className="pt-2">
+            <Paragraphs capabilities={capabilities} chapter={chapter} />
+          </div>
         </Collapsible.Panel>
       </Collapsible.Root>
     </li>
@@ -377,7 +383,7 @@ function VideoRow({
           <span className="text-sm text-kumo-subtle">{videoRowLine(video, many)}</span>
           {video.link != null && <Watch capabilities={capabilities} link={video.link} />}
         </div>
-        <Collapsible.Panel>
+        <Collapsible.Panel hiddenUntilFound>
           <VideoBody capabilities={capabilities} video={video} codeMode={codeMode} many={many} />
         </Collapsible.Panel>
       </Collapsible.Root>

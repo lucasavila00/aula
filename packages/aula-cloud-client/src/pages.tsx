@@ -1096,8 +1096,8 @@ const gitFacts = (
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). Only a draft has revisions,
- * comments and issues. */
+/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48), which the history keeps for
+ * Back. Only a draft has revisions, comments and issues. */
 type PageView = "changes" | "videos" | "revisions" | "comments" | "issues" | "commits" | "runs";
 
 /** The tabs of a draft page and of a version page. The page has the data of all of them. */
@@ -1343,7 +1343,7 @@ export function Branch({
   takesComment,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const [chosen, setView] = useState<PageView>("changes");
+  const [chosen, setView] = useRemember<PageView>("changes", "view");
   const view = shownView(chosen, bar.codeMode);
   const ended = bar.archived || state === "closed";
   const { author, time, check } = newest;
@@ -2615,7 +2615,7 @@ export function Version({
   codeChanges,
   info,
 }: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const [chosen, setView] = useState<PageView>("changes");
+  const [chosen, setView] = useRemember<PageView>("changes", "view");
   const view = shownView(chosen, bar.codeMode);
   const build = buildState(check, bar.archived);
   return (

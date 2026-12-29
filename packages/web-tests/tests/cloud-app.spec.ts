@@ -69,6 +69,7 @@ const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.me
 const {
   branchChanges,
   branchChangesCodeMode,
+  branchChangesWholeAndRemoved,
   branchesCodeModeOff,
   branchOutOfDate,
   branchOutOfDateBuilding,
@@ -92,6 +93,7 @@ const {
 }: {
   branchChanges: BranchProps;
   branchChangesCodeMode: BranchProps;
+  branchChangesWholeAndRemoved: BranchProps;
   branchesCodeModeOff: BranchesProps;
   branchOutOfDate: BranchProps;
   branchOutOfDateBuilding: BranchProps;
@@ -130,10 +132,11 @@ const {
   history: happyHistory,
   projectIssues,
   projectIssuesClosed,
-}: Record<"draft" | "draftInReview", BranchProps> & { history: HistoryProps } & Record<
-    "projectIssues" | "projectIssuesClosed",
-    IssuesProps
-  > = await happyPath("data");
+  videoManyIssues,
+}: Record<"draft" | "draftInReview", BranchProps> & {
+  history: HistoryProps;
+  videoManyIssues: (frame: string) => VideoProps;
+} & Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
 const {
   activityFrom,
   noActivity,
@@ -462,6 +465,103 @@ test("the tabs of a draft and of a version ask for no page, and the tab Commits 
   await page.goto(new URL(AT_COMMIT, server.url).href);
   await expect(tab("Files")).toBeVisible();
   await expect(tab("Commits")).toHaveCount(0);
+});
+
+test("Back shows a draft and a version with the tab that was open, and a video at the place where the person was", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const [draft, version] = ["/acme/projects/demo-videos/drafts/a", "/acme/projects/demo-videos/history/1"];
+  const other = "/acme/projects/demo-videos/drafts/b";
+  await using server = await appServer(
+    app,
+    {
+      [draft]: { component: "Branch", props: () => branchChanges },
+      [other]: { component: "Branch", props: () => branchChanges },
+      [version]: { component: "Version", props: () => versionTypicalWriter },
+      [VIDEO_PAGE]: {
+        component: "Video",
+        props: () => {
+          const video = videoManyIssues("about:blank");
+          const up = { project: "Demo videos", href: other, level: null };
+          return { ...video, bar: { ...video.bar, up } };
+        },
+      },
+    },
+    () => true,
+  );
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  const videos = page.getByRole("region", { name: "Videos", exact: true });
+  const place = () => page.evaluate(() => scrollY);
+  const comesBack = async (): Promise<void> => {
+    await expect(page.locator("main iframe")).toBeVisible();
+    await expect.poll(place).toBe(300);
+  };
+  for (const path of [draft, version]) {
+    await page.goto(new URL(path, server.url).href);
+    await tab("Videos").click();
+    await videos.locator(`a[href^="${VIDEO_PAGE}"]`).first().click();
+    await expect(page.locator("main iframe")).toBeVisible();
+    expect(await place()).toBe(0);
+    await page.evaluate(() => scrollTo(0, 300));
+    // Inertia writes the place in the history a moment after the scroll.
+    await expect.poll(() => page.evaluate(() => history.state.documentScrollPosition?.top)).toBe(300);
+    // An event and not a click: a click scrolls to the link first.
+    await page.locator(`a[href="${other}"]`).first().dispatchEvent("click");
+    // Another draft has its own tab, and opens at its top.
+    await expect(tab("Changes")).toHaveAttribute("aria-selected", "true");
+    expect(await place()).toBe(0);
+
+    app.visits.length = 0;
+    await page.goBack();
+    await comesBack();
+    // The video is from the server and not from the history.
+    expect(app.visits).toEqual([VIDEO_PAGE]);
+    await page.reload();
+    await comesBack();
+    await page.goto("about:blank");
+    await page.goBack();
+    await comesBack();
+
+    await page.goBack();
+    await expect(tab("Videos")).toHaveAttribute("aria-selected", "true");
+    await expect(videos).toBeVisible();
+    await expect(page).toHaveURL(new URL(path, server.url).href);
+  }
+});
+
+test("the find of the browser opens each closed part of Changes and of Videos", async ({ page }) => {
+  const [few, many] = ["/acme/projects/demo-videos/drafts/a", "/acme/projects/demo-videos/drafts/b"];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [few]: { component: "Branch", props: () => branchChanges },
+      [many]: { component: "Branch", props: () => branchChangesWholeAndRemoved },
+    },
+    () => true,
+  );
+  const main = page.getByRole("main");
+  for (const [path, tab, text, part] of [
+    [few, "Changes", "This is the first video.", /First Video$/],
+    [few, "Changes", "It has two sentences more.", "2 paragraphs unchanged"],
+    [few, "Videos", "Find a video", /chapters$/],
+    // A closed chapter in a closed video.
+    [many, "Changes", "Here is the old tour.", /The old tour$/],
+  ] as const) {
+    await page.goto(new URL(path, server.url).href);
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    const words = main.getByText(text, { exact: true });
+    const button = main.getByRole("button", { name: part });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(words).toBeHidden();
+    // Playwright cannot open the find bar. A link to a text sends the same event, `beforematch`, to the closed part.
+    await page.evaluate((word) => {
+      location.hash = `:~:text=${encodeURIComponent(word)}`;
+    }, text);
+    await expect(words).toBeVisible();
+    await button.click();
+    await expect(words).toBeHidden();
+  }
 });
 
 /** The colours around the element with the focus, 1 px out of the middle of each side, in a screenshot of `page`. */
