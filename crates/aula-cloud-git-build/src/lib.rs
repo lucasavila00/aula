@@ -113,8 +113,8 @@ pub struct GitBuild {
     pub git: ProjectGit,
     /// What is the same for each build.
     pub install: Install,
-    /// Whether the server stops: the queue starts no build.
-    stopping: watch::Sender<bool>,
+    /// Whether the server stops: the queue starts no run.
+    pub stopping: watch::Sender<bool>,
     /// The lock of the folder `data`. Each task that uses the server keeps it.
     pub _data_lock: File,
 }

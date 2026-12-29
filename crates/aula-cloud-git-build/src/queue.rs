@@ -124,11 +124,15 @@ impl Queue {
         Running::open(&self.server, id).await?.end(&self.server, How::Lost).await
     }
 
-    /// Starts the runs that have a place, in the order of the view `queue`. Only the queue of the one server with the lock of
-    /// the folder `data` calls it, so no other one counts the runs at the same time.
+    /// Starts the runs that have a place, in the order of the view `queue`. A server that stops starts none. Only the queue of
+    /// the one server with the lock of the folder `data` calls it, so no other one counts the runs at the same time.
     async fn fill(&mut self) -> Result<(), Failure> {
         let places = i64::from(self.server.settings.limits.builds_at_once.get());
         loop {
+            // The stop can come after the queue looked for it, and the end of a run then puts its next run in the queue.
+            if *self.server.stopping.borrow() {
+                return Ok(());
+            }
             // A task has its place until its end, also when a person stopped its run. A run that runs with no task is a lost one
             // whose end could not be written: it has a place too.
             let known = self.known();
