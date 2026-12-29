@@ -119,7 +119,7 @@ import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerSearch } from "./use-list-search.ts";
+import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerChoice, useServerSearch } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -1716,23 +1716,24 @@ export function Activity({
     void capabilities.inertia.post(
       "/{org}/actions/activity/show",
       { org },
-      { view: next, query: { q: q === "" ? null : q }, cursor },
+      { view: next, query: { q }, cursor },
       { only: ["activity", "view"], ...how },
     );
-  const search = useServerSearch("Search activity", (q) => show(view, q, null, SEARCH_VISIT));
+  const { search, ...choice } = useServerChoice("Search activity", view, (ask, how) =>
+    show(ask.view, ask.q, null, how),
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="activity" title="Activity" />
       <ListHead
         search={search}
         choice={{
+          ...choice,
           name: "Whose activity",
-          value: view,
           options: [
             { id: "mine", word: "Mine" },
             { id: "all", word: "All" },
           ],
-          onChange: (next) => show(next, search.text, null, SEARCH_VISIT),
         }}
       />
       {items.length === 0 ? (
