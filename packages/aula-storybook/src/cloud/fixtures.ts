@@ -700,6 +700,7 @@ export const branchEmptyWriter: BranchProps = {
   takesComment: true,
   issues: [],
   missingVersion: null,
+  waits: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -724,6 +725,7 @@ const branchTypicalWriter: BranchProps = {
   takesComment: true,
   issues: [],
   missingVersion: null,
+  waits: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -754,6 +756,7 @@ export const branchLongNames: BranchProps = {
   takesComment: true,
   issues: [],
   missingVersion: null,
+  waits: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -763,6 +766,7 @@ const NOT_IN_DRAFT =
 export const branchPublishRefused: BranchProps = {
   ...branchTypicalWriter,
   missingVersion: 4,
+  waits: null,
   notPublishable: NOT_IN_DRAFT,
   refused: `Publish refused: ${NOT_IN_DRAFT}`,
 };
@@ -955,6 +959,7 @@ export const branchOutOfDate: BranchProps = {
   ...branchChanges,
   ...page(inDrafts("demo-videos"), { codeMode: false }),
   missingVersion: 4,
+  waits: null,
   notPublishable: NOT_IN_DRAFT,
 };
 /** The same, while the build of its newest revision runs. */
@@ -974,6 +979,7 @@ export const branchClosed: BranchProps = {
   ...page(inDrafts("demo-videos"), { codeMode: false }),
   state: "closed",
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
+  waits: null,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
   takesComment: false,
 };
@@ -1667,6 +1673,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   takesComment: true,
   issues: [],
   missingVersion: null,
+  waits: null,
   notPublishable: null,
   newLinks: [],
   refused: null,

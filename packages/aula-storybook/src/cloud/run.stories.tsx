@@ -26,7 +26,6 @@ import {
   runPassed,
   runQueued,
   runQueuedThird,
-  runRefused,
   runStopped,
   runStoppedByPerson,
   runTooLong,
@@ -84,7 +83,6 @@ export const Stopped: Story = { args: runStopped };
 /** A person stopped it: the page says who. */
 export const StoppedByPerson: Story = { args: runStoppedByPerson };
 /** The person started too many builds in one hour. */
-export const Refused: Story = { args: runRefused };
 export const Queued: Story = { args: runQueued };
 export const QueuedThird: Story = { args: runQueuedThird };
 export const RunningAtStart: Story = { args: runAtStart };

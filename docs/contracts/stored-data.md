@@ -240,7 +240,7 @@ One row for each try to do a task. The rows are the queue of the git + build ser
 | `report` | `TEXT` | Yes | `<hash>` of [the report](#the-report-of-a-run) of an ended run. It is null while the run is queued or running. |
 | `warnings` | `BIGINT` | No | The number of the warnings of the check of a build. `report` has their texts. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
-| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the run went in the queue. It is null for a refused run. |
+| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the run went in the queue. It is null for a run that never was in it. |
 | `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a run that it made, put the run at the top of the queue. When it is null, `queued_at` gives the place. |
 | `started_at` | `TIMESTAMPTZ` | Yes | The time when the run got a place. |
 | `ended_at` | `TIMESTAMPTZ` | Yes | The time when the run ended. It is null while the run is queued or running. |
@@ -605,7 +605,7 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 | --- | --- |
 | The check | Each error, with the fields that aula knows. A type error has its file and its line, and no video: aula checks the types before it knows the videos. |
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
-| A stop or a refusal | One error with only `message`: why |
+| A stop | One error with only `message`: why |
 
 The column `step` of `runs` has the step that ended the run. The errors of the check and those of the speech are of the step `build`. The server never reads an error from the text of the output.
 
@@ -620,4 +620,3 @@ The column `state` of `runs` is a [`RunState`](../../crates/aula-cloud-contract/
 | `passed` | Yes | The run made its build or its download. | |
 | `failed` | Yes | The video or the project is wrong. | A new commit fixes it. |
 | `stopped` | Yes | A person or their agent stopped the run (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the run came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next run starts by itself. |
-| `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |

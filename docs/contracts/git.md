@@ -77,6 +77,7 @@ remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 | Line | For | When it is absent |
 | --- | --- | --- |
 | The build of the commit, and its run with the number that the MCP tools `run`, `stop`, `retry`, `errors` and `warnings` take. Then the MCP tool that gives the result of the build | The agent | The push started no run. |
+| Why the build waits, in place of the line of the build: the person has the most builds of the hour. It starts by itself after the time that the line gives | The agent | The build does not wait. |
 | The draft page | The person | The work that follows the push failed (the log of the server has the error), or a person archived the project at the same time. Then the line of the build is absent too. |
 
 A refused push has none of these lines. A client that does not ask for the side band gets none.

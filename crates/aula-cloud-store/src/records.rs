@@ -368,7 +368,7 @@ pub enum NotPublishable {
     Missing(i64),
     /// Its build waits or runs, or the server starts it by itself.
     NotReady,
-    /// Its build was refused or stopped.
+    /// Its build stopped.
     NotBuilt,
     /// Its build failed.
     Failed,
@@ -423,9 +423,7 @@ pub fn not_publishable(
         ShownBuild::Passed(_) if open_threads == 0 => None,
         ShownBuild::Passed(_) => Some(NotPublishable::OpenThreads(open_threads)),
         ShownBuild::None | ShownBuild::Active(_) => Some(NotPublishable::NotReady),
-        ShownBuild::Ended(Build { state: RunState::Refused | RunState::Stopped, .. }) => {
-            Some(NotPublishable::NotBuilt)
-        }
+        ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => Some(NotPublishable::NotBuilt),
         ShownBuild::Ended(_) => Some(NotPublishable::Failed),
     }
 }

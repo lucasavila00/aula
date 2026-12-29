@@ -172,7 +172,13 @@ impl Tools {
         }
         text += &self.build_text(builds, Of::Draft).await?;
         if builds.is_empty() && draft.is_open() && project.archived.is_none() {
-            text += ": the app starts its build by itself. Call draft again after 15 seconds";
+            match &now.waits {
+                Some(why) => write!(text, ". {why}")?,
+                None => {
+                    text +=
+                        ": the app starts its build by itself. Call draft again after 15 seconds";
+                }
+            }
         }
         if let Some(changed) = changed_of(server, &project, &draft, &now) {
             text += &changed_text(&now, &changed);
@@ -225,7 +231,7 @@ impl Tools {
                 (RunState::Stopped, Some(person)) => format!(
                     "\n  stopped by {person}: do not call retry with run {run} unless the person asks"
                 ),
-                (RunState::Stopped | RunState::Refused, _) => {
+                (RunState::Stopped, None) => {
                     format!("\n  to build it again, call retry with run {run}")
                 }
                 _ => String::new(),

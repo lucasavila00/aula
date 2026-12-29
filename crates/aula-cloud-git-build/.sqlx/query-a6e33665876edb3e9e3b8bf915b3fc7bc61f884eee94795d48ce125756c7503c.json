@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(BOOL_OR(\"commit\" = $2), FALSE) AS \"head!\", COALESCE(BOOL_OR(branch = $3), FALSE) AS \"draft!\"\n               FROM builds JOIN tasks ON tasks.id = task WHERE project = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "head!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "draft!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "a6e33665876edb3e9e3b8bf915b3fc7bc61f884eee94795d48ce125756c7503c"
+}

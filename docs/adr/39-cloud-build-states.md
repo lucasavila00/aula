@@ -10,7 +10,7 @@ A run is one row of the table `runs`. While it runs, it also has one task in the
 
 - `runs` has what each run has: who asked for it, its place, its state, its step, its times, its report and its log. The input and the result are in the table of the task.
 - The queue does not know a kind. It gives the work to the code of the kind ([`tasks.rs`](../../crates/aula-cloud-git-build/src/tasks.rs)). The kinds are one enum, and there is no plug-in system.
-- A run is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended run never changes.
+- A run is `queued`, then `running`, and ends as `passed`, `failed` or `stopped`. An ended run never changes.
 
 ## What a person or an agent does
 
@@ -19,7 +19,7 @@ Each of these is one function for all the kinds, in [`tasks.rs`](../../crates/au
 | Action | What it does |
 | --- | --- |
 | Ask | Finds the task, or makes it. It starts a run when the task has no run that waits or runs, and a new request needs one. Two equal requests at the same time have one task and one run: the column `key` says what a task is, and it is unique. |
-| Retry | Starts a new run of a task. It works when no run of the task waits or runs, and the result is not there: the last run failed, stopped or was refused, or the MP4 file is expired. |
+| Retry | Starts a new run of a task. It works when no run of the task waits or runs, and the result is not there: the last run failed or stopped, or the MP4 file is expired. |
 | Stop | Ends a run that waits or runs. |
 | Move to top | Puts a run that waits before the others. |
 

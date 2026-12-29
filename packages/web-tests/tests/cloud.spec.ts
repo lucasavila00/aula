@@ -4015,7 +4015,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "limits: a build over the limit is refused, a new commit under it builds, and a token over the limit gets HTTP 429",
+    "limits: a build over the limit waits, a new commit under it builds, and a token over the limit gets HTTP 429",
     async () => {
       const email = "alice@example.com";
       const alice = await personId(email);
@@ -4034,73 +4034,55 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          INSERT INTO runs (task, asked_by, platform, state, report, created_at, queued_at, ended_at)
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
-      const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
-      // A new push over the limit is refused. From the commit of portuguese: under the limit, its
+      const reached = new RegExp(
+        `The build waits: ${String(limit)} builds in one hour\\. It starts by itself after \\d\\d:\\d\\d UTC\n`,
+      );
+      // A new push over the limit gets no run. From the commit of portuguese: under the limit, its
       // build runs and fails at once.
-      gitOk(work, "switch", "-c", "limits/refused", commits["portuguese"] ?? "");
+      gitOk(work, "switch", "-c", "limits/waits", commits["portuguese"] ?? "");
       await writeFile(join(work, "limits.txt"), "over the limit\n");
       gitOk(work, "add", "limits.txt");
       gitOk(work, "commit", "-m", "over the limit");
-      gitOk(work, "push", "origin", "limits/refused");
-      const refusedCommit = gitOk(work, "rev-parse", "HEAD");
-      commits["limits/refused"] = refusedCommit;
-      await expect.poll(() => draftOf("finance", "limits/refused"), { timeout: 60_000 }).toContain("\n  refused (");
-      const refused = await draftOf("finance", "limits/refused");
-      expect(refused).toContain(reached);
-      expect(refused).toMatch(/The build did not start\. Retry it after \d\d:\d\d UTC\./);
-      expect(refused).not.toContain("/videos/");
-      expect(
-        (
-          await local.rows(`SELECT state FROM runs WHERE id = ${String(await runOf(financeId, refusedCommit, 1))}`)
-        )[0]?.["state"],
-      ).toBe("refused");
-      // The page of the run, the draft page and the commit page show the state and the message.
-      expect(await writerHtml(session, await runPageOf(refusedCommit, 1))).toContain('"state":"refused"');
-      await page.goto(`${ORG}/projects/finance/drafts/limits/refused`);
-      await expect(page.getByText("Revision 1 is not ready", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
-      const limitError = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
-      await expect(limitError).toContainText(reached);
-      await page.goto(`${ORG}/projects/finance/commit/${refusedCommit}`);
-      await expect(page.getByRole("link", { name: "Refused", exact: true }).first()).toHaveAttribute(
-        "href",
-        await runPageOf(refusedCommit, 1),
-      );
-      await expect(page.getByRole("region", { name: /^Build \d+$/ })).toContainText(reached);
-      // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
-      // refused too.
-      const refusedRetry = await tool(bearer, "retry", { run: await runOf(financeId, refusedCommit, 1) });
-      expect(refusedRetry.refused, refusedRetry.text).toBe(true);
-      expect(refusedRetry.text).toContain(reached);
-      expect(
-        (
-          await local.rows(
-            `SELECT state, asked_by FROM runs WHERE id = ${String(await runOf(financeId, refusedCommit, 2))}`,
-          )
-        )[0],
-      ).toEqual({
-        state: "refused",
-        asked_by: alice,
-      });
+      gitOk(work, "push", "origin", "limits/waits");
+      const waiting = gitOk(work, "rev-parse", "HEAD");
+      const waits = await draftOf("finance", "limits/waits");
+      expect(waits).toContain(`@${waiting}, pushed by alice@example.com\n  not built. `);
+      expect(waits).toMatch(reached);
+      await page.goto(`${ORG}/projects/finance/drafts/limits/waits`);
+      await expect(
+        page.getByText(/^Revision 1 waits for its turn\. It starts by itself after \d\d:\d\d UTC\.$/),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+      // Retry counts too: no new run of the last build of portuguese, which failed.
+      const failed = await runOf(financeId, commits["portuguese"] ?? "", 1);
+      const runs = async () => (await local.rows("SELECT COUNT(*)::INT AS count FROM runs"))[0]?.["count"];
+      const before = await runs();
+      const overLimit = await tool(bearer, "retry", { run: failed });
+      expect(overLimit.refused, overLimit.text).toBe(true);
+      expect(overLimit.text).toMatch(/\(buildsPerPersonPerHour\)\. Try again after \d\d:\d\d UTC/);
+      await page.goto(await runPageOf(commits["portuguese"] ?? "", 1));
+      await page.getByRole("button", { name: /^Retry build \d+$/ }).click();
+      await expect(page.getByRole("alert")).toHaveText(/^Too many changes in one hour\. Retry after \d\d:\d\d UTC\.$/);
+      expect(await runs()).toBe(before);
 
       // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
-      // at the language of portuguese), and is not refused.
+      // at the language of portuguese).
       await local.run("DELETE FROM tasks WHERE project = 'limits-fill'");
       await local.run("DELETE FROM projects WHERE id = 'limits-fill'");
       gitOk(work, "commit", "--allow-empty", "-m", "Build again");
-      gitOk(work, "push", "origin", "limits/refused");
+      gitOk(work, "push", "origin", "limits/waits");
       const afterHour = gitOk(work, "rev-parse", "HEAD");
-      commits["limits/refused"] = afterHour;
+      commits["limits/waits"] = afterHour;
       await expect
         .poll(
           async () => {
-            const now = await draftOf("finance", "limits/refused");
+            const now = await draftOf("finance", "limits/waits");
             return now.includes(BUILDING) ? "" : now;
           },
           { timeout: 90_000, intervals: [2000] },
         )
         .toContain(`@${afterHour}, pushed by alice@example.com\n  failed (`);
-      expect(await draftOf("finance", "limits/refused")).toContain("the project is in pt-BR");
+      expect(await draftOf("finance", "limits/waits")).toContain("the project is in pt-BR");
 
       // A write token of remote over gitTokensPerPersonPerHour gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.

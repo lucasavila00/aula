@@ -908,6 +908,7 @@ function NotReadyBanner({
   of,
   state,
   retry,
+  waits,
   ended,
   children,
 }: {
@@ -917,12 +918,14 @@ function NotReadyBanner({
   readonly of: Parameters<typeof notReadyPrompt>[1];
   readonly state: RunState | "none";
   readonly retry: BranchProps["retry"];
+  readonly waits?: string | null | undefined;
   /** The draft is closed, or the project is archived: a person can do nothing here. */
   readonly ended: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
   if (state === "passed") return null;
   const { tone, title, why } = NOT_READY[state];
+  const more = waits ?? why;
   const params = { org, address };
   const back =
     of.kind === "draft"
@@ -942,7 +945,7 @@ function NotReadyBanner({
       <span className={`font-medium ${TONE_COLOR[tone]}`}>
         {of.kind === "draft" ? "Revision" : "Version"} {of.number} {title}
       </span>
-      .{!ended && why != null && ` ${why}`}
+      .{!ended && more != null && ` ${more}`}
       {children}
     </StateBanner>
   );
@@ -1205,6 +1208,7 @@ export function Branch({
   closed,
   version,
   retry,
+  waits,
   errors,
   runs,
   commits,
@@ -1344,6 +1348,7 @@ export function Branch({
             of={{ kind: "draft", branch, number: newest.number }}
             state={build}
             retry={retry}
+            waits={waits}
             ended={ended}
           >
             {shown != null &&
@@ -1992,12 +1997,8 @@ export function ProjectRuns({
   );
 }
 
-/** Why a run stopped or did not start: a person or the install is the cause, and not what the commit has. */
-function NotTheCommit({
-  state,
-  errors,
-  stoppedBy,
-}: Pick<RunProps["run"], "errors" | "stoppedBy"> & { readonly state: "stopped" | "refused" }) {
+/** Why a run stopped: a person or the install is the cause, and not what the commit has. */
+function NotTheCommit({ errors, stoppedBy }: Pick<RunProps["run"], "errors" | "stoppedBy">) {
   if (stoppedBy != null) {
     return (
       <StateBanner tone="alert">
@@ -2007,11 +2008,11 @@ function NotTheCommit({
   }
   return (
     <StateBanner tone="alert">
-      <span className={`font-medium ${TONE_COLOR.alert}`}>The server {state} this run</span>
+      <span className={`font-medium ${TONE_COLOR.alert}`}>The server stopped this run</span>
       <span className="block wrap-anywhere whitespace-pre-line first-letter:uppercase">
         {errors.map(({ message }) => message).join("\n")}
       </span>
-      {state === "stopped" && <span className="block">The videos are not the cause.</span>}
+      <span className="block">The videos are not the cause.</span>
     </StateBanner>
   );
 }
@@ -2118,9 +2119,7 @@ export function Run({
           ]}
         />
       </ItemHead>
-      {(state === "stopped" || state === "refused") && (
-        <NotTheCommit state={state} errors={run.errors} stoppedBy={run.stoppedBy} />
-      )}
+      {state === "stopped" && <NotTheCommit errors={run.errors} stoppedBy={run.stoppedBy} />}
       <RunReport
         key={run.run}
         capabilities={capabilities}

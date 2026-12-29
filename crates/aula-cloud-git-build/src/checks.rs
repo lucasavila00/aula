@@ -108,7 +108,7 @@ impl GitBuild {
                 let line = match self.follow(&project.id, branch, By::Git).await {
                     Err(failure) => format!("aula-cloud error: {of}: {}", causes(&*failure)),
                     Ok(Followed { waits: Some(why), .. }) => {
-                        format!("aula-cloud error: {of} waits: {why}")
+                        format!("aula-cloud: {of}: {why}")
                     }
                     Ok(Followed { started: Some(_), .. } | Followed { written: true, .. }) => {
                         format!("aula-cloud repaired {of}: it has its build")

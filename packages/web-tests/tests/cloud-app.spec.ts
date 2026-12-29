@@ -878,9 +878,9 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "video-old-revision": ["Video", plain(atRevision({ number: 1, newest: 2, state: "failed", ready: null }))],
   };
   const detail = { run: 455, place: 3, warningCount: 2, step: "npm ci" };
-  for (const state of ["queued", "running", "passed", "failed", "stopped", "refused"] as const) {
+  for (const state of ["queued", "running", "passed", "failed", "stopped"] as const) {
     const check = { state, detail };
-    const retry = state === "stopped" || state === "refused" ? 455 : null;
+    const retry = state === "stopped" ? 455 : null;
     const draft = { ...withCheck(branchChangesCodeMode, check), retry };
     pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
     pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed", takesComment: false })];

@@ -3,8 +3,10 @@ import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
+import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { textErrorsParser } from "./generated/contract.ts";
 
 /** Retry of the build or of the download of `run`. It shows `back` again, or the page of the new run. `run` does not change. */
 export function RetryButton({
@@ -27,16 +29,26 @@ export function RetryButton({
   readonly back: string | null | undefined;
 }) {
   const retry = useAction(capabilities, "/{org}/actions/run/retry", { org });
+  const [error, setError] = useState<string | null | undefined>(null);
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      icon={<ArrowClockwiseIcon size={14} aria-hidden="true" />}
-      onClick={() => void retry.submit({ run, back })}
-      loading={retry.pending}
-      {...(label == null ? {} : { "aria-label": label })}
-    >
-      {name == null ? "Retry" : `Retry ${name}`}
-    </Button>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<ArrowClockwiseIcon size={14} aria-hidden="true" />}
+        onClick={() =>
+          void retry.submit({ run, back }, { onError: (refused) => setError(textErrorsParser.parse(refused).text) })
+        }
+        loading={retry.pending}
+        {...(label == null ? {} : { "aria-label": label })}
+      >
+        {name == null ? "Retry" : `Retry ${name}`}
+      </Button>
+      {error != null && (
+        <span role="alert" className="text-kumo-danger">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
