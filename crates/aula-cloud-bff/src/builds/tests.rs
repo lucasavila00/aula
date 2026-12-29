@@ -102,6 +102,9 @@ pub fn limits(hourly: u32) -> Limits {
         git_tokens_per_person_per_hour: 1.try_into().unwrap(),
         mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
         builds_per_person_per_hour: hourly.try_into().unwrap(),
+        speech_dollars_per_person_per_hour: 4.0.try_into().unwrap(),
+        speech_dollars_per_person_per_day: 10.0.try_into().unwrap(),
+        speech_dollars_per_person_per_week: 30.0.try_into().unwrap(),
     }
 }
 
@@ -870,7 +873,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     assert_eq!((asked(), count()), (vec![last.clone(), last], 6));
     // The build paid for each sentence one time, also in the run that did not end.
     let all = "A square.The first video.".len() + LAST.len();
-    assert_eq!(install.new_speech().await, [(3, all)]);
+    assert_eq!(install.new_speech().await, [(3, i64::try_from(all).unwrap())]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -879,8 +882,9 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let (_, answer) = install.tool("voices", json!({})).await;
-    let offered: Vec<Value> =
+    let offered: Value =
         serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
+    let offered = offered["voices"].as_array().unwrap();
     let of = |id: &str| offered.iter().filter(|voice| voice["id"] == id).collect::<Vec<_>>();
     let george = json!({
         "id": GEORGE, "name": "George", "description": "aula's own voice.", "languages": ["en"],

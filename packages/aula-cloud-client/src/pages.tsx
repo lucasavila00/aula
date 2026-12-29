@@ -1729,12 +1729,12 @@ export function Commit({
               />
             )}
           </div>
-          {build.newSentences > 0 && (
+          {build.newSpeech != null && (
             <FactsLine
               facts={[
                 {
                   id: "speech",
-                  fact: `${plural(build.newSentences, "new sentence", "new sentences")}, ${plural(build.newCharacters, "character", "characters")}`,
+                  fact: `${plural(build.newSpeech.sentences, "new sentence", "new sentences")}, ${build.newSpeech.cost}`,
                 },
               ]}
             />

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) FILTER (WHERE result = 'new') AS \"sentences!\",\n                 COALESCE(SUM(cost_microdollars), 0)::BIGINT AS \"cost!\"\n               FROM speech_calls JOIN runs ON runs.id = run WHERE task = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sentences!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "cost!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "36980b18bfb6308939a54e0440a7b1c45607f78787712628e9afb1a770f92e68"
+}

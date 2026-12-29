@@ -207,6 +207,13 @@ mod tests {
             let error = error.to_string();
             assert!(error.contains("autoJoinOrg") && error.contains(why), "{error}");
         }
+
+        let settings = folder.path().join("aula-cloud-bff.jsonc");
+        let set = r#""speechDollarsPerPersonPerDay": "#;
+        assert!(file.contains(&format!("{set}10")));
+        fs::write(&settings, file.replace(&format!("{set}10"), &format!("{set}0"))).unwrap();
+        let error = Settings::read(&settings, |_| Some(LONG.to_owned())).err().unwrap().to_string();
+        assert!(error.contains("a limit in dollars must be more than 0"), "{error}");
     }
 
     #[test]

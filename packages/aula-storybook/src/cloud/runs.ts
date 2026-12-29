@@ -988,8 +988,7 @@ const commitPage = (at: Place): CommitProps => {
               id: taskOf(commit.hash),
               runs: rowsOf(draft, commit),
               retryable: isRetryable(commit.runs),
-              newSentences: 0,
-              newCharacters: 0,
+              newSpeech: null,
             },
       parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
@@ -1199,7 +1198,7 @@ export const commitNewSpeech: CommitProps = {
   ...commitPassed,
   commit: {
     ...commitPassed.commit,
-    build: commitPassed.commit.build && { ...commitPassed.commit.build, newSentences: 42, newCharacters: 3100 },
+    build: commitPassed.commit.build && { ...commitPassed.commit.build, newSpeech: { sentences: 42, cost: "$0.17" } },
   },
 };
 export const commitManyWarnings = commitPage(manyWarnings);

@@ -342,7 +342,9 @@ impl Speech {
         let real = self.server_of(&request.voice, version).await?;
         let name = &real.name;
         let wrong = |why: String| refusal(StatusCode::BAD_GATEWAY, why);
-        let said = real.ask(self.http.post(real.url("speech")).json(request)).await;
+        let body = serde_json::to_vec(request).map_err(|error| wrong(error.to_string()))?;
+        let asked = self.http.post(real.url("speech")).body(body);
+        let said = real.ask(asked.header("content-type", "application/json")).await;
         let Said { status, retry_after, cost, body } = said.map_err(wrong)?;
         if status != StatusCode::OK {
             let why = String::from_utf8_lossy(&body);
@@ -351,8 +353,9 @@ impl Speech {
             let status = status.as_u16();
             return Err(SpeechRefusal { status, retry_after, why, cost: cost.ok() });
         }
-        let cost = cost
-            .map_err(|why| wrong(format!("the speech server \"{name}\" gave a sound, but {why}")))?;
+        let cost = cost.map_err(|why| {
+            wrong(format!("the speech server \"{name}\" gave a sound, but {why}"))
+        })?;
         if !(body.starts_with(b"RIFF") && body.get(8..12) == Some(b"WAVE")) {
             let why = format!("the speech server \"{name}\" gave a file that is not a WAV file");
             return Err(SpeechRefusal { cost: Some(cost), ..wrong(why) });
@@ -459,11 +462,12 @@ async fn make(
     starts: oneshot::Sender<()>,
 ) -> Result<Answer, Failure> {
     let mut stopping = server.stopping.subscribe();
+    let asker_name = asker.name();
     let _place = tokio::select! {
         biased;
         // A server that stops starts no sentence.
         _ = stopping.wait_for(|stops| *stops) => return Ok(Err(waits())),
-        place = server.speech.turns.take(&asker.name()) => place,
+        place = server.speech.turns.take(&asker_name) => place,
     };
     // An error says that the one who asked is gone.
     starts.send(()).ok();

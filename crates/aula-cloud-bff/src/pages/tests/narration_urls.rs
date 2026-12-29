@@ -68,8 +68,8 @@ async fn only_an_admin_makes_lists_and_expires_a_narration_url() {
     assert_eq!(days.num_seconds(), 7 * 24 * 60 * 60);
     let mut expected = json!({
         "id": 1, "name": "For Ben", "made": { "person": ANA, "time": url["made"]["time"] },
-        "expiresAt": url["expiresAt"], "expired": null, "works": true, "sentences": 0,
-        "characters": 0, "usedAt": null,
+        "expiresAt": url["expiresAt"], "expired": null, "works": true,
+        "usedAt": null,
     });
     assert_eq!(urls["items"], json!([expected]));
 

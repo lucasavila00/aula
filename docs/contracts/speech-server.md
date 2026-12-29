@@ -123,9 +123,11 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.
 - The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
 - A new sentence has the cost that its server gives. A sentence that aula-cloud has already costs `0`.
-- A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer.
+- A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer. The sentence keeps its turn.
+- aula-cloud speaks and keeps each sentence that it gets, also when the one who asked goes away. So a sentence that got a `202` can cost `0` at the next request: its cost is in the row of the first one.
 - Each other answer of the server to `POST /speech` goes back with its status, its text, its `Retry-After` and its `Speech-Cost-Dollars`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice.
-- A new sentence adds to the numbers of the build or of the narration URL.
+- Each answer has a row in [`speech_calls`](stored-data.md#speech_calls), with its person and its cost.
+- The answer to a narration URL is `402` when the person who made the URL is over [a limit in dollars](../cloud/install.md#the-settings). aula-cloud then does not ask the speech server, also for a sentence that it has. A voice of aula has no such limit.
 
 A narration URL that does not work gives one of these answers. The text is for an agent:
 

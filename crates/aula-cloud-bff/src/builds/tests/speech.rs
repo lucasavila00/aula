@@ -26,20 +26,26 @@ impl Said {
 
 impl Install {
     /// The new sentences of each build and their characters, in the order of the builds.
-    pub async fn new_speech(&self) -> Vec<(i64, usize)> {
-        let rows = "SELECT new_sentences, new_characters FROM builds";
-        self.numbers(rows).await
+    pub async fn new_speech(&self) -> Vec<(i64, i64)> {
+        let rows = "SELECT COUNT(text), COALESCE(SUM(LENGTH(text)), 0)::BIGINT
+            FROM builds LEFT JOIN runs USING (task) LEFT JOIN speech_calls ON run = runs.id AND result = 'new'
+            GROUP BY task ORDER BY task";
+        sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
 
-    /// The numbers of each narration URL.
-    async fn of_urls(&self) -> Vec<(i64, usize)> {
-        self.numbers("SELECT sentences, characters FROM narration_urls ORDER BY id").await
+    /// The rows of the narration URLs in `speech_calls` since the last call, as `<person> <result> <cost> <text>`.
+    async fn of_urls(&self) -> Vec<String> {
+        let rows = "WITH gone AS (DELETE FROM speech_calls WHERE run IS NULL RETURNING *)
+            SELECT person || ' ' || result || ' ' || cost_microdollars || ' ' || text FROM gone ORDER BY id";
+        sqlx::query_scalar(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
 
-    async fn numbers(&self, rows: &'static str) -> Vec<(i64, usize)> {
-        let rows: Vec<(i64, i64)> =
-            sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap();
-        rows.into_iter().map(|(count, letters)| (count, letters.try_into().unwrap())).collect()
+    /// Ana used `dollars` for speech, `minutes` ago.
+    async fn used(&self, dollars: i64, minutes: i32) {
+        let row = "INSERT INTO speech_calls (org, person, at, voice, text, result, cost_microdollars)
+            SELECT id, 'ana', now() - make_interval(mins => $2), 'acme/zoey', 'Before.', 'new', $1 * 1000000 FROM orgs";
+        let row = sqlx::query(row).bind(dollars).bind(minutes);
+        row.execute(&self.server.store.database).await.unwrap();
     }
 
     /// A narration URL that the agent of Ana makes.
@@ -93,7 +99,12 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     assert_eq!(costs, [Some("0"), Some(support::COST)]);
     assert_eq!(install.asks(&url, VOICE, SENTENCE).await.cost(), Some("0"));
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
-    assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);
+    // The same sentence for another person.
+    install.server.add_person("ben", "ben@acme.com").await;
+    install.sql("UPDATE narration_urls SET made_by = 'ben'").await;
+    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.cost(), Some("0"));
+    let rows = ["ana new 4100", "ana cached 0", "ana cached 0", "ben cached 0"];
+    assert_eq!(install.of_urls().await, rows.map(|row| format!("{row} {SENTENCE}")));
     let named = format!(r#"{{"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
     let builds = &install.git_build.settings.builds_folder;
     let kept = builds.join("sounds").join(format!("{:x}.wav", Sha256::digest(named)));
@@ -106,8 +117,13 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     assert_eq!(install.paid(), OTHERS.map(support::asked));
     let mut page = install.props(&format!("/acme/projects/finance/commit/{commit}")).await;
     let build = page["commit"]["build"].take();
-    let numbers = (&build["newSentences"], &build["newCharacters"]);
-    assert_eq!(numbers, (&json!(2), &json!(OTHERS.concat().len())));
+    assert_eq!(build["newSpeech"], json!({ "sentences": 2, "cost": "$0.0082" }));
+    let of_build = "SELECT person || ' ' || result || ' ' || cost_microdollars || ' ' || text
+        FROM speech_calls JOIN runs ON runs.id = run ORDER BY 1";
+    let of_build: Vec<String> =
+        sqlx::query_scalar(of_build).fetch_all(&install.server.store.database).await.unwrap();
+    let rows = [("cached 0", SENTENCE), ("new 4100", OTHERS[0]), ("new 4100", OTHERS[1])];
+    assert_eq!(of_build, rows.map(|(row, text)| format!("ana {row} {text}")));
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
     fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();
@@ -126,8 +142,8 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     drafts(&install, "money", "draft", None).await;
     install.links(of_money, of_finance);
     assert_eq!(install.paid(), [""; 0]);
-    assert_eq!(install.new_speech().await, [(2, OTHERS.concat().len()), (0, 0)]);
-    assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);
+    let characters = i64::try_from(OTHERS.concat().len()).unwrap();
+    assert_eq!(install.new_speech().await, [(2, characters), (0, 0)]);
 
     // Another version of the voice is another sound.
     let shared = &install.fakes.shared;
@@ -204,6 +220,130 @@ async fn a_sentence_that_waits_for_its_turn_does_not_get_the_sound_of_another_ve
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sentence_that_waits_is_spoken_when_the_one_who_asked_goes_away() {
+    let one = 1.try_into().unwrap();
+    let of_git = git_build::Limits { speech_requests_at_once: one, ..git_limits() };
+    let install = Install::with(limits(10), of_git).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let shared = &install.fakes.shared;
+    shared.unspoken.send_replace(Some((SENTENCE, None)));
+    let goes = async {
+        // After `SENTENCE`, which has the one place.
+        sleep(Duration::from_millis(200)).await;
+        let asks = install.asks(&url, VOICE, OTHERS[0]);
+        assert!(timeout(Duration::from_millis(500), asks).await.is_err());
+        shared.unspoken.send_replace(None);
+    };
+    let (first, ()) = tokio::join!(install.asks(&url, VOICE, SENTENCE), goes);
+    assert_eq!(first.status, StatusCode::OK);
+    support::until(support::SOON, "the row of the sentence", async || {
+        let rows = "SELECT COUNT(*) FROM speech_calls WHERE result = 'new'";
+        let rows: i64 =
+            sqlx::query_scalar(rows).fetch_one(&install.server.store.database).await.unwrap();
+        rows == 2
+    })
+    .await;
+    assert_eq!(install.asks(&url, VOICE, OTHERS[0]).await.cost(), Some("0"));
+    assert_eq!(install.paid(), [SENTENCE, OTHERS[0]].map(support::asked));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let minute = async |minutes: i32| -> String {
+        let minute = "SELECT to_char((now() + make_interval(mins => $1 + 1)) AT TIME ZONE 'UTC', 'HH24:MI \"UTC on\" FMDD FMMonth')";
+        let minute = sqlx::query_scalar(minute).bind(minutes);
+        minute.fetch_one(&install.server.store.database).await.unwrap()
+    };
+    const HOUR: i32 = 60;
+    const DAY: i32 = 24 * HOUR;
+    // What Ana used (the dollars, and the minutes since then), the text, and the minutes until she can ask again.
+    let cases: [(&[(i64, i32)], &str, &str, i32); 4] = [
+        // The newest 3 dollars are less than the limit: only the older ones must go.
+        (&[(3, 50), (3, 10)], "$4.00 in one hour (speechDollarsPerPersonPerHour)", "$6.00", 10),
+        (
+            &[(10, 5 * HOUR)],
+            "$10.00 in one day (speechDollarsPerPersonPerDay)",
+            "$10.00",
+            19 * HOUR,
+        ),
+        (
+            &[(9, 6 * DAY), (9, 5 * DAY), (9, 3 * DAY), (9, 2 * DAY)],
+            "$30.00 in one week (speechDollarsPerPersonPerWeek)",
+            "$36.00",
+            DAY,
+        ),
+        // The limit that ends last is the one that counts.
+        (&[(12, 30)], "$10.00 in one day (speechDollarsPerPersonPerDay)", "$12.00", 23 * HOUR + 30),
+    ];
+    for (rows, limit, used, again) in cases {
+        for &(dollars, minutes) in rows {
+            install.used(dollars, minutes).await;
+        }
+        let says = async || {
+            format!(
+                "Speech limit reached: {limit}. The person who made this narration URL used {used}. Try again after {}.",
+                minute(again).await
+            )
+        };
+        // The minute can change during the request.
+        let before = says().await;
+        let said = install.asks(&url, VOICE, SENTENCE).await;
+        let after = says().await;
+        assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
+        let text = said.text().trim_end();
+        assert!(text == before || text == after, "{text}\n{before}");
+        // A voice of aula is free. The speech server of the install does not have it yet.
+        let free = install.asks(&url, "aula/george", SENTENCE).await;
+        assert_eq!(free.status, StatusCode::NOT_FOUND);
+        assert_eq!(install.of_urls().await.len(), rows.len());
+    }
+
+    // What is out of the periods does not count, and the last sentence before the limit passes.
+    for (dollars, minutes) in [(30, 7 * DAY), (6, DAY), (3, HOUR)] {
+        install.used(dollars, minutes).await;
+    }
+    let (_, voices) = install.tool("voices", json!({})).await;
+    let voices: Value =
+        serde_json::from_str(voices["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(voices["dollarsLeft"], json!({ "hour": 4.0, "day": 7.0, "week": 21.0 }));
+    install.sql("UPDATE speech_calls SET cost_microdollars = 3999000, at = now()").await;
+    install.sql("DELETE FROM speech_calls WHERE id < (SELECT MAX(id) FROM speech_calls)").await;
+    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::OK);
+    let said = install.asks(&url, VOICE, SENTENCE).await;
+    assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
+    assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_over_the_limit_in_dollars_ends_and_the_next_push_and_retry_are_refused() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    install.used(3, 30).await;
+    install.sql("UPDATE speech_calls SET cost_microdollars = 3999000").await;
+    let server = &install.server;
+    let token = server.git_token(&install.project().await, CHAT).await.unwrap();
+    let push = async || {
+        let refs = "/acme/git/finance.git/info/refs?service=git-receive-pack";
+        let refs = install.http.get(format!("{}{refs}", server.settings.app_url.url));
+        install.says(refs.header("authorization", format!("Bearer {token}"))).await
+    };
+    let limit = "Speech limit reached: $4.00 in one hour (speechDollarsPerPersonPerHour). ana@acme.com used $4.01. Try again after ";
+    assert!(!push().await.text().contains("limit reached"));
+
+    let run = install.build(&install.push().await, 1).await;
+    assert_eq!(install.ended(run).await, ("Passed".to_owned(), String::new()));
+    let said = push().await;
+    assert!(said.text().contains(limit), "{}", said.text());
+    let (_, said) = install.tool("retry", json!({ "run": run })).await;
+    let said = said["content"][0]["text"].as_str().unwrap();
+    assert!(said.starts_with(&format!("retry refused: {limit}")), "{said}");
+}
+
 /// The voice of the second speech server.
 const MAX: &str = "beta/max";
 
@@ -233,9 +373,14 @@ async fn an_install_moves_from_one_speech_server_to_another() {
     let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
     install.speaks_with(&[("beta", &beta), ("acme", &acme)]).await;
     let (_, answer) = install.tool("voices", json!({})).await;
-    let offered: Vec<Value> =
+    let offered: Value =
         serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
-    let ids: Vec<_> = offered.iter().map(|voice| voice["id"].as_str().unwrap()).collect();
+    let ids: Vec<_> = offered["voices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|voice| voice["id"].as_str().unwrap())
+        .collect();
     assert_eq!(ids, ["aula/george", VOICE, MAX]);
 
     // Each server gets only the sentences of its own voice.
@@ -412,7 +557,11 @@ async fn a_narration_url_gives_each_error() {
     assert_eq!(said.status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
     let said = install.asks(&url, VOICE, &"a".repeat(16 << 10)).await;
     assert_eq!(said.status, StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!((install.paid().len(), install.of_urls().await), (0, vec![(0, 0)]));
+    assert_eq!(install.paid().len(), 0);
+    // No row for the 429, which says to ask again. An answer with an error can cost money too.
+    let costs = [4100, 4100, 4100, 0, 0];
+    let rows = costs.map(|cost| format!("ana failed {cost} {SENTENCE}"));
+    assert_eq!(install.of_urls().await, rows);
     let used = "SELECT COUNT(used_at) FROM narration_urls";
     let used: i64 =
         sqlx::query_scalar(used).fetch_one(&install.server.store.database).await.unwrap();
@@ -484,15 +633,20 @@ async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
     assert!(page.contains(r#""narrator":"acme/zoey""#), "{page}");
     let sentences = [SENTENCE, OTHERS[0], OTHERS[1]];
     assert_eq!(install.paid(), sentences.map(support::asked));
-    let numbers = [(3, sentences.concat().len())];
-    assert_eq!(install.of_urls().await, numbers);
+    let rows = |row: &str| sentences.map(|text| format!("ana {row} {text}"));
+    let sorted = async || {
+        let mut rows = install.of_urls().await;
+        rows.sort();
+        rows
+    };
+    assert_eq!(sorted().await, rows("new 4100"));
     assert!(said.ends_with("\n3 new sentences, $0.01\n"), "{said}");
 
     // Another computer has no speech, and the install has all of it.
     let second = computer();
     let (passed, said) = second.runs(&["build", &place("again"), "--prebuilt"], &url).await;
     assert!(passed && said.ends_with("\n3 new sentences, $0.00\n"), "{said}");
-    assert_eq!((install.paid().len(), install.of_urls().await), (0, numbers.to_vec()));
+    assert_eq!((install.paid().len(), sorted().await), (0, rows("cached 0").to_vec()));
 
     install.sql("UPDATE narration_urls SET expires_at = '2026-01-03T10:00:00Z'").await;
     let why = "error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one.\nfix: ask for a new URL, then run the command again\n";

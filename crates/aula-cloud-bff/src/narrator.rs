@@ -91,13 +91,11 @@ pub async fn speech(
     request: Request,
     NarrationPath { secret, .. }: NarrationPath,
 ) -> Result<Response, Failure> {
-    let Used { id: narration_url, made_by } = match server
-        .use_narration_url(org.as_ref(), &secret)
-        .await?
-    {
-        Ok(used) => used,
-        Err(refused) => return Ok(refused),
-    };
+    let Used { id: narration_url, made_by } =
+        match server.use_narration_url(org.as_ref(), &secret).await? {
+            Ok(used) => used,
+            Err(refused) => return Ok(refused),
+        };
     let (parts, body) = request.into_parts();
     let kind = parts.headers.get(header::CONTENT_TYPE).and_then(|kind| kind.to_str().ok());
     let kind = kind.and_then(|kind| kind.split(';').next());
@@ -108,7 +106,7 @@ pub async fn speech(
     let Ok(body) = to_bytes(body, NARRATION_SPEECH.most()).await else {
         return Ok(text(StatusCode::PAYLOAD_TOO_LARGE, "the body is too large for one sentence"));
     };
-    let SpeechRequest { voice, text } = match serde_json::from_slice(&body) {
+    let SpeechRequest { voice, text: sentence } = match serde_json::from_slice(&body) {
         Ok(request) => request,
         Err(error) => return Ok(text(StatusCode::BAD_REQUEST, format_args!("the body: {error}"))),
     };
@@ -118,6 +116,6 @@ pub async fn speech(
     {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
-    let ask = AskSpeech::Sentence { narration_url, voice, text };
+    let ask = AskSpeech::Sentence { narration_url, voice, text: sentence };
     Ok(answered("audio/wav", server.git.ask_speech(ask).await?).map(Body::from))
 }
