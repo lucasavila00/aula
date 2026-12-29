@@ -13,9 +13,10 @@ type Look = Pick<
 >;
 
 /** The look of Kumo's `LinkButton`, and the link and the click of `InertiaLink`. */
-export function PageButton(
-  props: { readonly capabilities: Capabilities<CloudInertiaCapability> } & Look & Target<CloudDecl>,
-) {
-  const { capabilities, href: _href, to: _to, params: _params, search: _search, ...look } = props;
+export function PageButton({
+  capabilities,
+  ...props
+}: Look & Target<CloudDecl> & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { href: _href, to: _to, params: _params, search: _search, ...look } = props;
   return <LinkButton {...look} {...visitLink(capabilities, props)} />;
 }
