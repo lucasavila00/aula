@@ -359,29 +359,28 @@ async fn of_aula(
     language: NarrationLanguage,
     SpeechRequest { voice, text }: &SpeechRequest,
 ) -> Result<Answer, Failure> {
-    let mut stopping = server.stopping.subscribe();
-    let spoken = tokio::select! {
-        spoken = timeout(WAIT, server.own_voices.speech(language, text)) => spoken.ok(),
-        _ = stopping.wait_for(|stops| *stops) => None,
+    let Ok(spoken) = timeout(WAIT, server.own_voices.speech(language, text)).await else {
+        return Ok(Err(later()));
     };
     Ok(match spoken {
-        Some(Ok(body)) => Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }),
-        Some(Err(Failed::Refused(error))) => {
+        Ok(body) => Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }),
+        Err(Failed::Refused(error)) => {
             let fix = error.hint.map(|hint| format!(". {hint}")).unwrap_or_default();
             let why = format!("{voice} cannot speak this text: {}{fix}", error.message);
             Err(refusal(StatusCode::UNPROCESSABLE_ENTITY, why))
         }
-        Some(Err(Failed::NoModel(why))) => {
+        Err(Failed::NoModel(why)) => {
             let why = format!("aula-cloud has no model of {voice}: {why}");
             Err(refusal(StatusCode::BAD_GATEWAY, why))
         }
-        Some(Err(Failed::Broken(why))) => return Err(why.into()),
-        None => Err(later()),
+        Err(Failed::Broken(why)) => return Err(why.into()),
+        Err(Failed::Stopped) => Err(later()),
     })
 }
 
 /// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again. When the one who
-/// asks goes away, a sentence that waits for its turn is not made, and one that has its turn is.
+/// asks goes away, a sentence that waits for its turn is not made, and one that has its turn is. A sentence of a voice of aula
+/// is made in each case.
 async fn sentence(
     server: Arc<GitBuild>,
     asker: Asker,

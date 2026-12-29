@@ -142,6 +142,7 @@ The git + build server speaks the voices of aula itself, for example `aula/georg
 - They work with no `speechServers`, and when a server of `speechServers` is stopped.
 - The price and the cost are `0`. A sentence does not add to the numbers of a build or of a narration URL.
 - `limits.speechRequestsAtOnce` is not for them. The server speaks as many sentences at the same time as its processor cores and [its free memory](../cloud/install.md#the-memory-of-the-server) permit. A sentence that waits for 30 seconds gets the answer `202`.
+- The server speaks and keeps each sentence that it gets, also after a `202` and when the program that asked goes away. The next request for the sentence gets the sound, or waits for the same work. A stop of the server ends the sentences that wait: ask again.
 - The first sentence of a voice waits for the model files of the voice, which come from [the CDN files](cdn.md) of the install. When they do not come, the answer is `502`.
 - A text that is not one sentence, or that is too long, gets the answer `422`.
 

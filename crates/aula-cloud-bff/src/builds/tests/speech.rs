@@ -9,6 +9,16 @@ use super::*;
 const SENTENCE: &str = "A square.";
 const OTHERS: [&str; 2] = ["The first video.", "Vello draws a square."];
 
+/// Waits until `is` is true, for 10 seconds at most.
+async fn until(is: impl Fn() -> bool) {
+    let wait = async {
+        while !is() {
+            sleep(Duration::from_millis(1)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), wait).await.unwrap();
+}
+
 /// An answer to a narration URL.
 struct Said {
     status: StatusCode,
@@ -542,6 +552,17 @@ async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
 
     // The voices of aula need no speech server.
     install.fakes.shared.voices.lock().unwrap().take();
+    // The one who asks goes away when the work starts. The server speaks the sentence.
+    let cache = spoken.parent().unwrap();
+    tokio::select! {
+        _ = install.asks(&url, GEORGE, SENTENCE) => {}
+        () = until(|| fs::read_dir(cache).unwrap().next().is_some()) => {}
+    }
+    until(|| {
+        let mut files = fs::read_dir(&spoken).into_iter().flatten();
+        files.any(|file| file.unwrap().path().extension().is_none_or(|end| end != "part"))
+    })
+    .await;
     for text in sentences {
         let said = install.asks(&url, GEORGE, text).await;
         assert_eq!(

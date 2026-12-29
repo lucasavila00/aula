@@ -103,7 +103,7 @@ pub struct GitBuild {
     /// The voices and the sentences of the speech servers.
     speech: Speech,
     /// The voices of aula.
-    own_voices: OwnVoices,
+    own_voices: Arc<OwnVoices>,
     /// The database and the bucket.
     store: Store,
     /// The contract of the calls of this server.
@@ -160,7 +160,8 @@ impl GitBuild {
             max_memory: settings.limits.max_memory_gigabytes,
             speech_requests_at_once: settings.limits.speech_requests_at_once,
         };
-        let own_voices = OwnVoices::open(&install, &settings.limits)?;
+        let stopping = watch::Sender::default();
+        let own_voices = OwnVoices::open(&install, &settings.limits, stopping.subscribe())?;
         let sounds = settings.builds_folder.join("sounds");
         let at_once = settings.limits.speech_requests_at_once;
         let speech = Speech::open(settings.speech_servers.clone(), at_once, sounds)?;
@@ -168,7 +169,7 @@ impl GitBuild {
             settings,
             port,
             speech,
-            own_voices,
+            own_voices: Arc::new(own_voices),
             store,
             contract: aula_cloud_s2s_contract::contract(),
             token,
@@ -177,7 +178,7 @@ impl GitBuild {
             git: ProjectGit::new(repositories.clone()),
             repositories,
             install,
-            stopping: watch::Sender::default(),
+            stopping,
             _data_lock: data_lock,
         }))
     }
