@@ -1,5 +1,14 @@
 # @beff/aula
 
+## 0.57.1
+
+### Patch Changes
+
+- 7e14871: **A `show` with no function is the error `show-open-move` of `aula check`, `aula build` and `aula build-cloud`.** Before, only `aula export` gave this error, and the other commands counted the open moves and passed. So an unfinished video cannot be published on aula-cloud: its build fails. Give the `show` its move, or make it a hold with `(() => {})`. `aula timeline` and `aula preview` work with open moves, and count them. The count line of `aula check` and its `--json` have no number of open moves: they are in the errors.
+- 9b6af4b: `aula export` makes a video of 1920×1080 pixels when you give no `--resolution`: the same size as aula-cloud. The check `picture-too-large` measures a picture at this size.
+
+  `aula export --captions picture` always draws the captions in the picture, also when the theme has `captions.on: false`. aula-cloud does the same for a download with the captions in the picture.
+
 ## 0.57.0
 
 ### Patch Changes
