@@ -586,11 +586,11 @@ pub struct NarrationPath {
     pub secret: String,
 }
 
-/// The query of the home page of an organization.
+/// The query of a page that is a list.
 #[derive(Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
-pub struct HomeQuery {
-    /// The text of the search. The browser filters the projects: the server gives all of them.
+pub struct SearchQuery {
+    /// The text of the search. The browser filters the list: the server gives all of it.
     pub q: Option<String>,
 }
 
@@ -1803,6 +1803,8 @@ data! {
         pub head: PageHead,
         /// The address of the organization.
         pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
         pub queue: RunQueue,
         /// The runs that ended, newest first.
         pub runs: PageAfter<RunRow>,
@@ -1824,6 +1826,8 @@ data! {
         pub head: PageHead,
         /// The address of the organization.
         pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
         pub view: ActivityView,
         pub activity: PageAfter<ActivityRow>,
     }
@@ -1848,6 +1852,8 @@ data! {
         pub head: PageHead,
         /// The address of the organization.
         pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
         pub people: Page<PersonRow>,
     }
     /// A person who signed in.
@@ -1869,6 +1875,8 @@ data! {
         pub head: PageHead,
         /// The address of the organization.
         pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
         pub urls: PageAfter<NarrationUrl>,
     }
     /// The `structuredContent` of the tool `narration_urls`.

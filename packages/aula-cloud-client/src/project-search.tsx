@@ -1,14 +1,14 @@
 // The projects of the home page of an organization, with the search and the choice above them. The text of the search is in
 // the URL (`?q=`), so Back from a video shows the same search.
 import type { Capabilities } from "@beff/diy";
-import { usePage, useRemember } from "@inertiajs/react";
+import { useRemember } from "@inertiajs/react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { ProjectRow } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { ProjectPanel } from "./project.tsx";
 import { searchProjects } from "./search.ts";
-import { useListSearch } from "./use-list-search.ts";
+import { usePageSearch } from "./use-list-search.ts";
 
 export function ProjectSearch({
   capabilities,
@@ -21,12 +21,11 @@ export function ProjectSearch({
   readonly org: string;
   readonly projects: readonly ProjectRow[];
 }) {
-  const { url } = usePage();
   const [chosen, setChosen] = useRemember<"active" | "archived">("active", "projects");
-  const search = useListSearch("Search projects and videos", new URLSearchParams(url.split("?")[1]).get("q"), (text) =>
-    capabilities.inertia.replace({ to: "/{org}", params: { org }, search: { q: text === "" ? null : text } }),
+  const search = usePageSearch("Search projects and videos", (q) =>
+    capabilities.inertia.replace({ to: "/{org}", params: { org }, search: { q } }),
   );
-  const { projects: found, found: parts } = searchProjects(projects, search.text);
+  const { projects: found, words } = searchProjects(projects, search.text);
   // Only an admin gets archived projects. With none, there is nothing to choose.
   const hasArchived = projects.some(({ archived }) => archived != null);
   const value = hasArchived ? chosen : "active";
@@ -63,7 +62,7 @@ export function ProjectSearch({
         <ul className="flex flex-col gap-6 upto640:gap-4">
           {shown.map((one) => (
             <li key={one.project.address} aria-label={`Project ${one.project.name}`}>
-              <ProjectPanel capabilities={capabilities} codeMode={codeMode} shown={one} found={parts} />
+              <ProjectPanel capabilities={capabilities} codeMode={codeMode} shown={one} words={words} />
             </li>
           ))}
         </ul>

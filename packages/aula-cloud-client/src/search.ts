@@ -14,9 +14,6 @@ interface TextPart {
   readonly found: boolean;
 }
 
-/** The parts of each text that has a word of the search, by the text. */
-export type FoundParts = ReadonlyMap<string, readonly TextPart[]>;
-
 /** A playlist that shows, with all its videos or some of them, in their order. */
 export interface ShownPlaylist {
   readonly playlist: Playlist;
@@ -37,7 +34,8 @@ export interface ShownProject {
 
 export interface SearchResult {
   readonly projects: readonly ShownProject[];
-  readonly found: FoundParts;
+  /** The words that the page marks: those of the search, or their forms with one wrong letter. */
+  readonly words: readonly string[];
 }
 
 /** The first letter of a word can be the wrong one too, so the slice is the whole word. */
@@ -63,16 +61,18 @@ const composed = (text: string): string => text.normalize("NFC");
 const plain = (text: string): string => UFuzzy.latinize(composed(text)).toLowerCase();
 
 /** The words of the text of a search, with no accents and no capital letters. */
-const wordsOf = (search: string): readonly string[] => [...new Set(plain(search).match(/[\p{L}\p{N}]+/gu) ?? [])];
+export const wordsOf = (search: string): readonly string[] => [
+  ...new Set(plain(search).match(/[\p{L}\p{N}]+/gu) ?? []),
+];
 
 /** True when each of `words` is in one of `texts`. */
-const matches = (words: readonly string[], texts: readonly string[]): boolean => {
+export const matches = (words: readonly string[], texts: readonly string[]): boolean => {
   const haystack = texts.map(plain);
   return words.every((word) => haystack.some((text) => text.includes(word)));
 };
 
 /** The parts of `text`: the first place of each of `words` in it, and the parts between them. */
-function partsOf(text: string, words: readonly string[]): readonly TextPart[] {
+export function partsOf(text: string, words: readonly string[]): readonly TextPart[] {
   const whole = composed(text);
   const haystack = plain(text);
   const places = words.flatMap((word) => {
@@ -152,10 +152,5 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
     ];
   });
 
-  const found = new Map(
-    [...texts].flatMap((text) =>
-      having.some((ofWord) => ofWord.has(text)) ? [[text, partsOf(text, forms.flat())] as const] : [],
-    ),
-  );
-  return { projects: shown, found };
+  return { projects: shown, words: forms.flat() };
 }

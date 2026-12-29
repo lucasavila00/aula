@@ -8,6 +8,7 @@ import { clockOf } from "aula-ui/clock";
 import { Playlists, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
+import { Marked } from "./marked.tsx";
 import type { CloudDecl } from "./app.ts";
 import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
@@ -17,7 +18,7 @@ import { LostIssues } from "./issues.tsx";
 import { follow } from "./links.ts";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
-import type { FoundParts, ShownPlaylist, ShownProject } from "./search.ts";
+import type { ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
 import { WordCount } from "./word-count.tsx";
 
@@ -93,21 +94,6 @@ export function ProjectCountsLine({
   );
 }
 
-/** A text, with the parts that the search of the home page found. */
-function Marked({ text, found }: { readonly text: string; readonly found: FoundParts | null | undefined }) {
-  const parts = found?.get(text);
-  if (parts == null) return text;
-  return parts.map((part, at) =>
-    part.found ? (
-      <mark key={at} className="rounded-xs bg-kumo-warning/35 text-kumo-default">
-        {part.text}
-      </mark>
-    ) : (
-      part.text
-    ),
-  );
-}
-
 /** The link of a tab of a project, as the tab: its word, then its number. The tooltip and a screen reader have `name`. */
 function CountLink({
   capabilities,
@@ -150,7 +136,7 @@ export function PlaylistRows({
   playlists,
   archived,
   shown,
-  found,
+  words,
   byId,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts" | "openIssues"> & {
@@ -158,8 +144,8 @@ export function PlaylistRows({
   readonly codeMode: boolean;
   /** The playlists and the videos that show. By default, all. */
   readonly shown?: readonly ShownPlaylist[] | null | undefined;
-  /** What the search found in the texts. */
-  readonly found?: FoundParts | null | undefined;
+  /** The words of the search. */
+  readonly words?: readonly string[] | null | undefined;
   /** The videos that show their id. */
   readonly byId?: ReadonlySet<string> | null | undefined;
   /** The heading of the name of a playlist: one level below the name of the project. */
@@ -183,12 +169,12 @@ export function PlaylistRows({
       strings={PLAYLIST_STRINGS}
       headingLevel={headingLevel}
       onPlay={(video) => navigate(capabilities, { href: video.href })}
-      renderTitle={(title) => <Marked text={title} found={found} />}
+      renderTitle={(title) => <Marked text={title} words={words} />}
       renderNote={(video) => (
         <>
           {byId?.has(video.id) && (
             <CodeId>
-              <Marked text={video.id} found={found} />
+              <Marked text={video.id} words={words} />
             </CodeId>
           )}
           <LostIssues count={lost.get(video.id) ?? 0} />
@@ -225,7 +211,7 @@ export function ProjectBox({
   capabilities,
   showAddress,
   project: { org, address, name, playlists, archived },
-  found,
+  words,
   more,
   actions,
   children,
@@ -237,8 +223,8 @@ export function ProjectBox({
     readonly archived?: ProjectRow["archived"] | null | undefined;
     readonly playlists: readonly { readonly videos: readonly unknown[] }[];
   };
-  /** What the search found in the texts. */
-  readonly found?: FoundParts | null | undefined;
+  /** The words of the search. */
+  readonly words?: readonly string[] | null | undefined;
   /** The project has more playlists than the rows. */
   readonly more: boolean;
   readonly actions?: ReactNode | null | undefined;
@@ -258,7 +244,7 @@ export function ProjectBox({
               {...page}
               className="min-w-0 text-kumo-default no-underline hover:underline"
             >
-              <Marked text={name} found={found} />
+              <Marked text={name} words={words} />
             </InertiaLink>
           </h2>
           <ProjectLines
@@ -266,7 +252,7 @@ export function ProjectBox({
             address={
               showAddress ? (
                 <>
-                  {org}/<Marked text={address} found={found} />
+                  {org}/<Marked text={address} words={words} />
                 </>
               ) : null
             }
@@ -293,12 +279,12 @@ export function ProjectPanel({
   capabilities,
   codeMode,
   shown: { project, playlists, more, byAddress, byId },
-  found,
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   readonly shown: ShownProject;
-  readonly found: FoundParts;
+  readonly words: readonly string[];
 }) {
   const { openDrafts, openIssues, ...rest } = project;
   const params = { org: project.org, address: project.address };
@@ -307,7 +293,7 @@ export function ProjectPanel({
       capabilities={capabilities}
       showAddress={codeMode || byAddress}
       project={project}
-      found={found}
+      words={words}
       more={more}
       actions={
         <div className="flex flex-none gap-2 upto640:-ml-2">
@@ -333,7 +319,7 @@ export function ProjectPanel({
         codeMode={codeMode}
         {...rest}
         shown={playlists}
-        found={found}
+        words={words}
         byId={byId}
         headingLevel={3}
       />

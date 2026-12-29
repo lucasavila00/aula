@@ -56,7 +56,7 @@ aula_inertia::routes! {
 
     // The home page of an organization.
     scope who: PersonOrStranger, cache: Nobody {
-        page "/{org}" => VIDEOS(path: OrgPath, query: HomeQuery) -> VideosProps;
+        page "/{org}" => VIDEOS(path: OrgPath, query: SearchQuery) -> VideosProps;
         action "/{org}/actions/projects/show" => SHOW_PROJECTS(path: OrgPath, body: ShowProjects);
     }
 
@@ -78,7 +78,7 @@ aula_inertia::routes! {
         action "/{org}/actions/project/rename" => RENAME_PROJECT(path: OrgPath, body: RenameProject);
 
         // The drafts.
-        page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath) -> BranchesProps;
+        page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: SearchQuery) -> BranchesProps;
         page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath) -> BranchProps;
         page "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}"
             => REVISION_VIDEO(path: RevisionVideoPath, query: VideoQuery) -> VideoProps;
@@ -89,7 +89,7 @@ aula_inertia::routes! {
         action "/{org}/actions/draft/close" => CLOSE_DRAFT(path: OrgPath, body: CloseDraft);
 
         // The published versions.
-        page "/{org}/projects/{address}/history" => HISTORY(path: ProjectPath) -> HistoryProps;
+        page "/{org}/projects/{address}/history" => HISTORY(path: ProjectPath, query: SearchQuery) -> HistoryProps;
         page "/{org}/projects/{address}/history/{version}" => VERSION(path: VersionPath) -> VersionProps;
         page "/{org}/projects/{address}/history/{version}/videos/{video}"
             => VERSION_VIDEO(path: VersionVideoPath, query: VideoQuery) -> VideoProps;

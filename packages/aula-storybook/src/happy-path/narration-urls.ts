@@ -20,6 +20,7 @@ const url = (id: number, name: string, by: string, made: string, expiresAt: stri
 export const narrationUrls: NarrationUrlsProps = {
   ...homePage,
   org: "acme",
+  orgName: "Acme",
   urls: {
     items: [
       url(4, "For Diego", CLARA, "22T09:30", "2027-01-21T09:30:00.000Z"),

@@ -61,7 +61,8 @@ pub fn root() -> String {
 
 /// The link of the home page of an organization.
 pub fn home(org: &OrgAddress) -> String {
-    aula_cloud_contract::VIDEOS.href(&path_of_org(org), &aula_cloud_contract::HomeQuery { q: None })
+    aula_cloud_contract::VIDEOS
+        .href(&path_of_org(org), &aula_cloud_contract::SearchQuery { q: None })
 }
 
 /// The link of a project.
@@ -71,7 +72,8 @@ pub fn project_href(project: &Project) -> String {
 
 /// The link of the drafts of a project.
 pub fn drafts_href(project: &Project) -> String {
-    aula_cloud_contract::DRAFTS.href(&path_of(project), &())
+    aula_cloud_contract::DRAFTS
+        .href(&path_of(project), &aula_cloud_contract::SearchQuery { q: None })
 }
 
 /// A time of git as the web app reads it.

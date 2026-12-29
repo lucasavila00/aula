@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { Person } from "./done-by.tsx";
 import type { Message } from "./generated/contract.ts";
+import { Marked } from "./marked.tsx";
 import { day, shortTime } from "./page-texts.ts";
 import { CodeId } from "./videos.tsx";
 
@@ -20,6 +21,7 @@ export function Byline({
   id,
   did,
   mark,
+  words,
 }: {
   /** With a revision, it is a comment on a draft. */
   readonly said: Pick<Message, "person" | "platform" | "time"> & Partial<Pick<Message, "revision">>;
@@ -27,11 +29,13 @@ export function Byline({
   readonly id?: string | null | undefined;
   readonly did?: ReactNode | null | undefined;
   readonly mark?: ReactNode | null | undefined;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-[13px] leading-5 text-kumo-subtle">
       <span className="flex max-w-full min-w-0 whitespace-pre">
-        <Person email={person} />
+        <Person email={person} words={words} />
         {platform === "mcp" && "'s agent"}
         {" · "}
         <time dateTime={time} title={shortTime(time)}>
@@ -66,7 +70,9 @@ export function MessageText({
 }) {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 upto640:gap-x-1 wrap-anywhere">
-      <p className="m-0 whitespace-pre-wrap text-kumo-default upto640:col-span-2">{text}</p>
+      <p className="m-0 whitespace-pre-wrap text-kumo-default upto640:col-span-2">
+        <Marked text={text} words={byline.words} />
+      </p>
       <div className="col-start-1 min-w-0">
         <Byline {...byline} />
       </div>
