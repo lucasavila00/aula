@@ -72,7 +72,9 @@ export async function appServer(
       return html(
         `<script>parent.postMessage(${JSON.stringify(FILE_MISSING)}, "*"); parent.postMessage("sent", "*")</script>`,
       );
-    const shown = pages[path];
+    // An action that the test gives no page for changes nothing: the server sends the browser back to its page.
+    const from = request.method === "POST" ? new URL(request.headers.referer ?? url).pathname : null;
+    const shown = pages[path] ?? (from == null || pages[from] == null ? null : { url: from, ...pages[from] });
     if (shown == null) return false;
     void consumers.text(request).then((sent) => {
       const body: unknown = sent === "" ? null : JSON.parse(sent);
