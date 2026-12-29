@@ -152,7 +152,7 @@ import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
-import { FIRST_PLAYLISTS, matches, partsOf } from "./search.ts";
+import { FIRST_PLAYLISTS, matches } from "./search.ts";
 import { VideoList } from "./videos.tsx";
 import { WordCount } from "./word-count.tsx";
 
@@ -2352,8 +2352,8 @@ export function History({
     capabilities.inertia.replace({ to: "/{org}/projects/{address}/history", params: { org, address }, search: { q } }),
   );
   const { words } = search;
-  const shown = versions.filter(({ number, title, publishedBy, draftName, summary }) =>
-    matches(words, [`Version ${String(number)}`, title, publishedBy, draftName, summary]),
+  const shown = versions.filter(({ number, publishedBy, draftName, summary }) =>
+    matches(words, [`Version ${String(number)}`, publishedBy, draftName, summary]),
   );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="history">
@@ -2390,15 +2390,6 @@ export function History({
                   <span className="text-kumo-default">
                     <Marked text={version.draftName} words={words} />
                   </span>
-                  {/* A person can rename a draft after its publish, and the search reads the name at the publish too. */}
-                  {version.title !== version.draftName && partsOf(version.title, words).some(({ found }) => found) && (
-                    <>
-                      , published as{" "}
-                      <span className="text-kumo-default">
-                        <Marked text={version.title} words={words} />
-                      </span>
-                    </>
-                  )}
                 </span>
                 <span>
                   <Marked text={version.summary} words={words} />
