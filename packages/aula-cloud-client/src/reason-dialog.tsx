@@ -77,7 +77,6 @@ export function ReasonDialog({
   /** What the text is about. */
   readonly children?: ReactNode | null | undefined;
 }) {
-  const { texts } = capabilities;
   const { bar } = usePage<{ bar: TopBarData }>().props;
   // Only a person who signed in opens a dialog.
   const key = keyOf(bar.user ?? "", textKey);
@@ -94,12 +93,12 @@ export function ReasonDialog({
     event.preventDefault();
     const text = new FormData(event.currentTarget).get("text");
     if (typeof text !== "string" || pending) return;
-    texts.send(key, text);
-    const notTaken = (): void => texts.notTaken(key);
+    capabilities.texts.send(key, text);
+    const notTaken = (): void => capabilities.texts.notTaken(key);
     onSend(text, {
       // Also after `onHttpException`, with an error page: the text is then in the storage already.
       onSuccess: () => {
-        texts.taken(key);
+        capabilities.texts.taken(key);
         show(false);
       },
       onHttpException: notTaken,
@@ -134,7 +133,7 @@ export function ReasonDialog({
               <form id={form} onSubmit={submit}>
                 <TextInput
                   key={key}
-                  saved={() => texts.read(key)}
+                  saved={() => capabilities.texts.read(key)}
                   ref={field}
                   name="text"
                   label={label}
@@ -143,7 +142,7 @@ export function ReasonDialog({
                   readOnly={pending}
                   onChange={(event) => {
                     setError(null);
-                    texts.write(key, event.currentTarget.value);
+                    capabilities.texts.write(key, event.currentTarget.value);
                   }}
                   className="w-full"
                   {...(error == null ? {} : { error })}

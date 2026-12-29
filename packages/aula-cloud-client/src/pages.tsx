@@ -2749,7 +2749,9 @@ export function Watch({
   head,
   frame,
   next,
-}: WatchProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: WatchProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | AppearanceCapability>;
+}) {
   const { title, description } = head;
   return (
     <PlayerPage

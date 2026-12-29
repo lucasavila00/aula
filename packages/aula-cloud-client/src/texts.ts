@@ -27,7 +27,7 @@ export type TextBox =
     };
 
 /** The value of a key, as JSON. */
-export interface KeptText {
+interface KeptText {
   text: string;
   /** The time of the last change, in milliseconds since 1970. */
   changedAt: number;
