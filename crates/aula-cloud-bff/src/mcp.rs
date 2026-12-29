@@ -20,7 +20,7 @@ use aula_cloud_store::records::{VersionRow, current, open_threads};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
-use aula_contract::ServerVoice;
+use aula_contract::{Dollars, ServerVoice};
 use aula_diagnostic::plural;
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -316,7 +316,7 @@ impl ServerHandler for Tools {
         Ok(ListToolsResult::with_all_items(vec![
             tool::<NoInput>(
                 "voices",
-                "List the voices that this install makes: the id, the name, the description and the languages of each. A video names them in theme.narration.narrator and prebuiltVoices.",
+                "List the voices that this install makes: the id, the name, the description, the languages and the estimated price of one minute of sound in US dollars (dollarsPerMinute) of each. 0 is free. A video names them in theme.narration.narrator and prebuiltVoices.",
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<ProjectInput>("project", include_str!("mcp/project.txt")),
@@ -545,15 +545,17 @@ impl Tools {
     /// The voices that the install makes: that of aula, and those of its speech servers.
     async fn voices(&self) -> Answer {
         #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
         struct Offered<'a> {
             id: &'a str,
             name: &'a str,
             description: &'a str,
             languages: [&'a str; 1],
+            dollars_per_minute: Dollars,
         }
         let language = self.server.settings.video_language;
         let list = match self.server.git.ask_speech(AskSpeech::Voices).await? {
-            Ok(list) => list,
+            Ok(list) => list.body,
             Err(SpeechRefusal { why, .. }) => {
                 return Ok(Err(format!(
                     "aula-cloud has no list of the voices: {why}. A video with no theme.narration needs no speech server: \
@@ -563,11 +565,12 @@ impl Tools {
             }
         };
         let voices = catalog::cloud_voices(language, catalog::server_voices(&list)?);
-        let offered = voices.iter().map(|ServerVoice { voice, .. }| Offered {
+        let offered = voices.iter().map(|ServerVoice { voice, dollars_per_minute, .. }| Offered {
             id: &voice.id,
             name: &voice.name,
             description: &voice.description,
             languages: [language.tag()],
+            dollars_per_minute: *dollars_per_minute,
         });
         Ok(Ok(serde_json::to_string(&offered.collect::<Vec<_>>())?))
     }

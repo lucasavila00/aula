@@ -1,5 +1,6 @@
 //! The call for the voices and the speech of the speech servers of the install.
 
+use aula_contract::{Dollars, SPEECH_COST};
 use http::{HeaderValue, Response, StatusCode, header};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -23,6 +24,14 @@ pub enum AskSpeech {
     },
 }
 
+/// An answer with the status `200`.
+pub struct SpeechAnswer {
+    /// The JSON of the list, or the WAV file.
+    pub body: Vec<u8>,
+    /// What a sentence cost now: its header `SPEECH_COST`. A list of voices has none.
+    pub cost: Option<Dollars>,
+}
+
 /// An answer that is not `200`.
 #[derive(Serialize, Deserialize, TS)]
 pub struct SpeechRefusal {
@@ -32,15 +41,21 @@ pub struct SpeechRefusal {
     pub retry_after: Option<String>,
     /// Its text.
     pub why: String,
+    /// What the speech server took for the answer, when it says it.
+    pub cost: Option<Dollars>,
 }
 
 /// The HTTP answer of the contract of the speech server, with a body of the type `kind`.
-pub fn answered(kind: &'static str, answer: Result<Vec<u8>, SpeechRefusal>) -> Response<Vec<u8>> {
-    let (status, retry_after, kind, body) = match answer {
-        Ok(body) => (StatusCode::OK, None, kind, body),
-        Err(SpeechRefusal { status, retry_after, why }) => (
+pub fn answered(
+    kind: &'static str,
+    answer: Result<SpeechAnswer, SpeechRefusal>,
+) -> Response<Vec<u8>> {
+    let (status, retry_after, cost, kind, body) = match answer {
+        Ok(SpeechAnswer { body, cost }) => (StatusCode::OK, None, cost, kind, body),
+        Err(SpeechRefusal { status, retry_after, why, cost }) => (
             StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY),
             retry_after.and_then(|after| HeaderValue::from_str(&after).ok()),
+            cost,
             "text/plain; charset=utf-8",
             why.into_bytes(),
         ),
@@ -51,6 +66,9 @@ pub fn answered(kind: &'static str, answer: Result<Vec<u8>, SpeechRefusal>) -> R
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
     if let Some(after) = retry_after {
         headers.insert(header::RETRY_AFTER, after);
+    }
+    if let Some(cost) = cost.and_then(|cost| HeaderValue::from_str(&cost.to_string()).ok()) {
+        headers.insert(SPEECH_COST, cost);
     }
     answer
 }

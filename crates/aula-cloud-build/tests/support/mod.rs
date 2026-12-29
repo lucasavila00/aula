@@ -6,15 +6,18 @@ use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Commit, Event, Install, Report, Work, build};
-use aula_contract::{MaxMemoryGigabytes, NarrationLanguage, ServerVoices, SpeechRequest};
+use aula_contract::{
+    MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
+};
 use axum::Router;
 use axum::extract::State;
 use axum::http::header::{CONTENT_TYPE, RETRY_AFTER};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde_json::{Value, json};
@@ -37,6 +40,8 @@ pub struct Shared {
     /// The speech server does not speak the sentences that have this text, and gives this status. With no status, it
     /// gives no answer until this changes.
     pub unspoken: watch::Sender<Option<(&'static str, Option<StatusCode>)>>,
+    /// While it is true, the speech server does not say the cost of a sentence.
+    pub hides_cost: AtomicBool,
     /// While it is true, the registry gives no tarball: the requests wait.
     pub holds_tarballs: watch::Sender<bool>,
 }
@@ -66,9 +71,12 @@ pub fn aula() -> PathBuf {
 /// The voices of the speech server: one.
 pub fn voices() -> ServerVoices {
     let voice = json!({ "id": "acme/zoey", "name": "Zoey", "gender": "female", "locale": "en-US",
-        "description": "A clear voice.", "version": "1" });
+        "description": "A clear voice.", "version": "1", "dollarsPerMinute": 0.072 });
     serde_json::from_value(json!({ "voices": [voice] })).unwrap()
 }
+
+/// What the speech server takes for each sentence, also for one that it refuses.
+pub const COST: &str = "0.0041";
 
 /// The request for the speech of `text`, as `Shared` keeps it.
 pub fn asked(text: &str) -> String {
@@ -403,10 +411,13 @@ async fn answer(
     headers: HeaderMap,
     body: String,
 ) -> (StatusCode, HeaderMap, Vec<u8>) {
+    let has_cost = uri.path() == "/speech" && !shared.hides_cost.load(Ordering::Relaxed);
     let (status, body) = found(&shared, method, uri, &headers, body).await;
     let busy = status == StatusCode::TOO_MANY_REQUESTS;
     let later = busy.then(|| (RETRY_AFTER, HeaderValue::from_static("7")));
-    (status, HeaderMap::from_iter(later), body)
+    let cost =
+        has_cost.then(|| (HeaderName::from_static(SPEECH_COST), HeaderValue::from_static(COST)));
+    (status, HeaderMap::from_iter(later.into_iter().chain(cost)), body)
 }
 
 async fn found(

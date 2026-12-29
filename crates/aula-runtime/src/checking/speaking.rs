@@ -56,7 +56,7 @@ pub(super) fn key(
     language: NarrationLanguage,
     sentence: &SpokenSentence,
 ) -> SpeechKey {
-    let ServerVoice { voice, version } = voice;
+    let ServerVoice { voice, version, .. } = voice;
     SpeechKey::new(language, sentence, version.clone(), voice.id.clone())
 }
 

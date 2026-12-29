@@ -683,8 +683,24 @@ pub fn tell(first: &First, line: String, working: bool) {
     });
 }
 
-/// Runs `command`, one of those of this module: the exit code. `entry` is the module of the program.
+/// Runs `command`, one of those of this module: the exit code. `entry` is the module of the program. At the end, also after an
+/// error, a person reads what the speech server took.
 pub fn run(
+    scope: &mut v8::PinScope<'_, '_>,
+    entry: &str,
+    command: &Command,
+) -> Result<i32, String> {
+    let ended = run_command(scope, entry, command);
+    let state = State::of(scope);
+    let for_person = matches!(command.name, CommandName::Export | CommandName::Build);
+    if let Some(spent) = state.own.turns.spent().filter(|_| for_person) {
+        let said = say(state, vec![], &format!("{spent}\n"), ended != Ok(0));
+        said.map_err(|failure| failure.message)?;
+    }
+    ended
+}
+
+fn run_command(
     scope: &mut v8::PinScope<'_, '_>,
     entry: &str,
     command: &Command,

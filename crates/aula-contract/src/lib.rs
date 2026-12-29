@@ -24,6 +24,7 @@
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 pub mod aula_json;
+mod dollars;
 mod drawn_frames;
 mod max_memory;
 pub mod settings_file;
@@ -38,6 +39,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
+pub use dollars::{Dollars, SPEECH_COST};
 pub use drawn_frames::DrawnFrames;
 pub use max_memory::MaxMemoryGigabytes;
 
@@ -843,12 +845,15 @@ pub struct ServerVoices {
 
 /// A voice of a speech server. Its id never starts with `aula/`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerVoice {
     /// What a player shows of it.
     #[serde(flatten)]
     pub voice: PlayerVoice,
     /// Its version, any text. With another text, all the speech of the voice is made again.
     pub version: String,
+    /// The estimated price of one minute of its sound. The server calculates it.
+    pub dollars_per_minute: Dollars,
 }
 
 /// The body of `POST /speech` of a speech server: one sentence.
