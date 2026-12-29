@@ -216,15 +216,15 @@ A check that fails sends its specific findings back to the agent that did the st
 
 ## Effort
 
-The effort level says whether to finish fast or to use the time and the resources that the work can use. Read it from the words of the person: "quick", "fast" or "a draft" is `fast`; "thorough", "full quality" or "best quality" is `thorough`. With no such words, the level is `standard`.
+The effort level says whether to finish fast or to use the time and the resources that the work can use. Read it from the words of the person: "quick", "fast" or "rough" is `quick`; "thorough", "full quality" or "best quality" is `thorough`. A draft is a draft of aula-cloud, and says nothing about the level. With no such words, the level is `standard`.
 
 | Level | Polish findings | Time |
 | --- | --- | --- |
-| `fast` | Not fixed: they go to the person as open findings. | Finish fast. |
+| `quick` | Not fixed: they go to the person as open findings. | Finish fast. |
 | `standard` (default) | Fixed with the blocking findings. | Use the time that the checks need. |
 | `thorough` | Fixed with the blocking findings. | Use more time on each step. |
 
-- Each check runs at each level, and each blocking finding is fixed. A `fast` video has the same claims and the same sources as a `thorough` video.
+- Each check runs at each level, and each blocking finding is fixed. A `quick` video has the same claims and the same sources as a `thorough` video.
 - A level never makes the research smaller or larger. A person who wants less content names a smaller subject or gives the sources. The research skill does the same work at each level.
 
 ## When a new agent pays off
