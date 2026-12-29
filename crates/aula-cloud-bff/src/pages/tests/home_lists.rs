@@ -26,7 +26,7 @@ async fn projects() -> Finance {
                FROM drafts, revisions
                WHERE drafts.branch IN ('open', 'closed') AND revisions.branch = 'ana/more-bonds';
                INSERT INTO issues
-               SELECT new.id, projects.id, video, chapter, issues.number, paragraph, "commit", said, created_by, 'web',
+               SELECT new.id, projects.id, left(repeat(projects.name || 'bonds', 3), 22), chapter, issues.number, paragraph, "commit", said, created_by, 'web',
                  now() + interval '1 hour', CASE WHEN closed THEN created_by END, CASE WHEN closed THEN 'Done.' END,
                  NULL, CASE WHEN closed THEN now() END
                FROM issues, projects, LATERAL (VALUES

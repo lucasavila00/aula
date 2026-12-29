@@ -75,15 +75,15 @@ fn a_stored_action_never_changes() {
             "downloaded the file of download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps) in Finance course: 84 MB",
         ),
         (
-            r#"{"kind":"issueCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c"}"#,
+            r#"{"kind":"issueCreated","project":"p","projectName":"Finance course","videoTitle":"Bonds","issue":"c"}"#,
             "wrote an issue on the video Bonds in Finance course",
         ),
         (
-            r#"{"kind":"issueClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c","closedText":"The new version says 110."}"#,
+            r#"{"kind":"issueClosed","project":"p","projectName":"Finance course","videoTitle":"Bonds","issue":"c","closedText":"The new version says 110."}"#,
             r#"closed an issue on the video Bonds in Finance course: "The new version says 110.""#,
         ),
         (
-            r#"{"kind":"issueArchived","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","issue":"c"}"#,
+            r#"{"kind":"issueArchived","project":"p","projectName":"Finance course","videoTitle":"Bonds","issue":"c"}"#,
             "archived an issue on the video Bonds in Finance course",
         ),
         (
@@ -115,6 +115,12 @@ fn a_stored_action_never_changes() {
         let action: Action = serde_json::from_str(row).unwrap();
         assert_eq!(text(&action, true), says);
         assert_eq!(json!(action), serde_json::from_str::<Value>(row).unwrap());
+    }
+    // An old row of an issue has the id of the video too.
+    for kind in ["issueCreated", "issueArchived", "issueClosed"] {
+        let row = json!({ "kind": kind, "project": "p", "projectName": "Finance course", "video": "bonds",
+            "videoTitle": "Bonds", "issue": "c", "closedText": "No." });
+        assert!(serde_json::from_value::<Action>(row).is_ok(), "{kind}");
     }
 }
 

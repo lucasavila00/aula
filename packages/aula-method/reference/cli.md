@@ -64,7 +64,7 @@ A playlist:
 
 | Field | Required | Value |
 | --- | --- | --- |
-| `id` | Yes | Its URL, and its name in the commands. |
+| `id` | Yes | Its name in the commands and in the files of one build. It is a local reference for the work on the video, and it can change. The [`linkId`](#the-link-of-a-video) is the stable one. |
 | `title` | Yes | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme. |
 | `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
@@ -95,10 +95,10 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 ### The link of a video
 
-`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`.
+`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`. It is the only stable reference to a video: aula-cloud never finds a video again by its `id`.
 
 - Never write one by hand. With `cloud` in `aula.json` and no `linkId`, the fix of `aula check` has a new one: copy it.
-- Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
+- Never change it: aula-cloud then removes one video and adds another one. The old link opens nothing, and the issues do not go to the new video. The `linkId` stays the same with a new `id`, title or folder, and the link and the issues stay too.
 - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 
 ## Isolation

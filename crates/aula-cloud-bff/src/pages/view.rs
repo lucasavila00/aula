@@ -322,6 +322,7 @@ pub fn tab_videos(
             seconds: video.seconds,
             still: still_url(project, id, video),
             id: video.id.clone(),
+            link_id: video.link_id.clone(),
             title: video.title.clone(),
             link,
         }

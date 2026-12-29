@@ -312,7 +312,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let writes = [
         ("remote", of_project.clone()),
         ("retry", json!({ "run": build })),
-        ("export", json!({ "address": "acme/finance", "video": "bonds" })),
+        ("export", json!({ "link": links[0] })),
         ("fixes", with(json!({ "issues": [issue] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
         ("start_thread", with(json!({ "text": "Say it again." }))),

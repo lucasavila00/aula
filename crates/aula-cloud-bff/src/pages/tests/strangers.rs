@@ -233,6 +233,7 @@ impl Finance {
                     .replace("{commit}", main)
                     .replace("{version}", "1")
                     .replace("{video}", "bonds")
+                    .replace("{linkId}", "Ym9uZHMtYm9uZHMtYm9uZA")
                     .replace("{revision}", "1")
                     .replace("{...path}", "videos/index.ts")
                     .replace("{run}", &self.run.to_string())

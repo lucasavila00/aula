@@ -27,8 +27,8 @@ enum Target<'a> {
     Project,
     /// The branch of a draft.
     Draft(&'a str),
-    /// The id of a published video.
-    Video(&'a str),
+    /// The id of an issue: its published video.
+    Issue(&'a str),
     /// A build or a download.
     Task(TaskId),
     /// A run.
@@ -57,7 +57,7 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         | Action::ThreadReopened(on)
         | Action::ThreadArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
         Action::IssueCreated(on) | Action::IssueArchived(on) | Action::IssueClosed { on, .. } => {
-            (&on.project, Target::Video(&on.video))
+            (&on.project, Target::Issue(&on.issue))
         }
         Action::NarrationUrlMade(_) | Action::NarrationUrlExpired(_) => return None,
     })
@@ -300,11 +300,12 @@ impl Server {
         let task = match target {
             Target::Project => return Ok(Some(project_href(project))),
             Target::Draft(branch) => return Ok(Some(draft_href(project, branch))),
-            Target::Video(video) => {
+            Target::Issue(issue) => {
+                let link_id = self.link_of_issue(issue).await?;
+                let link_id = link_id.ok_or("the issue of an action has no row")?;
                 // A later version can remove the video.
-                let published = self.published(&project.id).await?;
-                let video = published.as_ref().and_then(|published| published.site.video(video));
-                return Ok(video.map(|video| self.watch_link(project, &video.link_id)));
+                let published = self.video_of_link(&project.id, &link_id).await?;
+                return Ok(published.map(|_| self.watch_link(project, &link_id)));
             }
             Target::Task(id) => id,
             Target::Run(id) => return Ok(Some(run_href(project, id))),

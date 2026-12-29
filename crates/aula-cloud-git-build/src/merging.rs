@@ -38,11 +38,13 @@ impl<'a> Side<'a> {
         self.site.video(id)?.files.as_ref()
     }
 
-    /// Whether this side has the video `id`, and `merge` has the same one.
-    fn is_kept(&self, id: &str, merge: &AulaJson) -> bool {
+    /// Whether this side has the video with the `linkId` `link`, and `merge` has the same one.
+    fn is_kept(&self, link: &str, merge: &AulaJson) -> bool {
         let same = |file| !self.different.contains(file);
-        entry(&self.json, id).is_some_and(|one| entry(merge, id) == Some(one))
-            && self.files(id).is_some_and(|files| files.iter().all(same))
+        entry(&self.json, link).is_some_and(|one| {
+            let files = self.files(&one.video.id);
+            entry(merge, link) == Some(one) && files.is_some_and(|files| files.iter().all(same))
+        })
     }
 }
 
@@ -53,8 +55,11 @@ fn keeps_each_video(draft: &SiteFile, version: &SiteFile, merged: &Merged) -> bo
     let [Some(draft), Some(version)] = sides else { return false };
     let Some(merge) = read(merged.aula_json.as_deref()) else { return false };
     let mut videos = draft.json.videos().chain(version.json.videos());
-    videos
-        .all(|(_, video, _)| draft.is_kept(&video.id, &merge) || version.is_kept(&video.id, &merge))
+    videos.all(|(_, video, _)| {
+        // The check of a build refuses a video with no `linkId`.
+        let link = video.link_id.as_deref();
+        link.is_some_and(|link| draft.is_kept(link, &merge) || version.is_kept(link, &merge))
+    })
 }
 
 fn read(aula_json: Option<&str>) -> Option<AulaJson> {
@@ -71,8 +76,10 @@ struct Entry<'a> {
     warnings_are_errors: bool,
 }
 
-fn entry<'a>(json: &'a AulaJson, id: &str) -> Option<Entry<'a>> {
-    let (playlist, video, _) = json.videos().find(|(_, video, _)| video.id == id)?;
+fn entry<'a>(json: &'a AulaJson, link: &str) -> Option<Entry<'a>> {
+    let mut videos = json.videos();
+    let (playlist, video, _) =
+        videos.find(|(_, video, _)| video.link_id.as_deref() == Some(link))?;
     Some(Entry {
         video,
         playlist_theme: playlist.theme.as_deref(),
@@ -166,7 +173,7 @@ mod tests {
 
     fn video(id: &str) -> Value {
         json!({
-            "id": id, "title": id, "music": false, "thumbnail": "thumbnail.ts",
+            "id": id, "linkId": format!("link-of-{id}"), "title": id, "music": false, "thumbnail": "thumbnail.ts",
             "chapters": [format!("{id}/one.ts"), format!("{id}/two.ts")],
         })
     }
@@ -198,7 +205,7 @@ mod tests {
                 reached.extend((files[chapter] == "lamp").then_some("lamp.ts"));
             }
             json!({
-                "id": video.id, "linkId": "l", "title": "t", "seconds": 1, "narrator": "nova", "voices": [],
+                "id": video.id, "linkId": video.link_id, "title": "t", "seconds": 1, "narrator": "nova", "voices": [],
                 "picture": "p", "chapters": [], "text": "t", "play": "p", "files": reached,
             })
         });
@@ -314,7 +321,8 @@ mod tests {
             ("the other draft that the draft started from", B, A, true),
             ("a removed video", A, Json(|json| drop(videos(json, 0).remove(1))), false),
             ("the removed video", A, Json(|json| drop(videos(json, 0).remove(0))), false),
-            ("a new id", A, Json(|json| videos(json, 0)[1]["id"] = json!("e")), false),
+            ("a new id", A, Json(|json| videos(json, 0)[1]["id"] = json!("e")), true),
+            ("a new linkId", A, Json(|json| videos(json, 0)[1]["linkId"] = json!("e")), false),
             (
                 "the same new video in two playlists",
                 ADDS_C,

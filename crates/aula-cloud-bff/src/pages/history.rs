@@ -1,8 +1,8 @@
 //! The versions of a project: the list, the page of a version, and the diff of a video of it.
 
 use aula_cloud_contract::{
-    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionPath, VersionProps,
-    VersionVideoPath, VideoDiffProps,
+    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionChangesPath,
+    VersionPath, VersionProps, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
@@ -38,9 +38,9 @@ pub fn version_level(project: &Project, version: &VersionRow) -> TopBarLevel {
     }
 }
 
-fn video_href(project: &Project, version: &VersionRow, video: &str) -> String {
-    let (ProjectPath { org, address }, video) = (path_of(project), video.to_owned());
-    let path = VersionVideoPath { org, address, version: version.number, video };
+fn video_href(project: &Project, version: &VersionRow, link_id: &str) -> String {
+    let (ProjectPath { org, address }, link_id) = (path_of(project), link_id.to_owned());
+    let path = VersionChangesPath { org, address, version: version.number, link_id };
     aula_cloud_contract::VERSION_VIDEO_CHANGES.href(&path, &())
 }
 
@@ -98,7 +98,7 @@ pub async fn version(
     let passed = app.server.passed(current(&builds)).await?;
     let link = |video: &str| app.server.version_link(&project, version.number, video);
     let videos = passed.as_ref().map(|passed| tab_videos(&project, passed, link));
-    let href = |video: &str| Some(video_href(&project, version, video));
+    let href = |link_id: &str| Some(video_href(&project, version, link_id));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes =
@@ -136,22 +136,23 @@ pub async fn video(
     app: WebApp,
     view: View,
     _: Request,
-    path: VersionVideoPath,
+    path: VersionChangesPath,
     (): (),
 ) -> Result<VideoDiffProps, Reply> {
     let project = view.project(&path.address).await?;
     let versions = app.server.store.versions(&project.id).await?;
     let version = find(&versions, &project.address, path.version)?;
     let link = |video: &str| Some(app.server.version_link(&project, version.number, video));
-    let href = |video: &str| Some(video_href(&project, version, video));
+    let href = |link_id: &str| Some(video_href(&project, version, link_id));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
-    let changes = view.shown_changes(changes);
-    let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
-    let video =
-        video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
+    let videos = view.shown_changes(changes).videos;
+    let video = videos.into_iter().find(|video| video.link_id == path.link_id);
+    let video = video.ok_or_else(|| {
+        missing(format!("this version has no video with the linkId {}", path.link_id))
+    })?;
     Ok(VideoDiffProps {
         bar: view.bar_in_level(&project, version_level(&project, version)),
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),

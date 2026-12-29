@@ -7,7 +7,7 @@
     - list:
       - listitem "Simple interest":
         - link "Simple interest":
-          - /url: /acme/projects/music-and-thumbnail/changes/simple-interest/feature/add-docs
+          - /url: /acme/projects/music-and-thumbnail/changes/rc4_gp9Ahtgc3Wr-MXVrtQ/feature/add-docs
         - button "Hide Simple interest" [expanded]
         - text: Changed Thumbnail, title card, music, captions
         - link "Watch":

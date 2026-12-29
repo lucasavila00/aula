@@ -58,6 +58,7 @@ pub mod activity;
 pub mod bucket;
 pub mod database;
 pub mod downloads;
+mod issue_link_ids;
 pub mod log;
 pub mod orgs;
 pub mod people;
@@ -106,6 +107,7 @@ impl Store {
         let server = s3.endpoint_url.as_str().trim_end_matches('/');
         let what = format!("the S3 bucket {} at {server}", s3.bucket_name);
         let bucket = wait(&what, end, async || Bucket::open(s3, &secrets.key).await).await?;
+        issue_link_ids::write(&database, &bucket).await?;
         Ok(Self { database, bucket })
     }
 

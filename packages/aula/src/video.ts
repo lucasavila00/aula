@@ -62,7 +62,8 @@ export const badPart = (part: VideoPart, name: string): AulaError =>
 
 /** What `aula.json` gives a video: `resolveVideo` derives the video of a run from it. */
 export interface VideoInputs {
-  /** The id of the video: its URL (`/<id>/`), its name in `aula check` and its `--video` name. */
+  /** The id of the video, a local reference: its name in `aula check`, its `--video` name and its URL in one build of the
+   * site (`/<id>/`). */
   readonly id: string;
   /** The title: the title card (chapter 0), spoken first. */
   readonly title: string;

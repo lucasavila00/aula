@@ -1,4 +1,6 @@
-//! The published versions: Publish, and the rows of a version. Also the link ids that a build takes.
+//! The published versions: Publish, and the rows of a version. Also the link ids that a build takes and that a publish deletes.
+
+use std::collections::BTreeMap;
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
@@ -10,7 +12,7 @@ use aula_contract::Finding;
 use aula_site::link_id;
 use sqlx::{PgConnection, Result};
 
-use crate::drafts::{By, Copied, person_with};
+use crate::drafts::person_with;
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
@@ -40,6 +42,15 @@ impl GitBuild {
             return Ok(Err(why.to_string()));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
+        // While a draft is closed, another publish can delete its link ids, and another project can take them. A push that opens
+        // it again at a commit with a build starts no build, which finds that.
+        let taken = taken_link_ids(&mut change, &project, &site).await?;
+        if !taken.is_empty() {
+            let errors: Vec<_> = taken.iter().map(Finding::to_string).collect();
+            return Ok(Err(errors.join("\n")));
+        }
+        // An error of the bucket comes before git changes.
+        let drafts = self.link_ids_of_drafts(&mut change, &project).await?;
         let publish = aula_git_server::Publish {
             draft: &draft,
             commit: &commit,
@@ -49,14 +60,14 @@ impl GitBuild {
         };
         let published = self.git.publish(&project, &publish).await?;
         // Also after a refusal: an earlier publish can have lost its rows.
-        let copied = self.copy_from_git(&mut change, &project, "main", By::Git).await?;
+        let copied = self.copy_versions(&mut change, &project, drafts).await?;
         change.commit().await?;
         match copied {
-            Copied::Main(Ok(true)) => self.add_version_to_drafts(&project).await,
-            Copied::Main(Err(why)) => {
+            Ok(true) => self.add_version_to_drafts(&project).await,
+            Err(why) => {
                 eprintln!("aula-cloud error: main of the project {} waits: {why}", project.key());
             }
-            _ => {}
+            Ok(false) => {}
         }
         Ok(published.map(|_| ()))
     }
@@ -67,17 +78,19 @@ impl GitBuild {
     }
 
     /// Writes the rows of each version of git that has none, oldest first, and stops at the first one that it cannot
-    /// write: the rows are always the first versions. It gives whether it wrote one, or why that one waits.
+    /// write: the rows are always the first versions. It gives whether it wrote one, or why that one waits. `drafts` has the
+    /// link ids of the open drafts ([`GitBuild::link_ids_of_drafts`]).
     pub(crate) async fn copy_versions(
         &self,
         change: &mut PgConnection,
         project: &ProjectId,
+        mut drafts: DraftLinkIds,
     ) -> Result<Result<bool, String>, Failure> {
         let newest = records::latest(&mut *change, project).await?;
         let known = usize::try_from(newest.map_or(0, |version| version.number))?;
         let mut wrote = false;
         for version in self.git.versions(project).await?.iter().rev().skip(known) {
-            match self.write_version(change, project, version).await? {
+            match self.write_version(change, project, version, &mut drafts).await? {
                 Ok(written) => wrote |= written,
                 Err(why) => return Ok(Err(why)),
             }
@@ -86,13 +99,16 @@ impl GitBuild {
     }
 
     /// Writes the row of `version`. Its commit of `main` has the files of the head of the draft, so it has the build of that head
-    /// too. It also closes the issues that the draft fixes. `false`: the version has its row. It gives why it cannot, and then it
-    /// wrote nothing: the build of the draft has no site, or nobody has the email of the publisher.
+    /// too. It also closes the issues that the draft fixes, takes the link ids of the version, and deletes each link id of the
+    /// project that neither the version nor one of the open drafts `drafts` has. `false`: the version has its row. It gives why
+    /// it cannot, and then it wrote nothing: the build of the draft has no site, nobody has the email of the publisher, or
+    /// another project has one of the link ids.
     async fn write_version(
         &self,
         change: &mut PgConnection,
         project: &ProjectId,
         version: &Version,
+        drafts: &mut DraftLinkIds,
     ) -> Result<Result<bool, String>, Failure> {
         let Version { number, source, commit: main, draft, published_by, .. } = version;
         let of_draft = Draft::of(&mut *change, project, draft).await?;
@@ -114,6 +130,13 @@ impl GitBuild {
             )));
         };
         let site = self.site(&site).await?;
+        if let Err(taken) = take_link_ids(&mut *change, project, &site).await? {
+            let videos: Vec<_> = taken.into_iter().filter_map(|one| one.video).collect();
+            return Ok(Err(format!(
+                "version {number} needs the linkId of each of its videos, and another project of the organization has that of {}: publish that project without it first",
+                videos.join(", "),
+            )));
+        }
         let summary = match site_before(&mut *change, project, *number).await? {
             Some(before) => {
                 let before = self.site(&before).await?;
@@ -138,10 +161,68 @@ impl GitBuild {
         )
         .execute(&mut *change)
         .await?;
+        // The draft is this version now.
+        drafts.remove(draft);
+        let used: Vec<_> =
+            link_ids_of(&site).into_iter().chain(drafts.values().flatten().cloned()).collect();
+        sqlx::query!(
+            "DELETE FROM link_ids WHERE project = $1 AND link_id <> ALL($2)",
+            project.key(),
+            &used,
+        )
+        .execute(&mut *change)
+        .await?;
         record(change, by, &Action::DraftPublished(of_draft)).await?;
         close_fixed(change, project, draft, main.as_str()).await?;
         Ok(Ok(true))
     }
+
+    /// The link ids of the newest build that passed of each open draft of the project.
+    pub(crate) async fn link_ids_of_drafts(
+        &self,
+        change: &mut PgConnection,
+        project: &ProjectId,
+    ) -> Result<DraftLinkIds, Failure> {
+        // A build that ends now writes its link ids and its site before this reads the sites, or after the transaction.
+        lock_link_ids(change, project).await?;
+        let rows = sqlx::query!(
+            r#"SELECT DISTINCT ON (drafts.branch) drafts.branch, site AS "site!"
+               FROM drafts JOIN revisions ON revisions.project = drafts.project AND revisions.branch = drafts.branch
+                 JOIN tasks ON tasks.project = drafts.project
+                 JOIN builds ON builds.task = tasks.id AND builds."commit" = revisions."commit"
+               WHERE drafts.project = $1 AND closed_at IS NULL AND site IS NOT NULL
+                 AND NOT EXISTS (SELECT FROM versions WHERE versions.project = $1 AND draft = drafts.branch)
+               ORDER BY drafts.branch, revisions.number DESC"#,
+            project.key(),
+        );
+        let mut drafts = DraftLinkIds::new();
+        for row in rows.fetch_all(change).await? {
+            drafts.insert(row.branch, link_ids_of(&self.site(&row.site).await?));
+        }
+        Ok(drafts)
+    }
+}
+
+/// The link ids that each open draft uses, by its branch.
+pub(crate) type DraftLinkIds = BTreeMap<String, Vec<String>>;
+
+/// The link id of each video of `site`.
+fn link_ids_of(site: &SiteFile) -> Vec<String> {
+    site.videos.iter().map(|video| video.link_id.clone()).collect()
+}
+
+/// Locks the link ids of the organization of `project` until the end of the transaction. A caller that locks the project too does
+/// it before.
+async fn lock_link_ids(change: &mut PgConnection, project: &ProjectId) -> Result<()> {
+    // `NO KEY`: a new row that names the organization does not wait.
+    sqlx::query!(
+        "SELECT orgs.id FROM orgs JOIN projects ON projects.org = orgs.id WHERE projects.id = $1
+         FOR NO KEY UPDATE OF orgs",
+        project.key(),
+    )
+    .fetch_one(change)
+    .await?;
+    Ok(())
 }
 
 /// The hash of the site file of the version before the version `number`.
@@ -180,32 +261,21 @@ async fn close_fixed(
     Ok(())
 }
 
-/// Gives the project the link ids of the videos of the site `site`: in an organization, a link id is of the first project with a
-/// build that passed with it, forever. It gives an error for each video whose link id is of another project of the organization: the
-/// caller then drops what it wrote.
-pub async fn take_link_ids(
+/// An error for each video of the site `site` whose link id is of another project of the organization. No other build takes one of
+/// them until the end of the transaction.
+async fn taken_link_ids(
     database: &mut PgConnection,
     project: &ProjectId,
     site: &SiteFile,
-) -> Result<Result<(), Vec<Finding>>, Failure> {
-    let ids: Vec<_> = site.videos.iter().map(|video| video.link_id.clone()).collect();
-    // The queue ends one run at a time, so no two builds take a link id at the same moment.
-    sqlx::query!(
-        "INSERT INTO link_ids (org, link_id, project)
-         SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1
-         ON CONFLICT DO NOTHING",
-        project.key(),
-        &ids,
-    )
-    .execute(&mut *database)
-    .await?;
+) -> Result<Vec<Finding>, Failure> {
+    lock_link_ids(database, project).await?;
     let taken = sqlx::query_scalar!(
         "SELECT link_id FROM link_ids
          WHERE org = (SELECT org FROM projects WHERE id = $2) AND link_id = ANY($1) AND project <> $2",
-        &ids,
+        &link_ids_of(site),
         project.key(),
     );
-    let taken = taken.fetch_all(&mut *database).await?;
+    let taken = taken.fetch_all(database).await?;
     let mut errors = Vec::new();
     for video in site.videos.iter().filter(|video| taken.contains(&video.link_id)) {
         errors.push(Finding {
@@ -216,5 +286,29 @@ pub async fn take_link_ids(
             ..Finding::default()
         });
     }
-    Ok(if errors.is_empty() { Ok(()) } else { Err(errors) })
+    Ok(errors)
+}
+
+/// Gives the project the link ids of the videos of the site `site`: in an organization, a link id is of the first project with a
+/// build that passed with it, until a publish of that project deletes it. It gives an error for each video whose link id is of
+/// another project of the organization, and then it wrote nothing.
+pub async fn take_link_ids(
+    database: &mut PgConnection,
+    project: &ProjectId,
+    site: &SiteFile,
+) -> Result<Result<(), Vec<Finding>>, Failure> {
+    let taken = taken_link_ids(database, project, site).await?;
+    if !taken.is_empty() {
+        return Ok(Err(taken));
+    }
+    sqlx::query!(
+        "INSERT INTO link_ids (org, link_id, project)
+         SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1
+         ON CONFLICT DO NOTHING",
+        project.key(),
+        &link_ids_of(site),
+    )
+    .execute(database)
+    .await?;
+    Ok(Ok(()))
 }

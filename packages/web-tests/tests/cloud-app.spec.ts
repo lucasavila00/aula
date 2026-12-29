@@ -187,7 +187,7 @@ const videoIssues: VideoProps = {
   issues: [
     {
       id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
-      video: videoTypical.video,
+      linkId: videoTypical.video,
       chapter: WITH_ISSUE?.chapter ?? "",
       paragraph: WITH_ISSUE?.text ?? "",
       text: "Say it slowly.",
@@ -2655,7 +2655,7 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
     issues: [
       {
         id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
-        video: VIDEO,
+        linkId: VIDEO,
         chapter,
         paragraph: "Sentence 4 of the chapter.",
         text: "Say it slowly.",
