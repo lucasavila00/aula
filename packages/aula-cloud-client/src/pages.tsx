@@ -27,7 +27,7 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-engine/contract";
-import { usePage } from "@inertiajs/react";
+import { usePage, useRemember } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import type { PageLink } from "aula-inertia";
 import { InertiaLink, navigate, useAction } from "aula-inertia/react";
@@ -47,6 +47,7 @@ import type {
   CommitProps,
   CommitsProps,
   DownloadsProps,
+  DraftState,
   ErrorProps,
   HistoryProps,
   IssuesProps,
@@ -117,6 +118,9 @@ import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialo
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
+import { usePageSearch } from "./use-list-search.ts";
+import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
@@ -148,7 +152,7 @@ import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
-import { FIRST_PLAYLISTS } from "./search.ts";
+import { FIRST_PLAYLISTS, matches } from "./search.ts";
 import { VideoList } from "./videos.tsx";
 import { WordCount } from "./word-count.tsx";
 
@@ -343,6 +347,27 @@ function Shell({
   );
 }
 
+/** The head of each page of an organization: its name, the title of the page, and the tabs. The tabs are at the same height
+ * on each page. */
+function HomeHead({
+  orgName,
+  title,
+  tag,
+  stacked,
+  children,
+  ...tabs
+}: Parameters<typeof HomeTabs>[0] &
+  Pick<Parameters<typeof PageHeader>[0], "title" | "tag" | "stacked" | "children"> & { readonly orgName: string }) {
+  return (
+    <>
+      <PageHeader type={orgName} title={title} tag={tag} stacked={stacked}>
+        {children}
+      </PageHeader>
+      <HomeTabs {...tabs} />
+    </>
+  );
+}
+
 /** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, Issues, History, Downloads,
  * then Runs and Code with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
@@ -470,7 +495,7 @@ export function Videos({
   const [renaming, setRenaming] = useState(false);
   const { url } = usePage();
   const button = (
-    <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
+    <Button variant="primary" size="lg" className="max-[359px]:px-3" onClick={() => setCreating(true)}>
       New project
     </Button>
   );
@@ -479,15 +504,14 @@ export function Videos({
       <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
     </MoreMenu>
   );
-  const tabs = <HomeTabs capabilities={capabilities} org={org} bar={bar} current="projects" />;
+  const page = { org, orgName, bar, current: "projects", title: "Projects" } as const;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
         <>
-          <PageHeader type={orgName} title="Projects">
+          <HomeHead capabilities={capabilities} {...page}>
             {menu}
-          </PageHeader>
-          {tabs}
+          </HomeHead>
           <div className="flex flex-col items-start gap-6">
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
             {button}
@@ -498,16 +522,16 @@ export function Videos({
         </>
       ) : (
         <>
-          <PageHeader type={orgName} title="Projects" stacked>
-            <div className="flex items-center gap-2">
-              <Button variant="secondary" size="lg" onClick={() => setConnecting(true)}>
+          <HomeHead capabilities={capabilities} {...page} stacked>
+            {/* The narrowest phone has no place for the two buttons and the menu at their full width. */}
+            <div className="flex items-center gap-2 max-[359px]:gap-1">
+              <Button variant="secondary" size="lg" className="max-[359px]:px-3" onClick={() => setConnecting(true)}>
                 Connect your agent
               </Button>
               {button}
               {menu}
             </div>
-          </PageHeader>
-          {tabs}
+          </HomeHead>
           <ProjectSearch capabilities={capabilities} codeMode={bar.codeMode} org={org} projects={projects} />
           <ConnectDialog
             capabilities={capabilities}
@@ -672,7 +696,14 @@ export function Project({
   );
 }
 
-/** The Drafts tab: every draft of the project, newest first, with the person of its newest commit. A row opens the
+/** The states of a draft that a list shows one at a time, with their words. */
+const DRAFTS = [
+  { id: "open", word: "Open" },
+  { id: "published", word: "Published" },
+  { id: "closed", word: "Closed" },
+] as const;
+
+/** The Drafts tab: the open, the published or the closed drafts of the project, newest first, with the person of its newest commit. A row opens the
  * draft page. Code mode adds the branch of each draft. */
 export function Branches({
   capabilities,
@@ -682,26 +713,57 @@ export function Branches({
   branches,
 }: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { org, address } = project;
+  const [view, setView] = useRemember<DraftState>("open", "drafts");
+  const search = usePageSearch("Search drafts", (q) =>
+    capabilities.inertia.replace({ to: "/{org}/projects/{address}/drafts", params: { org, address }, search: { q } }),
+  );
+  const { words } = search;
+  const found = branches.filter(({ name, author, branch }) =>
+    matches(words, bar.codeMode ? [name, author, branch] : [name, author]),
+  );
+  const shown = found.filter(({ state }) => state === view);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
-      {branches.length === 0 ? (
-        <Empty
-          title="No draft yet"
-          {...(bar.archived ? {} : { description: "Your agent makes its changes in a draft." })}
+      <ListHead
+        search={search}
+        choice={{
+          name: "Which drafts",
+          value: view,
+          options: DRAFTS.map(({ id, word }) => ({
+            id,
+            word,
+            count: found.filter(({ state }) => state === id).length,
+          })),
+          onChange: setView,
+        }}
+      />
+      {shown.length === 0 ? (
+        <EmptyList
+          search={search}
+          what={`${view} draft`}
+          title={`No ${view} draft`}
+          description={view === "open" && !bar.archived ? "Your agent makes its changes in a draft." : null}
         />
       ) : (
         <LayerCard>
-          <Table>
+          {/* Fixed columns: they stay when a person chooses other drafts. */}
+          <Table layout="fixed">
+            <colgroup>
+              <col />
+              {bar.codeMode && <col className="w-[26%] upto640:hidden" />}
+              <col className="w-[22%] upto640:hidden" />
+              <col className="w-[110px] upto640:w-[96px]" />
+            </colgroup>
             <Table.Header>
               <Table.Row>
-                <Table.Head className="upto640:w-full">Draft</Table.Head>
+                <Table.Head>Draft</Table.Head>
                 {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
                 <Table.Head className="upto640:hidden">Author</Table.Head>
                 <Table.Head>Updated</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {branches.map((draft) => {
+              {shown.map((draft) => {
                 const link = {
                   to: "/{org}/projects/{address}/drafts/{...branch}",
                   params: { org, address, branch: draft.branch },
@@ -721,9 +783,8 @@ export function Branches({
                             className="font-medium text-kumo-strong"
                             onClick={(event) => event.stopPropagation()}
                           >
-                            {draft.name}
+                            <Marked text={draft.name} words={words} />
                           </InertiaLink>
-                          <DraftBadge state={draft.state} />
                           {draft.state === "open" && (
                             <RevisionState
                               capabilities={capabilities}
@@ -738,23 +799,37 @@ export function Branches({
                           )}
                         </span>
                         <span className="hidden text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
-                          <Person email={draft.author} />
+                          <Person email={draft.author} words={words} />
                         </span>
                         {bar.codeMode && (
                           <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
-                            <BranchRef capabilities={capabilities} org={org} address={address} branch={draft.branch} />
+                            <BranchRef
+                              capabilities={capabilities}
+                              org={org}
+                              address={address}
+                              branch={draft.branch}
+                              words={words}
+                            />
                           </span>
                         )}
                       </span>
                     </Table.Cell>
                     {bar.codeMode && (
                       <Table.Cell className="upto640:hidden">
-                        <BranchRef capabilities={capabilities} org={org} address={address} branch={draft.branch} />
+                        <span className="flex">
+                          <BranchRef
+                            capabilities={capabilities}
+                            org={org}
+                            address={address}
+                            branch={draft.branch}
+                            words={words}
+                          />
+                        </span>
                       </Table.Cell>
                     )}
                     <Table.Cell className="upto640:hidden">
                       <span className="flex max-w-60">
-                        <Person email={draft.author} />
+                        <Person email={draft.author} words={words} />
                       </span>
                     </Table.Cell>
                     <Table.Cell>
@@ -1281,7 +1356,7 @@ export function Branch({
         ) : (
           state === "open" && !bar.archived && <ReloadPage key="draft" every="draft" />
         )}
-        <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
+        <div ref={views} tabIndex={-1} className="flex flex-col gap-6 upto640:gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <NotReadyBanner
             capabilities={capabilities}
@@ -1646,6 +1721,7 @@ export function Activity({
   bar,
   head,
   org,
+  orgName,
   view,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
@@ -1662,8 +1738,7 @@ export function Activity({
     );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Activity" />
-      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="activity" />
+      <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="activity" title="Activity" />
       <Tabs
         variant="segmented"
         aria-label="Whose activity"
@@ -1764,14 +1839,14 @@ export function People({
   bar,
   head,
   org,
+  orgName,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const refusal = useId();
   const admin = bar.level === "admin";
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="People" />
-      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="people" />
+      <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="people" title="People" />
       {!admin && (
         <Text variant="secondary" id={refusal}>
           Only an admin can change a level.
@@ -1820,14 +1895,22 @@ export function NarrationUrls({
   bar,
   head,
   org,
+  orgName,
   urls,
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Narration URLs" tag={<PageTag kind={PAGE_KIND["/{org}/narration-urls"]} />}>
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        bar={bar}
+        current="narrationUrls"
+        title="Narration URLs"
+        tag={<PageTag kind={PAGE_KIND["/{org}/narration-urls"]} />}
+      >
         <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
-      </PageHeader>
-      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="narrationUrls" />
+      </HomeHead>
       <NarrationUrlsList capabilities={capabilities} urls={urls.items} />
       <PageAfterControls
         page={urls}
@@ -1851,13 +1934,21 @@ export function Runs({
   bar,
   head,
   org,
+  orgName,
   queue,
   runs,
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Runs" tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />} />
-      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="runs" />
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        bar={bar}
+        current="runs"
+        title="Runs"
+        tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />}
+      />
       <RunsList capabilities={capabilities} org={org} address={null} queue={queue} runs={runs} />
     </Shell>
   );
@@ -2256,13 +2347,27 @@ export function History({
   project,
   versions,
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { org, address } = project;
+  const search = usePageSearch("Search versions", (q) =>
+    capabilities.inertia.replace({ to: "/{org}/projects/{address}/history", params: { org, address }, search: { q } }),
+  );
+  const { words } = search;
+  const shown = versions.filter(({ number, publishedBy, draftName, summary }) =>
+    matches(words, [`Version ${String(number)}`, publishedBy, draftName, summary]),
+  );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="history">
-      {versions.length === 0 ? (
-        <Empty title="No version yet" description="Publish a draft to make the first version." />
+      <ListHead search={search} />
+      {shown.length === 0 ? (
+        <EmptyList
+          search={search}
+          what="version"
+          title="No version yet"
+          description="Publish a draft to make the first version."
+        />
       ) : (
         <LayerCard render={<ol aria-label="Versions" />}>
-          {versions.map((version) => (
+          {shown.map((version) => (
             <li
               key={version.commit}
               className="relative flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-kumo-hairline px-4 py-3 last:border-b-0 hover:bg-kumo-tint"
@@ -2271,28 +2376,28 @@ export function History({
                 <InertiaLink
                   capabilities={capabilities}
                   to="/{org}/projects/{address}/history/{version}"
-                  params={{ org: project.org, address: project.address, version: version.number }}
+                  params={{ org, address, version: version.number }}
                   className={`font-medium text-kumo-strong ${WHOLE_ROW}`}
                 >
-                  Version {String(version.number)}
+                  <Marked text={`Version ${String(version.number)}`} words={words} />
                 </InertiaLink>
                 <span className="text-kumo-subtle">
-                  {version.publishedBy} published it ·{" "}
+                  <Marked text={version.publishedBy} words={words} /> published it ·{" "}
                   <time dateTime={version.date} title={shortTime(version.date)}>
                     {dayTime(version.date)}
                   </time>{" "}
-                  · from the draft <span className="text-kumo-default">{version.draftName}</span>
+                  · from the draft{" "}
+                  <span className="text-kumo-default">
+                    <Marked text={version.draftName} words={words} />
+                  </span>
                 </span>
-                <span>{version.summary}</span>
+                <span>
+                  <Marked text={version.summary} words={words} />
+                </span>
               </span>
               {bar.codeMode && (
                 <span className="relative flex flex-none">
-                  <CommitRef
-                    capabilities={capabilities}
-                    org={project.org}
-                    address={project.address}
-                    commit={version.commit}
-                  />
+                  <CommitRef capabilities={capabilities} org={org} address={address} commit={version.commit} />
                 </span>
               )}
             </li>

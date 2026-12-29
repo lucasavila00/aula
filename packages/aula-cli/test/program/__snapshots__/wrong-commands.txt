@@ -20,8 +20,8 @@ $ aula check --project not-chapter
 not-chapter/chapter.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write `export default AulaChapter(…)` in the module: aula.json lists it
-one: 1 error, 0 warnings, 0 open moves, 0 notes
-not-chapter: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+one: 1 error, 0 warnings, 0 notes
+not-chapter: 1 video, 1 error, 0 warnings, 0 notes
 next: fix the first error of each file, then run aula check --video one
 exit 1
 
@@ -29,8 +29,8 @@ $ aula check --project no-default
 no-default/chapter.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write `export default AulaChapter(…)` in the module: aula.json lists it
-one: 1 error, 0 warnings, 0 open moves, 0 notes
-no-default: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+one: 1 error, 0 warnings, 0 notes
+no-default: 1 video, 1 error, 0 warnings, 0 notes
 next: fix the first error of each file, then run aula check --video one
 exit 1
 
@@ -59,16 +59,4 @@ exit 1
 $ aula export out/a.mov --video notes --project <findings>
 error[wrong-argument]: the video path must end with .mp4
 fix: the path is <project>/out/a.mov
-exit 1
-
-$ aula export out/a.mp4 --video first-video-draft --project <fixtures>
-<fixtures>/first-video-draft/double-the-side.ts
-  11:5 error[show-open-move]: show: the move "a yellow unit square fades in, with its area under it" has no animation yet
-       fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})
-  15:5 error[show-open-move]: show: the move "three more unit squares grow beside it, into a square of side two" has no animation yet
-  17:5 error[show-open-move]: show: the move "the area under the square changes from one to four" has no animation yet
-first-video-draft: 3 errors, 0 warnings, 3 open moves, 0 notes
-fixtures: 1 video, 3 errors, 0 warnings, 3 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video first-video-draft
-export first-video-draft: stopped at check: fix the errors above
 exit 1

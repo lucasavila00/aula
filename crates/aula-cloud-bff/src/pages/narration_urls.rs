@@ -30,6 +30,7 @@ pub async fn narration_urls_page(
         bar: view.bar_of_home(),
         head: page_head(&["Narration URLs"]),
         org: view.org().org,
+        org_name: view.member.org.name.clone(),
         urls,
     })
 }

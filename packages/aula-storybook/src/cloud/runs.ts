@@ -1315,6 +1315,7 @@ export const versionFailedPlain = plainVersion(versionFailed);
 const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
 export const allRuns: RunsProps = {
   org: "acme",
+  orgName: "Acme",
   bar: homeBar,
   head: headOf("Runs"),
   queue: queueOf(activeOf(ROWS)),

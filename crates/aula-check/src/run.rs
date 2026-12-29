@@ -15,7 +15,6 @@ struct CheckJson<'a> {
     name: &'a str,
     errors: usize,
     warnings: usize,
-    open_moves: u32,
     findings: Vec<InVideo<'a, Diagnostic>>,
     notes: Vec<InVideo<'a, &'a WordNote>>,
 }
@@ -108,7 +107,6 @@ fn check_json(name: &str, videos: &[Outcome], project: Vec<Diagnostic>) -> Strin
         name,
         errors,
         warnings: findings.len() - errors,
-        open_moves: videos.iter().map(|one| one.model.open_moves).sum(),
         notes: notes.collect(),
         findings,
     })

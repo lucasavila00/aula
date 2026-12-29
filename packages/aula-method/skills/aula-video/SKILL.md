@@ -7,7 +7,7 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each step and its check, the commands and the effort levels. [The runtime of a video](../../reference/runtime.md) has what the code of a video can use: it is not a browser and not Node. [RULES.md](../../RULES.md) has the rules. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes, and the last `next:` line gives the command to run.
+When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula timeline` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes.
 
 ## The steps
 
@@ -15,7 +15,7 @@ The work has five steps, in this order: sources, plan, objects, script and story
 
 The look (the theme, the initial voice, the music and the title) is outside the steps. A project with no `theme.ts` gets one first ([The theme of the project](../../reference/kits.md#the-theme-of-the-project-and-the-two-contracts)). A project can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
 
-**The rule**: start at the earliest step that is missing or rejected, in the smallest part that holds the problem, and do each step after it in that part. Keep the result of each step before it. A new video starts with the sources, the plan and the objects. A video with open moves has its animation missing there. When a note or a move needs a new object, go back to step 3 for that object.
+**The rule**: start at the earliest step that is missing or rejected, in the smallest part that holds the problem, and do each step after it in that part. Keep the result of each step before it. A new video starts with the sources, the plan and the objects. A video with open moves has its animation missing there: use `aula timeline` and `aula preview` for it, because each open move is an error of `aula check` and `aula build`. When a note or a move needs a new object, go back to step 3 for that object.
 
 **The link of a video** (`linkId`, only when `aula.json` has `cloud`): copy the one that `aula check` gives, and never write or change one yourself ([The link of a video](../../reference/cli.md#the-link-of-a-video)).
 
@@ -51,5 +51,5 @@ A kept script keeps each spoken word. A new storyboard can split a `say` at a wo
 - The video does what the person asked: each item of the request, checked against the person's words, is done or listed as open.
 - Each kept part is the same as in git before the change. For a kept script: the joined `say` texts of each paragraph.
 - Each step that was done passed its check, or its open findings are listed for the person.
-- `aula check` has no error and no open move (and, with `warningsAreErrors`, no warning; refer to [Arguments](../../reference/cli.md#arguments)).
+- `aula check` has no error (and, with `warningsAreErrors`, no warning; refer to [Arguments](../../reference/cli.md#arguments)).
 - The person has the video: the link of the site on their computer, or the MP4 of `aula export` in Claude chat or a cloud session (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.

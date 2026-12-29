@@ -1,8 +1,7 @@
 {
   "name": "findings",
-  "errors": 25,
+  "errors": 26,
   "warnings": 4,
-  "openMoves": 1,
   "findings": [
     {
       "video": "errors",
@@ -430,6 +429,20 @@
       },
       "stack": [],
       "hint": "give one mobject: m.VGroup(a, b) for more",
+      "related": []
+    },
+    {
+      "video": "open",
+      "severity": "error",
+      "code": "show-open-move",
+      "message": "show: the move \"a square fades in\" has no animation yet",
+      "location": {
+        "file": "open/move.ts",
+        "line": 8,
+        "col": 52
+      },
+      "stack": [],
+      "hint": "give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})",
       "related": []
     }
   ],

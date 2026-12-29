@@ -124,6 +124,7 @@ const SIZE = 10;
 const pageOf = (rows: readonly Done[], view: ActivityView, start: number): ActivityProps & Bar => ({
   ...homePage,
   org: "acme",
+  orgName: "Acme",
   view,
   activity: {
     items: rows.slice(start, start + SIZE).map(rowOf),

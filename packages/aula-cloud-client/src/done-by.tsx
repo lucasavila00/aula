@@ -1,12 +1,20 @@
 // Who did something: one form on each page. A long email is cut, so that what is beside it stays on its line.
 import type { DoneBy } from "./generated/contract.ts";
+import { Marked } from "./marked.tsx";
 import { dayTime, shortTime } from "./page-texts.ts";
 
 /** The email of a person. It takes the width that is left, and its title is the full email. */
-export function Person({ email }: { readonly email: string }) {
+export function Person({
+  email,
+  words,
+}: {
+  readonly email: string;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
+}) {
   return (
     <span className="block min-w-0 truncate" title={email}>
-      {email}
+      <Marked text={email} words={words} />
     </span>
   );
 }

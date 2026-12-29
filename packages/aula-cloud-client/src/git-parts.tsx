@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 
+import { Marked } from "./marked.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { Check, RunRow, RunState } from "./generated/contract.ts";
 import { ordinal, plural } from "./page-texts.ts";
@@ -285,11 +286,14 @@ export function BranchRef({
   org,
   address,
   branch,
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
   readonly branch: string;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   const link =
     branch === "main"
@@ -303,7 +307,9 @@ export function BranchRef({
       title={branch}
     >
       <GitBranchIcon size={14} aria-hidden="true" className="flex-none" />
-      <span className="truncate">{branch}</span>
+      <span className="truncate">
+        <Marked text={branch} words={words} />
+      </span>
     </Link>
   );
 }

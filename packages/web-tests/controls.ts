@@ -32,3 +32,19 @@ export async function expectNarrator(page: Page, name: string, frame?: FrameLoca
   await page.keyboard.press("Escape");
   await expect(row).toBeHidden();
 }
+
+/** Makes the open dialog `dialog` stay in its transition when it closes, until the test calls the function that this gives. What
+ * the test does while the dialog closes then does not depend on the speed of the computer. A dialog that closes has no
+ * role for the browser: find `dialog` by CSS. */
+export async function holdClose(dialog: Locator): Promise<() => Promise<void>> {
+  const finish = (): Promise<void> =>
+    dialog.evaluate((element) => {
+      for (const animation of element.getAnimations()) animation.finish();
+    });
+  // A close in the middle of the opening transition is shorter than its duration.
+  await finish();
+  await dialog.evaluate((element) => {
+    if (element instanceof HTMLElement) element.style.transitionDuration = "60s";
+  });
+  return finish;
+}

@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, Link, Text } from "@cloudflare/kumo";
 import { InertiaLink, useAction } from "aula-inertia/react";
-import { type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { ClosedIssue, ClosedIssues, IssueAnswer } from "./generated/contract.ts";
@@ -14,23 +14,21 @@ import { day, oldParagraph, shortTime } from "./page-texts.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** The button that shows and hides the closed items of a list. None when there is no closed item. */
-export function ClosedButton({
+function ClosedButton({
   count,
   shown,
   pending,
-  ref,
   onClick,
 }: {
   readonly count: number;
   readonly shown: boolean;
   /** The server gives the closed items now. */
   readonly pending?: boolean | null | undefined;
-  readonly ref?: Ref<HTMLButtonElement> | null | undefined;
   readonly onClick: () => void;
 }) {
   if (count === 0) return null;
   return (
-    <Button {...(ref == null ? {} : { ref })} variant="ghost" loading={pending ?? false} onClick={onClick}>
+    <Button variant="ghost" loading={pending ?? false} onClick={onClick}>
       {shown ? "Hide closed" : `Show ${String(count)} closed`}
     </Button>
   );
@@ -70,29 +68,24 @@ export function useClosedList(
   };
 }
 
-/** The first line of a list below a video or in a tab: the heading with the number of the open items, then the button of
+/** The first line of the issues of a video or of a draft: the heading with the number of the open items, then the button of
  * the closed ones. */
-export function ListHead({
-  name,
+export function IssuesHead({
   count,
   closed,
   children,
 }: {
-  readonly name: "Issues" | "Comments";
-  /** Null: the tab is the heading. */
-  readonly count: number | null | undefined;
+  readonly count: number;
   readonly closed: ReactNode;
   /** At the end of the line. */
   readonly children?: ReactNode | null | undefined;
 }) {
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-3">
-      {count != null && (
-        <Text variant="heading" as="h2">
-          {name} ({String(count)})
-        </Text>
-      )}
-      <span className={count == null ? "-ml-3 empty:hidden" : "-ml-2 empty:hidden"}>{closed}</span>
+      <Text variant="heading" as="h2">
+        Issues ({String(count)})
+      </Text>
+      <span className="-ml-2 empty:hidden">{closed}</span>
       <span className="ml-auto flex items-center gap-3">{children}</span>
     </div>
   );

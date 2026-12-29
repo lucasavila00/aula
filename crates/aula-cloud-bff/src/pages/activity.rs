@@ -29,6 +29,7 @@ pub async fn activity_page(
         bar: view.bar_of_home(),
         head: page_head(&["Activity"]),
         org: view.org().org,
+        org_name: view.member.org.name.clone(),
         view: shown,
         activity,
     })

@@ -74,7 +74,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "loading the videos",
         "drawing the thumbnails",
         "checking 1/1 one",
-        "project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes",
+        "project: 1 video, 0 errors, 0 warnings, 0 notes",
         "built 1 video",
     ];
     // On a slow computer, a long step says each part that ended. The other build can get the program first, and speak some of
@@ -414,6 +414,23 @@ async fn each_error_of_the_check_has_its_fields() {
     };
     // The log has the lines of the program, so the server does not add the error to it.
     assert_eq!(failure, BuildFailure { printed: true, ..BuildFailure::check(vec![expected]) });
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_show_with_no_function_fails_the_build() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    let chapter = &server.files["chapter.ts"];
+    let open = chapter.replace("((s) => { s.play(m.FadeIn(m.Square())); })", "");
+    assert_ne!(&open, chapter);
+    server.files.insert("chapter.ts".into(), open);
+    let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+    let errors = failure.errors.iter().map(|error| {
+        let Finding { video, rule, file, line, .. } = error;
+        (video.as_deref(), rule.as_deref(), file.as_deref(), *line)
+    });
+    let expected = (Some("one"), Some("show-open-move"), Some("chapter.ts"), Some(10));
+    assert_eq!(errors.collect::<Vec<_>>(), [expected]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

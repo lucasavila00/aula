@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 
 import type { Playlist, ProjectRow } from "../src/generated/contract.ts";
-import { type SearchResult, searchProjects } from "../src/search.ts";
+import { partsOf, type SearchResult, searchProjects } from "../src/search.ts";
 
 /** A playlist: each video is `[id, title]`. */
 const playlist = (title: string, ...videos: readonly (readonly [string, string])[]): Playlist => ({
@@ -45,6 +45,13 @@ const PROJECTS = [
   project("safety", "Security"),
 ];
 
+/** Each text of a project that the search reads. */
+const textsOf = ({ project: { name, address, playlists } }: SearchResult["projects"][number]): readonly string[] => [
+  name,
+  address,
+  ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((one) => [one.title, one.video])]),
+];
+
 /** The projects, the playlists and the videos that show, as text. `@` is an address or an id that shows. */
 const shown = ({ projects }: SearchResult): readonly string[] =>
   projects.map(
@@ -57,8 +64,13 @@ const shown = ({ projects }: SearchResult): readonly string[] =>
         .join(" / ")}${one.more ? " / more" : ""}`,
   );
 /** The texts with a highlight, with the highlighted parts in brackets. */
-const marked = ({ found }: SearchResult): readonly string[] =>
-  [...found.values()].map((parts) => parts.map((part) => (part.found ? `[${part.text}]` : part.text)).join(""));
+const marked = ({ projects, words }: SearchResult): readonly string[] =>
+  [...new Set(projects.flatMap(textsOf))].flatMap((text) => {
+    const parts = partsOf(text, words);
+    return parts.some(({ found }) => found)
+      ? [parts.map((part) => (part.found ? `[${part.text}]` : part.text)).join("")]
+      : [];
+  });
 
 const FINANCE = "Finance course: Basics (What is money?, Bonds) / Banks (How a bank gets its money, Solvency) / more";
 
@@ -103,7 +115,7 @@ const ROWS: readonly (readonly [what: string, text: string, shown: readonly stri
     ["Finance course: Banks (How a bank gets its money, Solvency)"],
     ["[Finance] course", "[Banks]"],
   ],
-  ["a word that is nowhere, with one that is", "bonds zebra", [], ["[Bonds]", "[bonds]"]],
+  ["a word that is nowhere, with one that is", "bonds zebra", [], []],
   ["a part of a word, in a project with no video", "secur", ["Security: "], ["[Secur]ity"]],
   [
     "Portuguese, with no accents",
