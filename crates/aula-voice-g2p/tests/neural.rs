@@ -96,6 +96,33 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
     }
 }
 
+/// A model can give no space between two words. This one never gives one: it does not know the character.
+#[test]
+fn a_space_of_the_text_beside_a_given_word_stays() {
+    let mut file = common::letters("{}", &ALL);
+    let list = br#"\"characters\":\" "#;
+    let at = file.windows(list.len()).position(|part| part == list).unwrap();
+    file[at + list.len() - 1] = b'~';
+    let mut g2p = NeuralG2p::new(Language::English, &file).unwrap();
+    for (text, phonemes, words) in [
+        ("a b c", "abc", &[1, 1, 1][..]),
+        ("d a [C++](/xyz/) b e", "da xyz be", &[1, 1, 0, 3, 3, 3, 0, 4, 4]),
+        ("a [b](/x/) [c](/y/) d", "a x y d", &[1, 0, 2, 0, 3, 0, 4]),
+        // The start and the end of a sentence.
+        ("[a](/x/) b", "x b", &[1, 0, 2]),
+        ("a [b](/x/)", "a x", &[1, 0, 2]),
+        // A mark or a hyphen is between the words.
+        ("a, [b](/x/). c", "a,x.c", &[1, 2, 3, 4, 5]),
+        ("a \"[b](/x/), c", "a\"x,c", &[1, 2, 3, 4, 5]),
+        ("a-[b](/x/) c", "a-x c", &[1, 2, 3, 0, 4]),
+        // The text has no space there.
+        ("a [b](/x/)'s c", "a x'sc", &[1, 0, 2, 2, 2, 2]),
+    ] {
+        let reading = g2p.read(text).unwrap();
+        assert_eq!((&*reading.phonemes, &*reading.words), (phonemes, words), "{text}");
+    }
+}
+
 #[test]
 fn the_possessive_and_the_titles_are_english() {
     let list = r#"{"lead": ["lzd", "leqd"]}"#;
@@ -164,7 +191,7 @@ fn a_file_that_is_not_a_model_is_an_error() {
 
 /// The phonemes and the guesses of Python (`tools/export_neural_parity.py`) for each text of a
 /// file in `data/`. Then each word of the texts as a given word with the sound `given`: only the
-/// phonemes of that word change.
+/// phonemes of that word and the spaces beside it change.
 fn matches_python(language: Language, rows: &str, given: &str) {
     let path = std::env::var("AULA_G2P_MODEL").unwrap();
     let mut g2p = NeuralG2p::new(language, &std::fs::read(path).unwrap()).unwrap();
@@ -193,7 +220,9 @@ fn matches_python(language: Language, rows: &str, given: &str) {
             let (before, after) = (&text[..at], &text[at + word.len()..]);
             let got = g2p.read(&format!("{before}[{word}](/{given}/){after}")).unwrap().phonemes;
             let (left, right) = got.split_once(given).unwrap();
-            let old = want.strip_prefix(left).and_then(|rest| rest.strip_suffix(right));
+            // The space beside the given word can be a new one: the model joins some words ("Rode pnpm").
+            let old = want.strip_prefix(left.trim_end());
+            let old = old.and_then(|rest| rest.strip_suffix(right.trim_start())).map(str::trim);
             count += 1;
             if old.is_none_or(|old| old.is_empty() || old.contains(' ')) {
                 wrong.push(format!("{text}\n  {word}\n  {want}\n  {got}"));
@@ -201,6 +230,21 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         }
     }
     assert!(wrong.is_empty(), "{} of {count}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// The model joins the letters of a name ("A C B"), and a given word between two letters is not one of them.
+#[test]
+#[ignore = "needs the English model of aula-voice: AULA_G2P_MODEL=<g2p.safetensors>"]
+fn a_given_word_between_two_letters_is_a_word() {
+    let path = std::env::var("AULA_G2P_MODEL").unwrap();
+    let mut g2p = NeuralG2p::new(Language::English, &std::fs::read(path).unwrap()).unwrap();
+    for (word, numbers) in [("C++", [1, 2, 3, 4, 5, 6]), ("A—B", [1, 2, 3, 6, 7, 8])] {
+        let reading = g2p.read(&format!("From A [{word}](/tˈuː/) B it goes")).unwrap();
+        assert_eq!(reading.phonemes, "fɹəm ˌeɪ tˈuː bˈiː ɪt ɡˈəʊz");
+        let words = reading.phonemes.split(' ').zip(numbers);
+        let words = words.flat_map(|(word, n)| [0].into_iter().chain(word.chars().map(move |_| n)));
+        assert_eq!(reading.words, words.skip(1).collect::<Vec<_>>());
+    }
 }
 
 #[test]
