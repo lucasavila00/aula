@@ -1364,7 +1364,10 @@ const settled = (page: Page): Promise<void> =>
         let start = 0;
         const frame = (now: number): void => {
           if (start === 0) start = now;
-          const part = [...document.querySelectorAll(parts)].find((one) => one.checkVisibility());
+          // A closed panel that the find of the browser can open keeps `data-starting-style`, and changes no more.
+          const part = [...document.querySelectorAll(parts)].find(
+            (one) => one.closest("[hidden]") == null && one.checkVisibility(),
+          );
           still = part == null ? still + 1 : 0;
           if (still <= 3 && now - start < 5000) {
             requestAnimationFrame(frame);
@@ -1432,12 +1435,13 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
       if (request.method() !== "GET" || request.frame() !== page.mainFrame()) return;
       if (!request.isNavigationRequest() && request.headers()["x-inertia"] == null) return;
       const asked = new URL(request.url()).pathname;
-      // The page before this one can load itself again (`ReloadPage`) until the new one is there.
-      if (asked !== path && asked !== new URL(page.url()).pathname) wrong.push(`${path}: ${pressed} asks for ${asked}`);
+      if (asked !== path) wrong.push(`${path}: ${pressed} asks for ${asked}`);
     });
     page.on("popup", () => wrong.push(`${path}: ${pressed} opens a tab`));
     return async (visit: Visit): Promise<Control[]> => {
       const { presses } = visit;
+      // The page before this one loads itself again no more (`ReloadPage`), and this one is no reload: a reload keeps its tab.
+      await page.goto("about:blank");
       [path, pressed] = [visit.path, presses.map(({ name }) => name).join(", then ")];
       await page.goto(new URL(path, server.url).href);
       await expect(page.getByRole("banner"), path).toBeVisible();
