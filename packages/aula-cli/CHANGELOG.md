@@ -1,5 +1,40 @@
 # @beff/aula-cli
 
+## 0.57.1
+
+### Patch Changes
+
+- 7e14871: **A `show` with no function is the error `show-open-move` of `aula check`, `aula build` and `aula build-cloud`.** Before, only `aula export` gave this error, and the other commands counted the open moves and passed. So an unfinished video cannot be published on aula-cloud: its build fails. Give the `show` its move, or make it a hold with `(() => {})`. `aula timeline` and `aula preview` work with open moves, and count them. The count line of `aula check` and its `--json` have no number of open moves: they are in the errors.
+- e3d8490: `aula check` gives an error of a theme one time, as a finding of the project: `--json` has it with no `video`. The line "a, b: not checked" is gone. When only the project has errors in a check of more than one video, the `next:` line says `aula check` with no `--video`.
+- ab9b38f: **Before:** aula-cloud refused the build of a push when the person had the most builds of the hour, and the person or the agent had to retry it. The tool `export` read a height such as `4K` as text.
+
+  **Now:** the build waits and starts by itself when the hour has room. The answer of the push, the tool `draft` and the page of the draft give the time. A retry over the limit starts no run, and gives the time when it works again. The height of `export` is a number: 720 or 1080.
+
+- e4e3a88: While aula-cloud makes an MP4 file, the MCP tool `download` answers with the state of the file and says when to call it again. Before, it refused, and the agent called `run` to wait. `retry`, `export`, `run` and `git push` now name the tool that gives the result: `draft`, `project` or `download`.
+- 0cb2a76: aula-cloud: the home page has the tabs Drafts and Issues, with the open drafts and the open issues of all the projects. Each tab has their number, when there is one or more. The search of the two lists also finds the name of a project.
+- dc9efb8: aula-cloud: in the list of the issues of a project, the "…" button of an issue opens its menu. Before, a click on it opened the video.
+- 052d42d: **Before:** a jump back to another chapter could make a click in the sound of the player. The sound of the old place fades out in 10 ms, and its samples could be gone before the end of the fade.
+
+  **Now:** the player keeps the samples of the old place until its fade ends. A jump has no click.
+
+- e3ad3ab: **aula-cloud builds a project whose `aula.json` has no `cloud`.**
+
+  **Before:** the server refused such a project before the build. The author added `cloud`, pushed again, and only then got the errors of the videos with no `linkId`.
+
+  **Now:** a build of aula-cloud has its own address, so it does not need the field. A video with no `linkId` is the error `link-id-missing`, with the line to write. `aula check --cloud <origin>` also gives this error.
+
+- 9b6af4b: `aula export` makes a video of 1920×1080 pixels when you give no `--resolution`: the same size as aula-cloud. The check `picture-too-large` measures a picture at this size.
+
+  `aula export --captions picture` always draws the captions in the picture, also when the theme has `captions.on: false`. aula-cloud does the same for a download with the captions in the picture.
+
+- 2c6925b: **The player and the web app of aula-cloud have fewer texts.** The menu of the player has no note above the options of a setting, and the first option of each setting is "Auto · 1×", with the value. The empty lists, the dialogs and the settings of the web app keep only the text that a person needs.
+- 06086b3: aula-cloud: the page Activity has a search. It finds the actions by the person and by the names in them, also an old name of a project or a draft.
+- 363d2ab: aula-cloud: Drafts, History and the comments on a draft have a search, and Drafts and the comments have a choice of what they show. Each page of an organization shows the name of the organization above its title.
+- f627a0a: aula-cloud: the issues of a project and the issues below a video have a search, with the choice between Open and Closed beside it. The choice replaces the button that showed the closed issues.
+- ca39a64: aula-cloud: Downloads, Runs, People and Narration URLs have a search. It finds the rows of all the pages of the list.
+- 8bc4bc5: The MCP server of aula-cloud has the new tools `project` and `draft`. `list` now gives only one line for each project. `project` gives the published videos of one project with their links, and its open drafts. `draft` gives one draft: its build, the videos that it changes with their links, its errors, and why nobody can publish it. The page of a draft reads the same data.
+- c465cfc: The voice engine speaks a voice of 24 kHz and a voice of 48 kHz: the weight file of the voice has its rate. A voice of 48 kHz keeps its sound above 12 kHz, and no filter changes its rate. The voices of aula sound as before.
+
 ## 0.57.0
 
 ### Minor Changes
