@@ -134,7 +134,7 @@ async fn the_first_start_gives_each_old_issue_the_link_id_of_its_video() {
 
     let open = || Store::open(&url, &place, &secrets);
     let (one, two) = tokio::join!(open(), open());
-    (one.unwrap(), two.unwrap());
+    one.and(two).unwrap();
     let database = open().await.unwrap().database;
     let issues = "SELECT concat_ws(': ', id, link_id) FROM issues ORDER BY id";
     let issues: Vec<String> = sqlx::query_scalar(issues).fetch_all(&database).await.unwrap();
