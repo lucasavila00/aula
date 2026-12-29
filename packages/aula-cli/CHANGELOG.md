@@ -1,5 +1,35 @@
 # @beff/aula-cli
 
+## 0.57.0
+
+### Minor Changes
+
+- f025dc1: The sound of a video has 48,000 samples a second, and not 24,000. A voice of a speech server keeps its sound above 12 kHz in the saved sound, in the player and in the MP4 file: send a WAV file of 44.1 kHz or 48 kHz. The voices of aula and the music sound as before, and their videos keep their times. The size of a site and of an MP4 file stays almost the same. The first build after the update speaks each sentence again: on a computer, aula also asks the speech server for each sentence again, which can cost money. An install of aula-cloud keeps the files of its speech server and does not ask again. Build a video again to get the better sound.
+
+### Patch Changes
+
+- 61c75f8: The background process ends the type checker of a project 10 minutes after the end of the last run of the project. Before, it counted from the start of the run, so after a long export the next command had to start a new one.
+- 943589d: The changes of the narration in aula-cloud show the old paragraph at the left and the new one at the right, each whole, with the changed words marked. On a phone, the new paragraph is below the old one. When two paragraphs in a row change, each one is compared with its own new text.
+- a53cc76: `limit-scene` is an error for each scene over 1 MB after gzip: also for a thumbnail, at its `AulaThumbnail` call, and for `aula draw`. `shuffle` gives the same order in each thumbnail, so two videos with the same thumbnail share one file. `renderScene` takes the fonts and the ink of `project`, and throws an error for a scene over the limit. `walkChapter` and the option `drawOnly` of `renderChapter` are gone.
+- 132e653: The player keeps the focus in a menu or a dialog that a person opens while another dialog of the player closes. Before, the dialog that closed took the focus back to the settings button some tenths of a second later, and Escape did not close the new menu.
+- 862d72d: The home page of an organization in aula-cloud has a search over projects, playlists and videos, which filters while you type. A project there shows its first 2 playlists and a button for the others. It also shows the numbers of its open drafts and its open issues, and no more the numbers of its playlists and videos.
+- 910a153: aula-cloud: an admin finds the archived projects on the page **Projects**, with the choice **Active** or **Archived** beside the search. The setting **Show archived projects** of the profile menu is gone. The link of an archived project, or of its video, now always opens for an admin. For each other person, an archived project does not exist, as before.
+- 23b098f: In aula-cloud, each open issue and each comment on a draft has one "…" menu in the place of its icons. A person reads the name of each action before the click: **Answer**, **Ask agent**, **Close**, **Open again**. A narration URL that works has the same menu, with **Expire**.
+- d31e0f7: **Activity of aula-cloud opens with your own actions.** The page has a selector with two choices. **Mine** has what you or your agent did, and **All** has the actions of all the people. Before, the page had only the list of all the people.
+- 943589d: The page of a draft in aula-cloud says when the draft does not have the newest version of the project: "Version 12 is not in this draft: ask your agent to update the draft, then review its changes again." **Publish** is disabled then, also while the videos are prepared.
+- 89b645b: An open tab of aula-cloud compares its own version with each page that the server gives it: also an error page, the answer of an action and a reload in the background. After an update, the first of them loads the tab in full. Before, an error page gave the old tab the new version, and a later page could fail because its data was not of the type that the old code knows.
+- a33e98a: A thumbnail and `aula draw` show an object with a negative z-index, as a chapter does: `setZIndex(-1)` puts it behind the other objects and over the background. `renderScene` and `traceScene` take the background as their second argument.
+- d31e0f7: **In aula-cloud, a page that not each person sees has a tag with a word.** **Admin** is on Narration URLs. **Code mode** is on Runs, a run, the commits of a branch, a commit, and Code, and on the tabs Commits and Runs of a draft and of a version. The tag is in the tab of the page and beside its title. The other pages have no tag.
+- 2682316: **On a phone, aula-cloud shows the current tab and the tab with the focus in full.** A row of tabs that scrolls fades at its ends. The fade is now 24 px and not 48 px, and a page opens with its tab before the fade. Before, a part of a wide tab was pale, for example the end of "Narration URLs".
+- 61c75f8: The background process keeps the type checker of the 10 projects used last. Before, it kept one for each project that had a command in the last 10 minutes, and 12 small projects used about 500 MB.
+- dd92437: Five changes of the page of a video in aula-cloud and of the player.
+
+  - **The Article and the Markdown have one scroll.** Before, the page scrolled and the text in it scrolled too. Now the text has all the window below the top bar, and only the text scrolls. The issues and the comments show in the views **Video** and **Slides**.
+  - **The button Download of a video opens the dialog Download video**, the same one as in the menu of the video. Before, it opened the tab **Downloads**. The tab no longer has a filter for one video (`?video=`).
+  - **Download video says where an agent can make the file**: on its computer, up to 4K, or on aula-cloud, up to 1080p. The prompt has the rule to choose. **Share** of `METHOD.md` and the MCP tool `export` have the same rule.
+  - **Info of the player always shows the version of aula, the version of aula-voice and the commit**, with each voice and in each place. Before, it showed "Made with aula." and the voice. The bug report has the same three facts.
+  - **On a phone, the name of a draft is in the line below the top bar**, in full. Before, the bar had space for only one letter of it.
+
 ## 0.56.2
 
 ### Patch Changes

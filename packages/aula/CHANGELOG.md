@@ -1,5 +1,12 @@
 # @beff/aula
 
+## 0.57.0
+
+### Patch Changes
+
+- a53cc76: `limit-scene` is an error for each scene over 1 MB after gzip: also for a thumbnail, at its `AulaThumbnail` call, and for `aula draw`. `shuffle` gives the same order in each thumbnail, so two videos with the same thumbnail share one file. `renderScene` takes the fonts and the ink of `project`, and throws an error for a scene over the limit. `walkChapter` and the option `drawOnly` of `renderChapter` are gone.
+- a33e98a: A thumbnail and `aula draw` show an object with a negative z-index, as a chapter does: `setZIndex(-1)` puts it behind the other objects and over the background. `renderScene` and `traceScene` take the background as their second argument.
+
 ## 0.56.2
 
 ## 0.56.1
