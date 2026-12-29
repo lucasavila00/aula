@@ -55,6 +55,7 @@
 //! `src/people.rs` has the members of an organization, and `src/levels.rs` what the level of a person lets them do.
 //!
 //! `src/narrator.rs` has the narration URLs: a member makes one with their agent, and aula speaks with it.
+//! `src/speech_calls.rs` reads the sentences and their cost for the page Narration.
 //!
 //! `src/strangers.rs` says what a request with no sign-in can read: the home page, one published video of a public
 //! project, with its link id, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
@@ -123,6 +124,7 @@ mod session;
 mod settings;
 mod sign_in;
 mod sites;
+mod speech_calls;
 mod strangers;
 mod threads;
 mod undo;

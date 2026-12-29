@@ -71,6 +71,14 @@ export const isActive = ({ state }: { readonly state: RunState | "none" }): bool
 export const buildState = (check: Check | null | undefined, ended: boolean): RunState | "none" =>
   check?.state ?? (ended ? "none" : "queued");
 
+/** An amount of dollars: `$4`, `$1.20`, or `$0.0041` for less than one cent. The numbers are those of `Dollars::for_person` of the
+ * server, so a bar has the numbers of a refusal. */
+export const dollars = (amount: number): string => {
+  const micros = Math.round(amount * 1_000_000);
+  if (micros > 0 && micros < 10_000) return `$${(micros / 1_000_000).toFixed(6).replace(/0+$/, "")}`;
+  return `$${(Math.floor((micros + 5000) / 10_000) / 100).toFixed(2).replace(/\.00$/, "")}`;
+};
+
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
   `${count.toLocaleString("en")} ${count === 1 ? one : many}`;

@@ -444,6 +444,7 @@ One row for each sentence that the git + build server answered, for a build or f
 | `text` | `TEXT` | No | The sentence. |
 | `result` | `TEXT` | No | `new`: the speech server spoke it. `cached`: the install had its sound. `failed`: the answer was an error. |
 | `cost_microdollars` | `BIGINT` | No | What the speech server took, in millionths of a US dollar: 1,000,000 is one dollar. It is `0` when the server gave no cost, and for `cached`. |
+| `searched` | `TEXT` | No | The sentence and the id of the voice, with no accents and no capital letters. Postgres makes it, for the search of the page **Narration**. |
 
 - A sentence of a voice of aula has no row: it is free.
 - The answers `202` and `429` have no row: they say to ask again.
@@ -451,6 +452,7 @@ One row for each sentence that the git + build server answered, for a build or f
 | Index | Columns | Unique |
 | --- | --- | --- |
 | `speech_calls_person_at` | `person`, `at`, only for the rows with a cost | No |
+| `speech_calls_org_person` | `org`, `person`, `id` | No |
 | `speech_calls_run` | `run` | No |
 
 ### `sign_ins`

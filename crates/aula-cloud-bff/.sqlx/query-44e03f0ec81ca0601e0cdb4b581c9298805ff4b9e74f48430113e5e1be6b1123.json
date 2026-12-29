@@ -1,0 +1,141 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT calls.id, at, email, voice, text, result AS \"result: ResultColumn\", cost_microdollars,\n                 run AS \"run: RunId\", project AS \"project?: ProjectId\",\n                 projects.name AS \"project_name?\"\n               FROM (SELECT id, at, person, voice, text, result, cost_microdollars, run\n                 FROM speech_calls\n                 WHERE org = $1 AND ($2::TEXT IS NULL OR person = $2)\n                   AND NOT EXISTS (SELECT FROM unnest(ARRAY(SELECT plain(word) FROM unnest($3::TEXT[]) AS word)) AS word\n                     WHERE strpos(searched, word) = 0)\n                   AND ($4::BIGINT IS NULL OR id > $4) ORDER BY id ASC LIMIT $5 OFFSET $6) calls\n                 JOIN people ON people.id = person\n                 LEFT JOIN runs ON runs.id = run LEFT JOIN tasks ON tasks.id = task\n                 LEFT JOIN projects ON projects.id = project\n               ORDER BY calls.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "voice",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "voice"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "result: ResultColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "result"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "cost_microdollars",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "cost_microdollars"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "run: RunId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "run"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "project?: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "project_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "TextArray",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "44e03f0ec81ca0601e0cdb4b581c9298805ff4b9e74f48430113e5e1be6b1123"
+}

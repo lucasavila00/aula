@@ -31,7 +31,12 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   clipboard: { writeText: async () => {} },
   calendar: calendar(window, () => window.Date.parse(NOW), ZONE),
   // The toolbar of the Storybook sets the mode.
-  appearance: { choice: () => "automatic", mode: () => "light", choose: () => {}, subscribe: () => () => {} },
+  appearance: {
+    choice: () => "automatic",
+    mode: () => (document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light"),
+    choose: () => {},
+    subscribe: () => () => {},
+  },
 });
 
 type Post = typeof storyCapabilities.inertia.post;

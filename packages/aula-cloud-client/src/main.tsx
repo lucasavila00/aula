@@ -38,6 +38,7 @@ const root = appRoot(document, {
     window.location.reload();
   },
   copy: (text) => capabilities.clipboard.writeText(text),
+  waits: (error) => chunks.waits(error),
 });
 window.addEventListener("error", (event) => {
   root.error(event);

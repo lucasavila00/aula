@@ -28,17 +28,17 @@ fn found(props: &Value, prop: &str, field: &str) -> Found {
 }
 
 /// A list with a search: its page, its action, its prop and the field that the test reads.
-struct List<'a> {
-    install: &'a Install,
-    page: &'a str,
-    action: &'a str,
-    prop: &'a str,
-    field: &'a str,
+pub struct List<'a> {
+    pub install: &'a Install,
+    pub page: &'a str,
+    pub action: &'a str,
+    pub prop: &'a str,
+    pub field: &'a str,
 }
 
 impl List<'_> {
     /// The first page of the rows that `search` finds. `search` is as in a URL.
-    async fn finds(&self, search: &str) -> Vec<String> {
+    pub async fn finds(&self, search: &str) -> Vec<String> {
         self.of("ana", search).await.rows
     }
 
@@ -67,7 +67,7 @@ impl List<'_> {
     }
 
     /// `search` finds the rows `all`, in pages of `size`, forward and back.
-    async fn finds_in_pages(&self, search: &str, all: &[String], size: usize) {
+    pub async fn finds_in_pages(&self, search: &str, all: &[String], size: usize) {
         let mut page = self.of("ana", search).await;
         let pages: Vec<_> = all.chunks(size).collect();
         assert!(pages.len() > 1, "{search}: one page");

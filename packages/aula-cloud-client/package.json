@@ -26,6 +26,7 @@
     "aula-engine": "workspace:*",
     "aula-inertia": "workspace:*",
     "aula-ui": "workspace:*",
+    "echarts": "^6.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

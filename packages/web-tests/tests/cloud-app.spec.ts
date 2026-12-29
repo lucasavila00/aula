@@ -23,6 +23,7 @@ import type {
   OrgDraftsProps,
   OrgIssuesProps,
   OrgsProps,
+  NarrationProps,
   PeopleProps,
   ProjectProps,
   ProjectRunsProps,
@@ -153,6 +154,7 @@ const {
   activityFrom: (view: ActivityView, start: number, q?: string | null | undefined) => ActivityProps;
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
+const { narration, narrationPlain }: Record<"narration" | "narrationPlain", NarrationProps> = await happyPath("narration");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const {
   homeOfBen,
@@ -1059,6 +1061,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "activity-all-older": ["Activity", plain(activityFrom("all", 10))],
     "org-drafts": ["OrgDrafts", plain(orgDrafts)],
     "org-issues": ["OrgIssues", plain(orgIssues)],
+    narration: ["Narration", narrationPlain],
     people: ["People", plain(people)],
     video: ["Video", plain(videoIssues)],
     "video-draft": ["Video", plain(videoOfOpenDraft)],
@@ -1228,6 +1231,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     activity: ["Activity", activityFrom("mine", 0), home],
     "org-drafts": ["OrgDrafts", orgDrafts, home],
     "org-issues": ["OrgIssues", orgIssues, home],
+    narration: ["Narration", narration, home],
     people: ["People", people, home, "Admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
@@ -1393,6 +1397,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
     "/acme/activity": ["Activity", activityFrom("all", 10)],
     "/acme/drafts": ["OrgDrafts", orgDrafts],
     "/acme/issues": ["OrgIssues", orgIssues],
+    "/acme/narration": ["Narration", narration],
     "/acme/people": ["People", people],
     "/acme/runs": ["Runs", allRuns],
     [project]: ["Project", projectCodeModeOff],

@@ -13,6 +13,13 @@ function Broken(): never {
   throw new TypeError("props.drafts is undefined");
 }
 
+/** The error of a file that did not load, while the server did not answer. */
+const MISSING = new TypeError("Failed to fetch dynamically imported module");
+/** A page component whose file did not load. */
+function NoFile(): never {
+  throw MISSING;
+}
+
 /** A page with the `#app` element of the server's HTML, and its root. */
 const page = () => {
   document.body.innerHTML = '<div id="app"></div>';
@@ -26,6 +33,7 @@ const page = () => {
       reloads.push(url);
     },
     copy: async () => undefined,
+    waits: (error) => error === MISSING,
   });
   return {
     root,
@@ -49,6 +57,18 @@ const settle = async (change: () => void): Promise<void> => {
   change();
   await new Promise((resolve) => setTimeout(resolve, 20));
 };
+
+test("a component whose file did not load shows no error while the server did not answer", async () => {
+  const { root } = page();
+  await settle(() => {
+    root.show(createElement(NoFile));
+  });
+  expect(screen()).toBeNull();
+  await settle(() => {
+    root.rejection(MISSING);
+  });
+  expect(screen()?.querySelector(".message")?.textContent).toBe(`TypeError: ${MISSING.message}`);
+});
 
 test("the page shows until an error; an error in a page component shows the screen with the app's report", async () => {
   const { root, reloads, go } = page();

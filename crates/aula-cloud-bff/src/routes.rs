@@ -25,7 +25,7 @@ use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
-    issues, orgs, people, projects, run_log, runs, video,
+    issues, narration, orgs, people, projects, run_log, runs, video,
 };
 use crate::server::{Server, health};
 use crate::sign_in::Person;
@@ -65,6 +65,7 @@ impl Routes {
             ACTIVITY: page_handler(activity::activity),
             ORG_DRAFTS: page_handler(drafts::org_drafts),
             ORG_ISSUES: page_handler(issues::org_issues),
+            NARRATION: page_handler(narration::narration),
             PEOPLE: page_handler(people::people),
             DOWNLOADS: page_handler(downloads::downloads),
             WATCH: page_handler(video::watch),
@@ -88,6 +89,7 @@ impl Routes {
             SHOW_RUNS: action_handler(actions::show_runs),
             SHOW_WARNINGS: action_handler(actions::show_warnings),
             SHOW_ACTIVITY: action_handler(actions::show_activity),
+            SHOW_NARRATION: action_handler(narration::show),
             SHOW_PEOPLE: action_handler(actions::show_people),
             SHOW_PROJECTS: action_handler(actions::show_projects),
             SET_LEVEL: action_handler(actions::set_level),

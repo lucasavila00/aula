@@ -47,7 +47,12 @@ export function AppCrashScreen({ crash, later, facts }: { crash: Crash; later: r
 }
 
 /** The page: its URL now (a visit of Inertia changes it), and the other facts. */
-export type AppPage = Omit<AppFacts, "url"> & { url: () => string };
+export type AppPage = Omit<AppFacts, "url"> & {
+  url: () => string;
+  /** Whether `error` is of a file that did not load, and waits for the answer of the server (missing-chunks.ts). A component that
+   * loads its file later (`lazy`) gives React this error. */
+  waits: (error: unknown) => boolean;
+};
 
 /** The `error` event of the window, as the root reads it. */
 type ErrorEventFields = Pick<ErrorEvent, "error" | "message" | "filename" | "lineno" | "colno">;
@@ -80,7 +85,7 @@ export function appRoot(document: Document, page: AppPage): AppRoot {
   };
   const root = createRoot(element, {
     onUncaughtError: (error) => {
-      crashed(crashOf(error, null));
+      if (!page.waits(error)) crashed(crashOf(error, null));
     },
   });
   return {
