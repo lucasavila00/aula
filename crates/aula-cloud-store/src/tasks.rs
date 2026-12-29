@@ -474,10 +474,10 @@ impl Store {
         if let Some(why) = task.no_retry(&mut change, &self.bucket).await? {
             return Ok(Err(NoRetry::NoUse(why)));
         }
-        if let TaskKind::Build(_) = task.kind {
-            if let Some(over) = start_over_limit(&mut change, by.person, most).await? {
-                return Ok(Err(NoRetry::OverLimit(over)));
-            }
+        if let TaskKind::Build(_) = task.kind
+            && let Some(over) = start_over_limit(&mut change, by.person, most).await?
+        {
+            return Ok(Err(NoRetry::OverLimit(over)));
         }
         let run = start(&mut change, task.id, by).await?;
         let on = OnTask::of(&mut *change, task).await?;
