@@ -22,6 +22,7 @@ const project = (address: string, name: string, ...playlists: readonly Playlist[
   org: "acme",
   address,
   name,
+  visibility: "private",
   archived: null,
   openDrafts: 0,
   openIssues: 0,

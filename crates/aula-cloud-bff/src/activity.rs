@@ -78,8 +78,8 @@ fn text(action: &Action, code_mode: bool) -> String {
         Action::ProjectVisibilityChanged { name, visibility, .. } => {
             let became = match visibility {
                 Visibility::Private => "private",
-                Visibility::PublicUnlisted => "public, unlisted",
-                Visibility::PublicListed => "public, listed",
+                Visibility::PublicUnlisted => "unlisted",
+                Visibility::PublicListed => "public",
             };
             format!("made the project {name} {became}")
         }

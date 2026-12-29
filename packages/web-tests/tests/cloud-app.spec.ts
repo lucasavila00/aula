@@ -96,6 +96,7 @@ const {
   videoOfClosedDraft,
   videoOfOpenDraft,
   videoOfPublishedDraft,
+  videoOfUnlisted,
   videoTypical,
 }: {
   branchChanges: BranchProps;
@@ -123,6 +124,7 @@ const {
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoOfPublishedDraft: VideoProps;
+  videoOfUnlisted: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 const {
@@ -793,6 +795,103 @@ test("the home page has two playlists of a project, and the numbers of its open 
     await finance.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(at(path));
     await page.goBack();
+  }
+});
+
+test("each member sees on a project if it is private, unlisted or public, and nobody else does", async ({ page }) => {
+  const WORDS = {
+    private: ["Private", "Only members of the organization can watch."],
+    "public-unlisted": ["Unlisted", "Anyone with the link can watch."],
+    "public-listed": ["Public", "Anyone can find and watch the published videos."],
+  } as const;
+  const ofAny = /^(Private|Unlisted|Public)$/;
+  const archived = { person: "ana@example.com", time: "2026-12-18T14:05:00.000Z" };
+  const projects = videosCodeModeOff.projects;
+  const [last] = projects.slice(-1);
+  if (last == null) throw new Error("the home page has no project");
+  const home = { ...videosCodeModeOff, projects: [...projects, { ...last, name: "Old course", archived }] };
+  const { bar, project } = projectCodeModeOff;
+  let shown = projectCodeModeOff;
+  let video = videoTypical;
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme": { component: "Videos", props: () => home },
+      "/acme/projects/demo-videos": { component: "Project", props: () => shown },
+      [VIDEO_PAGE]: { component: "Video", props: () => video },
+      "/listed": { component: "ListedHome", props: () => listedHome },
+      "/listed/projects/demo-videos": { component: "ListedProject", props: () => listedProject },
+    },
+    () => true,
+  );
+  const open = async (path: string): Promise<void> => {
+    await page.goto(new URL(path, server.url).href);
+  };
+  const labels = page.getByText(ofAny).filter({ visible: true });
+
+  // The list of the projects.
+  await open("/acme");
+  const section = (name: string) => page.getByRole("listitem", { name: `Project ${name}`, exact: true });
+  for (const { name, visibility } of projects) {
+    const label = section(name).getByText(WORDS[visibility][0], { exact: true });
+    await expect(label).toBeVisible();
+    await expect(label.locator("svg")).toHaveCount(1);
+  }
+  await page.getByRole("tab", { name: /^Archived/ }).click();
+  await expect(section("Old course")).toContainText("Archived by");
+  await expect(labels).toHaveCount(0);
+
+  // Each tab of a project has it beside its title, and it is no link.
+  const beside = page.getByRole("heading", { level: 1 }).locator("..");
+  for (const level of ["admin", "write"] as const)
+    for (const visibility of ["private", "public-unlisted", "public-listed"] as const) {
+      const [word] = WORDS[visibility];
+      shown = { ...projectCodeModeOff, bar: { ...bar, level }, project: { ...project, visibility } };
+      await open("/acme/projects/demo-videos");
+      await expect(beside.getByText(word, { exact: true })).toBeVisible();
+      await expect(labels).toHaveCount(1);
+      await expect(page.locator("a").getByText(ofAny)).toHaveCount(0);
+    }
+  shown = { ...projectCodeModeOff, bar: { ...bar, archived: true }, project: { ...project, archived } };
+  await open("/acme/projects/demo-videos");
+  await expect(beside.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(labels).toHaveCount(0);
+
+  // The page of a published video: one label at each width, all of it in the window. Share says it too.
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [props, [word, means]] of [
+      [videoTypical, WORDS.private],
+      [videoOfUnlisted, WORDS["public-unlisted"]],
+    ] as const) {
+      video = props;
+      await open(VIDEO_PAGE);
+      await expect(labels).toHaveText([word]);
+      const box = await labels.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect(box?.y).toBeGreaterThanOrEqual(0);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+      await page.getByRole("button", { name: "Share" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText(word, { exact: true })).toBeVisible();
+      await expect(dialog).toContainText(means);
+    }
+  }
+  video = videoOfOpenDraft;
+  await open(VIDEO_PAGE);
+  await expect(page.getByRole("button", { name: "Download video" })).toBeVisible();
+  await expect(labels).toHaveCount(0);
+
+  // A person who is not a member.
+  for (const path of ["/listed", "/listed/projects/demo-videos"]) {
+    await open(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(labels).toHaveCount(0);
   }
 });
 

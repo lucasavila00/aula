@@ -1,6 +1,6 @@
 # ADR 25: Who can see a project of aula-cloud
 
-A member of an [organization](77-organizations-own-the-projects.md) has access to all its projects, and to nothing of another organization. A new project is private: each of its links needs a sign-in. An admin can make it [public](#a-public-project).
+A member of an [organization](77-organizations-own-the-projects.md) has access to all its projects, and to nothing of another organization. A new project is private: each of its links needs a sign-in. An admin can change [its visibility](#visibility).
 
 [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path. A path is closed to a person with no sign-in, unless the scope of its row opens it. [The contract of the URLs](../contracts/public-urls.md#who-can-open-what) has the answers.
 
@@ -16,20 +16,24 @@ The files of a site need an access check, also when the caller knows the id of t
 
 ## With no sign-in
 
-A person with no sign-in gets only the home page, what a public project opens, and the MP4 file of [a link that an agent gave](../contracts/public-urls.md#the-link-of-an-mp4-file).
+A person with no sign-in gets only the home page, what an unlisted or a public project opens, and the MP4 file of [a link that an agent gave](../contracts/public-urls.md#the-link-of-an-mp4-file).
 
 - The home page of an organization shows its listed projects. When there are none, it tells nothing of the other ones.
 - A request with no sign-in writes nothing of a project, and starts no build.
 - The link of an MP4 file works for 15 minutes, because a chat can show it to other people. It is a path of `<app>`: the bucket can be in a private network.
 - A closed page gives the same sign-in when nothing is there. So it does not tell that a video or a project exists.
 
-## A public project
+## Visibility
 
 | Visibility | Who can watch |
 | --- | --- |
 | **Private** | Only the members of the organization |
-| **Public, unlisted** | Anyone with the link of a published video. Nothing lists the videos. |
-| **Public, listed** | Anyone. The home page and the pages of the project list the published videos. |
+| **Unlisted** | Anyone with the link of a published video. Nothing lists the videos. |
+| **Public** | Anyone. The home page and the pages of the project list the published videos. |
+
+The data has `private`, `public-unlisted` and `public-listed`. A *listed project* in these docs is a project with the visibility **Public**.
+
+Each member sees the visibility beside the name of the project. Other people do not.
 
 - Only an [admin](65-two-access-levels.md) changes it, in the web app. No MCP tool does.
 - A published video has the same link for each visibility and each person: `<app>/<org>/v/<link id>` ([ADR 66](66-the-link-of-a-video-is-in-aula-json.md)).

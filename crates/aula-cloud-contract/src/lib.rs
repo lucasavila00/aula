@@ -203,7 +203,7 @@ pub struct SetVisibility {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum Visibility {
-    /// Only a person who signs in.
+    /// Only a member of the organization.
     Private,
     /// Anyone with the link of a video, with no sign-in. Nothing lists the videos for them.
     PublicUnlisted,
@@ -906,6 +906,8 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
+        /// Who can watch its published videos.
+        pub visibility: Visibility,
         /// Who archived it. Null: it is not archived. Only an admin gets an archived project, after the others.
         pub archived: Option<DoneBy>,
         /// The number of the drafts that are open.

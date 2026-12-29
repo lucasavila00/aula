@@ -1,5 +1,5 @@
 // The Settings tab of a project of the aula-cloud web app: for a person with the level `write`, a refused address, a
-// long name, and the dialogs before a project gets public. The page for an admin is in the aula-cloud happy path. Look
+// long name, and the dialogs before a project gets unlisted or public. The page for an admin is in the aula-cloud happy path. Look
 // at each at 1280 px and at 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
@@ -7,7 +7,7 @@ import { screen, userEvent, within } from "storybook/test";
 import type { NameErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { ProjectSettings } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { settingsLongName, settingsOfLevelWrite, settingsPrivate, settingsPublic } from "./fixtures.ts";
+import { settingsLongName, settingsOfLevelWrite, settingsPrivate, settingsUnlisted } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -59,5 +59,5 @@ const choose =
     await userEvent.click(await screen.findByRole("option", { name: value }));
     await screen.findByRole("alertdialog");
   };
-export const AsksUnlisted: Story = { args: settingsPrivate, play: choose("Public, unlisted") };
-export const AsksListed: Story = { args: settingsPublic, play: choose("Public, listed") };
+export const AsksUnlisted: Story = { args: settingsPrivate, play: choose("Unlisted") };
+export const AsksPublic: Story = { args: settingsUnlisted, play: choose("Public") };

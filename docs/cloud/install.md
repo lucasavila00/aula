@@ -314,7 +314,7 @@ server {
 
 ### An install with a public project
 
-Anyone with the link of a published video of a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or [a CDN](#a-cdn) with a rate limit by IP address in front of the host name.
+Anyone with the link of a published video of an unlisted or a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or [a CDN](#a-cdn) with a rate limit by IP address in front of the host name.
 
 ### A CDN
 

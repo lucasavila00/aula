@@ -105,7 +105,7 @@ A playlist has no page. It is a group of videos on the page of its project.
 
 ### With no sign-in
 
-`<app>/` and `<org>` open for anyone. In a [listed project](../adr/25-cloud-visibility.md#a-public-project), `P` needs no sign-in too. A person with no sign-in sees only the published videos there.
+`<app>/` and `<org>` open for anyone. In a [listed project](../adr/25-cloud-visibility.md#visibility), `P` needs no sign-in too. A person with no sign-in sees only the published videos there.
 
 ## Video links
 
@@ -129,9 +129,9 @@ The link of a video of a [revision](stored-data.md#revisions) or of a version is
 
 ### Who can open what
 
-A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). In this table, `P` stands for `<org>/projects/<address>`.
+A project is private, unlisted or public ([ADR 25](../adr/25-cloud-visibility.md#visibility)). In this table, `P` stands for `<org>/projects/<address>`.
 
-| Link | A member of the organization | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
+| Link | A member of the organization | No sign-in, private | No sign-in, unlisted | No sign-in, public |
 | --- | --- | --- | --- | --- |
 | `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the project and the next video. A search engine can find it. |
 | `<org>/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |

@@ -3,15 +3,9 @@
 import { Button, ClipboardText, LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";
 
-import type { Share, Visibility } from "./generated/contract.ts";
+import type { Share } from "./generated/contract.ts";
 import { BAR_BUTTON } from "./top-bar.tsx";
-
-/** Who can open the link. */
-const WHO: Readonly<Record<Visibility, string>> = {
-  private: "Only people who sign in",
-  "public-unlisted": "Public: anyone with the link can watch",
-  "public-listed": "Public: anyone can find it",
-};
+import { VISIBILITY_MEANS, VisibilityBadge } from "./visibility.tsx";
 
 export function ShareButton({
   title,
@@ -37,7 +31,12 @@ export function ShareButton({
       <LayerDialog open={open} onOpenChange={setOpen}>
         <LayerDialog.Content>
           <LayerDialog.Title>Share {title}</LayerDialog.Title>
-          <LayerDialog.Description>{WHO[share.visibility]}</LayerDialog.Description>
+          <LayerDialog.Description>
+            <span className="flex flex-wrap items-center gap-2">
+              <VisibilityBadge visibility={share.visibility} />
+              {VISIBILITY_MEANS[share.visibility]}
+            </span>
+          </LayerDialog.Description>
           <LayerDialog.Body>
             <ClipboardText className="contain-inline-size" text={share.link} labels={{ copyAction: "Copy the link" }} />
             {share.embed != null && (

@@ -12,22 +12,15 @@ import { type ProjectHead, nameErrorsParser, type TopBarData, type Visibility } 
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
 import { AddressField, NameField, projectStart, typedAddress } from "./name-fields.tsx";
-import { VISIBILITY } from "./visibility.ts";
-
-/** What each value means. */
-const MEANS: Readonly<Record<Visibility, string>> = {
-  private: "Only people who sign in can watch.",
-  "public-unlisted": "Anyone with the link can watch.",
-  "public-listed": "Anyone can find and watch the published videos.",
-};
+import { VISIBILITY, VISIBILITY_MEANS } from "./visibility.tsx";
 
 /** What the dialog asks before a project named `name` gets the value. Null: it does not ask. */
 const ASKS: Readonly<
   Record<Visibility, { readonly title: (name: string) => string; readonly button: string } | null | undefined>
 > = {
   private: null,
-  "public-unlisted": { title: (name) => `Make ${name} public?`, button: "Make public" },
-  "public-listed": { title: (name) => `List ${name} for everyone?`, button: "List for everyone" },
+  "public-unlisted": { title: (name) => `Make ${name} unlisted?`, button: "Make unlisted" },
+  "public-listed": { title: (name) => `Make ${name} public?`, button: "Make public" },
 };
 
 /** Why the control of a section is disabled. */
@@ -164,14 +157,14 @@ function WhoCanWatch({
         }}
       />
       <Text variant="secondary" id={about}>
-        {MEANS[visibility]}
+        {VISIBILITY_MEANS[visibility]}
         {visibilitySet != null && <DoneByLine what="Set" by={visibilitySet} />}
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>{ASKS[asked]?.title(name)}</LayerDialog.Title>
-          <LayerDialog.Description>{MEANS[asked]}</LayerDialog.Description>
+          <LayerDialog.Description>{VISIBILITY_MEANS[asked]}</LayerDialog.Description>
           <LayerDialog.Body>Its drafts, its issues and its comments stay private.</LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">
             <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set(asked)}>

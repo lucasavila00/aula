@@ -337,6 +337,7 @@ const typicalProjects: VideosProps["projects"] = [
     org: "acme",
     address: "demo-videos",
     name: projectName("demo-videos"),
+    visibility: "private",
     archived: null,
     openDrafts: 2,
     openIssues: 1,
@@ -349,6 +350,7 @@ const typicalProjects: VideosProps["projects"] = [
     org: "acme",
     address: "product-launch",
     name: projectName("product-launch"),
+    visibility: "public-unlisted",
     archived: null,
     openDrafts: 2,
     openIssues: 1,
@@ -358,6 +360,7 @@ const typicalProjects: VideosProps["projects"] = [
     org: "acme",
     address: "safety",
     name: projectName("safety"),
+    visibility: "public-listed",
     archived: null,
     openDrafts: 0,
     openIssues: 0,
@@ -415,7 +418,16 @@ const projectOf = (
   name: string,
   [openDrafts, openIssues]: readonly [number, number],
   playlists: ProjectRow["playlists"],
-): ProjectRow => ({ org: "acme", address, name, archived: null, openDrafts, openIssues, playlists });
+): ProjectRow => ({
+  org: "acme",
+  address,
+  name,
+  visibility: "private",
+  archived: null,
+  openDrafts,
+  openIssues,
+  playlists,
+});
 /** A project of 5 playlists between small ones, with 0, 1 and more than 100 open drafts and open issues. */
 export const videosManyProjects: VideosProps = {
   ...videosCodeModeOff,
@@ -470,12 +482,12 @@ export const projectTypicalWriter: ProjectProps = {
     { title: "Publishing", videos: typicalVideos.slice(2) },
   ],
 };
-export const projectPublic: ProjectProps = {
+export const projectUnlisted: ProjectProps = {
   ...projectTypicalWriter,
   project: { ...projectTypicalWriter.project, visibility: "public-unlisted" },
 };
-/** The page of a listed project, for a person who is signed in. */
-export const projectListed: ProjectProps = {
+/** The page of a public project, for a person who is signed in. */
+export const projectPublic: ProjectProps = {
   ...projectTypicalWriter,
   project: {
     ...projectTypicalWriter.project,
@@ -493,9 +505,9 @@ export const projectLongNames: ProjectProps = {
     },
   ],
 };
-/** The settings of a private project, of a public one, of one with a long name, and for a person with the level `write`. */
+/** The settings of a private project, of an unlisted one, of one with a long name, and for a person with the level `write`. */
 export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: `${APP}/acme` };
-export const settingsPublic: ProjectSettingsProps = {
+export const settingsUnlisted: ProjectSettingsProps = {
   ...settingsPrivate,
   project: {
     ...settingsPrivate.project,
@@ -504,8 +516,8 @@ export const settingsPublic: ProjectSettingsProps = {
   },
 };
 export const settingsOfLevelWrite: ProjectSettingsProps = {
-  ...settingsPublic,
-  bar: { ...settingsPublic.bar, level: "write" },
+  ...settingsUnlisted,
+  bar: { ...settingsUnlisted.bar, level: "write" },
 };
 export const settingsLongName: ProjectSettingsProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
@@ -1356,8 +1368,8 @@ export const videoTypical: VideoProps = {
   threads: [],
   takes: "issue",
 };
-/** The same video in a public project. */
-export const videoOfPublic: VideoProps = {
+/** The same video in an unlisted project. */
+export const videoOfUnlisted: VideoProps = {
   ...videoTypical,
   share: {
     link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`,
