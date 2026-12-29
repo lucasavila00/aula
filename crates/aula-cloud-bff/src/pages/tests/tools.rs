@@ -69,6 +69,53 @@ impl Install {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_new_run_of_a_build_names_the_tool_that_shows_that_build() {
+    let install = Install::with(|settings| {
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.builds_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.finance().await;
+    install.agent().await;
+    let mut commits = Vec::new();
+    for text in ["one", "two", "three"] {
+        let commit = install.commit("ana/rates", text).await;
+        install.passed("ana/rates", &commit, DAY, json!([chapter("one", "Hello.")])).await;
+        commits.push(commit);
+    }
+    // The run of `commit` stops, and an agent calls retry with it. The number of the new run is `RUN` in the answer.
+    let retried = async |commit: &str| {
+        let run = install.run("finance", commit).await;
+        let stops = "UPDATE runs SET state = 'stopped' WHERE id = $1";
+        let no_site =
+            "UPDATE builds SET site = NULL WHERE task = (SELECT task FROM runs WHERE id = $1)";
+        for change in [stops, no_site] {
+            let change = sqlx::query(change).bind(run);
+            change.execute(&install.server.store.database).await.unwrap();
+        }
+        let said = install.says("retry", json!({ "run": run })).await;
+        let newest = sqlx::query_scalar::<_, i64>("SELECT MAX(id) FROM runs");
+        let newest = newest.fetch_one(&install.server.store.database).await.unwrap();
+        let (_, call) = said.split_once(&format!(", run {newest}. ")).unwrap();
+        call.replace(&newest.to_string(), "RUN")
+    };
+    let [first, second, third] = &*commits else { unreachable!("three commits") };
+
+    // `draft` shows the revision 3 only.
+    let older = "It is the build of an older revision. For its state, call run with RUN.";
+    assert_eq!(retried(second).await, older);
+    let run = install.run("finance", first).await;
+    let said = install.says("run", json!({ "run": run })).await;
+    assert!(said.contains(": passed. ") && !said.contains("call "), "{said}");
+
+    let publish =
+        json!({ "address": "finance", "branch": "ana/rates", "commit": third, "base": null });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    let of_main = "For the videos or the errors, call project with acme/finance.";
+    assert_eq!(retried(third).await, of_main);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     let install = Install::with(|settings| {
         settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;

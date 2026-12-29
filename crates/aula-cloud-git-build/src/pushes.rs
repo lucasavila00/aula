@@ -96,7 +96,7 @@ impl GitBuild {
         };
         let mut lines = Vec::new();
         if let Some((build, run)) = started {
-            let next = self.store.next_call(&project, &build).await?;
+            let next = self.store.next_call(&project, &build, run).await?;
             lines.push(format!("{}, run {run}. {next}", build.name()));
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());

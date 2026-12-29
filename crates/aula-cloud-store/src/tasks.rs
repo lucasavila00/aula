@@ -18,7 +18,7 @@ use crate::bucket::Bucket;
 use crate::downloads::{self, Options};
 use crate::people::PersonId;
 use crate::projects::{Project, ProjectId, Unarchived};
-use crate::records::CommitColumn;
+use crate::records::{CommitColumn, latest};
 use crate::runs::{Run, RunId, Started, builds_of_hour, start};
 use crate::{Failure, Store};
 
@@ -338,24 +338,61 @@ pub async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Re
     Ok(())
 }
 
-impl Store {
-    /// What an agent calls after it started a run of `task`, or when the run passed. A build of a published draft is that of
-    /// `main`.
-    pub async fn next_call(&self, project: &Project, task: &Task) -> Result<String> {
-        let branch = match &task.kind {
-            TaskKind::Download(_) => {
-                return Ok(format!("For the link, call download with {}.", task.id));
-            }
-            TaskKind::Build(build) => &build.branch,
-        };
-        let draft = self.draft(&project.id, branch).await?;
+/// The tool that gives the result of a task to an agent.
+pub enum ResultTool {
+    /// `download`: the task is a download.
+    Download,
+    /// `project`: the build of the newest version.
+    Project,
+    /// `draft`: the build of the newest revision of a draft.
+    Draft {
+        /// The branch of the draft.
+        branch: String,
+    },
+    /// The build of an older revision: `run` gives its state, and no tool gives its links.
+    Older,
+}
+
+impl ResultTool {
+    /// The sentence that says to call it for the result of `task`.
+    #[must_use]
+    pub fn call(&self, project: &Project, task: &Task) -> Option<String> {
         let path = project.path();
-        Ok(match draft.filter(|draft| draft.version.is_none()) {
-            Some(_) => {
-                format!("For the videos or the errors, call draft with {path} and {branch}.")
+        match self {
+            Self::Download => Some(format!("For the link, call download with {}.", task.id)),
+            Self::Project => {
+                Some(format!("For the videos or the errors, call project with {path}."))
             }
-            None => format!("For the videos or the errors, call project with {path}."),
-        })
+            Self::Draft { branch } => {
+                Some(format!("For the videos or the errors, call draft with {path} and {branch}."))
+            }
+            Self::Older => None,
+        }
+    }
+}
+
+impl Store {
+    /// The tool that gives the result of `task`. `draft` shows the newest revision only, and `project` the newest version only.
+    pub async fn result_tool(&self, project: &Project, task: &Task) -> Result<ResultTool> {
+        let commit = match &task.kind {
+            TaskKind::Download(_) => return Ok(ResultTool::Download),
+            TaskKind::Build(build) => &build.commit,
+        };
+        // The build of a version is that of the draft that it published.
+        let newest = latest(&self.database, &project.id).await?;
+        if newest.is_some_and(|newest| newest.commit == *commit || newest.source == *commit) {
+            return Ok(ResultTool::Project);
+        }
+        let draft = self.draft_at(&project.id, commit).await?;
+        Ok(draft.map_or(ResultTool::Older, |draft| ResultTool::Draft { branch: draft.branch }))
+    }
+
+    /// What an agent calls after the run `run` of `task` started.
+    pub async fn next_call(&self, project: &Project, task: &Task, run: RunId) -> Result<String> {
+        let tool = self.result_tool(project, task).await?;
+        Ok(tool.call(project, task).unwrap_or_else(|| {
+            format!("It is the build of an older revision. For its state, call run with {run}.")
+        }))
     }
 
     /// Whether [`Store::retry`] works for `task` now.

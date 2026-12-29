@@ -661,7 +661,10 @@ impl Tools {
             write!(text, "\nTo do it again, call retry with {id}.")?;
         }
         if *state == RunState::Passed {
-            write!(text, "\n{}", self.server.store.next_call(&project, task).await?)?;
+            let tool = self.server.store.result_tool(&project, task).await?;
+            if let Some(call) = tool.call(&project, task) {
+                write!(text, "\n{call}")?;
+            }
         }
         let (lines, _) = self.server.log(*id, 0).await?;
         let first = lines.len().saturating_sub(LINES_OF_RUN);
@@ -695,7 +698,7 @@ impl Tools {
             let report = server.report(next.report.as_deref()).await?;
             return refused(format!("run {}: {}", next.id, errors_text(next.id, report.as_ref())));
         }
-        let call = server.store.next_call(&project, task).await?;
+        let call = server.store.next_call(&project, task, next.id).await?;
         Ok(Ok(format!("{task}, run {}. {call}", next.id)))
     }
 
@@ -829,7 +832,7 @@ impl Tools {
             _ => false,
         };
         let ready = if ready { "The file is ready. " } else { "" };
-        let call = self.server.store.next_call(&project, &task).await?;
+        let call = self.server.store.next_call(&project, &task, run).await?;
         Ok(Ok(format!("{task}, run {run}. {ready}{call}")))
     }
 
