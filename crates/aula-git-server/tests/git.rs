@@ -717,7 +717,7 @@ fn a_commit_has_one_draft() {
     assert_eq!(site.at("refs/heads/music"), Some(music.clone()));
 
     // The commit of a version, and the commit of the draft that it came from.
-    let one = site.publish("music", &music).unwrap().commit.to_string();
+    site.publish("music", &music).unwrap();
     let next = ana.draft("next", &["music"]);
     site.publish("next", &next).unwrap();
     ana.git(&["fetch", "-q", "origin"]);
@@ -731,7 +731,6 @@ fn a_commit_has_one_draft() {
 
     // A published draft can get a commit during its publish. The commit stays in that draft, and the
     // commands of the next refusal make a new draft that has it.
-    let main = site.at(MAIN).unwrap();
     let head = ana.draft("late", &["origin/main"]);
     site.publish("late", &head).unwrap();
     let late = ana.commit("during.txt", "during the publish");
@@ -793,14 +792,14 @@ fn a_published_draft_takes_no_more_commits() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let base = ana.draft("base", &[]);
-    let one = site.publish("base", &base).unwrap().commit.to_string();
+    site.publish("base", &base).unwrap();
     ana.git(&["fetch", "-q", "origin"]);
     // The first two names for the new draft are taken: one is closed, and one is a folder.
     let closed = ana.draft("ana/$bonds-2", &["origin/main"]);
     site.close("ana/$bonds-2", &closed).unwrap();
     ana.draft("ana/$bonds-3/fix", &["origin/main"]);
     let head = ana.draft("ana/$bonds", &["origin/main"]);
-    let two = site.publish("ana/$bonds", &head).unwrap().commit.to_string();
+    site.publish("ana/$bonds", &head).unwrap();
     // Another version, which this clone does not have: its `origin/main` is old.
     let bob = site.clone("bob", "bob");
     let other = bob.draft("other", &["origin/main"]);
@@ -829,7 +828,6 @@ git push origin 'ana/$bonds-4'
     let made = site.at("refs/heads/ana/$bonds-4").unwrap();
     let new = Checkout(site.bare()).git(&["log", "--format=%s", &format!("{MAIN}..{made}")]);
     assert_eq!(new, "fees\nrates");
-    let main = site.at(MAIN).unwrap();
     assert_eq!(site.publish("ana/$bonds-4", &made).unwrap().version, 4);
 }
 
@@ -838,7 +836,7 @@ fn a_new_draft_when_a_rebase_is_wrong() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let head = ana.draft("bonds", &[]);
-    let one = site.publish("bonds", &head).unwrap().commit.to_string();
+    site.publish("bonds", &head).unwrap();
     ana.git(&["fetch", "-q", "origin"]);
     let finished = "is published as version 1, so it takes no more commits.";
     // The clone merged main.
@@ -942,7 +940,7 @@ fn publish_refusals() {
     refused("main", &one, none);
     let not_in_draft = "version 1 is not in this draft: ask your agent to update the draft, then review its changes again";
     refused("one", &first, "the draft is published as version 1");
-    // A draft with no version in its history, although the page showed the newest main.
+    // A draft with no version in its history.
     ana.git(&["switch", "-q", "--orphan", "alone"]);
     let alone = ana.commit("alone.txt", "alone");
     ana.git(&["push", "-q", "origin", "alone"]);
@@ -1031,11 +1029,11 @@ fn publish_after_a_merge_by_hand() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let base = ana.draft("base", &[]);
-    let one = site.publish("base", &base).unwrap().commit.to_string();
+    site.publish("base", &base).unwrap();
     // Two drafts from the source of version 1.
     let left = ana.draft("left", &["base"]);
     let right = ana.draft("right", &["base"]);
-    let two = site.publish("left", &left).unwrap().commit.to_string();
+    site.publish("left", &left).unwrap();
     let moved = site.publish("right", &right);
     assert!(moved.unwrap_err().starts_with("version 2 is not in this draft: "));
     ana.git(&["fetch", "-q", "origin"]);
@@ -1057,7 +1055,7 @@ fn two_publishes_at_the_same_time() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let base = ana.draft("base", &[]);
-    let mut main = site.publish("base", &base).unwrap().commit.to_string();
+    site.publish("base", &base).unwrap();
     for round in 0..8 {
         let start = ["origin/main"];
         ana.git(&["fetch", "-q", "origin"]);
@@ -1075,8 +1073,7 @@ fn two_publishes_at_the_same_time() {
         assert_eq!(results[1 - winner], moved, "{results:?}");
         let published = results[winner].clone().unwrap();
         assert_eq!(published.version, round + 2);
-        main = published.commit.to_string();
-        assert_eq!(site.at(MAIN), Some(main.clone()));
+        assert_eq!(site.at(MAIN), Some(published.commit.to_string()));
         assert!(site.archives(&drafts[1 - winner], "published").is_empty());
     }
     // A publish and a push of its draft: main never has a commit that is not the reviewed one.
@@ -1097,7 +1094,6 @@ fn two_publishes_at_the_same_time() {
                 panic!("one archive ref of {draft}");
             };
             assert_eq!(site.at(archive), Some(reviewed.clone()));
-            main = site.at(MAIN).unwrap();
         } else {
             let moved = "your agent changed the draft: review its new changes, then publish it";
             assert_eq!(results[0], Err(moved.to_owned()));

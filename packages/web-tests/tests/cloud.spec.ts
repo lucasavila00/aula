@@ -70,7 +70,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // of the tool `draft`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
 // (../mcp-host.ts), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
-// and its reviewed base. Git only grows: the guard refuses a force push,
+// and its parent. Git only grows: the guard refuses a force push,
 // a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second project of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a project, lists the
 // published videos of each project, plays a video in a frame, shows a draft (a commit's builds,
@@ -3332,7 +3332,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(renamedRow).toContainText("bob/columns");
       await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByLabel("Title of the version")).toHaveCount(0);
-      // The reviewed base is version 1. Version 2 has since shipped.
+      // The draft has version 1 only. Version 2 is published.
       const moved = "version 2 is not in this draft: ask your agent to update the draft, then review its changes again";
       await expect(page.getByText(moved)).toBeVisible();
       await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
@@ -3564,13 +3564,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): ");
   });
 
-  await step("Publish refuses an old base", async () => {
+  await step("Publish refuses a draft without the newest version", async () => {
     const merge = main();
     const refused = await publishAs(session, {
       address: "finance",
       branch: "carol/columns",
       commit: commits["carol/columns"] ?? "",
-      base: gitOk(work, "rev-parse", `${merge}~2`),
     });
     expect(refused).toMatch(
       /version \d+ is not in this draft: ask your agent to update the draft, then review its changes again/,
