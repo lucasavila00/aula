@@ -7,14 +7,17 @@ import type { ReactNode } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Watch } from "./changes.tsx";
-import { ClosedRow, IssuesHead, useClosedList } from "./closed-issues.tsx";
+import { ClosedList, useVideoIssues } from "./closed-issues.tsx";
 import type { BranchProps, DraftIssue, VideoProps } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
+import { Marked } from "./marked.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt, type PromptText } from "./prompts.ts";
+import { matches } from "./search.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** What the publish of a draft does to the issues on the published video, in one line below the title of the draft.
@@ -66,6 +69,7 @@ function OnPublished({
   issue: { title, paragraph, says },
   video,
   play,
+  words,
 }: {
   /** What the draft does to the issue. */
   readonly does: string;
@@ -73,7 +77,10 @@ function OnPublished({
   readonly video: BelowVideo | null | undefined;
   /** What plays the draft from the paragraph. */
   readonly play: ReactNode | null | undefined;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
+  const said = <Marked text={`“${paragraph}”`} words={words} />;
   return (
     <div className="flex flex-col gap-1">
       <p className="m-0">
@@ -83,12 +90,14 @@ function OnPublished({
         {says?.kind === "changed" ? (
           <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
             <dt>Before</dt>
-            <dd className="m-0">“{paragraph}”</dd>
+            <dd className="m-0">{said}</dd>
             <dt>After</dt>
-            <dd className="m-0 text-kumo-default">“{says.text}”</dd>
+            <dd className="m-0 text-kumo-default">
+              <Marked text={`“${says.text}”`} words={words} />
+            </dd>
           </dl>
         ) : (
-          <p className="m-0">“{paragraph}”</p>
+          <p className="m-0">{said}</p>
         )}
         {says?.kind === "gone" && <p className="m-0 text-kumo-default">The draft does not say this any more.</p>}
         {play}
@@ -108,6 +117,7 @@ function DraftIssueRow({
   archived,
   issue,
   video,
+  words,
   onAsk,
   onClose,
 }: {
@@ -117,6 +127,8 @@ function DraftIssueRow({
   readonly archived: boolean;
   readonly issue: DraftIssue;
   readonly video?: BelowVideo | null | undefined;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
   /** Opens the dialog of a prompt. */
   readonly onAsk: (prompt: PromptText) => void;
   /** Closes the issue. Null: the menu has no such item. */
@@ -131,6 +143,7 @@ function DraftIssueRow({
       <MessageText
         text={issue.text}
         said={issue}
+        words={words}
         id={codeMode ? issue.id : null}
         mark={done ? <Badge variant="secondary">Closed</Badge> : null}
         below={
@@ -138,6 +151,7 @@ function DraftIssueRow({
             does={doesTo(issue, { closed: done, archived })}
             issue={issue}
             video={video}
+            words={words}
             play={
               at == null ? null : video == null ? (
                 <Watch capabilities={capabilities} link={at.link} />
@@ -206,7 +220,11 @@ export function DraftIssues({
   );
 }
 
-/** The issues on the published video, below the video of a draft. A button shows the closed ones, after the others. */
+/** The texts of the row of an issue below the video of a draft. */
+const textsOf = ({ text, person, paragraph, says }: DraftIssue): readonly string[] =>
+  says?.kind === "changed" ? [text, person, paragraph, says.text] : [text, person, paragraph];
+
+/** The issues on the published video, below the video of a draft: the open or the closed ones. */
 export function DraftVideoIssues({
   capabilities,
   codeMode,
@@ -223,19 +241,30 @@ export function DraftVideoIssues({
   readonly closed: VideoProps["closed"];
   readonly video: BelowVideo;
 }) {
-  const list = useClosedList(capabilities, draft.org, video.link, closed);
-  const { close, dialog } = useClosing(capabilities, draft, list.hide);
+  const list = useVideoIssues(capabilities, draft.org, video.link, closed);
+  const { words } = list.search;
+  const { close, dialog } = useClosing(capabilities, draft);
   const prompt = usePromptDialog(capabilities);
+  const open = draft.issues.filter((issue) => matches(words, textsOf(issue)));
   return (
-    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
-      <IssuesHead count={draft.issues.length} closed={list.button}>
+    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
+      <ListHead heading="Issues" search={list.search} choice={list.choiceWith(open.length)}>
         {video.way.button}
-      </IssuesHead>
-      {draft.issues.length + list.items.length === 0 ? (
-        <Empty title="No open issue" />
+      </ListHead>
+      {list.closed != null ? (
+        <ClosedList
+          capabilities={capabilities}
+          codeMode={codeMode}
+          org={draft.org}
+          address={draft.address}
+          list={{ search: list.search, closed: list.closed }}
+          video={video}
+        />
+      ) : open.length === 0 ? (
+        <EmptyList search={list.search} what="open issue" title="No open issue" />
       ) : (
         <LayerCard render={<ul />}>
-          {draft.issues.map((issue) => (
+          {open.map((issue) => (
             <DraftIssueRow
               key={issue.id}
               capabilities={capabilities}
@@ -244,24 +273,13 @@ export function DraftVideoIssues({
               archived={archived}
               issue={issue}
               video={video}
+              words={words}
               onAsk={prompt.ask}
               onClose={() => {
                 video.way.forget();
                 close(issue);
               }}
             />
-          ))}
-          {list.items.map((issue) => (
-            <li key={issue.id} className={`px-4 py-3 ${ITEM}`}>
-              <ClosedRow
-                capabilities={capabilities}
-                codeMode={codeMode}
-                org={draft.org}
-                address={draft.address}
-                issue={issue}
-                video={video}
-              />
-            </li>
           ))}
         </LayerCard>
       )}

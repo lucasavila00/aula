@@ -1089,7 +1089,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(lost().await, 0);
     // The tab Issues has the issues of all the videos, the newest first. The first one has the draft that closes it.
     let tab = async |view: &str, cursor: Option<&str>| {
-        let body = json!({ "address": "finance", "view": view, "cursor": cursor });
+        let body = json!({ "address": "finance", "view": view, "query": {}, "cursor": cursor });
         let (status, mut page) = install.act("issues/show", body).await;
         (status, page["props"].take())
     };
@@ -1210,8 +1210,8 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The page has only the number of the closed issues. The action gives the issues with their answers, the
     // newest close first.
     let show = async |link: &str, cursor: Option<&str>| {
-        let body = json!({ "link": link, "cursor": cursor });
-        let (status, mut page) = install.act("issues/closed", body).await;
+        let body = json!({ "link": link, "view": "closed", "query": {}, "cursor": cursor });
+        let (status, mut page) = install.act("issues/of-video", body).await;
         (status, page["props"]["closed"].take())
     };
     let facts = |closed: &Value| -> Vec<Value> {

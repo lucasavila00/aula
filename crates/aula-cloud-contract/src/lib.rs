@@ -292,11 +292,14 @@ pub struct WriteMessage {
     pub back: String,
 }
 
-/// Shows a page of the closed issues of a video. It changes nothing on the server.
+/// Shows the open or the closed issues of a video, or another page of the closed ones. It changes nothing on the server.
 #[derive(Deserialize, TS)]
-pub struct ShowClosedIssues {
+pub struct ShowVideoIssues {
     /// The `link` of the page of the video.
     pub link: String,
+    pub view: IssueView,
+    /// The search. The browser searches the open issues: it has all of them.
+    pub query: SearchQuery,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
@@ -306,11 +309,13 @@ pub struct ShowClosedIssues {
 pub struct ShowIssues {
     pub address: String,
     pub view: IssueView,
+    /// The query of the page.
+    pub query: SearchQuery,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
 
-/// Which issues the list of a project shows.
+/// Which issues a list shows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum IssueView {
@@ -603,12 +608,14 @@ pub struct SearchQuery {
 }
 
 /// The query of a video link.
-#[derive(Deserialize, Serialize, TS)]
+#[derive(Default, Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct VideoQuery {
     /// Where the video starts (ADR 57): `<chapter id>.<number>` is a paragraph, and `<chapter id>` is the start
     /// of the chapter.
     pub at: Option<String>,
+    /// The text of the search of the issues below the video. The server searches the closed ones.
+    pub q: Option<String>,
 }
 
 /// The query of the page of the MP4 files of a project. With no query, the page has all of them.
@@ -1318,7 +1325,7 @@ data! {
         /// `null`: the build has no times for this voice.
         pub seconds: Option<f64>,
     }
-    /// The closed issues of a video. The page has the number, and the rows come when a person asks for them.
+    /// The closed issues of a video that the search keeps. The page has the number, and the rows come when a person asks for them.
     pub struct ClosedIssues {
         pub count: usize,
         /// The newest close is first. Null: nobody asked for them.
@@ -1579,7 +1586,9 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub project: ProjectHead,
-        /// The number of the closed issues.
+        /// The number of the open issues that the search keeps.
+        pub open: usize,
+        /// The number of the closed issues that the search keeps.
         pub closed: usize,
         /// What `issues` has.
         pub view: IssueView,
@@ -1991,7 +2000,7 @@ data! {
         pub draft_issues: Vec<DraftIssue>,
         /// The closed issues on the published video.
         pub closed: ClosedIssues,
-        /// The path of the page, for `ShowClosedIssues`.
+        /// The path of the page, for `ShowVideoIssues`.
         pub link: String,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,

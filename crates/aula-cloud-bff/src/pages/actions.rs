@@ -4,10 +4,10 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, NameErrors, PROJECT,
-    ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, RunAction,
-    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowClosedIssues, ShowCommits,
-    ShowNarrationUrls, ShowPeople, ShowProjects, ShowRuns, ShowWarnings, StartThread, TextErrors,
+    ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, IssueView, NameErrors,
+    PROJECT, ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry,
+    RunAction, SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowNarrationUrls,
+    ShowPeople, ShowProjects, ShowRuns, ShowVideoIssues, ShowWarnings, StartThread, TextErrors,
     ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
@@ -298,16 +298,16 @@ async fn write_in_thread(
     }
 }
 
-/// The page of a video, with a page of its closed issues.
-pub async fn show_closed_issues(
+/// The page of a video, with its open issues or with a page of its closed ones.
+pub async fn show_video_issues(
     _: WebApp,
     view: View,
     _: Request,
-    body: ShowClosedIssues,
+    body: ShowVideoIssues,
 ) -> Result<Reply, Reply> {
-    let ShowClosedIssues { link, cursor } = body;
-    let shown = Some(ClosedPage { cursor: cursor.as_deref() });
-    let query = VideoQuery { at: None };
+    let ShowVideoIssues { link, view: chosen, query, cursor } = body;
+    let shown = (chosen == IssueView::Closed).then_some(ClosedPage { cursor: cursor.as_deref() });
+    let query = VideoQuery { at: None, q: query.q };
     let of = VideoLink::read(&link).filter(|link| link.org() == view.org().org);
     let of = of.ok_or_else(|| no_video(None))?;
     let asked = VideoAt::read(&view.server, &of, &view.member.reader()).await?;

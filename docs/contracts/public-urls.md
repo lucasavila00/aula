@@ -68,7 +68,8 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/drafts?q=<text>`, `P/history?q=<text>` | The drafts and the versions that match the text of the search. The browser finds them. |
 | `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/people?q=<text>`, `<org>/narration-urls?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
-| `P/issues`                                                                | The issues of the videos: the open ones, or the closed ones               |
+| `<the page of a video>?q=<text>` | The video, with the issues below it that match the text of the search. A stranger does not see the issues, and the text does nothing. |
+| `P/issues`, `P/issues?q=<text>` | The issues of the videos: the open ones, or the closed ones. With `q`, those that match the text of the search. The server finds them. |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |

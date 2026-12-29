@@ -333,8 +333,11 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             "thread/write",
             of_draft(json!({ "thread": two.thread, "text": "Done.", "does": null, "back": back })),
         ),
-        ("issues/closed", json!({ "link": link, "cursor": null })),
-        ("issues/show", json!({ "address": "finance", "view": "open", "cursor": null })),
+        ("issues/of-video", json!({ "link": link, "view": "closed", "query": {}, "cursor": null })),
+        (
+            "issues/show",
+            json!({ "address": "finance", "view": "open", "query": {}, "cursor": null }),
+        ),
         ("commits/show", of_draft(page.clone())),
         ("runs/show", json!({ "address": null, "query": {}, "cursor": null })),
         (

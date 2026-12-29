@@ -5,11 +5,22 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import * as pages from "../../../aula-cloud-client/src/pages.tsx";
-import type { RunRow } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { draftInReview, history } from "../happy-path/data.ts";
+import type { IssuesProps, RunRow } from "../../../aula-cloud-client/src/generated/contract.ts";
+import {
+  draftInReview,
+  history,
+  projectIssues,
+  projectIssuesClosed,
+  video,
+  videoOfDraft,
+  withClosed,
+} from "../happy-path/data.ts";
 import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../happy-path/lists.ts";
+import { closedOfVideo } from "../happy-path/issues.ts";
+import { modeOf } from "../happy-path/overview.tsx";
 import { narrationUrls } from "../happy-path/narration-urls.ts";
 import { people } from "../happy-path/people.ts";
+import { VideoPage } from "../happy-path/video-page.tsx";
 import { downloadsPlain } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { allRuns } from "./runs.ts";
@@ -128,3 +139,43 @@ const downloads = (q?: string | null | undefined): Story => ({
 });
 export const Downloads = downloads();
 export const DownloadsSearch = downloads("bond");
+
+/** The page of the issues that have `q` in their text. */
+const issuesWith = (q: string, page: IssuesProps): IssuesProps => {
+  const of = ({ issues }: IssuesProps) => issues.items.filter(({ text }) => text.toLowerCase().includes(q));
+  const [open, closed, items] = [of(projectIssues), of(projectIssuesClosed), of(page)];
+  return {
+    ...page,
+    open: open.length,
+    closed: closed.length,
+    issues: { ...page.issues, items, total: items.length },
+  };
+};
+const issuesOf = (page: IssuesProps, q?: string | null | undefined): Story => ({
+  render: () => {
+    const shown = q == null ? page : issuesWith(q, page);
+    return <PageStory component={pages.Issues} name="Issues" url={urlOf(q)} props={{ ...shown, ...bag }} />;
+  },
+});
+export const Issues = issuesOf(projectIssues);
+export const IssuesClosed = issuesOf(projectIssuesClosed);
+export const IssuesSearch = issuesOf(projectIssues, "name");
+export const IssuesClosedSearch = issuesOf(projectIssuesClosed, "name");
+export const IssuesNoMatch = issuesOf(projectIssues, "mortgage");
+
+/** The browser searches the open issues below a video. The server gives the closed ones. */
+const belowVideo = (of: typeof video, q?: string | null | undefined): Story => ({
+  render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} url={urlOf(q)} />,
+});
+/** `of` with `count` closed issues that match. */
+const finding =
+  (of: typeof video, count: number): typeof video =>
+  (frame) => ({ ...of(frame), closed: { count, page: null } });
+export const VideoIssues = belowVideo(video);
+export const VideoIssuesClosed = belowVideo(withClosed(video, closedOfVideo));
+export const VideoIssuesSearch = belowVideo(finding(video, 1), "clara");
+export const VideoIssuesNoMatch = belowVideo(finding(video, 0), "mortgage");
+/** The comments on the draft, then the issues on the published video. */
+export const VideoOfDraft = belowVideo(videoOfDraft);
+export const VideoOfDraftSearch = belowVideo(finding(videoOfDraft, 1), "ben");
+export const VideoOfDraftClosed = belowVideo(withClosed(videoOfDraft, closedOfVideo));
