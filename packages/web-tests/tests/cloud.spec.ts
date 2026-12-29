@@ -69,8 +69,8 @@ import { FIXTURES_SITE } from "../sites.ts";
 // header and not in the URL. Each push is built: the test plays a link of a video of a draft
 // of the tool `draft`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
 // (../mcp-host.ts), and Publish of the web app (no MCP tool publishes): each
-// publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
-// and its parent. Git only grows: the guard refuses a force push,
+// publish adds one commit to main, a version whose message parses (ADR 31), with the version before
+// it and the head of the draft as its parents. Git only grows: the guard refuses a force push,
 // a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second project of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a project, lists the
 // published videos of each project, plays a video in a frame, shows a draft (a commit's builds,
@@ -1616,7 +1616,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
   });
 
-  await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
+  await step("Publish refuses a failed build, and publishes onboarding: one commit of main, a version", async () => {
     const draft = { address: "finance", branch: "maria/two-columns", commit: base };
     const shortId = await actionAs(session, "/acme/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
@@ -1643,8 +1643,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
 
-    // The first version of onboarding: a commit with no parent, the tree of the draft, and a
-    // message of the title and the trailers.
+    // The first version of onboarding: a commit whose one parent is the head of the draft, with the tree of that
+    // head, and a message of the title and the trailers.
     //
     // The database refuses the rows of the version after git took it. The person gets the error page, and not the
     // error. Its link opens the draft, which is still open. Git refuses a second Publish, and the same call gives the
@@ -1671,7 +1671,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
     const onboardingMain = mainVersion(onboarding);
-    expect(onboardingMain.parents).toEqual([]);
+    expect(onboardingMain.parents).toEqual([firstWeek]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
     await page.goto(`${ORG}/projects/onboarding/history/1`);
     // Each name says what it is, also when the project, the draft and the video have one name.
@@ -1702,7 +1702,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await publishAs(session, draft)).toBeNull();
     const first = mainVersion(work);
     expect(first.message.split("\n")[0]).toBe("two columns");
-    expect(first.parents).toEqual([]);
+    expect(first.parents).toEqual([base]);
     expect(tree(work, first.commit)).toBe(tree(work, base));
   });
 
@@ -2242,7 +2242,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const newerDraft = { address: "finance", branch: "maria/two-columns-2", commit: newer };
       expect(await publishAs(session, newerDraft)).toBeNull();
       const secondVersion = mainVersion(work);
-      expect(secondVersion.parents).toEqual([previous]);
+      expect(secondVersion.parents).toEqual([previous, newer]);
       expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
       const lines = secondVersion.message.split("\n");
       expect(lines[0]).toBe("a newer version");
@@ -3341,9 +3341,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         moved,
       );
       expect(main()).toBe(previous);
-      // The first squash and the draft have separate roots. Keep Bob's title on conflict.
       gitOk(work, "switch", "bob/columns");
-      gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
+      gitOk(work, "merge", "-m", "Merge main", previous);
       const bob = gitOk(work, "rev-parse", "HEAD");
       // A page of the video stays open while the next revision comes.
       await using watching = {
@@ -3481,7 +3480,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).toBeVisible();
       const third = mainVersion(work);
       expect(await runsOf(financeId, third.commit)).toEqual([]);
-      expect(third.parents).toEqual([previous]);
+      expect(third.parents).toEqual([previous, bob]);
       const lines = third.message.split("\n");
       expect(lines[0]).toBe("Bob's title");
       expect(lines).toContain("Draft: bob/columns");
