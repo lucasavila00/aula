@@ -252,7 +252,9 @@ test("each page of the app on a site (the site paths that aula build writes) sho
   const pages = [
     { path: "", video: null, view: "video" },
     { path: "basics/", video: "basics", view: "video" },
-    ...videos.flatMap(({ localId }) => VIEWS.map((view) => ({ path: `${localId}/${view.path}`, video: localId, view: view.name }))),
+    ...videos.flatMap(({ localId }) =>
+      VIEWS.map((view) => ({ path: `${localId}/${view.path}`, video: localId, view: view.name })),
+    ),
   ];
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);

@@ -155,7 +155,9 @@ test("the playlist hook gets the videos of the folder", async () => {
   const counted: Rule = {
     summary: "A rule reports a finding.",
     options: {},
-    create: () => ({ playlist: (videos, report) => report({ message: videos.map((v) => v.localId).join(" "), at: place }) }),
+    create: () => ({
+      playlist: (videos, report) => report({ message: videos.map((v) => v.localId).join(" "), at: place }),
+    }),
   };
   const videos = [
     { localId: "a", place, music: undefined },

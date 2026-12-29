@@ -65,7 +65,8 @@ export function hostedRoot(pathname: string, video: string): string {
 
 /** The video `localId` of the page. */
 export const videoOf = ({ videos }: PageStart, localId: string): PlayerVideo =>
-  (Object.hasOwn(videos, localId) ? videos[localId] : null) ?? fault(`the page has no video ${localId}`, "build the site again");
+  (Object.hasOwn(videos, localId) ? videos[localId] : null) ??
+  fault(`the page has no video ${localId}`, "build the site again");
 
 /** The voices of a video on the page: the player offers only these. */
 export interface Offered {

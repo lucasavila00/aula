@@ -62,7 +62,10 @@ export function fixtureJson(localId: string, fields: Readonly<Record<string, unk
   if (video == null) throw new Error(`fixtures/aula.json has no video ${localId}`);
   const own = (file: string): string => path.posix.relative(localId, file);
   const { title, thumbnail, chapters } = video;
-  return aulaJson({ [localId]: { title, linkId: LINK_ID, thumbnail: own(thumbnail), chapters: chapters.map(own) } }, fields);
+  return aulaJson(
+    { [localId]: { title, linkId: LINK_ID, thumbnail: own(thumbnail), chapters: chapters.map(own) } },
+    fields,
+  );
 }
 
 /** Makes a project of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of

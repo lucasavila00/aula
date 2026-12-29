@@ -31,7 +31,7 @@ pub enum SiteContent {
     Page(String),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
-    /// The file of a let local_ids: Vec<String> = projects.iter().map(|video| video.local_id with this name, which the CLI made (`SiteFilesOptions::saved`).
+    /// The file of a video with this name, which the CLI made (`SiteFilesOptions::saved`).
     Saved(String),
 }
 

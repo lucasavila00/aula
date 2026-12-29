@@ -1,4 +1,4 @@
-//! The `aula.json` of a project: its look, its playlists and their find(|video| video.local_id == local_id)s. The CLI and the host of a build read it with
+//! The `aula.json` of a project: its look, its playlists and their videos. The CLI and the host of a build read it with
 //! [`read`], before they run code of the project.
 
 use std::collections::BTreeMap;
