@@ -19,8 +19,7 @@ struct CheckJson<'a> {
     notes: Vec<InVideo<'a, &'a WordNote>>,
 }
 
-/// A finding or a note, with the id of its video. A finding of the project has none, and an error that stopped more than
-/// one video too.
+/// A finding or a note, with the id of its video. A finding of the project has none.
 #[derive(Serialize)]
 struct InVideo<'a, T> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -29,18 +28,11 @@ struct InVideo<'a, T> {
     of: T,
 }
 
-/// The model of one video, or of the videos that one error stopped.
-pub(crate) struct Outcome {
-    /// The ids of the videos. There is one or more.
-    pub names: Vec<String>,
-    pub model: CheckedVideo,
-}
-
 /// The synthetic model of a video that a failure stopped: it has no chapters.
-fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
+fn findings_model(name: String, findings: Vec<Diagnostic>) -> CheckedVideo {
     let (errors, warnings) = count(&findings);
     CheckedVideo {
-        name: name.to_string(),
+        name,
         title: String::new(),
         errors,
         warnings,
@@ -62,7 +54,7 @@ pub fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
 /// The report of `run`, in the order of its videos, and whether the check passed.
 #[must_use]
 pub fn end(run: CheckRun) -> CheckEnd {
-    let CheckRun { label, videos, playlist, json, warnings_are_errors, site } = run;
+    let CheckRun { label, ids, videos, playlist, json, warnings_are_errors, site } = run;
     let strict = |findings: Vec<Diagnostic>| -> Vec<Diagnostic> {
         if warnings_are_errors { findings.into_iter().map(as_error).collect() } else { findings }
     };
@@ -73,33 +65,32 @@ pub fn end(run: CheckRun) -> CheckEnd {
         checked.push(match video {
             VideoOutcome::Checked { model } => {
                 ok &= model.errors == 0;
-                Outcome { names: vec![model.name.clone()], model: *model }
+                *model
             }
-            VideoOutcome::Failed { names, findings } => {
+            VideoOutcome::Failed { name, findings } => {
                 ok = false;
-                let model = findings_model(&names[0], strict(findings));
-                Outcome { names, model }
+                findings_model(name, strict(findings))
             }
         });
     }
     let lines = if json {
         vec![check_json(&label, &checked, playlist)]
     } else {
-        check_report(&label, &checked, &playlist, site)
+        check_report(&label, &ids, &checked, &playlist, site)
     };
     CheckEnd { lines, ok }
 }
 
 /// `aula check --json` of `videos`, with the findings `project` that no video has.
-fn check_json(name: &str, videos: &[Outcome], project: Vec<Diagnostic>) -> String {
-    let of_videos = videos.iter().flat_map(|Outcome { names, model }| {
-        let video = if let [name] = &names[..] { Some(name.as_str()) } else { None };
+fn check_json(name: &str, videos: &[CheckedVideo], project: Vec<Diagnostic>) -> String {
+    let of_videos = videos.iter().flat_map(|model| {
+        let video = Some(model.name.as_str());
         findings(model).into_iter().map(move |of| InVideo { video, of })
     });
     let of_project = project.into_iter().map(|of| InVideo { video: None, of });
     let findings: Vec<_> = of_videos.chain(of_project).collect();
     let errors = findings.iter().filter(|one| one.of.is_error()).count();
-    let notes = videos.iter().flat_map(|Outcome { model, .. }| {
+    let notes = videos.iter().flat_map(|model| {
         let video = Some(model.name.as_str());
         notes(model).into_iter().map(move |of| InVideo { video, of })
     });
