@@ -1,6 +1,6 @@
 //! The changes of the files between two commits, for the pages of aula-cloud.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io;
 use std::time::Duration;
 
@@ -49,6 +49,14 @@ impl Change {
 }
 
 impl Repository {
+    /// The path of each file that is not the same in the two commits or trees `one` and `other`. A renamed file gives its
+    /// two paths.
+    pub(crate) fn different_paths(&self, one: &str, other: &str) -> io::Result<BTreeSet<String>> {
+        let (mut old, mut new) = (Files::new(), Files::new());
+        self.compare(Some(one), Some(other), "", [&mut old, &mut new])?;
+        Ok(old.into_keys().chain(new.into_keys()).collect())
+    }
+
     /// The changes of the files from the commit `base` to the commit `head`. With no `base`, each file is new.
     pub fn changes(&self, base: Option<&CommitId>, head: &CommitId) -> io::Result<CodeChanges> {
         let (mut old, mut new) = (Files::new(), Files::new());

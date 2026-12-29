@@ -307,8 +307,9 @@ test("a draft that does not have the newest version cannot be published, until i
   await page.goto(new URL(path, server.url).href);
   const publish = page.getByRole("button", { name: /^Publish revision/ });
   const why = page.getByText("version 4 is not in this draft: ask your agent to update the draft");
-  await expect(why).toBeVisible();
   await expect(publish).toBeDisabled();
+  // The app can still add the version after the build.
+  await expect(why).toHaveCount(0);
   // The build passed, and then the agent pushed a merge of main.
   for (const [next, count] of [
     [branchOutOfDate, 1],

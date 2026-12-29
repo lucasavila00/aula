@@ -105,7 +105,11 @@ impl GitBuild {
             if before.is_none_or(|before| before.differences.contains(&difference)) {
                 let Difference { branch, head, .. } = &difference;
                 let of = format!("the commit {head} of {branch} of {}", project.address);
-                let line = match self.follow(&project.id, branch, By::Git).await {
+                let followed = self.follow(&project.id, branch, By::Git).await;
+                if let Ok(Followed { written: true, .. }) = followed {
+                    self.add_version_to_drafts(&project.id).await;
+                }
+                let line = match followed {
                     Err(failure) => format!("aula-cloud error: {of}: {}", causes(&*failure)),
                     Ok(Followed { waits: Some(why), .. }) => {
                         format!("aula-cloud: {of}: {why}")

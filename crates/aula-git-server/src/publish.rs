@@ -1,7 +1,7 @@
-//! Publish and Close. Each checks the refs and moves them in one ref transaction of git, which
-//! checks them again: a push can come between.
+//! Publish, Close, and the merge of a new version into a draft. Each checks the refs and moves them in one ref
+//! transaction of git, which checks them again: a push can come between.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,7 +13,7 @@ use aula_cloud_s2s_contract::{CommitId, RepositoryId, Version, not_in_draft};
 
 const NO_DRAFT: &str = "the project has no such draft";
 const CLOSED: &str = "the draft is closed: it opens again when your agent changes it";
-const DRAFT_MOVED: &str = "your agent changed the draft: review its new changes, then publish it";
+const DRAFT_MOVED: &str = "the draft has a new revision: review it, then publish it";
 
 /// A publish that a person asks for.
 pub struct Publish<'a> {
@@ -38,6 +38,26 @@ pub struct Published {
     pub commit: CommitId,
 }
 
+/// A merge of a version into a draft, before a ref has it.
+pub struct Merged {
+    /// The id of its tree.
+    pub tree: String,
+    /// The text of its `aula.json`. `None`: it has no such file.
+    pub aula_json: Option<String>,
+    /// The head of the draft.
+    pub draft: MergedSide,
+    /// The commit of the version.
+    pub version: MergedSide,
+}
+
+/// One of the two commits of a merge.
+pub struct MergedSide {
+    /// The text of its `aula.json`. `None`: it has no such file.
+    pub aula_json: Option<String>,
+    /// The path of each file that is not the same in this commit and in the merge.
+    pub different: BTreeSet<String>,
+}
+
 impl Repositories {
     /// Publishes the head of a draft: one commit on `main`, and the archive ref of the version. It
     /// blocks its thread.
@@ -59,11 +79,9 @@ impl Repositories {
             return refused(CLOSED);
         }
         let versions = repository.versions(&refs)?;
-        // The source of a version and its commit of main have the same tree: a draft can start from
-        // each of the two.
+        let base = repository.base(commit, &versions)?;
         if let Some(newest) = versions.first()
-            && !git.is_ancestor(&newest.commit, commit)?
-            && !git.is_ancestor(&newest.source, commit)?
+            && base.is_none_or(|base| base.number != newest.number)
         {
             return refused(&not_in_draft(newest.number));
         }
@@ -79,9 +97,7 @@ impl Repositories {
         let tree = git.run(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], "")?;
         let main = refs.main();
         let object = self.commit_object(tree.trim(), publish, main, &squashed)?;
-        let written = git.run(&["hash-object", "-t", "commit", "-w", "--stdin"], &object)?;
-        let new = CommitId::parse(written.trim())
-            .ok_or_else(|| io::Error::other(format!("git gave the commit {written:?}")))?;
+        let new = write_commit(&git, &object)?;
         let moved = transaction(
             &git,
             &[
@@ -103,6 +119,76 @@ impl Repositories {
         Ok(Published { version, commit: new })
     }
 
+    /// The merge of the version `newest` into the head `head` of a draft that has the version `base`. No ref moves. `None`:
+    /// git has a conflict, or it has no right base. It blocks its thread.
+    pub fn merged(
+        &self,
+        repository: &RepositoryId,
+        head: &CommitId,
+        base: Option<&Version>,
+        newest: &Version,
+    ) -> Result<Option<Merged>, Error> {
+        let repository = self.existing(repository)?;
+        let git = Git::In(&repository.folder);
+        // The commit of an older version has only the version before it as a parent. For a draft that has such a version only
+        // by its source, git takes an older base, and can keep a text that a version removed.
+        if let Some(Version { commit, source, .. }) = base
+            && !git.is_ancestor(commit, head)?
+            && !git.is_ancestor(source, commit)?
+        {
+            return Ok(None);
+        }
+        let Some(tree) = git.merged(head, &newest.commit)? else { return Ok(None) };
+        let side = |commit: &CommitId| -> io::Result<MergedSide> {
+            Ok(MergedSide {
+                aula_json: repository.aula_json(commit.as_str())?,
+                different: repository.different_paths(commit.as_str(), &tree)?,
+            })
+        };
+        Ok(Some(Merged {
+            draft: side(head)?,
+            version: side(&newest.commit)?,
+            aula_json: repository.aula_json(&tree)?,
+            tree,
+        }))
+    }
+
+    /// Adds the version `newest` to the draft `draft`, whose head is `head`: a merge commit with the files of `tree`, by the
+    /// person of `head`. `false`: the draft or `main` moved, and nothing changed. It blocks its thread.
+    pub fn add_version(
+        &self,
+        repository: &RepositoryId,
+        draft: &str,
+        head: &CommitId,
+        newest: &Version,
+        tree: &str,
+    ) -> Result<bool, Error> {
+        let _turn = self.turn();
+        let repository = self.existing(repository)?;
+        let git = Git::In(&repository.folder);
+        let is_there = || -> io::Result<bool> {
+            let refs = repository.refs()?;
+            let open = refs.published(draft).is_none() && refs.closed(draft, head).is_none();
+            Ok(open && refs.branch(draft) == Some(head) && refs.main() == Some(&newest.commit))
+        };
+        if !is_there()? {
+            return Ok(false);
+        }
+        let Some(of_head) = repository.commit(head)? else { return Ok(false) };
+        let person = format!("{} <{}>", of_head.committer.name, of_head.committer.email);
+        let when = now()?;
+        let object = format!(
+            "tree {tree}\nparent {head}\nparent {}\nauthor {person} {when} +0000\ncommitter {person} {when} +0000\n\nVersion {} added\n",
+            newest.commit, newest.number,
+        );
+        let new = write_commit(&git, &object)?;
+        if let Err(error) = transaction(&git, &[format!("update {BRANCH}{draft} {new} {head}")]) {
+            // A push of the draft came between.
+            return if is_there()? { Err(error.into()) } else { Ok(false) };
+        }
+        Ok(true)
+    }
+
     /// Closes a draft: an archive ref at its head, which must still be `commit`. It gives the time of the close, in
     /// Unix seconds. A head that is closed already does not change, and keeps its time. It blocks its thread.
     pub fn close(
@@ -111,7 +197,7 @@ impl Repositories {
         draft: &str,
         commit: &CommitId,
     ) -> Result<i64, Error> {
-        const MOVED: &str = "your agent changed the draft: load its page again";
+        const MOVED: &str = "the draft has a new revision: load its page again";
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
         let repository = self.existing(repository)?;
@@ -158,14 +244,33 @@ impl Repositories {
         squashed: &[Squashed],
     ) -> io::Result<String> {
         let host = self.host();
-        let person = publish.published_by.replace(['<', '>', '\r', '\n'], "").trim().to_owned();
+        let person = signature(publish.published_by);
         let when = format!("{} +0000", now()?);
-        let parent = main.map_or_else(String::new, |main| format!("parent {main}\n"));
+        // git then knows that `main` has the commits of the draft.
+        let parents: String = main
+            .into_iter()
+            .chain([publish.commit])
+            .map(|parent| format!("parent {parent}\n"))
+            .collect();
         let message = message(publish, main, squashed)?;
         Ok(format!(
-            "tree {tree}\n{parent}author {person} <{person}> {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
+            "tree {tree}\n{parents}author {person} {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
         ))
     }
+}
+
+/// The name and the email of the person with `email`, as a commit has them.
+fn signature(email: &str) -> String {
+    let person = email.replace(['<', '>', '\r', '\n'], "");
+    let person = person.trim();
+    format!("{person} <{person}>")
+}
+
+/// Writes the commit with the bytes `object`. No ref has it.
+fn write_commit(git: &Git<'_>, object: &str) -> io::Result<CommitId> {
+    let written = git.run(&["hash-object", "-t", "commit", "-w", "--stdin"], object)?;
+    CommitId::parse(written.trim())
+        .ok_or_else(|| io::Error::other(format!("git gave the commit {written:?}")))
 }
 
 /// The head of a draft that is not published.
@@ -194,6 +299,14 @@ fn now() -> io::Result<i64> {
 }
 
 impl Repository {
+    /// The text of `aula.json` in the root folder of a commit or a tree.
+    fn aula_json(&self, id: &str) -> io::Result<Option<String>> {
+        let root = self.tree(id)?.unwrap_or_default();
+        let file = root.into_iter().find(|entry| entry.name == "aula.json");
+        let bytes = file.map_or(Ok(None), |file| self.blob(&file.id))?;
+        Ok(bytes.and_then(|bytes| String::from_utf8(bytes).ok()))
+    }
+
     /// The commits that a publish of `commit` squashes, oldest first, each with its subject: those that
     /// no version has. The draft can also have the sources of earlier versions: it can start from a
     /// published draft.

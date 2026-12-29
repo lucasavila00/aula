@@ -11,9 +11,11 @@
 
 [The contract of git](../contracts/git.md) has the refs and the message of a version.
 
-- A **draft** is a branch other than `main`. Only Publish writes `main`: one squash commit for each version, so the first-parent history of `main` is the history of the project.
-- A push can only add commits to a draft. No ref is ever deleted, and the id of a branch stays taken.
-- A published draft is finished: a push to it is refused. A closed draft is not in `main`, so a push opens it again.
+- A **draft** is a branch other than `main`. A push only adds commits to it, and each push is a revision with a build.
+- A **version** is one commit of `main`. Only Publish writes it. Its parents are the version before it, when there is one, and the head of the draft. It has exactly the files of that head. The first-parent history of `main`, until version 1, is the history of the project.
+- **A draft has a version** when the commit of the version, or the head that was published as it, is in the history of the draft. A person reviews what the draft changes from the newest version that it has.
+- **Publish needs** the head that the page showed, a build of it that passed, the newest version in the draft, and no open comment. [aula-cloud adds a new version to the open drafts](81-a-merge-keeps-each-video-as-it-was.md) when no person has to review the result.
+- A published draft is finished: a push to it is refused. A closed draft is not in `main`, so a push opens it again. No ref is ever deleted, and the id of a branch stays taken.
 - The pages and the tools show the person that the server checked: the committer of a commit, and the publisher of a version.
 
 ## The copy of git in Postgres

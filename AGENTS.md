@@ -100,7 +100,7 @@ pnpm test:web         # Playwright
 
 ## Videos and fixtures
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one project per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the site that `aula build` writes for each project under `/<lang>/`.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one project per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and five docs pages (`packages/aula-homepage`) at the site root and the site that `aula build` writes for each project under `/<lang>/`.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. What `projects/` still needs checked stays the `aula check` step of CI.
 - A new real video is a new folder in `projects/<lang>/` and a new entry in the `videos` of `projects/<lang>/aula.json`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new entry in the `videos` of `fixtures/aula.json`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own projects.

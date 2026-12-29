@@ -81,15 +81,30 @@ impl Git<'_> {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     }
 
+    /// The standard output of a command that says no with the exit code 1: `None`.
+    fn asked(&self, args: &[&str]) -> io::Result<Option<String>> {
+        let output = self.output(args, "")?;
+        match output.status.code() {
+            Some(0) => Ok(Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())),
+            Some(1) => Ok(None),
+            _ => Err(failure(args, &output)),
+        }
+    }
+
     /// Whether `old` is `new` or is in its history.
     pub(crate) fn is_ancestor(&self, old: &CommitId, new: &CommitId) -> io::Result<bool> {
         let args = ["merge-base", "--is-ancestor", old.as_str(), new.as_str()];
-        let output = self.output(&args, "")?;
-        match output.status.code() {
-            Some(0) => Ok(true),
-            Some(1) => Ok(false),
-            _ => Err(failure(&args, &output)),
+        Ok(self.asked(&args)?.is_some())
+    }
+
+    /// The tree of the merge of `one` and `other`. No ref moves. `None`: a conflict, or the two have no common commit.
+    pub(crate) fn merged(&self, one: &CommitId, other: &CommitId) -> io::Result<Option<String>> {
+        let (one, other) = (one.as_str(), other.as_str());
+        // With no common commit, `merge-tree` fails.
+        if self.asked(&["merge-base", one, other])?.is_none() {
+            return Ok(None);
         }
+        self.asked(&["merge-tree", "--write-tree", one, other])
     }
 
     /// Each ref of the repository and its commit.

@@ -85,16 +85,20 @@ impl Repositories {
 
     /// The repository, or `None` when there is no such repository.
     pub fn read(&self, repository: &RepositoryId) -> io::Result<Option<Repository>> {
-        let Some(folder) = self.find(repository) else { return Ok(None) };
-        // No configuration of the machine or the user, and no environment.
-        let options = gix::open::Options::isolated().open_path_as_is(true);
-        let git =
-            gix::ThreadSafeRepository::open_opts(&folder, options).map_err(io::Error::other)?;
-        Ok(Some(Repository { folder, git }))
+        self.find(repository).map(Repository::open).transpose()
     }
 }
 
 impl Repository {
+    /// The bare repository `folder`.
+    pub(crate) fn open(folder: PathBuf) -> io::Result<Self> {
+        // No configuration of the machine or the user, and no environment.
+        let options = gix::open::Options::isolated().open_path_as_is(true);
+        let git =
+            gix::ThreadSafeRepository::open_opts(&folder, options).map_err(io::Error::other)?;
+        Ok(Self { folder, git })
+    }
+
     /// The refs.
     pub fn refs(&self) -> io::Result<Refs> {
         let git = self.git.to_thread_local();
@@ -125,12 +129,16 @@ impl Repository {
         }))
     }
 
-    /// The commits of a branch or of a commit id, newest first, along the first parents.
+    /// The commits of a branch or of a commit id, newest first, along the first parents. Version 1 is the last one: its
+    /// parent is a commit of its draft.
     pub fn log(&self, at: &str) -> io::Result<Vec<Commit>> {
+        // Not by its message: a person can write the same one in a commit of a draft.
+        let first = self.versions(&self.refs()?)?.pop().map(|version| version.commit);
         let mut commits = Vec::new();
         let mut next = self.resolve(at)?;
         while let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? {
-            next = commit.parents.first().cloned();
+            let has_more = first.as_ref() != Some(&commit.id);
+            next = commit.parents.first().filter(|_| has_more).cloned();
             commits.push(commit);
         }
         Ok(commits)
@@ -156,39 +164,37 @@ impl Repository {
 
     /// The versions of `main`, newest first.
     pub fn versions(&self, refs: &Refs) -> io::Result<Vec<Version>> {
-        let Some(main) = refs.main() else { return Ok(Vec::new()) };
-        let log = self.log(main.as_str())?;
-        let count = log.len();
-        log.iter()
-            .enumerate()
-            .map(|(at, commit)| {
-                version(commit, count - at).ok_or_else(|| {
-                    io::Error::other(format!("the commit {} of main is not a version", commit.id))
-                })
-            })
-            .collect()
+        let mut versions = Vec::new();
+        let mut next = refs.main().cloned();
+        while let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? {
+            let version = version(&commit).ok_or_else(|| {
+                io::Error::other(format!("the commit {} of main is not a version", commit.id))
+            })?;
+            // The parent of version 1 is a commit of its draft.
+            next = version.base.as_ref().and_then(|_| commit.parents.first().cloned());
+            versions.push(version);
+        }
+        let numbers = (1..=versions.len()).rev();
+        for (version, number) in versions.iter_mut().zip(numbers) {
+            version.number = number;
+        }
+        Ok(versions)
     }
 
     /// The newest of `versions` that the history of `commit` has: its commit of `main`, or the head of
-    /// the draft that it published. The two have the same tree.
+    /// the draft that it published. The two have the same tree. It runs git.
     pub fn base<'v>(
         &self,
         commit: &CommitId,
         versions: &'v [Version],
     ) -> io::Result<Option<&'v Version>> {
-        let mut history = HashSet::new();
-        let mut next = vec![commit.clone()];
-        while let Some(id) = next.pop() {
-            if !history.contains(&id)
-                && let Some(commit) = self.commit(&id)?
-            {
-                history.insert(id);
-                next.extend(commit.parents);
-            }
+        if self.commit(commit)?.is_none() {
+            return Ok(None);
         }
-        Ok(versions
-            .iter()
-            .find(|version| history.contains(&version.commit) || history.contains(&version.source)))
+        let history = Git::In(&self.folder).run(&["rev-list", commit.as_str()], "")?;
+        let history: HashSet<&str> = history.lines().collect();
+        let has = |commit: &CommitId| history.contains(commit.as_str());
+        Ok(versions.iter().find(|version| has(&version.commit) || has(&version.source)))
     }
 
     /// The entries of the folder `id`, in the order of git. The id of a commit gives its root folder.
@@ -252,8 +258,8 @@ fn signature(signature: &gix::actor::SignatureRef<'_>) -> Signature {
     }
 }
 
-/// The version `number` of a commit of `main`, or `None` when its message is not that of a version.
-fn version(commit: &Commit, number: usize) -> Option<Version> {
+/// The version of a commit of `main`, with the number 0, or `None` when its message is not that of a version.
+fn version(commit: &Commit) -> Option<Version> {
     // A text that is not empty and has no ASCII whitespace at its ends. The name of a branch can end with
     // another space of Unicode.
     let text =
@@ -284,5 +290,16 @@ fn version(commit: &Commit, number: usize) -> Option<Version> {
         return None;
     }
     let (commit, time) = (commit.id.clone(), commit.committer.time);
-    Some(Version { number, commit, time, title, draft, source, base, published_by, aula, squashed })
+    Some(Version {
+        number: 0,
+        commit,
+        time,
+        title,
+        draft,
+        source,
+        base,
+        published_by,
+        aula,
+        squashed,
+    })
 }

@@ -3,13 +3,13 @@
 //! heads and the file of its verdict in the environment.
 
 use std::io::{self, Read as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
 use crate::git::{BRANCH, Git, MAIN};
-use crate::read::Refs;
-use aula_cloud_s2s_contract::CommitId;
+use crate::read::{Refs, Repository};
+use aula_cloud_s2s_contract::{CommitId, Version};
 
 /// The name of the hook: git starts the program with it.
 pub(crate) const HOOK: &str = "pre-receive";
@@ -116,13 +116,21 @@ fn check() -> io::Result<bool> {
     io::stdin().read_to_string(&mut input)?;
     let heads = fs::read_to_string(variable(HEADS)?)?;
     let most = variable(FILE_LIMIT)?.parse().map_err(io::Error::other)?;
-    let verdict = verdict(&input, &variable(HOOK_EMAIL)?, &heads, most)?;
+    let folder = PathBuf::from(variable("GIT_DIR")?);
+    let verdict = verdict(&input, folder, &variable(HOOK_EMAIL)?, &heads, most)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
     Ok(matches!(verdict, Verdict::Accepted(_)))
 }
 
-/// The rules of a push (`docs/contracts/git.md`). `input` has one line for each ref. A file can have `most` megabytes.
-fn verdict(input: &str, email: &str, heads: &str, most: u32) -> io::Result<Verdict> {
+/// The rules of a push (`docs/contracts/git.md`) to the repository `folder`. `input` has one line for each ref. A file can
+/// have `most` megabytes.
+fn verdict(
+    input: &str,
+    folder: PathBuf,
+    email: &str,
+    heads: &str,
+    most: u32,
+) -> io::Result<Verdict> {
     let refused = |reason: &str| Ok(Verdict::Refused(reason.to_owned()));
     let mut lines = input.lines();
     let (Some(line), None) = (lines.next(), lines.next()) else {
@@ -153,7 +161,11 @@ fn verdict(input: &str, email: &str, heads: &str, most: u32) -> io::Result<Verdi
     }
     let refs = Refs(git.refs()?);
     if let Some((version, head)) = refs.published(draft) {
-        return Ok(Verdict::Refused(finished(&git, &refs, draft, version, head, new)?));
+        let repository = Repository::open(folder)?;
+        let versions = repository.versions(&refs)?;
+        let version = versions.into_iter().find(|one| one.number == version);
+        let version = version.ok_or_else(|| io::Error::other(format!("{draft} has no version")))?;
+        return Ok(Verdict::Refused(finished(&git, &refs, draft, &version, head, new)?));
     }
     // Each commit that no ref has yet, and the email of its committer.
     let commits = git.run(
@@ -186,7 +198,7 @@ fn verdict(input: &str, email: &str, heads: &str, most: u32) -> io::Result<Verdi
             "the draft {draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example {draft}-2"
         )));
     }
-    if let Some(owner) = owner(&git, &refs, draft, new, heads)? {
+    if let Some(owner) = owner(&Repository::open(folder)?, &refs, draft, new, heads)? {
         return Ok(Verdict::Refused(format!(
             "This commit is already {owner}.\nMake a commit first, then push the new draft."
         )));
@@ -219,21 +231,18 @@ fn large_file(git: &Git<'_>, new: &CommitId, most: u32) -> io::Result<Option<Str
     Ok(Some(path.to_owned()))
 }
 
-/// Where `new` is already: in a version, or in another draft than `draft`
+/// Where `new` is already: the commit of a version, or the newest one of a push to another draft than `draft`
 /// (`docs/adr/56-a-commit-has-one-draft-or-one-version.md`).
 fn owner(
-    git: &Git<'_>,
+    repository: &Repository,
     refs: &Refs,
     draft: &str,
     new: &CommitId,
     heads: &str,
 ) -> io::Result<Option<String>> {
-    // The history of `main` has only the commits of the versions.
-    if let Some(main) = refs.main()
-        && git.is_ancestor(new, main)?
-    {
-        let number = git.run(&["rev-list", "--count", new.as_str()], "")?;
-        return Ok(Some(format!("published as version {}", number.trim())));
+    let versions = repository.versions(refs)?;
+    if let Some(version) = versions.iter().find(|version| version.commit == *new) {
+        return Ok(Some(format!("published as version {}", version.number)));
     }
     let of =
         heads.lines().filter_map(|line| line.strip_prefix(new.as_str())?.get(1..)?.split_once(' '));
@@ -254,7 +263,7 @@ fn finished(
     git: &Git<'_>,
     refs: &Refs,
     draft: &str,
-    version: usize,
+    version: &Version,
     head: &CommitId,
     new: &CommitId,
 ) -> io::Result<String> {
@@ -271,17 +280,21 @@ fn finished(
     let range = format!("{head}..{new}");
     let merges = git.run(&["rev-list", "--merges", "--max-count=1", &range], "")?;
     let start = format!("git switch -c {next} {}\n", short(new)?);
-    // Main has the commits up to `head` as one commit, so the rebase takes only those after it. It
-    // cannot do this when the push has a merge or does not have `head`. The new draft then keeps the
-    // commits as they are.
-    let commands = if merges.is_empty() && git.is_ancestor(head, new)? {
+    // Main has the commits up to `head`, so the rebase takes only those after it. It
+    // cannot do this when the push has a merge, does not have `head`, or has the commit of the version.
+    // The new draft then keeps the commits as they are.
+    let commands = if merges.is_empty()
+        && git.is_ancestor(head, new)?
+        && !git.is_ancestor(&version.commit, new)?
+    {
         format!("git fetch origin\n{start}git rebase --onto origin/main {}\n", short(head)?)
     } else {
         start
     };
     // Git writes a `)` after the message: the last line end keeps it off the last command.
     Ok(format!(
-        "the draft {draft} is published as version {version}, so it takes no more commits. Put your new commits in a new draft:\n{commands}git push origin {next}\n"
+        "the draft {draft} is published as version {}, so it takes no more commits. Put your new commits in a new draft:\n{commands}git push origin {next}\n",
+        version.number
     ))
 }
 

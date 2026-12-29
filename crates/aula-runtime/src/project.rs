@@ -1,7 +1,7 @@
 //! The project of a run: the folder with its `aula.json`, the graph of its files, and the check of its types. The code
 //! has it as `host.project`, and `aula draw` opens it from here. All the isolates of a run have one project.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aul
 
 use crate::chapters::Failed;
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, is_there, read, settled, text};
-use crate::load::{FileId, Graph, Package, TREE};
+use crate::load::{FileId, Graph, Package, Reach, TREE};
 use crate::modules;
 use crate::run::{State, string};
 use crate::types::questions;
@@ -123,6 +123,26 @@ impl Project {
     pub fn video(&self, id: &str) -> Result<&RunVideo, Failed> {
         let video = self.declared.videos.iter().find(|video| video.id == id);
         video.ok_or_else(|| Failed::Isolate(format!("no video {id}")))
+    }
+
+    /// The files of the project that the video `id` reaches through its imports, in the order of the paths, with `package.json`
+    /// and `package-lock.json`. The run loaded all its modules.
+    pub fn files(&self, id: &str) -> Result<Vec<String>, Failure> {
+        let video = self.run.videos.iter().find(|video| video.id == id);
+        let video = video.ok_or_else(|| format!("no video {id}"))?;
+        let RunVideo { playlist_theme, theme, thumbnail, chapters, .. } = video;
+        let themes = [playlist_theme.as_ref(), theme.as_ref()].into_iter().flatten();
+        let modules = [&self.run.theme, thumbnail].into_iter().chain(themes).chain(chapters);
+        let graph = &self.graph;
+        let known = |path: &String| {
+            graph.known(path).ok_or_else(|| format!("the graph has no file {path}").into())
+        };
+        let modules = modules.map(known).collect::<Result<Vec<_>, Failure>>()?;
+        let reached = graph.reach(&modules, Reach::Types).into_iter();
+        let of_project = reached.filter(|id| graph.package(id.as_str()).is_none());
+        let mut files: BTreeSet<String> = of_project.map(|id| id.to_string()).collect();
+        files.extend(["package.json", "package-lock.json"].map(str::to_owned));
+        Ok(files.into_iter().collect())
     }
 
     /// The name of the file `id` in the messages: its path from the working directory, or `node_modules/<name>/…` for a file

@@ -67,6 +67,7 @@ impl Out {
     fn video(
         &self,
         link_id: Option<String>,
+        reached: Vec<String>,
         Written { listed, loaded, text: read, .. }: &Written,
         text: SnapshotVideo,
         saved: SavedVideo,
@@ -102,6 +103,7 @@ impl Out {
                 .collect(),
             text: said,
             play,
+            files: Some(reached),
         })
     }
 }
@@ -198,8 +200,10 @@ impl Checking {
         let listed = videos.iter().zip(texts).zip(saved);
         let json = &self.project.declared.json;
         let link_id = |video: &Written| json.video(&video.listed.id)?.link_id.clone();
-        let listed =
-            listed.map(|((video, text), saved)| out.video(link_id(video), video, text, saved));
+        let listed = listed.map(|((video, text), saved)| {
+            let reached = self.project.files(&video.listed.id)?;
+            out.video(link_id(video), reached, video, text, saved)
+        });
         let listed = listed.collect::<Result<Vec<_>, _>>()?;
         let playlist = |playlist: &DeclaredPlaylist| BuildPlaylist {
             id: playlist.id.clone(),

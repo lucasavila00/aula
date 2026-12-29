@@ -583,7 +583,6 @@ export const draft: BranchProps = {
   issues: issuesOfPage(draftLink(VIDEO)),
   threads: finishedReview,
   takesComment: true,
-  missingVersion: null,
   waits: null,
   notPublishable: null,
   newLinks: [],
@@ -594,7 +593,6 @@ export const published: BranchProps = {
   ...draft,
   state: "published",
   version: 3,
-  missingVersion: null,
   waits: null,
   notPublishable: "the draft is published as version 3",
   takesComment: false,
@@ -606,7 +604,6 @@ export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftL
 export const draftInReview: BranchProps = {
   ...draft,
   threads: review,
-  missingVersion: null,
   waits: null,
   notPublishable: "the draft has 2 open comments: close each one, then publish",
 };

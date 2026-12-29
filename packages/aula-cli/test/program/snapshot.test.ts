@@ -76,6 +76,24 @@ test(
     };
     const zooms = "a-picture-that-zooms.ts";
 
+    // The files that the video reaches through its imports.
+    const { files } = onlyVideo(await buildCloud(cloud, { cwd, out: temp.at("out") })).site;
+    expect(files).toContain("shared/example-kit/palette.ts");
+    expect(files?.filter((file) => !file.startsWith("shared/"))).toEqual([
+      "a-picture-that-zooms.ts",
+      "package-lock.json",
+      "package.json",
+      "pictures-in-a-scene.ts",
+      "pictures/badge.gif",
+      "pictures/diagram.svg",
+      "pictures/logo.svg",
+      "pictures/photo.jpg",
+      "pictures/photo.png",
+      "pictures/photo.webp",
+      "theme.ts",
+      "thumbnail.ts",
+    ]);
+
     const first = await snapshot();
     // A new line changes nothing in the snapshot.
     await edit(zooms, "", "\n");

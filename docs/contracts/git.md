@@ -9,7 +9,7 @@ aula-cloud keeps the source of each project in one git repository. People and ag
 | `<app>` | The origin of the aula-cloud install. | `https://videos.example.com` |
 | `<address>` | An address of the project ([Addresses](public-urls.md#addresses)). A clone with an old address continues to pull and push. | `finance` |
 | `<draft>` | The name of a git branch that is not `main`. One draft is one branch. | `lucas-video-01-edit-1219` |
-| `<version>` | The number of a published version. The first commit of `main` is version 1, the next is version 2, and so on. Only the first-parent history of `main` is counted. | `7` |
+| `<version>` | The number of a published version. Version 1 is the commit of `main` with `Base: none`, the next is version 2, and so on. Only the first-parent history of `main` is counted. | `7` |
 | `<unix seconds>` | A time, in seconds since 1970-01-01 UTC. | `1766233200` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
 | `<email>` | The email of the person who signed in to aula-cloud. | `ana@example.com` |
@@ -30,7 +30,7 @@ Only the following refs are allowed. Before the first publish, `main` can be abs
 | Ref | What it points to | What moves it |
 | --- | --- | --- |
 | `refs/heads/main` | The newest published version. | Only a publish. A push to `main` is refused. |
-| `refs/heads/<draft>` | The newest commit of a draft. | A push of the draft. |
+| `refs/heads/<draft>` | The newest commit of a draft. | A push of the draft, or [the merge of a new version](#a-new-version-in-the-open-drafts). |
 | `refs/archive/<draft>/published-<version>` | The head of the draft when it was published as version `<version>`. | A publish makes it. It never moves. |
 | `refs/archive/<draft>/closed-<unix seconds>` | The head of the draft when it was closed at `<unix seconds>`. A second close in the same second has the next free second. | A close makes it. It never moves. |
 
@@ -50,7 +50,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | No delete | The push gives the draft a new commit. | The push deletes the draft. | `a draft is never deleted: close it in the app` |
 | Not published | The draft has no ref `refs/archive/<draft>/published-<version>`. | The draft is published. | `the draft <draft> is published as version <version>, so it takes no more commits. Put your new commits in a new draft: …` and the [commands](#a-push-to-a-published-draft) |
 | Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |
-| Its own commit ([ADR 56](../adr/56-a-commit-has-one-draft-or-one-version.md)) | The new commit is not in a version, and it was never the newest commit of a push to another draft. | The new commit is or was the newest commit of another draft, or is the commit of a version. | `This commit is already in the draft "<name>" (<draft>).` or `This commit is already published as version <version>.`, then `Make a commit first, then push the new draft.` |
+| Its own commit ([ADR 56](../adr/56-a-commit-has-one-draft-or-one-version.md)) | The new commit is not the commit of a version, and it was never the newest commit of a push to another draft. | The new commit is or was the newest commit of another draft, or is the commit of a version. | `This commit is already in the draft "<name>" (<draft>).` or `This commit is already published as version <version>.`, then `Make a commit first, then push the new draft.` |
 | Free name | No draft is a folder of the name, and the name is not a folder of a draft. | For example, the push is of `maria/two-columns`, and the draft `maria` exists. | `git cannot have the draft <draft> and the draft <other>: push to a new name, for example <name>` |
 | Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
 | File size | Each file in each new commit has the megabytes of [`limits.maxFileMegabytes`](../cloud/install.md#the-settings) (1,000,000 bytes each) or less. | A new commit has a larger file, also when a later commit of the push deletes it. | `` `media/intro.mp4` has more than 50 MB (maxFileMegabytes): make it smaller, and take it out of each commit of this push. `` |
@@ -98,19 +98,19 @@ git push origin ana/bonds-2
 | --- | --- |
 | `ana/bonds-2` | The first free name: `<draft>-2`, then `<draft>-3`, and so on. A name with a special character of the shell has quotes. |
 | `9c41d08` | The commit that the push sent. |
-| `3f2a91c` | The head of the draft that was published. `main` has its commits as one commit, so the rebase takes only the commits after it. |
+| `3f2a91c` | The head of the draft that was published. `main` has it and the commits before it, so the rebase takes only the commits after it. |
 
-The message has no `git fetch` and no `git rebase` when the new commits have a merge, or when the push does not have the published head. The new draft then has the commits as they are.
+The message has no `git fetch` and no `git rebase` when the new commits have a merge, when the push does not have the published head, or when it has the commit of the version. The new draft then has the commits as they are.
 
 ## A publish
 
-A publish takes the reviewed draft head (`commit`), which must still be the head of the draft. A draft that does not have the newest version is refused, and its page says so before: merge `main` into the draft, push and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
+A publish takes the reviewed draft head (`commit`), which must still be the head of the draft. The draft must [have the newest version](../adr/31-cloud-git-owns-the-work.md#what-git-keeps). If it does not, the publish is refused, and the page of the draft says so before: merge `main` into the draft, push, and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
 
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 
 | Part of the commit | Value |
 | --- | --- |
-| Parent | The first publish has no parent. Each later publish has one parent, the previous head of `main`. |
+| Parents | The previous head of `main`, when there is one, then the reviewed draft commit. Version 1 has only the draft commit. |
 | Tree | The tree of the reviewed draft commit. |
 | Author | The person who published. |
 | Committer | aula-cloud. |
@@ -151,8 +151,20 @@ Use full commit IDs for `Source`, `Base` (after version 1) and `Squashed`. Each 
 
 The title must be nonempty. The title, the values and the subjects have no leading or trailing ASCII whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
 
+### A new version in the open drafts
+
+aula-cloud can add a new version to an open draft by itself. [ADR 81](../adr/81-a-merge-keeps-each-video-as-it-was.md) says when. The draft then has one new commit:
+
+| Part of the commit | Value |
+| --- | --- |
+| Parents | The head of the draft, then the commit of the version on `main`. |
+| Author and committer | The committer of the head of the draft. |
+| Message | `Version <version> added` |
+
+A push that does not have this commit is refused by the check "Forward only". Run `git pull --no-rebase`, and push again.
+
 ### The version, as data
 
-Each commit of `main` gives one version. The first commit is version 1, and the number goes up by one for each next commit of the first-parent history. The newest version is first.
+Each commit of the first-parent history of `main` gives one version, until the commit with `Base: none`: that is version 1. The number goes up by one for each next commit. The newest version is first.
 
 The type is [`Version`](../../crates/aula-git-server/src/read.rs). The [writer](../../crates/aula-git-server/src/publish.rs) and the [reader](../../crates/aula-git-server/src/read.rs) obey the rules of the message. A reader that finds another message in the history of `main` gives an error.

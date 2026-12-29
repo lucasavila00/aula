@@ -2002,7 +2002,7 @@ async fn the_actions_of_a_project() {
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(link)));
     assert_eq!(
         page["props"]["refused"],
-        "Close refused: your agent changed the draft: load its page again"
+        "Close refused: the draft has a new revision: load its page again"
     );
     let short = draft(json!({ "commit": &second[..7] }));
     assert_eq!(install.act("draft/close", short).await.0, StatusCode::BAD_REQUEST);

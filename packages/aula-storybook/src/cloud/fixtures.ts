@@ -705,7 +705,6 @@ export const branchEmptyWriter: BranchProps = {
   threads: [],
   takesComment: true,
   issues: [],
-  missingVersion: null,
   waits: null,
   notPublishable: null,
   newLinks: [],
@@ -730,7 +729,6 @@ const branchTypicalWriter: BranchProps = {
   threads: [],
   takesComment: true,
   issues: [],
-  missingVersion: null,
   waits: null,
   notPublishable: null,
   newLinks: [],
@@ -761,7 +759,6 @@ export const branchLongNames: BranchProps = {
   threads: [],
   takesComment: true,
   issues: [],
-  missingVersion: null,
   waits: null,
   notPublishable: null,
   newLinks: [],
@@ -771,7 +768,6 @@ const NOT_IN_DRAFT =
   "version 4 is not in this draft: ask your agent to update the draft, then review its changes again";
 export const branchPublishRefused: BranchProps = {
   ...branchTypicalWriter,
-  missingVersion: 4,
   waits: null,
   notPublishable: NOT_IN_DRAFT,
   refused: `Publish refused: ${NOT_IN_DRAFT}`,
@@ -964,7 +960,6 @@ export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scr
 export const branchOutOfDate: BranchProps = {
   ...branchChanges,
   ...page(inDrafts("demo-videos"), { codeMode: false }),
-  missingVersion: 4,
   waits: null,
   notPublishable: NOT_IN_DRAFT,
 };
@@ -972,6 +967,7 @@ export const branchOutOfDate: BranchProps = {
 export const branchOutOfDateBuilding: BranchProps = {
   ...branchOutOfDate,
   newest: { ...branchOutOfDate.newest, check: { state: "running", detail: null } },
+  notPublishable: "the videos of the draft are not ready yet: publish the draft when they are",
   changes: null,
 };
 /** Publish changes the link of a video. */
@@ -1678,7 +1674,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   threads: [],
   takesComment: true,
   issues: [],
-  missingVersion: null,
   waits: null,
   notPublishable: null,
   newLinks: [],

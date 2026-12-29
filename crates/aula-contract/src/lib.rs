@@ -558,6 +558,11 @@ pub struct SiteVideo {
     pub text: String,
     /// The name of what plays it, in [`PLAYS`].
     pub play: String,
+    /// The files of the project that it reaches through its imports, from the folder of `aula.json`, in the order of the
+    /// paths. Each video has `package.json` and `package-lock.json`. Absent: the aula that built it does not write them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub files: Option<Vec<String>>,
 }
 
 /// A chapter of a video of a site.

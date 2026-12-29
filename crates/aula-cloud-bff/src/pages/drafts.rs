@@ -161,7 +161,6 @@ pub struct DraftNow {
     pub changes: Option<Changes>,
     pub issues: Vec<DraftIssue>,
     pub threads: Vec<Thread>,
-    pub missing_version: Option<i64>,
     pub not_publishable: Option<NotPublishable>,
     /// Why the server does not start the build of the newest revision now.
     pub waits: Option<Waits>,
@@ -231,7 +230,6 @@ impl Server {
             changes,
             issues,
             threads,
-            missing_version,
             not_publishable,
             versions,
             base,
@@ -329,7 +327,6 @@ pub async fn draft_page(
         issues: now.issues,
         threads: now.threads,
         takes_comment,
-        missing_version: now.missing_version,
         not_publishable: now.not_publishable.map(|why| why.to_string()),
         refused,
         name: draft.name,
@@ -572,8 +569,13 @@ pub async fn commit(
         (None, None) => None,
     };
     let changes = server.changes(&project, &base, site, link, |_| None).await?;
-    let code_changes =
-        view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
+    // The first parent of version 1 is a commit of its draft.
+    let parent = match (version, &base) {
+        (None, _) => commit.parents.first().cloned(),
+        (Some(_), Base::Version { commit, .. }) => CommitId::parse(commit),
+        (Some(_), _) => None,
+    };
+    let code_changes = view.code_changes(&request, &project, parent.clone(), &id).await?;
     let video = passed.as_ref().and_then(|passed| link(&passed.site.videos[0].id));
     let row = row_of(&commit, &versions, Server::check(&builds));
     Ok(CommitProps {
@@ -584,7 +586,7 @@ pub async fn commit(
         branch,
         commit: CommitDetail {
             commit: row,
-            parent: commit.parents.first().map(ToString::to_string),
+            parent: parent.as_ref().map(ToString::to_string),
             video,
             build,
         },
