@@ -1227,10 +1227,14 @@ data! {
         pub runs: Vec<RunRow>,
         /// Whether a person can retry it.
         pub retryable: bool,
-        /// How many sentences the speech server spoke for its runs. Another build, or a narration URL, paid for the others.
-        pub new_sentences: i64,
-        /// The number of the characters of these sentences.
-        pub new_characters: i64,
+        /// The new speech of its runs. Null: there is none, and it cost nothing.
+        pub new_speech: Option<NewSpeech>,
+    }
+    /// What the speech servers spoke for the runs of a build. Another build, or a narration URL, paid for the other sentences.
+    pub struct NewSpeech {
+        pub sentences: i64,
+        /// Its cost for a person, `$0.05`, with that of the sentences that failed.
+        pub cost: String,
     }
     /// A commit of a draft: its id and the first line of its message.
     #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -1960,10 +1964,6 @@ data! {
         pub expired: Option<DoneBy>,
         /// Whether it works now.
         pub works: bool,
-        /// The number of the new sentences that it spoke.
-        pub sentences: i64,
-        /// The number of the characters of these sentences.
-        pub characters: i64,
         /// The time of its last use: ISO 8601. Null: nobody used it.
         pub used_at: Option<String>,
     }

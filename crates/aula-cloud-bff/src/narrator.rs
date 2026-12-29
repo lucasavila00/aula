@@ -4,34 +4,46 @@
 use aula_cloud_contract::{NARRATION_SPEECH, NarrationPath};
 use aula_cloud_s2s_contract::{AskSpeech, answered};
 use aula_contract::SpeechRequest;
+use aula_site::catalog::language_of;
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 
 use crate::answer::{Failure, text};
+use crate::limits::no_speech;
 use crate::pages::WebApp;
 use crate::server::Server;
 use crate::session::id_of;
 use aula_cloud_store::orgs::Org;
+use aula_cloud_store::people::PersonId;
+
+/// A narration URL that works.
+struct Used {
+    id: i64,
+    /// The person who made it: its speech counts for them.
+    made_by: PersonId,
+}
 
 impl Server {
-    /// The id of the narration URL of `org` with `secret`, or the answer when it does not work. It writes the time of the use.
+    /// The narration URL of `org` with `secret`, or the answer when it does not work. It writes the time of the use.
     async fn use_narration_url(
         &self,
         org: Option<&Org>,
         secret: &str,
-    ) -> Result<Result<i64, Response>, Failure> {
+    ) -> Result<Result<Used, Response>, Failure> {
         let hash = id_of(secret);
         let Some(org) = org else { return Ok(Err(unknown())) };
-        let used = sqlx::query_scalar!(
-            "UPDATE narration_urls SET used_at = now()
-             WHERE secret_hash = $1 AND org = $2 AND expired_at IS NULL AND expires_at > now() RETURNING id",
+        let used = sqlx::query_as!(
+            Used,
+            r#"UPDATE narration_urls SET used_at = now()
+               WHERE secret_hash = $1 AND org = $2 AND expired_at IS NULL AND expires_at > now()
+               RETURNING id, made_by AS "made_by: PersonId""#,
             hash,
             org.id.key(),
         );
-        if let Some(id) = used.fetch_optional(&self.store.database).await? {
-            return Ok(Ok(id));
+        if let Some(used) = used.fetch_optional(&self.store.database).await? {
+            return Ok(Ok(used));
         }
         let expired = sqlx::query_scalar!(
             r#"SELECT COALESCE(expired_at, expires_at) AS "expired!" FROM narration_urls
@@ -79,10 +91,11 @@ pub async fn speech(
     request: Request,
     NarrationPath { secret, .. }: NarrationPath,
 ) -> Result<Response, Failure> {
-    let narration_url = match server.use_narration_url(org.as_ref(), &secret).await? {
-        Ok(id) => id,
-        Err(refused) => return Ok(refused),
-    };
+    let Used { id: narration_url, made_by } =
+        match server.use_narration_url(org.as_ref(), &secret).await? {
+            Ok(used) => used,
+            Err(refused) => return Ok(refused),
+        };
     let (parts, body) = request.into_parts();
     let kind = parts.headers.get(header::CONTENT_TYPE).and_then(|kind| kind.to_str().ok());
     let kind = kind.and_then(|kind| kind.split(';').next());
@@ -93,10 +106,16 @@ pub async fn speech(
     let Ok(body) = to_bytes(body, NARRATION_SPEECH.most()).await else {
         return Ok(text(StatusCode::PAYLOAD_TOO_LARGE, "the body is too large for one sentence"));
     };
-    let SpeechRequest { voice, text } = match serde_json::from_slice(&body) {
+    let SpeechRequest { voice, text: sentence } = match serde_json::from_slice(&body) {
         Ok(request) => request,
         Err(error) => return Ok(text(StatusCode::BAD_REQUEST, format_args!("the body: {error}"))),
     };
-    let ask = AskSpeech::Sentence { narration_url, voice, text };
+    if language_of(&voice).is_none()
+        && let Some(why) =
+            no_speech(&server, &made_by, "The person who made this narration URL").await?
+    {
+        return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
+    }
+    let ask = AskSpeech::Sentence { narration_url, voice, text: sentence };
     Ok(answered("audio/wav", server.git.ask_speech(ask).await?).map(Body::from))
 }

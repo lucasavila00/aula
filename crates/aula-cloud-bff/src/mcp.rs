@@ -316,7 +316,7 @@ impl ServerHandler for Tools {
         Ok(ListToolsResult::with_all_items(vec![
             tool::<NoInput>(
                 "voices",
-                "List the voices that this install makes: the id, the name, the description, the languages and the estimated price of one minute of sound in US dollars (dollarsPerMinute) of each. 0 is free. A video names them in theme.narration.narrator and prebuiltVoices.",
+                "List the voices that this install makes: the id, the name, the description, the languages and the estimated price of one minute of sound in US dollars (dollarsPerMinute) of each. 0 is free. A video names them in theme.narration.narrator and prebuiltVoices. dollarsLeft is what the person can still spend on new sentences: the rest of the limits of the last hour, 24 hours and 7 days (hour, day, week). When one is 0, a push, a retry of a build and a paid sentence of a narration URL are refused.",
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<ProjectInput>("project", include_str!("mcp/project.txt")),
@@ -399,7 +399,7 @@ impl ServerHandler for Tools {
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
         let answer = match &*call.name {
-            "voices" => self.voices().await,
+            "voices" => self.voices(person).await,
             "list" => self.list(person).await,
             "project" => match read(input) {
                 Ok(input) => self.project(person, input).await,
@@ -542,8 +542,21 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices of the list of the git + build server that speak the language of the install.
-    async fn voices(&self) -> Answer {
+    /// The voices of the list of the git + build server that speak the language of the install, and what `person` can still
+    /// spend.
+    async fn voices(&self, person: &Person) -> Answer {
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Told<'a> {
+            voices: Vec<Offered<'a>>,
+            dollars_left: DollarsLeft,
+        }
+        #[derive(Serialize)]
+        struct DollarsLeft {
+            hour: Dollars,
+            day: Dollars,
+            week: Dollars,
+        }
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
         struct Offered<'a> {
@@ -572,7 +585,10 @@ impl Tools {
             languages: [language.tag()],
             dollars_per_minute: *dollars_per_minute,
         });
-        Ok(Ok(serde_json::to_string(&offered.collect::<Vec<_>>())?))
+        let [hour, day, week] =
+            limits::speech_use(&self.server, &person.id).await?.map(|of| of.left());
+        let dollars_left = DollarsLeft { hour, day, week };
+        Ok(Ok(serde_json::to_string(&Told { voices: offered.collect(), dollars_left })?))
     }
 
     /// The input of a tool of the narration URLs, with the proof that the person is an admin. The check is first: another

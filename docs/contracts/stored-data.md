@@ -59,7 +59,7 @@ One row for each [organization](../cloud/install.md#the-organizations). A row is
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `name` | `TEXT` | No | The name that people read. |
 
-A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity` and `narration_urls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
+A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity`, `narration_urls` and `speech_calls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
 
 ### `org_addresses`
 
@@ -194,8 +194,6 @@ The site of one commit. A commit has at most one row. A commit of `main` has non
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `subject` | `TEXT` | No | The first line of the message of the commit. |
 | `site` | `TEXT` | Yes | `<site>`. It is null until a run passes. |
-| `new_sentences` | `BIGINT` | No | The number of the sentences that the speech server spoke for its runs. The server adds 1 after it wrote the sound, so a run that did not pass counts too. |
-| `new_characters` | `BIGINT` | No | The number of the characters of these sentences. |
 
 | Index | Columns | Unique |
 | --- | --- | --- |
@@ -446,9 +444,31 @@ One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url)
 | `expires_at` | `TIMESTAMPTZ` | No | The end of its last day: 1, 7 or 30 times 24 hours after `made_at`. |
 | `expired_by` | `TEXT`, foreign key of `people` | Yes | The admin who expired it before that time. It is null when nobody did. |
 | `expired_at` | `TIMESTAMPTZ` | Yes | The time when the admin expired it. It is null when nobody did. |
-| `sentences` | `BIGINT` | No | The number of the new sentences that it spoke: those that no build and no other URL paid for before. |
-| `characters` | `BIGINT` | No | The number of the characters of these sentences. |
 | `used_at` | `TIMESTAMPTZ` | Yes | The time of its last use. It is null when nobody used it. |
+
+### `speech_calls`
+
+One row for each sentence that the git + build server answered, for a build or for a narration URL. [The limits in dollars](../cloud/install.md#the-settings) of a person are sums of these rows. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `BIGINT`, primary key | No | A higher id is a newer answer. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the project of the build, or of the narration URL. |
+| `person` | `TEXT`, foreign key of `people` | No | The person who asked for the run, or who made the narration URL. |
+| `at` | `TIMESTAMPTZ` | No | The time of the answer. |
+| `run` | `BIGINT`, foreign key of `runs` | Yes | The run of the build. It is null for a narration URL. |
+| `voice` | `TEXT` | No | The id of the voice. |
+| `text` | `TEXT` | No | The sentence. |
+| `result` | `TEXT` | No | `new`: the speech server spoke it. `cached`: the install had its sound. `failed`: the answer was an error. |
+| `cost_microdollars` | `BIGINT` | No | What the speech server took, in millionths of a US dollar: 1,000,000 is one dollar. It is `0` when the server gave no cost, and for `cached`. |
+
+- A sentence of a voice of aula has no row: it is free.
+- The answers `202` and `429` have no row: they say to ask again.
+
+| Index | Columns | Unique |
+| --- | --- | --- |
+| `speech_calls_person_at` | `person`, `at`, only for the rows with a cost | No |
+| `speech_calls_run` | `run` | No |
 
 ### `sign_ins`
 

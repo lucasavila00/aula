@@ -3,11 +3,14 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use aula_cloud_contract::{Page, WarningCount};
+use aula_cloud_contract::{NewSpeech, Page, WarningCount};
 use aula_cloud_store::stored::RunReport;
-use aula_contract::Finding;
+use aula_cloud_store::tasks::TaskId;
+use aula_contract::{Dollars, Finding};
 
+use crate::answer::Failure;
 use crate::paging::page;
+use crate::server::Server;
 
 /// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
 pub fn warnings(
@@ -47,6 +50,25 @@ pub fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
 /// Why the run with the report `report` did not pass. A run that did not end has no error.
 pub fn errors(report: Option<&RunReport>) -> &[Finding] {
     report.map_or(&[], |report| &report.errors)
+}
+
+impl Server {
+    /// The new speech of all the runs of the build `task`.
+    pub async fn new_speech(&self, task: TaskId) -> Result<Option<NewSpeech>, Failure> {
+        let of = sqlx::query!(
+            r#"SELECT COUNT(*) FILTER (WHERE result = 'new') AS "sentences!",
+                 COALESCE(SUM(cost_microdollars), 0)::BIGINT AS "cost!"
+               FROM speech_calls JOIN runs ON runs.id = run WHERE task = $1"#,
+            task.key(),
+        )
+        .fetch_one(&self.store.database)
+        .await?;
+        if of.sentences == 0 && of.cost == 0 {
+            return Ok(None);
+        }
+        let cost = Dollars::of_micros(of.cost.try_into()?).for_person();
+        Ok(Some(NewSpeech { sentences: of.sentences, cost }))
+    }
 }
 
 #[cfg(test)]

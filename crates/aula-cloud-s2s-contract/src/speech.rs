@@ -15,7 +15,7 @@ pub enum AskSpeech {
     Voices,
     /// The WAV file of a sentence.
     Sentence {
-        /// The id of the narration URL that asks: a new sentence adds to the numbers of its row.
+        /// The id of the narration URL that asks: the sentence counts for the person who made it.
         narration_url: i64,
         /// The id of the voice.
         voice: String,

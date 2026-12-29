@@ -227,7 +227,15 @@ export async function installImages(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const { buildsPerPersonPerHour, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour, ...ofGitBuild } = limits;
+  const {
+    buildsPerPersonPerHour,
+    gitTokensPerPersonPerHour,
+    mcpToolCallsPerPersonPerHour,
+    speechDollarsPerPersonPerHour,
+    speechDollarsPerPersonPerDay,
+    speechDollarsPerPersonPerWeek,
+    ...ofGitBuild
+  } = limits;
   /** The settings that the two files have. */
   const shared = {
     appUrl: APP,
@@ -246,7 +254,14 @@ export async function installImages(
     agentSetups: ["claude", "claudeTeam"],
     gitBuildUrl: GIT_BUILD,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
-    limits: { buildsPerPersonPerHour, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour },
+    limits: {
+      buildsPerPersonPerHour,
+      gitTokensPerPersonPerHour,
+      mcpToolCallsPerPersonPerHour,
+      speechDollarsPerPersonPerHour,
+      speechDollarsPerPersonPerDay,
+      speechDollarsPerPersonPerWeek,
+    },
   };
   const gitBuildSettings = {
     ...shared,
@@ -707,6 +722,9 @@ interface InstallLimits {
   readonly maxMemoryGigabytes: number;
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
+  readonly speechDollarsPerPersonPerHour: number;
+  readonly speechDollarsPerPersonPerDay: number;
+  readonly speechDollarsPerPersonPerWeek: number;
   readonly speechRequestsAtOnce: number;
   readonly downloadDays: number;
   readonly maxProjectMediaMegabytes: number;
@@ -720,6 +738,9 @@ export const LOW_LIMITS: InstallLimits = {
   maxMemoryGigabytes: 2,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
+  speechDollarsPerPersonPerHour: 1,
+  speechDollarsPerPersonPerDay: 1,
+  speechDollarsPerPersonPerWeek: 1,
   speechRequestsAtOnce: 1,
   downloadDays: 1,
   maxProjectMediaMegabytes: 1,

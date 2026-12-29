@@ -36,8 +36,6 @@ function LastUse({ time }: { readonly time: string | null | undefined }) {
   return time == null ? "Never" : <Time time={time} />;
 }
 
-const number = (count: number): string => count.toLocaleString("en");
-
 /** The list. On a phone, each URL is one column with all its facts. */
 export function NarrationUrlsList({
   capabilities,
@@ -59,8 +57,6 @@ export function NarrationUrlsList({
         <colgroup>
           <col />
           <col className="w-[300px] upto640:hidden" />
-          <col className="w-[132px] upto640:hidden" />
-          <col className="w-[120px] upto640:hidden" />
           <col className="w-[150px] upto640:hidden" />
           <col className="w-[60px]" />
         </colgroup>
@@ -68,8 +64,6 @@ export function NarrationUrlsList({
           <Table.Row>
             <Table.Head>Name</Table.Head>
             <Table.Head className="upto640:hidden">Last day</Table.Head>
-            <Table.Head className="upto640:hidden">New sentences</Table.Head>
-            <Table.Head className="upto640:hidden">Characters</Table.Head>
             <Table.Head className="upto640:hidden">Last use</Table.Head>
             <Table.Head>
               <span className="sr-only">Actions</span>
@@ -89,9 +83,6 @@ export function NarrationUrlsList({
                 <div className="hidden flex-col text-kumo-subtle upto640:flex">
                   <LastDay url={url} />
                   <span>
-                    New sentences: {number(url.sentences)} · Characters: {number(url.characters)}
-                  </span>
-                  <span>
                     Last use: <LastUse time={url.usedAt} />
                   </span>
                 </div>
@@ -101,8 +92,6 @@ export function NarrationUrlsList({
                   <LastDay url={url} />
                 </div>
               </Table.Cell>
-              <Table.Cell className="tabular-nums upto640:hidden">{number(url.sentences)}</Table.Cell>
-              <Table.Cell className="tabular-nums upto640:hidden">{number(url.characters)}</Table.Cell>
               <Table.Cell className="upto640:hidden">
                 <LastUse time={url.usedAt} />
               </Table.Cell>

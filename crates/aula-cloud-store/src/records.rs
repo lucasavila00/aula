@@ -57,10 +57,6 @@ pub struct Build {
     pub error: Option<String>,
     /// The number of the warnings of the check.
     pub warnings: i64,
-    /// The number of the sentences that the speech server spoke for the build, in all its runs.
-    pub new_sentences: i64,
-    /// The number of their characters.
-    pub new_characters: i64,
     /// The email of the person who pushed, retried or published.
     pub person: String,
     /// The column `platform`.
@@ -296,7 +292,7 @@ macro_rules! builds {
                    WHERE versions.project = tasks.project AND versions.source = builds."commit") AS version,
                  state AS "state: aula_cloud_store::records::StateColumn",
                  (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,
-                 CASE state WHEN 'passed' THEN site END AS site, report, error, warnings, new_sentences, new_characters,
+                 CASE state WHEN 'passed' THEN site END AS site, report, error, warnings,
                  (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by

@@ -228,6 +228,9 @@ The two files have some settings in common. Give them the same values, and start
 | `limits.buildsPerPersonPerHour` | The frontend server | The runs of builds that one person starts in one hour, with a push or a retry. Over it, a push and a retry are refused. A run of an MP4 file does not count. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
+| `limits.speechDollarsPerPersonPerHour` | The frontend server | The most US dollars for the speech of one person in one hour, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
+| `limits.speechDollarsPerPersonPerDay` | The frontend server | The same in 24 hours. |
+| `limits.speechDollarsPerPersonPerWeek` | The frontend server | The same in 7 days. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
@@ -242,7 +245,7 @@ The two files have some settings in common. Give them the same values, and start
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "phonon": "http://phonon-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voices of aula. |
 
-Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
+Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction, and a limit in dollars is a number larger than 0. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
 ### The memory of the server
 
@@ -435,6 +438,18 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 
 An agent sees the voices and their prices with the MCP tool `voices`. To add a voice, change only the speech server.
 
+### The limits in dollars
+
+The speech server says what each new sentence costs. aula-cloud adds the costs of each person:
+
+- A build counts for the person who started its run.
+- A [narration URL](../adr/65-two-access-levels.md#a-narration-url) counts for the admin who made it.
+- A sentence that the install has already costs nothing, and the voices of aula are free.
+
+When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, its setting, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.
+
+The MCP tool `voices` says how many dollars the person has left.
+
 ### Move from one speech server to another
 
 An install can use two or more speech servers at the same time. aula-cloud gives one list with all their voices, and asks for each sentence the server of its voice. So you can move the videos to other voices one at a time:
@@ -481,7 +496,7 @@ The server removes the speech, the times, the checks, the drawings, the final so
 
 aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-two-access-levels.md#a-narration-url), and keeps its sound in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again.
 
-The page of a commit says how many new sentences the speech server spoke for its build. The page **Narration URLs** says it for each URL.
+The page of a commit says how many new sentences the speech server spoke for its build, and what they cost.
 
 The videos that have a build that passed play: their files are in the bucket.
 

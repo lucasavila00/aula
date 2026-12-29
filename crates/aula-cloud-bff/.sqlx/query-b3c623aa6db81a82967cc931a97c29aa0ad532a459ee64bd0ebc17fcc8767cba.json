@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT urls.id, name, makers.email AS made_by, made_at, expires_at, expired_at,\n                 (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,\n                 expired_at IS NULL AND expires_at > now() AS \"works!\", sentences, characters, used_at\n               FROM narration_urls urls JOIN people makers ON makers.id = made_by\n               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1) AND has_words($4, name, makers.email)\n               ORDER BY urls.id DESC LIMIT $2",
+  "query": "SELECT urls.id, name, makers.email AS made_by, made_at, expires_at, expired_at,\n                 (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,\n                 expired_at IS NULL AND expires_at > now() AS \"works!\", used_at\n               FROM narration_urls urls JOIN people makers ON makers.id = made_by\n               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1) AND has_words($4, name, makers.email)\n               ORDER BY urls.id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -83,28 +83,6 @@
       },
       {
         "ordinal": 8,
-        "name": "sentences",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "narration_urls",
-            "name": "sentences"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
-        "name": "characters",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "narration_urls",
-            "name": "characters"
-          }
-        }
-      },
-      {
-        "ordinal": 10,
         "name": "used_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -132,10 +110,8 @@
       true,
       null,
       null,
-      false,
-      false,
       true
     ]
   },
-  "hash": "6a6079c2e9f91fa4a349666187dc8169cce530b35d5253ecbbab1a1562d79f1f"
+  "hash": "b3c623aa6db81a82967cc931a97c29aa0ad532a459ee64bd0ebc17fcc8767cba"
 }

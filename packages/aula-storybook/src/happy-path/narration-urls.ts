@@ -12,8 +12,6 @@ const url = (id: number, name: string, by: string, made: string, expiresAt: stri
   expiresAt,
   expired: null,
   works: true,
-  sentences: 0,
-  characters: 0,
   usedAt: null,
 });
 
@@ -27,16 +25,12 @@ export const narrationUrls: NarrationUrlsProps = {
       url(4, "For Diego", CLARA, "22T09:30", "2027-01-21T09:30:00.000Z"),
       {
         ...url(3, "For Ben", ANA, "21T14:05", at("28T14:05")),
-        sentences: 142,
-        characters: 11_820,
         usedAt: at("22T08:12"),
       },
       {
         ...url(2, "For the launch video", CLARA, "18T10:20", at("25T10:20")),
         works: false,
         expired: { person: ANA, time: at("19T16:40") },
-        sentences: 38,
-        characters: 3104,
         usedAt: at("19T11:02"),
       },
       { ...url(1, "A first try", ANA, "17T15:00", at("18T15:00")), works: false },

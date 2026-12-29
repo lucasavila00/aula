@@ -99,7 +99,7 @@ impl Server {
         let rows = sqlx::query!(
             r#"SELECT urls.id, name, makers.email AS made_by, made_at, expires_at, expired_at,
                  (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,
-                 expired_at IS NULL AND expires_at > now() AS "works!", sentences, characters, used_at
+                 expired_at IS NULL AND expires_at > now() AS "works!", used_at
                FROM narration_urls urls JOIN people makers ON makers.id = made_by
                WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1) AND has_words($4, name, makers.email)
                ORDER BY urls.id DESC LIMIT $2"#,
@@ -118,8 +118,6 @@ impl Server {
             expires_at: iso(row.expires_at),
             expired: done_by(row.expired_by, row.expired_at),
             works: row.works,
-            sentences: row.sentences,
-            characters: row.characters,
             used_at: row.used_at.map(iso),
         });
         Ok(Ok(PageAfter {

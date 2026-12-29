@@ -102,6 +102,9 @@ pub fn limits(hourly: u32) -> Limits {
         git_tokens_per_person_per_hour: 1.try_into().unwrap(),
         mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
         builds_per_person_per_hour: hourly.try_into().unwrap(),
+        speech_dollars_per_person_per_hour: 4.0.try_into().unwrap(),
+        speech_dollars_per_person_per_day: 10.0.try_into().unwrap(),
+        speech_dollars_per_person_per_week: 30.0.try_into().unwrap(),
     }
 }
 
@@ -870,7 +873,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     assert_eq!((asked(), count()), (vec![last.clone(), last], 6));
     // The build paid for each sentence one time, also in the run that did not end.
     let all = "A square.The first video.".len() + LAST.len();
-    assert_eq!(install.new_speech().await, [(3, all)]);
+    assert_eq!(install.new_speech().await, [(3, i64::try_from(all).unwrap())]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -879,8 +882,9 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let (_, answer) = install.tool("voices", json!({})).await;
-    let offered: Vec<Value> =
+    let offered: Value =
         serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
+    let offered = offered["voices"].as_array().unwrap();
     let of = |id: &str| offered.iter().filter(|voice| voice["id"] == id).collect::<Vec<_>>();
     let george = json!({
         "id": GEORGE, "name": "George", "description": "aula's own voice.", "languages": ["en"],
@@ -1648,7 +1652,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories().join(bare)).unwrap();
     install
-        .sql("DELETE FROM versions; DELETE FROM tasks; DELETE FROM revisions; DELETE FROM drafts; DELETE FROM activity")
+        .sql("DELETE FROM speech_calls; DELETE FROM versions; DELETE FROM tasks; DELETE FROM revisions; DELETE FROM drafts; DELETE FROM activity")
         .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
@@ -1708,7 +1712,9 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     rounds.abort();
 
     // Nobody had the email of the head at the repair, and now Ana has it.
-    install.sql("DELETE FROM tasks; UPDATE revisions SET pushed_by = NULL").await;
+    install
+        .sql("DELETE FROM speech_calls; DELETE FROM tasks; UPDATE revisions SET pushed_by = NULL")
+        .await;
     git_build.follow_git(None).await.unwrap();
     assert_eq!(row(&install).await, Some(("ana".to_owned(), commit.clone(), 2, 1)));
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
