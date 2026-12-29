@@ -369,7 +369,7 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         symlink(outside.join("aula.json"), folder.join("aula.json")).unwrap();
     });
     let errors = server.build(&commit, "work").await.result.unwrap_err().to_string();
-    assert!(errors.starts_with("aula.json: "), "{errors}");
+    assert!(errors.starts_with("[no-aula-json]: "), "{errors}");
     assert_eq!(files(&outside).len(), 1);
 }
 

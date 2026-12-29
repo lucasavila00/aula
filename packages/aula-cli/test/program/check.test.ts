@@ -206,7 +206,10 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
-      "aula.json": aulaJson({ one: videoIn(".", "no-metaphor.ts", "option.ts", "name.ts", "no-file.ts") }, {}),
+      "aula.json": aulaJson(
+        { one: { linkId: LINK_ID, ...videoIn(".", "no-metaphor.ts", "option.ts", "name.ts", "no-file.ts") } },
+        {},
+      ),
       "theme.ts":
         'import { size } from "a-kit";\nimport { side } from "./local-kit/side.ts";\nexport const used = [size, side];\nexport default {};\n',
       // aula does not read it.
