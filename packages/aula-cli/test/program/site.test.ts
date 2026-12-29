@@ -294,7 +294,7 @@ test(
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
       "aula.json
         1:110 error[id-duplicate]: two parts of the site have the id "one"
-              fix: give each playlist and each video its own id: the id is its URL
+              fix: give each playlist and each video its own id: the commands and the URLs of a site use it
         1:206 error[id-duplicate]: two parts of the site have the id "one"
       exit 1
 

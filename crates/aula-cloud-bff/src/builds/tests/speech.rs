@@ -837,9 +837,9 @@ async fn a_restart_of_the_git_build_server_does_not_stop_the_command() {
     support::write(project.path(), &install.fakes.files);
     let computer = Computer { project: project.path(), cache: tempfile::tempdir().unwrap() };
     let site = out.path().join("site").to_str().unwrap().to_owned();
-    // The last sentence must ask again after one second.
-    let busy = Some(StatusCode::TOO_MANY_REQUESTS);
-    install.fakes.shared.unspoken.send_replace(Some((OTHERS[1], busy)));
+    // The last sentence has no answer until the git + build server stops.
+    let shared = Arc::clone(&install.fakes.shared);
+    shared.unspoken.send_replace(Some((OTHERS[1], None)));
     let database = install.server.store.database.clone();
     let asked = async || {
         let asked = "SELECT COUNT(*) FROM starts WHERE kind = 'sentence'";
@@ -847,15 +847,19 @@ async fn a_restart_of_the_git_build_server_does_not_stop_the_command() {
     };
     let restart = async {
         support::until(support::BUILT, "the two sentences", async || {
-            install.of_urls_now().await == 2 && asked().await >= 3
+            let last = support::asked(OTHERS[1]);
+            install.of_urls_now().await == 2 && shared.requests.lock().unwrap().contains(&last)
         })
         .await;
         install.stop_git_build().await;
-        let before = asked().await;
-        support::until(support::BUILT, "a request with no server", async || asked().await > before)
+        assert_eq!(asked().await, 3);
+        // The server ends the request that it has: the program must ask again after one second. So only one request finds no
+        // server, and the program waits for 5 seconds one time.
+        shared.unspoken.send_replace(Some((OTHERS[1], Some(StatusCode::TOO_MANY_REQUESTS))));
+        support::until(support::BUILT, "a request with no server", async || asked().await == 4)
             .await;
         install.start_git_build().await;
-        install.fakes.shared.unspoken.send_replace(None);
+        shared.unspoken.send_replace(None);
     };
     let args = ["build", &site, "--prebuilt"];
     let ((passed, said), ()) = tokio::join!(computer.runs(&args, &url), restart);

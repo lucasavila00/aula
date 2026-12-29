@@ -118,7 +118,7 @@ pub async fn watch(
 fn takes_of(VideoAt { project, of, .. }: &VideoAt) -> Option<Writing> {
     let takes = takes(project, of.draft()).writing();
     // The tool write_issue takes only the link of the published video, not that of a version.
-    takes.filter(|writing| *writing != Writing::Issue || matches!(of, VideoOf::Published))
+    takes.filter(|writing| *writing != Writing::Issue || matches!(of, VideoOf::Published(_)))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build waits, runs or failed, or that has no build, is one:
@@ -135,24 +135,21 @@ async fn read(
     };
     let VideoAt { project, of, video, .. } = &at;
     let id = &project.id;
-    let of = match of.commit() {
-        Some(commit) => commit.clone(),
-        None => server.latest(id).await?.ok_or("a published video has no version")?.commit,
-    };
-    let builds = server.store.builds_of(id, of.as_str()).await?;
+    let commit = of.commit();
+    let builds = server.store.builds_of(id, commit.as_str()).await?;
     let state = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => {
             let passed =
                 server.passed(Some(build)).await?.ok_or("a build that passed has no site")?;
             let Some(video) = passed.site.video(video) else {
-                return no(format!("is no video: the build of {of} has no video {video}"));
+                return no(format!("is no video: the build of {commit} has no video {video}"));
             };
             let paragraphs = paragraphs_of(&server.said(video).await?);
             State::Ready { passed: Box::new(passed), paragraphs }
         }
         ShownBuild::Active(_) => State::Loading,
         ShownBuild::Ended(_) => State::Error,
-        ShownBuild::None => match server.draft_to_build(project, &of).await? {
+        ShownBuild::None => match server.draft_to_build(project, commit).await? {
             Some(_) => State::Loading,
             None => State::Error,
         },
@@ -202,14 +199,15 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         Some(video) => &video.title,
         None => &video,
     };
-    let Some(commit) = of.commit() else {
+    if matches!(of, VideoOf::Published(_)) {
         let line = format!("{title} ({name}{mark}, published): {link}");
         let title = title.clone();
         return Ok((
             line,
             Card::Main { page: link.clone(), link, title, address, project_name: name },
         ));
-    };
+    }
+    let commit = of.commit();
     let versions = server.store.versions(&project.id).await?;
     let version = version_at(&versions, commit).map(|version| version.number);
     let base = base_of(server, &project, &versions, commit).await?;

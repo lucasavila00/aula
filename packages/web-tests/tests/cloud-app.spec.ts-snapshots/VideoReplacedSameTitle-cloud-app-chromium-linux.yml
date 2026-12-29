@@ -7,7 +7,7 @@
     - list:
       - listitem "The old tour":
         - link "The old tour":
-          - /url: /acme/projects/video-replaced-same-title/changes/the-new-tour/feature/add-docs
+          - /url: /acme/projects/video-replaced-same-title/changes/IQeGwsdMeBkX7vc9w11Mvw/feature/add-docs
         - button "Show The old tour"
         - text: Added 7 chapters · 0:46
         - link "Watch":
@@ -18,7 +18,7 @@
     - list:
       - listitem "The old tour":
         - link "The old tour":
-          - /url: /acme/projects/video-replaced-same-title/changes/the-old-tour/feature/add-docs
+          - /url: /acme/projects/video-replaced-same-title/changes/T1PnoDMBFCNXa43gNNkOxw/feature/add-docs
         - button "Show The old tour"
         - text: Removed 7 chapters · 0:46
         - link "Watch":

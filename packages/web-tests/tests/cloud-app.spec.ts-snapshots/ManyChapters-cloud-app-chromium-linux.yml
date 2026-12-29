@@ -7,7 +7,7 @@
     - list:
       - listitem "A tour of a bank":
         - link "A tour of a bank":
-          - /url: /acme/projects/many-chapters/changes/a-tour-of-a-bank/feature/add-docs
+          - /url: /acme/projects/many-chapters/changes/sHaB5HmDS-GXbPCo1XOAdg/feature/add-docs
         - button "Show A tour of a bank"
         - text: Changed 12 chapters changed, 1 added, 1 removed
         - link "Watch":

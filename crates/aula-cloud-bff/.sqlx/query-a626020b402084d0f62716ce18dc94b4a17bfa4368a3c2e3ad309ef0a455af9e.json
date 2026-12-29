@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO issues\n                 (id, project, link_id, chapter, number, paragraph, \"commit\", text, created_by, platform, created_at)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a626020b402084d0f62716ce18dc94b4a17bfa4368a3c2e3ad309ef0a455af9e"
+}

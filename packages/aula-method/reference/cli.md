@@ -64,7 +64,7 @@ A playlist:
 
 | Field | Required | Value |
 | --- | --- | --- |
-| `id` | Yes | Its URL, and its name in the commands. |
+| `id` | Yes | Its name in the commands and in the files of one build. It is a local reference for the work on the video, and it can change. The [`linkId`](#the-link-of-a-video) is the stable one. |
 | `title` | Yes | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme. |
 | `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
@@ -95,10 +95,10 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 ### The link of a video
 
-`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`.
+`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`. It is the only stable reference to a video: aula-cloud never finds a video again by its `id`.
 
 - Never write one by hand. With `cloud` in `aula.json` and no `linkId`, the fix of `aula check` has a new one: copy it.
-- Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
+- Never change it: aula-cloud then removes one video and adds another one. The old link opens nothing, and the issues do not go to the new video. The `linkId` stays the same with a new `id`, title or folder, and the link and the issues stay too.
 - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 
 ## Isolation
@@ -134,10 +134,11 @@ It is for a project that you do not trust. The code gets this:
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
 - The packages of the project must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
-- `build` writes the site outside the project, and the site must be in the current folder. Run the command in the folder that has the two:
+- `build` and `speak` write their files outside the project, and these files must be in the current folder: `../speech` is an error. Run the command in the folder that has the two:
 
 ```sh
 npx aula build site --project videos --isolation sandbox
+npx aula speak speech --project videos --video banks --isolation sandbox
 ```
 
 V8, the JavaScript engine, keeps the code inside. A defect of V8 can let it out.
@@ -250,6 +251,8 @@ npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no 
 
 - With no `<chapter>`, it speaks the whole video: the title card too.
 - It speaks at once. An open move or a finding of a picture does not stop it.
+- An error of the text of a chapter stops only that chapter. The command speaks the others, then prints the error, and the exit code is 1.
+- When the speech server refuses a sentence, the command writes the files and the page of the sentences that are spoken. Then it prints the error, and the exit code is 1.
 - A sentence is always whole. When a sentence starts on one line and ends on another, each of the two lines gives its file.
 - The voice is the narrator of the video. For `--text`, it is `aula/george`. `--narrator <voice>` gives another voice. Give the option more than one time to hear the same sentences in more than one voice.
 - `--text` takes one language: its voices must all speak it. The text gets no reading of a lexicon of a project.
@@ -527,7 +530,7 @@ error: the aula daemon ended while it ran this command
 
 ### The types
 
-`check`, `timeline`, `preview`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1.
+`check`, `timeline`, `preview`, `speak`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1.
 
 - aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check --video <id> <chapter>`. `aula check` with no chapter and no `--video` finds them all.
 - It does not check a package in `node_modules` or a JavaScript file.

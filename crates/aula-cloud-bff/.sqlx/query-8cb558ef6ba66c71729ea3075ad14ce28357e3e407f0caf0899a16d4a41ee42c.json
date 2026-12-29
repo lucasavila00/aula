@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, video, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at FROM issues WHERE id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)\n               AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = $3)\n             ORDER BY created_at, id",
+  "query": "SELECT id, link_id, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at FROM issues WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL\n             ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -16,12 +16,12 @@
       },
       {
         "ordinal": 1,
-        "name": "video",
+        "name": "link_id",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "issues",
-            "name": "video"
+            "name": "link_id"
           }
         }
       },
@@ -100,8 +100,6 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
         "Text"
       ]
     },
@@ -117,5 +115,5 @@
       false
     ]
   },
-  "hash": "1103a89e9169ebe92cdef153ce6713464f2d9110bf16013f8152c03f816ab31c"
+  "hash": "8cb558ef6ba66c71729ea3075ad14ce28357e3e407f0caf0899a16d4a41ee42c"
 }

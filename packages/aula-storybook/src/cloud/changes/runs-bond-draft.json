@@ -67,9 +67,10 @@
             "state": "changed"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bond-prices/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/uJMx8RwrGIpPKmB-00QOQQ/diego-old-bond-1221",
         "id": "bond-prices",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/diego-old-bond-1221",
+        "linkId": "uJMx8RwrGIpPKmB-00QOQQ",
         "parts": [],
         "seconds": 138.3,
         "state": "changed",
@@ -143,9 +144,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/9NUd3wsU4aNH2xPO1g5cjg/diego-old-bond-1221",
         "id": "bank-funding-and-solvency",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/diego-old-bond-1221",
+        "linkId": "9NUd3wsU4aNH2xPO1g5cjg",
         "parts": [],
         "seconds": 468.6,
         "state": "same",
@@ -193,9 +195,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bank-reserves/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/C1iJIhyO24Q10Ch8S35Dow/diego-old-bond-1221",
         "id": "bank-reserves",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/diego-old-bond-1221",
+        "linkId": "C1iJIhyO24Q10Ch8S35Dow",
         "parts": [],
         "seconds": 162.1,
         "state": "same",
@@ -230,9 +233,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/compound-interest/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/znKKVRq1GCPmoEszosTH1w/diego-old-bond-1221",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/diego-old-bond-1221",
+        "linkId": "znKKVRq1GCPmoEszosTH1w",
         "parts": [],
         "seconds": 130.3,
         "state": "same",
@@ -293,9 +297,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/card-payment/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/7Jlgq47C4G_oRHIb10tG6w/diego-old-bond-1221",
         "id": "card-payment",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/diego-old-bond-1221",
+        "linkId": "7Jlgq47C4G_oRHIb10tG6w",
         "parts": [],
         "seconds": 235.9,
         "state": "same",
@@ -343,9 +348,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/mortgage/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/62evV8EkBSiE42iEzTd01Q/diego-old-bond-1221",
         "id": "mortgage",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/diego-old-bond-1221",
+        "linkId": "62evV8EkBSiE42iEzTd01Q",
         "parts": [],
         "seconds": 165.4,
         "state": "same",
@@ -406,9 +412,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/central-bank/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/OdlFbYtnUs_XrsjHlihzuQ/diego-old-bond-1221",
         "id": "central-bank",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/diego-old-bond-1221",
+        "linkId": "OdlFbYtnUs_XrsjHlihzuQ",
         "parts": [],
         "seconds": 251.9,
         "state": "same",
@@ -430,9 +437,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/ShlQBkF88JmBxyV8pGJBpw/diego-old-bond-1221",
         "id": "equity-in-one-line",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/diego-old-bond-1221",
+        "linkId": "ShlQBkF88JmBxyV8pGJBpw",
         "parts": [],
         "seconds": 46.2,
         "state": "same",
@@ -480,9 +488,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/dM1ybmx1SFQlv_b2HWYzWA/diego-old-bond-1221",
         "id": "cash-is-not-profit",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/diego-old-bond-1221",
+        "linkId": "dM1ybmx1SFQlv_b2HWYzWA",
         "parts": [],
         "seconds": 165.6,
         "state": "same",
@@ -530,9 +539,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/three-statements/diego-old-bond-1221",
+        "href": "/acme/projects/explainer-videos/changes/bJOFGlUMzPGhiduOr0M40w/diego-old-bond-1221",
         "id": "three-statements",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/diego-old-bond-1221",
+        "linkId": "bJOFGlUMzPGhiduOr0M40w",
         "parts": [],
         "seconds": 162.9,
         "state": "same",

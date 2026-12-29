@@ -7,7 +7,7 @@
     - list:
       - listitem "Simple interest":
         - link "Simple interest":
-          - /url: /acme/projects/video-link/changes/simple-interest/feature/add-docs
+          - /url: /acme/projects/video-link/changes/evoKXS6Y3vghkpg-KHSpAw/feature/add-docs
         - button "Show Simple interest"
         - text: Added 3 chapters · 0:21
         - link "Watch":
@@ -17,7 +17,8 @@
     - text: "1"
     - list:
       - listitem "Simple interest":
-        - text: Simple interest
+        - link "Simple interest":
+          - /url: /acme/projects/video-link/changes/C5uzLzKyOzsuweuFQGxTDQ/feature/add-docs
         - button "Show Simple interest"
         - text: Removed 3 chapters · 0:21
         - link "Watch":

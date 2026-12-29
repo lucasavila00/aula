@@ -182,8 +182,6 @@ pub struct OnVideo {
     pub project: String,
     /// The name of the project.
     pub project_name: String,
-    /// The id of the video.
-    pub video: String,
     /// The title of the video.
     pub video_title: String,
     /// The id of the issue.

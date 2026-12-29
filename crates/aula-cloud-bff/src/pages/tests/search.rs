@@ -164,7 +164,7 @@ async fn the_downloads_by_what_a_row_shows() {
     let install = &finance.install;
     install.agent().await;
     let film = install.asks_for(json!({ "height": 720 })).await;
-    install.asks_for(json!({ "video": "loans" })).await;
+    install.asks_for(json!({ "link": install.link_of("loans").await })).await;
     install.all_pass().await;
     let page = "/acme/projects/finance/downloads";
     let files = List { install, page, prop: "downloads", field: "id" };
@@ -234,10 +234,10 @@ async fn the_issues_by_what_a_row_shows() {
                SELECT 'gone', project, 'swaps', chapter, number, 'Já não está.', "commit", 'Say it again.', 'bruno', 'mcp',
                  now() - interval '1 day' FROM issues;
                INSERT INTO issues
-               SELECT 'person', project, 'bonds', chapter, number, 'A bank lends.', "commit", 'Slower.', created_by, 'web',
+               SELECT 'person', project, link_id, chapter, number, 'A bank lends.', "commit", 'Slower.', created_by, 'web',
                  now(), 'bruno', 'The next one says it.', NULL, now() FROM issues WHERE text = 'Too fast.';
                INSERT INTO issues
-               SELECT 'draft', project, 'bonds', chapter, number, paragraph, "commit", 'Show the rate.', created_by, 'web',
+               SELECT 'draft', project, link_id, chapter, number, paragraph, "commit", 'Show the rate.', created_by, 'web',
                  now(), NULL, NULL, "commit", now() - interval '1 hour' FROM issues WHERE text = 'Too fast.';
                UPDATE drafts SET name = 'Clear words' WHERE branch = 'ana/more-bonds';
                UPDATE drafts SET name = 'First film' WHERE branch = 'ana/bonds'"#,
@@ -251,7 +251,7 @@ async fn the_issues_by_what_a_row_shows() {
         // The name of the draft that closes it.
         ("words%20clear", "Too fast."),
         ("ja%20nao%20BRUNO", "Say it again."),
-        // The published version does not have the video: the row shows its id.
+        // No build has the video: the row shows its link id.
         ("swaps", "Say it again."),
     ] {
         assert_eq!(issues.finds(search).await, [found], "{search}");
@@ -303,7 +303,7 @@ async fn the_issues_by_what_a_row_shows() {
     install
         .sql(
             r#"INSERT INTO issues
-               SELECT 'more-' || i, project, video, chapter, number, paragraph, "commit",
+               SELECT 'more-' || i, project, link_id, chapter, number, paragraph, "commit",
                  CASE WHEN i % 10 = 0 THEN 'Odd ' ELSE 'Even ' END || i, created_by, platform, now() + i * interval '1 second'
                FROM issues, generate_series(1, 70) AS i WHERE text = 'Too fast.'"#,
         )

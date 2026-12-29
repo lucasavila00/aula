@@ -5,7 +5,9 @@ use std::time::Duration;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
 use aula_cloud_store::database::open;
 use aula_cloud_store::settings::Secrets;
+use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Refused, Store};
+use serde_json::json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
 use tokio::time::sleep;
 use url::Url;
@@ -62,12 +64,7 @@ const OLD_ROWS: &str = "
 async fn a_database_of_the_first_file_keeps_its_rows() {
     let databases = Databases::new().await;
     let (url, password) = (databases.url("055"), password());
-    let mut old = postgres();
-    let make = AssertSqlSafe(format!(r#"CREATE DATABASE "{}""#, &url.path()[1..]));
-    let mut server = PgConnection::connect(old.as_str()).await.unwrap();
-    sqlx::raw_sql(make).execute(&mut server).await.unwrap();
-    old.set_path(url.path());
-    let mut old = PgConnection::connect(old.as_str()).await.unwrap();
+    let mut old = empty_database(&url).await;
     sqlx::migrate!().run_to(1, &mut old).await.unwrap();
     sqlx::raw_sql(OLD_ROWS).execute(&mut old).await.unwrap();
     let rows = "SELECT concat_ws(' ', (SELECT count(*) FROM people), (SELECT count(*) FROM projects),
@@ -92,6 +89,79 @@ async fn a_database_of_the_first_file_keeps_its_rows() {
             "published 1 b1 ana 01 Add bonds"
         ]
     );
+}
+
+/// Issues with the id of their video, on the commit of `main` of version 1, or on a commit with another build.
+const OLD_ISSUES: &str = "
+    INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
+    INSERT INTO orgs (id, name) VALUES ('acme', 'Acme');
+    INSERT INTO projects (id, org, name) VALUES ('p', 'acme', 'Finance');
+    INSERT INTO drafts (project, branch, name) VALUES ('p', 'published', 'Bonds');
+    INSERT INTO versions (project, number, commit, draft, source, title, published_by, published_at, summary)
+      VALUES ('p', 1, 'm1', 'published', 'b1', 'Bonds', 'ana', '2026-12-02', 'The first version.');
+    INSERT INTO tasks (project, kind, key) VALUES ('p', 'build', 'p@b1'), ('p', 'build', 'p@lost'), ('p', 'build', 'p@old');
+    INSERT INTO builds (task, branch, commit, subject, site) VALUES
+      (1, 'published', 'b1', 'Add bonds', '{site}'), (2, 'published', 'lost', 'Add bonds', 'lost'),
+      (3, 'published', 'old', 'Add bonds', '{old}');
+    INSERT INTO issues (id, project, video, chapter, number, paragraph, commit, text, created_by, platform, created_at)
+      SELECT id, 'p', video, 'one', 1, 'Hello.', commit, 'Slower.', 'ana', 'web', '2026-12-03'
+      FROM (VALUES ('1 main', 'bonds', 'm1'), ('2 draft', 'loans', 'b1'), ('3 no build', 'bonds', 'none'),
+        ('4 no file', 'bonds', 'lost'), ('5 other file', 'bonds', 'old'), ('6 no video', 'swaps', 'm1'))
+        AS new (id, video, commit);
+";
+
+/// Two servers start at the same time after the update, and then one starts again.
+#[tokio::test]
+async fn the_first_start_gives_each_old_issue_the_link_id_of_its_video() {
+    let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
+    let (url, place, secrets) = (databases.url("055"), place(&bucket.0), secrets());
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(8, &mut old).await.unwrap();
+    let files = Bucket::open(&place, &key()).await.unwrap();
+    let video = |id: &str, link_id: &str| {
+        json!({
+            "id": id, "linkId": link_id, "title": id, "seconds": 1, "narrator": "nova", "voices": [],
+            "picture": "p", "chapters": [], "text": "t", "play": "p",
+        })
+    };
+    let site = json!({ "project": "p", "aula": "1.9.0", "playlists": [],
+        "videos": [video("bonds", "link of bonds"), video("loans", "link of loans")] });
+    let site = files.keep(SITES, site.to_string().into()).await.unwrap();
+    let other = files.keep(SITES, "{}".into()).await.unwrap();
+    let rows = OLD_ISSUES.replace("{site}", &site).replace("{old}", &other);
+    sqlx::raw_sql(AssertSqlSafe(rows)).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let open = || Store::open(&url, &place, &secrets);
+    let (one, two) = tokio::join!(open(), open());
+    one.and(two).unwrap();
+    let database = open().await.unwrap().database;
+    let issues = "SELECT concat_ws(': ', id, link_id) FROM issues ORDER BY id";
+    let issues: Vec<String> = sqlx::query_scalar(issues).fetch_all(&database).await.unwrap();
+    assert_eq!(
+        issues,
+        [
+            "1 main: link of bonds",
+            "2 draft: link of loans",
+            // The video is gone: no video has the id as its link id.
+            "3 no build: bonds",
+            "4 no file: bonds",
+            "5 other file: bonds",
+            "6 no video: swaps",
+        ]
+    );
+    let left = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM issues_with_id");
+    assert_eq!(left.fetch_one(&database).await.unwrap(), 0);
+}
+
+/// Makes the database `url` with no table.
+async fn empty_database(url: &Url) -> PgConnection {
+    let mut old = postgres();
+    let make = AssertSqlSafe(format!(r#"CREATE DATABASE "{}""#, &url.path()[1..]));
+    let mut server = PgConnection::connect(old.as_str()).await.unwrap();
+    sqlx::raw_sql(make).execute(&mut server).await.unwrap();
+    old.set_path(url.path());
+    PgConnection::connect(old.as_str()).await.unwrap()
 }
 
 #[tokio::test]

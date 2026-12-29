@@ -7,7 +7,7 @@
     - list:
       - listitem "Simple interest":
         - link "Simple interest":
-          - /url: /acme/projects/video-id/changes/easy-interest/feature/add-docs
+          - /url: /acme/projects/video-id/changes/ivVqn5gu6b26nM2r0Irb-Q/feature/add-docs
         - button "Hide Simple interest" [expanded]
         - text: Changed Id
         - link "Watch":

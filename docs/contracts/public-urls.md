@@ -30,11 +30,11 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<org>`        | The URL of an organization: `<app>/<org address>`.                                                               | `https://videos.example.com/acme`             |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
-| `<video>`        | The id of a video (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                                       | `first-week`                                  |
+| `<video>`        | The id of a video in one build (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)). It is always in a URL with a revision, a version or a site. | `first-week`                                  |
 | `<revision>`     | The number of a [revision](stored-data.md#revisions) of a draft: 1 is the first.                          | `2`                                           |
 | `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
-| `<link id>`      | The `linkId` of a published video, from `aula.json` ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
+| `<link id>`      | The `linkId` of a video, from `aula.json` ([ADR 82](../adr/82-only-the-link-id-is-a-stable-reference.md)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>`        | A signed token that the MCP tool `watch` makes for one site. It works while the MCP client is signed in.   |                                               |
@@ -66,10 +66,10 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/issues` | The issues of the videos: the open ones, or the closed ones. |
-| `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
+| `P/changes/<link id>/<branch>`                                            | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |
-| `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
+| `P/history`, `P/history/<version>`, `P/history/<version>/changes/<link id>` | Published versions, one version and its changes to a video                |
 | `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |
 | `P/downloads`                                                             | The MP4 files that people asked for. |
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
@@ -154,7 +154,7 @@ A published video has one link, `<org>/v/<link id>`. It is the same for each vis
 | Another `id`, title or folder of the video | The link stays the same. |
 | Another `linkId` | The new link opens the video. The old link opens nothing. |
 | The published version does not have the video | The link opens nothing. |
-| One project | The first project of an organization with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project of the organization with one of them fails. Two organizations can each have a video with the same `linkId`: the two links are different. |
+| One project | The first project of an organization with a build that passed owns the `linkId`s of its videos, also when nobody publishes it. The build of another project of the organization with one of them fails. A publish of the project deletes each `linkId` that is not in the new version and not in the newest build that passed of an open draft: the next project with a build that passed then owns it. Two organizations can each have a video with the same `linkId`: the two links are different. |
 
 The link of a video of a [revision](stored-data.md#revisions) or of a version is a [page of the app](#app-pages). It always opens the same videos, also after a new revision or a new version.
 

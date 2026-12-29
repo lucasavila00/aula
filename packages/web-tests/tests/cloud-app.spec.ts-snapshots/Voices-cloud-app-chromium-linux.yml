@@ -7,7 +7,7 @@
     - list:
       - listitem "Simple interest":
         - link "Simple interest":
-          - /url: /acme/projects/voices/changes/simple-interest/feature/add-docs
+          - /url: /acme/projects/voices/changes/OYuYI--85Tss4N0-hT8xHw/feature/add-docs
         - button "Hide Simple interest" [expanded]
         - text: Changed Voices
         - link "Watch":

@@ -49,9 +49,9 @@ pub fn draft_href(project: &Project, branch: &str) -> String {
     aula_cloud_contract::DRAFT.href(&path, &DraftQuery::default())
 }
 
-fn video_href(project: &Project, branch: &str, video: &str) -> String {
+fn video_href(project: &Project, branch: &str, link_id: &str) -> String {
     let (ProjectPath { org, address }, branch) = (path_of(project), branch.to_owned());
-    let path = BranchVideoPath { org, address, video: video.to_owned(), branch };
+    let path = BranchVideoPath { org, address, link_id: link_id.to_owned(), branch };
     aula_cloud_contract::DRAFT_VIDEO_CHANGES.href(&path, &())
 }
 
@@ -200,7 +200,7 @@ impl Server {
         let published = self.published(id).await?.map(|published| published.site);
         let base = base_of(self, project, &versions, &newest.commit).await?;
         let before = self.before(project, &base, published).await?;
-        let href = |video: &str| Some(video_href(project, branch, video));
+        let href = |link_id: &str| Some(video_href(project, branch, link_id));
         let link = |video: &str| Some(self.revision_link(project, branch, newest.number, video));
         let changes = self.changes_from(project, (&base, before.base()), site, link, href).await?;
         let of = DraftSaid {
@@ -332,15 +332,17 @@ pub async fn video(
     let DraftRow { newest: records::Revision { number, commit: head, .. }, name, .. } =
         draft.ok_or_else(|| missing("no draft at this link"))?;
     let versions = app.server.store.versions(&project.id).await?;
-    let href = |video: &str| Some(video_href(&project, branch, video));
+    let href = |link_id: &str| Some(video_href(&project, branch, link_id));
     let base = base_of(&app.server, &project, &versions, &head).await?;
     let site = app.server.site_of(&project.id, head.as_str()).await?;
     let link = |video: &str| Some(app.server.revision_link(&project, branch, number, video));
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
-    let changes = view.shown_changes(changes);
-    let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
-    let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
+    let videos = view.shown_changes(changes).videos;
+    let video = videos.into_iter().find(|video| video.link_id == path.link_id);
+    let video = video.ok_or_else(|| {
+        missing(format!("this draft has no video with the linkId {}", path.link_id))
+    })?;
     Ok(VideoDiffProps {
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         bar: view.bar_in_level(&project, level_of(&project, branch, &name)),
