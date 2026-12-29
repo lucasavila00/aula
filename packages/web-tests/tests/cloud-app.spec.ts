@@ -1104,7 +1104,13 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
     head: { title: "Runs · aula-cloud", description: null },
     org: "acme",
     orgName: "Acme",
-    queue: { running: 1, runs: [RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run })) },
+    queue: {
+      running: 1,
+      runs: [
+        ...[RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run }) as const),
+        { kind: "hidden", state: "queued", place: 3, milliseconds: 1000 },
+      ],
+    },
     runs: { items: [], previousCursor: null, nextCursor: null },
   };
   await using server = await appServer(
@@ -1116,6 +1122,88 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
   const rows = page.getByRole("region", { name: "Queue" }).getByRole("row");
   await expect(rows.filter({ hasText: "Build 122 · Add the docs page" })).toContainText("Run 456");
   await expect(rows.filter({ hasText: "Download 123 · Bond prices" })).toContainText("Queued, 2nd");
+
+  // The page has the whole queue, so the browser searches it. A run that the person cannot see matches nothing.
+  const hidden = page.getByText("A run of a project that you cannot see");
+  await expect(hidden).toBeVisible();
+  const field = page.getByRole("searchbox", { name: "Search runs" });
+  await field.fill("BOND 123");
+  await expect(rows.filter({ has: page.getByRole("cell") })).toHaveCount(1);
+  await expect(rows.locator("mark").first()).toHaveText("123");
+  await expect(page.getByRole("status")).toContainText("No ended run matches “BOND 123”");
+  await expect(hidden).toHaveCount(0);
+  await field.fill("nothing-has-this");
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("No run matches “nothing-has-this”");
+});
+
+test("the server searches the people: the list is that of the last text, and each page and a reload keep it", async ({
+  page,
+}) => {
+  const [PEOPLE, SHOW] = ["/acme/people", "/acme/actions/people/show"];
+  const FOUND = `${PEOPLE}?q=person-1`;
+  const all = Array.from({ length: 24 }, (_, at) => `person-${String(at + 1)}@acme.test`);
+  const [row] = people.people.items;
+  if (row == null) throw new Error("no person");
+  const listOf = (q: string, start: number): PeopleProps => {
+    const found = all.filter((email) => email.includes(q));
+    return {
+      ...people,
+      people: {
+        items: found.slice(start, start + 10).map((email) => ({ ...row, id: email, email })),
+        total: found.length,
+        start,
+        size: 10,
+        previousCursor: start === 0 ? null : "0",
+        nextCursor: start + 10 < found.length ? "10" : null,
+      },
+    };
+  };
+  const asked: unknown[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [PEOPLE]: { component: "People", props: (query) => listOf(query.get("q") ?? "", 0) },
+      [SHOW]: {
+        component: "People",
+        props: (_, body) => {
+          asked.push(body);
+          return listOf("person-1", 10);
+        },
+        url: FOUND,
+      },
+    },
+    () => true,
+  );
+  // The answer to the first letter comes after the answer to the whole text.
+  const late = Promise.withResolvers<null>();
+  await page.route(`**${PEOPLE}?q=p`, async (route) => {
+    await late.promise;
+    await route.continue();
+  });
+  await page.goto(new URL(PEOPLE, server.url).href);
+  const field = page.getByRole("searchbox", { name: "Search people" });
+  const rows = page.getByRole("row").filter({ has: page.getByRole("cell") });
+  await expect(rows).toHaveCount(10);
+  await field.pressSequentially("person-1");
+  await expect(page.getByText("1–10 of 11")).toBeVisible();
+  late.resolve(null);
+  await expect(page).toHaveURL(new URL(FOUND, server.url).href);
+  await expect(page.locator("mark").first()).toHaveText("person");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(field).toHaveValue("person-1");
+  expect(asked).toEqual([{ query: { q: "person-1" }, cursor: "10" }]);
+  await page.reload();
+  await expect(field).toHaveValue("person-1");
+  await expect(page.getByText("1–10 of 11")).toBeVisible();
+
+  await field.fill("nobody");
+  await expect(page.getByRole("status")).toContainText("No person matches “nobody”");
+  await page.getByRole("button", { name: "Clear the search" }).last().click();
+  await expect(field).toBeFocused();
+  await expect(page.getByText("1–10 of 24")).toBeVisible();
+  await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
 });
 
 test("a person stops a run on its page, and Retry opens the new run", async ({ page }) => {

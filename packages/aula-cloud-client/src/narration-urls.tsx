@@ -61,10 +61,19 @@ export function NarrationUrlsList({
   }
   return (
     <LayerCard>
-      <Table>
+      {/* Fixed columns: they stay while a person types. */}
+      <Table layout="fixed">
+        <colgroup>
+          <col />
+          <col className="w-[300px] upto640:hidden" />
+          <col className="w-[132px] upto640:hidden" />
+          <col className="w-[120px] upto640:hidden" />
+          <col className="w-[150px] upto640:hidden" />
+          <col className="w-[60px]" />
+        </colgroup>
         <Table.Header>
           <Table.Row>
-            <Table.Head className="upto640:w-full">Name</Table.Head>
+            <Table.Head>Name</Table.Head>
             <Table.Head className="upto640:hidden">Last day</Table.Head>
             <Table.Head className="upto640:hidden">New sentences</Table.Head>
             <Table.Head className="upto640:hidden">Characters</Table.Head>
@@ -81,10 +90,10 @@ export function NarrationUrlsList({
                 <div className="font-medium wrap-anywhere text-kumo-strong">
                   <Marked text={url.name} words={search.words} />
                 </div>
-                <div className="flex max-w-72 text-kumo-subtle upto640:w-0 upto640:max-w-none upto640:min-w-full">
+                <div className="flex text-kumo-subtle">
                   <DoneByLine what="Made" by={url.made} words={search.words} />
                 </div>
-                <div className="hidden flex-col text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
+                <div className="hidden flex-col text-kumo-subtle upto640:flex">
                   <LastDay url={url} />
                   <span>
                     New sentences: {number(url.sentences)} · Characters: {number(url.characters)}
@@ -95,7 +104,7 @@ export function NarrationUrlsList({
                 </div>
               </Table.Cell>
               <Table.Cell className="upto640:hidden">
-                <div className="flex max-w-72">
+                <div className="flex">
                   <LastDay url={url} />
                 </div>
               </Table.Cell>

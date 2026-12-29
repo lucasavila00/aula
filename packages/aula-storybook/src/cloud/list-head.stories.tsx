@@ -93,7 +93,7 @@ const peopleOf = (q?: string | null | undefined): Story => ({
 });
 export const People = peopleOf();
 export const PeopleSearch = peopleOf("ben");
-export const PeopleNoMatch = peopleOf("diego");
+export const PeopleNoMatch = peopleOf("erik");
 
 const urls = (q?: string | null | undefined): Story => ({
   render: () => {
@@ -116,7 +116,7 @@ const runs = (q?: string | null | undefined): Story => ({
 });
 export const Runs = runs();
 /** The browser searches the queue: it finds a run there too. */
-export const RunsSearch = runs("loan");
+export const RunsSearch = runs("bond");
 export const RunsNoMatch = runs("mortgage of 1900");
 
 const downloads = (q?: string | null | undefined): Story => ({
@@ -127,4 +127,4 @@ const downloads = (q?: string | null | undefined): Story => ({
   },
 });
 export const Downloads = downloads();
-export const DownloadsSearch = downloads("loan");
+export const DownloadsSearch = downloads("bond");

@@ -1796,7 +1796,7 @@ function PersonItem({
   const reason = fixed == null ? refusal : fixedLine;
   return (
     <Table.Row>
-      <Table.Cell className="w-full wrap-anywhere">
+      <Table.Cell className="wrap-anywhere">
         <Marked text={email} words={words} />
       </Table.Cell>
       <Table.Cell>
@@ -1864,7 +1864,12 @@ export function People({
         <EmptyList search={search} what="person" title="No person yet" />
       ) : (
         <LayerCard>
-          <Table>
+          {/* Fixed columns: they stay while a person types. */}
+          <Table layout="fixed">
+            <colgroup>
+              <col />
+              <col className="w-[336px] upto640:w-[200px]" />
+            </colgroup>
             <Table.Header>
               <Table.Row>
                 <Table.Head>Email</Table.Head>
