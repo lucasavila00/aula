@@ -3744,29 +3744,27 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${ORG}/projects/finance`);
     const name = await page.getByRole("heading", { level: 1 }).innerText();
     /** Sets **Visibility** to `value`. */
-    const setVisibility = async (value: "Private" | "Public, unlisted" | "Public, listed"): Promise<void> => {
+    const setVisibility = async (value: "Private" | "Unlisted" | "Public"): Promise<void> => {
       await page.goto(`${ORG}/projects/finance/settings`);
       const select = page.getByRole("combobox", { name: "Visibility" });
       await select.click();
       await page.getByRole("option", { name: value, exact: true }).click();
       if (value !== "Private") {
-        const [question, yes] =
-          value === "Public, listed"
-            ? [`List ${name} for everyone?`, "List for everyone"]
-            : [`Make ${name} public?`, "Make public"];
+        const word = value.toLowerCase();
+        const [question, yes] = [`Make ${name} ${word}?`, `Make ${word}`];
         const asks = page.getByRole("alertdialog", { name: question });
         await asks.getByRole("button", { name: yes }).click();
         await expect(asks).toBeHidden();
       }
       await expect(select).toHaveText(value);
     };
-    await setVisibility("Public, unlisted");
+    await setVisibility("Unlisted");
     await page.goto(`${ORG}/projects/finance`);
-    await expect(page.getByText("Public, unlisted", { exact: true })).toBeVisible();
+    await expect(page.getByText("Unlisted", { exact: true })).toBeVisible();
     await page.goto(published("two-columns"));
     await page.getByRole("button", { name: "Share", exact: true }).click();
     const share = page.getByRole("dialog", { name: /^Share / });
-    await expect(share).toContainText("Public: anyone with the link can watch");
+    await expect(share).toContainText("Anyone with the link can watch.");
     const link = new URL(published("two-columns")).pathname;
     expect(link).toMatch(/^\/acme\/v\/[\w-]{22}$/);
     await expect(share).toContainText(`${APP}${link}`);
@@ -3915,11 +3913,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect([answer.status, answer.headers.get("location")]).toEqual([302, `/login?next=${encodeURIComponent(path)}`]);
     }
 
-    // Listed: the same link, from the page of the project.
-    await setVisibility("Public, listed");
+    // Public: the same link, from the page of the project.
+    await setVisibility("Public");
     await page.getByRole("button", { name: "Share", exact: true }).click();
     const shareProject = page.getByRole("dialog", { name: /^Share / });
-    await expect(shareProject).toContainText("Public: anyone can find it");
+    await expect(shareProject).toContainText("Anyone can find and watch the published videos.");
     await expect(shareProject).toContainText(`${ORG}/projects/finance`);
     await stranger.page.goto(ORG);
     const panel = stranger.page.getByRole("listitem", { name: `Project ${name}`, exact: true });
