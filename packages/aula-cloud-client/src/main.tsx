@@ -66,19 +66,40 @@ capabilities.appearance.subscribe(() => {
   if (frame != null) sendMode(frame, capabilities.appearance.mode());
 });
 
+/** A value in the state that Inertia keeps for the step of the history now. */
+const inHistory = (...names: readonly string[]): unknown =>
+  names.reduce((value: unknown, name): unknown => Reflect.get(Object(value), name), window.history.state);
 /** Whether the history has the data of a Video page at its step now. Its frame URL can have the
  * place of a link: a player that loads from it starts at that place again. */
-const oldVideo = (): boolean => {
-  const state: unknown = window.history.state;
-  return Reflect.get(Object(Reflect.get(Object(state), "page")), "component") === "Video";
-};
-// A document that loads shows its own data, not that of the history.
-if (oldVideo()) window.history.replaceState(null, "");
-// Back or forward to a Video page is a visit to it, before Inertia shows the old data.
+const oldVideo = (): boolean => inHistory("page", "component") === "Video";
+/** Where the person was in the page of the step now. */
+const oldPlace = (): { top: number; left: number } => ({
+  top: Number(inHistory("documentScrollPosition", "top") ?? 0),
+  left: Number(inHistory("documentScrollPosition", "left") ?? 0),
+});
+// A document that loads shows its own data, not that of the history, at the place where the person was.
+if (oldVideo()) {
+  const place = oldPlace();
+  // Inertia goes to the place in the history after a reload, but not after Back from another site.
+  window.history.replaceState({ documentScrollPosition: place }, "");
+  router.once("navigate", () => {
+    window.scrollTo(place);
+  });
+}
+// Back or forward to a Video page is a visit to it, before Inertia shows the old data. The new page opens at the
+// place where the person was.
 window.addEventListener("popstate", (event) => {
   if (!oldVideo()) return;
   event.stopImmediatePropagation();
-  router.visit(window.location.href, { replace: true });
+  // The page that the person leaves can still write its own place in this step.
+  const place = oldPlace();
+  router.visit(window.location.href, {
+    replace: true,
+    preserveScroll: true,
+    onSuccess: () => {
+      window.scrollTo(place);
+    },
+  });
 });
 // The place where a link starts a video (`?at=`) is only for the player, and its frame has it now: the address
 // bar loses it with no request (ADR 48).
