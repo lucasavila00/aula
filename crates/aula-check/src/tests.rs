@@ -536,7 +536,18 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
             v
         },
     ];
+    let settings = |(video, bytes): &(SnapshotVideo, SnapshotBytes)| {
+        let settings = snapshot::snapshot_video(video, bytes).1;
+        [
+            ("title card", settings.title_card),
+            ("music", settings.music),
+            ("captions", settings.captions),
+        ]
+    };
+    let mut other_settings = Vec::new();
     for changed in cases {
+        let both = settings(&changed).into_iter().zip(settings(&base));
+        other_settings.extend(both.filter(|(now, was)| now != was).map(|((name, _), _)| name));
         let next = snapshot_json(&changed);
         let (next_head, next_fingerprint, next_picture, next_items) = hashes(&next);
         assert_ne!(next_head, head);
@@ -545,6 +556,8 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
             (fingerprint.clone(), picture.clone(), items.clone())
         );
     }
+    // Each setting has its own hash: only its own case changes it.
+    assert_eq!(other_settings, ["captions", "music", "title card"]);
 }
 
 #[test]
