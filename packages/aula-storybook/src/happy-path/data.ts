@@ -338,7 +338,7 @@ const projects: readonly Row[] = [
     name: "Team onboarding",
     archived: null,
     openDrafts: 0,
-    openIssues: 0,
+    openIssues: 2,
     playlists: playlistsOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
@@ -353,6 +353,12 @@ const projects: readonly Row[] = [
   },
 ];
 
+/** The numbers of the tabs Drafts and Issues of the home pages. */
+export const openItems: VideosProps["openItems"] = {
+  drafts: projects.reduce((sum, { openDrafts }) => sum + openDrafts, 0),
+  issues: projects.reduce((sum, one) => sum + one.openIssues, 0),
+};
+
 const install: Pick<VideosProps, "connector" | "agentSetups"> = {
   connector: `${APP}/mcp`,
   agentSetups: ["claude", "claudeTeam"],
@@ -362,13 +368,14 @@ export const home: VideosProps = {
   ...homePage,
   org: "acme",
   orgName: "Acme",
+  openItems,
   canRename: true,
   app: `${APP}/acme`,
   ...install,
   projects,
 };
 /** The home page of an install with no project. */
-export const noProject: VideosProps = { ...home, projects: [] };
+export const noProject: VideosProps = { ...home, openItems: { drafts: 0, issues: 0 }, projects: [] };
 /** The project just after its creation: no draft and no video. */
 export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0, 0),
@@ -606,6 +613,8 @@ export const drafts: BranchesProps = {
   ...projectTab,
   branches: [
     {
+      address: ADDRESS,
+      projectName: PROJECT_NAME,
       name: DRAFT,
       branch: BRANCH,
       state: "open",
@@ -616,6 +625,8 @@ export const drafts: BranchesProps = {
       updated: "1 h ago",
     },
     {
+      address: ADDRESS,
+      projectName: PROJECT_NAME,
       name: "Add the equity video",
       branch: "ben-equity-video-1217",
       state: "published",
@@ -626,6 +637,8 @@ export const drafts: BranchesProps = {
       updated: "2 d ago",
     },
     {
+      address: ADDRESS,
+      projectName: PROJECT_NAME,
       name: "The first videos",
       branch: "ana-first-videos-1212",
       state: "published",

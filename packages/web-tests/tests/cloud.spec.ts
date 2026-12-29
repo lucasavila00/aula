@@ -1868,6 +1868,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Home tabs" }).getByRole("tab")).toHaveText([
       "Projects",
+      /^Drafts/,
+      /^Issues/,
       "Activity",
       "People",
       "Narration URLs Admin",
@@ -2154,6 +2156,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(homeTabs.getByRole("tab")).toHaveText([
       "Projects",
+      /^Drafts/,
+      /^Issues/,
       "Activity",
       "People",
       "Narration URLs Admin",

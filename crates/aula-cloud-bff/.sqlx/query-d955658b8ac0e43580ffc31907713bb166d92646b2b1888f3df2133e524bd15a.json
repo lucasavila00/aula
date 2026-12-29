@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT issues.id, issues.video, issues.chapter, issues.number, issues.paragraph, issues.text,\n                 author.email AS person, issues.platform, issues.created_at, issues.closed_at, issues.closed_text,\n                 closer.email AS \"closed_by?\", versions.number AS \"version?\", drafts.branch AS \"branch?\",\n                 drafts.name AS \"name?\", closing.branches, closing.names FROM issues\n                 JOIN people AS author ON author.id = issues.created_by\n                 LEFT JOIN people AS closer ON closer.id = issues.closed_by\n                 LEFT JOIN versions ON versions.project = issues.project AND versions.\"commit\" = issues.closed_in\n                 LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft\n                 LEFT JOIN unnest($2::TEXT[], $3::TEXT[], $4::TEXT[]) AS videos (project, id, title)\n                   ON videos.project = issues.project AND videos.id = issues.video\n                 CROSS JOIN LATERAL (\n                   SELECT array_agg(open.branch ORDER BY pushed_at DESC, open.branch) AS branches,\n                     array_agg(open.name ORDER BY pushed_at DESC, open.branch) AS names\n                   FROM fixes\n                   JOIN drafts AS open ON open.project = fixes.project AND open.branch = fixes.branch\n                   JOIN newest_revisions AS newest ON newest.project = open.project AND newest.branch = open.branch\n                   WHERE fixes.project = issues.project AND fixes.issue = issues.id\n                     AND issues.closed_at IS NULL AND open.closed_at IS NULL\n                     AND NOT EXISTS (SELECT FROM versions AS published\n                       WHERE published.project = open.project AND published.draft = open.branch)\n                 ) AS closing\n                 WHERE issues.project = ANY($1) AND issues.archived_at IS NULL AND ($5::TEXT IS NULL OR issues.video = $5)\n                   AND has_words($6, issues.text, issues.paragraph, author.email, issues.closed_text, closer.email,\n                     'version ' || versions.number,\n                     CASE WHEN $5 IS NULL THEN concat_ws(' ', COALESCE(videos.title, issues.video), drafts.name,\n                       array_to_string(closing.names, ' ')) END) AND (issues.closed_at IS NOT NULL) = $7\n             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $8 OFFSET $9",
+  "query": "SELECT issues.project AS \"project: ProjectId\", issues.id, issues.video, issues.chapter, issues.number, issues.paragraph, issues.text,\n                 author.email AS person, issues.platform, issues.created_at, issues.closed_at, issues.closed_text,\n                 closer.email AS \"closed_by?\", versions.number AS \"version?\", drafts.branch AS \"branch?\",\n                 drafts.name AS \"name?\", closing.branches, closing.names FROM issues\n                 JOIN people AS author ON author.id = issues.created_by\n                 LEFT JOIN people AS closer ON closer.id = issues.closed_by\n                 LEFT JOIN versions ON versions.project = issues.project AND versions.\"commit\" = issues.closed_in\n                 LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft\n                 LEFT JOIN unnest($2::TEXT[], $3::TEXT[], $4::TEXT[]) AS videos (project, id, title)\n                   ON videos.project = issues.project AND videos.id = issues.video\n                 CROSS JOIN LATERAL (\n                   SELECT array_agg(open.branch ORDER BY pushed_at DESC, open.branch) AS branches,\n                     array_agg(open.name ORDER BY pushed_at DESC, open.branch) AS names\n                   FROM fixes\n                   JOIN drafts AS open ON open.project = fixes.project AND open.branch = fixes.branch\n                   JOIN newest_revisions AS newest ON newest.project = open.project AND newest.branch = open.branch\n                   WHERE fixes.project = issues.project AND fixes.issue = issues.id\n                     AND issues.closed_at IS NULL AND open.closed_at IS NULL\n                     AND NOT EXISTS (SELECT FROM versions AS published\n                       WHERE published.project = open.project AND published.draft = open.branch)\n                 ) AS closing\n                 WHERE issues.project = ANY($1) AND issues.archived_at IS NULL AND ($5::TEXT IS NULL OR issues.video = $5)\n                   AND has_words($6, issues.text, issues.paragraph, author.email, issues.closed_text, closer.email,\n                     'version ' || versions.number,\n                     CASE WHEN $5 IS NULL THEN concat_ws(' ', COALESCE(videos.title, issues.video), drafts.name,\n                       array_to_string(closing.names, ' ')) END,\n                     CASE WHEN $7 THEN (SELECT name FROM projects WHERE projects.id = issues.project) END) AND (issues.closed_at IS NOT NULL) = $8\n             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $9 OFFSET $10",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issues",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "id",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "video",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "chapter",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "number",
         "type_info": "Int8",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "paragraph",
         "type_info": "Text",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "text",
         "type_info": "Text",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "person",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "platform",
         "type_info": "Text",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "closed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "closed_text",
         "type_info": "Text",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "closed_by?",
         "type_info": "Text",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "version?",
         "type_info": "Int8",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "branch?",
         "type_info": "Text",
         "origin": {
@@ -158,7 +169,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "name?",
         "type_info": "Text",
         "origin": {
@@ -169,13 +180,13 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "branches",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "names",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -190,11 +201,13 @@
         "Text",
         "TextArray",
         "Bool",
+        "Bool",
         "Int8",
         "Int8"
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -214,5 +227,5 @@
       null
     ]
   },
-  "hash": "567051e26e9be2f46e1faad33cd094044562b63c832bb287874abe3eafb3d875"
+  "hash": "d955658b8ac0e43580ffc31907713bb166d92646b2b1888f3df2133e524bd15a"
 }

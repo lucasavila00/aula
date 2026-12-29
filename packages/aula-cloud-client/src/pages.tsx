@@ -42,6 +42,7 @@ import type {
   AuthorizeProps,
   BranchProps,
   BranchesProps,
+  BranchRow,
   CodeChanges,
   CodeProps,
   CommitProps,
@@ -51,6 +52,9 @@ import type {
   ErrorProps,
   HistoryProps,
   IssuesProps,
+  OpenItems,
+  OrgDraftsProps,
+  OrgIssuesProps,
   Level,
   NarrationUrlsProps,
   PeopleProps,
@@ -287,23 +291,41 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "runs";
+type HomeTab = "projects" | "drafts" | "issues" | "activity" | "people" | "narrationUrls" | "runs";
 
-/** The tabs of the home pages: Projects, Activity and People, Narration URLs for who makes them, then Runs with
- * code mode on. The tab of this page stays when a person turns code mode off on it. */
+/** The number of the open items of a tab. With none, the tab has no number. */
+const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
+  count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
+
+/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and People, Narration
+ * URLs for who makes them, then Runs with code mode on. The tab of this page stays when a person turns code mode off on it. */
 function HomeTabs({
   capabilities,
   org,
   bar: { narrationUrls, codeMode },
+  openItems,
   current,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly bar: TopBarData;
+  readonly openItems: OpenItems;
   readonly current: HomeTab;
 }) {
   const tabs: TabItem<HomeTab>[] = [
     { id: "projects", link: { to: "/{org}", params: { org } }, label: "Projects" },
+    {
+      id: "drafts",
+      link: { to: "/{org}/drafts", params: { org } },
+      label: "Drafts",
+      counter: counterOf("Drafts", openItems.drafts),
+    },
+    {
+      id: "issues",
+      link: { to: "/{org}/issues", params: { org } },
+      label: "Issues",
+      counter: counterOf("Issues", openItems.issues),
+    },
     { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
     { id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" },
   ];
@@ -484,6 +506,7 @@ export function Videos({
   head,
   org,
   orgName,
+  openItems,
   canRename,
   app,
   connector,
@@ -504,7 +527,7 @@ export function Videos({
       <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
     </MoreMenu>
   );
-  const page = { org, orgName, bar, current: "projects", title: "Projects" } as const;
+  const page = { org, orgName, openItems, bar, current: "projects", title: "Projects" } as const;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
@@ -700,39 +723,55 @@ const DRAFTS = [
   { id: "closed", word: "Closed" },
 ] as const;
 
-/** The Drafts tab: the open, the published or the closed drafts of the project, newest first, with the person of its newest commit. A row opens the
- * draft page. Code mode adds the branch of each draft. */
-export function Branches({
+/** The drafts of a project, one state at a time, or the open ones of all the projects: then a row has the name of its project. A
+ * row opens the page of the draft. Code mode adds the branch. */
+function DraftsList({
   capabilities,
   bar,
-  head,
-  project,
+  org,
+  address,
   branches,
-}: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { org, address } = project;
-  const [view, setView] = useRemember<DraftState>("open", "drafts");
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly bar: TopBarData;
+  readonly org: string;
+  /** The project of the list. Null: the list has the open drafts of all the projects. */
+  readonly address: string | null | undefined;
+  readonly branches: readonly BranchRow[];
+}) {
+  const all = address == null;
+  const [chosen, setView] = useRemember<DraftState>("open", "drafts");
+  const view = all ? "open" : chosen;
   const search = usePageSearch("Search drafts", (q) =>
-    capabilities.inertia.replace({ to: "/{org}/projects/{address}/drafts", params: { org, address }, search: { q } }),
+    capabilities.inertia.replace(
+      address == null
+        ? { to: "/{org}/drafts", params: { org }, search: { q } }
+        : { to: "/{org}/projects/{address}/drafts", params: { org, address }, search: { q } },
+    ),
   );
   const { words } = search;
-  const found = branches.filter(({ name, author, branch }) =>
-    matches(words, bar.codeMode ? [name, author, branch] : [name, author]),
+  const found = branches.filter(({ name, author, branch, projectName }) =>
+    matches(words, [name, author, bar.codeMode ? branch : "", all ? projectName : ""]),
   );
   const shown = found.filter(({ state }) => state === view);
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
+    <>
       <ListHead
         search={search}
-        choice={{
-          name: "Which drafts",
-          value: view,
-          options: DRAFTS.map(({ id, word }) => ({
-            id,
-            word,
-            count: found.filter(({ state }) => state === id).length,
-          })),
-          onChange: setView,
-        }}
+        choice={
+          all
+            ? null
+            : {
+                name: "Which drafts",
+                value: view,
+                options: DRAFTS.map(({ id, word }) => ({
+                  id,
+                  word,
+                  count: found.filter(({ state }) => state === id).length,
+                })),
+                onChange: setView,
+              }
+        }
       />
       {shown.length === 0 ? (
         <EmptyList search={search} what={`${view} draft`} title={`No ${view} draft`} />
@@ -742,6 +781,7 @@ export function Branches({
           <Table layout="fixed">
             <colgroup>
               <col />
+              {all && <col className="w-[22%] upto640:hidden" />}
               {bar.codeMode && <col className="w-[26%] upto640:hidden" />}
               <col className="w-[22%] upto640:hidden" />
               <col className="w-[110px] upto640:w-[96px]" />
@@ -749,6 +789,7 @@ export function Branches({
             <Table.Header>
               <Table.Row>
                 <Table.Head>Draft</Table.Head>
+                {all && <Table.Head className="upto640:hidden">Project</Table.Head>}
                 {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
                 <Table.Head className="upto640:hidden">Author</Table.Head>
                 <Table.Head>Updated</Table.Head>
@@ -758,11 +799,12 @@ export function Branches({
               {shown.map((draft) => {
                 const link = {
                   to: "/{org}/projects/{address}/drafts/{...branch}",
-                  params: { org, address, branch: draft.branch },
+                  params: { org, address: draft.address, branch: draft.branch },
                 } as const;
+                const project = all && <Marked text={draft.projectName} words={words} />;
                 return (
                   <Table.Row
-                    key={draft.branch}
+                    key={`${draft.address} ${draft.branch}`}
                     className="cursor-pointer hover:bg-kumo-tint"
                     onClick={() => navigate(capabilities, link)}
                   >
@@ -782,7 +824,7 @@ export function Branches({
                               capabilities={capabilities}
                               codeMode={bar.codeMode}
                               org={org}
-                              address={address}
+                              address={draft.address}
                               number={draft.revision}
                               newest={false}
                               check={draft.check}
@@ -790,6 +832,7 @@ export function Branches({
                             />
                           )}
                         </span>
+                        {all && <span className="hidden wrap-anywhere text-kumo-subtle upto640:block">{project}</span>}
                         <span className="hidden text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
                           <Person email={draft.author} words={words} />
                         </span>
@@ -798,7 +841,7 @@ export function Branches({
                             <BranchRef
                               capabilities={capabilities}
                               org={org}
-                              address={address}
+                              address={draft.address}
                               branch={draft.branch}
                               words={words}
                             />
@@ -806,13 +849,14 @@ export function Branches({
                         )}
                       </span>
                     </Table.Cell>
+                    {all && <Table.Cell className="wrap-anywhere upto640:hidden">{project}</Table.Cell>}
                     {bar.codeMode && (
                       <Table.Cell className="upto640:hidden">
                         <span className="flex">
                           <BranchRef
                             capabilities={capabilities}
                             org={org}
-                            address={address}
+                            address={draft.address}
                             branch={draft.branch}
                             words={words}
                           />
@@ -839,7 +883,55 @@ export function Branches({
       {branches.some(({ state, check }) =>
         isActive({ state: buildState(check, bar.archived || state !== "open") }),
       ) && <ReloadPage every="building" />}
+    </>
+  );
+}
+
+/** The Drafts tab: the open, the published or the closed drafts of the project, newest first, with the person of its newest
+ * commit. */
+export function Branches({
+  capabilities,
+  bar,
+  head,
+  project,
+  branches,
+}: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
+      <DraftsList
+        capabilities={capabilities}
+        bar={bar}
+        org={project.org}
+        address={project.address}
+        branches={branches}
+      />
     </ProjectShell>
+  );
+}
+
+/** The tab Drafts of the home page: the open drafts of all the projects, the last updated first. */
+export function OrgDrafts({
+  capabilities,
+  bar,
+  head,
+  org,
+  orgName,
+  openItems,
+  branches,
+}: OrgDraftsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        openItems={openItems}
+        bar={bar}
+        current="drafts"
+        title="Drafts"
+      />
+      <DraftsList capabilities={capabilities} bar={bar} org={org} address={null} branches={branches} />
+    </Shell>
   );
 }
 
@@ -849,6 +941,8 @@ export function Issues({
   bar,
   head,
   project,
+  open,
+  closed,
   ...list
 }: IssuesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
@@ -859,9 +953,44 @@ export function Issues({
         org={project.org}
         address={project.address}
         archived={bar.archived}
+        counts={{ open, closed }}
         {...list}
       />
     </ProjectShell>
+  );
+}
+
+/** The tab Issues of the home page: the open issues of all the projects, the newest first. */
+export function OrgIssues({
+  capabilities,
+  bar,
+  head,
+  org,
+  orgName,
+  openItems,
+  issues,
+}: OrgIssuesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        openItems={openItems}
+        bar={bar}
+        current="issues"
+        title="Issues"
+      />
+      <ProjectIssues
+        capabilities={capabilities}
+        codeMode={bar.codeMode}
+        org={org}
+        address={null}
+        archived={false}
+        view="open"
+        issues={issues}
+      />
+    </Shell>
   );
 }
 
@@ -1700,6 +1829,7 @@ export function Activity({
   head,
   org,
   orgName,
+  openItems,
   view,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
@@ -1724,7 +1854,15 @@ export function Activity({
   );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="activity" title="Activity" />
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        openItems={openItems}
+        bar={bar}
+        current="activity"
+        title="Activity"
+      />
       <ListHead
         search={search}
         choice={{
@@ -1833,6 +1971,7 @@ export function People({
   head,
   org,
   orgName,
+  openItems,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const refusal = useId();
@@ -1842,7 +1981,15 @@ export function People({
   );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="people" title="People" />
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        openItems={openItems}
+        bar={bar}
+        current="people"
+        title="People"
+      />
       <ListHead search={search} />
       {!admin && (
         <Text variant="secondary" id={refusal}>
@@ -1903,6 +2050,7 @@ export function NarrationUrls({
   head,
   org,
   orgName,
+  openItems,
   urls,
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const search = useServerSearch("Search narration URLs", (q) =>
@@ -1914,6 +2062,7 @@ export function NarrationUrls({
         capabilities={capabilities}
         org={org}
         orgName={orgName}
+        openItems={openItems}
         bar={bar}
         current="narrationUrls"
         title="Narration URLs"
@@ -1946,6 +2095,7 @@ export function Runs({
   head,
   org,
   orgName,
+  openItems,
   queue,
   runs,
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
@@ -1958,6 +2108,7 @@ export function Runs({
         capabilities={capabilities}
         org={org}
         orgName={orgName}
+        openItems={openItems}
         bar={bar}
         current="runs"
         title="Runs"
@@ -2759,6 +2910,8 @@ export const pages = {
   Project,
   Code,
   Branches,
+  OrgDrafts,
+  OrgIssues,
   Branch,
   Commits,
   Commit,

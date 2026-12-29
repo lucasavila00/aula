@@ -1315,6 +1315,7 @@ const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
 export const allRuns: RunsProps = {
   org: "acme",
   orgName: "Acme",
+  openItems: { drafts: 3, issues: 11 },
   bar: homeBar,
   head: headOf("Runs"),
   queue: queueOf(activeOf(ROWS)),

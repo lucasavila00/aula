@@ -130,6 +130,8 @@ impl Examples<'_> {
             Name::RUN => page!(RUN, RunPath { org, address, run }),
             Name::RUNS => page!(RUNS, of_org()),
             Name::ACTIVITY => page!(ACTIVITY, of_org()),
+            Name::ORG_DRAFTS => page!(ORG_DRAFTS, of_org(), SearchQuery { q: None }),
+            Name::ORG_ISSUES => page!(ORG_ISSUES, of_org(), SearchQuery { q: None }),
             Name::PEOPLE => page!(PEOPLE, of_org()),
             Name::NARRATION_URLS => page!(NARRATION_URLS, of_org()),
             Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery::default()),

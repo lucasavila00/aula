@@ -1,7 +1,13 @@
 // The long lists of the happy path: the archived projects of the organization, and the drafts of
 // "Explainer videos" after some months.
-import type { BranchesProps, VideosProps } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { drafts, home } from "./data.ts";
+import type {
+  BranchesProps,
+  OrgDraftsProps,
+  OrgIssuesProps,
+  VideosProps,
+} from "../../../aula-cloud-client/src/generated/contract.ts";
+import { drafts, home, homePage, openItems } from "./data.ts";
+import { openIssuesOfAll } from "./issues.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";
 
 type Project = VideosProps["projects"][number];
@@ -73,4 +79,38 @@ export const manyDrafts: BranchesProps = {
             revision: (at % 4) + 1,
           })),
         ],
+};
+
+const ofOrg = { ...homePage, org: "acme", orgName: "Acme", openItems };
+const launchRows = [
+  ["The questions of the first customers", "diego-questions-1218", "1 d ago"],
+  ["The launch in one minute", "diego-one-minute-1218", "1 d ago"],
+] as const;
+/** The open drafts of all the projects. */
+export const orgDrafts: OrgDraftsProps = {
+  ...ofOrg,
+  branches:
+    first == null
+      ? []
+      : [
+          first,
+          ...launchRows.map(([name, branch, updated], at) => ({
+            ...first,
+            address: "product-launch",
+            projectName: "Product launch",
+            name,
+            branch,
+            author: DIEGO,
+            updated,
+            revision: at + 1,
+          })),
+        ],
+};
+export const orgNoDraft: OrgDraftsProps = { ...orgDrafts, openItems: { ...openItems, drafts: 0 }, branches: [] };
+/** The open issues of all the projects. */
+export const orgIssues: OrgIssuesProps = { ...ofOrg, issues: openIssuesOfAll };
+export const orgNoIssue: OrgIssuesProps = {
+  ...orgIssues,
+  openItems: { ...openItems, issues: 0 },
+  issues: { ...openIssuesOfAll, items: [], total: 0 },
 };

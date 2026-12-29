@@ -33,6 +33,7 @@ pub async fn activity_page(
         head: page_head(&["Activity"]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
+        open_items: view.open_items().await?,
         view: shown,
         activity,
     })
