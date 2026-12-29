@@ -87,6 +87,10 @@ const level = (samples: number): VideoPiece => ({ index: 0, start: 0, samples: n
 /** One chapter of 5000 samples of value `value`. */
 const steady = (value: number): VideoPiece[] => [{ index: 0, start: 0, samples: new Float32Array(5000).fill(value) }];
 
+/** Three pieces of 200 samples of value `value`, one after the other. */
+const place = (value: number): VideoPiece[] =>
+  [0, 1, 2].map((index) => ({ index, start: 200 * index, samples: samplesOf(200, () => value) }));
+
 /** A slow sine wave: sample `i` is `peak` times the sine of `i / period`. */
 const toneOf =
   (period: number, peak: number) =>
@@ -401,6 +405,54 @@ describe("the processor of the player's sound", () => {
     run(100);
     expect(out.slice(20, 50)).toEqual(Array.from({ length: 30 }, () => 0.25));
     expect(out.slice(50, 100)).toEqual(Array.from({ length: 50 }, () => 0.5));
+  });
+
+  // After a pause or a jump, the page sends the sound of the new place while the sound of the old place still falls. The
+  // old place is in piece 0, and each case starts the fall `left` samples before piece 1. The messages of `during` come one
+  // after the other, with some samples between them.
+  test.each<{ name: string; during: ToProcessor[]; slope: number }>([
+    {
+      name: "a pause, then a jump back that drops the old place",
+      during: [{ kind: "pause", id: 2 }, audio(1, [], 0.05, 0, [0, 1, 2], 1)],
+      slope: 1 / F,
+    },
+    {
+      name: "a play at a place before it, then the old place is dropped",
+      during: [
+        audio(1, [], 0.05, 0, [], 1),
+        { kind: "play", id: 2, at: 0, limit: 0.05 },
+        audio(1, [], 0.05, 0, [1, 2], 1),
+      ],
+      slope: 1 / F,
+    },
+    {
+      name: "a jump back that drops the old place, then a new generation",
+      during: [{ kind: "pause", id: 2 }, audio(1, [], 0.05, 0, [0, 1, 2], 1), audio(2, [], 0.05, 0, [], 1)],
+      slope: 1 / F,
+    },
+    {
+      name: "a jump, then other samples for the old place",
+      during: [{ kind: "pause", id: 2 }, audio(1, place(-0.5), 0.05, 0, [], 1)],
+      slope: 1 / F + 2 / C,
+    },
+  ])("the fall of the old place has no step: $name", async ({ during, slope }) => {
+    await using _opened = await videoRun(await pageEngine());
+    for (const between of [0, 1, 4])
+      for (let left = 0; left <= F + C; left++) {
+        const { send, run, out } = processor(RATE);
+        send(audio(1, place(0.5), 0.6, 0, [], 1));
+        send({ kind: "play", id: 1, at: 0.1, limit: 0.6 });
+        run(100 - left);
+        for (const message of during) {
+          // A message moves its samples to the processor: each case has its own.
+          send(structuredClone(message));
+          run(between);
+        }
+        run(100);
+        expect(largest(out), `${String(left)} samples before piece 1, ${String(between)} between`).toBeLessThanOrEqual(
+          0.5 * slope + 1e-6,
+        );
+      }
   });
 
   test("audio at another rate than the output is an error: the processor does not resample", async () => {
