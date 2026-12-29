@@ -7,6 +7,7 @@ pub mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::net::TcpListener as Socket;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
@@ -79,6 +80,9 @@ pub struct Install {
     pub databases: Databases,
     pub bucket: TestBucket,
     http: reqwest::Client,
+    /// The sockets of the two servers, for the life of the install. Each start listens on a clone: a port that closes is not
+    /// free at once, because a program that another test starts has each open socket of this process until its `exec`.
+    sockets: [Socket; 2],
     /// The two servers.
     listen: [JoinHandle<std::io::Result<()>>; 2],
     /// The queue of the builds, with one place.
@@ -166,6 +170,18 @@ pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>
     (url, tokio::spawn(async move { axum::serve(listener, app).await }))
 }
 
+/// A socket that listens at a free port.
+fn socket() -> Socket {
+    let socket = Socket::bind(("127.0.0.1", 0)).unwrap();
+    socket.set_nonblocking(true).unwrap();
+    socket
+}
+
+/// A server listens on `socket`, which stays open after it.
+fn on(socket: &Socket) -> TcpListener {
+    TcpListener::from_std(socket.try_clone().unwrap()).unwrap()
+}
+
 impl Install {
     /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
     pub async fn new(hourly: u32) -> Self {
@@ -179,8 +195,10 @@ impl Install {
         fakes.keep_program();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         let speech = at_fakes(&fakes.install.app);
+        let sockets = [socket(), socket()];
         let (server, git_build, listen) =
-            Self::serve(&fakes, &databases, &bucket, (limits, of_git), &speech, "052", 0).await;
+            Self::serve(&fakes, &databases, &bucket, (limits, of_git), &speech, "052", &sockets)
+                .await;
         assert!(
             server
                 .create_project(
@@ -208,6 +226,7 @@ impl Install {
             databases,
             bucket,
             http: client(),
+            sockets,
             listen,
             queue,
             _place: place,
@@ -216,7 +235,8 @@ impl Install {
         install
     }
 
-    /// Starts the two servers on the volumes of the install, with the names of the release `names` in `data`: the app is at `port` (0: a free one).
+    /// Starts the two servers on the volumes of the install, with the names of the release `names` in `data`. They listen
+    /// on `sockets`.
     async fn serve(
         fakes: &support::Server,
         databases: &Databases,
@@ -224,9 +244,9 @@ impl Install {
         (limits, limits_of_git): (Limits, git_build::Limits),
         speech: &BTreeMap<String, Url>,
         names: &str,
-        port: u16,
+        [app_socket, git_socket]: &[Socket; 2],
     ) -> (Arc<Server>, Arc<GitBuild>, [JoinHandle<std::io::Result<()>>; 2]) {
-        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+        let listener = on(app_socket);
         let port = listener.local_addr().unwrap().port();
         let database = databases.url(names);
         let folder = fakes.at("");
@@ -234,7 +254,7 @@ impl Install {
         let mut git =
             git_settings(&folder, app, limits_of_git, names, port, database.clone(), &bucket.0);
         git.speech_servers = speech.clone();
-        let git_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let git_listener = on(git_socket);
         let of_git = git_listener.local_addr().unwrap();
         let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
         let url = Url::parse(&format!("http://{of_git}")).unwrap();
@@ -337,7 +357,6 @@ impl Install {
     }
 
     async fn start(&mut self, names: &str) {
-        let port = self.server.settings.app_url.root.port().unwrap();
         (self.server, self.git_build, self.listen) = Self::serve(
             &self.fakes,
             &self.databases,
@@ -345,7 +364,7 @@ impl Install {
             (limits(10), git_limits()),
             &self.speech,
             names,
-            port,
+            &self.sockets,
         )
         .await;
         self.start_queue();
