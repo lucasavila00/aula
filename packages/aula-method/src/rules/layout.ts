@@ -265,10 +265,10 @@ export const captionOverlap: Rule<{ seenOpacity: number }> = placementRule(
   "A text is in the bottom quarter of the frame, under the captions and the controls of a player.",
 );
 
-/** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 720p
+/** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 1080p
  * export (with the most zoom of the ambient motion): aula draws it at the limit. */
 export const pictureTooLarge: Rule<{ maxSide: number }> = {
-  summary: "A picture shows more pixels for a side in the 720p export than the limit.",
+  summary: "A picture shows more pixels for a side in the 1080p export than the limit.",
   options: { maxSide: 8192 },
   create({ maxSide }) {
     const report = once();
@@ -280,7 +280,7 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
             report(
               `picture|${p.file}`,
               out,
-              `picture too large: ${quote(p.file)} shows ${w.toFixed(0)}×${h.toFixed(0)} pixels in the 720p export, more than ${String(maxSide)} pixels for a side`,
+              `picture too large: ${quote(p.file)} shows ${w.toFixed(0)}×${h.toFixed(0)} pixels in the 1080p export, more than ${String(maxSide)} pixels for a side`,
             );
         }
       },

@@ -160,9 +160,9 @@ describe("aula check", () => {
 
   test("the facts of a picture give the pixels of each side in the export, with the most zoom of the ambient motion", async () => {
     await using _run = await videoRun(await pageEngine());
-    // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.02 for
+    // 2 units high and 4 wide: 540 pixels across in the 1080p export (90.08 a unit), times 1.02 for
     // the most zoom of the ambient motion. The rule picture-too-large of @beff/aula-method reads them.
-    expect(await sized((s, logo) => s.play(logo.animate.scale(30)))).toEqual(["pictures/logo.svg: 11025×5512"]);
+    expect(await sized((s, logo) => s.play(logo.animate.scale(30)))).toEqual(["pictures/logo.svg: 16537×8268"]);
     // The zoomed display shows 0.5 units of the picture on 3 units.
     const seen = await sized((s) => {
       s.zoomedCamera.frame.stretchToFitWidth(0.5).stretchToFitHeight(0.5);
@@ -170,7 +170,7 @@ describe("aula check", () => {
       s.play(m.FadeIn(m.Dot([-5, 0])));
       s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame));
     });
-    expect(seen).toEqual(["pictures/logo.svg: 2205×1102", "pictures/logo.svg: 367×184"]);
+    expect(seen).toEqual(["pictures/logo.svg: 3307×1654", "pictures/logo.svg: 551×276"]);
   });
 
   test("a picture made where no chapter runs is an error", async () => {

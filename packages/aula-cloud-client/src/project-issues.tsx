@@ -1,5 +1,5 @@
-// The issues on all the videos of a project: the list of the tab Issues. It has the open or the closed ones. The server
-// gives each list in pages (ADR 52).
+// The list of the tab Issues. In a project it has the open or the closed issues on all its videos. On the home page it has the
+// open ones of all the projects. The server gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
 import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
 import { InertiaLink } from "aula-inertia/react";
@@ -21,22 +21,33 @@ import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { type SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
 
+/** The issues of a list: of one project, or of all of them. Then a row has the name of its project. */
+type Scope = "project" | "all";
+
 /** The video and the sentence of an issue. When the published version has the sentence, the video is the link of the whole
  * row. */
 function Place({
   capabilities,
-  issue: { title, at, paragraph },
+  issue: { projectName, title, at, paragraph },
+  scope,
   words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly issue: ListedIssue;
+  readonly scope: Scope;
   /** The words of the search of the list. */
   readonly words?: readonly string[] | null | undefined;
 }) {
+  const project = scope === "all" && (
+    <>
+      <Marked text={projectName} words={words} /> ·{" "}
+    </>
+  );
   if (at.kind === "sentence") {
     return (
       <>
         <p className="m-0">
+          {project}
           <InertiaLink
             capabilities={capabilities}
             href={at.link}
@@ -55,6 +66,7 @@ function Place({
   return (
     <>
       <p className="m-0">
+        {project}
         <span className="font-medium text-kumo-default">
           <Marked text={title} words={words} />
         </span>{" "}
@@ -113,19 +125,21 @@ export function ProjectIssues({
   org,
   address,
   archived,
-  open,
-  closed,
+  counts,
   view,
   issues,
-}: Pick<IssuesProps, "open" | "closed" | "view" | "issues"> & {
+}: Pick<IssuesProps, "view" | "issues"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   readonly org: string;
-  readonly address: string;
+  /** The project of the list. Null: the list has the open issues of all the projects. */
+  readonly address: string | null | undefined;
   /** The project is archived: nobody writes or closes an issue. */
   readonly archived: boolean;
+  /** The numbers of the choice between the open and the closed ones. Null: the list has only the open ones. */
+  readonly counts?: Pick<IssuesProps, "open" | "closed"> | null | undefined;
 }) {
-  const { close, dialog } = useClosing(capabilities, { org, address });
+  const { close, dialog } = useClosing(capabilities, { org });
   const prompt = usePromptDialog(capabilities);
   const show = (
     next: IssueView,
@@ -137,7 +151,7 @@ export function ProjectIssues({
       "/{org}/actions/issues/show",
       { org },
       { address, view: next, query: { q }, cursor },
-      { only: ["issues", "view", "open", "closed", "project"], ...how },
+      { only: ["issues", "view", "open", "closed", "project", "openItems"], ...how },
     );
   const { search, ...choice } = useServerChoice("Search issues", view, (ask, how) => show(ask.view, ask.q, null, how));
   const { words } = search;
@@ -145,14 +159,18 @@ export function ProjectIssues({
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
         search={search}
-        choice={{
-          ...choice,
-          name: "Which issues",
-          options: [
-            { id: "open", word: "Open", count: open },
-            { id: "closed", word: "Closed", count: closed },
-          ],
-        }}
+        choice={
+          counts == null
+            ? null
+            : {
+                ...choice,
+                name: "Which issues",
+                options: [
+                  { id: "open", word: "Open", count: counts.open },
+                  { id: "closed", word: "Closed", count: counts.closed },
+                ],
+              }
+        }
       />
       {issues.items.length === 0 ? (
         <EmptyList
@@ -179,11 +197,16 @@ export function ProjectIssues({
                 id={codeMode ? issue.id : null}
                 below={
                   <div className="flex flex-col gap-1">
-                    <Place capabilities={capabilities} issue={issue} words={words} />
+                    <Place
+                      capabilities={capabilities}
+                      issue={issue}
+                      scope={address == null ? "all" : "project"}
+                      words={words}
+                    />
                     <Closing
                       capabilities={capabilities}
                       org={org}
-                      address={address}
+                      address={issue.address}
                       state={issue.state}
                       words={words}
                     />
@@ -201,7 +224,7 @@ export function ProjectIssues({
                             onClick={() =>
                               prompt.ask(
                                 issuePrompt(
-                                  { org, address },
+                                  { org, address: issue.address },
                                   issue,
                                   issue.at.kind === "sentence" ? "in the video" : "gone",
                                 ),
@@ -211,7 +234,7 @@ export function ProjectIssues({
                             Ask agent
                           </DropdownMenu.Item>
                         )}
-                        <DropdownMenu.Item onClick={() => close(issue)}>Close</DropdownMenu.Item>
+                        <DropdownMenu.Item onClick={() => close(issue.address, issue)}>Close</DropdownMenu.Item>
                       </MoreMenu>
                     </span>
                   )

@@ -21,7 +21,7 @@ use crate::run::{State, string};
 use crate::types::questions;
 use crate::update::check_version;
 use crate::web::{bytes, method, number};
-use crate::{Files, clips};
+use crate::{Env, Files, clips};
 
 /// The name of the module with the code on stdin of `aula draw`. The end of the name makes it TypeScript.
 const CODE: &str = "<stdin>.ts";
@@ -46,7 +46,7 @@ impl Project {
     /// `code`.
     fn read(
         files: Arc<dyn Files>,
-        cwd: String,
+        Env { cwd, cloud, .. }: Env,
         folder: &str,
         command: &Command,
         code: Option<String>,
@@ -83,7 +83,7 @@ impl Project {
         let written_code = code.as_ref().map(|(path, text)| (&**path, text.clone()));
         let graph = Graph::new(files, Path::new(folder), written_code, provided);
         let listed = |path: &str| graph.listed(path).map(|id| id.to_string());
-        let declared = declared(&cwd, folder, written.as_deref(), listed, random)?;
+        let declared = declared(&cwd, folder, written.as_deref(), listed, random, cloud)?;
         let ids = match command.name {
             CommandName::Draw => vec![],
             name => {
@@ -248,8 +248,8 @@ pub fn open(
     }
     let provided = modules::provided(scope)?;
     let state = State::of(scope);
-    let cwd = state.host.env().cwd;
-    let project = Project::read(Arc::clone(&state.files), cwd, folder, command, code, provided);
+    let env = state.host.env();
+    let project = Project::read(Arc::clone(&state.files), env, folder, command, code, provided);
     let project = match project {
         Ok(project) => Arc::new(project),
         Err(problems) => return Ok(Err(problems)),

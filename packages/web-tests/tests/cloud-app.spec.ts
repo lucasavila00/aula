@@ -17,6 +17,8 @@ import type {
   ErrorProps,
   HistoryProps,
   IssuesProps,
+  OrgDraftsProps,
+  OrgIssuesProps,
   NarrationUrlsProps,
   PeopleProps,
   ProjectProps,
@@ -144,7 +146,13 @@ const {
   homeOfBen,
   homeWithArchived,
   manyDrafts,
-}: Record<"homeOfBen" | "homeWithArchived", VideosProps> & { manyDrafts: BranchesProps } = await happyPath("lists");
+  orgDrafts,
+  orgIssues,
+}: Record<"homeOfBen" | "homeWithArchived", VideosProps> & {
+  manyDrafts: BranchesProps;
+  orgDrafts: OrgDraftsProps;
+  orgIssues: OrgIssuesProps;
+} = await happyPath("lists");
 const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
@@ -676,6 +684,75 @@ test("the home page has two playlists of a project, and the numbers of its open 
   }
 });
 
+test("the home page has a tab for the open drafts and for the open issues of all the projects", async ({ page }) => {
+  const [DRAFTS, ISSUES, SHOW] = ["/acme/drafts", "/acme/issues", "/acme/actions/issues/show"];
+  const ofOnboarding = orgIssues.issues.items.filter(({ projectName }) => projectName === "Team onboarding");
+  const found: OrgIssuesProps = {
+    ...orgIssues,
+    issues: { ...orgIssues.issues, items: ofOnboarding, total: ofOnboarding.length },
+  };
+  const asked: unknown[] = [];
+  const draft = "/acme/projects/product-launch/drafts/diego-one-minute-1218";
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme": { component: "Videos", props: () => homeWithArchived },
+      [DRAFTS]: { component: "OrgDrafts", props: () => orgDrafts },
+      [draft]: { component: "Branch", props: () => draftInReview },
+      [ISSUES]: { component: "OrgIssues", props: () => orgIssues },
+      [SHOW]: {
+        component: "OrgIssues",
+        props: (_, body) => {
+          asked.push(body);
+          return found;
+        },
+        url: `${ISSUES}?q=onboarding`,
+      },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  await page.goto(at("/acme"));
+  await page.getByRole("tab", { name: "Drafts, 3 open" }).click();
+  await expect(page).toHaveURL(at(DRAFTS));
+  const drafts = page.getByRole("row").filter({ has: page.getByRole("cell") });
+  await expect(drafts).toHaveCount(3);
+  // The list has only what is open: no choice.
+  await expect(page.getByRole("tablist", { name: "Which drafts" })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search drafts" }).fill("product");
+  await expect(drafts).toHaveCount(2);
+  await expect(drafts.first().locator("mark").filter({ visible: true })).toHaveText("Product");
+  await expect(page).toHaveURL(at(`${DRAFTS}?q=product`));
+  await page.getByRole("link", { name: "The launch in one minute" }).click();
+  await expect(page).toHaveURL(at(draft));
+  await page.goBack();
+  await expect(drafts).toHaveCount(2);
+
+  await page.getByRole("tab", { name: "Issues, 11 open" }).click();
+  await expect(page).toHaveURL(at(ISSUES));
+  const issues = page.getByRole("region", { name: "Issues", exact: true }).getByRole("listitem");
+  await expect(issues).toHaveCount(11);
+  await expect(page.getByRole("tablist", { name: "Which issues" })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search issues" }).fill("onboarding");
+  await expect(issues).toHaveCount(2);
+  await expect(issues.first().locator("mark")).toHaveText("onboarding");
+  expect(asked).toEqual([{ address: null, view: "open", query: { q: "onboarding" }, cursor: null }]);
+  await expect(issues.first().getByRole("link", { name: /^Your First Day/ })).toHaveAttribute(
+    "href",
+    /^\/acme\/v\/.+\?at=your-accounts\.1$/,
+  );
+  // A close names the project of the row.
+  const closed = page.waitForRequest((request) => request.url().endsWith("/acme/actions/issue/close"));
+  await issues
+    .first()
+    .getByRole("button", { name: /^More about the issue of / })
+    .click();
+  await page.getByRole("menuitem", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("The next video says it.");
+  await page.getByRole("dialog").getByRole("button", { name: "Close issue" }).click();
+  expect((await closed).postDataJSON()).toMatchObject({ address: "team-onboarding", back: `${ISSUES}?q=onboarding` });
+});
+
 test("the search of the home page filters while a person types, and Back from a video shows the same search", async ({
   page,
 }) => {
@@ -871,6 +948,8 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     activity: ["Activity", plain(activityFrom("mine", 0))],
     "activity-all": ["Activity", plain(activityFrom("all", 0))],
     "activity-all-older": ["Activity", plain(activityFrom("all", 10))],
+    "org-drafts": ["OrgDrafts", plain(orgDrafts)],
+    "org-issues": ["OrgIssues", plain(orgIssues)],
     people: ["People", plain(people)],
     "narration-urls": ["NarrationUrls", plain(narrationUrls)],
     video: ["Video", plain(videoIssues)],
@@ -992,7 +1071,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     queue: { running: 0, runs: [] },
     runs: { items: [], previousCursor: null, nextCursor: null },
   };
-  const allRuns: RunsProps = { ...lists, org: "acme", orgName: "Acme" };
+  const allRuns: RunsProps = { ...lists, org: "acme", orgName: "Acme", openItems: { drafts: 0, issues: 0 } };
   const projectRuns: ProjectRunsProps = { ...lists, project: projectCodeModeOff.project };
   const run: RunProps = { ...RUNNING, run: FILE_RUN };
   const commit: CommitProps = {
@@ -1032,6 +1111,8 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
   const pages: Record<string, Tagged> = {
     home: ["Videos", videosCodeModeOff, home],
     activity: ["Activity", activityFrom("mine", 0), home],
+    "org-drafts": ["OrgDrafts", orgDrafts, home],
+    "org-issues": ["OrgIssues", orgIssues, home],
     people: ["People", people, home],
     "narration-urls": ["NarrationUrls", narrationUrls, home, "Admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
@@ -1104,6 +1185,7 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
     head: { title: "Runs · aula-cloud", description: null },
     org: "acme",
     orgName: "Acme",
+    openItems: { drafts: 0, issues: 0 },
     queue: {
       running: 1,
       runs: [
@@ -1572,6 +1654,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
       head: { title: "Activity · aula-cloud", description: null },
       org: "acme",
       orgName: "Acme",
+      openItems: { drafts: 0, issues: 0 },
       view: "mine",
       activity: {
         items: times.map((time) => ({

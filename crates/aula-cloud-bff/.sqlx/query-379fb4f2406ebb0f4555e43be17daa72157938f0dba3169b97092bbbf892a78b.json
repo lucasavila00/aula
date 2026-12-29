@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"project: ProjectId\", archived_at IS NOT NULL AS \"archived!\",\n                 (SELECT COUNT(*) FROM drafts LEFT JOIN versions\n                    ON versions.project = drafts.project AND versions.draft = drafts.branch\n                  WHERE drafts.project = projects.id AND drafts.closed_at IS NULL AND versions.number IS NULL)\n                 AS \"drafts!\",\n                 (SELECT COUNT(*) FROM issues\n                  WHERE issues.project = projects.id AND closed_at IS NULL AND issues.archived_at IS NULL)\n                 AS \"issues!\"\n               FROM projects WHERE org = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "archived!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "drafts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "issues!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "379fb4f2406ebb0f4555e43be17daa72157938f0dba3169b97092bbbf892a78b"
+}

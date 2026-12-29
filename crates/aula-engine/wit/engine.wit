@@ -127,7 +127,7 @@ interface engine {
   record region-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, opacity: f64, in-arrow: bool }
   /// An arrow: the start and the end of its shaft, and its stroke opacity.
   record arrow-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, start: point, end: point, opacity: f64 }
-  /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
+  /// A picture (`m.Image`): its file, and the pixels of each side in the 1080p export with the
   /// camera frame where it is now and the most zoom of the ambient motion.
   record picture-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, file: string, export-pixels: tuple<f64, f64> }
   /// Where the camera is: `frame` is the part of world space that the screen shows

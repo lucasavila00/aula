@@ -4,6 +4,7 @@
 //! An issue closes in two ways: a person closes it and writes why, or the publish of a draft that has it in
 //! its list. An agent can also take back an issue that it wrote (`undo.rs`): no list then has it.
 
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
@@ -14,7 +15,6 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
-use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::{DraftRow, draft};
@@ -73,9 +73,9 @@ impl Row {
 }
 
 /// The videos of `site` that have one of the issues `rows`.
-fn with_issues<'a>(site: Option<&'a SiteFile>, rows: &[Row]) -> Vec<&'a SiteVideo> {
+fn with_issues<'a>(site: Option<&'a SiteFile>, rows: &[impl Borrow<Row>]) -> Vec<&'a SiteVideo> {
     let videos = site.into_iter().flat_map(|site| &site.videos);
-    videos.filter(|video| rows.iter().any(|row| row.video == video.id)).collect()
+    videos.filter(|video| rows.iter().any(|row| row.borrow().video == video.id)).collect()
 }
 
 impl From<Row> for Issue {
@@ -106,14 +106,31 @@ struct Listed<'a> {
     projects: &'a [(&'a ProjectId, Option<&'a SiteFile>)],
     /// `None`: each video. A row then has the title of its video and the names of the drafts too.
     video: Option<&'a str>,
+    /// A row has the name of its project.
+    named: bool,
     words: &'a [String],
+}
+
+/// A row of a list, with its project.
+struct ListedRow {
+    project: ProjectId,
+    row: Row,
+    state: IssueState,
+}
+
+/// The issues of a list of the web app.
+pub struct IssueList {
+    /// The number of the open ones, and of the closed ones.
+    pub open: usize,
+    pub closed: usize,
+    pub page: Page<ListedIssue>,
 }
 
 /// A query of [`Listed`]: what it reads, then the issues of the list, then its end. The words are in the texts of a row of
 /// the list.
 macro_rules! listed_issues {
     ($what:literal, $end:literal, $of:expr $(, $value:expr)* $(,)?) => {{
-        let Listed { projects, video, words } = $of;
+        let Listed { projects, video, named, words } = $of;
         let (mut keys, mut of, mut ids, mut titles) = (vec![], vec![], vec![], vec![]);
         for (project, site) in *projects {
             keys.push(project.key().to_owned());
@@ -147,7 +164,8 @@ macro_rules! listed_issues {
                    AND has_words($6, issues.text, issues.paragraph, author.email, issues.closed_text, closer.email,
                      'version ' || versions.number,
                      CASE WHEN $5 IS NULL THEN concat_ws(' ', COALESCE(videos.title, issues.video), drafts.name,
-                       array_to_string(closing.names, ' ')) END)"#
+                       array_to_string(closing.names, ' ')) END,
+                     CASE WHEN $7 THEN (SELECT name FROM projects WHERE projects.id = issues.project) END)"#
                 + $end,
             &keys,
             &of,
@@ -155,6 +173,7 @@ macro_rules! listed_issues {
             &titles,
             *video,
             *words,
+            *named,
             $($value),*
         )
     }};
@@ -410,21 +429,6 @@ impl Server {
         Ok(usize::try_from(count.fetch_one(&self.store.database).await?).unwrap_or_default())
     }
 
-    /// The number of the open issues of each project of an organization. A project with no open issue is not in it.
-    pub async fn open_issue_counts(&self, org: &OrgId) -> Result<HashMap<String, usize>> {
-        let counts = sqlx::query!(
-            r#"SELECT project, COUNT(*) AS "count!" FROM issues JOIN projects ON projects.id = project
-               WHERE org = $1 AND closed_at IS NULL AND issues.archived_at IS NULL
-               GROUP BY project"#,
-            org.key(),
-        );
-        let counts = counts.fetch_all(&self.store.database).await?;
-        Ok(counts
-            .into_iter()
-            .map(|row| (row.project, usize::try_from(row.count).unwrap_or_default()))
-            .collect())
-    }
-
     /// The number of the open and of the closed issues of a list. An issue that its agent took back is not one of them.
     async fn issue_counts(&self, of: &Listed<'_>) -> Result<(usize, usize)> {
         let counts = listed_issues!(
@@ -446,14 +450,14 @@ impl Server {
         of: &Listed<'_>,
         view: IssueView,
         page: &Page<()>,
-    ) -> Result<Vec<(Row, IssueState)>, Failure> {
+    ) -> Result<Vec<ListedRow>, Failure> {
         let rows = listed_issues!(
-            r#"SELECT issues.id, issues.video, issues.chapter, issues.number, issues.paragraph, issues.text,
+            r#"SELECT issues.project AS "project: ProjectId", issues.id, issues.video, issues.chapter, issues.number, issues.paragraph, issues.text,
                  author.email AS person, issues.platform, issues.created_at, issues.closed_at, issues.closed_text,
                  closer.email AS "closed_by?", versions.number AS "version?", drafts.branch AS "branch?",
                  drafts.name AS "name?", closing.branches, closing.names"#,
-            " AND (issues.closed_at IS NOT NULL) = $7
-             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $8 OFFSET $9",
+            " AND (issues.closed_at IS NOT NULL) = $8
+             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $9 OFFSET $10",
             of,
             view == IssueView::Closed,
             i64::try_from(page.size)?,
@@ -461,6 +465,7 @@ impl Server {
         );
         let rows = rows.fetch_all(&self.store.database).await?;
         let listed = rows.into_iter().map(|row| {
+            let project = row.project;
             let state = match row.closed_at {
                 None => {
                     let branches = row.branches.unwrap_or_default().into_iter();
@@ -492,7 +497,7 @@ impl Server {
                 platform: row.platform,
                 created_at: row.created_at,
             };
-            (row, state)
+            ListedRow { project, row, state }
         });
         Ok(listed.collect())
     }
@@ -507,7 +512,7 @@ impl Server {
         shown: Option<ClosedPage<'_>>,
     ) -> Result<Result<ClosedIssues, String>, Failure> {
         let projects = &[(&project.id, None)];
-        let of = Listed { projects, video: Some(&said.video.id), words };
+        let of = Listed { projects, video: Some(&said.video.id), named: false, words };
         let (_, count) = self.issue_counts(&of).await?;
         let Some(ClosedPage { cursor }) = shown else {
             return Ok(Ok(ClosedIssues { count, page: None }));
@@ -517,7 +522,7 @@ impl Server {
             Err(why) => return Ok(Err(why)),
         };
         let rows = self.listed_rows(&of, IssueView::Closed, &page).await?;
-        let closed = |(row, state): (Row, IssueState)| match state {
+        let closed = |ListedRow { row, state, .. }: ListedRow| match state {
             IssueState::Open { .. } => None,
             IssueState::Closed { answer, time } => {
                 Some(ClosedIssue { issue: row.placed(Some(said), None), answer, closed: time })
@@ -527,17 +532,18 @@ impl Server {
         Ok(Ok(ClosedIssues { count, page: Some(page) }))
     }
 
-    /// The issues of a project that have the words: the number of the open ones, that of the closed ones, and the page at
-    /// `cursor` of `view`. `site` is the published version. `Err` says why the cursor is wrong.
-    pub async fn issues_of_project(
+    /// The issues of `projects` that have the words, with the page at `cursor` of `view`. Each project has its published
+    /// version. `named`: a row has the name of its project. `Err` says why the cursor is wrong.
+    pub async fn listed_issues(
         &self,
-        project: &Project,
-        site: Option<&SiteFile>,
+        projects: &[(&Project, Option<&SiteFile>)],
+        named: bool,
         words: &[String],
         view: IssueView,
         cursor: Option<&str>,
-    ) -> Result<Result<(usize, usize, Page<ListedIssue>), String>, Failure> {
-        let of = Listed { projects: &[(&project.id, site)], video: None, words };
+    ) -> Result<Result<IssueList, String>, Failure> {
+        let ids: Vec<_> = projects.iter().map(|(project, site)| (&project.id, *site)).collect();
+        let of = Listed { projects: &ids, video: None, named, words };
         let (open, closed) = self.issue_counts(&of).await?;
         let total = match view {
             IssueView::Open => open,
@@ -547,14 +553,22 @@ impl Server {
             Ok(page) => page,
             Err(why) => return Ok(Err(why)),
         };
-        let (rows, states): (Vec<_>, Vec<_>) =
-            self.listed_rows(&of, view, &page).await?.into_iter().unzip();
-        let said = self.said_of(&with_issues(site, &rows)).await?;
-        let listed = rows.into_iter().zip(states).map(|(row, state)| {
+        let rows = self.listed_rows(&of, view, &page).await?;
+        // Two projects can have a video with the same id.
+        let mut said = HashMap::new();
+        for (project, site) in projects {
+            let of_project = rows.iter().filter(|one| one.project == project.id);
+            let of_project: Vec<_> = of_project.map(|one| &one.row).collect();
+            said.insert(&project.id, self.said_of(&with_issues(*site, &of_project)).await?);
+        }
+        let mut listed = Vec::new();
+        for ListedRow { project: id, row, state } in rows {
+            let of = projects.iter().find(|(project, _)| project.id == id);
+            let (project, site) = of.ok_or("an issue of the list is of another project")?;
             let video = site.and_then(|site| site.video(&row.video));
             let title = video.map_or(&row.video, |video| &video.title).clone();
-            let video_id = row.video.clone();
-            let OpenIssue { issue, place } = row.placed(said.get(&video_id), None);
+            let said = said.get(&id).and_then(|said| said.get(&row.video));
+            let OpenIssue { issue, place } = row.placed(said, None);
             let at = match (video, place) {
                 (None, _) => IssueAt::NoVideo,
                 (Some(_), None) => IssueAt::NoSentence,
@@ -563,10 +577,10 @@ impl Server {
                     seconds,
                 },
             };
-            ListedIssue { issue, title, at, state }
-        });
-        let listed = listed.collect();
-        Ok(Ok((open, closed, page.map(|_| listed))))
+            let (address, project_name) = (project.address.to_string(), project.name.clone());
+            listed.push(ListedIssue { issue, address, project_name, title, at, state });
+        }
+        Ok(Ok(IssueList { open, closed, page: page.map(|_| listed) }))
     }
 
     /// How many open issues of each video have a paragraph that is not in `site`.

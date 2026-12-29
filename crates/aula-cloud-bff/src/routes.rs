@@ -63,6 +63,8 @@ impl Routes {
             RUN: page_handler(runs::run),
             RUNS: page_handler(runs::runs),
             ACTIVITY: page_handler(activity::activity),
+            ORG_DRAFTS: page_handler(drafts::org_drafts),
+            ORG_ISSUES: page_handler(issues::org_issues),
             PEOPLE: page_handler(people::people),
             DOWNLOADS: page_handler(downloads::downloads),
             NARRATION_URLS: page_handler(narration_urls::narration_urls),

@@ -13,7 +13,7 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { Issue } from "../../../aula-cloud-client/src/page-texts.ts";
 import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";
-import { ADDRESS, ANA, BEN, CLARA, DIEGO, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
+import { ADDRESS, ANA, BEN, CLARA, DIEGO, PROJECT_NAME, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 /** The paragraph `number` of the chapter `chapterNumber`. */
 function paragraphOf(chapterNumber: number, number: number) {
@@ -308,6 +308,8 @@ export const manyClosed: ClosedIssues = closedList(
 const listed = (of: readonly OpenIssue[], state: (index: number) => ListedIssue["state"]): readonly ListedIssue[] =>
   of.map(({ place, ...issue }, index) => ({
     ...issue,
+    address: ADDRESS,
+    projectName: PROJECT_NAME,
     title: VIDEO_TITLE,
     at:
       place == null
@@ -323,6 +325,8 @@ const listed = (of: readonly OpenIssue[], state: (index: number) => ListedIssue[
 /** An issue on a video that Ana deleted. */
 const ofDeleted: ListedIssue = {
   id: "1b6ed924-6b1d-4e8a-a3f7-2c90d5e41b86",
+  address: ADDRESS,
+  projectName: PROJECT_NAME,
   video: "what-is-inflation",
   title: "What Is Inflation?",
   chapter: "the-price-of-bread",
@@ -360,6 +364,42 @@ const OPEN: readonly ListedIssue[] = [
   })),
   ofDeleted,
 ];
+const ofOnboarding = (id: string, person: string, time: string, seconds: number, text: string): ListedIssue => ({
+  id,
+  address: "team-onboarding",
+  projectName: "Team onboarding",
+  video: "first-day",
+  title: "Your First Day",
+  chapter: "your-accounts",
+  paragraph: "Ask for your accounts before the end of the first day.",
+  text,
+  person,
+  platform: "web",
+  time,
+  at: { kind: "sentence", link: `${videoLinkOf("team-onboarding", "first-day")}?at=your-accounts.1`, seconds },
+  state: { kind: "open", drafts: [] },
+});
+/** The open issues of all the projects: those of the project, and two of another one. */
+export const openIssuesOfAll: IssuesProps["issues"] = pageOf(
+  [
+    ofOnboarding(
+      "7c1f3c52-0f5e-4b0a-9d0c-5a1c7e2b9f10",
+      CLARA,
+      "2026-12-22T16:20:00.000Z",
+      41,
+      "Say who gives the accounts. New people ask me each week.",
+    ),
+    ...OPEN,
+    ofOnboarding(
+      "9e4d2b61-3a77-4c1e-8f25-6b0d9c3a7e21",
+      BEN,
+      "2026-12-15T10:05:00.000Z",
+      62,
+      "The list of the accounts is too small on a phone.",
+    ),
+  ],
+  OPEN.length + 2,
+);
 export const openIssues: IssuesProps["issues"] = pageOf(OPEN, OPEN.length);
 /** The first page of 120 open issues. */
 export const manyOpenIssues: IssuesProps["issues"] = pageOf(

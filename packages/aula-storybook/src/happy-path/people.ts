@@ -1,6 +1,6 @@
 // The page People of the happy path: the team. Ana is the forced admin, and Clara is an admin.
 import type { PeopleProps, PersonRow } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { homePage } from "./data.ts";
+import { homePage, openItems } from "./data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";
 
 const person = (
@@ -22,6 +22,7 @@ export const people: PeopleProps = {
   ...homePage,
   org: "acme",
   orgName: "Acme",
+  openItems,
   people: {
     items: [
       person(ANA, "admin", true),

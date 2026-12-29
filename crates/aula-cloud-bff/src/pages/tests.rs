@@ -46,6 +46,7 @@ mod code;
 mod downloads;
 mod faults;
 mod git;
+mod home_lists;
 mod narration_urls;
 mod newest_version;
 mod orgs;

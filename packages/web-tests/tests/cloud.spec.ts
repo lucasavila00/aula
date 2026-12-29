@@ -349,8 +349,7 @@ const published = (video: string): string => publishedOf("finance", video);
 /** The link of a video of the first revision of the draft `name` of the project "finance". */
 const preview = (name: string, video: string): string => `${ORG}/projects/finance/revisions/1/videos/${video}/${name}`;
 
-/** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. aula-cloud builds only a
- * project that sets `cloud`. */
+/** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. */
 const projectJson = (name: string, heading: string, videos: readonly string[]): string => {
   const { playlists: fixtures }: { playlists: { videos: { id: string }[] }[] } = JSON.parse(
     readFileSync(join(ROOT, "fixtures/aula.json"), "utf8"),
@@ -981,8 +980,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await branch("other-language", base, () =>
       edit("theme.ts", `narrator:"${VOICE.id}"`, 'prebuiltVoices:["aula/george","aula/dora-pt"]'),
     );
-    // aula-cloud builds only a project whose aula.json sets cloud.
-    await branch("no-cloud", base, () => edit("aula.json", `,\n  "cloud": "${APP}"`, ""));
     // The voices of the tests fail a text with the word xyzzy.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // A project with no aula, whose package.json has a script of npm.
@@ -1132,9 +1129,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await draftOf("finance", "other-language")).toMatch(
         /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en, for example aula\/george/,
       );
-      const noCloud = await draftOf("finance", "no-cloud");
-      expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
-      expect(noCloud).toMatch(/\) at git checkout[:\n]/);
       const mute = await draftOf("finance", "mute");
       expect(mute).toMatch(/\) at build[:\n]/);
       expect(mute).toMatch(
@@ -1874,6 +1868,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Home tabs" }).getByRole("tab")).toHaveText([
       "Projects",
+      /^Drafts/,
+      /^Issues/,
       "Activity",
       "People",
       "Narration URLs Admin",
@@ -2160,6 +2156,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(homeTabs.getByRole("tab")).toHaveText([
       "Projects",
+      /^Drafts/,
+      /^Issues/,
       "Activity",
       "People",
       "Narration URLs Admin",

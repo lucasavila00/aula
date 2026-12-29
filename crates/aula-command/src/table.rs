@@ -118,7 +118,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--resolution",
         value: Some("<720|1080|1440|2160>"),
         choices: &["720", "1080", "1440", "2160"],
-        about: "the height of the exported video in pixels; its width is the height × 16 / 9 (default: 720)",
+        about: "the height of the exported video in pixels; its width is the height × 16 / 9 (default: 1080)",
     },
     OptionRow {
         name: "--fps",
@@ -149,34 +149,6 @@ pub const OPTIONS: &[OptionRow] = &[
         value: None,
         choices: &[],
         about: "the build makes the sound of each video in each voice of theme.narration.prebuiltVoices (default: only the initial narrator), and the page only plays the files (default: the browser speaks)",
-    },
-];
-
-/// The options of `aula export-cloud`. Those of `aula export` have other values and other defaults.
-pub const EXPORT_CLOUD_OPTIONS: &[OptionRow] = &[
-    OptionRow {
-        name: "--narrator",
-        value: Some("<voice>"),
-        choices: &[],
-        about: "one of the prebuilt voices of the video, for example aula/george (default: the narrator of the video)",
-    },
-    OptionRow {
-        name: "--captions",
-        value: Some("<picture|track|off>"),
-        choices: &["picture", "track", "off"],
-        about: "track: a clean picture and a subtitle track in the MP4; picture: draw the captions in the picture, as the player shows them; off: no captions (default: track)",
-    },
-    OptionRow {
-        name: "--resolution",
-        value: Some("<720|1080>"),
-        choices: &["720", "1080"],
-        about: "the height of the video in pixels; its width is the height × 16 / 9 (default: 1080)",
-    },
-    OptionRow {
-        name: "--fps",
-        value: Some("<30|60>"),
-        choices: &["30", "60"],
-        about: "the frame rate of the video (default: 60)",
     },
 ];
 
@@ -257,7 +229,7 @@ pub const COMMANDS: &[CommandRow] = &[
         ],
         required: &[],
         summary: "The video file to send to a person, never a check: narrated in this run.",
-        description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate; 2160 needs 8 GB of memory, or --ignore-memory) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration, its voice and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: give --video <id>.",
+        description: "The video file to send to a person: narrated in this run, H.264 at 1920x1080 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate; 2160 needs 8 GB of memory, or --ignore-memory) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration, its voice and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: give --video <id>.",
     },
     CommandRow {
         name: CommandName::ExportCloud,

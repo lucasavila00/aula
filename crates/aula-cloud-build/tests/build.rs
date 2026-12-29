@@ -119,7 +119,8 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
     let expected = sentences.map(support::asked);
     assert_eq!(spoken, expected);
-    // The next build speaks only the new sentence.
+    // The next build speaks only the new sentence. With no `cloud` in its aula.json, it has that of the server.
+    server.files.insert("aula.json".into(), support::project(None)["aula.json"].clone());
     server.shared.requests.lock().unwrap().clear();
     let chapter = server.files["chapter.ts"].replace("draws a square.", "draws one square.");
     server.files.insert("chapter.ts".into(), chapter);
@@ -169,6 +170,8 @@ async fn a_project_that_the_install_does_not_build_is_refused() {
     ] {
         let mut server = Server::start().await;
         server.keep_program();
+        // The build needs no `cloud` in aula.json to give each of these errors.
+        server.files.insert("aula.json".into(), support::project(None)["aula.json"].clone());
         let text = server.files[file].replace(from, to);
         assert_ne!(text, server.files[file]);
         server.files.insert(file.into(), text);
@@ -224,6 +227,7 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
 
     // A wrong aula.json has its place and its fix.
     let mut server = Server::start().await;
+    server.keep_program();
     let config = server.files["aula.json"].clone();
     server.files.insert("aula.json".into(), config.replace(r#""en""#, "\n\"fr\""));
     let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
@@ -365,7 +369,7 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         symlink(outside.join("aula.json"), folder.join("aula.json")).unwrap();
     });
     let errors = server.build(&commit, "work").await.result.unwrap_err().to_string();
-    assert!(errors.starts_with("aula.json: "), "{errors}");
+    assert!(errors.starts_with("[no-aula-json]: "), "{errors}");
     assert_eq!(files(&outside).len(), 1);
 }
 

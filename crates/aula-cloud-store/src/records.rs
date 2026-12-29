@@ -185,6 +185,8 @@ pub struct Revision {
 
 /// A row of `drafts`.
 pub struct DraftRow {
+    /// Its project.
+    pub project: ProjectId,
     /// Its branch: its id.
     pub branch: String,
     /// What people read.
@@ -218,7 +220,7 @@ impl DraftRow {
 macro_rules! drafts {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query!(
-            r#"SELECT drafts.branch, name, closed_at, newest.number AS "revision!",
+            r#"SELECT drafts.project AS "project: aula_cloud_store::projects::ProjectId", drafts.branch, name, closed_at, newest.number AS "revision!",
                  newest."commit" AS "head!: aula_cloud_store::records::CommitColumn", subject AS "subject!",
                  pushed_at AS "pushed_at!", pushed_by AS "person: aula_cloud_store::people::PersonId",
                  (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,
@@ -230,6 +232,7 @@ macro_rules! drafts {
             $(, $value)*
         )
         .map(|row| $crate::records::DraftRow {
+            project: row.project,
             branch: row.branch,
             name: row.name,
             newest: $crate::records::Revision {

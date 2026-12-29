@@ -4,8 +4,8 @@
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
-    DiffFromKind, DraftIssue, DraftState, ProjectPath, Revision, RunRow, Squashed, Thread,
-    TopBarLevel, VideoDiffProps,
+    DiffFromKind, DraftIssue, DraftState, OrgDraftsProps, OrgPath, ProjectPath, Revision, RunRow,
+    SearchQuery, Squashed, Thread, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
     BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
@@ -71,14 +71,58 @@ pub async fn drafts(
     view: View,
     _: Request,
     path: ProjectPath,
-    _: aula_cloud_contract::SearchQuery,
+    _: SearchQuery,
 ) -> Result<BranchesProps, Reply> {
     let project = view.project(&path.address).await?;
-    let mut branches = Vec::new();
-    for draft in app.server.drafts(&project.id).await? {
+    let rows = app.server.drafts(&project.id).await?;
+    let branches = branch_rows(&view, &[&project], rows).await?;
+    let head = view.head_of(&project).await?;
+    Ok(BranchesProps {
+        bar: view.bar_of_project(&project),
+        head: page_head(&["Drafts", &project.name]),
+        project: head,
+        branches,
+    })
+}
+
+/// The open drafts of all the projects of the organization, the one with the newest push first. No draft is of an archived
+/// project: nobody can change it.
+pub async fn org_drafts(
+    _: WebApp,
+    view: View,
+    _: Request,
+    _: OrgPath,
+    _: SearchQuery,
+) -> Result<OrgDraftsProps, Reply> {
+    let projects = view.server.unarchived_projects(&view.member.org.id).await?;
+    let projects: Vec<&Project> = projects.iter().map(|project| &**project).collect();
+    let ids: Vec<_> = projects.iter().map(|project| project.id.key().to_owned()).collect();
+    let rows = view.server.open_drafts_of(&ids).await?;
+    Ok(OrgDraftsProps {
+        bar: view.bar_of_home(),
+        head: page_head(&["Drafts"]),
+        org: view.org().org,
+        org_name: view.member.org.name.clone(),
+        open_items: view.open_items().await?,
+        branches: branch_rows(&view, &projects, rows).await?,
+    })
+}
+
+/// The rows of the drafts `drafts`, which are of `projects`.
+async fn branch_rows(
+    view: &View,
+    projects: &[&Project],
+    drafts: Vec<DraftRow>,
+) -> Result<Vec<BranchRow>, Failure> {
+    let mut rows = Vec::new();
+    for draft in drafts {
+        let project = projects.iter().find(|project| project.id == draft.project);
+        let project = project.ok_or("a draft of the list is of another project")?;
         let newest = &draft.newest;
-        let builds = app.server.store.builds_of(&project.id, newest.commit.as_str()).await?;
-        branches.push(BranchRow {
+        let builds = view.server.store.builds_of(&project.id, newest.commit.as_str()).await?;
+        rows.push(BranchRow {
+            address: project.address.to_string(),
+            project_name: project.name.clone(),
             state: draft.state(),
             revision: newest.number,
             check: view.check(&builds),
@@ -89,13 +133,7 @@ pub async fn drafts(
             branch: draft.branch,
         });
     }
-    let head = view.head_of(&project).await?;
-    Ok(BranchesProps {
-        bar: view.bar_of_project(&project),
-        head: page_head(&["Drafts", &project.name]),
-        project: head,
-        branches,
-    })
+    Ok(rows)
 }
 
 pub async fn draft(

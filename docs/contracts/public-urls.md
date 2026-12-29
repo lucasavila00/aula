@@ -79,6 +79,8 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
+| `<org>/drafts`, `<org>/drafts?q=<text>` | The open drafts of all the projects that are not archived. With `q`, those that match the text of the search. The browser finds them. |
+| `<org>/issues`, `<org>/issues?q=<text>` | The open issues of the same projects. With `q`, those that match the text of the search. The server finds them. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
 | `<org>/people`                                                                 | Each person who signed in, and their level.                               |
 | `<org>/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |

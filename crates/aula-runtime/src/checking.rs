@@ -52,7 +52,7 @@ use tokio::sync::oneshot;
 use self::cloud::Out;
 use self::running::Ahead;
 use self::speaking::SpeechCache;
-use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
+use crate::chapters::{Checked, Failed, Steps, checked, narrator, of_json};
 use crate::draw::Scene;
 use crate::host::{Either, Failure, files_of, is_there, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
@@ -261,7 +261,7 @@ impl Checking {
             version: Arc::clone(&state.version),
             kept: Arc::clone(&state.kept),
             temp: state.host.env().temp,
-            cloud: cloud_of(state, &project),
+            cloud: project.declared.json.cloud.clone(),
             page: state.modules.next_to_entry("../web/site").into(),
             project,
             printed: Mutex::default(),

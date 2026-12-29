@@ -199,7 +199,7 @@ exit 1
 exports[`a new video of a project with cloud has no linkId 1`] = `
 "[draft: check, draft: export, check, build]
 aula.json
-  24:9 error[link-id-missing]: the video draft has no linkId: with cloud in aula.json, each video needs one for its link
+  24:9 error[link-id-missing]: the video draft has no linkId: each video of a project of aula-cloud needs one for its link
        fix: write in the video draft of aula.json: "linkId": "<new>"
 exit 1
 "

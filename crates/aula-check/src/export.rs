@@ -308,9 +308,8 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
     let theme = &options.look.captions;
     let language = subtitle_language(options.language);
     let captions_mode = options.captions.unwrap_or(Captions::Track);
-    let burn = captions_mode == Captions::Picture && theme.on;
-    let track =
-        captions_mode == Captions::Track || (captions_mode == Captions::Picture && !theme.on);
+    let burn = captions_mode == Captions::Picture;
+    let track = captions_mode == Captions::Track;
     let srt_file = (captions_mode == Captions::Srt)
         .then(|| format!("{}.srt", options.out.strip_suffix(".mp4").unwrap_or(options.out)));
     let work = |file: &str| format!("{}/{file}", options.work);
@@ -444,7 +443,7 @@ mod tests {
 
     /// The arguments of the video of the last chapter of `video`.
     fn args(video: &CaptionedVideo) -> String {
-        let steps = plan(video, Some(Captions::Track), true);
+        let steps = plan(video, Some(Captions::Track));
         let (file, chapter) = steps.chapters.last().unwrap();
         chapter_args(chapter, VideoFormat::new(720, None), "/s", file).join(" ")
     }
@@ -472,7 +471,7 @@ mod tests {
         assert!(ffmpeg.contains("-i /s/clip.mp4 "), "{ffmpeg}");
         assert!(ffmpeg.contains("enable='between(n,30,59)'"), "{ffmpeg}");
         assert!(ffmpeg.ends_with(CODEC), "{ffmpeg}");
-        let last = plan(&video, Some(Captions::Track), true).ffmpeg.join(" ");
+        let last = plan(&video, Some(Captions::Track)).ffmpeg.join(" ");
         assert!(last.contains("-c:v copy -c:a copy"), "{last}");
 
         let clips = heard_clips(&video.video);
@@ -519,13 +518,13 @@ mod tests {
         }
     }
 
-    /// The plan of `video` with `--captions <captions>` and with captions in the theme or not.
-    fn plan(video: &CaptionedVideo, captions: Option<Captions>, on: bool) -> ExportPlan {
+    /// The plan of `video` with `--captions <captions>`. The captions are off in the theme.
+    fn plan(video: &CaptionedVideo, captions: Option<Captions>) -> ExportPlan {
         let (size, colors) = (CaptionSize::Medium, CaptionColors::WhiteOnDark);
         let look = SnapshotLook {
             narrator: "aula/george".into(),
             notice: Some("CC BY".into()),
-            captions: ThemeCaptions { on, size, colors },
+            captions: ThemeCaptions { on: false, size, colors },
             music: None,
         };
         let options = ExportOptions {
@@ -553,25 +552,17 @@ mod tests {
 
     #[test]
     fn captions_in_the_picture_are_draw_commands() {
-        let steps = plan(&video(vec![]), Some(Captions::Picture), true);
+        let steps = plan(&video(vec![]), Some(Captions::Picture));
         let captions = &steps.chapters[0].1.captions;
         assert_eq!(captions.len(), 1);
         assert_eq!((captions[0].from, captions[0].to), (0, 89));
         assert!(!captions[0].commands.is_empty());
+        assert!(!steps.ffmpeg.join(" ").contains("mov_text"));
     }
 
     #[test]
     fn default_captions_are_a_track() {
-        let steps = plan(&video(vec![]), None, true);
-        assert!(steps.chapters.iter().all(|(_, one)| one.captions.is_empty()));
-        assert!(steps.ffmpeg.join(" ").contains(
-            "-map 2:s:0 -c:s mov_text -metadata:s:s:0 language=eng -disposition:s:0 default"
-        ));
-    }
-
-    #[test]
-    fn captions_off_in_the_theme_are_a_track() {
-        let steps = plan(&video(vec![]), Some(Captions::Picture), false);
+        let steps = plan(&video(vec![]), None);
         assert!(steps.chapters.iter().all(|(_, one)| one.captions.is_empty()));
         assert!(steps.ffmpeg.join(" ").contains(
             "-map 2:s:0 -c:s mov_text -metadata:s:s:0 language=eng -disposition:s:0 default"

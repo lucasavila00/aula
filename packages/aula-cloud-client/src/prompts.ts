@@ -114,7 +114,7 @@ export const DOWNLOAD_VIDEO = {
     [
       `In the aula-cloud project ${project}, make the MP4 file of ${it}. Choose where to make it:`,
       "1. Look at your computer: its memory, and if ffmpeg is there.",
-      "2. With 8 GB of memory or more, ffmpeg, and a voice of aula: clone the project and run aula export with --resolution 1080.",
+      "2. With 8 GB of memory or more, ffmpeg, and a voice of aula: clone the project and run aula export.",
       "3. With less memory, no ffmpeg, or a voice of the server and no narration URL: use the tool export of aula-cloud.",
       "4. Only your computer can make 4K, with --resolution 2160. In ~/.config/aula/config.jsonc, set limits.maxMemoryGigabytes to 8 or more, from the memory that your computer has: with no setting, aula uses 4. When your computer cannot make 4K, tell me why, and ask me before you make a smaller file.",
       "5. Tell me which of the two you used, and give me the file or its link.",

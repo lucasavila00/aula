@@ -191,8 +191,6 @@ async fn site(
     let speech = commit.speech.clone();
     happens(Event::Started(Step::GitCheckout));
     source::checkout(commit, work, &project, &mut |line| happens(Event::Line(line))).await?;
-    let (app, from) = (install.app.clone(), project.clone());
-    work.blocking(move || source::check(&app, &from)).await?;
     happens(Event::Started(Step::NpmCi));
     packages::install(install, work, &project, &mut |line| happens(Event::Line(line))).await?;
     let from = project.clone();

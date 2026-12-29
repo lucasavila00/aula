@@ -78,6 +78,7 @@ aula_inertia::routes! {
         action "/{org}/actions/project/rename" => RENAME_PROJECT(path: OrgPath, body: RenameProject);
 
         // The drafts.
+        page "/{org}/drafts" => ORG_DRAFTS(path: OrgPath, query: SearchQuery) -> OrgDraftsProps;
         page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: SearchQuery) -> BranchesProps;
         page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath) -> BranchProps;
         page "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}"
@@ -129,6 +130,7 @@ aula_inertia::routes! {
         action "/{org}/actions/downloads/show" => SHOW_DOWNLOADS(path: OrgPath, body: ShowDownloads);
 
         // The issues of the published videos, and the threads of the drafts.
+        page "/{org}/issues" => ORG_ISSUES(path: OrgPath, query: SearchQuery) -> OrgIssuesProps;
         page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath, query: SearchQuery) -> IssuesProps;
         action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
         action "/{org}/actions/issue/close" => CLOSE_ISSUE(path: OrgPath, body: CloseIssue);

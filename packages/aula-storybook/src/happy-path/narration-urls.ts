@@ -1,6 +1,6 @@
 // The page Narration URLs of the happy path: Ana and Clara, the two admins, made them for the team.
 import type { NarrationUrl, NarrationUrlsProps } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { homePage } from "./data.ts";
+import { homePage, openItems } from "./data.ts";
 import { ANA, CLARA } from "./team.ts";
 
 const at = (time: string): string => `2026-12-${time}:00.000Z`;
@@ -21,6 +21,7 @@ export const narrationUrls: NarrationUrlsProps = {
   ...homePage,
   org: "acme",
   orgName: "Acme",
+  openItems,
   urls: {
     items: [
       url(4, "For Diego", CLARA, "22T09:30", "2027-01-21T09:30:00.000Z"),

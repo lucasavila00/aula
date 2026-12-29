@@ -34,13 +34,14 @@ pub async fn videos(
         }
     };
     let mut projects = Vec::new();
-    let open_issues = app.server.open_issue_counts(&view.member.org.id).await?;
+    let open = app.server.open_items(&view.member.org.id).await?;
     for project in app.server.readable_projects(&view.member.reader()).await? {
         let published = app.server.published(&project.id).await?;
+        let items = open.of(&project.id);
         projects.push(ProjectRow {
             playlists: playlists_of(&app.server, &project, published.as_ref()).await?,
-            open_drafts: app.server.open_drafts(&project.id).await?,
-            open_issues: open_issues.get(project.id.key()).copied().unwrap_or_default(),
+            open_drafts: items.drafts,
+            open_issues: items.issues,
             org: project.org.to_string(),
             address: project.address.to_string(),
             name: project.name,
@@ -53,6 +54,7 @@ pub async fn videos(
         head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
+        open_items: open.all(),
         can_rename: view.member.has(Right::RenameOrg),
         app,
         connector: view.connector(),

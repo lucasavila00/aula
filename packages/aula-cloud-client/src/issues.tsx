@@ -32,18 +32,16 @@ export function LostIssues({ count }: { readonly count: number }) {
 const idIn = (codeMode: boolean, { id }: Issue): string | null | undefined => (codeMode ? id : null);
 
 /** The dialog that closes an issue on a published video, and the function that opens it. */
-export function useClosing(
-  capabilities: Capabilities<CloudInertiaCapability>,
-  { org, address }: Pick<VideoProps, "org" | "address">,
-) {
+export function useClosing(capabilities: Capabilities<CloudInertiaCapability>, { org }: Pick<VideoProps, "org">) {
   const { url } = usePage();
   const action = useAction(capabilities, "/{org}/actions/issue/close", { org });
   const [open, setOpen] = useState(false);
   /** The issue of the dialog. It stays while the dialog closes. */
-  const [closing, setClosing] = useState<Issue | null | undefined>(null);
+  const [closing, setClosing] = useState<{ readonly address: string; readonly issue: Issue } | null | undefined>(null);
   return {
-    close: (issue: Issue): void => {
-      setClosing(issue);
+    /** Closes an issue of the project `address`. */
+    close: (address: string, issue: Issue): void => {
+      setClosing({ address, issue });
       setOpen(true);
     },
     dialog: (
@@ -57,10 +55,10 @@ export function useClosing(
         onSend={(text, sent) => {
           if (closing == null) return;
           void action.submit(
-            { address, issue: closing.id, text, back: url },
+            { address: closing.address, issue: closing.issue.id, text, back: url },
             {
               ...ONLY_ISSUES,
-              only: [...ONLY_ISSUES.only, "open", "closed", "project"],
+              only: [...ONLY_ISSUES.only, "open", "closed", "project", "openItems"],
               ...sent,
             },
           );
@@ -68,7 +66,7 @@ export function useClosing(
       >
         {closing != null && (
           <div className="max-h-32 overflow-y-auto">
-            <MessageText text={closing.text} said={closing} />
+            <MessageText text={closing.issue.text} said={closing.issue} />
           </div>
         )}
       </ReasonDialog>
@@ -111,7 +109,7 @@ export function VideoIssues({
   } = video;
   const list = useVideoIssues(capabilities, org, video.link, closed);
   const { words } = list.search;
-  const { close, dialog } = useClosing(capabilities, { org, address });
+  const { close, dialog } = useClosing(capabilities, { org });
   const prompt = usePromptDialog(capabilities);
   // A row has its paragraph only when the video does not say it any more.
   const open = issues.filter(({ text, person, paragraph, place }) =>
@@ -139,7 +137,7 @@ export function VideoIssues({
             <DropdownMenu.Item
               onClick={() => {
                 forget();
-                close(issue);
+                close(address, issue);
               }}
             >
               Close

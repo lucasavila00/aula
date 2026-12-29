@@ -184,7 +184,7 @@ For a video that is not on aula-cloud, run `aula export <file.mp4>`. A video on 
 Choose in this order:
 
 1. Look at your computer: its memory, and if `ffmpeg` is there.
-2. With 8 GB of memory or more, `ffmpeg`, and a voice of aula: use your computer. With no `--resolution`, the file is 720p, so give `--resolution 1080` for the size that aula-cloud makes.
+2. With 8 GB of memory or more, `ffmpeg`, and a voice of aula: use your computer.
 3. With less memory, no `ffmpeg`, or a voice of the server and no narration URL: use aula-cloud.
 4. For 4K, 1440p or an SRT file, only your computer can do it. When it cannot, say why, and ask before you make a different file.
 5. Say which of the two you used, and give the file or its link.

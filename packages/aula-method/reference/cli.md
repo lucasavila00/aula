@@ -70,7 +70,7 @@ A playlist:
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
 | `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaThumbnail`](./api.md#the-thumbnail). |
 | `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
-| `linkId` | With `cloud` | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
+| `linkId` | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
 
 - An id has lowercase letters and digits, in words joined by one `-`. It is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
 - `theme`, `thumbnail` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
@@ -97,7 +97,7 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 `linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`.
 
-- Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
+- Never write one by hand. With `cloud` in `aula.json` and no `linkId`, the fix of `aula check` has a new one: copy it.
 - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
 - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 
@@ -271,11 +271,11 @@ Open the picture with your image tool.
 - It narrates the video in the run, with the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
 - It speaks the voice of aula of the language ([Voices](./narration.md#voices)). Each other voice needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - `--narrator <voice>` makes the file with this voice and does not change the source, for example `--narrator aula/george`. Ask the person before you use this option: the file then has another voice than the video. A voice that is not there is the error `wrong-argument`.
-- It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
+- It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` always draws them in the picture, with the size and the colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video.
 - It needs `ffmpeg` on the `PATH`.
 - It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
-- `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 720).
+- `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 1080).
 
 A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
 
@@ -318,7 +318,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/acme/speec
 
 ## export-cloud
 
-A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes `--narrator` (one of the prebuilt voices of the video), `--resolution` (720 or 1080), `--fps` and `--captions` (`track`, `picture` or `off`). For a project on your machine, use [`export`](#export).
+A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes the options `--narrator` (one of the prebuilt voices of the video), `--resolution`, `--fps` and `--captions` of [`export`](#export). For a project on your machine, use `aula export`.
 
 ## build-cloud
 
@@ -333,7 +333,7 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 | `<out>` | A new or an empty folder outside the project. |
 | `--speech-server <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
 | `--language <language>` | The language of the server. A project in another language is the error `wrong-language`. |
-| `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
+| `--cloud <origin>` | The address of the server. The files that aula downloads come from it, also when `aula.json` has no `cloud`. |
 
 - It always runs in the sandbox.
 - It checks the videos as `aula build` does. Each video must also have a [`linkId`](#the-link-of-a-video) that no other video has. With an error, the build fails and `<out>` has no video.

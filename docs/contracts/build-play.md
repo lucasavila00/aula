@@ -22,9 +22,7 @@ What a host and aula give each other. A host is a program that builds a project 
 
 ### The command
 
-Before it installs the locked packages, the host reads `aula.json` of the project ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)). It refuses a project with no `cloud`. The build does not use the value: `--cloud` takes its place, so an old commit builds after a change of the host name.
-
-Then the host runs this command in the project. One process checks the videos, speaks their sentences and saves what plays them.
+The host installs the locked packages, and runs this command in the project. One process checks the videos, speaks their sentences and saves what plays them.
 
 ```sh
 AULA_CACHE=<cache> HOME=<temp> TMPDIR=<temp> \
@@ -37,7 +35,7 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 | `<out>` | A new or an empty folder outside the project. The command writes [its files](#the-files-of-a-build) there. |
 | `--speech-server <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. In aula-cloud, it is [the git + build server](speech-server.md#aula-cloud-is-a-speech-server), also when the install has more than one speech server. |
 | `--language <language>` | The language of the install: `en`, `pt-BR` or `es`. |
-| `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. |
+| `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. It takes the place of the `cloud` of `aula.json`, so an old commit builds after a change of the host name. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache) |
 | `TMPDIR` | A folder of this build, for the temporary files |
 | `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` and `limits.maxMemoryGigabytes` of [its own settings](../cloud/install.md#the-settings). |
@@ -168,9 +166,9 @@ The host runs the program of the version that built the video. `<video>` is a fo
 | Option | Values | Default |
 | --- | --- | --- |
 | `--narrator` | One of the prebuilt voices of the video | The narrator of the video |
-| `--resolution` | The height in pixels: `720` or `1080` | `1080` |
+| `--resolution` | The height in pixels: `720`, `1080`, `1440` or `2160` | `1080` |
 | `--fps` | `30` or `60` frames each second | `60` |
-| `--captions` | `track`: a subtitle track. `picture`: in the picture. `off`: none. | `track` |
+| `--captions` | `track`: a subtitle track. `picture`: in the picture. `srt`: an SRT file next to the MP4 file. `off`: none. | `track` |
 
 - The command needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. `ffmpeg` reads only files, and a clip only as MP4, WebM, WAV or MP3. It needs no project and no network.
 - It keeps the video of each chapter and the sound of the file in [the asset cache](#the-asset-cache). The next export of the same video makes only the parts that changed, and `ffmpeg` copies the others.
@@ -327,7 +325,7 @@ The host is the newest program of an install: a project never uses an aula newer
 | --- | --- | --- | --- |
 | Each file of `files/`, and `player` of a `PlayFile` | The program | The player and the program of the same release | Private |
 | `build.json`, `texts/`, and `starts` and `files` of a `PlayFile`. The lines of the steps. `player.json`. The line `drew <n>/<count> frames` | The program | The host | Stable |
-| `version` of the package. The name and the file `aula` of the package of the program. `cloud` of `aula.json` | The packages and the project | The host | Stable |
+| `version` of the package. The name and the file `aula` of the package of the program | The packages | The host | Stable |
 | The command lines | The host | The program | Fixed |
 | `AULA_CACHE`, `TMPDIR`, and the folder `<video>` of `aula export-cloud` | The host | The program | Stable |
 | What the host serves, and what the player needs of its page. `Start`, but not its `player`. The start of a video. `PageMessage`. The mode of the page | The host | The player | Stable |
