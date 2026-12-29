@@ -782,17 +782,25 @@ async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
 }
 
 impl Install {
-    /// Stops the git + build server. The frontend server goes on.
+    /// Stops the git + build server: each request to it fails. The frontend server goes on.
     async fn stop_git_build(&mut self) {
         self.stop_queue().await;
         let [_, git] = &mut self.listen;
         git.abort();
         assert!(git.await.unwrap_err().is_cancelled());
+        let listener = on(&self.sockets[1]);
+        self.listen[1] = tokio::spawn(async move {
+            loop {
+                drop(listener.accept().await?);
+            }
+        });
         self.git_build._data_lock.unlock().unwrap();
     }
 
     /// Starts the git + build server again, on the same volumes and at the same port.
     async fn start_git_build(&mut self) {
+        self.listen[1].abort();
+        assert!((&mut self.listen[1]).await.unwrap_err().is_cancelled());
         let settings = &self.server.settings;
         let port = settings.git_build_url.port().unwrap();
         let of_git = git_settings(
@@ -806,7 +814,7 @@ impl Install {
         );
         self.git_build = GitBuild::open(of_git, port).await.unwrap();
         let app = aula_cloud_git_build::router(&self.git_build).unwrap();
-        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+        let listener = on(&self.sockets[1]);
         self.listen[1] = tokio::spawn(async move { axum::serve(listener, app).await });
         self.start_queue();
     }

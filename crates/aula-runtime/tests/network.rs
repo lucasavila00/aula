@@ -164,11 +164,11 @@ fn the_caller_permits_each_url() {
 
 #[test]
 fn an_error_says_which_url_and_why() {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
-    let url = format!("http://{}", listener.local_addr().expect("an address"));
-    drop(listener);
-    let refused = error(&url);
-    assert!(refused.contains(&url) && refused.contains("Connection refused"), "{refused}");
+    // Nothing listens at this port. A port that a test closes can stay open for a moment: a program that another test
+    // starts has each open socket of this process until its `exec`.
+    let url = "http://127.0.0.1:1";
+    let refused = error(url);
+    assert!(refused.contains(url) && refused.contains("Connection refused"), "{refused}");
     // The server closes the connection with no answer.
     let ended = error(&serve(|_| Vec::new()));
     assert!(ended.ends_with(": connection closed before message completed"), "{ended}");
