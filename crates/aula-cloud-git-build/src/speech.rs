@@ -35,7 +35,7 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
-use tokio::sync::{OwnedMutexGuard, OwnedSemaphorePermit};
+use tokio::sync::{OnceCell, OwnedMutexGuard, OwnedSemaphorePermit};
 use tokio::time::timeout;
 use url::Url;
 
@@ -48,6 +48,8 @@ use crate::turns::{Locks, Turns};
 const MOST: Duration = Duration::from_secs(4 * 60);
 /// The most time that a request waits for its turn.
 const WAIT: Duration = Duration::from_secs(30);
+/// The most time of the check of a voice of a last list. With `MOST` and `WAIT`, it is less than the 5 minutes.
+const CHECK: Duration = Duration::from_secs(20);
 
 /// A speech server of the settings.
 #[derive(Clone)]
@@ -62,7 +64,9 @@ struct RealServer {
 #[derive(Clone)]
 struct Known {
     server: RealServer,
-    version: String,
+    voice: ServerVoice,
+    /// Set when its server gave it for this list, or in a check after that. The new sentences share one check.
+    checked: Arc<OnceCell<()>>,
 }
 
 /// What a real speech server answers.
@@ -82,8 +86,8 @@ pub struct Speech {
     servers: Vec<RealServer>,
     /// The folder of the sentences: `<hash>.wav`.
     sounds: PathBuf,
-    /// The voices of the last list, by their ids.
-    voices: Mutex<Option<HashMap<String, Known>>>,
+    /// The voices of the last list, in its order. They have the last correct list of each server.
+    voices: Mutex<Option<Vec<Known>>>,
     /// The sentences that a request makes now, by their hash.
     making: Locks,
     /// Who can ask a speech server now.
@@ -188,8 +192,9 @@ impl Speech {
         Ok(Some(BuildSecret { speech: self, secret }))
     }
 
-    /// The voices of all the speech servers, in one list. One server with no correct list, or a voice of two servers, is an
-    /// error: a shorter list would say that a voice is not there.
+    /// The voices of all the speech servers, in one list. A server with no correct list keeps its voices of the last
+    /// list. With no last list, or with a voice of two servers, it is an error: a shorter list would say that a voice is not
+    /// there.
     async fn list(&self) -> Answer {
         let wrong = |why: String| {
             let why = format!(
@@ -198,14 +203,20 @@ impl Speech {
             refusal(StatusCode::BAD_GATEWAY, why)
         };
         let lists = join_all(self.servers.iter().map(|server| self.voices_of(server))).await;
-        let mut known = HashMap::<_, Known>::new();
-        let mut voices = Vec::new();
+        let mut known = Vec::<Known>::new();
         for (server, list) in self.servers.iter().zip(lists) {
-            for one in list.map_err(wrong)? {
-                let id = &one.voice.id;
-                let version = one.version.clone();
-                let before = known.insert(id.clone(), Known { server: server.clone(), version });
-                if let Some(Known { server: other, .. }) = before
+            let (list, checked) = match list {
+                Ok(list) => (list, Some(())),
+                Err(why) => {
+                    let Some(last) = self.last_of(server) else { return Err(wrong(why)) };
+                    eprintln!("aula-cloud warning: {why}. aula-cloud uses its last list");
+                    (last, None)
+                }
+            };
+            for voice in list {
+                let id = &voice.voice.id;
+                if let Some(Known { server: other, .. }) =
+                    known.iter().find(|one| one.voice.voice.id == *id)
                     && other.name != server.name
                 {
                     return Err(wrong(format!(
@@ -213,13 +224,22 @@ impl Speech {
                         other.name, server.name
                     )));
                 }
-                voices.push(one);
+                let checked = Arc::new(OnceCell::new_with(checked));
+                known.push(Known { server: server.clone(), voice, checked });
             }
         }
+        let voices = known.iter().map(|one| one.voice.clone()).collect();
         let list = serde_json::to_vec(&ServerVoices { voices });
         let list = list.map_err(|error| wrong(error.to_string()))?;
         *locked(&self.voices) = Some(known);
         Ok(list)
+    }
+
+    /// The voices of `server` in the last list, or `None` when there is no last list.
+    fn last_of(&self, server: &RealServer) -> Option<Vec<ServerVoice>> {
+        let voices = locked(&self.voices);
+        let of_server = voices.as_ref()?.iter().filter(|one| one.server.name == server.name);
+        Some(of_server.map(|one| one.voice.clone()).collect())
     }
 
     /// The voices of `server`, or why there is no list.
@@ -239,17 +259,50 @@ impl Speech {
             .map_err(|why| format!("the speech server \"{name}\" gives a wrong list: {why}"))
     }
 
-    /// The server and the version of `voice` in the last list.
+    /// `voice` in the last list.
     async fn known(&self, voice: &str) -> Result<Known, SpeechRefusal> {
         // The first sentence after a start of the server.
         if locked(&self.voices).is_none() {
             self.list().await?;
         }
         let voices = locked(&self.voices);
-        voices.as_ref().and_then(|voices| voices.get(voice)).cloned().ok_or_else(|| {
+        let known = voices.iter().flatten().find(|one| one.voice.voice.id == voice);
+        known.cloned().ok_or_else(|| {
             let why = format!("the speech server of aula-cloud does not have the voice {voice}");
             refusal(StatusCode::NOT_FOUND, why)
         })
+    }
+
+    /// The server of `voice`, for a new sentence that has `version` in its name. A server that gave no correct list can be
+    /// down for a change of its voices. So it gives its list first: the sound of another version must not get this name.
+    async fn server_of(&self, voice: &str, version: &str) -> Result<RealServer, SpeechRefusal> {
+        // Not the voice from before the wait for the turn: another list can be there now.
+        let Known { server, voice: now, checked } = self.known(voice).await?;
+        let is_same = |one: &ServerVoice| one.voice.id == voice && one.version == version;
+        let changed = || {
+            format!(
+                "the speech server \"{}\" now has another version of the voice {voice}, or does not have it: build again",
+                server.name
+            )
+        };
+        let check = checked.get_or_try_init(async || {
+            let list = self.voices_of(&server).await?;
+            list.iter().any(is_same).then_some(()).ok_or_else(changed)
+        });
+        let why = if is_same(&now) {
+            match timeout(CHECK, check).await {
+                Ok(Ok(())) => return Ok(server.clone()),
+                Ok(Err(why)) => why,
+                Err(_) => format!(
+                    "the speech server \"{}\" gives no list in {} seconds",
+                    server.name,
+                    CHECK.as_secs()
+                ),
+            }
+        } else {
+            changed()
+        };
+        Err(refusal(StatusCode::BAD_GATEWAY, why))
     }
 
     /// The sentence `name`: its sound, or the turn of `asker` to make it.
@@ -295,8 +348,8 @@ async fn sentence(
 ) -> Result<Answer, Failure> {
     let speech = &server.speech;
     let SpeechRequest { voice, text } = &request;
-    let Known { server: real, version } = match speech.known(voice).await {
-        Ok(known) => known,
+    let version = match speech.known(voice).await {
+        Ok(known) => known.voice.version,
         Err(refusal) => return Ok(Err(refusal)),
     };
     let named = serde_json::to_vec(&Named { text, version: &version, voice })?;
@@ -310,7 +363,7 @@ async fn sentence(
     match found {
         Some(Ok(Found::Kept(sound))) => Ok(Ok(sound)),
         Some(Ok(Found::New(new))) => {
-            tokio::spawn(make(server.clone(), real, asker, request, new)).await?
+            tokio::spawn(make(server.clone(), version, asker, request, new)).await?
         }
         Some(Err(error)) => Err(error.into()),
         None => Ok(Err(SpeechRefusal {
@@ -321,15 +374,19 @@ async fn sentence(
     }
 }
 
-/// Asks the speech server `real` for the sentence `new`, and keeps its sound.
+/// Asks its speech server for the sentence `new`, which has `version` in its name, and keeps its sound.
 async fn make(
     server: Arc<GitBuild>,
-    real: RealServer,
+    version: String,
     asker: Asker,
     request: SpeechRequest,
     new: New,
 ) -> Result<Answer, Failure> {
     let speech = &server.speech;
+    let real = match speech.server_of(&request.voice, &version).await {
+        Ok(real) => real,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
     let body = serde_json::to_vec(&request)?;
     let asked = speech.http.post(real.url("speech")).body(body);
     let name = &real.name;

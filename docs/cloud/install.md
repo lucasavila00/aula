@@ -444,14 +444,17 @@ Two servers cannot have a voice with the same `id`: aula-cloud then gives an err
 
 ### When a speech server is stopped
 
-aula-cloud needs the list of each server of `speechServers`. When one of them is stopped, this is what works:
+aula-cloud keeps in memory the last list of voices of each server of `speechServers`. When one of them is stopped, this is what works:
 
 | Part | With one speech server stopped |
 | --- | --- |
-| The sign-in, the web app, MCP and git | They work. Only the tool `voices` gives an error. |
+| The sign-in, the web app, MCP and git | They work. The tool `voices` still gives the voices of the stopped server. |
 | A video that has a build that passed | It plays, with its audio. |
 | A build with only the voice of aula, `aula/george` | It passes. |
-| A build with another voice | It stops at the step `build`. It is the same for a voice of a server that works. The error names the server that is stopped. Start it, or remove it from `speechServers`, then retry the build. |
+| A build with a voice of a server that works | It passes. |
+| A build with a voice of the stopped server | It passes when the install has all its sentences. If not, it stops at the step `build`, and the error names the server. Start the server, then retry the build. |
+
+After a start of the git + build server, there is no last list. The tool `voices`, and each build with a voice of a speech server, then give an error that names the stopped server. Start it, or remove it from `speechServers`.
 
 ## The volumes and the backup
 
