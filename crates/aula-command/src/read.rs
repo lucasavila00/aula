@@ -105,6 +105,10 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
         return Err(error(message.to_owned())
             .hint("add --prebuilt: in a plain site, the browser speaks with the voice of aula"));
     }
+    if command.words && command.json {
+        return Err(error("aula timeline takes --words or --json, not the two".to_owned())
+            .hint("remove one: --words prints only the spoken words"));
+    }
     let mut required = row.arguments.iter().filter(|argument| !argument.repeated);
     if let Some(missing) = required.nth(command.positional.len()) {
         return Err(error(format!("missing {}", missing.name)));
@@ -123,6 +127,7 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         PROJECT => command.project = Some(value),
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
+        "--words" => command.words = true,
         "--narrator" => command.narrator = Some(value),
         "--speech-server" => command.speech_server = Some(value),
         "--language" if option.choices.contains(&&*value) => command.language = Some(value),

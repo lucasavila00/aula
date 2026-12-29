@@ -92,6 +92,8 @@ pub struct Command {
     pub video: Option<String>,
     /// `--json`.
     pub json: bool,
+    /// `--words`.
+    pub words: bool,
     /// `--narrator <voice>`.
     pub narrator: Option<String>,
     /// `--speech-server <url>`.
@@ -128,6 +130,7 @@ impl Command {
             project: None,
             video: None,
             json: false,
+            words: false,
             narrator: None,
             speech_server: None,
             language: None,
