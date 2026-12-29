@@ -74,10 +74,10 @@ pub struct Narrator {
 }
 
 impl Narrator {
-    /// The voice of `project`. It starts to get the model files that are not there.
+    /// The voice of `project`, or of a phrase with no project. It starts to get the model files that are not there.
     pub fn new(
         state: &mut State,
-        project: Arc<Project>,
+        project: Option<Arc<Project>>,
         call: &VoiceCall,
     ) -> Result<Self, Failure> {
         let (cache, files) = (state.hosted.folder.clone(), lock_files(&state.hosted.files));
@@ -93,7 +93,8 @@ impl Narrator {
             build_id: isolate.build_id.clone(),
             ffmpeg: Ffmpeg::new(state.host.ffmpeg(), Arc::clone(&state.programs.0)),
             progress: Progress::new(Arc::new(move |line, working| tell(&first, line, working))),
-            of_project: Some(OfProject { project, voice: Arc::clone(&voice), isolate }),
+            voice: Some(Arc::clone(&voice)),
+            of_project: project.map(|project| OfProject { project, isolate }),
         };
         let runner = Runner::new(&state.kept.queue, state.own.run, Arc::clone(&files), context);
         if let Some(isolates) = &mut state.isolates {

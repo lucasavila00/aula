@@ -7,6 +7,7 @@
 //   the types;
 // - `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
+// - `dist/web/sounds/`: the page of `aula speak` and of `aula music`;
 // - `package.json`: the version.
 //
 // The module needs the globals `TAKEN` of its host, next to JavaScript and `console`. `TextDecoder` has only UTF-8, and
@@ -127,6 +128,7 @@ async function writeBare(out: string): Promise<void> {
     recursive: true,
     filter: (from) => !from.split(sep).includes(".vite"),
   });
+  copy(join(PACKAGE, "web/sounds"), "dist/web/sounds");
   // Last: a folder that has it is complete (crates/aula-cli/build.rs).
   copy(join(PACKAGE, "package.json"), "package.json");
 }

@@ -267,7 +267,8 @@ pub fn speak(
 ) -> Result<SpokenSpeech, Diagnostic> {
     let Ok(read) = read(reader, sentence)? else {
         let text = serde_json::Value::from(&*sentence.plain);
-        return Err(Diagnostic::error(format!("Nothing to say: {text} has no spoken sounds")));
+        let error = Diagnostic::error(format!("Nothing to say: {text} has no spoken sounds"));
+        return Err(error.code("speech-no-sound").hint("give words that the narrator can say"));
     };
     let Said { samples, sound, frames } = model(&read.call)?;
     let spoken = sounds(&read.phonemes, &frames);

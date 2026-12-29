@@ -1,4 +1,4 @@
-// `--speech-server` of `aula build --prebuilt` and of `aula export`: a voice that is not of aula, on the computer of a person.
+// `--speech-server` of `aula build --prebuilt`, of `aula export` and of `aula speak`: a voice that is not of aula, on the computer of a person.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -49,6 +49,7 @@ async function speaking(voice: string) {
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     export: (url: string | null | undefined, ...args: string[]) =>
       run(["export", path.join(out, "a.mp4"), "--video", SHORT, ...SIZE, ...args], url),
+    speak: (url: string | null | undefined, ...args: string[]) => run(["speak", out, ...args], url),
     [Symbol.asyncDispose]: async () => {
       await server[Symbol.asyncDispose]();
       await temp[Symbol.asyncDispose]();
@@ -81,6 +82,119 @@ test(
     // A voice of aula needs no server.
     const own = await made.export(made.url, "--narrator", "aula/george");
     expect([own.code, own.stderr, own.asked]).toEqual([0, "", []]);
+  },
+);
+
+test(
+  "speak writes each sentence of the video as a file, and the final video uses the same speech",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    const { files, ...spoken } = await made.speak(made.url, "--video", SHORT);
+    expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
+    expect(spoken.stdout).toMatchInlineSnapshot(`
+      "<out>/title/title.wav  aula.json:1  1.4 s  One Frame Streak.
+      <out>/a-cup-shrinks/L0021.wav  a-cup-shrinks.ts:21  1.2 s  A cup shrinks.
+      <out>/a-cup-shrinks/L0028.wav  a-cup-shrinks.ts:28  0.7 s  Look.
+      <out>/a-cup-shrinks/L0028-2.wav  a-cup-shrinks.ts:28  0.5 s  Go.
+      <out>/index.html
+      4 new sentences, $0.02
+      "
+    `);
+    expect(spoken.asked).toHaveLength(5);
+    const wavs = [...files].filter(([file]) => file.endsWith(".wav"));
+    expect(wavs.map(([file]) => file).toSorted()).toEqual(
+      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0028-2.wav", "title/title.wav"].toSorted(),
+    );
+    for (const [, wav] of wavs) expect(wav.readUInt32LE(24)).toBe(48_000);
+    // Each sentence is in the asset cache, by the name that a build and an export look for.
+    const again = await made.speak(made.url, "--video", SHORT);
+    expect([again.asked, again.files]).toEqual([[LIST], files]);
+    expect(again.stdout).not.toContain("new sentence");
+    const built = await made.build(made.url);
+    expect([built.code, built.asked]).toEqual([0, [LIST]]);
+    const exported = await made.export(made.url);
+    expect([exported.code, exported.asked]).toEqual([0, [LIST]]);
+  },
+);
+
+/** The files `files` in the folder of each of the two voices. */
+const both = (...files: string[]) =>
+  [SERVER_VOICE, "aula/george"].flatMap((voice) => files.map((file) => `${voice}/${file}.wav`)).toSorted();
+
+test(
+  "speak does not wait for a move, and speaks the sentences of a line in each voice",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    const chapter = made.at("project/a-cup-shrinks.ts");
+    const text = await fs.readFile(chapter, "utf8");
+    // An open move, which is an error of `aula check`, and a cue in the middle of a sentence.
+    const [before, after] = [text.indexOf("    say`"), text.indexOf("  ],\n});")];
+    const moves = "    say`Look. A cup`,\n    show`it grows``50%`,\n    say`waits here. Go.`,\n";
+    await fs.writeFile(chapter, text.slice(0, before) + moves + text.slice(after));
+    const line = (part: string) => `1:${String((text.slice(0, before) + moves).split(part)[0]?.split("\n").length)}`;
+    const voices = ["--narrator", SERVER_VOICE, "--narrator", "aula/george"];
+    const first = await made.speak(made.url, line("Look."), "--video", SHORT, ...voices);
+    expect([first.code, first.stderr]).toEqual([0, ""]);
+    const names = (ran: typeof first) => [...ran.files.keys()].filter((file) => file.endsWith(".wav")).toSorted();
+    const L = (at: string) => `L${line(at).slice(2).padStart(4, "0")}`;
+    expect(names(first)).toEqual(both(L("Look."), `${L("Look.")}-2`));
+    // The sentence starts on the line before: it is spoken whole, and has the same name.
+    const second = await made.speak(made.url, line("waits"), "--video", SHORT, ...voices);
+    expect([second.code, second.stderr]).toEqual([0, ""]);
+    expect(names(second)).toEqual(both(`${L("Look.")}-2`, L("waits")));
+    expect(second.stdout).toContain("  A cup waits here.\n");
+    // Only the sentence that is new.
+    expect(second.asked).toHaveLength(2);
+  },
+);
+
+test(
+  "speak --text needs no project, and says why it cannot speak",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    await fs.rm(made.at("project/aula.json"));
+    const phrase = ["--text", "A bank owes deposits."];
+    const spoken = await made.speak(made.url, ...phrase, "--narrator", SERVER_VOICE);
+    expect([spoken.code, spoken.stderr, [...spoken.files.keys()].toSorted()]).toEqual([
+      0,
+      "",
+      ["index.html", "text.wav"],
+    ]);
+    expect(spoken.stdout).toMatch(
+      /^<out>\/text\.wav {2}\d\.\d s {2}A bank owes deposits\.\n<out>\/index\.html\n1 new sentence, \$0\.0041\n$/,
+    );
+    const wrong = [
+      await made.speak(null, ...phrase, "--narrator", SERVER_VOICE),
+      await made.speak(made.url, ...phrase, "--narrator", "acme/nobody"),
+      await made.speak(null, ...phrase, "--narrator", "aula/george", "--narrator", "aula/dora-pt"),
+      await made.speak(null, ...phrase, "--video", SHORT),
+      await made.speak(null, "--text", "..."),
+    ];
+    expect(wrong.map((ran) => said(ran)).join("\n")).toMatchInlineSnapshot(`
+      "error[voice-not-live]: this computer cannot speak acme/maeve: it is a voice of aula-cloud
+      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>, or give --narrator aula/george to use the voice of aula
+      exit 1
+
+      error[voice-not-on-server]: the speech server has no voice acme/nobody that speaks en
+      fix: give one of these voices: aula/george, acme/maeve
+      exit 1
+
+      error[voice-language]: --text is one phrase in one language, but aula/george speaks en and aula/dora-pt speaks pt-BR
+      fix: run aula speak one time for each language, each with its own --text
+      exit 1
+
+      error[wrong-argument]: aula speak takes --text or a video, and this command has --text and --video one-frame-streak
+      fix: remove --text to speak the video, or remove --video and the chapters to speak the phrase
+      exit 1
+
+      error[speech-no-sound]: Nothing to say: "..." has no spoken sounds
+      fix: give words that the narrator can say
+      exit 1
+      "
+    `);
   },
 );
 

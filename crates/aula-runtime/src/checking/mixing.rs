@@ -32,8 +32,24 @@ pub fn no_music(message: String) -> Failed {
     music_error(message).into()
 }
 
-fn music_error(message: String) -> Diagnostic {
+pub fn music_error(message: String) -> Diagnostic {
     Diagnostic::error(message).code("music-error")
+}
+
+/// The music of the track `track` with `stems`: the file of each one, and its path.
+pub fn bed_of(
+    files: &dyn Files,
+    track: &str,
+    stems: &[(PinnedFile, PathBuf)],
+) -> Result<Bed, Diagnostic> {
+    let stem = |(file, path): &(PinnedFile, PathBuf)| {
+        let wav = read(files, &path.to_string_lossy());
+        let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
+        let samples = stems::samples(&wav, &file.name);
+        samples.and_then(|samples| Take::of_stem(&samples)).map_err(music_error)
+    };
+    let stems = stems.iter().map(stem).collect::<Result<_, _>>()?;
+    Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(music_error)
 }
 
 /// The music of a video. Its files are in the asset cache.
@@ -48,16 +64,7 @@ pub(super) struct Music {
 
 impl Music {
     fn bed(&self) -> Result<&Bed, Diagnostic> {
-        let made = self.bed.get_or_init(|| {
-            let stem = |(file, path): &(PinnedFile, PathBuf)| {
-                let wav = read(&*self.files, &path.to_string_lossy());
-                let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
-                let samples = stems::samples(&wav, &file.name);
-                samples.and_then(|samples| Take::of_stem(&samples)).map_err(music_error)
-            };
-            let stems = self.stems.iter().map(stem).collect::<Result<_, _>>()?;
-            Bed::of(&self.track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(music_error)
-        });
+        let made = self.bed.get_or_init(|| bed_of(&*self.files, &self.track, &self.stems));
         made.as_ref().map_err(Clone::clone)
     }
 }

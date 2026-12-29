@@ -14,8 +14,9 @@ use cached_dag::both;
 use tokio::sync::oneshot;
 
 use super::saving::{ChapterTexts, Folder, SavedVideo, Saving, Speech};
-use super::{Checking, ProjectChecked, Scope, Selected, Written};
+use super::{Checking, ProjectChecked, Scope, Selected, Written, tell};
 use crate::chapters::Failed;
+use crate::outside::First;
 
 /// Why a command has no saved video.
 pub(super) enum NotSaved {
@@ -43,9 +44,11 @@ fn refused(failed: Failed) -> NotSaved {
     }
 }
 
-/// How far the videos of a build are.
-#[derive(Default)]
+/// How far the videos of a build are, or the sentences of `aula speak`.
 pub(super) struct Progress {
+    /// It shows the lines.
+    first: First,
+    /// 0 for `aula speak`, which checks and saves no video.
     videos: usize,
     checked: Cell<usize>,
     /// The sentences that the asset cache does not have, and those of them that are spoken.
@@ -63,42 +66,54 @@ pub(super) struct Ahead<'a> {
     pub progress: &'a Progress,
 }
 
-impl Checking {
-    /// Adds `more` to `count`, one of `progress`, and shows the line of the progress.
-    fn went_on(&self, progress: &Progress, count: &Cell<usize>, more: usize) {
+impl Progress {
+    /// That of `videos` videos with `chapters` chapters.
+    pub(super) fn new(first: First, videos: usize, chapters: usize) -> Self {
+        let [checked, sentences, spoken, saved] = [const { Cell::new(0) }; 4];
+        Self { first, videos, checked, sentences, spoken, chapters, saved }
+    }
+
+    /// Adds `more` to `count`, one of its own, and shows the line of the progress.
+    fn went_on(&self, count: &Cell<usize>, more: usize) {
         if more == 0 {
             return;
         }
         count.set(count.get() + more);
-        let Progress { videos, checked, sentences, spoken, chapters, saved } = progress;
+        let Self { videos, checked, sentences, spoken, chapters, saved, .. } = self;
         let [checked, sentences, spoken, saved] =
             [checked, sentences, spoken, saved].map(Cell::get);
-        let line = format!(
-            "checked {checked}/{videos} videos, spoke {spoken}/{sentences} sentences, saved {saved}/{chapters} chapters"
-        );
-        self.told(line, false);
+        let spoke = format!("spoke {spoken}/{sentences} sentences");
+        let line = match videos {
+            0 => spoke,
+            _ => format!(
+                "checked {checked}/{videos} videos, {spoke}, saved {saved}/{chapters} chapters"
+            ),
+        };
+        tell(&self.first, line, false);
     }
 
     /// A video is checked.
-    pub(super) fn checked(&self, progress: &Progress) {
-        self.went_on(progress, &progress.checked, 1);
+    pub(super) fn checked(&self) {
+        self.went_on(&self.checked, 1);
     }
 
     /// `count` more sentences need speech.
-    pub(super) fn to_speak(&self, progress: &Progress, count: usize) {
-        self.went_on(progress, &progress.sentences, count);
+    pub(super) fn to_speak(&self, count: usize) {
+        self.went_on(&self.sentences, count);
     }
 
     /// `count` more sentences are spoken.
-    pub(super) fn spoke(&self, progress: &Progress, count: usize) {
-        self.went_on(progress, &progress.spoken, count);
+    pub(super) fn spoke(&self, count: usize) {
+        self.went_on(&self.spoken, count);
     }
 
     /// A chapter is saved.
-    pub(super) fn saved(&self, progress: &Progress) {
-        self.went_on(progress, &progress.saved, 1);
+    pub(super) fn saved(&self) {
+        self.went_on(&self.saved, 1);
     }
+}
 
+impl Checking {
     /// Refuses a voice that this computer does not speak.
     fn all_live(&self, command: &Command, selected: &Selected) -> Result<(), NotSaved> {
         let live = catalog::default_voice(self.project.declared.json.language);
@@ -119,7 +134,7 @@ impl Checking {
         command: &Command,
         folder: impl AsyncFn() -> Result<Folder, Failed>,
     ) -> Result<(ProjectChecked, Vec<SavedVideo>), NotSaved> {
-        let server = self.speech_server(command).await?;
+        let server = self.speaker.server(command).await?;
         let mut selected = self.select().await.map_err(refused)?;
         if command.name == CommandName::Export {
             self.one_voice(command, &mut selected).map_err(refused)?;
@@ -134,7 +149,7 @@ impl Checking {
             self.project.video(&video.id).map(|of| (of.chapters.len() + 1) * voices)
         });
         let chapters = chapters.sum::<Result<_, _>>()?;
-        let progress = Progress { videos: videos.len(), chapters, ..Progress::default() };
+        let progress = Progress::new(self.first.clone(), videos.len(), chapters);
         let texts = ChapterTexts::default();
         let (to, written) = videos.iter().map(|_| oneshot::channel()).unzip();
 
@@ -155,7 +170,7 @@ impl Checking {
             let speech = match prebuilt {
                 true => {
                     let voices = self.prebuilt_voices(&videos, server.as_ref()).await?;
-                    let (cache, server) = (Arc::clone(&self.speech_cache), server.clone());
+                    let (cache, server) = (Arc::clone(&self.speaker.cache), server.clone());
                     Speech::Stored { cache, voices, server }
                 }
                 false => Speech::Browser,

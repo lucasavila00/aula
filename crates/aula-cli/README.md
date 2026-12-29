@@ -44,8 +44,8 @@ Each command first reads the settings of the computer, `~/.config/aula/config.js
 
 | Command | Where it runs |
 | --- | --- |
-| `check`, `timeline`, `preview`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
-| `install`, `player` and `export-cloud` | In the process of the command |
+| `check`, `timeline`, `preview`, `speak`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
+| `install`, `music`, `player` and `export-cloud` | In the process of the command |
 | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the

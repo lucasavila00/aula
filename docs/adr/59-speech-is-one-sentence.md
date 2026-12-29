@@ -24,7 +24,7 @@ Each voice has a version. That of a voice of aula is in [the registry of the voi
 
 | The clock | Who uses it |
 | --- | --- |
-| The real sound | What a person watches: `aula build`, `aula build-cloud`, `aula export` |
+| The real sound | What a person watches or hears: `aula build`, `aula build-cloud`, `aula export`, `aula speak` |
 | The predicted lengths, with no sound, because that is fast | What only checks: `aula check`, `aula timeline`, `aula preview`, and the check in `aula build` and `aula export` |
 
 The two are near each other and not equal. **No code compares them, or uses one for the other.**

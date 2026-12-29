@@ -89,7 +89,10 @@ impl Project {
             name => {
                 let one = match name {
                     CommandName::Check => !command.positional.is_empty(),
-                    CommandName::Timeline | CommandName::Preview | CommandName::Export => true,
+                    CommandName::Timeline
+                    | CommandName::Preview
+                    | CommandName::Speak
+                    | CommandName::Export => true,
                     _ => false,
                 };
                 let all = declared.videos.iter().map(|video| video.id.clone()).collect();
@@ -230,6 +233,10 @@ impl Used {
                 }
                 CommandName::Preview => {
                     preview_targets(video.count(), given.get(1..).unwrap_or_default())
+                }
+                CommandName::Speak => {
+                    run_targets(video.count(), given.get(1..).unwrap_or_default())
+                        .map(|plan| (plan, false))
                 }
                 _ => run_targets(video.count(), &[]).map(|plan| (plan, true)),
             };

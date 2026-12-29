@@ -143,15 +143,26 @@ pub fn voices_of_run(language: NarrationLanguage, server: Vec<ServerVoice>) -> V
     speaking(language, own_voices().chain(others))
 }
 
+/// The narration language of a voice with the locale `locale`. `None`: aula does not have it.
+pub fn language_of_locale(locale: &str) -> Option<NarrationLanguage> {
+    LANGUAGES.iter().map(|row| row.language).find(|&language| speaks(locale, language))
+}
+
 /// `voice-not-on-server`: the first of `ids`, the voices of the video `video`, that is not one of `voices`, those that a run
 /// with a speech server can speak ([`voices_of_run`]).
 pub fn not_on_server(video: &str, ids: &[String], voices: &[ServerVoice]) -> Option<Diagnostic> {
     let id = ids.iter().find(|id| voices.iter().all(|one| one.voice.id != **id))?;
-    let message =
-        format!("the video {video} has the voice {id}, but the speech server does not have it");
+    Some(no_such_voice(
+        format!("the video {video} has the voice {id}, but the speech server does not have it"),
+        voices,
+    ))
+}
+
+/// The error `message` of a voice that is not one of `voices`.
+pub fn no_such_voice(message: String, voices: &[ServerVoice]) -> Diagnostic {
     let ids: Vec<_> = voices.iter().map(|one| &*one.voice.id).collect();
     let hint = format!("give one of these voices: {}", ids.join(", "));
-    Some(Diagnostic::error(message).code("voice-not-on-server").hint(hint))
+    Diagnostic::error(message).code("voice-not-on-server").hint(hint)
 }
 
 /// Whether one of `ids` is not a voice of aula: only the speech server has its version and its name.

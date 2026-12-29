@@ -3,7 +3,7 @@
 use aula_diagnostic::Diagnostic;
 
 use crate::help::{command_help, command_list};
-use crate::table::{COMMANDS, CommandRow, OPTIONS, OptionRow, PROJECT};
+use crate::table::{COMMANDS, CommandRow, Count, OPTIONS, OptionRow, PROJECT};
 use crate::{Captions, Command, CommandName};
 
 /// What a command line asks for.
@@ -16,7 +16,7 @@ pub enum Line {
     /// The version of aula.
     Version,
     /// A command to run.
-    Run(Command),
+    Run(Box<Command>),
 }
 
 /// An argument error, with the hint of `row`, or of `aula` for a command line with no known command.
@@ -62,7 +62,7 @@ pub fn read(args: &[String]) -> Result<Line, Diagnostic> {
             if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
                 return Ok(Line::Help(command_help(row.name)));
             }
-            command(row, rest).map(Line::Run)
+            command(row, rest).map(|command| Line::Run(Box::new(command)))
         }
     }
 }
@@ -84,7 +84,7 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
         if !row.takes(option) {
             return Err(error(format!("aula {} takes no {arg}", row.name.as_str())));
         }
-        if given.contains(&option.name) {
+        if given.contains(&option.name) && !row.repeated.contains(&option.name) {
             return Err(error(format!("{arg} is given two times")));
         }
         given.push(option.name);
@@ -109,16 +109,51 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
         return Err(error("aula timeline takes --words or --json, not the two".to_owned())
             .hint("remove one: --words prints only the spoken words"));
     }
-    let mut required = row.arguments.iter().filter(|argument| !argument.repeated);
+    match row.name {
+        CommandName::Speak => of_text(&command).map_err(|(why, fix)| error(why).hint(fix))?,
+        CommandName::Music => of_files(&command).map_err(|(why, fix)| error(why).hint(fix))?,
+        _ => {}
+    }
+    let mut required = row.arguments.iter().filter(|argument| argument.count == Count::One);
     if let Some(missing) = required.nth(command.positional.len()) {
         return Err(error(format!("missing {}", missing.name)));
     }
-    if !row.arguments.iter().any(|argument| argument.repeated)
+    if !row.arguments.iter().any(|argument| argument.count == Count::Any)
         && let Some(extra) = command.positional.get(row.arguments.len())
     {
         return Err(error(format!("unexpected argument {extra}")));
     }
     Ok(command)
+}
+
+/// The error of `aula speak --text` with sentences of a video, and its fix.
+fn of_text(command: &Command) -> Result<(), (String, &'static str)> {
+    if command.text.is_none() {
+        return Ok(());
+    }
+    let of_video = match (&command.video, command.positional.get(1)) {
+        (Some(video), _) => format!("--video {video}"),
+        (None, Some(target)) => format!("the chapter {target}"),
+        (None, None) => return Ok(()),
+    };
+    Err((
+        format!("aula speak takes --text or a video, and this command has --text and {of_video}"),
+        "remove --text to speak the video, or remove --video and the chapters to speak the phrase",
+    ))
+}
+
+/// The error of an option of `aula music` that is only for the files, with no folder for them, and its fix.
+fn of_files(command: &Command) -> Result<(), (String, &'static str)> {
+    let option = match (&command.track, command.seeds.first()) {
+        _ if !command.positional.is_empty() => return Ok(()),
+        (Some(track), _) => format!("--track {track}"),
+        (None, Some(seed)) => format!("--seed {seed}"),
+        (None, None) => return Ok(()),
+    };
+    Err((
+        format!("aula music takes {option} only with <out>, the folder of the sounds"),
+        "add the folder, for example aula music ../music, or remove the option to list the tracks",
+    ))
 }
 
 /// Sets `option` of `command` to `value`. The error is why the option does not take it.
@@ -128,7 +163,10 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
         "--words" => command.words = true,
-        "--narrator" => command.narrator = Some(value),
+        "--text" => command.text = Some(value),
+        "--narrator" => command.narrators.push(value),
+        "--track" => command.track = Some(value),
+        "--seed" => command.seeds.push(value),
         "--speech-server" => command.speech_server = Some(value),
         "--language" if option.choices.contains(&&*value) => command.language = Some(value),
         "--language" => return Err(not_a_choice(option, &value)),
@@ -170,7 +208,7 @@ fn not_a_choice(option: &OptionRow, value: &str) -> String {
 impl CommandRow {
     /// Whether the command works on a project. It then takes `--project`.
     pub(crate) fn has_project(&self) -> bool {
-        !matches!(self.name, CommandName::ExportCloud | CommandName::Player)
+        !matches!(self.name, CommandName::ExportCloud | CommandName::Music | CommandName::Player)
     }
 
     fn takes(&self, option: &OptionRow) -> bool {

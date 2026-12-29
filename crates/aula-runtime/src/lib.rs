@@ -62,7 +62,7 @@
 //! | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 //! | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 //!
-//! `aula export-cloud`, `aula player` and `aula install` run no JavaScript.
+//! `aula export-cloud`, `aula music`, `aula player` and `aula install` run no JavaScript.
 //!
 //! ### The files
 //!
@@ -395,6 +395,7 @@ mod limits;
 mod load;
 mod modules;
 mod mp4;
+mod music;
 mod network;
 mod nodes;
 #[cfg(test)]
@@ -407,6 +408,7 @@ mod player;
 mod progress;
 mod project;
 mod run;
+mod sounds;
 mod speech_server;
 mod types;
 mod update;
@@ -430,6 +432,7 @@ pub use files::{Disk, Files, Folders, Kind, ReadSeek};
 pub use host::Either;
 pub use hosted::{asset_cache, cdn_files};
 pub use kept::{Kept, RunStop};
+pub use music::music;
 pub use player::write_player;
 
 use aula_command::Command;

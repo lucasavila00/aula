@@ -655,6 +655,20 @@ impl Bed {
         Ok(Bed { loops, loudness, bands, mix })
     }
 
+    /// One loop of the bed alone: each instrument at its level in the library, plus `gain_db` decibels. It is the music of a
+    /// video with no speech, out of the fades, at another gain.
+    #[must_use]
+    pub fn alone(&self, gain_db: f64) -> Vec<f32> {
+        let mut out = vec![0.0f32; self.loops.first().map_or(0, |one| one.take.samples.len())];
+        for stem in self.loops.iter() {
+            let gain = decibels(stem.gain_db + gain_db) / FULL;
+            for (value, &sample) in out.iter_mut().zip(&stem.take.samples) {
+                *value += (f64::from(sample) * gain) as f32;
+            }
+        }
+        out
+    }
+
     /// The level of the bed under a cue of `loudness` LUFS, in decibels.
     fn target(&self, loudness: f64) -> f64 {
         loudness.clamp(QUIETEST_CUE, LOUDEST_CUE) - self.mix.under_voice - self.loudness
@@ -1278,6 +1292,28 @@ mod tests {
         assert!(close(level(at(1.0) as usize), 0.5f64.sqrt()), "3 dB down after 1 s");
         assert!(close(level(at(2.0) as usize), 1.0), "full after 2 s");
         assert!(close(level(at(4.0) as usize), 1.0), "and it stays there");
+    }
+
+    #[test]
+    fn a_loop_alone_is_the_music_of_a_video_with_no_speech_at_another_gain() {
+        // A loop of 1 s of each instrument, with its own samples, its level and its duck.
+        let values = |step: i32| -> Vec<i16> {
+            (0..48_000).map(|i| ((i * step) % 16_384 - 8_192) as i16).collect()
+        };
+        let instruments = track(MINOR_94).unwrap().instruments;
+        let stems = instruments.iter().zip([1, 3, 7, 13]);
+        let stems = stems.map(|(one, step)| stem(&values(step), one.gain_db, one.duck_db));
+        let bed = bed(stems.collect(), Mix::DEFAULT);
+        let video = bed.chapter(&chapter(at(20.0), 0, 1, vec![])).unwrap();
+        // From 8 s to 9 s: after the fade at the start, and before the one at the end.
+        let (video, alone) = (&video[at(8.0) as usize..at(9.0) as usize], bed.alone(6.0));
+        assert_eq!(alone.len(), video.len());
+        let (loudest, _) =
+            alone.iter().enumerate().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).unwrap();
+        let gain = f64::from(video[loudest]) / f64::from(alone[loudest]);
+        for (&own, &played) in alone.iter().zip(video) {
+            assert!((f64::from(own) * gain - f64::from(played)).abs() < 1e-6);
+        }
     }
 
     #[test]

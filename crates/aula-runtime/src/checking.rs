@@ -11,8 +11,9 @@ mod preview;
 mod running;
 mod saving;
 mod speaking;
+mod speech_files;
 
-pub use self::mixing::{ChapterToMix, FinalSound, mix_memory};
+pub use self::mixing::{ChapterToMix, FinalSound, bed_of, mix_memory, music_error};
 pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
 use std::path::{Path, PathBuf};
@@ -33,7 +34,7 @@ use aula_check::types::{
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
-use aula_contract::{Finding, SPEECH_FOLDER, SiteSettings, SnapshotVideo};
+use aula_contract::{Finding, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
@@ -50,7 +51,7 @@ use tokio::sync::oneshot;
 
 use self::cloud::Out;
 use self::running::Ahead;
-use self::speaking::SpeechCache;
+use self::speaking::Speaker;
 use crate::chapters::{Checked, Failed, Steps, checked, narrator, of_json};
 use crate::draw::Scene;
 use crate::host::{Either, Failure, files_of, is_there, serve};
@@ -61,6 +62,7 @@ use crate::outside::{First, keep_function, on_thread};
 use crate::progress::{ProgressLine, Reader};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
+use crate::sounds::SOUNDS_PAGE;
 use crate::voice::Narrator;
 use crate::{Files, Kept, lock};
 
@@ -72,9 +74,7 @@ pub struct Checking {
     project: Arc<Project>,
     files: Arc<dyn Files>,
     version: Arc<str>,
-    narrator: Narrator,
-    /// The stored speech. The speech does not wait for the first isolate, which can be in a long drawing.
-    speech_cache: Arc<SpeechCache>,
+    speaker: Speaker,
     kept: Arc<Kept>,
     runner: Runner,
     /// The folder of the temporary files.
@@ -83,6 +83,8 @@ pub struct Checking {
     cloud: Option<String>,
     /// The folder of the page of a site.
     page: PathBuf,
+    /// The built page of `aula speak`.
+    sounds_page: PathBuf,
     /// What the code of the chapters wrote, in the order of the videos.
     printed: Mutex<Vec<Printed>>,
 }
@@ -118,7 +120,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name))
+    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name(track)))
 }
 
 /// The scene of a thumbnail, or its findings.
@@ -248,17 +250,14 @@ impl Checking {
             first: First::of(state),
             steps,
             runner: narrator.runner.clone(),
-            narrator,
-            speech_cache: Arc::new(SpeechCache {
-                files: Arc::clone(&state.hosted.files),
-                folder: state.hosted.folder.join(SPEECH_FOLDER),
-            }),
+            speaker: Speaker::new(state, narrator, project.declared.json.language),
             files: Arc::clone(&state.files),
             version: Arc::clone(&state.version),
             kept: Arc::clone(&state.kept),
             temp: state.host.env().temp,
             cloud: project.declared.json.cloud.clone(),
             page: state.modules.next_to_entry("../web/site").into(),
+            sounds_page: state.modules.next_to_entry(SOUNDS_PAGE).into(),
             project,
             printed: Mutex::default(),
         })
@@ -418,7 +417,8 @@ impl Checking {
             ..self.video(id, loaded, plan)
         };
         let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
-        let made = made_of(&steps, &self.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
+        let made =
+            made_of(&steps, &self.speaker.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
         self.print(steps.printed());
         let (model, _) = made?;
         // The words need no check: only a text that is not read fails them.
@@ -557,7 +557,7 @@ impl Checking {
                     written = Some(video);
                 };
                 let (model, snapshot) =
-                    made_of(&steps, &self.narrator, video, known, parts).await?;
+                    made_of(&steps, &self.speaker.narrator, video, known, parts).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
                 let said = snapshot.filter(|_| written.is_some());
                 let drawn = match &coming {
@@ -606,7 +606,7 @@ impl Checking {
                 ends.push(end);
                 let at = ends.len();
                 match progress {
-                    Some(progress) => self.checked(progress),
+                    Some(progress) => progress.checked(),
                     None => {
                         let id = &selected.videos[at - 1].id;
                         self.told(format!("checked {at}/{count} {id}"), false);
@@ -684,6 +684,7 @@ impl Checking {
             match command.name {
                 CommandName::Timeline => self.timeline(command).await,
                 CommandName::Preview => self.preview(cwd, command).await,
+                CommandName::Speak => self.speech_files(cwd, command).await,
                 CommandName::Export => self.export(cwd, command).await,
                 CommandName::Build => self.build(cwd, command).await,
                 _ => self.check(command).await,
@@ -712,7 +713,8 @@ pub fn run(
 ) -> Result<i32, String> {
     let ended = run_command(scope, entry, command);
     let state = State::of(scope);
-    let for_person = matches!(command.name, CommandName::Export | CommandName::Build);
+    let for_person =
+        matches!(command.name, CommandName::Speak | CommandName::Export | CommandName::Build);
     if let Some(spent) = state.own.turns.spent().filter(|_| for_person) {
         let said = say(state, vec![], &format!("{spent}\n"), ended != Ok(0));
         said.map_err(|failure| failure.message)?;
@@ -772,6 +774,9 @@ fn made(
         _ if state.host.env().terminal => Reader::Terminal,
         _ => Reader::Nobody,
     });
+    if let Some(phrase) = &command.text {
+        return Ok((speech_files::of_phrase(scope, phrase, command, &cwd)?, vec![]));
+    }
     if command.name == CommandName::BuildCloud {
         let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
         match Out::new(state, &out, folder) {

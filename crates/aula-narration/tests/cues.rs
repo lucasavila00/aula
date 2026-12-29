@@ -16,6 +16,7 @@ fn a_cue_with_no_spoken_words_is_an_error_at_its_line() {
         ipa: vec![],
         sentences: vec![],
         sentence_pause: 0.0,
+        says: vec![],
     };
     let d = cue(Some(Location::new("videos/one.ts", 12, 5))).no_spoken(2);
     assert_eq!(d.message, "cannot narrate paragraph in chapter 2: \"— !\" has no spoken words");

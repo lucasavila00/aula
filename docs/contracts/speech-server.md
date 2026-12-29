@@ -5,7 +5,7 @@ aula speaks one voice for each language itself. Each other voice comes from a sp
 | Who uses it | Where the URL comes from |
 | --- | --- |
 | aula-cloud | The setting [`speechServers`](../cloud/install.md#the-settings), which can have more than one. aula-cloud is then [a speech server itself](#aula-cloud-is-a-speech-server) |
-| `aula export` and `aula build --prebuilt` on the computer of a person | The option `--speech-server <url>` |
+| `aula export`, `aula speak` and `aula build --prebuilt` on the computer of a person | The option `--speech-server <url>` |
 
 [`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) is a speech server with British English voices. It costs nothing, and you can start your own server from its code. The server, its voices and its text model have [three licenses](https://github.com/lucasavila00/kokoro-native-en#licenses).
 
@@ -107,7 +107,7 @@ The server says what it costs, in US dollars. Only the server can calculate it: 
 - **The two are required.** A free server gives `0`. A list with no `dollarsPerMinute`, or a sound with no `Speech-Cost-Dollars`, is an error.
 - The value is a plain decimal number from 0 to 1,000,000, with no `$` and no exponent. aula rounds it to a millionth of a dollar.
 - An answer that is not `200` can have the header too, when the provider took money for it.
-- `aula export` and `aula build --prebuilt` print the cost of their new sentences.
+- `aula export`, `aula speak` and `aula build --prebuilt` print the cost of their new sentences.
 
 ### The sample rate
 

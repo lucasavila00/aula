@@ -22,6 +22,9 @@ pub const ENTRY: &str = "/dev/null/aula/dist/src/run.js";
 /// The folder of the built player and its page.
 pub const PLAYER: &str = "/dev/null/aula/dist/web/site";
 
+/// The built page of the sounds of `aula speak` and of `aula music`.
+pub const SOUNDS: &str = "/dev/null/aula/dist/web/sounds/sounds.html";
+
 /// The JavaScript module of the release. `<name>.code` is its compiled code, which the program for macOS
 /// does not have (`packages/dev-scripts/build-aula.ts`).
 pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {

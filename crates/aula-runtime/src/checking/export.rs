@@ -66,7 +66,7 @@ impl Checking {
     ) -> Result<(), Failed> {
         // The errors of its themes are findings of the check.
         let Some(video) = selected.videos.first_mut() else { return Ok(()) };
-        if let Some(asked) = &command.narrator {
+        if let Some(asked) = command.narrators.first() {
             let language = self.project.declared.json.language;
             if let Some(mut problem) = catalog::voice_problem(asked, language) {
                 problem.message = format!("--narrator: {}", problem.message);

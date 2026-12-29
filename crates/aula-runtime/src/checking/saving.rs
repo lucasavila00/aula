@@ -25,7 +25,7 @@ use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
 use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
-use aula_narration::speech::SentenceTime;
+use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored;
 use aula_site::{catalog, stems};
 use aula_stage::EmbedKind;
@@ -99,12 +99,17 @@ impl StoredVoice {
         Ok((all, hash.finalize().into()))
     }
 
+    /// The speech of `sentence`.
+    pub(super) fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Failed> {
+        Ok(stored::read(&self.file(sentence)?)?)
+    }
+
     /// The speech of each of `cues`.
     pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<CueSpeech>, Failed> {
-        let sentence = |one: &SpokenSentence| Ok::<_, Failed>(stored::read(&self.file(one)?)?);
         let cue = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
-            let sentences = sentences.iter().map(sentence).collect::<Result<_, _>>()?;
+            let sentences =
+                sentences.iter().map(|one| self.sentence(one)).collect::<Result<_, _>>()?;
             Ok(joined(sentences, cue.sentence_pause))
         };
         cues.iter().map(cue).collect()
@@ -424,7 +429,10 @@ impl Checking {
         let voice = match &saving.speech {
             Speech::Stored { cache, server, .. } => {
                 let cues = &video.cues[index];
-                self.speak(cues, voice, server.as_ref(), cache, place, progress).await?;
+                let sentences = cues.iter().map(Cue::spoken_sentences);
+                let sentences = sentences.collect::<Result<Vec<_>, _>>()?.concat();
+                let server = server.as_ref();
+                self.speaker.speak(&sentences, voice, server, place, progress).await?;
                 Some(StoredVoice { cache: Arc::clone(cache), voice: voice.clone(), language })
             }
             Speech::Browser => None,
@@ -438,9 +446,10 @@ impl Checking {
                 (times, Heard::Stored(voice, speech))
             }
             None => {
-                let new = |count| self.to_speak(progress, count);
-                let done = |count| self.spoke(progress, count);
-                let measured = self.narrator.measure(place, &video.cues[index], new, done).await?;
+                let new = |count| progress.to_speak(count);
+                let done = |count| progress.spoke(count);
+                let measured =
+                    self.speaker.narrator.measure(place, &video.cues[index], new, done).await?;
                 (measured.iter().map(time_of).collect(), Heard::Measured(measured))
             }
         };
@@ -470,7 +479,7 @@ impl Checking {
         };
         let chapter = ChapterToSave { timeline, scene, sound, own: Arc::clone(own) };
         let saved = run!(self.runner, place, Save { chapter: Box::new(chapter) })?;
-        self.saved(progress);
+        progress.saved();
         Ok(Ok(*saved))
     }
 

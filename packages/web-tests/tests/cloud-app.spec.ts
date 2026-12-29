@@ -156,8 +156,11 @@ const {
   activityFrom: (view: ActivityView, start: number, q?: string | null | undefined) => ActivityProps;
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
-const { narration, narrationPlain }: Record<"narration" | "narrationPlain", NarrationProps> =
-  await happyPath("narration");
+const {
+  narration,
+  narrationOfMember,
+  narrationPlain,
+}: Record<"narration" | "narrationOfMember" | "narrationPlain", NarrationProps> = await happyPath("narration");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const {
   homeOfBen,
@@ -1896,6 +1899,41 @@ test("the person and the search of the page Narration are in the address togethe
   await page.getByRole("combobox", { name: "Whose use" }).click();
   await page.getByRole("option", { name: "Everyone" }).click();
   await expect.poll(query).toEqual({ q: "Equity" });
+});
+
+test("a member asks the agent on the page Narration: each item gives its text to copy", async ({ page }) => {
+  const path = "/acme/narration";
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Narration", props: () => narrationOfMember } },
+    () => true,
+  );
+  await page.goto(new URL(path, server.url).href);
+  const texts: readonly (readonly [string, string, readonly string[]])[] = [
+    [
+      "Hear all the voices",
+      "Hear all the voices",
+      ["tool voices", "organization acme", "make_narration_url", "speak <out> --text"],
+    ],
+    [
+      "Choose a voice for a video",
+      "Choose a voice for a video",
+      ["“My video”", "aula speak <out> --video <id> <chapter>:<line>"],
+    ],
+    ["Hear the narration of a video", "Hear the narration of a video", ["“My video”", "reference/narration.md"]],
+    ["Choose the music", "Choose the music of a video", ["“My video”", "aula music <out> --seed"]],
+  ];
+  const button = page.getByRole("button", { name: "Ask your agent" });
+  for (const [item, title, parts] of texts) {
+    await button.click();
+    await expect(page.getByRole("menuitem")).toHaveText(texts.map(([name]) => name));
+    await page.getByRole("menuitem", { name: item }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    for (const part of parts) await expect(dialog).toContainText(part);
+    await expect(dialog.getByRole("button", { name: "Copy the prompt" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
 });
 
 test("the search of the issues of a project keeps the choice, and reads the two options", async ({ page }) => {

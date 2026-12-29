@@ -73,7 +73,7 @@ impl Checking {
             failed: loaded.findings.iter().any(Diagnostic::is_error),
         };
         let steps = Steps::new(&self.runner, id, Place::default(), None);
-        let made = checked(&steps, &self.narrator, check, |_, _| ()).await;
+        let made = checked(&steps, &self.speaker.narrator, check, |_, _| ()).await;
         self.print(steps.printed());
         let Checked { chapters: passes, drawn } = made?;
         let mut timing = HashMap::new();
