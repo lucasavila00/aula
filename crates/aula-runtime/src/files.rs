@@ -236,7 +236,13 @@ impl Folders {
             .map(|(root, rest)| {
                 (root, if rest.as_os_str().is_empty() { Path::new(".") } else { rest })
             })
-            .ok_or_else(|| refused("the path is outside the folders of the run"))
+            .ok_or_else(|| {
+                let cwd = self.0.first().map_or(Path::new(""), |root| &root.path).display();
+                refused(format!(
+                    "the path is outside the folders of the run: with --isolation sandbox, a command uses only the files in {cwd}
+  fix: run it in a folder that has both the project and the output, for example with <out> = out and --project videos"
+                ))
+            })
     }
 
     /// The folder that has `path`, and the path in it, for the code that reads it.

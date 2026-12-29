@@ -44,14 +44,19 @@ async function music(...args: string[]) {
 }
 
 test("music lists the tracks, and each take is a file of the CDN", { tags: ["program"], timeout: 10_000 }, async () => {
+  const table = readFileSync(new URL("../../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8");
+  const rows = new Map(table.split("\n").map((line) => [line.split("\t")[0], line.split("\t")]));
+  const row = (url: string) => rows.get(new URL(url).pathname.slice(1));
   const list = await music();
-  expect(said(list)).toMatchInlineSnapshot(`
+  // Each URL is that of a file of the CDN.
+  const text = said(list).replaceAll(/https:\S+/g, (url) => (row(url) == null ? url : "<a file of the CDN>"));
+  expect(text).toMatchInlineSnapshot(`
     "major-125  F major, 125 beats a minute, a loop of 30.72 s. Bright and lively. Good for a product, a success or a short, quick video.
     minor-94   E minor, 93.75 beats a minute, a loop of 40.96 s. Calm and thoughtful. Good for history, a problem or a serious subject.
     major-107  D major, 107.14 beats a minute, a loop of 35.84 s. Gentle, warm and hopeful. Good for an introduction, a course or a general subject.
 
-    License: Apache-2.0, https://aula.lucasavila.com/aula-cdn/aula-ost/stems/LICENSE-cfc7749b
-    Notice: https://aula.lucasavila.com/aula-cdn/aula-ost/stems/NOTICE-1e1ab909
+    License: Apache-2.0, <a file of the CDN>
+    Notice: <a file of the CDN>
     Credit: Music made with Magenta RealTime 2 (Google)
 
     Make a sound file of each track, with the mix of a seed: aula music <out> --seed <text>
@@ -61,11 +66,8 @@ test("music lists the tracks, and each take is a file of the CDN", { tags: ["pro
     exit 0
     "
   `);
-  const table = readFileSync(new URL("../../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8");
-  const rows = new Map(table.split("\n").map((line) => [line.split("\t")[0], line.split("\t")]));
   expect(files).toHaveLength(48);
-  for (const { url, bytes, sha256 } of files)
-    expect(rows.get(new URL(url).pathname.slice(1))?.slice(1, 3)).toEqual([sha256, String(bytes)]);
+  for (const { url, bytes, sha256 } of files) expect(row(url)?.slice(1, 3)).toEqual([sha256, String(bytes)]);
 });
 
 test("music <out> writes a file with sound for each track", { tags: ["program"], timeout: 30_000 }, async () => {

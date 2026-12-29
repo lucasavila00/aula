@@ -43,7 +43,7 @@ impl SpeechCache {
 
     /// Whether the speech `file` is there. The command reads it only later, so this is a use of the file: the cleaning of
     /// the asset cache keeps it until then.
-    fn has(&self, file: &Path) -> Result<bool, Failure> {
+    pub fn has(&self, file: &Path) -> Result<bool, Failure> {
         match self.files.mark_used(file) {
             Ok(()) => Ok(true),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),

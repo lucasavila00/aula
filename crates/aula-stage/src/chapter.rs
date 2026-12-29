@@ -709,6 +709,14 @@ impl Chapter {
         self.problems.push(Diagnostic::error(message).code(code).at(place.clone()).hint(hint));
     }
 
+    /// The length of a move. An error of its timing is a problem, and the move then has no length.
+    fn length(&mut self, timing: Option<&str>, place: &Location) -> Length {
+        length(timing, place).unwrap_or_else(|problem| {
+            self.problems.push(problem);
+            Length::Share(0.0)
+        })
+    }
+
     fn current(&mut self, call: &str, place: &Location) -> Result<&mut ParagraphText, Diagnostic> {
         if self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(format!("{call}: called before the first paragraph()"))
@@ -941,26 +949,31 @@ impl Chapter {
         }
         let p = self.current("show", &place)?;
         let Some(say) = p.says.len().checked_sub(1) else {
-            return Err(Diagnostic::error("show: called before the first say of its paragraph")
-            .code("show-before-say")
-            .at(place)
-            .hint("a move starts on the first word of the say above it: put this show below the first say"));
+            self.problem(
+                "show-before-say",
+                "show: called before the first say of its paragraph".into(),
+                &place,
+                "a move starts on the first word of the say above it: put this show below the first say",
+            );
+            return Ok(());
         };
         if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
             let before = before.place.clone();
-            return Err(Diagnostic::error("show: the say above has an embed")
+            self.problems.push(Diagnostic::error("show: the say above has an embed")
                 .code("show-after-embed")
                 .at(place)
                 .related("its embed", before)
                 .hint("the clip plays after its say, and the moves of that say are above it: put this show below the next say"));
+            return Ok(());
         }
         if let Some(before) = p.moves.last().filter(|m| m.say == say) {
             let before = before.place.clone();
-            return Err(Diagnostic::error("show: the say above already has a move")
+            self.problems.push(Diagnostic::error("show: the say above already has a move")
                 .code("show-duplicate-move")
                 .at(place)
                 .related("its move", before)
                 .hint("a say has one move: split the say at the word where this move starts, or join the two moves"));
+            return Ok(());
         }
         p.moves.push(Move { place, note: note.to_string(), timing: timing.to_string(), done, say });
         Ok(())
@@ -1001,18 +1014,24 @@ impl Chapter {
         };
         let p = self.current("embed", &place)?;
         let Some(say) = p.says.len().checked_sub(1) else {
-            return Err(Diagnostic::error("embed: called before the first say of its paragraph")
-                .code("embed-before-say")
-                .at(place)
-                .hint("a clip plays after a say: put this embed below it"));
+            self.problem(
+                "embed-before-say",
+                "embed: called before the first say of its paragraph".into(),
+                &place,
+                "a clip plays after a say: put this embed below it",
+            );
+            return Ok(());
         };
         if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
             let before = before.place.clone();
-            return Err(Diagnostic::error("embed: the say above already has an embed")
-                .code("embed-duplicate")
-                .at(place)
-                .related("its embed", before)
-                .hint("a say has one embed: put the second one after another say"));
+            self.problems.push(
+                Diagnostic::error("embed: the say above already has an embed")
+                    .code("embed-duplicate")
+                    .at(place)
+                    .related("its embed", before)
+                    .hint("a say has one embed: put the second one after another say"),
+            );
+            return Ok(());
         }
         let frames = Clock { rate: 1.0, fps: FPS }.cover(seconds);
         let embed = Embed {
@@ -1064,7 +1083,7 @@ impl Chapter {
     ) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
-        let length = length(timing, &place)?;
+        let length = self.length(timing, &place);
         self.note(place.clone(), note, timing.unwrap_or_default(), false)?;
         self.start_move(place, length)
     }
@@ -1079,7 +1098,7 @@ impl Chapter {
     ) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
-        let length = length(timing, &place)?;
+        let length = self.length(timing, &place);
         self.note(place.clone(), note, timing.unwrap_or_default(), true)?;
         self.start_move(place, length)
     }

@@ -230,25 +230,38 @@ fn of_text(one: &CheckedPasses) -> impl Iterator<Item = &Diagnostic> {
     one.read.iter().chain(&one.rules)
 }
 
-/// The script of `chapters` of a video of `count` chapters, with no other check.
+/// The script of `chapters` of a video of `count` chapters, with no other check. `passes` has only the chapters whose
+/// sentences can be spoken, and the errors of the others are next to it: a chapter with no text, and one with an error of its
+/// sentences. A finding of a chapter whose text is read, for example of an `embed`, is not one of them.
 ///
 /// # Errors
 ///
-/// The text of one of them, of the title or of the lexicon has an error.
+/// The lexicon has an error: a word of each chapter can need it.
 pub async fn script_of(
     steps: &Steps,
     narrator: &Narrator,
     text: VideoText,
     count: u32,
     chapters: &[u32],
-) -> Result<ScriptRead, Failed> {
-    let read = script_read(steps, narrator, text, count, chapters).await?;
-    let ScriptRead { script, passes, unread, .. } = &read;
-    let title = script.texts.first().into_iter().flatten().filter(|_| chapters.contains(&0));
-    let of_chapters = passes.iter().chain(unread).flat_map(of_text);
-    let problems = script.lexicon.iter().chain(title).chain(of_chapters);
-    let errors: Vec<_> = problems.filter(|one| one.is_error()).cloned().collect();
-    if errors.is_empty() { Ok(read) } else { Err(Failed::Problems(errors)) }
+) -> Result<(ScriptRead, Vec<Diagnostic>), Failed> {
+    let errors = |problems: &[Diagnostic]| -> Vec<_> {
+        problems.iter().filter(|one| one.is_error()).cloned().collect()
+    };
+    let mut read = script_read(steps, narrator, text, count, chapters).await?;
+    let ScriptRead { script, passes, unread, .. } = &mut read;
+    let lexicon = errors(&script.lexicon);
+    if !lexicon.is_empty() {
+        return Err(Failed::Problems(lexicon));
+    }
+    let mut wrong: Vec<_> = unread.iter().map(|one| (one.chapter, errors(&one.read))).collect();
+    passes.retain(|one| {
+        let own = script.texts.get(one.chapter as usize).map_or_else(Vec::new, |own| errors(own));
+        let speaks = own.is_empty();
+        wrong.push((one.chapter, own));
+        speaks
+    });
+    wrong.sort_by_key(|(chapter, _)| *chapter);
+    Ok((read, wrong.into_iter().flat_map(|(_, errors)| errors).collect()))
 }
 
 /// The check of `call`.

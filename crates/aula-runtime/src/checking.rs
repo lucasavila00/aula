@@ -56,6 +56,7 @@ use crate::chapters::{Checked, Failed, Steps, checked, narrator, of_json};
 use crate::draw::Scene;
 use crate::host::{Either, Failure, files_of, is_there, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};
+use crate::limits::Own;
 use crate::load::Reach;
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
@@ -711,6 +712,13 @@ pub fn tell(first: &First, line: String, working: bool) {
     });
 }
 
+/// The line with what the speech server took, for a person who runs `command`.
+pub fn spent(own: &Own, command: &Command) -> Option<String> {
+    let for_person =
+        matches!(command.name, CommandName::Speak | CommandName::Export | CommandName::Build);
+    own.turns.spent().filter(|_| for_person).map(|spent| format!("{spent}\n"))
+}
+
 /// Runs `command`, one of those of this module: the exit code. `entry` is the module of the program. At the end, also after an
 /// error, a person reads what the speech server took.
 pub fn run(
@@ -720,10 +728,8 @@ pub fn run(
 ) -> Result<i32, String> {
     let ended = run_command(scope, entry, command);
     let state = State::of(scope);
-    let for_person =
-        matches!(command.name, CommandName::Speak | CommandName::Export | CommandName::Build);
-    if let Some(spent) = state.own.turns.spent().filter(|_| for_person) {
-        let said = say(state, vec![], &format!("{spent}\n"), ended != Ok(0));
+    if let Some(spent) = spent(&state.own, command) {
+        let said = say(state, vec![], &spent, ended != Ok(0));
         said.map_err(|failure| failure.message)?;
     }
     ended

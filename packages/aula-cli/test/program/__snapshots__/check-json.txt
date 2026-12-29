@@ -52,7 +52,6 @@
         "line": 8,
         "col": 39
       },
-      "chapter": 3,
       "stack": [],
       "hint": "a move starts on the first word of the say above it: put this show below the first say",
       "related": []

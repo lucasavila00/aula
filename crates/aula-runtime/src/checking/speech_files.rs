@@ -14,6 +14,7 @@ use aula_check::types::CheckEnd;
 use aula_command::Command;
 use aula_contract::{NarrationLanguage, ServerVoice};
 use aula_diagnostic::{Diagnostic, Location};
+use aula_narration::chapters::CheckedPasses;
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
@@ -25,15 +26,15 @@ use aula_site::paths::resolve;
 use aula_site::{SoundFile, SoundList};
 use aula_stage::ChapterText;
 use aula_stage::music::RATE;
-use cached_dag::in_order;
+use futures_util::future::join_all;
 
 use super::running::Progress;
 use super::saving::StoredVoice;
 use super::speaking::Speaker;
-use super::{Checking, problems};
+use super::{Checking, problems, say, text_of};
 use crate::Files;
 use crate::chapters::{Failed, ScriptRead, Steps, script_of};
-use crate::host::Failure;
+use crate::host::{Failure, look};
 use crate::nodes::{Place, guarded};
 use crate::outside::{First, on_thread};
 use crate::player::write_in;
@@ -61,6 +62,18 @@ struct Sounds {
     out: PathBuf,
     title: String,
     lines: Vec<Line>,
+}
+
+/// What a command wrote: the lines to print, and the errors of what is not there.
+type Written = (Vec<String>, Vec<Diagnostic>);
+
+/// The end of a command that printed its lines.
+fn end_of(errors: Vec<Diagnostic>) -> Result<CheckEnd, Failed> {
+    if errors.is_empty() {
+        Ok(CheckEnd { lines: vec![], ok: true })
+    } else {
+        Err(Failed::Problems(errors))
+    }
 }
 
 /// The voices of `--narrator`, each one time.
@@ -108,8 +121,9 @@ impl Speaker {
         Ok(Voices { all: ids.iter().map(voice).collect::<Result<_, _>>()?, server })
     }
 
-    /// Speaks each line of `sounds` in each voice, then writes the files and their page into `files`: the lines to print.
-    /// `may_change` says when the command can change a file.
+    /// Speaks each line of `sounds` in each voice, then writes the files and their page into `files`. An error of a voice stops
+    /// no other voice, and the sentences that are spoken get their files. `may_change` says when the command can change a
+    /// file.
     async fn write(
         &self,
         Sounds { out, title, lines }: Sounds,
@@ -117,15 +131,29 @@ impl Speaker {
         files: &dyn Files,
         page: &Path,
         may_change: impl Future<Output = Result<(), Failed>>,
-    ) -> Result<CheckEnd, Failed> {
+    ) -> Result<Written, Failed> {
+        // A folder that the command cannot reach is an error before the speech, which can cost money.
+        look(files, &out, true)
+            .map_err(|error| Failure::of_file(&error, &format!("write into {}", out.display())))?;
         let progress = Progress::new(self.first.clone(), 0, 0);
         let sentences: Vec<_> = lines.iter().map(|line| line.sentence.spoken.clone()).collect();
         let speech = all.iter().enumerate().map(async |(at, voice)| {
             let place = Place { voice: at, ..Place::default() };
             self.speak(&sentences, voice, server.as_ref(), place, &progress).await
         });
-        in_order(speech).await?;
+        let spoken = join_all(speech).await;
+        if let Some(server) = &server {
+            server.quiet().await;
+        }
         may_change.await?;
+        let whole: Vec<_> = spoken.iter().map(Result::is_ok).collect();
+        let mut errors = Vec::new();
+        for error in spoken.into_iter().filter_map(Result::err).flat_map(problems) {
+            // Two voices can have the same one: a limit of the server.
+            if !errors.contains(&error) {
+                errors.push(error);
+            }
+        }
         let mut printed = Vec::new();
         let mut sounds = Vec::new();
         let stored: Vec<_> = all
@@ -137,7 +165,10 @@ impl Speaker {
             })
             .collect();
         for Line { file, sentence: CueSentence { text, place, spoken, .. } } in lines {
-            for voice in &stored {
+            for (voice, &whole) in stored.iter().zip(&whole) {
+                if !whole && !voice.has(&spoken)? {
+                    continue;
+                }
                 let id = &voice.voice.voice.id;
                 let file = match stored.len() {
                     1 => format!("{file}.wav"),
@@ -160,8 +191,10 @@ impl Speaker {
                 });
             }
         }
-        printed.push(write_page(files, page, &out, &SoundList { title, sounds })?);
-        Ok(CheckEnd { lines: printed, ok: true })
+        if !sounds.is_empty() {
+            printed.push(write_page(files, page, &out, &SoundList { title, sounds })?);
+        }
+        Ok((printed, errors))
     }
 }
 
@@ -247,12 +280,11 @@ impl Checking {
         let steps = Steps::new(&self.runner, &listed.local_id, Place::default(), None);
         let read = script_of(&steps, &self.speaker.narrator, loaded.text, count, &chapters).await;
         self.print(steps.printed());
-        let ScriptRead { text: written, script, passes, .. } = read?;
+        let (ScriptRead { text: written, script, passes, .. }, mut errors) = read?;
         let mut lines = Vec::new();
-        for &chapter in &chapters {
+        for CheckedPasses { chapter, text, .. } in passes {
             let name = loaded.names.get(chapter as usize).map_or("", String::as_str);
-            let read = passes.iter().find(|one| one.chapter == chapter);
-            let text = read.and_then(|one| one.text.clone()).map(serde_json::from_value);
+            let text = text.map(serde_json::from_value);
             let text = text
                 .transpose()
                 .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))?;
@@ -269,7 +301,11 @@ impl Checking {
         let sounds =
             Sounds { out: resolve(cwd, out).into(), title: listed.local_id.clone(), lines };
         let page = Path::new(&self.sounds_page);
-        self.speaker.write(sounds, voices, &*self.files, page, self.may_change()).await
+        let write = self.speaker.write(sounds, voices, &*self.files, page, self.may_change());
+        let (lines, unspoken) = write.await?;
+        self.say(&lines).await?;
+        errors.extend(unspoken);
+        end_of(errors)
     }
 }
 
@@ -359,7 +395,10 @@ pub(super) fn of_phrase(
         let speaker = speaker.await?;
         let voices = speaker.voices_of(&command, &ids).await?;
         let sounds = Sounds { out, title: "Speech".to_owned(), lines };
-        speaker.write(sounds, voices, &*files, &page, async { Ok(()) }).await
+        let (lines, errors) =
+            speaker.write(sounds, voices, &*files, &page, async { Ok(()) }).await?;
+        first.ask(move |scope| say(State::of(scope), vec![], &text_of(&lines), false)).await?;
+        end_of(errors)
     };
     let made = on_thread(scope, async move || guarded(work()).await)?;
     Ok(made.map_err(problems))
