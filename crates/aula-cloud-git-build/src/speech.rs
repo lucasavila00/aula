@@ -8,7 +8,11 @@
 //!
 //! Only `speechRequestsAtOnce` new sentences ask the real ones at the same time, all the servers together (`turns.rs`). Another one waits for `WAIT`
 //! at most, and then gets the answer `202`: ask again. So the wait for a turn does not use the time that the aula program,
-//! the frontend server and a proxy give to an answer, and each answer that comes late is of a real speech server.
+//! the frontend server and a proxy give to an answer, and each answer that comes late is of a real speech server. The
+//! sentence keeps its turn after a `202`, and when the one who asked goes away: this server speaks each sentence that it gets.
+//!
+//! Each answer has a row in `speech_calls`, with its person and its cost. Only `202` and `429` have none: ask again. This
+//! server has no limit of a person: the frontend server checks it before it asks (`docs/adr/34-cloud-rate-limits.md`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
@@ -23,7 +27,7 @@ use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
 use aula_contract::{Dollars, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest};
 use aula_diagnostic::causes;
-use aula_site::catalog::server_voices;
+use aula_site::catalog::{of_aula, server_voices};
 use axum::body::Body;
 use axum::extract::{self, State};
 use axum::http::StatusCode;
@@ -35,7 +39,8 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
-use tokio::sync::{OnceCell, OwnedMutexGuard, OwnedSemaphorePermit};
+use tokio::sync::{OnceCell, OwnedMutexGuard, oneshot};
+use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use url::Url;
 
@@ -98,7 +103,8 @@ pub struct Speech {
     builds: Mutex<HashMap<String, RunId>>,
 }
 
-/// Who asks for a sentence. A new one adds to the numbers of its row.
+/// Who asks for a sentence.
+#[derive(Clone)]
 enum Asker {
     Build(RunId),
     NarrationUrl(i64),
@@ -114,20 +120,40 @@ impl Asker {
     }
 }
 
-/// A new sentence that can ask its speech server now.
+/// A new sentence.
 struct New {
     /// Its file.
     file: PathBuf,
     /// No other request makes it.
     _own: OwnedMutexGuard<()>,
-    _place: OwnedSemaphorePermit,
+    /// The version of its voice, which its name has.
+    version: String,
 }
 
 /// What a request finds at the end of its wait.
 enum Found {
     /// The sound of the sentence.
     Kept(Vec<u8>),
-    New(New),
+    /// The sentence has its turn, and gives its answer later.
+    New(JoinHandle<Result<Answer, Failure>>),
+}
+
+/// The column `result` of `speech_calls`.
+#[derive(Clone, Copy)]
+enum Outcome {
+    New,
+    Cached,
+    Failed,
+}
+
+impl Outcome {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Cached => "cached",
+            Self::Failed => "failed",
+        }
+    }
 }
 
 /// What the name of a sentence comes from.
@@ -307,16 +333,31 @@ impl Speech {
         Err(refusal(StatusCode::BAD_GATEWAY, why))
     }
 
-    /// The sentence `name`: its sound, or the turn of `asker` to make it.
-    async fn find(&self, name: &str, asker: &Asker) -> io::Result<Found> {
-        let own = self.making.lock(name).await;
-        let file = self.sounds.join(format!("{name}.wav"));
-        match tokio::fs::read(&file).await {
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            read => return Ok(Found::Kept(read?)),
+    /// Asks the speech server of the voice for a sentence that has `version` in its name: its sound and its cost.
+    async fn speak(
+        &self,
+        version: &str,
+        request: &SpeechRequest,
+    ) -> Result<(Vec<u8>, Dollars), SpeechRefusal> {
+        let real = self.server_of(&request.voice, version).await?;
+        let name = &real.name;
+        let wrong = |why: String| refusal(StatusCode::BAD_GATEWAY, why);
+        let said = real.ask(self.http.post(real.url("speech")).json(request)).await;
+        let Said { status, retry_after, cost, body } = said.map_err(wrong)?;
+        if status != StatusCode::OK {
+            let why = String::from_utf8_lossy(&body);
+            let why =
+                format!("{} (the speech server \"{name}\")", why.trim()).trim_start().to_owned();
+            let status = status.as_u16();
+            return Err(SpeechRefusal { status, retry_after, why, cost: cost.ok() });
         }
-        let place = self.turns.take(&asker.name()).await;
-        Ok(Found::New(New { file, _own: own, _place: place }))
+        let cost = cost
+            .map_err(|why| wrong(format!("the speech server \"{name}\" gave a sound, but {why}")))?;
+        if !(body.starts_with(b"RIFF") && body.get(8..12) == Some(b"WAVE")) {
+            let why = format!("the speech server \"{name}\" gave a file that is not a WAV file");
+            return Err(SpeechRefusal { cost: Some(cost), ..wrong(why) });
+        }
+        Ok((body, cost))
     }
 }
 
@@ -343,85 +384,107 @@ impl RealServer {
     }
 }
 
-/// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again. When the one who
-/// asks goes away, a sentence that waits for its turn is not made, and one that has its turn is.
+/// The answer to a sentence that has no turn yet.
+fn waits() -> SpeechRefusal {
+    SpeechRefusal {
+        status: StatusCode::ACCEPTED.as_u16(),
+        retry_after: Some("1".to_owned()),
+        why: "the sentence waits for its turn at the speech server: ask again".to_owned(),
+        cost: None,
+    }
+}
+
+/// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again.
 async fn sentence(
     server: Arc<GitBuild>,
     asker: Asker,
     request: SpeechRequest,
 ) -> Result<Answer, Failure> {
-    let speech = &server.speech;
     let SpeechRequest { voice, text } = &request;
-    let version = match speech.known(voice).await {
+    let version = match server.speech.known(voice).await {
         Ok(known) => known.voice.version,
-        Err(refusal) => return Ok(Err(refusal)),
+        Err(refusal) => {
+            record(&server, &asker, &request, Outcome::Failed, Dollars::ZERO).await?;
+            return Ok(Err(refusal));
+        }
     };
     let named = serde_json::to_vec(&Named { text, version: &version, voice })?;
     let name = format!("{:x}", Sha256::digest(named));
     let mut stopping = server.stopping.subscribe();
     let found = tokio::select! {
-        found = timeout(WAIT, speech.find(&name, &asker)) => found.ok(),
-        // A server that stops starts no sentence.
+        found = timeout(WAIT, find(&server, &name, version, &asker, &request)) => match found {
+            Ok(found) => found?,
+            Err(_) => None,
+        },
         _ = stopping.wait_for(|stops| *stops) => None,
     };
     match found {
         // The install paid for it before.
-        Some(Ok(Found::Kept(body))) => Ok(Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) })),
-        Some(Ok(Found::New(new))) => {
-            tokio::spawn(make(server.clone(), version, asker, request, new)).await?
+        Some(Found::Kept(body)) => {
+            record(&server, &asker, &request, Outcome::Cached, Dollars::ZERO).await?;
+            Ok(Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }))
         }
-        Some(Err(error)) => Err(error.into()),
-        None => Ok(Err(SpeechRefusal {
-            status: StatusCode::ACCEPTED.as_u16(),
-            retry_after: Some("1".to_owned()),
-            why: "the sentence waits for its turn at the speech server: ask again".to_owned(),
-            cost: None,
-        })),
+        Some(Found::New(making)) => making.await?,
+        None => Ok(Err(waits())),
     }
 }
 
-/// Asks its speech server for the sentence `new`, which has `version` in its name, and keeps its sound.
+/// The sentence `name`: its sound, or its own task when it is new, from the time when it has its turn. The task continues when
+/// the one who asks goes away. `None`: the server stops.
+async fn find(
+    server: &Arc<GitBuild>,
+    name: &str,
+    version: String,
+    asker: &Asker,
+    request: &SpeechRequest,
+) -> Result<Option<Found>, Failure> {
+    let own = server.speech.making.lock(name).await;
+    let file = server.speech.sounds.join(format!("{name}.wav"));
+    match tokio::fs::read(&file).await {
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        read => return Ok(Some(Found::Kept(read?))),
+    }
+    let new = New { file, _own: own, version };
+    let (starts, started) = oneshot::channel();
+    let making = tokio::spawn(make(server.clone(), asker.clone(), request.clone(), new, starts));
+    Ok(started.await.is_ok().then_some(Found::New(making)))
+}
+
+/// Waits for the turn of the sentence `new`, says it to `starts`, asks its speech server, keeps the sound and writes the row.
 async fn make(
     server: Arc<GitBuild>,
-    version: String,
     asker: Asker,
     request: SpeechRequest,
     new: New,
+    starts: oneshot::Sender<()>,
 ) -> Result<Answer, Failure> {
-    let speech = &server.speech;
-    let real = match speech.server_of(&request.voice, &version).await {
-        Ok(real) => real,
-        Err(refusal) => return Ok(Err(refusal)),
+    let mut stopping = server.stopping.subscribe();
+    let _place = tokio::select! {
+        biased;
+        // A server that stops starts no sentence.
+        _ = stopping.wait_for(|stops| *stops) => return Ok(Err(waits())),
+        place = server.speech.turns.take(&asker.name()) => place,
     };
-    let body = serde_json::to_vec(&request)?;
-    let asked = speech.http.post(real.url("speech")).body(body);
-    let name = &real.name;
-    let (sound, cost) = match real.ask(asked.header("content-type", "application/json")).await {
-        Ok(Said { status: StatusCode::OK, cost, body, .. }) => match cost {
-            Ok(cost) => (body, cost),
-            Err(why) => {
-                let why = format!("the speech server \"{name}\" gave a sound, but {why}");
-                return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why)));
-            }
-        },
-        Ok(Said { status, retry_after, cost, body }) => {
-            let why = String::from_utf8_lossy(&body);
-            let why =
-                format!("{} (the speech server \"{name}\")", why.trim()).trim_start().to_owned();
-            let status = status.as_u16();
-            return Ok(Err(SpeechRefusal { status, retry_after, why, cost: cost.ok() }));
+    // An error says that the one who asked is gone.
+    starts.send(()).ok();
+    match server.speech.speak(&new.version, &request).await {
+        Ok((sound, cost)) => {
+            let file = new.file.clone();
+            let kept =
+                tokio::task::spawn_blocking(move || keep(&file, &sound).map(|()| sound)).await;
+            // Before the error of the disk: the speech server took the money.
+            record(&server, &asker, &request, Outcome::New, cost).await?;
+            Ok(Ok(SpeechAnswer { body: kept??, cost: Some(cost) }))
         }
-        Err(why) => return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why))),
-    };
-    if !(sound.starts_with(b"RIFF") && sound.get(8..12) == Some(b"WAVE")) {
-        let why = format!("the speech server \"{name}\" gave a file that is not a WAV file");
-        let refused = refusal(StatusCode::BAD_GATEWAY, why);
-        return Ok(Err(SpeechRefusal { cost: Some(cost), ..refused }));
+        Err(refused) => {
+            let again = [StatusCode::ACCEPTED, StatusCode::TOO_MANY_REQUESTS];
+            if !again.iter().any(|status| status.as_u16() == refused.status) {
+                let cost = refused.cost.unwrap_or(Dollars::ZERO);
+                record(&server, &asker, &request, Outcome::Failed, cost).await?;
+            }
+            Ok(Err(refused))
+        }
     }
-    let file = new.file.clone();
-    let sound = tokio::task::spawn_blocking(move || keep(&file, &sound).map(|()| sound)).await??;
-    count(&server, &asker, &request.text).await?;
-    Ok(Ok(SpeechAnswer { body: sound, cost: Some(cost) }))
 }
 
 /// Writes `sound` at `file`. A file with that name is complete.
@@ -433,24 +496,42 @@ fn keep(file: &Path, sound: &[u8]) -> io::Result<()> {
     fs::rename(new, file)
 }
 
-/// Adds the new sentence `text` to the numbers of the row of `asker`.
-async fn count(server: &GitBuild, asker: &Asker, text: &str) -> Result<(), Failure> {
-    let characters = i64::try_from(text.chars().count())?;
-    let count = match asker {
+/// Writes the row of an answer in `speech_calls`. The voices of aula are free and have none.
+async fn record(
+    server: &GitBuild,
+    asker: &Asker,
+    SpeechRequest { voice, text }: &SpeechRequest,
+    outcome: Outcome,
+    cost: Dollars,
+) -> Result<(), Failure> {
+    if of_aula(voice) {
+        return Ok(());
+    }
+    // Postgres has no text with this character.
+    let [voice, text] = [voice, text].map(|text| text.replace('\0', "\u{fffd}"));
+    let cost = i64::try_from(cost.micros())?;
+    let row = match asker {
         Asker::Build(id) => sqlx::query!(
-            "UPDATE builds SET new_sentences = new_sentences + 1, new_characters = new_characters + $1
-             WHERE task = (SELECT task FROM runs WHERE id = $2)",
-            characters,
+            "INSERT INTO speech_calls (org, person, at, run, voice, text, result, cost_microdollars)
+             SELECT org, asked_by, now(), runs.id, $2, $3, $4, $5
+             FROM runs JOIN tasks ON tasks.id = task JOIN projects ON projects.id = project WHERE runs.id = $1",
             id.key(),
+            voice,
+            text,
+            outcome.name(),
+            cost,
         ),
         Asker::NarrationUrl(id) => sqlx::query!(
-            "UPDATE narration_urls SET sentences = sentences + 1, characters = characters + $1
-             WHERE id = $2",
-            characters,
+            "INSERT INTO speech_calls (org, person, at, voice, text, result, cost_microdollars)
+             SELECT org, made_by, now(), $2, $3, $4, $5 FROM narration_urls WHERE id = $1",
             id,
+            voice,
+            text,
+            outcome.name(),
+            cost,
         ),
     };
-    count.execute(&server.store.database).await?;
+    row.execute(&server.store.database).await?;
     Ok(())
 }
 

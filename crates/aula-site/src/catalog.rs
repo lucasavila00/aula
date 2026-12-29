@@ -74,7 +74,7 @@ pub fn voices() -> &'static [Voice] {
 }
 
 /// Whether `id` is of the family of aula. Each other voice is of a speech server.
-fn of_aula(id: &str) -> bool {
+pub fn of_aula(id: &str) -> bool {
     id.starts_with("aula/")
 }
 

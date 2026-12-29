@@ -43,5 +43,10 @@
     "gitTokensPerPersonPerHour": 30,
     // The MCP tool calls of one person in one hour.
     "mcpToolCallsPerPersonPerHour": 600,
+    // The most US dollars for the speech of one person in one hour, 24 hours and 7 days. Over one of them, a push, a retry
+    // of a build and a sentence of a narration URL are refused.
+    "speechDollarsPerPersonPerHour": 4,
+    "speechDollarsPerPersonPerDay": 10,
+    "speechDollarsPerPersonPerWeek": 30,
   },
 }

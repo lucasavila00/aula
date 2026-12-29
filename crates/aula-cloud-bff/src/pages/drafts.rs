@@ -524,8 +524,7 @@ pub async fn commit(
             id: build.task.key(),
             runs: rows_of(&project, &server.runs_of(&[build.task]).await?),
             retryable: server.retryable(&project, build.run).await?,
-            new_sentences: build.new_sentences,
-            new_characters: build.new_characters,
+            new_speech: server.new_speech(build.task).await?,
         }),
         None => None,
     };

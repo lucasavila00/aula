@@ -25,6 +25,24 @@ impl Dollars {
     /// No money.
     pub const ZERO: Self = Self { micros: 0 };
 
+    /// The amount of `micros` millionths of a dollar, as a database keeps it.
+    #[must_use]
+    pub const fn of_micros(micros: u64) -> Self {
+        Self { micros }
+    }
+
+    /// Its millionths of a dollar.
+    #[must_use]
+    pub const fn micros(self) -> u64 {
+        self.micros
+    }
+
+    /// What is left of it after `used`, or no money when `used` is more.
+    #[must_use]
+    pub const fn left_after(self, used: Self) -> Self {
+        Self { micros: self.micros.saturating_sub(used.micros) }
+    }
+
     /// The text for a person: `$0.05`. An amount of less than one cent has all its digits: `$0.0041`.
     #[must_use]
     pub fn for_person(self) -> String {

@@ -8,8 +8,9 @@ use aula_cloud_contract::AgentSetup;
 use aula_cloud_store::bucket::Place;
 use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::settings::{self, OfOther, Origin, Secrets, necessary};
-use aula_contract::NarrationLanguage;
-use serde::Deserialize;
+use aula_contract::{Dollars, NarrationLanguage};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 use url::Url;
 
 use crate::answer::Failure;
@@ -92,16 +93,34 @@ pub struct Seed {
     pub admin_email: String,
 }
 
-/// The limits of what one person does in one hour.
+/// The limits of what one person does.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Limits {
-    /// The builds that a person starts: their pushes and retries.
+    /// The builds that a person starts in one hour: their pushes and retries.
     pub builds_per_person_per_hour: NonZeroU32,
-    /// The write tokens of git that the tool `remote` gives.
+    /// The write tokens of git that the tool `remote` gives in one hour.
     pub git_tokens_per_person_per_hour: NonZeroU32,
-    /// The MCP tool calls.
+    /// The MCP tool calls in one hour.
     pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
+    /// The cost of the speech of the builds and the narration URLs of a person in one hour.
+    #[serde(deserialize_with = "some_dollars")]
+    pub speech_dollars_per_person_per_hour: Dollars,
+    /// The same in 24 hours.
+    #[serde(deserialize_with = "some_dollars")]
+    pub speech_dollars_per_person_per_day: Dollars,
+    /// The same in 7 days.
+    #[serde(deserialize_with = "some_dollars")]
+    pub speech_dollars_per_person_per_week: Dollars,
+}
+
+/// A limit in dollars. It is not 0, as no other limit is.
+fn some_dollars<'de, D: Deserializer<'de>>(from: D) -> Result<Dollars, D::Error> {
+    let most = Dollars::deserialize(from)?;
+    if most == Dollars::ZERO {
+        return Err(D::Error::custom("a limit in dollars must be more than 0"));
+    }
+    Ok(most)
 }
 
 impl Settings {
@@ -268,7 +287,7 @@ mod tests {
         );
         assert!(
             error.ends_with(
-                "limits.mcpToolCallsPerPersonPerHour, oidcClientId, oidcIssuerUrl, seedOrg"
+                "limits.speechDollarsPerPersonPerWeek, oidcClientId, oidcIssuerUrl, seedOrg"
             ),
             "{error}"
         );
