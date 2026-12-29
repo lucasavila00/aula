@@ -11,7 +11,7 @@ import { Marked } from "./marked.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { day, oldParagraph, shortTime } from "./page-texts.ts";
-import { type ListSearch, SEARCH_VISIT, useServerSearch } from "./use-list-search.ts";
+import { type ListSearch, SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** The issues below a video: the choice between the open and the closed ones, the search, the closed ones, and the controls of
@@ -24,15 +24,22 @@ export function useVideoIssues(
   closed: ClosedIssues,
 ) {
   const { page } = closed;
-  const show = (view: IssueView, q: string | null | undefined, cursor?: string | null | undefined): void =>
+  const show = (
+    view: IssueView,
+    q: string | null | undefined,
+    cursor: string | null | undefined,
+    how: typeof SEARCH_VISIT,
+  ): void =>
     void capabilities.inertia.post(
       "/{org}/actions/issues/of-video",
       { org },
-      { link, view, query: { q: q === "" ? null : q }, cursor },
-      { only: ["closed"], ...SEARCH_VISIT },
+      { link, view, query: { q }, cursor },
+      { only: ["closed"], ...how },
     );
   const view = page == null ? "open" : "closed";
-  const search = useServerSearch("Search issues", (q) => show(view, q));
+  const { search, value, onChange } = useServerChoice("Search issues", view, (ask, how) =>
+    show(ask.view, ask.q, null, how),
+  );
   return {
     search,
     /** Null: the list shows the open issues. */
@@ -40,15 +47,17 @@ export function useVideoIssues(
     /** `open`: the number of the open issues that the search keeps. */
     choiceWith: (open: number): ListChoice<IssueView> => ({
       name: "Which issues",
-      value: view,
+      value,
       options: [
         { id: "open", word: "Open", count: open },
         { id: "closed", word: "Closed", count: closed.count },
       ],
-      onChange: (next) => show(next, search.text),
+      onChange,
     }),
     controls:
-      page == null ? null : <PageControls page={page} onCursor={(cursor) => show(view, search.shown, cursor)} />,
+      page == null ? null : (
+        <PageControls page={page} onCursor={(cursor) => show(view, search.query.q, cursor, SEARCH_VISIT)} />
+      ),
   };
 }
 
