@@ -1438,10 +1438,9 @@ export function Branch({
             />
             {state !== "published" && !bar.archived && (
               <>
-                {notPublishable != null &&
-                  (state === "closed" || check?.state === "passed") && (
-                    <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
-                  )}
+                {notPublishable != null && (state === "closed" || check?.state === "passed") && (
+                  <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
+                )}
                 <DraftIssuesLine issues={issues} onIssues={() => show("issues")} />
               </>
             )}
