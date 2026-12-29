@@ -34,7 +34,7 @@ impl Options {
     }
 }
 
-/// The name of a voice for a person: that of the catalog for a voice of aula, or else `Zoey` for `phonon/zoey`.
+/// The name of a voice for a person: that of the catalog for a voice of aula, or else `Emma` for `kokoro/emma`.
 fn voice_name(id: &str) -> String {
     if let Some(voice) = voice(id) {
         return voice.name.to_owned();
@@ -93,6 +93,6 @@ mod tests {
     #[test]
     fn a_voice_of_aula_has_its_name_of_the_catalog() {
         assert_eq!(voice_name("aula/dora-pt"), "Dora");
-        assert_eq!(voice_name("phonon/zoey"), "Zoey");
+        assert_eq!(voice_name("kokoro/emma"), "Emma");
     }
 }

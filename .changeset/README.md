@@ -44,7 +44,7 @@ A person can get an image only when its package is public. After the first relea
 1. Open the package [`aula-cloud-bff`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud-bff) or [`aula-cloud-git-build`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud-git-build) and then **Package settings**.
 2. If the package is private, select **Change visibility** and **Public**. GitHub cannot make a public package private again.
 
-[docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) has its own repository and image.
+[docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server [`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) has its own repository and image.
 
 ### A new npm package
 

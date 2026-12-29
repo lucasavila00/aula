@@ -462,7 +462,7 @@ jobs:
           if-no-files-found: ignore
 
   # The Docker images of aula-cloud (crates/aula-cloud-bff and crates/aula-cloud-git-build), and the
-  # aula-cloud tests on them, with the voices of the image phonon-native-en: the group `cloud` of
+  # aula-cloud tests on them, with the voices of the image kokoro-native-en: the group `cloud` of
   # packages/web-tests/groups.ts, one test at a time.
   cloud:
     needs: [changes, program, cloud-servers]

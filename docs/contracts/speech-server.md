@@ -7,7 +7,7 @@ aula speaks one voice for each language itself. Each other voice comes from a sp
 | aula-cloud | The setting [`speechServers`](../cloud/install.md#the-settings), which can have more than one. aula-cloud is then [a speech server itself](#aula-cloud-is-a-speech-server) |
 | `aula export` and `aula build --prebuilt` on the computer of a person | The option `--speech-server <url>` |
 
-[`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a speech server with English voices. It is free, and you can start your own server from its code.
+[`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) is a speech server with British English voices. It is free, and you can start your own server from its code.
 
 | Request | What it gives |
 | --- | --- |

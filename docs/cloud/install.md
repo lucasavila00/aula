@@ -244,7 +244,7 @@ The two files have some settings in common. Give them the same values, and start
 | `cache.sound` | The git + build server | The same for the sounds of the MP4 files. |
 | `cache.packages` | The git + build server | The same for the npm packages of the projects. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
-| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "phonon": "http://phonon-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voices of aula. |
+| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "kokoro": "http://kokoro-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voices of aula. |
 
 Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction, and a limit in dollars is a number larger than 0. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
@@ -424,17 +424,17 @@ The image of the git + build server has `ffmpeg` 8.0 of Alpine Linux, which make
 
 aula-cloud speaks [the voices of aula](../contracts/speech-server.md#the-voices-of-aula) itself, for example `aula/george`. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider. It gives [the price of each voice and the cost of each sentence](../contracts/speech-server.md#the-cost) in US dollars.
 
-[`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a free one, with English voices. Its CPU must have AVX2. Start it in the network of aula-cloud:
+[`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) is a free one, with 8 British voices, for example `kokoro/daniel` and `kokoro/emma`. Its README has the CPU that it needs, the size of its download and its licenses. Start it in the network of aula-cloud:
 
 ```bash
-docker run --detach --name phonon-native-en --restart unless-stopped \
-  --network aula-cloud --volume phonon-voices:/voices \
-  ghcr.io/lucasavila00/phonon-native-en
+docker run --detach --name kokoro-native-en --restart unless-stopped \
+  --network aula-cloud --volume kokoro-voices:/voices \
+  ghcr.io/lucasavila00/kokoro-native-en
 ```
 
-- When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
+- When it starts for the first time, it downloads its model and its voices into the volume. The volume needs no backup.
 - Set `limits.speechRequestsAtOnce` to the number of requests that the server, or the provider that you pay, permits at the same time.
-- Add it to `speechServers`: `"speechServers": { "phonon": "http://phonon-native-en:8080" }`. The container of the git + build server must reach this URL: `localhost` is the container itself.
+- Add it to `speechServers`: `"speechServers": { "kokoro": "http://kokoro-native-en:8080" }`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - A speech server has no authentication. Keep it in a private network.
 
 An agent sees the voices and their prices with the MCP tool `voices`. To add a voice, change only the speech server.
