@@ -84,6 +84,14 @@ test(
   },
 );
 
+/** A chapter text with the sounds `sounds` for a name. */
+const says = (sounds: string) => `Look. In 2 days, ask \${pronounce("Nguyen", { ipa: "${sounds}" })}'s team.`;
+
+/** The request for its last sentence. The place counts the words after a number is a word, and the possessive is a part
+ * of its word. */
+const request = (sounds: string) =>
+  `{"voice":"acme/maeve","text":"In two days, ask Nguyen's team.","ipa":[{"word":5,"sounds":"${sounds}"}]}`;
+
 test(
   "the speech server gets the exact sounds of a word, and the word as people write it",
   { tags: ["program"], timeout: 20_000 },
@@ -99,10 +107,6 @@ test(
       expect([code, stderr]).toEqual([0, ""]);
       return requests.filter((one) => one.includes('"ipa":[{')).map((one) => one.slice(one.indexOf("{")));
     };
-    const says = (sounds: string) => `Look. In 2 days, ask \${pronounce("Nguyen", { ipa: "${sounds}" })}'s team.`;
-    // The place counts the words after a number is a word. The possessive is a part of the word.
-    const request = (sounds: string) =>
-      `{"voice":"acme/maeve","text":"In two days, ask Nguyen's team.","ipa":[{"word":5,"sounds":"${sounds}"}]}`;
     expect(await asked(says("ˈwɪn"))).toEqual([request("ˈwɪnz")]);
     expect(await asked(says("ˈwɪn"))).toEqual([]);
     // Other sounds are another sentence.
