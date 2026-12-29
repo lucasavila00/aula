@@ -177,6 +177,12 @@ impl View {
     }
 }
 
+/// The change of the video with the id `id`: the one of the new build, or the removed one when the new build has no such id.
+pub fn change_of(changes: Changes, id: &str) -> Option<VideoChange> {
+    let videos = changes.videos.into_iter().filter(|video| video.id == id);
+    videos.min_by_key(|video| video.state == ChangeState::Removed)
+}
+
 /// What the changes of `commit` are from: the version before its version, or the newest version in the history of a draft.
 /// `versions` are those of the project.
 pub async fn base_of(

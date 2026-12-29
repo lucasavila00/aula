@@ -129,7 +129,7 @@ One row for each project. The list of the projects comes from this table.
 
 The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-aula-json.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project of the organization has one of them, it makes no row, and the build ends as `failed`. A row never changes.
 
-The transaction that writes a version deletes each row of the project whose `linkId` is in none of these: the videos of the version, and the videos of the newest build that passed of each open draft. The end of a build and a publish lock the row of the organization in `orgs`, so a publish does not delete the link of a build that ends at the same time.
+The transaction that writes a version makes the rows of the version that are not there, and deletes each row of the project whose `linkId` is in none of these: the videos of the version, and the videos of the newest build that passed of each open draft. The end of a build and a publish lock the row of the organization in `orgs`, so a publish does not delete the link of a build that ends at the same time.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -342,7 +342,7 @@ One row for each issue on a published video. A row is never deleted.
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
-| `link_id` | `TEXT` | No | `<link id>` of the video: the same video in each version and draft. It is not a foreign key of `link_ids`, because the issue stays when the video is gone. In an issue from before this column whose build is not there, it is the id of the video, which no video has as its `linkId`. |
+| `link_id` | `TEXT` | No | `<link id>` of the video: the same video in each version and draft ([ADR 82](../adr/82-only-the-link-id-is-a-stable-reference.md)). It is not a foreign key of `link_ids`, because the issue stays when the video is gone. In an issue from before this column whose build is not there, it is the id of the video, which no video has as its `linkId`. |
 | `chapter` | `TEXT` | No | The id of the chapter. |
 | `number` | `BIGINT` | No | The number of the paragraph in its chapter. The first is 1. |
 | `paragraph` | `TEXT` | No | The paragraph that the narrator said, with its text in the text file. |

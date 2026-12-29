@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT DISTINCT ON (link_id) link_id, \"commit\" FROM issues\n               WHERE project = $1 ORDER BY link_id, created_at DESC",
+  "query": "SELECT DISTINCT ON (link_id) link_id, \"commit\" FROM issues\n               WHERE project = $1 AND link_id = ANY($2) AND archived_at IS NULL\n               ORDER BY link_id, created_at DESC",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,8 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       false
     ]
   },
-  "hash": "27fbae7653893f2581f119c2d62553f49afdf5abb07ca2f92cd266f2784a4254"
+  "hash": "3ce534bf1414d641869fad0d0062e6342ea62f3ebde943e6f031541f66f3c8ae"
 }

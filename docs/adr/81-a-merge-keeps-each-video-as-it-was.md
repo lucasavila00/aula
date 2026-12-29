@@ -40,7 +40,7 @@ aula-cloud does this after each publish for each open draft, and after each buil
 2. git merges the head of the draft and the newest version into a tree, with the base that git finds. No ref moves. Stop at a conflict, or when the two have no common commit.
 3. Read `aula.json` of the draft, of the new version and of the merge. Stop when one of them has an error: a video id that is there two times is an error.
 4. Take the list of files of each video from the build of the draft and from the build of the new version. Stop when a video has no list.
-5. For each video of the draft and of the new version: it is "as in the draft" when the merge has its [`linkId`](66-the-link-of-a-video-is-in-aula-json.md), its entry is the same as in the draft, and no file of its list of the draft is different between the draft and the merge. "As in the new version" is the same test with the new version. Stop when a video is neither.
+5. For each video of the draft and of the new version: it is "as in the draft" when the merge has its [`linkId`](82-only-the-link-id-is-a-stable-reference.md), its entry is the same as in the draft, and no file of its list of the draft is different between the draft and the merge. "As in the new version" is the same test with the new version. Stop when a video is neither.
 6. Write the merge commit: parents the head of the draft, then the version; person the committer of the head; message `Version <n> added`.
 7. Move the branch, only when the draft is open and has the same head, and `main` is still that version. A push or a publish that came first wins, and nothing changes.
 8. The new head is a revision with a build, as for a push. Its build calls step 1 again, which stops.
