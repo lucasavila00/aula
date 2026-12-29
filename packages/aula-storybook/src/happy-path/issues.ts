@@ -39,7 +39,7 @@ const issueOf = ([id, person, time, [chapterNumber, number], text, platform]: To
   const { chapter, text: paragraph } = paragraphOf(chapterNumber, number);
   return {
     id: `${id}-6b1d-4e8a-a3f7-2c90d5e41b86`,
-    video: VIDEO,
+    linkId: VIDEO,
     chapter,
     paragraph,
     text,
@@ -261,7 +261,7 @@ export const tenOfDraft = (link: string): readonly DraftIssue[] => {
         : index % 3 === 1 || !closes
           ? { kind: "changed", text: `Now, slowly: ${issue.paragraph}`, ...place }
           : { kind: "same", ...place };
-    return { ...issue, video: `video-${String(video)}`, title, closes, says };
+    return { ...issue, linkId: `video-${String(video)}`, title, closes, says };
   });
 };
 
@@ -327,7 +327,7 @@ const ofDeleted: ListedIssue = {
   id: "1b6ed924-6b1d-4e8a-a3f7-2c90d5e41b86",
   address: ADDRESS,
   projectName: PROJECT_NAME,
-  video: "what-is-inflation",
+  linkId: "what-is-inflation",
   title: "What Is Inflation?",
   chapter: "the-price-of-bread",
   paragraph: "In nineteen ninety, the same bread cost less than half of that.",
@@ -368,7 +368,7 @@ const ofOnboarding = (id: string, person: string, time: string, seconds: number,
   id,
   address: "team-onboarding",
   projectName: "Team onboarding",
-  video: "first-day",
+  linkId: "first-day",
   title: "Your First Day",
   chapter: "your-accounts",
   paragraph: "Ask for your accounts before the end of the first day.",

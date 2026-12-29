@@ -349,6 +349,7 @@ const videosOf = (commit: string, linkOf: (id: string) => string): TabVideos => 
     let start = 0;
     return {
       id,
+      linkId: id,
       title,
       link: linkOf(id),
       still: still(id),

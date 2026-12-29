@@ -91,7 +91,7 @@ impl Server {
         link_id: &str,
     ) -> Result<Option<(Passed, SiteVideo)>, Failure> {
         let Some(published) = self.published(project).await? else { return Ok(None) };
-        let video = published.site.videos.iter().find(|video| video.link_id == link_id).cloned();
+        let video = published.site.linked(link_id).cloned();
         Ok(video.map(|video| (published, video)))
     }
 
@@ -128,8 +128,7 @@ impl Server {
         site: &str,
         path: &str,
     ) -> Result<Option<OpenedFile>, Failure> {
-        let Some(Opened { project, hash, site: of_now, video, .. }) =
-            self.opens(org, link_id).await?
+        let Some(Opened { project, hash, site: of_now, .. }) = self.opens(org, link_id).await?
         else {
             return Ok(None);
         };
@@ -147,7 +146,7 @@ impl Server {
         }
         let site = if site == hash { Some(of_now) } else { self.site(site).await? };
         let Some(site) = site else { return Ok(None) };
-        let Some(video) = site.video(&video.id) else { return Ok(None) };
+        let Some(video) = site.linked(link_id) else { return Ok(None) };
         Ok(if page_of(path) == Some(&video.id) {
             Some(OpenedFile::Page(self.played(&site, video).await?))
         } else {

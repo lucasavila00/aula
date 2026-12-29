@@ -451,10 +451,12 @@ pub struct BranchPath {
 
 /// The path of the diff of one video of a draft.
 #[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct BranchVideoPath {
     pub org: String,
     pub address: String,
-    pub video: String,
+    /// The `linkId` of the video: the page compares two builds.
+    pub link_id: String,
     pub branch: String,
 }
 
@@ -485,13 +487,24 @@ pub struct VersionPath {
     pub version: i64,
 }
 
-/// The path of the page of one video of a version, and of that of its diff.
+/// The path of the page of one video of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionVideoPath {
     pub org: String,
     pub address: String,
     pub version: i64,
     pub video: String,
+}
+
+/// The path of the diff of one video of a version.
+#[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionChangesPath {
+    pub org: String,
+    pub address: String,
+    pub version: i64,
+    /// The `linkId` of the video: the page compares two builds.
+    pub link_id: String,
 }
 
 /// A ref, then a path in the code of the project.
@@ -1194,9 +1207,11 @@ data! {
         pub after: Option<String>,
     }
     /// What a version changes in a video. `link` plays this version (the base for a removed
-    /// video). `href` is the page of the diff of this video: null for a removed video when an added one has its id.
+    /// video). `href` is the page of the diff of this video.
     pub struct VideoChange {
+        /// The id in this version (in the base for a removed video).
         pub id: String,
+        pub link_id: String,
         pub title: String,
         pub state: ChangeState,
         pub seconds: f64,
@@ -1394,6 +1409,7 @@ data! {
     /// first narrator, and its chapters.
     pub struct TabVideo {
         pub id: String,
+        pub link_id: String,
         pub title: String,
         pub link: String,
         pub still: String,
@@ -1420,8 +1436,8 @@ data! {
     pub struct Issue {
         /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
-        /// The id of the video.
-        pub video: String,
+        /// The linkId of the video in aula.json: the same video in each version and draft, also with a new id.
+        pub link_id: String,
         /// The id of the chapter that had the paragraph when the person wrote the issue.
         pub chapter: String,
         /// The paragraph that the narrator said when the person wrote the issue.
@@ -1483,7 +1499,8 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
-        /// The title of its video. The id of the video when the published version does not have the video.
+        /// The title of its video. When the published version does not have the video: its title when the person wrote the newest
+        /// issue on it.
         pub title: String,
         pub at: IssueAt,
         pub state: IssueState,

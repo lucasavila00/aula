@@ -159,11 +159,10 @@ async fn playlists_of(
     let lost = server.lost_issues(&project.id, site).await?;
     let mut shown = Vec::new();
     for (playlist, videos) in site.playlists() {
-        let videos = server.published_videos(project, published, videos).into_iter();
-        let videos = videos.map(|video| PublishedVideo {
-            lost_issues: lost.get(&video.video).copied().unwrap_or_default(),
-            video,
-        });
+        let lost = videos.iter().map(|video| lost.get(&video.link_id).copied().unwrap_or_default());
+        let lost: Vec<_> = lost.collect();
+        let videos = server.published_videos(project, published, videos).into_iter().zip(lost);
+        let videos = videos.map(|(video, lost_issues)| PublishedVideo { video, lost_issues });
         shown.push(Playlist { title: playlist.title.clone(), videos: videos.collect() });
     }
     Ok(shown)

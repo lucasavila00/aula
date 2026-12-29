@@ -1456,8 +1456,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const { paragraphs, video } = data.props;
     const last = paragraphs.at(-1);
     if (last == null || paragraphs.length < 2) throw new Error("the video has no second paragraph");
-    await local.run(`INSERT INTO issues (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
-       VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
+    await local.run(`INSERT INTO issues (id, project, link_id, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
+       VALUES ('voices', '${financeId}', '${linkIdOf("finance", video)}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     const issues = page.getByRole("region", { name: "Issues", exact: true });
@@ -2784,9 +2784,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
 
     // More issues than the window can show: the player keeps its size, and the page scrolls to the last one.
-    await local.run(`INSERT INTO issues (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
+    await local.run(`INSERT INTO issues (id, project, link_id, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20)
-       SELECT 'many-' || i, project, video, chapter, number, paragraph, "commit", 'Issue ' || i, created_by, platform, created_at
+       SELECT 'many-' || i, project, link_id, chapter, number, paragraph, "commit", 'Issue ' || i, created_by, platform, created_at
        FROM issues, k WHERE text = 'Say what equity is.'`);
     await page.reload();
     // They are on one paragraph, so the list has it one time.
@@ -3066,7 +3066,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
     const start = Date.now();
-    const small = { address: "acme/onboarding", video: "two-columns-short", height: 720, fps: 30 };
+    const small = { link: publishedOf("onboarding", "two-columns-short"), height: 720, fps: 30 };
     const answer = await tool(bearer, "export", small);
     expect(answer.refused, answer.text).toBe(false);
     const [, id, run] = /^download (\d+) \(.*\), run (\d+)\. /.exec(answer.text) ?? [];
@@ -3467,7 +3467,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .getByRole("region", { name: "Changes", exact: true })
         .getByRole("link", { name: "Two Columns by Bob", exact: true })
         .click();
-      await page.waitForURL(`${ORG}/projects/finance/history/3/changes/two-columns`);
+      await page.waitForURL(`${ORG}/projects/finance/history/3/changes/${linkIdOf("finance", "two-columns")}`);
       await expect(page.getByRole("main").getByRole("link", { name: "version 3", exact: true })).toHaveAttribute(
         "href",
         "/acme/projects/finance/history/3",

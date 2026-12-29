@@ -102,7 +102,7 @@ impl Examples<'_> {
                 page!(REVISION_VIDEO, params)
             }
             Name::DRAFT_VIDEO_CHANGES => {
-                page!(DRAFT_VIDEO_CHANGES, BranchVideoPath { org, address, video, branch })
+                page!(DRAFT_VIDEO_CHANGES, BranchVideoPath { org, address, link_id, branch })
             }
             Name::COMMITS => page!(COMMITS, BranchPath { org, address, branch }),
             Name::COMMIT => page!(COMMIT, CommitPath { org, address, commit }),
@@ -113,7 +113,10 @@ impl Examples<'_> {
                 page!(VERSION_VIDEO, params)
             }
             Name::VERSION_VIDEO_CHANGES => {
-                page!(VERSION_VIDEO_CHANGES, VersionVideoPath { org, address, version: 1, video })
+                page!(
+                    VERSION_VIDEO_CHANGES,
+                    VersionChangesPath { org, address, version: 1, link_id }
+                )
             }
             Name::ISSUES => page!(ISSUES, ProjectPath { org, address }),
             Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { org, address }),
