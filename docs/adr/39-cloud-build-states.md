@@ -61,7 +61,7 @@ One function, `reconcile`, compares the rows with the tasks of the server, and d
 | The row of a run that works has its step and its new lines. | It writes them. |
 | A task works only while its row is `running`. | A person stopped the run: it ends the task, which kills its programs. |
 | Each row that is `running` has a task. | It ends the run as [lost](#a-lost-run). |
-| `buildsAtOnce` runs work, or no run waits. | It starts the run with the place 1. A task that a person stopped keeps its place until its end. |
+| `buildsAtOnce` runs work, or no run waits. | It starts the run with the place 1. A server that stops starts no run. A task that a person stopped keeps its place until its end. |
 | The log of a run that ended is in the bucket. | It moves the log. |
 
 Each step reads what is true now. So the server can stop at any point, and the next `reconcile` does the rest. An error of one run does not stop the others: the server writes it to its log, and the next `reconcile` tries again.

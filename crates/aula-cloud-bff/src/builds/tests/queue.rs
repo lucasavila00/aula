@@ -288,6 +288,17 @@ async fn a_stopped_server_does_not_wait_for_a_speech_server() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_stops_starts_no_run() {
+    let mut install = Install::new(4).await;
+    install.stop_queue().await;
+    let commit = install.push().await;
+    install.git_build.stopping.send_replace(true);
+    install.start_queue();
+    (&mut install.queue).await.unwrap();
+    assert_eq!(install.states().await, [(commit, 1, "queued".to_owned())]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_builds_start_in_the_order_of_their_places() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
