@@ -56,8 +56,8 @@ const FRAMES = 305;
 const VIDEO = {
   video: {
     codec_name: "h264",
-    width: 1280,
-    height: 720,
+    width: 1920,
+    height: 1080,
     r_frame_rate: "30/1",
     pix_fmt: "yuv420p",
     nb_frames: String(FRAMES),
@@ -193,8 +193,9 @@ test(
   },
 );
 
-test("export --captions picture draws the captions", { tags: ["program"], timeout: 30_000 }, async () => {
+test("export --captions picture draws the captions, also with the captions off in the theme", LIMITS, async () => {
   await using made = await exporting();
+  await fs.writeFile(made.at("project/theme.ts"), "export default { captions: { on: false } };\n");
   const done = await made.export("--captions", "picture");
   expect([done.code, [...done.files.keys()]]).toEqual([0, ["a.mp4"]]);
   const video = await made.video(done);

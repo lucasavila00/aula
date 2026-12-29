@@ -20,9 +20,6 @@ use crate::hosted;
 use crate::mp4::{Made, Mp4, WorkFolder};
 use crate::run::State;
 
-/// The height of the file, in pixels, with no `--resolution`.
-const HEIGHT: u32 = 720;
-
 /// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
 const GIGABYTES_OF_4K: u64 = 8;
 /// A computer that is sold with 8 GB gives a program a little less, for example 7.7 GB. It passes.
@@ -115,7 +112,7 @@ impl Checking {
     /// and AAC) from the saved files, as `aula export-cloud` does.
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         enough_memory(command, self.kept.queue.most_memory())?;
-        let file = Mp4::new(command, cwd, command.positional.first(), HEIGHT, &self.kept)?;
+        let file = Mp4::new(command, cwd, command.positional.first(), &self.kept)?;
         let work = self.work_folder()?;
         let folder = async || {
             // Before the speech and the drawings, which take long.
