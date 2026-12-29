@@ -390,7 +390,11 @@ async function speechServer(): Promise<{
       headers: { "Content-Type": request.headers["content-type"] ?? "" },
       body: request.method === "POST" ? body : null,
     });
-    response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
+    const cost = answer.headers.get("speech-cost-dollars");
+    response.writeHead(answer.status, {
+      "Content-Type": answer.headers.get("content-type") ?? "text/plain",
+      ...(cost == null ? {} : { "Speech-Cost-Dollars": cost }),
+    });
     response.end(Buffer.from(await answer.arrayBuffer()));
   };
   const server = createServer((request, response) => void speak(request, response));

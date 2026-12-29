@@ -381,6 +381,7 @@ name = "aula-cloud-s2s-contract"
 version = "0.1.0"
 dependencies = [
  "aula-cloud-contract",
+ "aula-contract",
  "http",
  "serde",
  "sha2 0.10.9",

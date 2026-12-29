@@ -6,7 +6,7 @@ import { buffer } from "node:stream/consumers";
 import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-engine/contract";
 import { hostedFile } from "aula-engine/test";
 
-import { serverVoices, speechWav } from "../fixtures/speech-wav.ts";
+import { serverVoices, SPEECH_COST, speechWav } from "../fixtures/speech-wav.ts";
 import { aula, NO_PROGRAMS } from "./run.ts";
 import { startServer, type TestServer } from "./server.ts";
 
@@ -18,6 +18,8 @@ export interface Cloud extends TestServer {
   mode: Mode;
   /** Its next answers to a request for speech, before it speaks: the status, the headers and the text. */
   answers: [number, http.OutgoingHttpHeaders, string][];
+  /** Its list of voices: JSON. */
+  voices: string;
   /** The WAV file of its speech of a text. */
   wav: (text: string) => Uint8Array<ArrayBuffer>;
   /** How many requests for speech it has before it gives the first answer of `answers`. */
@@ -62,7 +64,7 @@ export async function startCloud(): Promise<Cloud> {
     requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
     if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
     const at = url.replace(SECRET, "");
-    if (at === "/voices") return void response.end(serverVoices());
+    if (at === "/voices") return void response.end(state.voices);
     if (at === "/speech") {
       asked.resolve();
       await state.speaks;
@@ -70,7 +72,7 @@ export async function startCloud(): Promise<Cloud> {
       if (spoken >= state.together) all.resolve();
       const special = state.answers.shift();
       if (special != null) await all.promise;
-      const [status, headers, text] = special ?? [200, {}, state.wav(JSON.parse(body).text)];
+      const [status, headers, text] = special ?? [200, SPEECH_COST, state.wav(JSON.parse(body).text)];
       return void response.writeHead(status, headers).end(text);
     }
     if (url.startsWith(EXPIRED)) {
@@ -89,6 +91,7 @@ export async function startCloud(): Promise<Cloud> {
     ...server,
     mode: "good",
     answers: [],
+    voices: serverVoices(),
     wav: speechWav,
     together: 0,
     speaks: Promise.resolve(),

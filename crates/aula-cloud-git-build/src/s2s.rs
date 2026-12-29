@@ -7,13 +7,14 @@ use std::sync::{Arc, PoisonError};
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
     CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
-    SETTINGS, SquashedBy, Tree, VersionCommits,
+    SETTINGS, SquashedBy, Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::{Failure, database};
 use aula_diagnostic::causes;
 use aula_git_server::{Head, Host, Push};
+use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -114,7 +115,7 @@ async fn file(State(server): Server, Json(call): Json<ReadFile>) -> Response {
 
 async fn ask_speech(State(server): Server, Json(call): Json<AskSpeech>) -> Response {
     match speech::of_url(server, call).await {
-        Ok(Ok(bytes)) => bytes.into_response(),
+        Ok(Ok(answer)) => answered("application/octet-stream", Ok(answer)).map(Body::from),
         Ok(Err(refusal)) => (StatusCode::UNPROCESSABLE_ENTITY, Json(refusal)).into_response(),
         Err(failure) => failed(ASK_SPEECH, &causes(&*failure)),
     }

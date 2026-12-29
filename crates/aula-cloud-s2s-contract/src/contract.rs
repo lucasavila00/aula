@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+use aula_contract::SPEECH_COST;
 use sha2::{Digest as _, Sha256};
 use ts_rs::{Config, TS, TypeVisitor};
 
@@ -23,7 +24,7 @@ fn text() -> String {
     add_calls(&mut contract);
     contract.call::<ReadFile>(READ_FILE, "bytes");
     contract.add::<SpeechRefusal>();
-    contract.call::<AskSpeech>(ASK_SPEECH, "bytes | SpeechRefusal");
+    contract.call::<AskSpeech>(ASK_SPEECH, &format!("bytes {SPEECH_COST} | SpeechRefusal"));
     let Contract { mut calls, types, .. } = contract;
     let _ = writeln!(calls, "{SETTINGS}\n{PERSON}\n{EMAIL}");
     types.into_iter().fold(calls, |text, declaration| text + &declaration + "\n")
@@ -82,7 +83,7 @@ mod tests {
         for line in [
             "/log Log Array<Commit>",
             "/file ReadFile bytes",
-            "/ask-speech AskSpeech bytes | SpeechRefusal",
+            "/ask-speech AskSpeech bytes speech-cost-dollars | SpeechRefusal",
             "aula-email",
             "type CommitId = string;",
         ] {

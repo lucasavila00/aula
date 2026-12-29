@@ -267,7 +267,7 @@ Open the picture with your image tool.
 - [Share](../METHOD.md#share) says when to use this command, and when the MCP tool `export` of aula-cloud makes the file.
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error stops it.
-- It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The music part is there only when the video has a music bed.
+- It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The music part is there only when the video has a music bed. With `--speech-server`, the last line can be [the cost of the new sentences](#a-voice-that-is-not-of-aula).
 - It narrates the video in the run, with the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
 - It speaks the voice of aula of the language ([Voices](./narration.md#voices)). Each other voice needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - `--narrator <voice>` makes the file with this voice and does not change the source, for example `--narrator aula/george`. Ask the person before you use this option: the file then has another voice than the video. A voice that is not there is the error `wrong-argument`.
@@ -308,9 +308,9 @@ aula build out --prebuilt --speech-server "https://videos.example.com/acme/speec
 
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
-- The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
+- The server can take money for each sentence. At its end, also after an error, the command prints the sentences that the server spoke and their cost in US dollars: `12 new sentences, $0.05`. It prints no such line when it asked for no sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
 - The command asks for 8 sentences at the same time. When the provider permits another number, a person can write it in [the settings of the computer](#the-settings-of-the-computer): `{ "limits": { "speechRequestsAtOnce": 2 } }`.
-- An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
+- An error of the server is `speech-server`, with the text of the server. It is also the error of a person who is over a limit of speech (HTTP 402): the command does not ask for the sentence again. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
 
 ## player
 

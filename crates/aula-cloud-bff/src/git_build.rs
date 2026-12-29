@@ -9,9 +9,10 @@ use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, CommitId, EMAIL, PERSON,
-    Publish, READ_FILE, ReadFile, SETTINGS, SpeechRefusal,
+    Publish, READ_FILE, ReadFile, SETTINGS, SpeechAnswer, SpeechRefusal,
 };
 use aula_cloud_store::projects::ProjectId;
+use aula_contract::{Dollars, SPEECH_COST};
 use aula_diagnostic::causes;
 use axum::body::Body;
 use axum::extract::Request;
@@ -90,17 +91,23 @@ impl GitBuild {
         Ok(Some(bytes.map_err(|error| down(causes(&error)))?.into()))
     }
 
-    /// Asks the speech server of the install: the bytes of its answer, or why there are none.
+    /// Asks the speech server of the install: its answer, or why there is none.
     pub async fn ask_speech(
         &self,
         ask: AskSpeech,
-    ) -> Result<Result<Vec<u8>, SpeechRefusal>, Failure> {
+    ) -> Result<Result<SpeechAnswer, SpeechRefusal>, Failure> {
         let request = self.post(ASK_SPEECH)?.timeout(LONGEST_SPEECH).json(&ask);
         let answer = self.send(request).await?;
         let refused = answer.status() == StatusCode::UNPROCESSABLE_ENTITY;
         let answer = if refused { answer } else { answer.error_for_status()? };
+        let cost = answer.headers().get(SPEECH_COST);
+        let cost = cost.map(|cost| Dollars::of_header(Some(cost.as_bytes()))).transpose()?;
         let bytes = answer.bytes().await.map_err(|error| down(causes(&error)))?;
-        Ok(if refused { Err(serde_json::from_slice(&bytes)?) } else { Ok(bytes.into()) })
+        Ok(if refused {
+            Err(serde_json::from_slice(&bytes)?)
+        } else {
+            Ok(SpeechAnswer { body: bytes.into(), cost })
+        })
     }
 
     /// Publishes a draft at its head: a new version with its rows. It gives why it cannot.

@@ -3,21 +3,22 @@
 //! project gets no address and no answer. The path of its URL can be a secret, so no text has it.
 
 use std::num::NonZeroU32;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use aula_contract::{ServerVoice, SpeechRequest};
-use aula_diagnostic::Diagnostic;
+use aula_contract::{Dollars, SPEECH_COST, ServerVoice, SpeechRequest};
+use aula_diagnostic::{Diagnostic, plural};
 use aula_site::catalog::server_voices;
+use reqwest::header::RETRY_AFTER;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use url::{Position, Url};
 
-use crate::MayFetch;
 use crate::chapters::Failed;
 use crate::host::Failure;
 use crate::network::{Client, Request, Response};
 use crate::outside::First;
 use crate::run::State;
+use crate::{MayFetch, lock};
 
 /// The most time that a sentence waits after the answers "too many requests", and the seconds between two tries when the
 /// server does not give them.
@@ -40,21 +41,43 @@ pub struct SpeechServer {
 /// The turn of a sentence. It has it until its speech is saved.
 pub type Turn = OwnedSemaphorePermit;
 
-/// The turns of the sentences of a run.
+/// The turns of the sentences of a run, and what the speech server took for them.
 pub struct Turns {
     free: Arc<Semaphore>,
     at_once: u32,
+    spent: Mutex<Spent>,
+}
+
+/// The sentences that the speech server spoke, and the cost of all its answers.
+struct Spent {
+    sentences: usize,
+    cost: Dollars,
 }
 
 impl Turns {
     pub fn new(at_once: NonZeroU32) -> Self {
         let at_once = at_once.get();
-        Self { free: Arc::new(Semaphore::new(at_once as usize)), at_once }
+        let spent = Mutex::new(Spent { sentences: 0, cost: Dollars::ZERO });
+        Self { free: Arc::new(Semaphore::new(at_once as usize)), at_once, spent }
     }
 
     /// Waits until no sentence has a turn.
     pub async fn quiet(&self) {
         let _ = self.free.acquire_many(self.at_once).await;
+    }
+
+    /// The line with the new sentences and their cost, for a person. `None`: the server spoke none and took no money.
+    pub fn spent(&self) -> Option<String> {
+        let Spent { sentences, cost } = &*lock(&self.spent);
+        let is_some = *sentences > 0 || *cost != Dollars::ZERO;
+        let count = || plural(*sentences, "new sentence", "new sentences");
+        is_some.then(|| format!("{}, {}", count(), cost.for_person()))
+    }
+
+    fn spend(&self, sentences: usize, cost: Dollars) {
+        let mut spent = lock(&self.spent);
+        spent.sentences += sentences;
+        spent.cost += cost;
     }
 }
 
@@ -167,11 +190,19 @@ impl SpeechServer {
         let request = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
         let request = serde_json::to_vec(&request).map_err(|why| broken(why.to_string()))?;
         let what = format!("the speech of \"{text}\" failed");
-        let Response { status, retry_after, body } =
-            self.asked("speech", Some(request), &what).await?;
+        let Response { status, headers, body } = self.asked("speech", Some(request), &what).await?;
+        let retry_after = headers.get(RETRY_AFTER);
+        let retry_after = retry_after.and_then(|value| value.to_str().ok()?.trim().parse().ok());
+        let cost = Dollars::of_header(headers.get(SPEECH_COST).map(|cost| cost.as_bytes()));
+        // Only a sound must have its cost. The error of another answer says more than that of its header.
+        let spoken = status == 200 && cost.is_ok();
+        self.turns.spend(usize::from(spoken), cost.clone().unwrap_or(Dollars::ZERO));
         let pause = Duration::from_secs(retry_after.unwrap_or(PAUSE).max(1));
         let error = match status {
-            200 => return Ok(Answer::Sound(body)),
+            200 => match cost {
+                Ok(_) => return Ok(Answer::Sound(body)),
+                Err(why) => broken(format!("{what}: the speech server gave a sound, but {why}")),
+            },
             // Each sentence of a full server gets its turn: only the end of the run ends this wait.
             202 => return Ok(Answer::Later(Later { pause, busy })),
             429 if busy.saturating_add(pause) <= BUSY => {
@@ -182,6 +213,12 @@ impl SpeechServer {
                 let message = format!("the speech server refuses the sentence \"{text}\"{why}");
                 let refused = Diagnostic::error(message).code(REFUSED);
                 refused.hint("change the sentence, or give the video another voice")
+            }
+            402 => {
+                let why = self.why(&body);
+                broken(format!("{what}: the speech is over a limit: HTTP 402{why}")).hint(
+                    "wait until the limit permits more speech, or ask the person who runs the speech server for a higher limit",
+                )
             }
             410 => gone(format!("{what}: HTTP 410{}", self.why(&body))),
             _ => broken(format!("{what}: HTTP {status}{}", self.why(&body))),

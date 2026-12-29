@@ -46,7 +46,7 @@ The cloud voices are the voices in the language of the install, from two lists:
 - An install with no speech server has only the voice of aula.
 - A build with a voice that is not of aula reads the list of the server first. A voice that is not there stops the build before the first sentence.
 - The build saves the name and the description of each voice of a video. So a video plays when its voice is no longer in the list.
-- The MCP tool `voices` gives the two lists together.
+- The MCP tool `voices` gives the two lists together, with [the price of one minute](speech-server.md#the-cost) of each voice. A voice of aula has the price 0.
 - The finished audio of `aula/george` is the same as in the browser, rounded to 16 bits. For one video and one voice, a player uses one source for all the sentences.
 
 ## What a video can name
