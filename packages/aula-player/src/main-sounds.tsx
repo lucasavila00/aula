@@ -6,7 +6,7 @@ import { Parsers } from "aula-engine/parsers";
 import { type SoundList, SOUNDS_ID } from "aula-engine/site";
 import { createRoot } from "react-dom/client";
 
-import { SoundsPage } from "./sounds-page.tsx";
+import { SoundsPage } from "./pages/sounds.tsx";
 
 /** The data of the page, which the command writes. */
 function soundList(): SoundList {

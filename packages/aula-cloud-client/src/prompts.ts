@@ -1,5 +1,5 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about an issue, about a thread of a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about the voices and the music, about an issue, about a thread of a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
 
 import type { BranchProps, DownloadRow, Finding, ProjectPath, RunRow, Thread } from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
@@ -34,10 +34,10 @@ export interface PromptText {
   readonly text: string;
 }
 
-/** An item of a menu, and its dialog. */
-export interface Prompt extends Omit<PromptText, "text"> {
+/** An item of a menu, and its dialog. `Names` is what its text names. */
+export interface Prompt<Names = PromptOf> extends Omit<PromptText, "text"> {
   readonly item: string;
-  readonly text: (names: PromptOf) => string;
+  readonly text: (names: Names) => string;
 }
 
 /** A name in a prompt. A name that has a curly quote or a line break is a JSON string, so its end is
@@ -136,6 +136,75 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
     item: "Remove the video",
     title: "Remove a video",
     text: ({ project, it }) => `In the aula-cloud project ${project}, remove ${it}. Show me the draft.`,
+  },
+];
+
+/** The step that lets the person hear the files of a command. */
+const OPEN_SOUNDS =
+  "Open the index.html of that folder for me: it plays the sounds. If you cannot open a page on my computer, give me the sound files.";
+
+/** What the person changes in a prompt about one video. */
+const YOUR_VIDEO = "Change “My video” to the name of your video.";
+
+/** The prompts of the page Narration: to hear the voices, the narration and the music. The agent makes the sounds on its
+ * computer. */
+export const SOUND_PROMPTS: readonly Prompt<{ readonly org: string }>[] = [
+  {
+    item: "Hear all the voices",
+    title: "Hear all the voices",
+    text: ({ org }) =>
+      [
+        "Let me hear all the voices of aula-cloud.",
+        "1. Get the voices and their prices with the tool voices of aula-cloud.",
+        `2. Make a narration URL of the organization ${org} with the tool make_narration_url.`,
+        "3. Say one phrase in each voice, in the language of the voices: npx -y @beff/aula-cli@latest speak <out> --text <phrase> --speech-server <url>, with --narrator <voice> for each voice. <out> is a new folder outside the project.",
+        `4. ${OPEN_SOUNDS}`,
+        "5. Tell me the price of one minute of each voice.",
+      ].join("\n"),
+  },
+  {
+    item: "Choose a voice for a video",
+    title: "Choose a voice for a video",
+    example: YOUR_VIDEO,
+    text: ({ org }) =>
+      [
+        `In the aula-cloud organization ${org}, help me to choose the voice of the video “My video”.`,
+        "1. Clone its project and read its script.",
+        "2. Get the voices with the tool voices of aula-cloud, and choose the ones that fit the video.",
+        "3. Make a narration URL with the tool make_narration_url.",
+        "4. Say some sentences of the video in these voices: aula speak <out> --video <id> <chapter>:<line> --speech-server <url>, with --narrator <voice> for each voice. <out> is a new folder outside the project.",
+        `5. ${OPEN_SOUNDS}`,
+        "6. Tell me which voice you prefer and why, and the price of each one.",
+        "7. When I choose a voice, make it the narrator of the video in a draft, and show me the draft.",
+      ].join("\n"),
+  },
+  {
+    item: "Hear the narration of a video",
+    title: "Hear the narration of a video",
+    example: YOUR_VIDEO,
+    text: ({ org }) =>
+      [
+        `In the aula-cloud organization ${org}, let me hear each sentence of the video “My video” by itself.`,
+        "1. Clone its project. For a voice of the server, make a narration URL with the tool make_narration_url.",
+        "2. Speak the sentences: aula speak <out> --video <id>, with --speech-server <url> for a voice of the server. <out> is a new folder outside the project.",
+        `3. ${OPEN_SOUNDS}`,
+        "4. I tell you which words sound wrong. Give each one its exact sounds, as reference/narration.md of the method says, and speak its sentence again with <chapter>:<line>.",
+        "5. When all the words sound correct, show me the draft.",
+      ].join("\n"),
+  },
+  {
+    item: "Choose the music",
+    title: "Choose the music of a video",
+    example: YOUR_VIDEO,
+    text: ({ org }) =>
+      [
+        `In the aula-cloud organization ${org}, help me to choose the music of the video “My video”.`,
+        "1. Clone its project and read its script. Read what each music track is good for: aula music.",
+        "2. Make a sound file of each track: aula music <out> --seed <the seed of the video>. <out> is a new folder outside the project.",
+        `3. ${OPEN_SOUNDS}`,
+        "4. Tell me which track you prefer and why. If I want another mix of a track, make some with other seeds.",
+        "5. When I choose one, write its track and its seed into the video in a draft, and show me the draft.",
+      ].join("\n"),
   },
 ];
 

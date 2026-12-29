@@ -18,6 +18,7 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 - `theme.narration.prebuiltVoices` lists the prebuilt voices: their final sound, with the music, is made before playback, by aula-cloud or by [`aula build --prebuilt`](./cli.md#build). It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-prebuilt`.
 - Each field comes from the video, then its playlist, then the theme of `aula.json`. A host can override both for a built site.
 - A voice keeps its id when its model changes. An `aula/…` id that is not in the table is the error `voice-unknown`, and so is an id with another form than `<family>/<speaker>`.
+- To hear a voice, use [`aula speak`](./cli.md#speak).
 - `check`, `timeline` and `preview` make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of aula in another language than the project is the error `voice-language`. `aula check` finds it in both fields. The build of the install checks each voice that is not of aula, and gives `voice-not-on-server`.
 
@@ -76,7 +77,7 @@ A word is a run with no space.
 
 aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). For each other form, `aula check` gives a [note](#words-whose-reading-is-not-clear), and you pick the words. Until then, each voice says only the numbers and the letters of the form: `foo=bar` is "foo bar", and `__` is silent. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
 
-aula's lexicon fixes words that the G2P reads badly. Give each other word its reading in one of these places:
+aula's lexicon fixes words that the G2P reads badly. To hear how a voice says a word, speak its sentence alone: [`aula speak <out> --video <id> <chapter>:<line>`](./cli.md#speak). Give each other word its reading in one of these places:
 
 - A name (a tool, a product, an organization) or a word of one subject: the lexicon of the kit.
 - A word with one reading in one video: the [video lexicon](#the-video-lexicon).
@@ -193,7 +194,21 @@ To remove a note, give the word its reading in the video lexicon or with `pronou
 | `"music": false` | No music |
 
 - The seed picks one take of each instrument. Give each video its own seed, such as its folder name. With the method rules, `aula check` warns on the same seed (`music-same-seed`) or the same bed (`music-same-bed`).
-- `theme.music.track` is the track: `"major-107"` (the default), `"major-125"` or `"minor-94"`. Another value is `track-unknown`.
+- `theme.music.track` is the track. The default is `"major-107"`. [`aula music`](./cli.md#music) lists the tracks, with what each one is good for. Another value is `track-unknown`.
+- Each instrument of a track has four takes, so a track has 256 mixes. The same seed gives the same takes in each track.
+- [`aula music <out> --seed <text>`](./cli.md#music) makes a sound file of the mix that a video with this seed has.
+- To choose another track, write it in the theme module of the video. To choose another mix, change the seed:
+
+  ```ts
+  // banks/theme.ts
+  export default { music: { track: "minor-94" } } satisfies m.ThemePart;
+  ```
+
+  ```json
+  "music": { "seed": "banks-2" }
+  ```
+
+- The license of the music is Apache-2.0. Its credit is "Music made with Magenta RealTime 2 (Google)". `aula music` prints the links of the license and of the notice.
 - A video has no other music settings. The levels, the ducks and the arc are aula's.
 - aula measures the loudness of the narration and puts the music 28 LU under it, for each voice. In a long pause, the music is about 18 LU under it.
 - The balance of the music also fits the voice. When the mids or the highs of the music are less than 15 dB under the voice of a chapter, they go down, by 10 dB at most.

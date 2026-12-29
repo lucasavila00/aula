@@ -119,6 +119,8 @@ The script and the storyboard are written together (Scripts 6), in the chapter m
 
 **Check**: `aula timeline` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Do not run `aula check` or `aula build` yet: each move with no function is an error there. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md.
 
+**Listen**: speak the sentences with a name, a number or a term, and open the page of the sounds for the person: [`aula speak <out> --video <id> <chapter>:<line>`](reference/cli.md#speak). When a word sounds wrong, change the words of the sentence, or give the word a reading ([Pronunciation](reference/narration.md#pronunciation), Scripts 12). Then speak the sentence again. The final video uses the same sound, so a sentence is never paid two times.
+
 When the project skill has a text gate, the person approves the text here: give the person the script and the notes of each chapter, as `aula timeline` prints them. `aula timeline --words` prints only the spoken words, to read the script as a story.
 
 ### Animation
@@ -147,7 +149,14 @@ The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words)
 
 The look is the theme, the initial voice, the music and the title, in `aula.json` and the theme module of the video. A change of the look writes no script and no note, but each picture is drawn again.
 
-**The narrators** are the initial narrator and the [prebuilt voices](reference/narration.md#voices). The theme sets both.
+**The narrators** are the initial narrator and the [prebuilt voices](reference/narration.md#voices). The theme sets both. When the person wants to choose, speak some sentences of the video in the voices that fit it, with one `--narrator` for each voice, and open the page for the person: [speak](reference/cli.md#speak).
+
+**The music**: run [`aula music`](reference/cli.md#music) and read what each track is good for. Take the track that fits the subject, and tell the person which one and why. When the person wants to choose, do this:
+
+1. Make a file of each track with the seed of the video: `aula music <out> --seed <seed>`.
+2. Open `<out>/index.html` for the person. If you cannot open a page on their computer, give them the sound files.
+3. For another mix of a track, make files with other seeds.
+4. Write the choice into the video: the track in its theme module, and the seed in `aula.json` ([The music bed](reference/narration.md#the-music-bed)).
 
 **Check**: `aula check` has no error; a preview of each chapter when a colour or a font changed. The person listens for the voice and the music on the page of `aula build`, or in the MP4 of `aula export`.
 
@@ -240,7 +249,7 @@ A new agent knows only its brief. Give it the goal and the reasons, the step and
 
 ## The commands
 
-The skill uses five commands, each with one job.
+The skill uses seven commands, each with one job.
 
 | Command | Job |
 | --- | --- |
@@ -248,6 +257,8 @@ The skill uses five commands, each with one job.
 | `aula check` | **The gate**: the same findings as `timeline`, with no items, and an error for each open move. Then the count line for each video that is not clean, and the totals of the project. It runs on every video (with `--video <id>`, only on that video): use it for "is it complete and clean?" and in CI, when each move has its function. With chapters, it runs only those chapters, prints only their findings, and the count line counts only those chapters. A note is a finding with the severity `note`: it does not change the exit code. `--json` prints it all as one JSON object. `warningsAreErrors` in `aula.json` applies here ([Exit codes](reference/cli.md#exit-codes)). |
 | `aula preview` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. An error stops it. It prints one line for each chapter folder, the thumbnail and the count line, not the findings. |
 | `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. |
+| `aula speak <out>` | **The sounds of the narration**, for the person: a file of each sentence of a video, or of a phrase, and a page that plays them. |
+| `aula music` | **The music**: the tracks and what each one is good for. With `<out>`, a file of each one for the person, and a page that plays them. |
 | `aula build <out>` | **For the person only**: a site that plays each video of the project, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |
 
 `aula export` writes the video as one MP4 file that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build`. It runs `check` first and stops on an error, then narrates the video. It needs `ffmpeg` on the `PATH`. `aula export --help` gives the options for the resolution, the frame rate and the captions.
@@ -258,7 +269,7 @@ The arguments and the options of each command are in [CLI](reference/cli.md), an
 
 The table of [The commands](#the-commands) gives the command for each check: `timeline` for the text and each step, `check` for "is it complete and clean?", `preview` for the pictures. The person checks the sound.
 
-Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens on the page of `aula build`, or in the MP4 of `aula export`. Give the person `timeline` output only at a [text gate](#script-and-storyboard). Do not use the page to check the work.
+Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens on the page of `aula build`, or in the MP4 of `aula export`, and hears one sentence or the music alone on the page of `aula speak` or of `aula music`. Give the person `timeline` output only at a [text gate](#script-and-storyboard). Do not use the page to check the work.
 
 Never use `aula export` for your own checks. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the other commands do not show: `check`, `preview`, `export` and the page draw the same picture, and `export` and the page use the same mixer.
 
@@ -287,7 +298,7 @@ A small change gets the checks of what it changed, not a new review of the step.
 | --- | --- | --- |
 | The words of a sentence | the `say` text | `aula check`; `preview <chapter>:<line>`, because the timing moved. A text review of the paragraph only when the sentence adds a claim |
 | Many spoken lines after the pictures exist | the `say` texts | a text review of each changed paragraph; then the picture review of the chapter. A clean `aula check` is not enough |
-| The narrator reads one word wrong in its context | give the word a reading ([Pronunciation](reference/narration.md#pronunciation), Scripts 12) | `preview <chapter>:<line>`, because the timing moved |
+| The narrator reads one word wrong in its context | give the word a reading ([Pronunciation](reference/narration.md#pronunciation), Scripts 12) | `aula speak` of the sentence, for the person; `preview <chapter>:<line>`, because the timing moved |
 | One animation, or a way of Storyboards 9 (add, change or remove) | the function of one `show`, and for a way its words in the note | `preview <chapter>:<line>`; the picture review of the chapter |
 | The picture of one move | delete the function, write a new note | a text review of the note; then the animation and the picture review of the chapter |
 | Move or remove paragraphs | the items from one `paragraph` to the next | a text review of the chapter; the picture review of the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |

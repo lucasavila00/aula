@@ -16,5 +16,5 @@ The projects of an install come from other people, and its server has the files 
 The code of a project cannot reach the speech server: its provider can take money for each sentence, and the only key is its URL.
 
 - `aula build-cloud` runs the code of a project in the sandbox. The native code of the same process asks the speech server for each sentence.
-- `aula export` and `aula build --prebuilt` get the URL from the option `--speech-server`. Native code asks the server there too. No output, no log and no status of the aula daemon has the path of the URL.
+- `aula export`, `aula speak` and `aula build --prebuilt` get the URL from the option `--speech-server`. Native code asks the server there too. No output, no log and no status of the aula daemon has the path of the URL.
 - The code cannot send a request to the speech server, read the options of the command, or read the speech in the asset cache. It gets only the answers of the functions of aula.

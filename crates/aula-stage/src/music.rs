@@ -1295,6 +1295,28 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_alone_is_the_music_of_a_video_with_no_speech_at_another_gain() {
+        // A loop of 1 s of each instrument, with its own samples, its level and its duck.
+        let values = |step: i32| -> Vec<i16> {
+            (0..48_000).map(|i| ((i * step) % 16_384 - 8_192) as i16).collect()
+        };
+        let instruments = track(MINOR_94).unwrap().instruments;
+        let stems = instruments.iter().zip([1, 3, 7, 13]);
+        let stems = stems.map(|(one, step)| stem(&values(step), one.gain_db, one.duck_db));
+        let bed = bed(stems.collect(), Mix::DEFAULT);
+        let video = bed.chapter(&chapter(at(20.0), 0, 1, vec![])).unwrap();
+        // From 8 s to 9 s: after the fade at the start, and before the one at the end.
+        let (video, alone) = (&video[at(8.0) as usize..at(9.0) as usize], bed.alone(6.0));
+        assert_eq!(alone.len(), video.len());
+        let (loudest, _) =
+            alone.iter().enumerate().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).unwrap();
+        let gain = f64::from(video[loudest]) / f64::from(alone[loudest]);
+        for (&own, &played) in alone.iter().zip(video) {
+            assert!((f64::from(own) * gain - f64::from(played)).abs() < 1e-6);
+        }
+    }
+
+    #[test]
     fn a_stem_of_the_library_has_the_rate_of_the_video_and_no_seam() {
         // 7 periods in a loop of 997 samples.
         let wave = |count: usize| {

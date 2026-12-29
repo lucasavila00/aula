@@ -460,7 +460,7 @@ function onePage(): Plugin {
   };
 }
 
-/** The build of the page of the sounds of `aula speak` and of `aula music` (src/sounds/): one HTML file, `sounds.html`, a
+/** The build of the page of the sounds of `aula speak` and of `aula music` (src/main-sounds.tsx): one HTML file, `sounds.html`, a
  * template with the slots `{{aula:title}}` and `{{aula:sounds}}` (`sounds_page` of aula-site). */
 export function soundsBuild(options: { root: string; outDir: string }): UserConfig {
   return {

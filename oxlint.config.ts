@@ -639,7 +639,7 @@ export default defineConfig({
         "packages/web-tests/cloud-setup.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-player/src/main-lite.ts",
-        "packages/aula-player/src/sounds/main.tsx",
+        "packages/aula-player/src/main-sounds.tsx",
         // The script of the MCP card of aula-cloud: its entry.
         "packages/aula-cloud-client/src/card.ts",
         // The web app of aula-cloud: its entry.

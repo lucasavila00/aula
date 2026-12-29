@@ -40,6 +40,7 @@ const offline = 8769;
 // - "offline": the site of a project with music, made with `aula build --copy-cdn`.
 //   offline.spec.ts plays it with the real voice and the hosts of aula blocked (#958).
 //   prebuilt.spec.ts plays the site of the same project with its speech in it (`--prebuilt`).
+//   sounds.spec.ts opens the page of `aula speak` and of `aula music` from the disk.
 //
 // build-sites.ts builds the sites that the selected groups read, all at the same time, before
 // Playwright starts (the `test` script, and a step of CI). Here `vite preview` only serves them,

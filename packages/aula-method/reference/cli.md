@@ -7,11 +7,11 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 - The project is the current folder. Its `aula.json` is [the project file](#the-project-file).
 - `--project <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
-- `timeline`, `preview`, `export` and `check <chapter>` always need `--video <id>`.
+- `timeline`, `preview`, `speak`, `export` and `check <chapter>` always need `--video <id>`.
 
 When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
-`check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
+`check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `speak`, `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 
 ## The project file
 
@@ -103,7 +103,7 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 ## Isolation
 
-`check`, `timeline`, `preview`, `draw`, `build` and `export` run the code of a video. The option `--isolation <level>` says in which process:
+`check`, `timeline`, `preview`, `speak`, `draw`, `build` and `export` run the code of a video. The option `--isolation <level>` says in which process:
 
 | Level | The command runs in |
 | --- | --- |
@@ -238,6 +238,95 @@ finance/
 
 Open each contact sheet with your image tool. After a correction, open only the sheets that [What costs context](../METHOD.md#what-costs-context) names. Refer to the picture review of [REVIEW.md](../REVIEW.md#the-picture-review).
 
+## speak
+
+It speaks sentences and writes each one as a sound file. A person then hears a voice, a name or a number with no video:
+
+```sh
+npx aula speak ../speech --video banks 2                    # chapter 2
+npx aula speak ../speech --video banks 2:131                # the sentences of line 131
+npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no project
+```
+
+- With no `<chapter>`, it speaks the whole video: the title card too.
+- It speaks at once. An open move or a finding of a picture does not stop it.
+- A sentence is always whole. When a sentence starts on one line and ends on another, each of the two lines gives its file.
+- The voice is the narrator of the video. For `--text`, it is `aula/george`. `--narrator <voice>` gives another voice. Give the option more than one time to hear the same sentences in more than one voice.
+- `--text` takes one language: its voices must all speak it. The text gets no reading of a lexicon of a project.
+- A voice that is not of aula needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
+- The sound is that of the final video, with no music. It is in the asset cache, so `export` and `build` do not speak the sentence again.
+
+| File | What it is |
+| --- | --- |
+| `L0131.wav` | The sentence that starts on line 131. The next sentence of the same line is `L0131-2.wav`. |
+| `title.wav` | The title of the video. |
+| `text.wav` | The sentence of `--text`. The next one is `text-2.wav`. |
+| `<chapter id>/…` | The files of a chapter, when the command speaks more than one chapter. |
+| `<voice>/…` | The files of a voice, when the command has more than one `--narrator`. |
+| `index.html` | The page that plays the files. A person opens it from the disk. |
+
+It prints one line for each file: its path, the line of the source, its seconds and its text. The next line is the path of the page. With `--speech-server`, the last line can be [the cost of the new sentences](#a-voice-that-is-not-of-aula).
+
+```
+/home/ana/speech/L0131.wav  banks/deposits.ts:131  1.9 s  A bank owes deposits.
+/home/ana/speech/index.html
+```
+
+Open the page for the person. The command plays no sound.
+
+## music
+
+It lists the tracks of [the music](./narration.md#the-music-bed), and makes a sound file of each one. It needs no project.
+
+```sh
+npx aula music                                    # the tracks, and what each one is good for
+npx aula music ../music --seed banks              # a file of each track
+npx aula music ../music --track minor-94 --seed banks --seed banks-2
+```
+
+- A file is the mix that a video with this track and this seed has. To get another mix, give another seed. No option chooses the take of an instrument or its level, because a video cannot do it.
+- A file is one loop of the four instruments, louder than in a video: there, the voice is over it.
+- `--track <id>` makes only this track. `--seed <text>` makes the mix of this seed, and you can give it more than one time. The default seed is `aula`. The two options need `<out>`.
+- The file is `<out>/<track>/<takes>.wav`. `<out>/index.html` is the page that plays the files, as that of [speak](#speak). The command prints the path of each file with its track and its seed, then the path of the page.
+- The takes are downloaded one time, into [the asset cache](#files).
+
+`--json` prints one JSON object. The type is:
+
+```ts
+interface Music {
+  license: string; // "Apache-2.0"
+  licenseUrl: string;
+  noticeUrl: string;
+  credit: string; // The text that names the maker of the music.
+  tracks: {
+    id: "major-107" | "minor-94" | "major-125"; // The value of theme.music.track.
+    key: string; // "E minor"
+    bpm: number;
+    loopSeconds: number;
+    mood: string; // "Calm and thoughtful."
+    goodFor: string; // "history, a problem or a serious subject"
+    instruments: {
+      name: "pulse" | "piano" | "pad" | "bass";
+      takes: {
+        name: string; // "pulse-0"
+        url: string; // The WAV file: one loop of this instrument.
+        bytes: number;
+        sha256: string;
+      }[];
+    }[];
+  }[];
+  // Only with <out>: the files that the command made.
+  files?: {
+    path: string;
+    track: string;
+    seed: string;
+    takes: string[]; // ["pulse-1", "piano-1", "pad-1", "bass-1"]
+  }[];
+}
+```
+
+A track that is not there is the error `track-unknown`.
+
 ## draw
 
 It draws one object, from code on stdin, into one PNG file:
@@ -300,7 +389,7 @@ A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at o
 
 ## A voice that is not of aula
 
-`aula export` and `aula build --prebuilt` speak such a voice with a speech server:
+`aula export`, `aula speak` and `aula build --prebuilt` speak such a voice with a speech server:
 
 ```sh
 aula export video.mp4 --speech-server "https://videos.example.com/acme/speech/<token>"

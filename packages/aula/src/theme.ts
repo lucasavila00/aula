@@ -20,9 +20,8 @@ import { type Card, checkPause, type Notice, type Weight, weightNumber } from ".
 import type { Rule, RuleOptions, RuleSeverity, RuleSetting } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
-/** A track of aula's music: `"minor-94"` (E minor, 93.75 BPM), `"major-107"` (D major,
- * 107.14 BPM) or `"major-125"` (F major, 125 BPM). Each has its own key, tempo and chords, and a bed is one take of each instrument of
- * one track. */
+/** A track of aula's music. `aula music` lists the tracks, with the key, the tempo and the mood of each one. A bed is one take
+ * of each instrument of one track. */
 export type Track = (typeof TRACKS)[number];
 
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks

@@ -11,7 +11,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -25,6 +25,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "new-version.spec.ts": ["chromium", "firefox", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
   "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
+  "sounds.spec.ts": ["chromium", "firefox", "webkit"],
   "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
   "clip.spec.ts": ["chromium", "firefox", "webkit"],
@@ -112,7 +113,11 @@ export const GROUPS: readonly Group[] = [
   // A group of its own: only these tests read the site `golden`, which takes long to build.
   { name: "golden", packages: PLAYER, testMatch: ["golden.spec.ts"] },
   { name: "base", packages: PLAYER, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
-  { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts"] },
+  {
+    name: "offline",
+    packages: PLAYER,
+    testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts", "sounds.spec.ts"],
+  },
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its

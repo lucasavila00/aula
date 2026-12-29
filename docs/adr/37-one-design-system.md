@@ -7,7 +7,7 @@ The player and the aula-cloud web app look and behave as one product.
 
 | Place | Kumo |
 | --- | --- |
-| The web app of aula-cloud, and the pages of the player around the video | Yes |
+| The web app of aula-cloud, the pages of the player around the video, and the page of the sounds of `aula speak` and `aula music` | Yes |
 | The box of the video | No. Its controls are over a picture, dark in both modes. |
 | The card of the MCP tools | No. It uses the style of the chat that shows it. |
 | What shows before the stylesheet loads | Only the look, in plain HTML and CSS |

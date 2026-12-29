@@ -119,6 +119,7 @@ import { InfoMenu } from "./info-menu.tsx";
 import { PageButton } from "./page-button.tsx";
 import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
+import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
@@ -1918,7 +1919,9 @@ export function Narration({
         bar={bar}
         current="narration"
         title="Narration"
-      />
+      >
+        <AskAboutSounds capabilities={capabilities} org={org} />
+      </HomeHead>
       <Plan capabilities={capabilities} plan={plan} />
       {people != null && people.others.length > 0 && (
         <Select
