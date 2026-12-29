@@ -867,14 +867,6 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(shown(&props), json!([[first], [of_first]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;
     assert_eq!(shown(&props), json!([[first], [of_first]]));
-
-    // An archived project is gone.
-    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
-    assert_eq!(install.page("/acme").await.1["projects"], json!([]));
-    assert_eq!(install.page("/acme/projects/finance").await.0, "Error");
-    // The same as for a link id that does not exist.
-    let gone = install.get(&video_link).await;
-    assert_eq!((gone.0, &gone), (StatusCode::NOT_FOUND, &install.get("/acme/v/none").await));
 }
 
 /// The page of a draft says what the draft has in the place of the paragraph of each issue.
@@ -2030,15 +2022,16 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.act("code-mode", on).await, (SEE, json!("/")));
     assert_eq!(install.page("/acme").await.1["bar"]["codeMode"], true);
 
-    // An archived project is gone, and it keeps its address.
+    // Nobody changes an archived project, and it keeps its address. `archived.rs` has who reads it.
     let answer = install.act("project/archive", json!({ "address": "finance" })).await;
     assert_eq!(answer, (SEE, json!("/acme")));
-    assert_eq!(install.page("/acme").await.1["projects"], json!([]));
+    let archived = &install.page("/acme").await.1["projects"][0]["archived"];
+    assert_eq!(archived["person"], "ana@example.com");
     let (_, page) = install.act(create, finance).await;
     let errors = json!({ "address": "An archived project has this address. Change it." });
     assert_eq!(page["props"]["errors"], errors);
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
-    assert_eq!(renamed.0, StatusCode::NOT_FOUND);
+    assert_eq!(renamed.0, StatusCode::FORBIDDEN);
 }
 
 /// Each address of a project opens it, and the app writes only the main one. The id is nowhere.
@@ -2278,12 +2271,12 @@ async fn the_activity_of_all_projects() {
         "created the project Other",
     ];
     assert_eq!(texts(&props), first);
-    // The two pushes after the first one are one row. An archived project has no link, and the other links
-    // are of the address that the project has now.
+    // The two pushes after the first one are one row. Each link is of the address that the project has now.
+    // Ana is an admin, so the archived project has its link too.
     let (project, draft) = ("/acme/projects/course", "/acme/projects/course/drafts/intro");
     let old = "/acme/projects/course/drafts/old";
     let rows = [
-        (1, None),
+        (1, Some("/acme/projects/other")),
         (1, Some(old)),
         (1, Some(draft)),
         (1, Some(&page)),
@@ -2292,7 +2285,7 @@ async fn the_activity_of_all_projects() {
         (1, Some(draft)),
         (1, Some(project)),
         (1, Some(project)),
-        (1, None),
+        (1, Some("/acme/projects/other")),
     ];
     let items = props["activity"]["items"].as_array().unwrap();
     let shown: Vec<_> =
