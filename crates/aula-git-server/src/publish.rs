@@ -21,8 +21,6 @@ pub struct Publish<'a> {
     pub draft: &'a str,
     /// The head of the draft that the person reviewed.
     pub commit: &'a CommitId,
-    /// The commit of `main` on the other side of the reviewed diff. `None` before the first publish.
-    pub base: Option<&'a CommitId>,
     /// The title of the version.
     pub title: &'a str,
     /// The email of the person.
@@ -48,7 +46,7 @@ impl Repositories {
         repository: &RepositoryId,
         publish: &Publish<'_>,
     ) -> Result<Published, Error> {
-        let Publish { draft, commit, base, .. } = *publish;
+        let Publish { draft, commit, .. } = *publish;
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
         let repository = self.existing(repository)?;
@@ -69,15 +67,6 @@ impl Repositories {
         {
             return refused(&not_in_draft(newest.number));
         }
-        let main = refs.main();
-        if main != base {
-            let from = versions
-                .first()
-                .map_or("no version".to_owned(), |newest| format!("version {}", newest.number));
-            return refused(&format!(
-                "the changes of the draft are from {from} now: review them again, then publish it"
-            ));
-        }
         let squashed = repository.squashed(commit, &versions)?;
         // A version has one or more commits: the reader refuses a message with none.
         if squashed.is_empty() {
@@ -88,7 +77,8 @@ impl Repositories {
         }
         let version = versions.len() + 1;
         let tree = git.run(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], "")?;
-        let object = self.commit_object(tree.trim(), publish, &squashed)?;
+        let main = refs.main();
+        let object = self.commit_object(tree.trim(), publish, main, &squashed)?;
         let written = git.run(&["hash-object", "-t", "commit", "-w", "--stdin"], &object)?;
         let new = CommitId::parse(written.trim())
             .ok_or_else(|| io::Error::other(format!("git gave the commit {written:?}")))?;
@@ -164,13 +154,14 @@ impl Repositories {
         &self,
         tree: &str,
         publish: &Publish<'_>,
+        main: Option<&CommitId>,
         squashed: &[Squashed],
     ) -> io::Result<String> {
         let host = self.host();
         let person = publish.published_by.replace(['<', '>', '\r', '\n'], "").trim().to_owned();
         let when = format!("{} +0000", now()?);
-        let parent = publish.base.map_or_else(String::new, |base| format!("parent {base}\n"));
-        let message = message(publish, squashed)?;
+        let parent = main.map_or_else(String::new, |main| format!("parent {main}\n"));
+        let message = message(publish, main, squashed)?;
         Ok(format!(
             "tree {tree}\n{parent}author {person} <{person}> {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
         ))
@@ -250,7 +241,11 @@ fn one_line(text: &str) -> String {
 }
 
 /// The message of the commit of `main` of a version.
-fn message(publish: &Publish<'_>, squashed: &[Squashed]) -> io::Result<String> {
+fn message(
+    publish: &Publish<'_>,
+    main: Option<&CommitId>,
+    squashed: &[Squashed],
+) -> io::Result<String> {
     let value = |what: &str, text: &str| {
         Some(one_line(text)).filter(|line| !line.is_empty()).ok_or_else(|| {
             io::Error::new(io::ErrorKind::InvalidInput, format!("a publish needs {what}"))
@@ -261,7 +256,7 @@ fn message(publish: &Publish<'_>, squashed: &[Squashed]) -> io::Result<String> {
         value("a title", publish.title)?,
         publish.draft,
         publish.commit,
-        publish.base.map_or("none", CommitId::as_str),
+        main.map_or("none", CommitId::as_str),
         value("a publisher", publish.published_by)?,
         value("the version of aula", publish.aula)?,
     );

@@ -1252,14 +1252,14 @@ function GitView({
  * ready. A draft of an archived project has only Info. */
 function DraftActions({
   capabilities,
-  draft: { bar, org, address, branch, commit, newest, name, state, notPublishable, base, info },
+  draft: { bar, org, address, branch, commit, newest, name, state, notPublishable, info },
   openComments,
   onComments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
-    "bar" | "org" | "address" | "branch" | "commit" | "newest" | "name" | "state" | "notPublishable" | "base" | "info"
+    "bar" | "org" | "address" | "branch" | "commit" | "newest" | "name" | "state" | "notPublishable" | "info"
   >;
   /** The number of the open comments on the draft. */
   readonly openComments: number;
@@ -1284,12 +1284,7 @@ function DraftActions({
           size="lg"
           disabled={notPublishable != null}
           loading={publish.pending}
-          onClick={() =>
-            void publish.submit(
-              { address, branch, commit, base: base.kind === "version" ? base.commit : null },
-              { preserveScroll: true },
-            )
-          }
+          onClick={() => void publish.submit({ address, branch, commit }, { preserveScroll: true })}
         >
           Publish revision {newest.number}
         </Button>
@@ -1320,7 +1315,7 @@ function DraftActions({
 /** The page of a draft, in the order of a review: its name with its actions, why
  * an action was refused, its tabs (Changes from its base, the first one,
  * the Videos of its newest passed build, its Comments, and the Issues that it closes), and in code mode the commits that Publish squashes.
- * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
+ * Code mode adds the ids, the commit hash and the code diff against its base. */
 export function Branch({
   capabilities,
   bar,
@@ -1456,7 +1451,7 @@ export function Branch({
       >
         <DraftActions
           capabilities={capabilities}
-          draft={{ bar, org, address, branch, commit, newest, name, state, notPublishable, base, info }}
+          draft={{ bar, org, address, branch, commit, newest, name, state, notPublishable, info }}
           openComments={openComments}
           onComments={() => show("comments")}
         />

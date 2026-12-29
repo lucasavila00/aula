@@ -227,8 +227,6 @@ pub struct PublishDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
-    /// The commit of `main` that the changes of the page are from. `null`: the project has no version.
-    pub base: Option<String>,
 }
 
 /// Closes the draft.

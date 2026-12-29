@@ -181,16 +181,12 @@ pub async fn publish(
     request: Request,
     body: PublishDraft,
 ) -> Result<Reply, Reply> {
-    let PublishDraft { address, branch, commit, base } = body;
+    let PublishDraft { address, branch, commit } = body;
     let project = view.unarchived(&address).await?;
     is_draft(&branch)?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
-    let base = base.map(|base| {
-        CommitId::parse(&base).ok_or_else(|| bad("Publish needs the whole commit id of the base"))
-    });
-    let base = base.transpose()?;
-    match app.server.git.publish(&project.id, &branch, commit, base, &view.member.person).await? {
+    match app.server.git.publish(&project.id, &branch, commit, &view.member.person).await? {
         Ok(()) => Ok(redirect(draft_href(&project, &branch))),
         Err(why) => {
             refused(&view, &request, &project, branch, format!("Publish refused: {why}")).await

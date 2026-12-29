@@ -108,8 +108,7 @@ async fn a_new_run_of_a_build_names_the_tool_that_shows_that_build() {
     let said = install.says("run", json!({ "run": run })).await;
     assert!(said.contains(": passed. ") && !said.contains("call "), "{said}");
 
-    let publish =
-        json!({ "address": "finance", "branch": "ana/rates", "commit": third, "base": null });
+    let publish = json!({ "address": "finance", "branch": "ana/rates", "commit": third });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     let of_main = "For the videos or the errors, call project with acme/finance.";
     assert_eq!(retried(third).await, of_main);
@@ -149,8 +148,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
         )
     );
     install.same_count("ana/first", 3).await;
-    let publish =
-        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": null });
+    let publish = json!({ "address": "finance", "branch": "ana/first", "commit": first });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     install.git(&["fetch", "-q", "origin", "main"]);
     let main = install.git(&["rev-parse", "FETCH_HEAD"]);
@@ -240,8 +238,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     install.same_count("ana/rates", 3).await;
 
     // After the publish of one, the other one does not have the newest version: the page says it too.
-    let publish =
-        json!({ "address": "finance", "branch": "ana/theme", "commit": theme, "base": main });
+    let publish = json!({ "address": "finance", "branch": "ana/theme", "commit": theme });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     let says = install.says("draft", of("ana/rates")).await;
     let why = "version 2 is not in this draft: merge main into it, and push";
