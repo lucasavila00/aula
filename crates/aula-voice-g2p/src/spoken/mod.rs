@@ -137,8 +137,7 @@ pub fn spoken(words: &[&str], language: Language) -> Vec<String> {
 }
 
 /// `text` as the G2P of `language` reads it: `words`, its written words, after the spoken step.
-/// `before` and `after` are the lexicon of the caller: they change each word before the step and
-/// what the step gives for it. A word in the inline form does not go through them.
+/// `before` and `after` are the lexicon of the caller ([`say_words`]).
 pub fn say_text(
     text: &str,
     words: &[&str],
@@ -146,27 +145,39 @@ pub fn say_text(
     before: impl Fn(&str) -> String,
     after: impl Fn(&str) -> String,
 ) -> String {
-    // The inline form has square brackets: a square bracket of the text would take a part
-    // of the text into the inline form. So the text has round brackets.
-    let words: Vec<String> =
-        words
-            .iter()
-            .map(|w| {
-                if has_inline_form(w) {
-                    w.to_string()
-                } else {
-                    w.replace('[', "(").replace(']', ")")
-                }
-            })
-            .collect();
-    let given: Vec<String> =
-        words.iter().map(|w| if has_inline_form(w) { w.clone() } else { before(w) }).collect();
-    let said: Vec<String> = spoken(&given.iter().map(String::as_str).collect::<Vec<_>>(), language)
-        .into_iter()
-        .filter(|w| !w.is_empty())
-        .map(|w| if has_inline_form(&w) { w } else { after(&w) })
+    let mut said = say_words(words, language, before, after);
+    if said == words && !text.contains('[') {
+        return text.to_string();
+    }
+    said.retain(|w| !w.is_empty());
+    said.join(" ")
+}
+
+/// What is said for each of `words`, the written words of a text, after the spoken step: nothing when a word next to it has
+/// its words. `before` and `after` are the lexicon of the caller: they change each word before the step and what the step
+/// gives for it. A word in the inline form does not go through them.
+pub fn say_words(
+    words: &[&str],
+    language: Language,
+    before: impl Fn(&str) -> String,
+    after: impl Fn(&str) -> String,
+) -> Vec<String> {
+    let given: Vec<String> = words
+        .iter()
+        .map(|w| {
+            if has_inline_form(w) {
+                w.to_string()
+            } else {
+                // The inline form has square brackets: a square bracket of the text would take a part of the text into the
+                // inline form. So the text has round brackets.
+                before(&w.replace('[', "(").replace(']', ")"))
+            }
+        })
         .collect();
-    if said == words && !text.contains('[') { text.to_string() } else { said.join(" ") }
+    spoken(&given.iter().map(String::as_str).collect::<Vec<_>>(), language)
+        .into_iter()
+        .map(|w| if w.is_empty() || has_inline_form(&w) { w } else { after(&w) })
+        .collect()
 }
 
 /// A unit after a number: its symbol, its words for one and for more, the gender of its noun, and
@@ -307,7 +318,7 @@ pub fn has_inline_form(word: &str) -> bool {
 
 /// The word, the phonemes and the byte length of the inline form `[word](/phonemes/)` at the start
 /// of `text`, if it starts with one.
-pub(crate) fn inline_form(text: &str) -> Option<(&str, &str, usize)> {
+pub fn inline_form(text: &str) -> Option<(&str, &str, usize)> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;
     let after = rest[close..].strip_prefix("](/")?;

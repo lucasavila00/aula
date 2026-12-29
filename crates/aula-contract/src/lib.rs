@@ -687,10 +687,22 @@ pub struct BuildPlaylist {
 /// The text of one sentence, for each voice.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SpokenSentence {
-    /// Its text for a voice that reads text.
+    /// The words of `plain` that have exact sounds.
+    pub ipa: Vec<WordSounds>,
+    /// Its text for a speech server.
     pub plain: String,
-    /// Its words with their readings, for a voice that reads phonemes.
+    /// Its written words, for a voice of aula. A word with a reading has the form `[word](/sounds/)`, with the sounds in the
+    /// International Phonetic Alphabet.
     pub words: Vec<String>,
+}
+
+/// The exact sounds of one word of a sentence.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WordSounds {
+    /// The place of the word in the text, from 1. The words are the parts between the spaces.
+    pub word: u32,
+    /// All its sounds, in the International Phonetic Alphabet. A space is between two spoken words.
+    pub sounds: String,
 }
 
 /// The language of a narration: the required `language` of the `aula.json` of a project. The JSON has its tag
@@ -863,6 +875,14 @@ pub struct SpeechRequest {
     pub voice: String,
     /// The sentence.
     pub text: String,
+    /// The words of `text` that must have exact sounds.
+    #[serde(default, deserialize_with = "or_empty")]
+    pub ipa: Vec<WordSounds>,
+}
+
+/// A list. `null` is a list with nothing.
+fn or_empty<'de, D: Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Vec<T>, D::Error> {
+    Ok(Option::deserialize(field)?.unwrap_or_default())
 }
 
 /// The gender of a voice.
