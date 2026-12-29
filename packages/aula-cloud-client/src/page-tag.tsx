@@ -10,6 +10,7 @@ type Kinds = { readonly [Page in keyof CloudDecl["pages"]]?: PageKind | null | u
 
 /** The kind of each page that has one. The tabs and the titles read it here. */
 export const PAGE_KIND = {
+  "/{org}/people": "admin",
   "/{org}/narration-urls": "admin",
   "/{org}/runs": "codeMode",
   "/{org}/projects/{address}/runs": "codeMode",

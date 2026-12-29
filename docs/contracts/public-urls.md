@@ -82,7 +82,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/drafts`, `<org>/drafts?q=<text>` | The open drafts of all the projects that are not archived. With `q`, those that match the text of the search. The browser finds them. |
 | `<org>/issues`, `<org>/issues?q=<text>` | The open issues of the same projects. With `q`, those that match the text of the search. The server finds them. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
-| `<org>/people`                                                                 | Each person who signed in, and their level.                               |
+| `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
 | `<org>/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |

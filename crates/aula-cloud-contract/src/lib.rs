@@ -386,7 +386,7 @@ pub enum ActivityView {
     All,
 }
 
-/// Shows another page of the people. It changes nothing on the server.
+/// Shows another page of the people. It changes nothing on the server. Only an admin can.
 #[derive(Deserialize, TS)]
 pub struct ShowPeople {
     /// The query of the page.
@@ -412,7 +412,8 @@ pub struct ShowProjects {
     pub cursor: Option<String>,
 }
 
-/// Gives a person a level, and shows the page of the people that has the person. Only an admin can.
+/// Gives a person a level, and shows the page of the people that has the person, or the home page to an admin who takes their
+/// own level away. Only an admin can.
 #[derive(Deserialize, TS)]
 pub struct SetLevel {
     /// The id of the person.
@@ -1909,7 +1910,7 @@ data! {
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
     }
-    /// The page of the people: each person who signed in, in the order of their emails.
+    /// The page of the people, only for an admin: each person who signed in, in the order of their emails.
     pub struct PeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,

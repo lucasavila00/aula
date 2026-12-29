@@ -73,7 +73,7 @@ impl Member {
         let refusal = match right {
             Right::ArchiveProject => "Only an admin can archive a project.",
             Right::ChangeVisibility => "Only an admin can change who watches a project.",
-            Right::ChangeLevels => "Only an admin can change the level of a person.",
+            Right::ChangeLevels => "Only an admin can see the people and change a level.",
             Right::RenameOrg if self.in_seed_org => {
                 "The settings of the server give this organization its name and its address."
             }

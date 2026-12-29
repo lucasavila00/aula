@@ -297,12 +297,13 @@ type HomeTab = "projects" | "drafts" | "issues" | "activity" | "people" | "narra
 const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
   count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
 
-/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and People, Narration
- * URLs for who makes them, then Runs with code mode on. The tab of this page stays when a person turns code mode off on it. */
+/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, and Activity, then People
+ * for an admin, Narration URLs for who makes them, and Runs with code mode on. The tab of this page stays when a person turns
+ * code mode off on it. */
 function HomeTabs({
   capabilities,
   org,
-  bar: { narrationUrls, codeMode },
+  bar: { level, narrationUrls, codeMode },
   openItems,
   current,
 }: {
@@ -327,8 +328,8 @@ function HomeTabs({
       counter: counterOf("Issues", openItems.issues),
     },
     { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
-    { id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" },
   ];
+  if (level === "admin") tabs.push({ id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" });
   if (narrationUrls)
     tabs.push({
       id: "narrationUrls",
@@ -1914,18 +1915,14 @@ function PersonItem({
   org,
   person: { id, email, level, forced, lastAdmin, levelSet },
   search: { words, query },
-  refusal,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly person: PersonRow;
   readonly search: ListSearch;
-  /** The id of the line that says why the signed-in person cannot change a level. Null: they can. */
-  readonly refusal: string | null | undefined;
 }) {
   const fixedLine = useId();
   const fixed = forced ? "Set by the server" : lastAdmin ? "The only admin" : null;
-  const reason = fixed == null ? refusal : fixedLine;
   return (
     <Table.Row>
       <Table.Cell className="wrap-anywhere">
@@ -1938,8 +1935,8 @@ function PersonItem({
             className="w-28"
             items={LEVELS}
             value={level}
-            disabled={reason != null}
-            {...(reason == null ? {} : { "aria-describedby": reason })}
+            disabled={fixed != null}
+            {...(fixed == null ? {} : { "aria-describedby": fixedLine })}
             onValueChange={(next) => {
               if (next == null || next === level) return;
               void capabilities.inertia.post(
@@ -1968,8 +1965,7 @@ function PersonItem({
   );
 }
 
-/** The page of the people: each person who signed in, in the order of their emails. Only an admin changes a
- * level. */
+/** The page of the people, only for an admin: each person who signed in, in the order of their emails. */
 export function People({
   capabilities,
   bar,
@@ -1979,8 +1975,6 @@ export function People({
   openItems,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const refusal = useId();
-  const admin = bar.level === "admin";
   const search = useServerSearch("Search people", (q) =>
     navigate(capabilities, { to: "/{org}/people", params: { org }, search: { q } }, SEARCH_VISIT),
   );
@@ -1994,13 +1988,9 @@ export function People({
         bar={bar}
         current="people"
         title="People"
+        tag={<PageTag kind={PAGE_KIND["/{org}/people"]} />}
       />
       <ListHead search={search} />
-      {!admin && (
-        <Text variant="secondary" id={refusal}>
-          Only an admin can change a level.
-        </Text>
-      )}
       {people.items.length === 0 ? (
         <EmptyList search={search} what="person" title="No person yet" />
       ) : (
@@ -2019,14 +2009,7 @@ export function People({
             </Table.Header>
             <Table.Body>
               {people.items.map((person) => (
-                <PersonItem
-                  key={person.id}
-                  capabilities={capabilities}
-                  org={org}
-                  person={person}
-                  search={search}
-                  refusal={admin ? null : refusal}
-                />
+                <PersonItem key={person.id} capabilities={capabilities} org={org} person={person} search={search} />
               ))}
             </Table.Body>
           </Table>

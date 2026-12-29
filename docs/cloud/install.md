@@ -183,7 +183,7 @@ With another `oidcIssuerUrl`, each person gets a new account: aula-cloud does no
 
 A member of an organization can use each page and each tool of it, but not those of an admin. A level decides these:
 
-| Level | Archive a project | Read an archived project | Make a project public | Change the level of a person | Make, list and expire a [narration URL](../adr/65-two-access-levels.md#a-narration-url) |
+| Level | Archive a project | Read an archived project | Make a project public | See the people of the organization, and change a level | Make, list and expire a [narration URL](../adr/65-two-access-levels.md#a-narration-url) |
 | --- | --- | --- | --- | --- | --- |
 | `Write` | No | No | No | No | No |
 | `Admin` | Yes | Yes | Yes | Yes | Yes |

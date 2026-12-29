@@ -1871,7 +1871,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Drafts/,
       /^Issues/,
       "Activity",
-      "People",
+      "People Admin",
       "Narration URLs Admin",
     ]);
     await section("finance")
@@ -2159,7 +2159,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Drafts/,
       /^Issues/,
       "Activity",
-      "People",
+      "People Admin",
       "Narration URLs Admin",
       "Runs Code mode",
     ]);
@@ -3962,12 +3962,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await actionAs(bobSession, "/acme/actions/project/create", "POST", project)).status).toBe(303);
     const bobPage = await other.newPage();
 
-    // With the level write, he sees the controls and why he cannot use them, and the server refuses him.
-    await bobPage.goto(`${ORG}/people`);
-    await expect(bobPage.getByText("Only an admin can change a level.")).toBeVisible();
-    await expect(levelOf(bobPage, "bob@example.com")).toHaveText("Write");
-    await expect(levelOf(bobPage, "bob@example.com")).toBeDisabled();
-    await expect(levelOf(bobPage, "alice@example.com")).toBeDisabled();
+    // With the level write, he has no tab People, and the server refuses the page.
+    const noPeople = "Only an admin can see the people and change a level.";
+    await bobPage.goto(ORG);
+    const bobTabs = bobPage.getByRole("tablist", { name: "Home tabs" }).getByRole("tab");
+    await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity"]);
+    expect((await bobPage.goto(`${ORG}/people`))?.status()).toBe(403);
+    await expect(bobPage.getByText(noPeople)).toBeVisible();
+    // On the settings of a project he sees the controls and why he cannot use them.
     await bobPage.goto(`${ORG}/projects/first-tries/settings`);
     const archive = bobPage.getByRole("button", { name: "Archive project" });
     await expect(archive).toBeDisabled();
@@ -3983,11 +3985,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await refusedArchive();
     const refusedLevel = await setLevel(bobSession, bob, "admin");
     expect(refusedLevel.status).toBe(403);
-    expect(await refusedLevel.text()).toContain("Only an admin can change the level of a person.");
+    expect(await refusedLevel.text()).toContain(noPeople);
 
     // Alice is the forced admin: nobody changes her level. She makes Bob an admin.
     await page.goto(ORG);
-    await page.getByRole("tab", { name: "People", exact: true }).click();
+    await page.getByRole("tab", { name: "People Admin", exact: true }).click();
     await page.waitForURL(`${ORG}/people`);
     await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
     await expect(levelOf(page, "alice@example.com")).toBeDisabled();

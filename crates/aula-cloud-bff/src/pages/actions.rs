@@ -5,7 +5,7 @@
 
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, IssueView, NameErrors,
-    PROJECT, ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry,
+    PROJECT, ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, Right,
     RunAction, SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowNarrationUrls,
     ShowPeople, ShowProjects, ShowRuns, ShowVideoIssues, ShowWarnings, StartThread, TextErrors,
     ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
@@ -376,12 +376,12 @@ pub async fn show_activity(
 /// The page of the people, with another page of its list.
 pub async fn show_people(
     _: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     _: Request,
     body: ShowPeople,
 ) -> Result<Reply, Reply> {
     let ShowPeople { query, cursor } = body;
-    let page = people_page(&view, &query, cursor.as_deref()).await?;
+    let page = people_page(&view, &allowed, &query, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
 }
 
@@ -420,7 +420,7 @@ pub async fn show_projects(
     Ok(page_here(&home, &page, HeaderMap::new()))
 }
 
-/// Gives a person a level.
+/// Gives a person a level. An admin who takes their own level away goes to the home page: they no longer see the people.
 pub async fn set_level(
     app: WebApp,
     (view, allowed): (View, Allowed),
@@ -433,7 +433,10 @@ pub async fn set_level(
     // An admin can change their own level: this reads it again.
     let member = app.server.member(&view.member.org, &view.member.person).await?;
     let view = View { member: member.ok_or_else(|| missing("not found"))?, ..view };
-    let page = people_page(&view, &query, cursor.as_deref()).await?;
+    let Ok(allowed) = view.member.allow(Right::ChangeLevels) else {
+        return Ok(redirect(home(&view.member.org.address)));
+    };
+    let page = people_page(&view, &allowed, &query, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
 }
 
