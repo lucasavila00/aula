@@ -204,8 +204,8 @@ show`the light goes back``20%`((s) => {
 | All of the picture sharp again | `s.play(m.Restore(s.camera.focus))` |
 
 - A blurred text cannot be read: put each text that the narrator says in the parts. `aula check` warns with [`unlit-text`](#the-light).
-- The focus starts, moves and ends as [the light](#the-light), but slower: a change of the focus takes 1.5 seconds when the play has no `runTime`.
-- The blur is 0.5 at the start of a chapter, from 0 (sharp) to 1. The shapes can still be recognized. For a stronger blur: `s.camera.focus.set({ blur: 1 })` before `autoFocus`.
+- The focus starts, moves and ends as [the light](#the-light), but slower and softer: a change of the focus takes 1.5 seconds when the play has no `runTime`, and follows `m.easeInOutSine` when the play has no `rateFunc`.
+- The blur is 0.35 at the start of a chapter, from 0 (sharp) to 1. The shapes can still be recognized. For a stronger blur: `s.camera.focus.set({ blur: 1 })` before `autoFocus`.
 
 ### The active colour
 
