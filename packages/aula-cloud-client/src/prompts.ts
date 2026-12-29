@@ -207,7 +207,7 @@ export const notReadyPrompt = (
     description: "Your agent finds the cause and corrects it in a draft. Copy this and give it to your agent.",
     text: [
       `In the aula-cloud project with the address ${org}/${address}, the build of ${it} failed.`,
-      `Read its errors with the tools list and errors. Correct them ${where} and push it.`,
+      `Read its errors with the tool ${of.kind === "draft" ? "draft" : "project"}. Correct them ${where} and push it.`,
       "Then show me the draft.",
     ].join(" "),
   };

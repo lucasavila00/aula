@@ -37,7 +37,7 @@ impl GitBuild {
         let open = open_threads(&mut *change, &project, &draft).await?;
         // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
         if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), open) {
-            return Ok(Err(why));
+            return Ok(Err(why.to_string()));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
         let publish = aula_git_server::Publish {

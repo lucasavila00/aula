@@ -1,0 +1,227 @@
+//! The tools `list`, `project` and `draft`: the whole text of each.
+
+use std::num::NonZeroU32;
+
+use aula_cloud_store::stored::SiteFile;
+use aula_contract::TEXTS;
+use aula_diagnostic::plural;
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use super::{ANA, Install, chapter};
+
+const DAY: &str = "2026-12-01T10:00:00.000Z";
+
+impl Install {
+    /// A build of `commit` that passed, with the videos `bonds`, `loans` and `rates`. `rates` says `says`.
+    async fn passed_with_three(&self, branch: &str, commit: &str, says: &str) {
+        self.passed(branch, commit, DAY, json!([chapter("one", "Hello.")])).await;
+        let mut texts = Vec::new();
+        for (id, title, says) in [("loans", "Loans", "Hello."), ("rates", "Rates", says)] {
+            let chapters = json!([chapter("one", says)]);
+            let text = json!({ "id": id, "title": title, "head": "h", "chapters": chapters });
+            texts.push((id, title, self.keeps(TEXTS, &text).await));
+        }
+        let edit = |site: &mut SiteFile| {
+            for (id, title, text) in texts {
+                let mut video = site.videos[0].clone();
+                (video.id, video.title) = (id.to_owned(), title.to_owned());
+                (video.link_id, video.text) = (format!("{id}-{id}-{id}-{id}"), text);
+                site.playlists[0].videos.push(video.id.clone());
+                site.videos.push(video);
+            }
+        };
+        self.edits_site(commit, edit).await;
+    }
+
+    async fn says(&self, tool: &str, input: Value) -> String {
+        let answer = self.tool(tool, input).await;
+        assert_ne!(answer["isError"], true, "{answer}");
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    }
+
+    /// `project` says for the open draft `branch` the count of the videos that `draft` lists.
+    async fn same_count(&self, branch: &str, count: usize) {
+        let input = json!({ "address": "acme/finance", "branch": branch });
+        let draft = self.says("draft", input).await;
+        let states = ["    new ", "    changed ", "    removed "];
+        let listed =
+            draft.lines().filter(|line| states.iter().any(|state| line.starts_with(state)));
+        assert_eq!(listed.count(), count, "{draft}");
+        let project = self.says("project", json!({ "address": "acme/finance" })).await;
+        let line =
+            project.lines().find(|line| line.contains(&format!("({branch}) revision "))).unwrap();
+        let changes = match count {
+            0 => "changes no video".to_owned(),
+            _ => format!("changes {}", plural(count, "video", "videos")),
+        };
+        assert!(line.ends_with(&format!(": passed, {changes}")), "{line}");
+        assert!(draft.contains(&format!("\n  {changes}")), "{draft}");
+    }
+
+    /// The numbers of the build of `commit` and of its first run.
+    async fn numbers(&self, commit: &str) -> String {
+        let run = self.run("finance", commit).await;
+        let build = sqlx::query_scalar::<_, i64>("SELECT task FROM runs WHERE id = $1").bind(run);
+        let build = build.fetch_one(&self.server.store.database).await.unwrap();
+        format!("(build {build}, run {run})")
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
+    let install = Install::with(|settings| {
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.finance().await;
+    install.agent().await;
+    let of_project = json!({ "address": "acme/finance" });
+    let of = |branch: &str| json!({ "address": "acme/finance", "branch": branch });
+    let drafts = "http://app.test/acme/projects/finance/drafts";
+    let videos =
+        |video: &str| format!("http://app.test/acme/projects/finance/revisions/1/videos/{video}");
+
+    // The first version has nothing to compare with.
+    let first = install.commit("ana/first", "first").await;
+    install.passed_with_three("ana/first", &first, "The rate is 5%.").await;
+    let numbers = install.numbers(&first).await;
+    assert_eq!(
+        install.says("draft", of("ana/first")).await,
+        format!(
+            "first (ana/first) in acme/finance: revision 1 @{first}, pushed by {ANA}
+  passed {numbers}: check 0 s (total 0 s)
+  changes 3 videos. There is no version to compare with
+    new bonds \"Bonds\": {}/ana/first
+    new loans \"Loans\": {}/ana/first
+    new rates \"Rates\": {}/ana/first
+  draft page: {drafts}/ana/first",
+            videos("bonds"),
+            videos("loans"),
+            videos("rates")
+        )
+    );
+    install.same_count("ana/first", 3).await;
+    let publish =
+        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": null });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    install.git(&["fetch", "-q", "origin", "main"]);
+    let main = install.git(&["rev-parse", "FETCH_HEAD"]);
+
+    // One draft changes a video. The build of the other one runs.
+    install.git(&["checkout", "-q", "-B", "work", &main]);
+    let rates = install.commit("ana/rates", "Correct the rate").await;
+    install.passed_with_three("ana/rates", &rates, "The rate is 6%.").await;
+    install.git(&["checkout", "-q", "-B", "work", &main]);
+    let theme = install.commit("ana/theme", "Use the new theme").await;
+    install.passed_with_three("ana/theme", &theme, "The rate is 5%.").await;
+    let (numbers, waits) = (install.numbers(&rates).await, install.numbers(&theme).await);
+    let site = install.site_of(&theme).await;
+    // The build of a version is that of its draft, and it has a warning.
+    let of_main = install.numbers(&first).await;
+    let run = install.run("finance", &first).await;
+    let warns = sqlx::query("UPDATE runs SET warnings = 1 WHERE id = $1").bind(run);
+    warns.execute(&install.server.store.database).await.unwrap();
+    // Its run is the last one.
+    install
+        .sql(
+            "UPDATE runs SET state = 'running', step = 'npm ci', ended_at = NULL, report = NULL
+               WHERE id = (SELECT MAX(id) FROM runs);
+             UPDATE builds SET site = NULL WHERE task = (SELECT MAX(task) FROM runs);
+             UPDATE revisions SET pushed_at = now() + INTERVAL '1 minute' WHERE branch = 'ana/theme'",
+        )
+        .await;
+
+    let head = format!("finance (acme/finance): version 1, \"first\", published by {ANA}");
+    assert_eq!(
+        install.says("list", json!({})).await,
+        format!("{head} · 3 videos · 2 open drafts · 0 open issues")
+    );
+    assert_eq!(
+        install.says("project", of_project.clone()).await,
+        format!(
+            "{head}
+  main @{main}
+  passed {of_main}: check 0 s (total 0 s)
+  1 warning: call warnings with run {run}, correct it if it is right in a draft
+  3 published videos:
+    bonds \"Bonds\": http://app.test/acme/v/Ym9uZHMtYm9uZHMtYm9uZA
+    loans \"Loans\": http://app.test/acme/v/loans-loans-loans-loans
+    rates \"Rates\": http://app.test/acme/v/rates-rates-rates-rates
+  2 open drafts: call draft with this address and the branch
+    Use the new theme (ana/theme) revision 1, pushed by {ANA}: building
+    Correct the rate (ana/rates) revision 1, pushed by {ANA}: passed, changes 1 video"
+        )
+    );
+    assert_eq!(
+        install.says("draft", of("ana/rates")).await,
+        format!(
+            "Correct the rate (ana/rates) in acme/finance: revision 1 @{rates}, pushed by {ANA}
+  passed {numbers}: check 0 s (total 0 s)
+  changes 1 video from version 1. The other 2 are the same: project gives their links
+    changed rates \"Rates\": {}/ana/rates
+  draft page: {drafts}/ana/rates",
+            videos("rates")
+        )
+    );
+    let says = install.says("draft", of("ana/theme")).await;
+    let (before, after) = says.split_once("npm ci, ").unwrap();
+    let (seconds, after) = after.split_once(' ').unwrap();
+    assert!(seconds.parse::<u32>().is_ok(), "{says}");
+    let of_theme = format!(
+        "Use the new theme (ana/theme) in acme/finance: revision 1 @{theme}, pushed by {ANA}\n"
+    );
+    assert_eq!(before, format!("{of_theme}  building: "));
+    let page = format!("\n  draft page: {drafts}/ana/theme");
+    assert_eq!(after, format!("s {waits}. Call draft again after 15 seconds{page}"));
+
+    // The build passes, and changes nothing.
+    let done =
+        "UPDATE runs SET state = 'passed', ended_at = now() WHERE id = (SELECT MAX(id) FROM runs)";
+    install.sql(done).await;
+    let row = sqlx::query("UPDATE builds SET site = $1 WHERE \"commit\" = $2");
+    row.bind(site).bind(&theme).execute(&install.server.store.database).await.unwrap();
+    assert_eq!(
+        install.says("draft", of("ana/theme")).await,
+        format!("{of_theme}  passed {waits}\n  changes no video from version 1{page}")
+    );
+    install.same_count("ana/theme", 0).await;
+    install.same_count("ana/rates", 1).await;
+    // A draft that removes a video, changes one, and has a new one.
+    let edit = |site: &mut SiteFile| site.videos[0].id = "stocks".to_owned();
+    install.edits_site(&rates, edit).await;
+    install.same_count("ana/rates", 3).await;
+
+    // After the publish of one, the other one does not have the newest version: the page says it too.
+    let publish =
+        json!({ "address": "finance", "branch": "ana/theme", "commit": theme, "base": main });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    let says = install.says("draft", of("ana/rates")).await;
+    let why = "version 2 is not in this draft: merge main into it, and push";
+    let end = format!("\n  cannot be published: {why}\n  draft page: {drafts}/ana/rates");
+    assert!(says.ends_with(&end), "{says}");
+    // The base of this draft is not the newest version.
+    install.same_count("ana/rates", 3).await;
+    let (_, page) = install.page("/acme/projects/finance/drafts/ana/rates").await;
+    let why = page["notPublishable"].as_str().unwrap();
+    assert!(why.starts_with("version 2 is not in this draft: "), "{why}");
+    let says = install.says("draft", of("ana/theme")).await;
+    assert!(says.starts_with(&format!("{of_theme}  published as version 2\n")), "{says}");
+
+    // A wrong name says which tool gives the correct one.
+    for (tool, input, why) in [
+        (
+            "project",
+            json!({ "address": "acme/none" }),
+            "there is no project acme/none. Call list for the addresses",
+        ),
+        (
+            "draft",
+            of("none"),
+            "acme/finance has no draft none. Call project with acme/finance for its open drafts",
+        ),
+    ] {
+        let refused = install.tool(tool, input).await;
+        assert_eq!(json!([refused["isError"], refused["content"][0]["text"]]), json!([true, why]));
+    }
+}

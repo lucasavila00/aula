@@ -6,24 +6,21 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
-use std::time::Duration;
 
 use aula_cloud_contract::{
-    Captions, DoneBy, DraftThreads, Issue, MCP, NarrationUrls, ProjectIssues, Right, RunErrors,
-    RunState, RunWarnings, Visibility,
+    Captions, DraftThreads, MCP, NarrationUrls, ProjectIssues, Right, RunErrors, RunState,
+    RunWarnings,
 };
-use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
+use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
-use aula_cloud_store::records::{
-    Build, DraftRow, Revision, ShownBuild, VersionRow, current, open_threads,
-};
+use aula_cloud_store::records::{VersionRow, current, open_threads};
 use aula_cloud_store::runs::Run;
-use aula_cloud_store::stored::{RunReport, SiteFile, StepTime};
+use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId};
-use aula_contract::{ChangeState, ServerVoice, SiteVideo};
+use aula_contract::ServerVoice;
 use aula_diagnostic::plural;
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -52,9 +49,8 @@ use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
 use crate::levels::{Allowed, Member};
 use crate::log::plain;
 use crate::narration_urls::{DAYS, Made};
-use crate::pages::changes::base_of;
 use crate::pages::video::{VideoAt, VideoOf};
-use crate::pages::view::{Passed, root};
+use crate::pages::view::root;
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
@@ -63,6 +59,10 @@ use crate::server::Server;
 use crate::sign_in::Person;
 use crate::threads::{NO_MESSAGE, Write};
 use crate::{builds, card, limits};
+
+mod projects;
+
+use projects::{errors_text, issues_text};
 
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
@@ -111,6 +111,20 @@ type Answer<T = String> = Result<Result<T, String>, Failure>;
 struct NoInput {}
 
 #[derive(Deserialize, JsonSchema)]
+struct ProjectInput {
+    /// The address of the project with its organization, as list gives it: acme/finance.
+    address: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct BranchInput {
+    /// The address of the project with its organization, as list gives it: acme/finance.
+    address: String,
+    /// The branch of the draft, as project gives it.
+    branch: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RemoteInput {
     /// The address of the project with its organization, as list gives it: acme/finance. For a new project, the part after / is a new address: lowercase letters, digits, - and _.
     address: String,
@@ -120,7 +134,7 @@ struct RemoteInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct ShowInput {
-    /// The links of the videos, as list gave them.
+    /// The links of the videos, as draft or project gave them.
     #[schemars(length(min = 1, max = card::MOST))]
     links: Vec<String>,
 }
@@ -134,7 +148,7 @@ struct WatchInput {
 /// The input of the tools that only take a run.
 #[derive(Deserialize, JsonSchema)]
 struct RunInput {
-    /// The number of the run: list, retry, export and git push give it.
+    /// The number of the run: draft, project, retry, export and git push give it.
     run: i64,
 }
 
@@ -146,7 +160,7 @@ struct DownloadInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct ErrorsInput {
-    /// The number of the run: list, retry, export and git push give it.
+    /// The number of the run: draft, project, retry, export and git push give it.
     run: i64,
     /// The nextCursor of the answer before, with the same run. With no cursor, the first page.
     cursor: Option<String>,
@@ -154,7 +168,7 @@ struct ErrorsInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct WarningsInput {
-    /// The number of the run of a build: list, retry and git push give it.
+    /// The number of the run of a build: draft, project, retry and git push give it.
     run: i64,
     /// Only the warnings of this video, by its id.
     video: Option<String>,
@@ -168,9 +182,9 @@ struct WarningsInput {
 struct ExportInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The id of the video, as list gives it.
+    /// The id of the video, as project or draft gives it.
     video: String,
-    /// The whole id of the commit, as list gives it. With no commit, the published version.
+    /// The whole id of the commit of a draft, as draft gives it. With no commit, the published version.
     commit: Option<String>,
     /// The id of the voice: one of theme.narration.prebuiltVoices of the video. With no narrator, the first narrator of the video.
     narrator: Option<String>,
@@ -197,7 +211,7 @@ struct IssuesInput {
 struct FixesInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The branch of the draft.
+    /// The branch of the draft, as project gives it.
     branch: String,
     /// The ids of all the issues that the draft fixes, as issues gives them. [] empties the list.
     #[schemars(with = "Vec<String>")]
@@ -208,7 +222,7 @@ struct FixesInput {
 struct ThreadsInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The branch of the draft.
+    /// The branch of the draft, as project gives it.
     branch: String,
     /// The nextCursor of the answer before. With no cursor, the first page.
     cursor: Option<String>,
@@ -218,7 +232,7 @@ struct ThreadsInput {
 struct AnswerInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The branch of the draft.
+    /// The branch of the draft, as project gives it.
     branch: String,
     /// The id of the thread, as threads gives it.
     thread: String,
@@ -232,7 +246,7 @@ struct AnswerInput {
 struct StartInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The branch of the draft.
+    /// The branch of the draft, as project gives it.
     branch: String,
     /// What the person wants to say about the draft.
     text: String,
@@ -240,7 +254,7 @@ struct StartInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct WriteIssueInput {
-    /// The link of the published video, as list gives it on the line main.
+    /// The link of the published video, as project gives it.
     link: String,
     /// What must change in the video, in the words of the person.
     text: String,
@@ -306,6 +320,8 @@ impl ServerHandler for Tools {
                 "List the voices that this install makes: the id, the name, the description and the languages of each. A video names them in theme.narration.narrator and prebuiltVoices.",
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
+            tool::<ProjectInput>("project", include_str!("mcp/project.txt")),
+            tool::<BranchInput>("draft", include_str!("mcp/draft.txt")),
             tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
             tool::<RunInput>("run", include_str!("mcp/run.txt")),
             tool::<RunInput>("retry", include_str!("mcp/retry.txt")),
@@ -386,6 +402,14 @@ impl ServerHandler for Tools {
         let answer = match &*call.name {
             "voices" => self.voices().await,
             "list" => self.list(person).await,
+            "project" => match read(input) {
+                Ok(input) => self.project(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "draft" => match read(input) {
+                Ok(input) => self.draft(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
             "remote" => match read(input) {
                 Ok(input) => self.remote(person, input).await,
                 Err(reason) => Ok(Err(reason)),
@@ -600,178 +624,6 @@ impl Tools {
         format!("The person is in no organization. {next}: {page}")
     }
 
-    /// Each project of the organizations of the person, with its newest version, `main` and its open drafts. For an admin, the
-    /// archived ones too, last.
-    async fn list(&self, person: &Person) -> Answer {
-        let server = &self.server;
-        let members = server.memberships(person).await?;
-        if members.is_empty() {
-            return Ok(Ok(self.no_org()));
-        }
-        let mut lines = Vec::new();
-        for member in members {
-            let projects = server.readable_projects(&member.reader()).await?;
-            if projects.is_empty() {
-                let org = &member.org.address;
-                lines.push(format!(
-                    "{org} has no project yet. Call remote with {org}/<a new address> to make one."
-                ));
-            }
-            self.list_projects(projects, &mut lines).await?;
-        }
-        Ok(Ok(lines.join("\n")))
-    }
-
-    /// The lines of `list` for these projects.
-    async fn list_projects(
-        &self,
-        projects: Vec<Project>,
-        lines: &mut Vec<String>,
-    ) -> Result<(), Failure> {
-        let server = &self.server;
-        for project in projects {
-            let versions = server.store.versions(&project.id).await?;
-            let latest = versions.first().map_or_else(
-                || "no version yet".to_owned(),
-                |latest| {
-                    let (number, by) = (latest.number, &latest.published_by);
-                    format!("version {number}, \"{}\", published by {by}", latest.title)
-                },
-            );
-            if let Some(DoneBy { person, time }) = &project.archived {
-                // Nobody watches it with no sign-in, whatever its visibility was.
-                lines.push(format!(
-                    "ARCHIVED, only to read: {} ({}), archived by {person} at {time}: {latest}",
-                    project.name,
-                    project.path()
-                ));
-            } else {
-                let public = match project.visibility {
-                    Visibility::Private => "",
-                    Visibility::PublicUnlisted => ", public, unlisted",
-                    Visibility::PublicListed => ", public, listed",
-                };
-                lines.push(format!("{} ({}): {latest}{public}", project.name, project.path()));
-            }
-            if let Some(VersionRow { commit, .. }) = versions.first() {
-                let (state, _) = self.commit(&project, &versions, commit, None).await?;
-                lines.push(format!("  main @{commit}: {state}"));
-            }
-            let mut ended = 0;
-            for draft in server.drafts(&project.id).await? {
-                if !draft.is_open() {
-                    ended += 1;
-                    continue;
-                }
-                let DraftRow { branch, name, newest, .. } = &draft;
-                let Revision { number, commit, pushed_by, .. } = newest;
-                let (state, site) =
-                    self.commit(&project, &versions, commit, Some((branch, *number))).await?;
-                let by = pushed_by.as_deref().unwrap_or_default();
-                lines.push(format!(
-                    "  {name} ({branch}) revision {number} @{commit}, pushed by {by}: {state}"
-                ));
-                lines.extend(self.issues_of_draft(&project, &draft, site.as_ref()).await?);
-                let open = open_threads(&server.store.database, &project.id, branch).await?;
-                if open > 0 {
-                    let stop = if open == 1 { "stops" } else { "stop" };
-                    lines.push(format!(
-                        "    {} {stop} the publish: call threads with the address and this branch",
-                        plural(open, "open thread", "open threads")
-                    ));
-                }
-                let page = server.draft_link(&project, branch);
-                lines.push(format!("    draft page: {page}"));
-            }
-            if ended > 0 {
-                lines.push(format!("  {} published or closed", plural(ended, "draft", "drafts")));
-            }
-        }
-        Ok(())
-    }
-
-    /// What `list` says of a commit: the links of its current build, or else the state of its newest
-    /// run, then a line for each other run of its build. With it, the site of its current build. `revision` is the branch and
-    /// the number of the revision that the commit is: `None` for the published version.
-    async fn commit(
-        &self,
-        project: &Project,
-        versions: &[VersionRow],
-        at: &CommitId,
-        revision: Option<(&str, i64)>,
-    ) -> Result<(String, Option<SiteFile>), Failure> {
-        let (server, commit) = (&self.server, at.as_str());
-        let draft = revision.is_some();
-        let builds = server.store.builds_of(&project.id, commit).await?;
-        let shown = match ShownBuild::of(&builds) {
-            ShownBuild::Passed(build) | ShownBuild::Active(build) | ShownBuild::Ended(build) => {
-                build
-            }
-            ShownBuild::None => return Ok(("not built".to_owned(), None)),
-        };
-        let (build, run) = (shown.task, shown.run);
-        let report = server.report(shown.report.as_deref()).await?;
-        let site = server.passed(Some(shown)).await?.map(|Passed { site, .. }| site);
-        let steps = report.as_ref().map(|report| step_line(&report.steps)).unwrap_or_default();
-        let mut text = if shown.state.is_active() {
-            format!("{} (build {build}, run {run})", building(shown))
-        } else if let Some(site) = &site {
-            let link = |video: &SiteVideo| match revision {
-                Some((branch, number)) => server.revision_link(project, branch, number, &video.id),
-                None => server.watch_link(project, &video.link_id),
-            };
-            let links: Vec<_> =
-                site.videos.iter().map(|video| named(&video.id, &link(video))).collect();
-            let mut text = format!("{} (build {build}, run {run})", links.join(" · "));
-            if draft && let base = base_of(server, project, versions, at).await? {
-                let of_base = base.commit();
-                let before = match of_base {
-                    Some(base) => server.site_of(&project.id, base).await?,
-                    None => None,
-                };
-                // A base with no build that passed has nothing to compare.
-                if of_base.is_none() || before.is_some() {
-                    let changes = site.changes_from(before.as_ref());
-                    let changed =
-                        changes.iter().filter(|(_, state)| *state != ChangeState::Same).count();
-                    write!(
-                        text,
-                        "\n    changes {} · base {}",
-                        plural(changed, "video", "videos"),
-                        of_base.unwrap_or("none"),
-                    )?;
-                }
-            }
-            text + &steps + &warnings_line(shown, draft)
-        } else {
-            let state = match shown.state {
-                RunState::Refused => "the build was refused".to_owned(),
-                RunState::Stopped => match &shown.stopped_by {
-                    Some(person) => format!(
-                        "the build was stopped by {person}: do not retry it unless the person asks"
-                    ),
-                    None => format!("the build stopped: retry run {run}"),
-                },
-                _ => "the build failed".to_owned(),
-            };
-            let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-            let errors = errors_text(report.as_ref()).replace('\n', "\n    ");
-            let warnings = warnings_line(shown, draft);
-            format!("{state} (build {build}, run {run}){at}{steps}\n    {errors}{warnings}")
-        };
-        for other in builds.iter().filter(|other| other.run != run) {
-            let state = if other.state.is_active() {
-                building(other)
-            } else {
-                state_name(other.state).to_owned()
-            };
-            let error = other.why().filter(|error| !error.is_empty());
-            let error = error.map(|error| format!(": {error}")).unwrap_or_default();
-            write!(text, "\n    run {} {state}{error}", other.run)?;
-        }
-        Ok((text, site))
-    }
-
     /// The run with the number `number` and its project, when the person can read the project.
     async fn run_of(&self, person: &Person, number: i64) -> Answer<ReadRun> {
         let members = self.server.memberships(person).await?;
@@ -838,7 +690,7 @@ impl Tools {
         let next = server.store.run(next).await?.ok_or("a new run has no row")?;
         if next.state == RunState::Refused {
             let report = server.report(next.report.as_deref()).await?;
-            return refused(format!("run {}: {}", next.id, errors_text(report.as_ref())));
+            return refused(format!("run {}: {}", next.id, errors_text(next.id, report.as_ref())));
         }
         Ok(Ok(format!("{task}, run {next}. For the state, call run with {next}.", next = next.id)))
     }
@@ -937,7 +789,7 @@ impl Tools {
                 Some(version) => version.commit.to_string(),
                 None => {
                     return refused(format!(
-                        "{address} has no published version: give the commit of a draft, as list gives it"
+                        "{address} has no published version: give the commit of a draft, as draft gives it"
                     ));
                 }
             },
@@ -945,7 +797,7 @@ impl Tools {
         let builds = self.server.store.builds_of(&project.id, &commit).await?;
         let Some(passed) = self.server.passed(current(&builds)).await? else {
             return refused(format!(
-                "{address}@{commit} has no build that passed: call list, and export it when it shows links"
+                "{address}@{commit} has no build that passed: call draft or project, and export it when the build passed"
             ));
         };
         let Some(found) = passed.site.video(&video) else {
@@ -1092,10 +944,8 @@ impl Tools {
             Err(why) => return refused(&why),
         };
         let count = plural(issues.len(), "issue", "issues");
-        let mut lines = vec![format!("The draft {branch} fixes {count}.")];
-        let site = self.server.site_of(&project.id, draft.newest.commit.as_str()).await?;
-        lines.extend(self.issues_of_draft(&project, &draft, site.as_ref()).await?);
-        Ok(Ok(lines.join("\n")))
+        let now = self.server.draft_now(&project, &draft).await?;
+        Ok(Ok(format!("The draft {branch} fixes {count}.{}", issues_text(&now.issues))))
     }
 
     /// A page of the open threads of a draft.
@@ -1180,7 +1030,7 @@ impl Tools {
             };
         if !matches!(of, VideoOf::Published) {
             return refused(&format!(
-                "{link} is the link of a video of a draft or of a version. Give the link of the published video, from the line main of list. For a draft, call start_thread"
+                "{link} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call start_thread"
             ));
         }
         let path = project.path();
@@ -1255,28 +1105,6 @@ impl Tools {
         };
         let project = self.server.unarchived(address, &member.reader()).await?;
         Ok(project.map_err(|closed| closed.why(path)))
-    }
-
-    /// The issues that an open draft fixes, and the warning of those whose paragraph it removes.
-    async fn issues_of_draft(
-        &self,
-        project: &Project,
-        draft: &DraftRow,
-        site: Option<&SiteFile>,
-    ) -> Result<Vec<String>, Failure> {
-        let branch = draft.branch.as_str();
-        let line = |Issue { id, person, text, .. }: &Issue| format!("{id} {person}: {text:?}");
-        let fixes = self.server.fixes(&project.id, branch).await?;
-        let mut lines: Vec<_> =
-            fixes.iter().map(|issue| format!("    fixes {}", line(issue))).collect();
-        for issue in self.server.removed_issues(project, branch, site).await? {
-            lines.push(format!(
-                "    warning: this draft removes a sentence that has an open issue\n      {}\n      the sentence was: {:?}",
-                line(&issue),
-                issue.paragraph,
-            ));
-        }
-        Ok(lines)
     }
 
     /// The git URL and the clone command of a project, and while it has no commit, the commands that
@@ -1387,21 +1215,6 @@ fn height_of(asked: Option<&Value>) -> Result<i64, String> {
     }
 }
 
-/// The link of a video for the agent: a link of a published video does not say which video it is.
-fn named(video: &str, link: &str) -> String {
-    format!("{video}: {link}")
-}
-
-/// What a build that is not ended does, and the seconds since its push.
-fn building(build: &Build) -> String {
-    let doing = match build.state {
-        RunState::Queued => "in the queue",
-        _ => build.step.as_deref().unwrap_or("starting"),
-    };
-    let since = Utc::now().signed_duration_since(build.created_at).num_seconds();
-    format!("building: {doing}, {since} s")
-}
-
 const fn state_name(state: RunState) -> &'static str {
     match state {
         RunState::Queued => "queued",
@@ -1416,40 +1229,6 @@ const fn state_name(state: RunState) -> &'static str {
 /// The most lines of the log that the tool `run` gives.
 const LINES_OF_RUN: usize = 100;
 
-/// The most errors of a build that the text of an answer has.
-const ERRORS_OF_TEXT: usize = 10;
-
-/// The first errors of a build, and the number of the others.
-fn errors_text(report: Option<&RunReport>) -> String {
-    let errors = builds::errors(report);
-    let shown = errors.iter().take(ERRORS_OF_TEXT).map(ToString::to_string);
-    let shown = shown.collect::<Vec<_>>().join("\n");
-    match errors.len().saturating_sub(ERRORS_OF_TEXT) {
-        0 => shown,
-        more => format!(
-            "{shown}\n{}: call errors with this run",
-            plural(more, "more error", "more errors")
-        ),
-    }
-}
-
-/// The number of the warnings of a build, below its other lines, and what to do with them.
-fn warnings_line(build: &Build, draft: bool) -> String {
-    let count = usize::try_from(build.warnings).unwrap_or_default();
-    if count == 0 {
-        return String::new();
-    }
-    let passed = matches!(build.state, RunState::Passed);
-    let them = if count == 1 { "it if it is right" } else { "those that are right" };
-    let (passed, then) = match (passed, draft) {
-        (true, true) => ("passed with ", format!("correct {them}, and push again")),
-        (true, false) => ("passed with ", format!("and correct {them} in a draft")),
-        (false, _) => ("", format!("and correct {them} in the same push as the errors")),
-    };
-    let count = plural(count, "warning", "warnings");
-    format!("\n    {passed}{count}: call warnings with this run, {then}")
-}
-
 /// The most errors of an answer of the tool `errors`, and the most warnings of one of the tool `warnings`.
 const FINDINGS_OF_PAGE: usize = 50;
 
@@ -1458,18 +1237,6 @@ const ISSUES_OF_PAGE: usize = 50;
 
 /// The most threads of an answer of the tool `threads`.
 const THREADS_OF_PAGE: usize = 50;
-
-/// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.
-fn step_line(steps: &[StepTime]) -> String {
-    if steps.is_empty() {
-        return String::new();
-    }
-    let seconds = |ms| format!("{:.0} s", Duration::from_millis(ms).as_secs_f64());
-    let each: Vec<_> =
-        steps.iter().map(|one| format!("{} {}", one.step, seconds(one.ms))).collect();
-    let total = seconds(steps.iter().map(|one| one.ms).sum());
-    format!("\n    {} (total {total})", each.join(" · "))
-}
 
 /// A value for the shell, inside double quotes.
 fn double_quote(value: &str) -> String {
