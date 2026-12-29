@@ -44,34 +44,34 @@ const SENTENCES = {
 } as const satisfies Record<NarrationLanguage, readonly string[]>;
 
 /** A `say` of a chapter, and its text. */
-const spoken = (text: TemplateStringsArray) => ({ plain: text.join(""), item: say(text) });
+const sayOf = (text: TemplateStringsArray) => ({ plain: text.join(""), item: say(text) });
 
 /** A sentence for each kind of first sound of a move: a vowel with stress, another vowel, a plosive, a fricative, a nasal
  * and a liquid. They are short: the program speaks all of each one, and the test looks only at its start. */
 const SAID = {
   en: [
-    spoken`All of it.`,
-    spoken`A bank pays.`,
-    spoken`People pay.`,
-    spoken`She pays.`,
-    spoken`Money moves.`,
-    spoken`Rates go up.`,
+    sayOf`All of it.`,
+    sayOf`A bank pays.`,
+    sayOf`People pay.`,
+    sayOf`She pays.`,
+    sayOf`Money moves.`,
+    sayOf`Rates go up.`,
   ],
   "pt-BR": [
-    spoken`Essa conta.`,
-    spoken`O banco paga.`,
-    spoken`Todo mês.`,
-    spoken`Sua conta.`,
-    spoken`Mais dinheiro.`,
-    spoken`Lucros sobem.`,
+    sayOf`Essa conta.`,
+    sayOf`O banco paga.`,
+    sayOf`Todo mês.`,
+    sayOf`Sua conta.`,
+    sayOf`Mais dinheiro.`,
+    sayOf`Lucros sobem.`,
   ],
   es: [
-    spoken`Ella paga.`,
-    spoken`El banco paga.`,
-    spoken`Todo cambia.`,
-    spoken`Sube hoy.`,
-    spoken`Más dinero.`,
-    spoken`La tasa sube.`,
+    sayOf`Ella paga.`,
+    sayOf`El banco paga.`,
+    sayOf`Todo cambia.`,
+    sayOf`Sube hoy.`,
+    sayOf`Más dinero.`,
+    sayOf`La tasa sube.`,
   ],
 } as const satisfies Record<NarrationLanguage, readonly unknown[]>;
 /** The sentence that the program speaks for the heading of the chapter of the moves. */
