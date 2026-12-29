@@ -82,7 +82,7 @@ impl Routes {
             START_THREAD: action_handler(actions::start_thread),
             WRITE_MESSAGE: action_handler(actions::write_message),
             SHOW_ISSUES: action_handler(issues::show),
-            SHOW_CLOSED_ISSUES: action_handler(actions::show_closed_issues),
+            SHOW_VIDEO_ISSUES: action_handler(actions::show_video_issues),
             SHOW_COMMITS: action_handler(actions::show_commits),
             SHOW_RUNS: action_handler(actions::show_runs),
             SHOW_WARNINGS: action_handler(actions::show_warnings),

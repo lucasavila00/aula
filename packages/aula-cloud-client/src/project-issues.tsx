@@ -1,7 +1,7 @@
 // The issues on all the videos of a project: the list of the tab Issues. It has the open or the closed ones. The server
 // gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
-import { Badge, DropdownMenu, Empty, LayerCard, Tabs } from "@cloudflare/kumo";
+import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 
@@ -10,6 +10,8 @@ import { Answer } from "./closed-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import type { IssuesProps, IssueView, ListedIssue } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
+import { Marked } from "./marked.tsx";
 import { ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { PageControls } from "./page-controls.tsx";
@@ -17,23 +19,19 @@ import { oldParagraph } from "./page-texts.ts";
 import { WHOLE_ROW } from "./part.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
-
-/** The name of a view and the number of its issues. */
-const viewLabel = (name: string, count: number) => (
-  <span className="flex items-center gap-2">
-    {name}
-    <Badge variant="outline">{count}</Badge>
-  </span>
-);
+import { SEARCH_VISIT, useServerSearch } from "./use-list-search.ts";
 
 /** The video and the sentence of an issue. When the published version has the sentence, the video is the link of the whole
  * row. */
 function Place({
   capabilities,
   issue: { title, at, paragraph },
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly issue: ListedIssue;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   if (at.kind === "sentence") {
     return (
@@ -44,23 +42,30 @@ function Place({
             href={at.link}
             className={`font-medium text-kumo-default ${WHOLE_ROW}`}
           >
-            {title}
+            <Marked text={title} words={words} />
             {at.seconds != null && ` · ${clockOf(at.seconds)}`}
           </InertiaLink>
         </p>
-        <p className="m-0">“{paragraph}”</p>
+        <p className="m-0">
+          <Marked text={`“${paragraph}”`} words={words} />
+        </p>
       </>
     );
   }
   return (
     <>
       <p className="m-0">
-        <span className="font-medium text-kumo-default">{title}</span> ·{" "}
+        <span className="font-medium text-kumo-default">
+          <Marked text={title} words={words} />
+        </span>{" "}
+        ·{" "}
         <span className="text-kumo-warning">
           {at.kind === "noVideo" ? "This video is deleted" : "The video does not have the sentence any more"}
         </span>
       </p>
-      <p className="m-0">{oldParagraph({ paragraph })}</p>
+      <p className="m-0">
+        <Marked text={oldParagraph({ paragraph })} words={words} />
+      </p>
     </>
   );
 }
@@ -71,11 +76,14 @@ function Closing({
   org,
   address,
   state,
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
   readonly state: ListedIssue["state"];
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   if (state.kind === "closed") {
     return (
@@ -86,13 +94,15 @@ function Closing({
         answer={state.answer}
         time={state.time}
         ofProject
+        words={words}
       />
     );
   }
   return state.drafts.map(({ branch, name }) => (
     <p key={branch} className="m-0">
-      The draft <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} /> closes
-      it when it is published.
+      The draft{" "}
+      <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} words={words} />{" "}
+      closes it when it is published.
     </p>
   ));
 }
@@ -107,47 +117,54 @@ export function ProjectIssues({
   closed,
   view,
   issues,
-}: Pick<IssuesProps, "closed" | "view" | "issues"> & {
+}: Pick<IssuesProps, "open" | "closed" | "view" | "issues"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   readonly org: string;
   readonly address: string;
   /** The project is archived: nobody writes or closes an issue. */
   readonly archived: boolean;
-  /** The number of the open issues. */
-  readonly open: number;
 }) {
-  const { close, dialog } = useClosing(capabilities, { org, address }, () => undefined);
+  const { close, dialog } = useClosing(capabilities, { org, address });
   const prompt = usePromptDialog(capabilities);
-  const show = (next: IssueView, cursor: string | null | undefined): void =>
+  const show = (
+    next: IssueView,
+    q: string | null | undefined,
+    cursor: string | null | undefined,
+    how: typeof SEARCH_VISIT | { readonly preserveState: true },
+  ): void =>
     void capabilities.inertia.post(
       "/{org}/actions/issues/show",
       { org },
-      { address, view: next, cursor },
-      { only: ["issues", "view", "closed", "project"], preserveState: true },
+      { address, view: next, query: { q: q === "" ? null : q }, cursor },
+      { only: ["issues", "view", "open", "closed", "project"], ...how },
     );
+  const search = useServerSearch("Search issues", (q) => show(view, q, null, SEARCH_VISIT));
+  const { words } = search;
   return (
-    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
-      <Tabs
-        variant="segmented"
-        aria-label="Which issues"
-        className="self-start"
-        value={view}
-        onValueChange={(next) => show(next === "closed" ? "closed" : "open", null)}
-        tabs={[
-          { value: "open", label: viewLabel("Open", open) },
-          { value: "closed", label: viewLabel("Closed", closed) },
-        ]}
+    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
+      <ListHead
+        search={search}
+        choice={{
+          name: "Which issues",
+          value: view,
+          options: [
+            { id: "open", word: "Open", count: open },
+            { id: "closed", word: "Closed", count: closed },
+          ],
+          onChange: (next) => show(next, search.text, null, SEARCH_VISIT),
+        }}
       />
       {issues.items.length === 0 ? (
-        <Empty
-          title={view === "open" ? "No open issue" : "No closed issue"}
-          {...(view === "closed" || archived
-            ? {}
-            : {
-                description:
-                  "An issue asks for a change of a video. To write one, open the video and press the speech balloon in its controls.",
-              })}
+        <EmptyList
+          search={search}
+          what={`${view} issue`}
+          title={`No ${view} issue`}
+          description={
+            view === "closed" || archived
+              ? null
+              : "An issue asks for a change of a video. To write one, open the video and press the speech balloon in its controls."
+          }
         />
       ) : (
         <LayerCard render={<ul />}>
@@ -159,11 +176,18 @@ export function ProjectIssues({
               <MessageText
                 text={issue.text}
                 said={issue}
+                words={words}
                 id={codeMode ? issue.id : null}
                 below={
                   <div className="flex flex-col gap-1">
-                    <Place capabilities={capabilities} issue={issue} />
-                    <Closing capabilities={capabilities} org={org} address={address} state={issue.state} />
+                    <Place capabilities={capabilities} issue={issue} words={words} />
+                    <Closing
+                      capabilities={capabilities}
+                      org={org}
+                      address={address}
+                      state={issue.state}
+                      words={words}
+                    />
                   </div>
                 }
                 menu={
@@ -195,7 +219,7 @@ export function ProjectIssues({
           ))}
         </LayerCard>
       )}
-      <PageControls page={issues} onCursor={(cursor) => show(view, cursor)} />
+      <PageControls page={issues} onCursor={(cursor) => show(view, search.shown, cursor, { preserveState: true })} />
       {prompt.dialog}
       {dialog}
     </section>

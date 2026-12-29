@@ -1,4 +1,5 @@
-//! The search of the lists that have pages: People, Narration URLs, Downloads and the two pages of the runs.
+//! The search of the lists that have pages: People, Narration URLs, Downloads, the two pages of the runs, and
+//! the issues.
 
 use super::strangers::Finance;
 use super::*;
@@ -52,6 +53,10 @@ impl List<'_> {
         if self.action == "runs/show" || self.action == "downloads/show" {
             let of_project = self.page.contains("/projects/");
             body["address"] = if of_project { json!("finance") } else { json!(null) };
+        }
+        if self.action == "issues/show" {
+            body["address"] = json!("finance");
+            body["view"] = json!("open");
         }
         let (status, page) = self.install.act(self.action, body).await;
         assert_eq!(
@@ -236,4 +241,98 @@ async fn the_downloads_by_what_a_row_shows() {
         sqlx::query_scalar(even).fetch_all(&install.server.store.database).await.unwrap();
     let even: Vec<_> = even.iter().map(i64::to_string).collect();
     files.finds_in_pages("even", &even, 20).await;
+}
+
+/// A project has an issue that a draft closes, one of a video that is gone, two closed ones, and 60 more open ones.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_issues_by_what_a_row_shows() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.sign_in("bruno").await;
+    install
+        .sql(
+            r#"INSERT INTO fixes SELECT project, 'ana/more-bonds', id FROM issues;
+               INSERT INTO issues
+               SELECT 'gone', project, 'swaps', chapter, number, 'Já não está.', "commit", 'Say it again.', 'bruno', 'mcp',
+                 now() - interval '1 day' FROM issues;
+               INSERT INTO issues
+               SELECT 'person', project, 'bonds', chapter, number, 'A bank lends.', "commit", 'Slower.', created_by, 'web',
+                 now(), 'bruno', 'The next one says it.', NULL, now() FROM issues WHERE text = 'Too fast.';
+               INSERT INTO issues
+               SELECT 'draft', project, 'bonds', chapter, number, paragraph, "commit", 'Show the rate.', created_by, 'web',
+                 now(), NULL, NULL, "commit", now() - interval '1 hour' FROM issues WHERE text = 'Too fast.';
+               UPDATE drafts SET name = 'Clear words' WHERE branch = 'ana/more-bonds';
+               UPDATE drafts SET name = 'First film' WHERE branch = 'ana/bonds'"#,
+        )
+        .await;
+    let page = "/acme/projects/finance/issues";
+    let issues = List { install, page, action: "issues/show", prop: "issues", field: "text" };
+    for (search, found) in [
+        ("FAST%20bonds", "Too fast."),
+        ("interest%20ana", "Too fast."),
+        // The name of the draft that closes it.
+        ("words%20clear", "Too fast."),
+        ("ja%20nao%20BRUNO", "Say it again."),
+        // The published version does not have the video: the row shows its id.
+        ("swaps", "Say it again."),
+    ] {
+        assert_eq!(issues.finds(search).await, [found], "{search}");
+    }
+    // A row shows no branch, and no word such as "deleted" is of the issue.
+    for search in ["more-bonds", "swaps%20fast", "deleted"] {
+        assert_eq!(issues.finds(search).await, NONE, "{search}");
+    }
+
+    // The closed ones, with their answer. The two numbers are of the search.
+    let closed = async |search: &str| {
+        let body = json!({ "address": "finance", "view": "closed", "query": { "q": search }, "cursor": null });
+        let props = install.act("issues/show", body).await.1["props"].take();
+        (found(&props, "issues", "text").rows, json!([props["open"], props["closed"]]))
+    };
+    let rows = |rows: &[&str]| rows.iter().map(|&row| row.to_owned()).collect::<Vec<_>>();
+    let both = rows(&["Slower.", "Show the rate."]);
+    assert_eq!(closed("").await, (both.clone(), json!([2, 2])));
+    assert_eq!(closed("bonds").await, (both, json!([1, 2])));
+    assert_eq!(closed("bruno%").await, (rows(&["Slower."]), json!([1, 1])));
+    assert_eq!(closed("next says").await, (rows(&["Slower."]), json!([0, 1])));
+    assert_eq!(closed("version 1 film").await, (rows(&["Show the rate."]), json!([0, 1])));
+    // The tab has the number of all the open ones.
+    let (_, props) = install.page(&format!("{page}?q=swaps")).await;
+    assert_eq!(
+        json!([props["open"], props["closed"], props["project"]["openIssues"]]),
+        json!([1, 0, 2])
+    );
+
+    // Below the video, a row shows no title of the video and no name of a draft.
+    let link = install.video("finance", "bonds").await;
+    let below = async |view: &str, search: &str| {
+        let body = json!({ "link": link, "view": view, "query": { "q": search }, "cursor": null });
+        let mut page = install.act("issues/of-video", body).await.1;
+        assert_eq!(page["props"]["issues"].as_array().unwrap().len(), 1);
+        page["props"]["closed"].take()
+    };
+    for (search, found) in [("next%20BRUNO", "Slower."), ("version%201%20rate", "Show the rate.")] {
+        let (_, props) = install.page(&format!("{link}?q={search}")).await;
+        assert_eq!(props["closed"], json!({ "count": 1, "page": null }), "{search}");
+        let search = search.replace("%20", " ");
+        assert_eq!(below("open", &search).await, props["closed"]);
+        let closed = below("closed", &search).await;
+        assert_eq!((&closed["count"], &closed["page"]["total"]), (&json!(1), &json!(1)));
+        assert_eq!(closed["page"]["items"][0]["text"], found);
+    }
+    for search in ["bonds", "film"] {
+        assert_eq!(below("closed", search).await["count"], 0, "{search}");
+    }
+
+    install
+        .sql(
+            r#"INSERT INTO issues
+               SELECT 'more-' || i, project, video, chapter, number, paragraph, "commit",
+                 CASE WHEN i % 10 = 0 THEN 'Odd ' ELSE 'Even ' END || i, created_by, platform, now() + i * interval '1 second'
+               FROM issues, generate_series(1, 70) AS i WHERE text = 'Too fast.'"#,
+        )
+        .await;
+    let even: Vec<_> =
+        (1..=70).rev().filter(|i| i % 10 != 0).map(|i| format!("Even {i}")).collect();
+    issues.finds_in_pages("even", &even, 50).await;
 }

@@ -72,13 +72,6 @@ impl Row {
     }
 }
 
-/// A closed row of `issues`, with what closed it and when.
-struct Closed {
-    row: Row,
-    answer: IssueAnswer,
-    time: String,
-}
-
 /// The videos of `site` that have one of the issues `rows`.
 fn with_issues<'a>(site: Option<&'a SiteFile>, rows: &[Row]) -> Vec<&'a SiteVideo> {
     let videos = site.into_iter().flat_map(|site| &site.videos);
@@ -105,6 +98,66 @@ macro_rules! issues {
             $($value),+
         )
     };
+}
+
+/// The issues that a list shows: those of some projects, or of one video, that have the words of the search.
+struct Listed<'a> {
+    /// Each project with its published version, which has the titles of its videos.
+    projects: &'a [(&'a ProjectId, Option<&'a SiteFile>)],
+    /// `None`: each video. A row then has the title of its video and the names of the drafts too.
+    video: Option<&'a str>,
+    words: &'a [String],
+}
+
+/// A query of [`Listed`]: what it reads, then the issues of the list, then its end. The words are in the texts of a row of
+/// the list.
+macro_rules! listed_issues {
+    ($what:literal, $end:literal, $of:expr $(, $value:expr)* $(,)?) => {{
+        let Listed { projects, video, words } = $of;
+        let (mut keys, mut of, mut ids, mut titles) = (vec![], vec![], vec![], vec![]);
+        for (project, site) in *projects {
+            keys.push(project.key().to_owned());
+            for video in site.iter().flat_map(|site| &site.videos) {
+                of.push(project.key().to_owned());
+                ids.push(video.id.clone());
+                titles.push(video.title.clone());
+            }
+        }
+        sqlx::query!(
+            $what
+                + r#" FROM issues
+                 JOIN people AS author ON author.id = issues.created_by
+                 LEFT JOIN people AS closer ON closer.id = issues.closed_by
+                 LEFT JOIN versions ON versions.project = issues.project AND versions."commit" = issues.closed_in
+                 LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft
+                 LEFT JOIN unnest($2::TEXT[], $3::TEXT[], $4::TEXT[]) AS videos (project, id, title)
+                   ON videos.project = issues.project AND videos.id = issues.video
+                 CROSS JOIN LATERAL (
+                   SELECT array_agg(open.branch ORDER BY pushed_at DESC, open.branch) AS branches,
+                     array_agg(open.name ORDER BY pushed_at DESC, open.branch) AS names
+                   FROM fixes
+                   JOIN drafts AS open ON open.project = fixes.project AND open.branch = fixes.branch
+                   JOIN newest_revisions AS newest ON newest.project = open.project AND newest.branch = open.branch
+                   WHERE fixes.project = issues.project AND fixes.issue = issues.id
+                     AND issues.closed_at IS NULL AND open.closed_at IS NULL
+                     AND NOT EXISTS (SELECT FROM versions AS published
+                       WHERE published.project = open.project AND published.draft = open.branch)
+                 ) AS closing
+                 WHERE issues.project = ANY($1) AND issues.archived_at IS NULL AND ($5::TEXT IS NULL OR issues.video = $5)
+                   AND has_words($6, issues.text, issues.paragraph, author.email, issues.closed_text, closer.email,
+                     'version ' || versions.number,
+                     CASE WHEN $5 IS NULL THEN concat_ws(' ', COALESCE(videos.title, issues.video), drafts.name,
+                       array_to_string(closing.names, ' ')) END)"#
+                + $end,
+            &keys,
+            &of,
+            &ids,
+            &titles,
+            *video,
+            *words,
+            $($value),*
+        )
+    }};
 }
 
 /// What a person can write on a video.
@@ -372,60 +425,63 @@ impl Server {
             .collect())
     }
 
-    /// The number of the closed issues of a project, or only of its video `video`. An issue that its agent took back is
-    /// not one of them.
-    pub async fn closed_issue_count(
-        &self,
-        project: &ProjectId,
-        video: Option<&str>,
-    ) -> Result<usize> {
-        let count = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "count!" FROM issues
-               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
-                 AND ($2::TEXT IS NULL OR video = $2)"#,
-            project.key(),
-            video,
+    /// The number of the open and of the closed issues of a list. An issue that its agent took back is not one of them.
+    async fn issue_counts(&self, of: &Listed<'_>) -> Result<(usize, usize)> {
+        let counts = listed_issues!(
+            r#"SELECT COUNT(*) FILTER (WHERE issues.closed_at IS NULL) AS "open!",
+                 COUNT(*) FILTER (WHERE issues.closed_at IS NOT NULL) AS "closed!""#,
+            "",
+            of
         );
-        Ok(usize::try_from(count.fetch_one(&self.store.database).await?).unwrap_or_default())
+        let counts = counts.fetch_one(&self.store.database).await?;
+        let count = |count: i64| usize::try_from(count).unwrap_or_default();
+        Ok((count(counts.open), count(counts.closed)))
     }
 
-    /// The rows of the page `page` of these closed issues, the newest close first.
-    async fn closed_rows(
+    /// The rows of the page `page` of the open or of the closed issues of a list. The newest is first: the open ones by the time of
+    /// the issue, the closed ones by the time of the close. An open one has the open drafts whose publish closes it: the one
+    /// with the newest push first.
+    async fn listed_rows(
         &self,
-        project: &ProjectId,
-        video: Option<&str>,
+        of: &Listed<'_>,
+        view: IssueView,
         page: &Page<()>,
-    ) -> Result<Vec<Closed>, Failure> {
-        let rows = sqlx::query!(
-            r#"SELECT issues.id, video, chapter, issues.number, paragraph, text,
-                 (SELECT email FROM people WHERE people.id = created_by) AS "person!",
-                 platform, created_at, issues.closed_at AS "closed_at!", closed_text,
-                 (SELECT email FROM people WHERE people.id = issues.closed_by) AS closed_by,
-                 versions.number AS "version?", drafts.branch AS "branch?", drafts.name AS "name?"
-               FROM issues
-               LEFT JOIN versions ON versions.project = issues.project AND versions."commit" = closed_in
-               LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft
-               WHERE issues.project = $1 AND issues.closed_at IS NOT NULL AND archived_at IS NULL
-                 AND ($2::TEXT IS NULL OR video = $2)
-               ORDER BY issues.closed_at DESC, issues.id LIMIT $3 OFFSET $4"#,
-            project.key(),
-            video,
+    ) -> Result<Vec<(Row, IssueState)>, Failure> {
+        let rows = listed_issues!(
+            r#"SELECT issues.id, issues.video, issues.chapter, issues.number, issues.paragraph, issues.text,
+                 author.email AS person, issues.platform, issues.created_at, issues.closed_at, issues.closed_text,
+                 closer.email AS "closed_by?", versions.number AS "version?", drafts.branch AS "branch?",
+                 drafts.name AS "name?", closing.branches, closing.names"#,
+            " AND (issues.closed_at IS NOT NULL) = $7
+             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $8 OFFSET $9",
+            of,
+            view == IssueView::Closed,
             i64::try_from(page.size)?,
             i64::try_from(page.start)?,
         );
         let rows = rows.fetch_all(&self.store.database).await?;
-        let closed = rows.into_iter().map(|row| Closed {
-            answer: match (row.version, row.branch, row.name) {
-                (Some(version), Some(branch), Some(name)) => {
-                    IssueAnswer::Draft { branch, name, version }
+        let listed = rows.into_iter().map(|row| {
+            let state = match row.closed_at {
+                None => {
+                    let branches = row.branches.unwrap_or_default().into_iter();
+                    let drafts = branches.zip(row.names.unwrap_or_default());
+                    let drafts = drafts.map(|(branch, name)| ClosingDraft { branch, name });
+                    IssueState::Open { drafts: drafts.collect() }
                 }
-                _ => IssueAnswer::Person {
-                    person: row.closed_by.unwrap_or_default(),
-                    text: row.closed_text.unwrap_or_default(),
+                Some(time) => IssueState::Closed {
+                    answer: match (row.version, row.branch, row.name) {
+                        (Some(version), Some(branch), Some(name)) => {
+                            IssueAnswer::Draft { branch, name, version }
+                        }
+                        _ => IssueAnswer::Person {
+                            person: row.closed_by.unwrap_or_default(),
+                            text: row.closed_text.unwrap_or_default(),
+                        },
+                    },
+                    time: iso(time),
                 },
-            },
-            time: iso(row.closed_at),
-            row: Row {
+            };
+            let row = Row {
                 id: row.id,
                 video: row.video,
                 chapter: row.chapter,
@@ -435,20 +491,24 @@ impl Server {
                 person: row.person,
                 platform: row.platform,
                 created_at: row.created_at,
-            },
+            };
+            (row, state)
         });
-        Ok(closed.collect())
+        Ok(listed.collect())
     }
 
-    /// The closed issues of the video that says `said`: their number, and with `shown` the page that it asks for.
+    /// The closed issues of the video that says `said` and that have the words: their number, and with `shown` the page that it asks
+    /// for.
     pub async fn closed_issues(
         &self,
         project: &Project,
         said: &Said,
+        words: &[String],
         shown: Option<ClosedPage<'_>>,
     ) -> Result<Result<ClosedIssues, String>, Failure> {
-        let video = Some(said.video.id.as_str());
-        let count = self.closed_issue_count(&project.id, video).await?;
+        let projects = &[(&project.id, None)];
+        let of = Listed { projects, video: Some(&said.video.id), words };
+        let (_, count) = self.issue_counts(&of).await?;
         let Some(ClosedPage { cursor }) = shown else {
             return Ok(Ok(ClosedIssues { count, page: None }));
         };
@@ -456,55 +516,39 @@ impl Server {
             Ok(page) => page,
             Err(why) => return Ok(Err(why)),
         };
-        let rows = self.closed_rows(&project.id, video, &page).await?;
-        let closed = |Closed { row, answer, time }| {
-            let issue = row.placed(Some(said), None);
-            ClosedIssue { issue, answer, closed: time }
+        let rows = self.listed_rows(&of, IssueView::Closed, &page).await?;
+        let closed = |(row, state): (Row, IssueState)| match state {
+            IssueState::Open { .. } => None,
+            IssueState::Closed { answer, time } => {
+                Some(ClosedIssue { issue: row.placed(Some(said), None), answer, closed: time })
+            }
         };
-        let page = page.map(|_| rows.into_iter().map(closed).collect());
+        let page = page.map(|_| rows.into_iter().filter_map(closed).collect());
         Ok(Ok(ClosedIssues { count, page: Some(page) }))
     }
 
-    /// The page at `cursor` of the open or of the closed issues of a project, the newest first. `site` is the published
-    /// version. `Err` says why the cursor is wrong.
+    /// The issues of a project that have the words: the number of the open ones, that of the closed ones, and the page at
+    /// `cursor` of `view`. `site` is the published version. `Err` says why the cursor is wrong.
     pub async fn issues_of_project(
         &self,
         project: &Project,
         site: Option<&SiteFile>,
+        words: &[String],
         view: IssueView,
         cursor: Option<&str>,
-    ) -> Result<Result<Page<ListedIssue>, String>, Failure> {
+    ) -> Result<Result<(usize, usize, Page<ListedIssue>), String>, Failure> {
+        let of = Listed { projects: &[(&project.id, site)], video: None, words };
+        let (open, closed) = self.issue_counts(&of).await?;
         let total = match view {
-            IssueView::Open => self.open_issue_count(&project.id).await?,
-            IssueView::Closed => self.closed_issue_count(&project.id, None).await?,
+            IssueView::Open => open,
+            IssueView::Closed => closed,
         };
         let page = match page(cursor, ISSUES_OF_PAGE, total, |_| Vec::new()) {
             Ok(page) => page,
             Err(why) => return Ok(Err(why)),
         };
-        let (rows, states): (Vec<_>, Vec<_>) = match view {
-            IssueView::Open => {
-                let rows = issues!(
-                    "WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL
-                     ORDER BY created_at DESC, id LIMIT $2 OFFSET $3",
-                    project.id.key(),
-                    i64::try_from(page.size)?,
-                    i64::try_from(page.start)?,
-                );
-                let rows = rows.fetch_all(&self.store.database).await?;
-                let mut drafts = self.closing_drafts(&project.id, &rows).await?;
-                let open = rows.into_iter().map(|row| {
-                    let drafts = drafts.remove(&row.id).unwrap_or_default();
-                    (row, IssueState::Open { drafts })
-                });
-                open.unzip()
-            }
-            IssueView::Closed => {
-                let rows = self.closed_rows(&project.id, None, &page).await?.into_iter();
-                rows.map(|Closed { row, answer, time }| (row, IssueState::Closed { answer, time }))
-                    .unzip()
-            }
-        };
+        let (rows, states): (Vec<_>, Vec<_>) =
+            self.listed_rows(&of, view, &page).await?.into_iter().unzip();
         let said = self.said_of(&with_issues(site, &rows)).await?;
         let listed = rows.into_iter().zip(states).map(|(row, state)| {
             let video = site.and_then(|site| site.video(&row.video));
@@ -522,34 +566,7 @@ impl Server {
             ListedIssue { issue, title, at, state }
         });
         let listed = listed.collect();
-        Ok(Ok(page.map(|_| listed)))
-    }
-
-    /// The open drafts whose publish closes each of the issues `rows`, by the id of the issue: the one with the newest
-    /// push first.
-    async fn closing_drafts(
-        &self,
-        project: &ProjectId,
-        rows: &[Row],
-    ) -> Result<HashMap<String, Vec<ClosingDraft>>> {
-        let ids: Vec<_> = rows.iter().map(|row| row.id.clone()).collect();
-        let drafts = sqlx::query!(
-            "SELECT issue, drafts.branch, drafts.name FROM fixes
-             JOIN drafts ON drafts.project = fixes.project AND drafts.branch = fixes.branch
-             JOIN newest_revisions AS newest ON newest.project = drafts.project AND newest.branch = drafts.branch
-             WHERE fixes.project = $1 AND issue = ANY($2) AND drafts.closed_at IS NULL
-               AND NOT EXISTS (SELECT FROM versions
-                 WHERE versions.project = drafts.project AND versions.draft = drafts.branch)
-             ORDER BY pushed_at DESC, drafts.branch",
-            project.key(),
-            &ids,
-        );
-        let mut closing = HashMap::<_, Vec<_>>::new();
-        for draft in drafts.fetch_all(&self.store.database).await? {
-            let of_issue = closing.entry(draft.issue).or_default();
-            of_issue.push(ClosingDraft { branch: draft.branch, name: draft.name });
-        }
-        Ok(closing)
+        Ok(Ok((open, closed, page.map(|_| listed))))
     }
 
     /// How many open issues of each video have a paragraph that is not in `site`.

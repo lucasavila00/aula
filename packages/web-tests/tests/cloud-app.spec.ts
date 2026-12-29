@@ -1206,6 +1206,57 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
 });
 
+test("the search of the issues of a project keeps the choice, and reads the two options", async ({ page }) => {
+  const [ISSUES, SHOW] = ["/acme/projects/finance/issues", "/acme/actions/issues/show"];
+  const listOf = (view: IssuesProps["view"], q: string): IssuesProps => {
+    const of = ({ issues }: IssuesProps) => issues.items.filter(({ text }) => text.includes(q));
+    const [open, closed] = [of(projectIssues), of(projectIssuesClosed)];
+    const items = view === "open" ? open : closed;
+    const issues = { ...projectIssues.issues, items, total: items.length };
+    return { ...projectIssues, view, open: open.length, closed: closed.length, issues };
+  };
+  const asked: { readonly view: IssuesProps["view"]; readonly query: { readonly q?: string | null } }[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [ISSUES]: { component: "Issues", props: (query) => listOf("open", query.get("q") ?? "") },
+      [SHOW]: {
+        component: "Issues",
+        props: (_, body) => {
+          const ask = body as (typeof asked)[number];
+          asked.push(ask);
+          return listOf(ask.view, ask.query.q ?? "");
+        },
+        url: `${ISSUES}?q=name`,
+      },
+    },
+    () => true,
+  );
+  await page.goto(new URL(ISSUES, server.url).href);
+  const field = page.getByRole("searchbox", { name: "Search issues" });
+  const options = page.getByRole("tablist", { name: "Which issues" }).getByRole("tab");
+  await options.filter({ hasText: "Closed" }).click();
+  await field.fill("name");
+  await expect(options).toHaveText(["Open3", "Closed1"]);
+  await expect(options.filter({ hasText: "Closed" })).toHaveAttribute("aria-selected", "true");
+  const rows = page.getByRole("region", { name: "Issues", exact: true }).getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator("mark").first()).toHaveText("name");
+  await options.filter({ hasText: "Open" }).click();
+  await expect(rows).toHaveCount(3);
+  const at = { address: projectIssues.project.address, cursor: null };
+  expect(asked).toEqual([
+    { ...at, view: "closed", query: { q: null } },
+    { ...at, view: "closed", query: { q: "name" } },
+    { ...at, view: "open", query: { q: "name" } },
+  ]);
+  // The page with the text opens with the open ones.
+  await expect(page).toHaveURL(new URL(`${ISSUES}?q=name`, server.url).href);
+  await page.reload();
+  await expect(field).toHaveValue("name");
+  await expect(options).toHaveText(["Open3", "Closed1"]);
+});
+
 test("a person stops a run on its page, and Retry opens the new run", async ({ page }) => {
   const newPath = "/acme/projects/demo-videos/runs/458";
   const [stop, retry] = ["/acme/actions/run/stop", "/acme/actions/run/retry"];
@@ -1880,6 +1931,16 @@ test("no action on the page of a video loads the player again", async ({ page })
       "/acme/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
       "/acme/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
       "/acme/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
+      // The issue is open: no closed issue matches.
+      "/acme/actions/issues/of-video": {
+        component: "Video",
+        props: (query, body) => {
+          const page = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
+          const closed = { count: 0, page: Reflect.get(Object(body), "view") === "closed" ? page : null };
+          return { ...withIssue(query), closed };
+        },
+        url: `${VIDEO_PAGE}?q=slowly`,
+      },
     },
     () => true,
   );
@@ -1929,6 +1990,16 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(issues.getByRole("heading", { name: `Chapter 2 · ${WITH_ISSUE?.title ?? ""}` })).toBeVisible();
   // Only code mode shows the id of an issue.
   await expect(issues).not.toContainText("#");
+  await issues.getByRole("searchbox", { name: "Search issues" }).fill("slowly");
+  await expect(issues.locator("mark")).toHaveText(["slowly"]);
+  await expect(page).toHaveURL(/\?q=slowly$/);
+  const options = issues.getByRole("tab");
+  await expect(options).toHaveText(["Open1", "Closed0"]);
+  await options.last().click();
+  await expect(issues.getByRole("status")).toContainText("No closed issue matches “slowly”");
+  await options.first().click();
+  await expect(issues.locator("mark")).toHaveText(["slowly"]);
+  await same(1);
   await issues
     .getByRole("button", { name: /^Go to / })
     .first()

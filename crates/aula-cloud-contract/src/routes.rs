@@ -129,11 +129,11 @@ aula_inertia::routes! {
         action "/{org}/actions/downloads/show" => SHOW_DOWNLOADS(path: OrgPath, body: ShowDownloads);
 
         // The issues of the published videos, and the threads of the drafts.
-        page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath) -> IssuesProps;
+        page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath, query: SearchQuery) -> IssuesProps;
         action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
         action "/{org}/actions/issue/close" => CLOSE_ISSUE(path: OrgPath, body: CloseIssue);
         action "/{org}/actions/issues/show" => SHOW_ISSUES(path: OrgPath, body: ShowIssues);
-        action "/{org}/actions/issues/closed" => SHOW_CLOSED_ISSUES(path: OrgPath, body: ShowClosedIssues);
+        action "/{org}/actions/issues/of-video" => SHOW_VIDEO_ISSUES(path: OrgPath, body: ShowVideoIssues);
         action "/{org}/actions/thread/start" => START_THREAD(path: OrgPath, body: StartThread);
         action "/{org}/actions/thread/write" => WRITE_MESSAGE(path: OrgPath, body: WriteMessage);
 

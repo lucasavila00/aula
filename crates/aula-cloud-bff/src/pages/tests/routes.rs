@@ -102,7 +102,7 @@ impl Examples<'_> {
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
             Name::REVISION_VIDEO => {
                 let params = RevisionVideoPath { org, address, revision: 1, video, branch };
-                page!(REVISION_VIDEO, params, VideoQuery { at: None })
+                page!(REVISION_VIDEO, params, VideoQuery::default())
             }
             Name::DRAFT_VIDEO_CHANGES => {
                 page!(DRAFT_VIDEO_CHANGES, BranchVideoPath { org, address, video, branch })
@@ -113,12 +113,12 @@ impl Examples<'_> {
             Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
                 let params = VersionVideoPath { org, address, version: 1, video };
-                page!(VERSION_VIDEO, params, VideoQuery { at: None })
+                page!(VERSION_VIDEO, params, VideoQuery::default())
             }
             Name::VERSION_VIDEO_CHANGES => {
                 page!(VERSION_VIDEO_CHANGES, VersionVideoPath { org, address, version: 1, video })
             }
-            Name::ISSUES => page!(ISSUES, ProjectPath { org, address }),
+            Name::ISSUES => page!(ISSUES, ProjectPath { org, address }, SearchQuery { q: None }),
             Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { org, address }),
             Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { org, address }),
             Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { org, address }),
@@ -132,7 +132,7 @@ impl Examples<'_> {
             Name::ACTIVITY => page!(ACTIVITY, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
             Name::NARRATION_URLS => page!(NARRATION_URLS, of_org()),
-            Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery { at: None }),
+            Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery::default()),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
@@ -146,7 +146,7 @@ impl Examples<'_> {
             Name::CLOSE_ISSUE => action!(CLOSE_ISSUE),
             Name::START_THREAD => action!(START_THREAD),
             Name::WRITE_MESSAGE => action!(WRITE_MESSAGE),
-            Name::SHOW_CLOSED_ISSUES => action!(SHOW_CLOSED_ISSUES),
+            Name::SHOW_VIDEO_ISSUES => action!(SHOW_VIDEO_ISSUES),
             Name::SHOW_COMMITS => action!(SHOW_COMMITS),
             Name::SHOW_RUNS => action!(SHOW_RUNS),
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),

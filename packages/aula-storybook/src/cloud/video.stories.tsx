@@ -29,10 +29,11 @@ import {
   videoNoIssue,
   videoOfDraft,
   videoOfOldRevision,
+  withClosed,
 } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextParagraph, openWriting, VideoPage } from "../happy-path/video-page.tsx";
-import { done, PageStory, storyCapabilities } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { chooseInMenu } from "./more-menu.ts";
 import { paintPlayer } from "./paint-player.ts";
 
@@ -64,21 +65,12 @@ const withVideo = (of: typeof video, more?: Partial<Story> | null | undefined): 
   render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} />,
   ...more,
 });
-/** Presses the button that shows the closed issues. */
-const showClosed: NonNullable<Story["play"]> = async ({ canvasElement }) => {
-  await userEvent.click(within(canvasElement).getByRole("button", { name: /^Show \d+ closed$/ }));
-};
-const withClosed = (of: typeof video): Story =>
-  withVideo(of, {
-    render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} post={done} />,
-    play: showClosed,
-  });
-/** The closed issues, after the open ones: one that a person closed, and two that a draft fixed. */
-export const ClosedIssues = withClosed(video);
+/** The closed issues: one that a person closed, and two that a draft fixed. */
+export const ClosedIssues = withVideo(withClosed(video));
 /** The first page of 120 closed issues. */
-export const ManyClosedIssues = withClosed(videoManyClosed);
+export const ManyClosedIssues = withVideo(videoManyClosed);
 /** The closed issues on the published video, below the video of the draft. */
-export const ClosedIssuesOfDraft = withClosed(videoOfDraft);
+export const ClosedIssuesOfDraft = withVideo(withClosed(videoOfDraft));
 export const NoIssue = withVideo(videoNoIssue);
 /** Twenty issues. */
 export const ManyIssues = withVideo(videoManyIssues);

@@ -658,7 +658,7 @@ export const video = (frame: string): VideoProps => ({
   paragraphs: PARAGRAPHS,
   issues,
   draftIssues: [],
-  closed: closedOfVideo,
+  closed: { ...closedOfVideo, page: null },
   link: videoLink(VIDEO),
   threads: [],
   takes: "issue",
@@ -667,8 +667,12 @@ export const videoNoIssue = (frame: string): VideoProps => ({ ...video(frame), i
 export const videoManyIssues = (frame: string): VideoProps => ({ ...video(frame), issues: manyIssues });
 export const videoLostParagraph = (frame: string): VideoProps => ({ ...video(frame), issues: [lostIssue] });
 export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), issues: longEmail });
+/** The page `of` with the closed issues in place of the open ones. */
+export const withClosed =
+  (of: typeof video, closed = closedOfVideo) =>
+  (frame: string): VideoProps => ({ ...of(frame), closed });
 /** 120 closed issues: the first page of the list. */
-export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame), closed: manyClosed });
+export const videoManyClosed = withClosed(video, manyClosed);
 /** The page shows the newest revision. */
 const NEWEST: ShownRevision = { number: 3, newest: 3, state: "passed", ready: null };
 
@@ -782,6 +786,7 @@ export const projectLostIssues: ProjectProps = {
 export const projectIssues: IssuesProps = {
   ...projectTab,
   view: "open",
+  open: openIssues.total,
   closed: closedIssues.items.length,
   issues: openIssues,
 };
@@ -789,11 +794,13 @@ export const projectIssuesClosed: IssuesProps = { ...projectIssues, view: "close
 export const projectNoIssue: IssuesProps = {
   ...projectIssues,
   project: { ...projectTab.project, openIssues: 0 },
+  open: 0,
   closed: 0,
   issues: noIssues,
 };
 export const projectManyIssues: IssuesProps = {
   ...projectIssues,
   project: { ...projectTab.project, openIssues: manyOpenIssues.total },
+  open: manyOpenIssues.total,
   issues: manyOpenIssues,
 };

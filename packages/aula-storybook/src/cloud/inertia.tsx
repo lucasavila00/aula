@@ -35,19 +35,6 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
 });
 
 type Post = typeof storyCapabilities.inertia.post;
-/** An action that the server did: the page has what it gives already. */
-export const done: Post = async (_action, _params, _body, options) => {
-  options?.onSuccess?.({
-    component: "",
-    props: { errors: {} },
-    url: "/",
-    version: null,
-    rescuedProps: [],
-    flash: {},
-    rememberedState: {},
-  });
-};
-
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
  * the page data; the page gets `storyCapabilities`, with `http` and `post`. */
 export function PageStory<P extends object>({

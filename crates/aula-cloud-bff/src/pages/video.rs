@@ -39,6 +39,7 @@ use crate::answer::Failure;
 use crate::embed::code;
 use crate::issues::{ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::levels::Reader;
+use crate::search::words_of;
 use crate::server::Server;
 use crate::strangers::Opened;
 
@@ -234,7 +235,7 @@ impl VideoAt {
 /// The path of the page of the published video of `project` with the link id `link_id`.
 pub fn watch_href(project: &Project, link_id: &str) -> String {
     let path = WatchPath { org: project.org.to_string(), link_id: link_id.to_owned() };
-    WATCH.href(&path, &VideoQuery { at: None })
+    WATCH.href(&path, &VideoQuery::default())
 }
 
 impl Server {
@@ -265,14 +266,14 @@ impl Server {
 fn revision_href(project: &Project, branch: &str, revision: i64, video: &str) -> String {
     let (ProjectPath { org, address }, branch) = (path_of(project), branch.to_owned());
     let path = RevisionVideoPath { org, address, revision, video: video.to_owned(), branch };
-    REVISION_VIDEO.href(&path, &VideoQuery { at: None })
+    REVISION_VIDEO.href(&path, &VideoQuery::default())
 }
 
 /// The path of the page of the video `video` of the version `version`.
 fn version_href(project: &Project, version: i64, video: &str) -> String {
     let ProjectPath { org, address } = path_of(project);
     let path = VersionVideoPath { org, address, version, video: video.to_owned() };
-    VERSION_VIDEO.href(&path, &VideoQuery { at: None })
+    VERSION_VIDEO.href(&path, &VideoQuery::default())
 }
 
 /// The answer of a page whose link names no video.
@@ -311,7 +312,8 @@ async fn page_of_stranger(
     })
 }
 
-/// The page of a person, with the page `shown` of its closed issues.
+/// The page of a person, with the page `shown` of its closed issues. The server searches only the closed ones: the browser has
+/// all the open ones.
 pub async fn video_page(
     view: &View,
     asked: &VideoAt,
@@ -360,7 +362,8 @@ pub async fn video_page(
             (server.issues_of_video(&project.id, &said).await?, Vec::new())
         }
     };
-    let closed = server.closed_issues(project, &said, shown).await?;
+    let words = words_of(query.q.as_deref());
+    let closed = server.closed_issues(project, &said, &words, shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let shared = matches!(of, VideoOf::Published) && project.archived.is_none();
     Ok(VideoProps {

@@ -15,13 +15,24 @@ export function VideoPage({
   of,
   mode,
   post,
+  url,
 }: {
   readonly of: (frame: string) => VideoProps;
   readonly mode: Mode;
   readonly post?: typeof storyCapabilities.inertia.post | null | undefined;
+  /** The URL of the page: it has the text of the search of the issues. */
+  readonly url?: string | null | undefined;
 }) {
   const props = of(storyUrl("Player happy path", "Playing", mode));
-  return <PageStory component={Video} name="Video" props={{ ...props, capabilities: storyCapabilities }} post={post} />;
+  return (
+    <PageStory
+      component={Video}
+      name="Video"
+      props={{ ...props, capabilities: storyCapabilities }}
+      url={url}
+      post={post}
+    />
+  );
 }
 
 /** The second of the story Playing. */

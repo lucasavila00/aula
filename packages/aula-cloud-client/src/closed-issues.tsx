@@ -1,94 +1,55 @@
-// The closed issues of a video. One button shows them after the open ones, and each has what closed it. The list only
-// shows: nobody writes on a closed issue.
+// The closed issues of a video: each has what closed it. The list only shows: nobody writes on a closed issue.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Link, Text } from "@cloudflare/kumo";
-import { InertiaLink, useAction } from "aula-inertia/react";
-import { type ReactNode, useState } from "react";
+import { LayerCard, Link } from "@cloudflare/kumo";
+import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { ClosedIssue, ClosedIssues, IssueAnswer } from "./generated/contract.ts";
+import type { ClosedIssue, ClosedIssues, IssueAnswer, IssueView } from "./generated/contract.ts";
 import { DraftLink } from "./draft-link.tsx";
-import { BELOW, MessageText } from "./message.tsx";
+import { EmptyList, type ListChoice } from "./list-head.tsx";
+import { Marked } from "./marked.tsx";
+import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { day, oldParagraph, shortTime } from "./page-texts.ts";
+import { type ListSearch, SEARCH_VISIT, useServerSearch } from "./use-list-search.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
-/** The button that shows and hides the closed items of a list. None when there is no closed item. */
-function ClosedButton({
-  count,
-  shown,
-  pending,
-  onClick,
-}: {
-  readonly count: number;
-  readonly shown: boolean;
-  /** The server gives the closed items now. */
-  readonly pending?: boolean | null | undefined;
-  readonly onClick: () => void;
-}) {
-  if (count === 0) return null;
-  return (
-    <Button variant="ghost" loading={pending ?? false} onClick={onClick}>
-      {shown ? "Hide closed" : `Show ${String(count)} closed`}
-    </Button>
-  );
-}
-
-/** The state of the closed issues of a video, their button and the controls of their pages. */
-export function useClosedList(
+/** The issues below a video: the choice between the open and the closed ones, the search, the closed ones, and the controls of
+ * their pages. The page has all the open ones, so its parent searches them. The server searches the closed ones. */
+export function useVideoIssues(
   capabilities: Capabilities<CloudInertiaCapability>,
   org: string,
   /** The link of the page of the video. */
   link: string,
   closed: ClosedIssues,
 ) {
-  const [shown, setShown] = useState(false);
-  const show = useAction(capabilities, "/{org}/actions/issues/closed", { org });
-  const page = shown ? closed.page : null;
-  const read = (cursor: string | null | undefined): void =>
-    void show.submit(
-      { link, cursor },
-      { only: ["closed"], preserveScroll: true, preserveState: true, onSuccess: () => setShown(true) },
+  const { page } = closed;
+  const show = (view: IssueView, q: string | null | undefined, cursor?: string | null | undefined): void =>
+    void capabilities.inertia.post(
+      "/{org}/actions/issues/of-video",
+      { org },
+      { link, view, query: { q: q === "" ? null : q }, cursor },
+      { only: ["closed"], ...SEARCH_VISIT },
     );
+  const view = page == null ? "open" : "closed";
+  const search = useServerSearch("Search issues", (q) => show(view, q));
   return {
-    items: page?.items ?? [],
-    hide: (): void => setShown(false),
-    button: (
-      <ClosedButton
-        count={closed.count}
-        shown={shown}
-        pending={show.pending}
-        onClick={() => {
-          if (shown) setShown(false);
-          else read(null);
-        }}
-      />
-    ),
-    controls: page == null ? null : <PageControls page={page} onCursor={read} />,
+    search,
+    /** Null: the list shows the open issues. */
+    closed: page?.items,
+    /** `open`: the number of the open issues that the search keeps. */
+    choiceWith: (open: number): ListChoice<IssueView> => ({
+      name: "Which issues",
+      value: view,
+      options: [
+        { id: "open", word: "Open", count: open },
+        { id: "closed", word: "Closed", count: closed.count },
+      ],
+      onChange: (next) => show(next, search.text),
+    }),
+    controls:
+      page == null ? null : <PageControls page={page} onCursor={(cursor) => show(view, search.shown, cursor)} />,
   };
-}
-
-/** The first line of the issues of a video or of a draft: the heading with the number of the open items, then the button of
- * the closed ones. */
-export function IssuesHead({
-  count,
-  closed,
-  children,
-}: {
-  readonly count: number;
-  readonly closed: ReactNode;
-  /** At the end of the line. */
-  readonly children?: ReactNode | null | undefined;
-}) {
-  return (
-    <div className="flex min-h-9 flex-wrap items-center gap-3">
-      <Text variant="heading" as="h2">
-        Issues ({String(count)})
-      </Text>
-      <span className="-ml-2 empty:hidden">{closed}</span>
-      <span className="ml-auto flex items-center gap-3">{children}</span>
-    </div>
-  );
 }
 
 /** What closed an issue: a person with an answer, or the version of a draft. */
@@ -99,6 +60,7 @@ export function Answer({
   answer,
   time,
   ofProject,
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
@@ -108,11 +70,18 @@ export function Answer({
   readonly time: string;
   /** In the list of a project: the text names the draft too. */
   readonly ofProject: boolean;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   return (
     <div className={`mt-1 text-[14px] ${BELOW}`}>
       {answer.kind === "person" ? (
-        <MessageText text={answer.text} said={{ person: answer.person, platform: "web", time }} did="closed it" />
+        <MessageText
+          text={answer.text}
+          said={{ person: answer.person, platform: "web", time }}
+          did="closed it"
+          words={words}
+        />
       ) : (
         <p className="m-0 text-kumo-default">
           {ofProject ? (
@@ -124,6 +93,7 @@ export function Answer({
                 address={address}
                 branch={answer.branch}
                 name={answer.name}
+                words={words}
               />{" "}
               fixed it in{" "}
             </>
@@ -142,7 +112,7 @@ export function Answer({
               />
             }
           >
-            version {String(answer.version)}
+            <Marked text={`version ${String(answer.version)}`} words={words} />
           </Link>{" "}
           <span className="text-[13px] text-kumo-subtle">
             ·{" "}
@@ -157,13 +127,14 @@ export function Answer({
 }
 
 /** A closed issue on a published video: its paragraph, then its answer. */
-export function ClosedRow({
+function ClosedRow({
   capabilities,
   codeMode,
   org,
   address,
   issue,
   video,
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
@@ -172,6 +143,8 @@ export function ClosedRow({
   readonly issue: ClosedIssue;
   /** The video above the list. */
   readonly video: BelowVideo;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   const { answer, closed, place } = issue;
   return (
@@ -179,10 +152,13 @@ export function ClosedRow({
       text={issue.text}
       said={issue}
       id={codeMode ? issue.id : null}
-      mark={<Badge variant="secondary">Closed</Badge>}
+      words={words}
       below={
         <div className="flex flex-col gap-1">
-          {place == null ? <p className="m-0">{oldParagraph(issue)}</p> : <GoTo place={place} video={video} />}
+          <p className="m-0">
+            <Marked text={place == null ? oldParagraph(issue) : `“${issue.paragraph}”`} words={words} />
+          </p>
+          <GoTo place={place} video={video} />
           <Answer
             capabilities={capabilities}
             org={org}
@@ -190,9 +166,29 @@ export function ClosedRow({
             answer={answer}
             time={closed}
             ofProject={false}
+            words={words}
           />
         </div>
       }
     />
+  );
+}
+
+/** The page of the closed issues of a video. */
+export function ClosedList({
+  list: { search, closed },
+  ...row
+}: Omit<Parameters<typeof ClosedRow>[0], "issue" | "words"> & {
+  readonly list: { readonly search: ListSearch; readonly closed: readonly ClosedIssue[] };
+}) {
+  if (closed.length === 0) return <EmptyList search={search} what="closed issue" title="No closed issue" />;
+  return (
+    <LayerCard render={<ul />}>
+      {closed.map((issue) => (
+        <li key={issue.id} className={`px-4 py-3 ${ITEM}`}>
+          <ClosedRow {...row} issue={issue} words={search.words} />
+        </li>
+      ))}
+    </LayerCard>
   );
 }

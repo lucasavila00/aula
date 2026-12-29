@@ -2763,13 +2763,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await close.click();
     await expect(dialog).toHaveCount(0);
     await expect(issues).toContainText("No open issue");
-    // The button shows the closed issue with its answer.
-    await issues.getByRole("button", { name: "Show 1 closed", exact: true }).click();
+    // The choice Closed shows the closed issue with its answer. The search finds it there.
+    await issues.getByRole("tab", { name: /^Closed\s*1$/ }).click();
+    await issues.getByRole("searchbox", { name: "Search issues" }).fill("next CHAPTER");
+    await expect(issues.locator("mark")).toHaveText(["next", "chapter"]);
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).toContainText("The next chapter says it.");
     await expect(issues.getByRole("button", { name: /^Go to / })).toHaveCount(1);
     await expect(issues.getByRole("button", { name: MORE_ABOUT_ISSUE })).toHaveCount(0);
-    await issues.getByRole("button", { name: "Hide closed", exact: true }).click();
+    await issues.getByRole("button", { name: "Clear the search" }).click();
+    await issues.getByRole("tab", { name: /^Open/ }).click();
     await expect(issues).not.toContainText("Say what equity is.");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);

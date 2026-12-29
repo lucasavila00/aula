@@ -867,7 +867,6 @@ export function Issues({
         org={project.org}
         address={project.address}
         archived={bar.archived}
-        open={project.openIssues}
         {...list}
       />
     </ProjectShell>
