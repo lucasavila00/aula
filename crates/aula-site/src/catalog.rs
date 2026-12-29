@@ -11,7 +11,7 @@ use crate::voices::{LANGUAGES, VOICES};
 use aula_cdn::HOSTED_ORIGIN;
 pub use aula_cdn::Pin;
 pub use aula_contract::NarrationLanguage;
-use aula_contract::{Gender, PinnedFile, PlayerVoice, ServerVoice, ServerVoices};
+use aula_contract::{Dollars, Gender, PinnedFile, PlayerVoice, ServerVoice, ServerVoices};
 
 /// The most words of one sentence, for each voice (ADR 22). The model of a speech server can have a limit, for example 200
 /// tokens, with 9 tokens for the longest word. A voice of aula has none.
@@ -108,9 +108,11 @@ pub fn server_voices(json: &[u8]) -> Result<Vec<ServerVoice>, String> {
 
 /// The voices that an install of `language` makes: that of aula, and those of `server`, the voices of its speech server.
 pub fn cloud_voices(language: NarrationLanguage, server: Vec<ServerVoice>) -> Vec<ServerVoice> {
-    let own = voices()
-        .iter()
-        .map(|voice| ServerVoice { voice: voice.for_player(), version: voice.version.to_owned() });
+    let own = voices().iter().map(|voice| ServerVoice {
+        voice: voice.for_player(),
+        version: voice.version.to_owned(),
+        dollars_per_minute: Dollars::ZERO,
+    });
     own.chain(server).filter(|one| speaks(&one.voice.locale, language)).collect()
 }
 
@@ -335,7 +337,7 @@ mod tests {
     fn answer(ids: &[(&str, &str)]) -> Vec<u8> {
         let voices = ids.iter().map(|(id, locale)| {
             serde_json::json!({ "id": id, "name": "A name", "gender": "female", "locale": locale,
-                "description": "A line.", "version": "2", "more": 1 })
+                "description": "A line.", "version": "2", "dollarsPerMinute": 0.072, "more": 1 })
         });
         serde_json::to_vec(&serde_json::json!({ "voices": voices.collect::<Vec<_>>() })).unwrap()
     }

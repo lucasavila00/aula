@@ -14,9 +14,13 @@ export const serverVoices = (): string =>
         locale: "en-US",
         description: "A clear voice.",
         version: "1",
+        dollarsPerMinute: 0.072,
       },
     ],
   });
+
+/** The headers of its answer with a sound: what the sentence cost. */
+export const SPEECH_COST = { "Speech-Cost-Dollars": "0.0041" };
 
 /** A WAV file of 16-bit mono PCM at 24 kHz: a tone of 60 ms for each character of `text`. */
 export const speechWav = (text: string): Uint8Array<ArrayBuffer> => tonesWav(text, 24_000, [220]);

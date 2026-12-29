@@ -17,6 +17,11 @@ impl Said {
     fn text(&self) -> &str {
         str::from_utf8(&self.body).unwrap()
     }
+
+    /// The cost in its header.
+    fn cost(&self) -> Option<&str> {
+        self.headers.get(SPEECH_COST).map(|cost| cost.to_str().unwrap())
+    }
 }
 
 impl Install {
@@ -82,6 +87,11 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
         assert_eq!(said.headers["content-type"], "audio/wav");
     }
     assert!(two[0].body.starts_with(b"RIFF") && two[0].body == two[1].body);
+    // One of the two asks the real server, and the other one gets the sound that is kept.
+    let mut costs = [two[0].cost(), two[1].cost()];
+    costs.sort_unstable();
+    assert_eq!(costs, [Some("0"), Some(support::COST)]);
+    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.cost(), Some("0"));
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
     assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);
     let named = format!(r#"{{"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
@@ -373,7 +383,7 @@ async fn a_narration_url_gives_each_error() {
     install.sign_in().await;
     let url = install.narration_url().await;
     // Each status of the speech server goes back, and nothing is paid. The server does not ask again.
-    for (status, after) in [(422, None), (429, Some("7")), (500, None)] {
+    for (status, after) in [(402, None), (422, None), (429, Some("7")), (500, None)] {
         let status = StatusCode::from_u16(status).unwrap();
         install.fakes.shared.unspoken.send_replace(Some((SENTENCE, Some(status))));
         let said = install.asks(&url, VOICE, SENTENCE).await;
@@ -382,9 +392,16 @@ async fn a_narration_url_gives_each_error() {
             (status, "closed for today (the speech server \"acme\")")
         );
         let given = said.headers.get("retry-after").map(|after| after.to_str().unwrap());
-        assert_eq!(given, after);
+        assert_eq!((given, said.cost()), (after, Some(support::COST)));
         assert_eq!(install.paid().len(), 1);
     }
+    install.fakes.shared.unspoken.send_replace(None);
+    install.fakes.shared.hides_cost.store(true, Ordering::Relaxed);
+    let said = install.asks(&url, VOICE, SENTENCE).await;
+    let no_cost =
+        "the speech server \"acme\" gave a sound, but the answer has no header Speech-Cost-Dollars";
+    assert_eq!((said.status, said.text(), said.cost()), (StatusCode::BAD_GATEWAY, no_cost, None));
+    assert_eq!(install.paid().len(), 1);
     let said = install.asks(&url, "acme/none", SENTENCE).await;
     let none = "the speech server of aula-cloud does not have the voice acme/none";
     assert_eq!((said.status, said.text()), (StatusCode::NOT_FOUND, none));
@@ -469,11 +486,12 @@ async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
     assert_eq!(install.paid(), sentences.map(support::asked));
     let numbers = [(3, sentences.concat().len())];
     assert_eq!(install.of_urls().await, numbers);
+    assert!(said.ends_with("\n3 new sentences, $0.01\n"), "{said}");
 
     // Another computer has no speech, and the install has all of it.
     let second = computer();
     let (passed, said) = second.runs(&["build", &place("again"), "--prebuilt"], &url).await;
-    assert!(passed, "{said}");
+    assert!(passed && said.ends_with("\n3 new sentences, $0.00\n"), "{said}");
     assert_eq!((install.paid().len(), install.of_urls().await), (0, numbers.to_vec()));
 
     install.sql("UPDATE narration_urls SET expires_at = '2026-01-03T10:00:00Z'").await;

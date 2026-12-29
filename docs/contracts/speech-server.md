@@ -29,7 +29,8 @@ The two paths are after the URL: with `http://speech:8080/v1`, aula asks `http:/
       "gender": "female",
       "locale": "en-US",
       "description": "A warm voice for a lesson.",
-      "version": "1"
+      "version": "1",
+      "dollarsPerMinute": 0.072
     }
   ]
 }
@@ -43,6 +44,7 @@ The two paths are after the URL: with `http://speech:8080/v1`, aula asks `http:/
 | `locale` | The language and the country, for example `en-US`. The voice speaks the projects in this language. |
 | `description` | One line. An agent reads it to select a voice. |
 | `version` | A text. When it is another text, aula makes all the speech of this voice again. |
+| `dollarsPerMinute` | The estimated price of one minute of sound, in [US dollars](#the-cost). A free voice has `0`. |
 
 - An `id` always names the same speaker. When the model or its settings change, the `id` stays and `version` changes.
 - aula reads the list again for each command that speaks one of its voices, and each call of the MCP tool `voices`. No list of these voices is in the code of aula.
@@ -60,10 +62,11 @@ curl http://localhost:8080/speech -o speech.wav \
 
 | Answer | Meaning | What aula does |
 | --- | --- | --- |
-| `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with [the sample rate](#the-sample-rate) in the header | Keeps it |
+| `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with [the sample rate](#the-sample-rate) in its header. The answer has the header [`Speech-Cost-Dollars`](#the-cost). | Keeps it |
 | `429` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again. The waits for one sentence are 2 minutes at most together |
 | `202` | The sentence waits for its turn in the server. `Retry-After` can give the seconds to wait. | Asks again, with no limit: a full server is no error |
 | `422` and a text | The provider refuses this sentence | Stops the build, and shows the sentence and the text to the author |
+| `402` and a text | The person is over a limit of speech | Stops the command, and shows the text. It does not ask again |
 | `410` and a text; for `GET /voices`, also `404` | The URL has expired, or the server does not know it | Stops the command, shows the text, and says to ask for a new URL |
 | Each other status, and a text | An error of the server | Stops the command, and shows the text. It is for the person who runs the server. |
 
@@ -72,6 +75,20 @@ curl http://localhost:8080/speech -o speech.wav \
 - aula waits for 5 minutes for an answer.
 - aula asks for some sentences at the same time: `limits.speechRequestsAtOnce` of [the settings of aula-cloud](../cloud/install.md#the-settings), or of [the computer](../../packages/aula-method/reference/cli.md#a-voice-that-is-not-of-aula).
 - aula finds the times of the words, changes the sample rate and removes the silence at the start and the end. The server does none of this.
+
+### The cost
+
+The server says what it costs, in US dollars. Only the server can calculate it: a provider can count characters, tokens or seconds.
+
+| Where | What it is | Example |
+| --- | --- | --- |
+| `dollarsPerMinute` of a voice | An estimate, before the speech | `0.072` |
+| The header `Speech-Cost-Dollars` of `POST /speech` | What this sentence cost | `0.0041` |
+
+- **The two are required.** A free server gives `0`. A list with no `dollarsPerMinute`, or a sound with no `Speech-Cost-Dollars`, is an error.
+- The value is a plain decimal number from 0 to 1,000,000, with no `$` and no exponent. aula rounds it to a millionth of a dollar.
+- An answer that is not `200` can have the header too, when the provider took money for it.
+- `aula export` and `aula build --prebuilt` print the cost of their new sentences.
 
 ### The sample rate
 
@@ -105,8 +122,9 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 - For a new sentence of a voice from a last list, aula-cloud first asks the server for its list again. When there is no correct list, or when the `version` is another one, the answer is `502`: the sound must not get the name of the old version.
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.
 - The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
+- A new sentence has the cost that its server gives. A sentence that aula-cloud has already costs `0`.
 - A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer.
-- Each other answer of the server to `POST /speech` goes back with its status, its text and its `Retry-After`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice.
+- Each other answer of the server to `POST /speech` goes back with its status, its text, its `Retry-After` and its `Speech-Cost-Dollars`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice.
 - A new sentence adds to the numbers of the build or of the narration URL.
 
 A narration URL that does not work gives one of these answers. The text is for an agent:

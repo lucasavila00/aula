@@ -18,10 +18,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal, answered};
+use aula_cloud_s2s_contract::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
-use aula_contract::{ServerVoice, ServerVoices, SpeechRequest};
+use aula_contract::{Dollars, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest};
 use aula_diagnostic::causes;
 use aula_site::catalog::server_voices;
 use axum::body::Body;
@@ -73,11 +73,13 @@ struct Known {
 struct Said {
     status: StatusCode,
     retry_after: Option<String>,
+    /// The cost in its header, or what is wrong with the header.
+    cost: Result<Dollars, String>,
     body: Vec<u8>,
 }
 
 /// An answer to a request of the contract.
-type Answer = Result<Vec<u8>, SpeechRefusal>;
+type Answer = Result<SpeechAnswer, SpeechRefusal>;
 
 /// What `GitBuild` keeps for the speech.
 pub struct Speech {
@@ -161,7 +163,7 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 const fn refusal(status: StatusCode, why: String) -> SpeechRefusal {
-    SpeechRefusal { status: status.as_u16(), retry_after: None, why }
+    SpeechRefusal { status: status.as_u16(), retry_after: None, why, cost: None }
 }
 
 impl Speech {
@@ -232,7 +234,7 @@ impl Speech {
         let list = serde_json::to_vec(&ServerVoices { voices });
         let list = list.map_err(|error| wrong(error.to_string()))?;
         *locked(&self.voices) = Some(known);
-        Ok(list)
+        Ok(SpeechAnswer { body: list, cost: None })
     }
 
     /// The voices of `server` in the last list, or `None` when there is no last list.
@@ -334,8 +336,10 @@ impl RealServer {
         let status = answer.status();
         let retry_after = answer.headers().get("retry-after");
         let retry_after = retry_after.and_then(|after| Some(after.to_str().ok()?.to_owned()));
+        let cost =
+            Dollars::of_header(answer.headers().get(SPEECH_COST).map(|cost| cost.as_bytes()));
         let body = answer.bytes().await.map_err(lost)?.into();
-        Ok(Said { status, retry_after, body })
+        Ok(Said { status, retry_after, cost, body })
     }
 }
 
@@ -361,7 +365,8 @@ async fn sentence(
         _ = stopping.wait_for(|stops| *stops) => None,
     };
     match found {
-        Some(Ok(Found::Kept(sound))) => Ok(Ok(sound)),
+        // The install paid for it before.
+        Some(Ok(Found::Kept(body))) => Ok(Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) })),
         Some(Ok(Found::New(new))) => {
             tokio::spawn(make(server.clone(), version, asker, request, new)).await?
         }
@@ -370,6 +375,7 @@ async fn sentence(
             status: StatusCode::ACCEPTED.as_u16(),
             retry_after: Some("1".to_owned()),
             why: "the sentence waits for its turn at the speech server: ask again".to_owned(),
+            cost: None,
         })),
     }
 }
@@ -390,24 +396,32 @@ async fn make(
     let body = serde_json::to_vec(&request)?;
     let asked = speech.http.post(real.url("speech")).body(body);
     let name = &real.name;
-    let sound = match real.ask(asked.header("content-type", "application/json")).await {
-        Ok(Said { status: StatusCode::OK, body, .. }) => body,
-        Ok(Said { status, retry_after, body }) => {
+    let (sound, cost) = match real.ask(asked.header("content-type", "application/json")).await {
+        Ok(Said { status: StatusCode::OK, cost, body, .. }) => match cost {
+            Ok(cost) => (body, cost),
+            Err(why) => {
+                let why = format!("the speech server \"{name}\" gave a sound, but {why}");
+                return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why)));
+            }
+        },
+        Ok(Said { status, retry_after, cost, body }) => {
             let why = String::from_utf8_lossy(&body);
             let why =
                 format!("{} (the speech server \"{name}\")", why.trim()).trim_start().to_owned();
-            return Ok(Err(SpeechRefusal { status: status.as_u16(), retry_after, why }));
+            let status = status.as_u16();
+            return Ok(Err(SpeechRefusal { status, retry_after, why, cost: cost.ok() }));
         }
         Err(why) => return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why))),
     };
     if !(sound.starts_with(b"RIFF") && sound.get(8..12) == Some(b"WAVE")) {
         let why = format!("the speech server \"{name}\" gave a file that is not a WAV file");
-        return Ok(Err(refusal(StatusCode::BAD_GATEWAY, why)));
+        let refused = refusal(StatusCode::BAD_GATEWAY, why);
+        return Ok(Err(SpeechRefusal { cost: Some(cost), ..refused }));
     }
     let file = new.file.clone();
     let sound = tokio::task::spawn_blocking(move || keep(&file, &sound).map(|()| sound)).await??;
     count(&server, &asker, &request.text).await?;
-    Ok(Ok(sound))
+    Ok(Ok(SpeechAnswer { body: sound, cost: Some(cost) }))
 }
 
 /// Writes `sound` at `file`. A file with that name is complete.

@@ -5,9 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_diagnostic::causes;
-use reqwest::header::{
-    ACCEPT_ENCODING, HeaderMap, HeaderName, HeaderValue, RETRY_AFTER, USER_AGENT,
-};
+use reqwest::header::{ACCEPT_ENCODING, HeaderMap, HeaderName, HeaderValue, USER_AGENT};
 use reqwest::redirect::{Attempt, Policy};
 use reqwest::{Method, NoProxy, Proxy, Url};
 use rustls::crypto::aws_lc_rs;
@@ -32,8 +30,7 @@ pub struct Request {
 
 pub struct Response {
     pub status: u16,
-    /// The seconds of `Retry-After`.
-    pub retry_after: Option<u64>,
+    pub headers: HeaderMap,
     pub body: Vec<u8>,
 }
 
@@ -110,10 +107,9 @@ impl Client {
         }
         let response = request.send().await.map_err(|error| failure(&error))?;
         let status = response.status().as_u16();
-        let retry_after = response.headers().get(RETRY_AFTER);
-        let retry_after = retry_after.and_then(|value| value.to_str().ok()?.trim().parse().ok());
+        let headers = response.headers().clone();
         let body = response.bytes().await.map_err(|error| failure(&error))?.into();
-        Ok(Response { status, retry_after, body })
+        Ok(Response { status, headers, body })
     }
 }
 

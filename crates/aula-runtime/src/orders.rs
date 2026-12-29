@@ -25,7 +25,7 @@ use crate::{
 /// The number of start orders. Each is a whole build, and most of its time is the start of the isolates with the engine.
 const ORDERS: u64 = 5;
 
-const VOICES: &str = r#"{"voices":[{"id":"acme/maeve","name":"Maeve","gender":"female","locale":"en-US","description":"A clear voice.","version":"1"}]}"#;
+const VOICES: &str = r#"{"voices":[{"id":"acme/maeve","name":"Maeve","gender":"female","locale":"en-US","description":"A clear voice.","version":"1","dollarsPerMinute":0}]}"#;
 
 /// Starts a speech server with the voice `acme/maeve`, which says each sentence as a tone: its URL.
 fn speech_server() -> String {
@@ -54,7 +54,7 @@ fn speech_server() -> String {
                 };
                 let length = body.len();
                 let head = format!(
-                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n"
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nSpeech-Cost-Dollars: 0\r\nContent-Length: {length}\r\n\r\n"
                 );
                 let _ = (&client).write_all(&[head.as_bytes(), &body].concat());
             });
