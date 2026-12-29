@@ -215,7 +215,8 @@ test("a server that does not say what it costs is an error", { tags: ["program"]
 test("aula asks again for the list of the voices after a 429", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await speaking(SERVER_VOICE);
   made.server.lists = [[429, { "Retry-After": "1" }, "the server starts"]];
-  const { code, asked } = await made.export(made.url);
+  // A build and not an export: an export draws and encodes each frame of the video.
+  const { code, asked } = await made.build(made.url);
   expect(code).toBe(0);
   expect(asked.filter((one) => one === LIST)).toHaveLength(2);
 });
