@@ -1,5 +1,19 @@
 # @beff/aula-method
 
+## 0.57.0
+
+### Patch Changes
+
+- a53cc76: `limit-scene` is an error for each scene over 1 MB after gzip: also for a thumbnail, at its `AulaThumbnail` call, and for `aula draw`. `shuffle` gives the same order in each thumbnail, so two videos with the same thumbnail share one file. `renderScene` takes the fonts and the ink of `project`, and throws an error for a scene over the limit. `walkChapter` and the option `drawOnly` of `renderChapter` are gone.
+- 61c75f8: The background process keeps the type checker of the 10 projects used last. Before, it kept one for each project that had a command in the last 10 minutes, and 12 small projects used about 500 MB.
+- dd92437: Five changes of the page of a video in aula-cloud and of the player.
+
+  - **The Article and the Markdown have one scroll.** Before, the page scrolled and the text in it scrolled too. Now the text has all the window below the top bar, and only the text scrolls. The issues and the comments show in the views **Video** and **Slides**.
+  - **The button Download of a video opens the dialog Download video**, the same one as in the menu of the video. Before, it opened the tab **Downloads**. The tab no longer has a filter for one video (`?video=`).
+  - **Download video says where an agent can make the file**: on its computer, up to 4K, or on aula-cloud, up to 1080p. The prompt has the rule to choose. **Share** of `METHOD.md` and the MCP tool `export` have the same rule.
+  - **Info of the player always shows the version of aula, the version of aula-voice and the commit**, with each voice and in each place. Before, it showed "Made with aula." and the voice. The bug report has the same three facts.
+  - **On a phone, the name of a draft is in the line below the top bar**, in full. Before, the bar had space for only one letter of it.
+
 ## 0.56.2
 
 ## 0.56.1
