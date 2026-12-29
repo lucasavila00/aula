@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE revisions SET pushed_by = $4 WHERE project = $1 AND branch = $2 AND number = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58269c09960e33f95496d93e4fc28154731cf653217533a9542e4e36ad8515de"
+}

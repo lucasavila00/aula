@@ -1671,6 +1671,12 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
     assert!(!rounds.is_finished());
     rounds.abort();
+
+    // Nobody had the email of the head at the repair, and now Ana has it.
+    install.sql("DELETE FROM tasks; UPDATE revisions SET pushed_by = NULL").await;
+    git_build.follow_git(None).await.unwrap();
+    assert_eq!(row(&install).await, Some(("ana".to_owned(), commit.clone(), 2, 1)));
+    assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
 }
 
 /// The clock of the run is one year later than that of the files.
