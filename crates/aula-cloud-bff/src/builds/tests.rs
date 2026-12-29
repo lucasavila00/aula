@@ -1652,7 +1652,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories().join(bare)).unwrap();
     install
-        .sql("DELETE FROM versions; DELETE FROM tasks; DELETE FROM revisions; DELETE FROM drafts; DELETE FROM activity")
+        .sql("DELETE FROM speech_calls; DELETE FROM versions; DELETE FROM tasks; DELETE FROM revisions; DELETE FROM drafts; DELETE FROM activity")
         .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
@@ -1712,7 +1712,9 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     rounds.abort();
 
     // Nobody had the email of the head at the repair, and now Ana has it.
-    install.sql("DELETE FROM tasks; UPDATE revisions SET pushed_by = NULL").await;
+    install
+        .sql("DELETE FROM speech_calls; DELETE FROM tasks; UPDATE revisions SET pushed_by = NULL")
+        .await;
     git_build.follow_git(None).await.unwrap();
     assert_eq!(row(&install).await, Some(("ana".to_owned(), commit.clone(), 2, 1)));
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
