@@ -153,46 +153,77 @@ pub fn duration_text(seconds: i64) -> String {
     }
 }
 
+/// The actions that a list shows: those that `member` can see and that have the words of the search.
+struct Listed<'a> {
+    member: &'a Member,
+    /// `None`: those of all the people.
+    person: Option<&'a str>,
+    words: &'a [String],
+}
+
+/// A query of the actions of a list, each with the action before it: how it gets its rows, which ids it reads, and its end.
+/// The words are in the texts of an action that a row shows.
+macro_rules! actions {
+    ($query:ident, $ids:literal, $end:literal, $of:expr $(, $value:expr)* $(,)?) => {{
+        let Listed { member, person, words } = $of;
+        sqlx::$query!(
+            r#"WITH actions AS (
+                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
+                 FROM activity WHERE org = $1 AND ($2 OR project IS NOT NULL)
+                   AND ($3 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')
+                     OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))
+                   AND ($4::TEXT IS NULL OR person = $4)
+                   AND has_words($5, (SELECT email FROM people WHERE people.id = person),
+                     action ->> 'name', action ->> 'projectName', action ->> 'draftName', action ->> 'videoTitle',
+                     action ->> 'was', action ->> 'became', action ->> 'closedText', 'run ' || (action ->> 'run'),
+                     CASE WHEN $3 THEN action ->> 'title'
+                       ELSE substr(action ->> 'title', strpos(action ->> 'title', '(') + 1) END)
+                   AND "#
+                + $ids
+                + "), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)"
+                + $end,
+            member.org.id.key(),
+            // Only an admin sees an action of no project.
+            member.allow(Right::NarrationUrls).is_ok(),
+            member.person.code_mode,
+            *person,
+            *words,
+            $($value),*
+        )
+    }};
+}
+
 impl Server {
     /// The page at `cursor` of the actions in the organization of `member` that the person can see, newest first, or why there is none. The same
     /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day. A row has
     /// a link only to a project that the person can read. With code mode off, there is no action on a run or a build.
     /// `Mine` leaves out the actions of the other people before it makes the rows, so an action of another person
-    /// does not divide a row.
+    /// does not divide a row. The search does the same with the actions that do not have `words`.
     pub async fn activity(
         &self,
         view: ActivityView,
+        words: &[String],
         cursor: Option<&str>,
         member: &Member,
     ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
-        // Only an admin sees an action of no project.
-        let all = member.allow(Right::NarrationUrls).is_ok();
         let code_mode = member.person.code_mode;
         let person = match view {
             ActivityView::Mine => Some(member.person.id.key()),
             ActivityView::All => None,
         };
+        let listed = Listed { member, person, words };
         let after = match asked::<i64>(cursor) {
             Ok(Asked::First) => None,
             Ok(Asked::After(row)) => Some(row),
             // The row that is right before that page. `None`: it is the first page.
             Ok(Asked::Before(row)) => {
-                sqlx::query_scalar!(
-                    r#"WITH actions AS (
-                         SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                         FROM activity WHERE org = $4 AND id >= $1 AND ($3 OR project IS NOT NULL)
-                           AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')
-                             OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))
-                           AND ($6::TEXT IS NULL OR person = $6)
-                       ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)
-                       SELECT id FROM pairs WHERE id > $1 AND same IS DISTINCT FROM before
-                       ORDER BY id LIMIT 1 OFFSET $2"#,
+                actions!(
+                    query_scalar,
+                    "id >= $6",
+                    " SELECT id FROM pairs WHERE id > $6 AND same IS DISTINCT FROM before ORDER BY id LIMIT 1 OFFSET $7",
+                    &listed,
                     row,
                     i64::try_from(ROWS_OF_PAGE)?,
-                    all,
-                    member.org.id.key(),
-                    code_mode,
-                    person,
                 )
                 .fetch_optional(&self.store.database)
                 .await?
@@ -201,28 +232,20 @@ impl Server {
         };
         // `run` is the number of the row of an action, and `first` its first action: a new action never changes it, so it
         // is the key of the row. The other columns are of its last action.
-        let rows = sqlx::query!(
-            r#"WITH actions AS (
-                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                 FROM activity WHERE org = $4 AND ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)
-                   AND ($5 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')
-                     OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))
-                   AND ($6::TEXT IS NULL OR person = $6)
-               ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
-               runs AS (
+        let rows = actions!(
+            query,
+            "($6::BIGINT IS NULL OR id < $6)",
+            r#", runs AS (
                  SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
                ), rows AS (
                  SELECT MIN(id) AS first, MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run
                )
                SELECT first AS "first!", at, email, platform, action AS "action: Json<Action>", times AS "times!"
                FROM rows JOIN activity USING (id) JOIN people ON people.id = person
-               ORDER BY activity.id DESC LIMIT $2"#,
+               ORDER BY activity.id DESC LIMIT $7"#,
+            &listed,
             after,
             i64::try_from(ROWS_OF_PAGE + 1)?,
-            all,
-            member.org.id.key(),
-            code_mode,
-            person,
         )
         .fetch_all(&self.store.database)
         .await?;

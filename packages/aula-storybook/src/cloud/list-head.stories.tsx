@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import * as pages from "../../../aula-cloud-client/src/pages.tsx";
-import type { IssuesProps, RunRow } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { ActivityView, IssuesProps, RunRow } from "../../../aula-cloud-client/src/generated/contract.ts";
 import {
   draftInReview,
   history,
@@ -19,6 +19,7 @@ import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../hap
 import { closedOfVideo } from "../happy-path/issues.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { narrationUrls } from "../happy-path/narration-urls.ts";
+import { activityFrom } from "../happy-path/activity.ts";
 import { people } from "../happy-path/people.ts";
 import { VideoPage } from "../happy-path/video-page.tsx";
 import { downloadsPlain } from "./fixtures.ts";
@@ -105,6 +106,23 @@ const peopleOf = (q?: string | null | undefined): Story => ({
 export const People = peopleOf();
 export const PeopleSearch = peopleOf("ben");
 export const PeopleNoMatch = peopleOf("erik");
+
+const activityOf = (view: ActivityView, q?: string | null | undefined): Story => ({
+  render: () => (
+    <PageStory
+      component={pages.Activity}
+      name="Activity"
+      url={urlOf(q)}
+      props={{ ...activityFrom(view, 0, q), ...bag }}
+    />
+  ),
+});
+export const Activity = activityOf("mine");
+export const ActivityAll = activityOf("all");
+/** An old name of a project finds the row of its new name. */
+export const ActivitySearch = activityOf("mine", "onboarding");
+export const ActivityAllSearch = activityOf("all", "launch");
+export const ActivityNoMatch = activityOf("mine", "mortgage");
 
 const urls = (q?: string | null | undefined): Story => ({
   render: () => {

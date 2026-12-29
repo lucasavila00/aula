@@ -1,5 +1,5 @@
-//! The search of the lists that have pages: People, Narration URLs, Downloads, the two pages of the runs, and
-//! the issues.
+//! The search of the lists that have pages: People, Narration URLs, Downloads, the two pages of the runs, the
+//! issues, and Activity.
 
 use super::strangers::Finance;
 use super::*;
@@ -222,6 +222,15 @@ async fn the_downloads_by_what_a_row_shows() {
     }
     assert_eq!(files.finds(&format!("loans&download={}", film.id)).await, NONE);
 
+    // In Activity, a row has the number of the download only with code mode on.
+    let page = "/acme/activity";
+    let asked = List { install, page, action: "activity/show", prop: "activity", field: "person" };
+    assert_eq!(asked.finds("bonds%20720p").await, [ANA]);
+    let number = format!("download%20{}", film.id);
+    assert_eq!(asked.finds(&number).await, NONE);
+    install.sql("UPDATE people SET code_mode = TRUE").await;
+    assert_eq!(asked.finds(&number).await, [ANA]);
+
     install
         .sql(
             "WITH new AS (
@@ -335,4 +344,88 @@ async fn the_issues_by_what_a_row_shows() {
     let even: Vec<_> =
         (1..=70).rev().filter(|i| i % 10 != 0).map(|i| format!("Even {i}")).collect();
     issues.finds_in_pages("even", &even, 50).await;
+}
+
+/// The agent of Ana pushes three times, with an action of Bruno between two of them. Ana renames the project and the draft.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_activity_by_the_names_in_a_row() {
+    let install = Install::new().await;
+    install.agent().await;
+    install.sign_in("bruno").await;
+    let act = async |person: &str, action: &str, body: Value| {
+        assert_eq!(install.act_of(person, action, body).await.0, StatusCode::SEE_OTHER);
+    };
+    install.finance().await;
+    for text in ["Intro", "second", "third", "fourth"] {
+        install.push("intro", text);
+        install.git_build.follow_git(None).await.unwrap();
+        act("bruno", "project/create", json!({ "address": text.to_lowercase(), "name": text }))
+            .await;
+    }
+    act(
+        "ana",
+        "draft/rename",
+        json!({ "address": "finance", "branch": "intro", "name": "Início" }),
+    )
+    .await;
+    let new = json!({ "address": "finance", "name": "Money", "newAddress": "money", "back": "/" });
+    act("ana", "project/rename", new).await;
+
+    let shown = async |view: &str, search: &str, cursor: &Value| {
+        let body = json!({ "view": view, "query": { "q": search }, "cursor": cursor });
+        let (status, page) = install.act("activity/show", body).await;
+        assert_eq!(status, StatusCode::OK);
+        let rows = page["props"]["activity"]["items"].as_array().unwrap().iter();
+        let rows: Vec<_> = rows
+            .map(|row| (row["text"].as_str().unwrap().to_owned(), row["times"].as_u64().unwrap()))
+            .collect();
+        (rows, page["props"]["activity"]["nextCursor"].clone())
+    };
+    let row = |text: &str, times| (text.to_owned(), times);
+    let first = json!(null);
+    let pushes = row("changed the draft Intro in finance", 3);
+    let created = row("created the draft Intro in finance", 1);
+    let renamed = row("renamed the draft Intro to Início in finance", 1);
+
+    // The actions of Bruno do not have the words, so the three pushes are one row, also in the list of all.
+    let all = [renamed.clone(), pushes, created];
+    assert_eq!(shown("all", "INTRO finance", &first).await.0, all);
+    // The old and the new names, with and without the accent.
+    assert_eq!(shown("mine", "inicio", &first).await.0, [renamed]);
+    let project = row("renamed the project finance to Money", 1);
+    assert_eq!(shown("mine", "money finance", &first).await.0.last(), Some(&project));
+    // The person. Mine has no action of another one.
+    assert_eq!(
+        shown("all", "bruno second", &first).await.0,
+        [row("created the project second", 1)]
+    );
+    assert_eq!(shown("mine", "bruno", &first).await.0, []);
+    // The words of aula are not a name.
+    assert_eq!(shown("all", "renamed", &first).await.0, []);
+
+    // The page opens with Mine, and keeps the text.
+    let (_, props) = install.page("/acme/activity?q=inicio").await;
+    assert_eq!(props["view"], json!("mine"));
+    assert_eq!(props["activity"]["items"].as_array().unwrap().len(), 1);
+
+    // The pages of a search.
+    for n in 0..12 {
+        act(
+            "bruno",
+            "project/create",
+            json!({ "address": format!("row-{n}"), "name": format!("Row {n}") }),
+        )
+        .await;
+        act(
+            "bruno",
+            "project/create",
+            json!({ "address": format!("other-{n}"), "name": format!("Other {n}") }),
+        )
+        .await;
+    }
+    let (rows, next) = shown("all", "row", &first).await;
+    assert_eq!((rows.len(), &rows[9].0), (10, &"created the project Row 2".to_owned()));
+    let (rows, next) = shown("all", "row", &next).await;
+    let last = [row("created the project Row 1", 1), row("created the project Row 0", 1)];
+    assert_eq!((rows, next), (last.to_vec(), json!(null)));
 }

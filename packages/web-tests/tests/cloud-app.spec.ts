@@ -136,7 +136,7 @@ const {
   activityFrom,
   noActivity,
 }: {
-  activityFrom: (view: ActivityView, start: number) => ActivityProps;
+  activityFrom: (view: ActivityView, start: number, q?: string | null | undefined) => ActivityProps;
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
 const { people }: { people: PeopleProps } = await happyPath("people");
@@ -1529,9 +1529,9 @@ test("Activity opens with the actions of the person, and All has those of the ot
   await expect
     .poll(() => asked)
     .toEqual([
-      { view: "mine", cursor: "10" },
-      { view: "all", cursor: null },
-      { view: "all", cursor: "10" },
+      { view: "mine", query: { q: null }, cursor: "10" },
+      { view: "all", query: { q: null }, cursor: null },
+      { view: "all", query: { q: null }, cursor: "10" },
     ]);
   // The choice is not in the URL, and each visit starts with Mine.
   await expect(page).toHaveURL(new URL(ACTIVITY, server.url).href);
@@ -1539,6 +1539,55 @@ test("Activity opens with the actions of the person, and All has those of the ot
   await page.getByRole("tab", { name: "Activity" }).click();
   await expect(mine).toHaveAttribute("aria-selected", "true");
   await expect(others).toHaveCount(0);
+});
+
+test("the search of Drafts also finds the actions of the draft in Activity", async ({ page }) => {
+  const [DRAFTS, ACTIVITY, SHOW] = ["/acme/drafts-of-project", "/acme/activity", "/acme/actions/activity/show"];
+  const asked: unknown[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [DRAFTS]: { component: "Branches", props: () => manyDrafts },
+      [ACTIVITY]: { component: "Activity", props: (query) => activityFrom("mine", 0, query.get("q")) },
+      [SHOW]: {
+        component: "Activity",
+        props: (_, body) => {
+          asked.push(body);
+          return activityFrom(Reflect.get(Object(body), "view") === "all" ? "all" : "mine", 0, "insured line");
+        },
+        url: `${ACTIVITY}?q=insured+line`,
+      },
+    },
+    () => true,
+  );
+  const [DRAFT, marks] = ["Explain the money above the insured line", page.locator("mark")];
+  await page.goto(new URL(DRAFTS, server.url).href);
+  await page.getByRole("searchbox", { name: "Search drafts" }).fill("insured line");
+  await expect(page.getByRole("link", { name: DRAFT })).toBeVisible();
+  await expect(marks).toHaveText(["insured", "line"]);
+
+  await page.goto(new URL(ACTIVITY, server.url).href);
+  const field = page.getByRole("searchbox", { name: "Search activity" });
+  const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
+  await page.getByRole("tab", { name: "All", exact: true }).click();
+  await field.fill("insured line");
+  await expect(rows).toHaveCount(10);
+  await expect(rows.filter({ hasText: DRAFT })).toHaveCount(10);
+  await expect(rows.first().locator("mark")).toHaveText(["insured", "line"]);
+  await expect(page.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect
+    .poll(() => asked)
+    .toEqual([
+      { view: "all", query: { q: null }, cursor: null },
+      { view: "all", query: { q: "insured line" }, cursor: null },
+      { view: "all", query: { q: "insured line" }, cursor: "10" },
+    ]);
+  // A reload opens Mine with the text.
+  await page.reload();
+  await expect(field).toHaveValue("insured line");
+  await expect(page.getByRole("tab", { name: "Mine" })).toHaveAttribute("aria-selected", "true");
+  await expect(rows.first().locator("mark")).toHaveText(["insured", "line"]);
 });
 
 test("with no action, Activity says so for each choice, and the choice stays", async ({ page }) => {

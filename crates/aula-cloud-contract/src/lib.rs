@@ -369,6 +369,8 @@ pub struct ShowWarnings {
 #[derive(Deserialize, TS)]
 pub struct ShowActivity {
     pub view: ActivityView,
+    /// The query of the page.
+    pub query: SearchQuery,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }

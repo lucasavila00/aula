@@ -1643,9 +1643,11 @@ function ActivityItem({
   capabilities,
   row,
   local,
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly row: ActivityRow;
+  readonly words: readonly string[];
   /** The time of the row in the zone of the person. */
   readonly local: string;
 }) {
@@ -1655,7 +1657,10 @@ function ActivityItem({
       <time className="mr-2 text-kumo-subtle tabular-nums" dateTime={row.time} title={shortTime(row.time)}>
         {hour(local)}
       </time>{" "}
-      <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
+      <strong className="font-semibold text-kumo-strong">
+        <Marked text={actorOf(row)} words={words} />
+      </strong>{" "}
+      <Marked text={row.text} words={words} />
       {row.times > 1 && (
         <>
           {" "}
@@ -1702,29 +1707,36 @@ export function Activity({
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
   const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
-  const show = (next: ActivityView, cursor: string | null | undefined): void =>
+  const show = (
+    next: ActivityView,
+    q: string | null | undefined,
+    cursor: string | null | undefined,
+    how: typeof SEARCH_VISIT | { readonly preserveScroll: true; readonly preserveState: true },
+  ): void =>
     void capabilities.inertia.post(
       "/{org}/actions/activity/show",
       { org },
-      { view: next, cursor },
-      { only: ["activity", "view"], preserveScroll: true, preserveState: true },
+      { view: next, query: { q: q === "" ? null : q }, cursor },
+      { only: ["activity", "view"], ...how },
     );
+  const search = useServerSearch("Search activity", (q) => show(view, q, null, SEARCH_VISIT));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="activity" title="Activity" />
-      <Tabs
-        variant="segmented"
-        aria-label="Whose activity"
-        className="self-start"
-        value={view}
-        onValueChange={(next) => show(next === "all" ? "all" : "mine", null)}
-        tabs={[
-          { value: "mine", label: "Mine" },
-          { value: "all", label: "All" },
-        ]}
+      <ListHead
+        search={search}
+        choice={{
+          name: "Whose activity",
+          value: view,
+          options: [
+            { id: "mine", word: "Mine" },
+            { id: "all", word: "All" },
+          ],
+          onChange: (next) => show(next, search.text, null, SEARCH_VISIT),
+        }}
       />
       {items.length === 0 ? (
-        <Empty title={NO_ACTIVITY[view]} />
+        <EmptyList search={search} what="action" title={NO_ACTIVITY[view]} />
       ) : (
         lists.map(({ date, name }) => (
           <section key={date} className="flex flex-col gap-2">
@@ -1735,13 +1747,16 @@ export function Activity({
               {items
                 .filter(({ local }) => local.startsWith(date))
                 .map(({ row, local }, at) => (
-                  <ActivityItem key={at} capabilities={capabilities} row={row} local={local} />
+                  <ActivityItem key={at} capabilities={capabilities} row={row} local={local} words={search.words} />
                 ))}
             </LayerCard>
           </section>
         ))
       )}
-      <PageAfterControls page={activity} onCursor={(cursor) => show(view, cursor)} />
+      <PageAfterControls
+        page={activity}
+        onCursor={(cursor) => show(view, search.query.q, cursor, { preserveScroll: true, preserveState: true })}
+      />
     </Shell>
   );
 }

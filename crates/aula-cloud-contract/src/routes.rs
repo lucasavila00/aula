@@ -138,7 +138,7 @@ aula_inertia::routes! {
         action "/{org}/actions/thread/write" => WRITE_MESSAGE(path: OrgPath, body: WriteMessage);
 
         // The people.
-        page "/{org}/activity" => ACTIVITY(path: OrgPath) -> ActivityProps;
+        page "/{org}/activity" => ACTIVITY(path: OrgPath, query: SearchQuery) -> ActivityProps;
         page "/{org}/people" => PEOPLE(path: OrgPath, query: SearchQuery) -> PeopleProps;
         action "/{org}/actions/activity/show" => SHOW_ACTIVITY(path: OrgPath, body: ShowActivity);
         action "/{org}/actions/people/show" => SHOW_PEOPLE(path: OrgPath, body: ShowPeople);
